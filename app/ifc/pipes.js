@@ -13,6 +13,7 @@
  *   2 ports on a BEND                 → ELBOW (90° ± 1°) or BEND, CENTRE-POINT = where the two port axes meet
  *   2 ports, bores differ (TRANSITION) → REDUCER-CONCENTRIC;   2 ports otherwise → COUPLING
  *   3 ports (JUNCTION)                → TEE: the two most nearly opposite ports are the run, the third is BRANCH1-POINT
+ *   4 ports (a double fitting)        → CROSS: the run as above, the other two are BRANCH1-POINT and BRANCH2-POINT
  *   valve                             → VALVE (SKEY VVFL), 2 ports or extruded body
  * Bores: the body's circle (or hollow circle) profile, else the Pset_PipeSegmentTypeCommon / Pset_PipeFittingTypeCommon NominalDiameter, else 0 (said).
  * Pipelines: the element's IfcSystem / IfcGroup name (IfcRelAssignsToGroup), else one line 'IFC-PIPING'. Everything millimetres.
@@ -138,6 +139,13 @@ export function readPipes(file) {
           const run = [out[best.i], out[best.j]], br = out[best.k];
           const centre = scale(add(run[0].p, run[1].p), 0.5);
           put(id, comp('TEE', [pt(run[0].p, bore), pt(run[1].p, bore)], { centre, branch: pt(br.p, bore), skey: 'TEBW', attrs }));
+        } else if (ports.length === 4) {
+          // our own order is the run's two ends, then the arms; else the pair most nearly opposite is the run
+          let best = { i: 0, j: 1, dd: dot(out[0].d, out[1].d) };
+          if (best.dd > -0.99) for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const dd = dot(out[i].d, out[j].d); if (dd < best.dd) best = { i, j, dd }; }
+          const run = [out[best.i], out[best.j]], br = out.filter((q, k) => k !== best.i && k !== best.j);
+          const centre = scale(add(run[0].p, run[1].p), 0.5);
+          put(id, comp('CROSS', [pt(run[0].p, bore), pt(run[1].p, bore)], { centre, branch: pt(br[0].p, bore), branch2: pt(br[1].p, bore), skey: 'CRBW', attrs }));
         } else { counts.skipped++; continue; }
         counts.fittings++;
       }

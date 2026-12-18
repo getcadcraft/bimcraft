@@ -114,5 +114,15 @@
   "choice.window": "dritare",
   "choice.concrete": "beton",
   "choice.wood": "dru",
+  "tool": "Mjet",
+  "tool.find": "Gjej një mjet",
+  "tool.close": "Mbyll",
+  "tool.none": "Asnjë mjet nuk përputhet.",
+  "tool.nomodel": "Hap ose fillo fillimisht një model.",
+  "tool.required": "i detyrueshëm",
+  "tool.unknown": "Mjet i panjohur: {name}",
+  "err.json": "{port}: ky nuk është JSON i vlefshëm.",
+  "port.made": "u krijua",
+  "port.result": "rezultati",
   "port.levels": "nivele"
 }

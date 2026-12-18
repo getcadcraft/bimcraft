@@ -47,7 +47,7 @@ Te {{ui:Vizato}}, zgjidhni artikullin në planimetri. Një dorezë katrore shfaq
 - Shtypni {{key:R}} për ta rrotulluar 90°.
 - Te **Vetitë** (edhe në pamjen 3D), shkruani **X**, **Y** dhe **Rrotullimi (°)**, ose klikoni **Rrotullo 90°**.
 
-Çdo zhvendosje është një hap i {{ui:Zhbëj}} dhe udhëton në Live TeamWork. Artikulli e mban numrin e tij, të dhënat e bibliotekës dhe lartësinë mbi nivelin. Ende nuk është ndërtuar: tërheqja e tij në pamjen 3D.
+Çdo zhvendosje është një hap i {{ui:Zhbëj}} dhe udhëton në TeamWork. Artikulli e mban numrin e tij, të dhënat e bibliotekës dhe lartësinë mbi nivelin. Ende nuk është ndërtuar: tërheqja e tij në pamjen 3D.
 
 ## Çfarë duhet të shihni
 

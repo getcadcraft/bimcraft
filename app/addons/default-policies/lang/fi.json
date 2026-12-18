@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metrit",
   "dp.o.cadcraft.units.in": "Tuumat",
   "dp.o.cadcraft.units.ft": "Jalat",
+  "dp.o.cadcraft.units.usft": "US survey feet",
   "dp.p.cadcraft.length.format": "Pituuden muoto",
   "dp.o.cadcraft.length.format.decimal": "Desimaali",
   "dp.o.cadcraft.length.format.architectural": "Arkkitehtuuri",

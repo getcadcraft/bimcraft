@@ -95,7 +95,7 @@ Os **puxadores** são pontos na pré-visualização: **O tamanho** mostra um pux
 
 {{ui:Save the family}} verifica a família, depois desenha de novo cada um dos seus tamanhos e refaz cada elemento, como um único passo que pode anular. Se um tamanho não puder ser desenhado com a alteração (por exemplo, um sólido ficaria sem largura nesse tamanho), nada é guardado e o editor indica qual o tamanho.
 
-Se outra pessoa guardou a mesma família enquanto o seu editor estava aberto (numa sessão Live TeamWork, ou noutra janela), {{ui:Save the family}} recusa e diz isso, em vez de substituir a alteração dela pela sua. Feche o editor, abra a família de novo para ver a alteração dela, e refaça a sua.
+Se outra pessoa guardou a mesma família enquanto o seu editor estava aberto (numa sessão TeamWork, ou noutra janela), {{ui:Save the family}} recusa e diz isso, em vez de substituir a alteração dela pela sua. Feche o editor, abra a família de novo para ver a alteração dela, e refaça a sua.
 
 :::note
 A geometria é guardada como sólidos próprios do IFC: extrusões, revoluções, discos varridos e resultados de booleanas. Nada é convertido numa lista de triângulos, por isso os ficheiros ficam pequenos e os outros programas podem ler as formas como formas. Os perfis com arcos são guardados com arcos em IFC4; o IFC2X3 não tem segmentos de arco num perfil, por isso aí os arcos são guardados como pequenos segmentos retos.

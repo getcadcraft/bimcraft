@@ -67,7 +67,7 @@ Labadaba waa qalab naqshadeed oo ku salaysan habab la daabacay, ma aha xisaabint
 ### Caawiyayaasha AI iyo add-ons
 
 - **Wax badan oo caawiyayaasha AI.** Caawiyuhu hadda wuxuu magacyo u bedeli karaa elementyada iyo wuxuu dejin karaa qiimaha sifooyinka, wuxuu dhaqaajin karaa oo tirtiri karaa elementyada, wuxuu beddeli karaa darbiyada, albaabyada iyo daaqadaha, wuxuu dhoofin karaa USD, iyo wuxuu rendar-ka sawir ama safka rendar-ka wuu socodsiin karaa; isbeddel kasta waa hal tallaabo oo ka noqod ah. Eeg [Ka dhig caawiye AI uu shaqeeyo moodelkaaga](topic:assistants).
-- **Add-ons wuxuu dhisi karaa moodelka.** API-ga add-on-ka 1.1 wuxuu oggolaanayaa add-on inuu samayn isbeddel moodelka ah hal tallaabo oo ka noqod ah (wuxuu u socdaa Live TeamWork), akhrin moodelka, iyo akhrinta socodyada tuubada iyo tuubada hawada, ports-ka, qalabka iyo spools-ka.
+- **Add-ons wuxuu dhisi karaa moodelka.** API-ga add-on-ka 1.1 wuxuu oggolaanayaa add-on inuu samayn isbeddel moodelka ah hal tallaabo oo ka noqod ah (wuxuu u socdaa TeamWork), akhrin moodelka, iyo akhrinta socodyada tuubada iyo tuubada hawada, ports-ka, qalabka iyo spools-ka.
 - **Add-on-ka Plant** (la damiyay ilaa aad ku shido Dejinta › **General** › **Add-ons**): sifooyinka tuubada oo la hubiyay socodyada, sawirro isometric ah oo socod ah oo SVG iyo DXF ah oo leh liiska alaabta, qalab habsami oo guud oo leh nozzles lagu dhigay moodelka, router ka dhex-dhexeeya labo port, iyo hubinta habaynta warshadda. Caawiye qoraal ah, ma aha ansixin injineernimo; erayadiisu waa Ingiriisi keliya.
 
 ## La beddelay
@@ -79,7 +79,7 @@ Labadaba waa qalab naqshadeed oo ku salaysan habab la daabacay, ma aha xisaabint
 ## La saxay
 
 - Dib-u-celinta kadib tallaabo qoys cusub oo cabbir cusub ku samaysay way fashilantay ("no size"). Hadda tallaabo kasta wuxuu sameeyaa isla IFC GlobalIds mar kale marka dib-u-celinta la sameeyo, sidaas awgeed dib-u-celintu waxay shaqeysaa qoysaska iyo isbeddel kasta.
-- Marka labo qof qoys isku mid ah kaydiyeen (kal-fadhi Live TeamWork ama laba daaqadood), keydinta labaad waxay si aan qarsoon u beddeshay isbeddelkii kowaad. Hadda way diidaa oo waxay sheegtaa sida loo arko isbeddelkooda oo loo sameeyo kaagii.
+- Marka labo qof qoys isku mid ah kaydiyeen (kal-fadhi TeamWork ama laba daaqadood), keydinta labaad waxay si aan qarsoon u beddeshay isbeddelkii kowaad. Hadda way diidaa oo waxay sheegtaa sida loo arko isbeddelkooda oo loo sameeyo kaagii.
 - Moodel ku jirta feet-ka US survey waxaa loo akhriyay 0.3048 m feet kasta halkii 0.3048006096 m, taas oo dhaqaaqday IFC kasta oo juquraafi ah feet-ka US ah ee khariiradda.
 - Tafatiraha qoysaska: xidhista ma dhicisiyo xiritaanka kiiboodhka bogga, Keydintiisa waxay ku sii jirtaa aragga, telefoonkuna weyn ma muujiyo, goobahaan ma kicinayaan zoom-ka telefoonka.
 

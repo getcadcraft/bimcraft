@@ -24,7 +24,7 @@ Të dyja pikat mund të klikohen edhe në pamjen 3D: me Zhvendos aktiv, treguesi
 
 Një mur merr me vete dyert dhe dritaret e tij. Një dysheme e vizatuar merr hapjet e saj. Dhomat, dyshemetë dhe tavanet që ndjekin muret përditësohen. Muret që u lidhën me murin e zhvendosur mbeten aty ku janë.
 
-Çdo zhvendosje është një ndryshim: një {{key:Mod+Z}} e zhbën, dhe arrin te të gjithë në një sesion Live TeamWork. Një artikull biblioteke i vendosur nuk mund të kopjohet kështu; përdor {{ui:Redakto}} › {{ui:Kopjo}} dhe {{ui:Ngjit}}.
+Çdo zhvendosje është një ndryshim: një {{key:Mod+Z}} e zhbën, dhe arrin te të gjithë në një sesion TeamWork. Një artikull biblioteke i vendosur nuk mund të kopjohet kështu; përdor {{ui:Redakto}} › {{ui:Kopjo}} dhe {{ui:Ngjit}}.
 
 ## Rreshto
 

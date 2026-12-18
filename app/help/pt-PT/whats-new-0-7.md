@@ -67,7 +67,7 @@ Ambos são ferramentas de projeto por métodos publicados, não cálculos de con
 ### Assistentes e suplementos
 
 - **Mais para assistentes de IA.** Um assistente pode agora mudar o nome de elementos e definir valores de propriedades, mover e eliminar elementos, alterar paredes, portas e janelas, exportar USD, e renderizar uma imagem ou executar a fila de renderização; cada alteração é um passo de Anular. Veja [Deixar um assistente de IA trabalhar com o seu modelo](topic:assistants).
-- **Os suplementos podem construir no modelo.** A API de suplementos 1.1 permite que um suplemento faça uma alteração no modelo como um só passo de Anular (viaja numa sessão Live TeamWork), leia o modelo, e leia os troços de tubagem e conduta, as portas, o equipamento e os spools.
+- **Os suplementos podem construir no modelo.** A API de suplementos 1.1 permite que um suplemento faça uma alteração no modelo como um só passo de Anular (viaja numa sessão TeamWork), leia o modelo, e leia os troços de tubagem e conduta, as portas, o equipamento e os spools.
 - **O suplemento Planta** (desligado até o ligar em {{ui:Definições}} › {{ui:Geral}} › {{ui:Suplementos}}): especificações de tubos verificadas contra os troços, desenhos isométricos de um troço em SVG e DXF com lista de materiais, equipamento de processo genérico com bocais colocados no modelo, um encaminhador entre duas portas, e uma verificação de layout de fábrica. Uma ferramenta de desenho, não uma aprovação de engenharia; os seus textos estão apenas em inglês.
 
 ## Alterado
@@ -79,7 +79,7 @@ Ambos são ferramentas de projeto por métodos publicados, não cálculos de con
 ## Corrigido
 
 - Refazer depois de um passo que criou um novo tamanho de família falhava ("sem tamanho"). Cada passo faz agora os mesmos GlobalIds IFC ao refazer, pelo que refazer funciona para famílias e para todas as outras alterações.
-- Quando duas pessoas guardavam a mesma família (numa sessão Live TeamWork ou em duas janelas), a segunda gravação substituía em silêncio a alteração da primeira. Agora recusa e diz como ver a alteração delas e refazer a sua.
+- Quando duas pessoas guardavam a mesma família (numa sessão TeamWork ou em duas janelas), a segunda gravação substituía em silêncio a alteração da primeira. Agora recusa e diz como ver a alteração delas e refazer a sua.
 - Um modelo em pés de inquérito dos EUA era lido como 0,3048 m por pé em vez de 0,3048006096 m, o que deslocava no mapa todos os IFC georreferenciados em pés dos EUA.
 - O editor de famílias: fechá-lo já não faz perder o foco do teclado para a página, o seu Guardar fica visível num telemóvel, e os seus campos já não fazem o telemóvel ampliar.
 

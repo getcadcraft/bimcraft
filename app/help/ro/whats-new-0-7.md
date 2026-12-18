@@ -67,7 +67,7 @@ Ambele sunt instrumente de proiectare după metode publicate, nu calcule de conf
 ### Asistenți și suplimente
 
 - **Mai multe pentru asistenții AI.** Un asistent poate acum redenumi elemente și seta valori de proprietăți, muta și șterge elemente, modifica pereți, uși și ferestre, exporta USD și randa o imagine sau rula coada de randare; fiecare modificare este un pas de anulare. Vezi [Lăsați un asistent AI să lucreze cu modelul dvs.](topic:assistants).
-- **Suplimentele pot construi în model.** API-ul de suplimente 1.1 îi permite unui supliment să facă o modificare în model ca un singur pas de anulare (călătorește într-o sesiune Live TeamWork), să citească modelul și să citească traseele de țevi și de conducte, porturile, echipamentele și tronsoanele.
+- **Suplimentele pot construi în model.** API-ul de suplimente 1.1 îi permite unui supliment să facă o modificare în model ca un singur pas de anulare (călătorește într-o sesiune TeamWork), să citească modelul și să citească traseele de țevi și de conducte, porturile, echipamentele și tronsoanele.
 - **Suplimentul Plant** (oprit până îl porniți în {{ui:Setări}} › {{ui:General}} › {{ui:Suplimente}}): specificații de țevi verificate față de trasee, desene izometrice ale unui traseu ca SVG și DXF, cu o listă de materiale, echipamente generice de proces cu ștuțuri plasate în model, un router între două porturi și o verificare a aspectului fabricii. Un instrument de desen, nu o aprobare inginerească; textele lui sunt doar în engleză.
 
 ## Modificate
@@ -79,7 +79,7 @@ Ambele sunt instrumente de proiectare după metode publicate, nu calcule de conf
 ## Remediate
 
 - Refacerea după un pas care a creat o dimensiune nouă de familie a eșuat („nicio dimensiune”). Acum fiecare pas face la refacere aceleași GlobalId IFC, deci refacerea funcționează pentru familii și pentru orice altă modificare.
-- Când două persoane au salvat aceeași familie (într-o sesiune Live TeamWork sau în două ferestre), a doua salvare a înlocuit în tăcere modificarea primei. Acum refuză și spune cum să vedeți modificarea lor și cum să vă faceți din nou pe a voastră.
+- Când două persoane au salvat aceeași familie (într-o sesiune TeamWork sau în două ferestre), a doua salvare a înlocuit în tăcere modificarea primei. Acum refuză și spune cum să vedeți modificarea lor și cum să vă faceți din nou pe a voastră.
 - Un model în picioare SUA era citit ca 0.3048 m per picior, în loc de 0.3048006096 m, ceea ce muta pe hartă fiecare IFC georeferențiat în picioare SUA.
 - Editorul de familii: închiderea lui nu mai mută focalizarea de la tastatură pe pagină, Salvarea lui rămâne vizibilă pe telefon, iar câmpurile nu mai fac telefonul să se mărească.
 

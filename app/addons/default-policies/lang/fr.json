@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Mètres",
   "dp.o.cadcraft.units.in": "Pouces",
   "dp.o.cadcraft.units.ft": "Pieds",
+  "dp.o.cadcraft.units.usft": "pieds US (survey)",
   "dp.p.cadcraft.length.format": "Format des longueurs",
   "dp.o.cadcraft.length.format.decimal": "Décimal",
   "dp.o.cadcraft.length.format.architectural": "Architecturales",

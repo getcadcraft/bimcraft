@@ -114,5 +114,15 @@
   "choice.window": "daaqad",
   "choice.concrete": "konkreet",
   "choice.wood": "alwaax",
+  "tool": "Qalab",
+  "tool.find": "Raadi qalab",
+  "tool.close": "Xir",
+  "tool.none": "Ma jiro qalab la mid ah.",
+  "tool.nomodel": "Marka hore fur ama bilow moodeel.",
+  "tool.required": "loo baahan yahay",
+  "tool.unknown": "qalab aan la aqoon: {name}",
+  "err.json": "{port}: Taasi ma aha JSON sax ah.",
+  "port.made": "la sameeyay",
+  "port.result": "natiijo",
   "port.levels": "heerarka"
 }

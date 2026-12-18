@@ -51,7 +51,7 @@ The schedule is not typed: it is read from the circuits. Move a device to anothe
 
 ## Check the circuits
 
-Click {{ui:Check}}. Each circuit is checked for:
+Click {{ui:Check}}. The list also shows what stands in the [space around a panel](topic:electrical-plan#space-around-a-panel). Each circuit is checked for:
 
 - **Load.** The current of its devices against the breaker's rating.
 - **Voltage drop.** The drop at the last device against the limit (3 % to start with).

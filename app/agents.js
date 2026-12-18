@@ -53,6 +53,8 @@
  *   0.12 #1981 (place-agents.js): columns_add, stair_add, roof_add, roof_plane_add, foundation_add, curtain_wall_add, ramp_add, railing_add,
  *                           mep_run_add, equipment_add, room_set (edit) · equipment_kinds_list, rooms_list, building_elements_list (read):
  *                           each commits the op the person's own tool commits, one undo step
+ *   plan_view_set / sheet_add / sheet_view_place / sheet_field_set / sheet_delete (edit) · sheet_list (read) · sheets_export_pdf (export): plan views
+ *                           and your own sheets (MW.969, sheet-tools.js; window only)
  *   ifc_batch      edit    many edit-tool calls in one, all or nothing, one undo step; dry_run: true lists what would be made, changed and removed
  *                           and changes nothing (MW.681, batch-run.js; the one without a window is tools/cli/headless/bim-more.mjs);
  *                           preview: true shows the plan in the view and a card, and only the person's Apply makes it (MW.768, batch-preview.js)
@@ -65,6 +67,7 @@ import { dryRunBatch, resolveRefs } from './batch-run.js';   // MW.681: ifc_batc
 import { mountBatchPreview } from './batch-preview.js';   // MW.768: ifc_batch preview: shown to the person, made only by their Apply
 import { suggestGhosts } from './suggest-ghosts.js';   // MW.778: what a Suggest-only assistant proposes, drawn before the person accepts
 import { renderTools } from './render-tools.js';
+import { sheetTools } from './sheet-tools.js';   // MW.969: plan views and your own sheets
 import { viewPictureTools } from './view-picture.js';   // 0.14 MW.572: views_list, view_picture, issue_picture
 import { viewActiveTool } from './view-active.js';   // MW.684: view_active, the view the person has open
 import { readSheets } from './views-model.js';
@@ -108,6 +111,7 @@ import { linkTools } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990):
 import { elecTools } from './elec-agents.js';   // 0.9 GH.10 (bim-hosts-09): devices_add, device_change, lights_set, devices_delete, devices_list
 import { mepTools } from './mep-agents.js';   // 0.8 EG.1–EG.4 (mep_PART_2's line 1)
 import { massingOptions, buildOption } from './program-mass.js';   // 0.8 EG.58 (bim_PART_2)
+import { generateBuilding, SHAPES, ROOF_KINDS } from './building-from-numbers.js';   // MW.966
 import { readOptionSets, addMassOption, setCurrentOption, renameOption, removeMassOption, developOption } from './mass-options.js';   // 0.10 BK.44: massing options kept in the model
 import { axisMeet, trimPlan, cutsOpening, reshapeWalls } from './model-trim.js';   // 0.14 MW.255: walls_trim_extend runs the Trim / extend tool's own plan and op
 import { lineOfWall, alignDistance, alignRun } from './wall-tools.js';   // 0.14 MW.255: walls_align runs Align and lock's own maths and op
@@ -392,6 +396,22 @@ export function modelTools(env) {
       },
     },
     {
+      name: 'building_generate', group: 'edit', rollbackPreview: true, title: 'Build a building from numbers',
+      description: 'A whole building from a few numbers, in one undo step: levels, a wall on every side of the footprint on every level, a floor under each level and a roof. The footprint is a rectangle, L, T or U from width and depth (the outside face of the walls), or your own corner points. In a model that already has walls it becomes a new building with its own levels (give `at` so it does not stand on the first one). All lengths in millimetres, pitch in degrees.',
+      inputSchema: obj({ shape: { type: 'string', enum: SHAPES, description: 'Footprint shape (default rect).' }, width: { type: 'number', minimum: 1000, maximum: 1000000, description: 'Along X (default 12000).' }, depth: { type: 'number', minimum: 1000, maximum: 1000000, description: 'Along Y (default 8000).' },
+        wing_width: { type: 'number', minimum: 500, maximum: 1000000, description: 'L, T, U: width of a wing (default a third of the width).' }, wing_depth: { type: 'number', minimum: 500, maximum: 1000000, description: 'L, T, U: depth of the bar the wings grow from (default half the depth).' },
+        points: { type: 'array', items: XY, minItems: 3, maxItems: 200, description: 'Your own footprint corners instead of a shape.' }, floors: { type: 'integer', minimum: 1, maximum: 200, description: 'Default 2.' }, floor_height: { type: 'number', minimum: 1000, maximum: 100000, description: 'Default 3000.' },
+        roof: { type: 'string', enum: ROOF_KINDS, description: 'Default gable (ridge along the long side).' }, pitch: { type: 'number', minimum: 1, maximum: 75, description: 'Degrees (default 30).' }, overhang: { type: 'number', minimum: 0, maximum: 5000, description: 'Default 300.' },
+        wall_type: { type: 'string', enum: WALL_TYPES.map((x) => x.key), description: 'Default ext-2x6.' }, at: { ...XY, description: 'Where the footprint\'s corner stands (default 0, 0).' } }),
+      outputSchema: { type: 'object', properties: { levels: { type: 'array', items: { type: 'string' } }, walls: { type: 'integer' }, floors: { type: 'integer' }, roofs: { type: 'integer' }, footprint_m2: { type: 'number' } } },
+      run: async (a) => {
+        const o = generateBuilding({ shape: a.shape, width: a.width, depth: a.depth, wingWidth: a.wing_width, wingDepth: a.wing_depth, points: a.points, floors: a.floors, floorHeight: a.floor_height, roof: a.roof, pitch: a.pitch, overhang: a.overhang, wallType: a.wall_type, at: a.at });
+        await edit('build a building from numbers', o);
+        const m = o.result();
+        return { levels: m.levels.map((l) => l.name), walls: m.walls.length, floors: m.floors.length, roofs: m.roofs.length, footprint_m2: r1(area(m.pts) / 1e6) };
+      },
+    },
+    {
       name: 'massing_describe', group: 'read', title: 'Massing options for a room program', untrusted: true,
       description: 'Works out building massing options for a room program: total net and gross area, then footprints (bar, block, tower) that fit the buildable outline under an optional height cap, each with its floors, coverage and which rooms go on which floor. Changes nothing; massing_add builds one or keeps it as an option. With a model open the answer also lists `kept`: the massing options kept in the model by set, with which is current (massing_option changes them).',
       inputSchema: obj(MASSING_ARGS, ['program']),
@@ -654,6 +674,25 @@ export function installAgents(modelUi, app) {
   const ed = () => A.ed();
   const settle = async (ms = 60000) => { const t0 = Date.now(); while ((A.S.busy || A.S.reloading || A.S.queue?.length) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 50)); };
   const idle = async () => { await settle(); const t0 = Date.now(); while (app.busy?.() && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
+  // ui_run / ui_type (host.js): "line" is Model Line; a typed point goes to the drawing tool in use, as the Draw bar's typed box does
+  C.configure({ ui: {
+    commands: () => [{ id: 'line', label: 'line (Model Line)' }],
+    run: async (name) => {
+      if (name !== 'line') return false;
+      if (!A.ed()) throw new ToolError('not_open', 'No building model is open: open or start one first.', { next: ['ui_press the New building or Try a sample file button.'], retry: 'after_change' });
+      if (!A.S.on) { document.querySelector('[data-model-toggle]')?.click(); await idle(); }   // the Draw bar holds the tool
+      const b = document.querySelector('[data-mtool="modelline"]');
+      if (!A.S.on || !b || b.disabled) return false;
+      b.click();
+      return A.S.tool === 'modelline' ? { command: 'line', waiting: 'first point as "x,y"' } : false;
+    },
+    type: async (text) => {
+      if (!A.S.on || A.S.tool === 'select' || !window.bimcraftPlan || document.querySelector('dialog[open]')) return null;
+      if (!window.bimcraftPlan.typed(text)) throw new ToolError('invalid_argument', 'The ' + A.S.tool + ' tool did not take "' + String(text).slice(0, 60) + '".', { next: ['Type a point as "x,y", "@dx,dy" or "length<angle".'] });
+      await idle();
+      return { into: A.S.tool };
+    },
+  } });
   // previews of edit tools: the steps the tool made are undone (AI-CONNECT-SPEC § 2.3). 0.14 MW.255: by what was recorded since the preview
   // began (it went by an `undo` field only element_set returns, so other previews stayed in the model), and nothing is left for redo.
   C.configure({ rollback: {
@@ -852,6 +891,11 @@ export function installAgents(modelUi, app) {
   const edits = modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, ...reads,
     schedules: () => A.schedules(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null });   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
   for (const def of [...live.slice(0, 1), ...edits, ...live.slice(1), batchTool()]) C.tool(def);
+  // MW.969: plan views and sheets (window only: a PDF of sheets needs the drawing code of the page)
+  for (const def of sheetTools({ ed, apply, sheetsPdf: (ids) => A.ask('issueSheetsPdf', ids), base: () => A.host.fileName?.(),
+    deliver: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null })) C.tool(def);
+  const shared = live.filter((d) => d.name === 'usd_export' || d.name === 'model_save');   // MW.969: what api.app offers add-ons of the window's own tools
+  const winTool = (d) => { shared.push(d); C.tool(d); };
   /** MW.681: many edit tools in one call, as the headless ifc_batch (same name and arguments, without `doc`). */
   function batchTool() {
     const names = edits.filter((t) => t.group === 'edit').map((t) => t.name);
@@ -913,7 +957,7 @@ export function installAgents(modelUi, app) {
   for (const d of checkTools({ index: () => app.ask?.index?.() ?? null, name: () => app.ask?.name?.() ?? '', checks: app.checks || {} })) C.tool(d);   // 0.12 AC.22: the Clash check and Check against IDS, read only
   for (const d of trustTools({ ed })) C.tool(d);   // BK.143: unverified_list (read only; only a person marks anything checked)
   // 0.7 AS.6 (assistants-gaps): the Render dialog's pictures and queue, through the page's own Render hooks (window only)
-  if (app.render) for (const d of renderTools(C, app.render, { toolResult })) C.tool(d);
+  if (app.render) for (const d of renderTools(C, app.render, { toolResult })) winTool(d);
   // 0.14 MW.572: pictures of the plans, sections, elevations and sheets (the Sheets dialog's own drawing) and of an issue's stored view; window only (app.issues is the page's)
   if (app.issues) {
     const ww = () => { const e = ed(); return e && e.mid != null ? writer(e) : null; };
@@ -927,11 +971,11 @@ export function installAgents(modelUi, app) {
       onScreen: () => (A.S.on ? (A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || null : null),
       issues: () => app.issues(),
     };
-    for (const d of viewPictureTools(C, viewHost, { toolResult })) C.tool(d);
+    for (const d of viewPictureTools(C, viewHost, { toolResult })) winTool(d);
   }
   // MW.684: which view is open (window only: app.three is the page's 3D view)
   if (app.three) {
-    C.tool(viewActiveTool({
+    winTool(viewActiveTool({
       isOpen: () => !!ed(),
       plan: () => ({ on: !!A.S.on, layout: A.S.layout, levelId: A.S.level, kind: A.S.kind, callout: A.S.callout, evKey: A.ask('elevationKey') || null }),
       levels: () => A.S.data?.levels || [],
@@ -950,5 +994,6 @@ export function installAgents(modelUi, app) {
   }
   // 0.8 P.5: the shell's Problems tools (problems_list / _show / _fix / _accept / _unaccept / _report; spec § 8), once the module is there
   { const reg = () => window.ccProblems?.registerTools?.(C, {}); if (window.ccProblems) reg(); else document.addEventListener('cc-problems-ready', reg, { once: true }); }
+  app.appTools?.(shared);
   return C;
 }

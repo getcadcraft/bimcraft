@@ -95,7 +95,7 @@ La previsualització és la família escrita com a IFC, pel mateix codi que la d
 
 {{ui:Desa la família}} comprova la família, després torna a dibuixar cada mida i torna a crear cada element, com un sol pas que pots desfer. Si una mida no es pot dibuixar amb el canvi (per exemple, un sòlid no tindria amplada en aquella mida), no es desa res i l'editor indica quina mida és.
 
-Si algú més ha desat la mateixa família mentre el teu editor era obert (en una sessió de Live TeamWork, o en una altra finestra), {{ui:Desa la família}} es nega i ho indica, en lloc de substituir el seu canvi pel teu. Tanca l'editor, torna a obrir la família per veure el seu canvi i fes el teu de nou.
+Si algú més ha desat la mateixa família mentre el teu editor era obert (en una sessió de TeamWork, o en una altra finestra), {{ui:Desa la família}} es nega i ho indica, en lloc de substituir el seu canvi pel teu. Tanca l'editor, torna a obrir la família per veure el seu canvi i fes el teu de nou.
 
 :::note
 La geometria es desa com als propis sòlids d'IFC: extrusions, revolucions, discos escombrats i resultats booleans. Res no es converteix en una llista de triangles, de manera que els fitxers són petits i altres programes poden llegir les formes com a formes. Els perfils amb arcs es desen amb arcs a IFC4; IFC2X3 no té segments d'arc en un perfil, de manera que allà els arcs es desen com a trossos rectes curts.

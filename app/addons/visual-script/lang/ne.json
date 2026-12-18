@@ -114,5 +114,15 @@
   "choice.window": "झ्याल",
   "choice.concrete": "कंक्रिट",
   "choice.wood": "काठ",
+  "tool": "उपकरण",
+  "tool.find": "उपकरण खोज्नुहोस्",
+  "tool.close": "बन्द गर्नुहोस्",
+  "tool.none": "कुनै उपकरण मेल खाएन।",
+  "tool.nomodel": "पहिले मोडेल खोल्नुहोस् वा सुरु गर्नुहोस्।",
+  "tool.required": "आवश्यक",
+  "tool.unknown": "अज्ञात उपकरण: {name}",
+  "err.json": "{port}: यो मान्य JSON होइन।",
+  "port.made": "बनाइयो",
+  "port.result": "परिणाम",
   "port.levels": "लेभलहरू"
 }

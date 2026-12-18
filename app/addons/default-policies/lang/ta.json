@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "மீட்டர்கள்",
   "dp.o.cadcraft.units.in": "அங்குலங்கள்",
   "dp.o.cadcraft.units.ft": "அடிகள்",
+  "dp.o.cadcraft.units.usft": "அமெரிக்க அளவை அடி",
   "dp.p.cadcraft.length.format": "நீள வடிவம்",
   "dp.o.cadcraft.length.format.decimal": "தசமம்",
   "dp.o.cadcraft.length.format.architectural": "கட்டடக்கலை",

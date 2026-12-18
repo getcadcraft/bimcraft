@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europese warmte- en koellasten",
   "eul.tab": "Europese lasten",
+  "eul.show.design": "Ontwerpwarmtebelasting (Europese belastingen)",
   "eul.notice": "Een ontwerphulpmiddel voor de HVAC-ontwerper, geen certificaat. De ontwerpwarmtebelasting volgt de methode van EN 12831-1:2017 en de uurresultaten volgen de methode van EN ISO 52016-1:2017, hier geschreven vanuit de methoden zelf. Er is geen nationale bijlagewaarde meegeleverd: de waarden met \"U levert\" voert u zelf in vanuit uw eigen exemplaar van de norm. Controleer elk resultaat voordat u er apparatuur op dimensioneert.",
   "eul.method": "Methoden: ontwerpwarmtebelasting {heat}; uurlijks verwarmen en koelen {hourly}; vloeren op de grond {ground} (plaat op de grond).",
   "eul.sec.country": "Land en nationale waarden",

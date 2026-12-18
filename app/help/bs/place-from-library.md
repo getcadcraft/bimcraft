@@ -46,7 +46,7 @@ U {{ui:Crtanje}} izaberite stavku u planu. Kvadratna ručka se pojavljuje na nje
 - Pritisnite {{key:R}} da je okrenete za 90°.
 - U **Svojstvima** (također u 3D prikazu) upišite **X**, **Y** i **Rotacija (°)**, ili kliknite **Okreni za 90°**.
 
-Svaki pomak je jedan korak poništavanja i putuje u Live TeamWork. Stavka zadržava svoj broj, svoje podatke iz biblioteke i svoju visinu iznad nivoa. Još nije urađeno: prevlačenje u 3D prikazu.
+Svaki pomak je jedan korak poništavanja i putuje u TeamWork. Stavka zadržava svoj broj, svoje podatke iz biblioteke i svoju visinu iznad nivoa. Još nije urađeno: prevlačenje u 3D prikazu.
 
 ## Šta treba da vidite
 

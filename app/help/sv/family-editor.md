@@ -95,7 +95,7 @@ Förhandsvisningen är familjen skriven som IFC, av samma kod som sparar den i m
 
 {{ui:Spara familjen}} kontrollerar familjen, ritar om varje storlek av den och gör om varje element av den, som ett steg som du kan ångra. Om en storlek inte kan ritas med ändringen (till exempel om en solid skulle sakna bredd i den storleken) sparas ingenting, och redigeraren säger vilken storlek det gäller.
 
-Om någon annan sparade samma familj medan din redigerare var öppen (i en Live TeamWork-session, eller i ett annat fönster) vägrar {{ui:Spara familjen}} och säger det. Den ersätter inte deras ändring med din. Stäng redigeraren, öppna familjen igen för att se deras ändring och gör din om.
+Om någon annan sparade samma familj medan din redigerare var öppen (i en TeamWork-session, eller i ett annat fönster) vägrar {{ui:Spara familjen}} och säger det. Den ersätter inte deras ändring med din. Stäng redigeraren, öppna familjen igen för att se deras ändring och gör din om.
 
 :::note
 Geometrin sparas som IFC:s egna solider: extruderingar, revolveringar, svepta skivor och booleska resultat. Inget görs om till en lista av trianglar, så filerna förblir små och andra program kan läsa formerna som former. Profiler med bågar sparas med bågar i IFC4. IFC2X3 har inga bågsegment i en profil, så där sparas bågarna som korta raka bitar.

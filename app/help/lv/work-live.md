@@ -1,13 +1,13 @@
 ---
-title: Darbs pie viena modeļa kopā ar Live TeamWork
-summary: Kas BimCraft mainās, kamēr esat Live TeamWork sesijā no CadCraft Studio: visu rediģējumi vienam un tam pašam IFC modelim, jūsu pašu atsaukšana un pievienošanās no pārlūka tajā pašā tīklā.
+title: Darbs pie viena modeļa kopā ar TeamWork
+summary: Kas BimCraft mainās, kamēr esat TeamWork sesijā no CadCraft Studio: visu rediģējumi vienam un tam pašam IFC modelim, jūsu pašu atsaukšana un pievienošanās no pārlūka tajā pašā tīklā.
 keywords: live, live teamwork, studio live, kopā, sadarboties, sesija, kopīgot live, pievienoties, ifc, rekvizīti, pārdēvēt, kursors, rādītājs, redzēt viens otru, vārdi, krāsa, atlase, atsaukt, saimnieks
 from: 32061b72
 ---
 
 ## Ko iemācīsieties
 
-Ko notiek ar IFC modeli, kad vairāki cilvēki to rediģē vienlaikus. CadCraft Studio sāk un pievienojas Live TeamWork sesijai (Kopīgot, Pievienoties); šajā lapā runa ir par pašu modeli.
+Ko notiek ar IFC modeli, kad vairāki cilvēki to rediģē vienlaikus. CadCraft Studio sāk un pievienojas TeamWork sesijai (Kopīgot, Pievienoties); šajā lapā runa ir par pašu modeli.
 
 ## Visi rediģē vienlaikus
 

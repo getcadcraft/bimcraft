@@ -95,7 +95,7 @@ Predogled je družina, zapisana kot IFC, z isto kodo, ki jo shrani v model, in n
 
 {{ui:Shrani družino}} preveri družino, nato nariše vsako njeno velikost znova in vsak njen element naredi znova, kot en korak razveljavitve. Če velikosti ni mogoče narisati s spremembo (na primer telo ne bi imelo širine pri tisti velikosti), se nič ne shrani in urejevalnik pove, katera velikost je to.
 
-Če je nekdo drug shranil isto družino, medtem ko je bil vaš urejevalnik odprt (v seji Live TeamWork ali v drugem oknu), {{ui:Shrani družino}} zavrne in to pove, namesto da bi njihovo spremembo nadomestil z vašo. Zaprite urejevalnik, odprite družino znova, da vidite njihovo spremembo, in naredite svojo znova.
+Če je nekdo drug shranil isto družino, medtem ko je bil vaš urejevalnik odprt (v seji TeamWork ali v drugem oknu), {{ui:Shrani družino}} zavrne in to pove, namesto da bi njihovo spremembo nadomestil z vašo. Zaprite urejevalnik, odprite družino znova, da vidite njihovo spremembo, in naredite svojo znova.
 
 :::note
 Geometrija je shranjena kot lastna telesa IFC: iztisnine, zavrtitve, potegnjeni diski in rezultati Boolovih operacij. Nič se ne spremeni v seznam trikotnikov, zato so datoteke majhne in drugi programi lahko berejo oblike kot oblike. Profili z loki se shranijo z loki v IFC4; IFC2X3 nima segmentov lokov v profilu, zato se tam loki shranijo kot kratki ravni kosi.

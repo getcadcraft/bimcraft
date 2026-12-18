@@ -119,7 +119,7 @@ To so spremembe v BimCraftu 0.8 (2026-11-01) in 0.8.1 (2026-11-02) v primerjavi 
 
 **Risanje in urejanje**
 
-- **Premakni, poravnaj in razporedi.** Pod {{ui:Zgradba}}; {{key:Shift+M}} začne Premik (navadni {{key:M}} je še vedno Meri). Premik med potekom kopira s {{key:C}}, vsak korak je en korak razveljavitve, in potuje v seji Live TeamWork. Glejte [Premikanje, kopiranje, poravnava in razporejanje](topic:move-align-distribute).
+- **Premakni, poravnaj in razporedi.** Pod {{ui:Zgradba}}; {{key:Shift+M}} začne Premik (navadni {{key:M}} je še vedno Meri). Premik med potekom kopira s {{key:C}}, vsak korak je en korak razveljavitve, in potuje v seji TeamWork. Glejte [Premikanje, kopiranje, poravnava in razporejanje](topic:move-align-distribute).
 - **Slike pod tlorisom.** {{ui:Zgradba}} › {{ui:Slika}} postavi PNG, JPEG ali WebP pod tloris nivoja ali na navpično ravnino. Merilo nastavite z dvema točkama, premikate, obračate, zbledite in zaklenete. Območje, kopirano v MarkupCraft, se prilepi pri merilu svojega lista. Glejte [Slika pod tlorisom](topic:pictures-as-backgrounds).
 - **Zidovi iz skeniranja.** Z odprtim skeniranjem pridejo zidovi, vrata in sobe kot predlogi, ki jih obdržite ali zavrnete posamično, v enem koraku razveljavitve. Najdejo se samo zidovi v dveh pravokotnih smereh. Glejte [Pretvorba skeniranja v zidove](topic:scan-to-walls).
 - **Preriši, peresa in skica stopnic.** {{ui:Preriši}} pokaže drugi nivo črtkano pod tlorisom, {{ui:Peresa}} da zidovom, vratom in oknom lastno debelino črte v enem pogledu, {{ui:Skiciraj stopnišče}} pa pretvori potezo hoje v stopnišče. Odpre se mreža Wavefront OBJ. Glejte [Preriši nivo, peresa in stopnico iz skice](topic:trace-pens-stairs-obj).

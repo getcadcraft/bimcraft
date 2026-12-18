@@ -119,7 +119,7 @@ Tani waa waxa ka beddelmay BimCraft 0.8 (2026-11-01) iyo 0.8.1 (2026-11-02), mar
 
 **Sawir oo tafatir**
 
-- **Guuri, Isku khadi iyo Kala-qaybi.** Hoos {{ui:Dhismaha}}; {{key:Shift+M}} wuxuu bilaabaa Guuri (M oo keliya weli waa Qiyaas). Guuri wuxuu koobiyeeyaa isagoo socda {{key:C}}, tallaabo kasta waa hal ka noqod, wuxuuna u socdaa fadhiga Live TeamWork. Eeg [Guuri, koobiyee, isku khadi iyo kala-qaybi](topic:move-align-distribute).
+- **Guuri, Isku khadi iyo Kala-qaybi.** Hoos {{ui:Dhismaha}}; {{key:Shift+M}} wuxuu bilaabaa Guuri (M oo keliya weli waa Qiyaas). Guuri wuxuu koobiyeeyaa isagoo socda {{key:C}}, tallaabo kasta waa hal ka noqod, wuxuuna u socdaa fadhiga TeamWork. Eeg [Guuri, koobiyee, isku khadi iyo kala-qaybi](topic:move-align-distribute).
 - **Sawirrada hoosta qorshaha.** {{ui:Dhismaha}} › {{ui:Sawir}} wuxuu dhigaa PNG, JPEG ama WebP hoosta qorshaha dabaq ama dusha toosan. Qiyaasta u dheji laba dhibcood, oo guuri, leexi, ifi oo qufulo. Qayb la koobiyeeyey MarkupCraft wuxuu u dhejiyaa miisaanka xaashigiisa. Eeg [Dhig sawir hoosta qorshaha](topic:pictures-as-backgrounds).
 - **Darbiyo ka scan.** Scan la furay ka dib, darbiyo, albaabyo iyo qolal waxay yimaadaan soo jeedin aad mid-mid ku qaadan ama ka diiddo, hal tallaabo ka noqod. Waxaa la helaa darbiyo ku jira laba jiho oo is-jaanqaad ah oo keliya. Eeg [Ka dhig scan darbiyo](topic:scan-to-walls).
 - **Raad, qalmaha iyo sawir jid.** {{ui:Raad}} wuxuu muujiyaa dabaq kale oo jaranjarroon hoosta qorshaha, {{ui:Qalmaha}} wuxuu darbiyada, albaabyada iyo daaqadaha siiyaa xariiq-culeys gaar ah aragti hal ah, {{ui:Sawir jaad}} wuxuu jidka socodka u beddelaa jaad. Mesh Wavefront OBJ ayaa furma. Eeg [Raad dabaq, qalmaha iyo jaad ka sawir](topic:trace-pens-stairs-obj).

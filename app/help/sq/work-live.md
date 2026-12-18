@@ -1,13 +1,13 @@
 ---
-title: Puno në një model së bashku me Live TeamWork
-summary: Çfarë ndryshon në BimCraft kur je në një sesion Live TeamWork nga CadCraft Studio: ndryshimet e të gjithëve në të njëjtin model IFC, zhbërja jote dhe bashkimi nga një shfletues në të njëjtin rrjet.
+title: Puno në një model së bashku me TeamWork
+summary: Çfarë ndryshon në BimCraft kur je në një sesion TeamWork nga CadCraft Studio: ndryshimet e të gjithëve në të njëjtin model IFC, zhbërja jote dhe bashkimi nga një shfletues në të njëjtin rrjet.
 keywords: live, live teamwork, studio live, së bashku, bashkëpunim, sesion, ndaj live, bashkohu, ifc, vetitë, riemërto, kursor, tregues, shihuni njëri-tjetrin, emrat, ngjyra, përzgjedhja, zhbëj, pritësi
 from: 32061b72
 ---
 
 ## Çfarë do të mësosh
 
-Çfarë ndodh me një model IFC kur disa persona e redaktojnë njëkohësisht. CadCraft Studio fillon dhe bashkohet me sesionin Live TeamWork (Ndaj, Bashkohu); kjo faqe flet për vetë modelin.
+Çfarë ndodh me një model IFC kur disa persona e redaktojnë njëkohësisht. CadCraft Studio fillon dhe bashkohet me sesionin TeamWork (Ndaj, Bashkohu); kjo faqe flet për vetë modelin.
 
 ## Të gjithë redaktojnë njëkohësisht
 

@@ -95,7 +95,7 @@ Oldindan koʻrish — oila modelga saqlanadigan kod bilan IFC koʻrinishida yozi
 
 {{ui:Oilani saqlash}} oilani tekshiradi, keyin uning har bir oʻlchamini qayta chizadi va har bir elementini qayta yasaydi, bitta bekor qilinadigan qadam sifatida. Agar oʻlcham oʻzgarish bilan chizib boʻlmasa (masalan, jismning shu oʻlchamda kengligi boʻlmasa), hech narsa saqlanmaydi va tahrirlovchi qaysi oʻlchamligini aytadi.
 
-Agar tahrirlovchingiz ochiq paytda boshqa biri xuddi shu oilani saqlagan boʻlsa (Live TeamWork sessiyasida yoki boshqa oynada), {{ui:Oilani saqlash}} rad etadi va buni aytadi, uning oʻzgarishini sizniki bilan almashtirmaydi. Tahrirlovchini yoping, oilani qayta oching va uning oʻzgarishini koʻring, keyin oʻzingizniki qiling.
+Agar tahrirlovchingiz ochiq paytda boshqa biri xuddi shu oilani saqlagan boʻlsa (TeamWork sessiyasida yoki boshqa oynada), {{ui:Oilani saqlash}} rad etadi va buni aytadi, uning oʻzgarishini sizniki bilan almashtirmaydi. Tahrirlovchini yoping, oilani qayta oching va uning oʻzgarishini koʻring, keyin oʻzingizniki qiling.
 
 :::note
 Geometriya IFC ning oʻz qattiq jismlari sifatida saqlanadi: ekstruziyalar, aylantirishlar, yoʻl boʻylab cho'zilgan disklar va Boolean natijalari. Hech narsa uchburchaklar roʻyxatiga aylantirilmaydi, shuning uchun fayllar kichik qoladi va boshqa dasturlar shakllarni shakl sifatida oʻqiy oladi. Yoylari bor profillar IFC4 da yoylari bilan saqlanadi; IFC2X3 da profilda yoy segmentlari yoʻq, shuning uchun u yerda yoylar qisqa toʻgʻri boʻlaklar sifatida saqlanadi.

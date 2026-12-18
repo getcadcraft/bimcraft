@@ -166,6 +166,8 @@ if (args.includes('--createsimilar')) process.exit(await (await import(path.join
 if (args.includes('--crspick')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/crs-pick-test.mjs'))).crsPickMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.8 D8.9 round 3 (session d89b_PART_3): place a model on the map, rewrite its projected system, reproject files — tools/bimcraft-test/georef-test.mjs
 if (args.includes('--georef')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/georef-test.mjs'))).georefMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
+// MW.962: repeated elements kept once — tools/bimcraft-test/instancing-test.mjs
+if (args.includes('--instancing')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/instancing-test.mjs'))).instancingMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.7 BIM-MLWALL (session bim-07): walls that run through several levels — tools/bimcraft-test/mlwall-test.mjs
 if (args.includes('--mlwall')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mlwall-test.mjs'))).mlwallMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.7 BIM-BUNDLE-OPEN (session bim-07): bundles in a folder scan — tools/bimcraft-test/bundle-open-test.mjs
@@ -202,6 +204,7 @@ if (args.includes('--furnish')) process.exit(await (await import(path.join(ROOT,
 if (args.includes('--fit-check')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/fit-check-test.mjs'))).fitCheckMode({ ROOT, quiet }));   // 0.13 MW.64
 if (args.includes('--living')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/living-test.mjs'))).livingMode({ ROOT, quiet }));   // 0.13 MW.100: Living checks
 if (args.includes('--program-mass')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/program-mass-test.mjs'))).programMassMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.58 (session bim_PART_2)
+if (args.includes('--cityjson-mass')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/cityjson-mass-test.mjs'))).cityjsonMassMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.966
 if (args.includes('--appraisal')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/appraisal-test.mjs'))).appraisalMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.132: development appraisal (sums, areas, CSV)
 if (args.includes('--permit')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/permit-test.mjs'))).permitMode({ APP, ROOT }));   // 0.8 EG.44 (session bim_PART_2)
 if (args.includes('--scan-walls')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/scan-walls-test.mjs'))).scanWallsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.37 spike (session bim_PART_2)
@@ -336,6 +339,7 @@ if (args.includes('--elevdraft')) process.exit(await (await import(path.join(ROO
 if (args.includes('--drafting-views')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/drafting-view-test.mjs'))).draftingViewMode({ APP, WebIFC, IfcModel, quiet }));   // MW.236
 if (args.includes('--plan-turn')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/plan-turn-test.mjs'))).planTurnMode({ APP, WebIFC, IfcModel, quiet }));   // MW.246
 if (args.includes('--views2')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/views2-test.mjs'))).views2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.6 DC.117 (bim-views_PART_2)
+if (args.includes('--view-sets')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/view-sets-test.mjs'))).viewSetsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.643: Tile Views' view sets
 if (args.includes('--view-schemes')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/view-schemes-test.mjs'))).viewSchemesMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // MW.299
 if (args.includes('--sheetpos')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sheet-positions-test.mjs'))).sheetPositionsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.298: saved view positions on sheets
 // 0.6 round 2 (session bim-comforts_PART_2): curved walls, justification, moving items, dormers, spiral stairs, interior elevations — tools/bimcraft-test/comforts-test.mjs
@@ -381,6 +385,7 @@ if (args.includes('--gh3')) process.exit(await (await import(path.join(ROOT, 'to
 if (args.includes('--symbols')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/symbols-test.mjs'))).symbolsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--roomdraw')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/room-draw-test.mjs'))).roomDrawMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.265: draw a room, join rooms, finish walls
 if (args.includes('--linkrooms')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/link-rooms-test.mjs'))).linkRoomsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.481 (/suggest #1990): rooms and walls from linked models for lighting, loads and wall devices
+if (args.includes('--panelspace')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/panel-space-test.mjs'))).panelSpaceMode({ APP, WebIFC, IfcModel, quiet }));   // the space around an electrical panel
 if (args.includes('--circuits')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/circuits-test.mjs'))).circuitsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.480 (/suggest #1991): electrical circuits, panel schedule, wire size and voltage drop
 if (args.includes('--elecagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/elec-agents-test.mjs'))).elecAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 GH.10 (bim-hosts-09): electrical devices for the assistant
 if (args.includes('--walltools')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-tools-test.mjs'))).wallToolsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 WT.2-WT.7, FX.65-67 (walls-09): the wall tool + the spec's nine tests
@@ -412,6 +417,8 @@ if (args.includes('--find-table')) process.exit(await (await import(path.join(RO
 if (args.includes('--hardware-sets')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/hardware-sets-test.mjs'))).hardwareSetsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.756: door hardware sets
 if (args.includes('--schedules')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/schedules-test.mjs'))).schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.39 / BK.29 / BK.149 / BK.61 / BK.142 / BK.47 (bk-r3-schedules-10): schedule set-ups, the office standard, finishes, exports, specifications
 if (args.includes('--stretch')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/stretch-ceiling-test.mjs'))).stretchMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // MW.55: stretch ceiling take-off
+if (args.includes('--replace')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/element-replace-test.mjs'))).replaceMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.16 FX.1326: Replace (door <-> window <-> opening, furniture), one undo step
+if (args.includes('--rclick-context')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/rclick-context-test.mjs'))).rclickContextMode({ APP }));   // 0.16 FX.1326: the right-click menu built from what is picked
 if (args.includes('--typeswap')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-typeswap-test.mjs'))).typeSwapMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.7 / BK.16 (bk-typeswap-10): type swap, the what-moved report, LOD tag
 if (args.includes('--corners')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-corners-test.mjs'))).cornersMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // FX.1068 (message s-2668): corners that are not 90 degrees, steps, sharp corners
 if (args.includes('--joins')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-joins-test.mjs'))).joinsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.9 FX.60: the stored join record
@@ -2801,6 +2808,35 @@ async function clashMode() {
   ok(one && Math.abs(one.depth - 0.1) < 1e-3 && [one.a, one.b].every((k) => { const e = B.find((x) => x.key === k); return one.point.every((v, i) => v >= e.box[i] - 1e-6 && v <= e.box[i + 3] + 1e-6); }), 'the wall into the slab: boxes overlap 0.100 m at the least (the wall\'s half-thickness over the slab\'s edge), a point on the crossing, inside both');
   ok(K.clashes(A, B, { tolerance: 0.15 }).length === 0 && K.clashes(A, B, { tolerance: 0.05 }).length === res.length, 'tolerance 0.15 m drops them all (each overlaps 0.1 m), 0.05 m keeps them all');
   ok(K.clashes(A, K.elementsOf(m.batches, keys.filter((k) => m.classOf.get(k) === 'IfcFurniture'))).length === 0, 'walls against the furniture: none');
+  console.log('== faces that only touch');
+  const half = T(0.5, 0.5, 0, 1.5, 0.5, 0, 0.5, 1.5, 0);
+  const mid = K.triTouch(flat, 0, half, 0);
+  ok(mid && Math.abs(mid[2]) < 1e-9 && mid[0] > 0.5 && mid[1] > 0.5, 'coplanar triangles that overlap touch, at the middle of the shared area');
+  ok(K.triTouch(flat, 0, T(0, 0, 0, 2, 0, 0, 0, -2, 0), 0) === null, 'sharing an edge only is no touch');
+  ok(K.triTouch(flat, 0, T(2, 0, 0, 3, 0, 0, 2, -1, 0), 0) === null, 'sharing a corner only is no touch');
+  ok(K.triTouch(flat, 0, T(0.2, 0.2, 0.002, 1, 0.2, 0.002, 0.2, 1, 0.002), 0) === null, 'parallel 2 mm apart is no touch');
+  ok(K.triTouch(flat, 0, half, 0, true) === null && K.triTouch(flat, 0, T(0.5, 0.5, 0, 0.5, 1.5, 0, 1.5, 0.5, 0), 0, true) !== null, 'opposed only: equal normals are refused');
+  const block = (key, x0, y0, z0, x1, y1, z1) => {
+    const v = (i) => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0];
+    const faces = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]];
+    return { key, box: [x0, y0, z0, x1, y1, z1], tris: Float32Array.from(faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(v))) };
+  };
+  const beam = block(1, 0, 0, 0, 4, 0.3, 0.3);
+  const run = (other, o = {}) => K.clashes([beam], [other], { touch: true, ...o });
+  const rest = run(block(2, 1, 0.3, 0.05, 3, 0.6, 0.25));
+  ok(rest.length === 1 && rest[0].touch && rest[0].depth === 0 && Math.abs(rest[0].point[1] - 0.3) < 1e-6, 'a duct resting on a beam is one touch, at the contact');
+  ok(K.clashes([beam], [block(2, 1, 0.3, 0.05, 3, 0.6, 0.25)]).length === 0, 'and is not listed with touch off');
+  const sunk = run(block(2, 1, 0.28, 0.05, 3, 0.58, 0.25));
+  ok(sunk.length === 1 && !sunk[0].touch && Math.abs(sunk[0].depth - 0.02) < 1e-6, 'sunk 20 mm it is an overlap with its depth, not a touch');
+  ok(run(block(2, 1, 0.305, 0.05, 3, 0.6, 0.25)).length === 0, 'lifted 5 mm it is nothing');
+  ok(run(block(2, 1, 0.295, 0.05, 3, 0.6, 0.25)).length === 0, 'sunk 5 mm, under the tolerance: neither overlap nor touch');
+  ok(run(block(2, 4, 0.3, 0, 5, 0.6, 0.3)).length === 0 && run(block(2, 4, 0.3, 0.3, 5, 0.6, 0.6)).length === 0, 'sharing only an edge or only a corner: no touch');
+  ok(run(block(2, 4, 0, 0, 5, 0.3, 0.3))[0]?.touch === true, 'end to end, sharing a face: a touch');
+  ok(run(block(2, 1, 0.28, 0, 3, 0.58, 0.3)).every((c) => !c.touch), 'sunk 20 mm with flush sides: not called a touch');
+  ok(run(block(2, 1, 0.3, 0.05, 3, 0.6, 0.25), { shouldStop: () => true }).length === 0 && run(block(2, 1, 0.3, 0.05, 3, 0.6, 0.25), { skip: () => true }).length === 0, 'stop and skip are honored');
+  const off = K.clashes(A, B, { tolerance: 0.01 }), on = K.clashes(A, B, { tolerance: 0.01, touch: true });
+  ok(JSON.stringify(off) === JSON.stringify(res) && JSON.stringify(on.filter((c) => !c.touch)) === JSON.stringify(res) && on.every((c, i) => !c.touch || i >= res.length), 'the fixture: the overlaps are the same with touch on, the touches come after');
+  ok(on.some((c) => c.touch && /S-201/.test(nameOf(c.a) + nameOf(c.b)) && /W-20[12]/.test(nameOf(c.a) + nameOf(c.b))), 'the walls standing on the slab are touches (' + on.filter((c) => c.touch).length + ' in all)');
   ifcm.close();
   console.log(bad ? '\n' + bad + ' FAILED, ' + good + ' passed' : '\nall ' + good + ' clash checks passed');
   return bad ? 1 : 0;

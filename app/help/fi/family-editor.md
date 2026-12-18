@@ -95,7 +95,7 @@ Esikatselu on perhe kirjoitettuna IFC-muotoon samalla koodilla, joka tallentaa s
 
 {{ui:Save the family}} tarkistaa perheen ja piirtää jokaisen sen koon uudelleen. Se tekee uudelleen jokaisen sen elementin yhtenä kumottavana vaiheena. Jos koko ei voi piirtyä muutoksen kanssa (esimerkiksi kappaleella ei olisi leveyttä siinä koossa), mitään ei tallenneta, ja editori kertoo, mistä koosta on kyse.
 
-Jos joku muu on tallentanut saman perheen editorisi ollessa auki (Live TeamWork -istunnossa tai toisessa ikkunassa), {{ui:Save the family}} kieltäytyy ja kertoo sen. Se ei korvaa heidän muutostaan omallasi. Sulje editori, avaa perhe uudelleen nähdäksesi heidän muutoksensa ja tee omasi uudelleen.
+Jos joku muu on tallentanut saman perheen editorisi ollessa auki (TeamWork -istunnossa tai toisessa ikkunassa), {{ui:Save the family}} kieltäytyy ja kertoo sen. Se ei korvaa heidän muutostaan omallasi. Sulje editori, avaa perhe uudelleen nähdäksesi heidän muutoksensa ja tee omasi uudelleen.
 
 :::note
 Geometria tallennetaan IFC:n omina kappaleina: pursotuksina, pyöräytyksinä, pyyhkäistyinä ympyrälevyinä ja Boolen operaatioiden tuloksina. Mitään ei muunneta kolmioiden listaksi, joten tiedostot pysyvät pieninä, ja muut ohjelmat lukevat muodot muotoina. Profiilit, joissa on kaaria, tallentuvat IFC4:ssä kaarina. IFC2X3:ssa profiilissa ei ole kaarisegmenttejä, joten siellä kaaret tallennetaan lyhyinä suorina osina.

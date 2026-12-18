@@ -1,13 +1,13 @@
 ---
-title: Darbas su vienu modeliu kartu per Live TeamWork
-summary: Kas keičiasi BimCraft, kai esate Live TeamWork sesijoje iš CadCraft Studio: visų pakeitimai tame pačiame IFC modelyje, jūsų paties atšaukimas ir prisijungimas iš naršyklės tame pačiame tinkle.
+title: Darbas su vienu modeliu kartu per TeamWork
+summary: Kas keičiasi BimCraft, kai esate TeamWork sesijoje iš CadCraft Studio: visų pakeitimai tame pačiame IFC modelyje, jūsų paties atšaukimas ir prisijungimas iš naršyklės tame pačiame tinkle.
 keywords: live, live teamwork, studio live, kartu, bendradarbiauti, sesija, bendrinti live, prisijungti, ifc, savybės, pervardyti, žymeklis, rodyklė, matyti vienas kitą, vardai, spalva, pasirinkimas, anuliuoti, šeimininkas
 from: 32061b72
 ---
 
 ## Ką sužinosite
 
-Kas nutinka IFC modeliui, kai keli žmonės jį redaguoja tuo pačiu metu. CadCraft Studio pradeda ir prisijungia prie Live TeamWork sesijos (Bendrinti, Prisijungti); šis puslapis apie patį modelį.
+Kas nutinka IFC modeliui, kai keli žmonės jį redaguoja tuo pačiu metu. CadCraft Studio pradeda ir prisijungia prie TeamWork sesijos (Bendrinti, Prisijungti); šis puslapis apie patį modelį.
 
 ## Visi redaguoja vienu metu
 

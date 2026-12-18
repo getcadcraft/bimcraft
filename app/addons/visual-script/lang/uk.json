@@ -116,5 +116,15 @@
   "choice.window": "вікно",
   "choice.concrete": "бетон",
   "choice.wood": "дерево",
+  "tool": "Інструмент",
+  "tool.find": "Знайти інструмент",
+  "tool.close": "Закрити",
+  "tool.none": "Жоден інструмент не підходить.",
+  "tool.nomodel": "Спочатку відкрийте або створіть модель.",
+  "tool.required": "обовʼязковий",
+  "tool.unknown": "невідомий інструмент {name}",
+  "err.json": "{port}: це не дійсний JSON.",
+  "port.made": "створено",
+  "port.result": "результат",
   "port.levels": "рівні"
 }

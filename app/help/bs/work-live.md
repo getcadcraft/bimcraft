@@ -1,13 +1,13 @@
 ---
-title: Rad na jednom modelu zajedno uz Live TeamWork
-summary: Šta se mijenja u BimCraft-u dok ste u Live TeamWork sesiji iz CadCraft Studija: izmjene svih na istom IFC modelu, vlastito poništavanje i pridruživanje iz preglednika na istoj mreži.
+title: Rad na jednom modelu zajedno uz TeamWork
+summary: Šta se mijenja u BimCraft-u dok ste u TeamWork sesiji iz CadCraft Studija: izmjene svih na istom IFC modelu, vlastito poništavanje i pridruživanje iz preglednika na istoj mreži.
 keywords: live, live teamwork, studio live, zajedno, saradnja, sesija, podijeli uživo, pridruži se, ifc, svojstva, preimenuj, kursor, pokazivač, vidjeti jedni druge, imena, boja, odabir, poništi, domaćin
 from: 32061b72
 ---
 
 ## Šta ćete naučiti
 
-Šta se dešava s IFC modelom kad više ljudi istovremeno uređuje isti model. CadCraft Studio pokreće i pridružuje se Live TeamWork sesiji (Podijeli, Pridruži se); ova stranica govori o samom modelu.
+Šta se dešava s IFC modelom kad više ljudi istovremeno uređuje isti model. CadCraft Studio pokreće i pridružuje se TeamWork sesiji (Podijeli, Pridruži se); ova stranica govori o samom modelu.
 
 ## Svi uređuju istovremeno
 

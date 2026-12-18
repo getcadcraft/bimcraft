@@ -18,6 +18,7 @@
  */
 import { compileJS, constValue } from './compile-js.js';
 import { outputNode } from './graph.js';
+import { geoPlan } from './geo.js';
 import { nodeType, PBR_INPUTS } from './nodes.js';
 import { srgbEncode, srgbDecode, linearHex } from './lib.js';
 import { rgbToAp1, MAPPING } from '../render/pt-spec.js';
@@ -34,10 +35,14 @@ const qn = (x) => Math.min(255, Math.max(0, Math.floor(127 * x + 128.5)));
 export function planBake(graph) {
   const out = outputNode(graph), linked = new Set();
   for (const l of graph.links) if (l.to[0] === out.id) linked.add(l.to[1]);
+  // a graph read along geometry values has no surface directions: its normal and displacement have nothing to say
+  const geo = geoPlan(graph);
+  if (geo) { linked.delete('normal'); linked.delete('displacement'); }
   const has = (ids) => ids.some((i) => linked.has(i));
   return {
     need: { base: has(LAYER_INPUTS.base), data: has(LAYER_INPUTS.data), emit: has(LAYER_INPUTS.emit), height: has(LAYER_INPUTS.height) },
     linked,
+    geo,
     averaged: PBR_INPUTS.map((i) => i.id).filter((id) => linked.has(id) && !IN_LAYER.has(id)),
   };
 }
@@ -111,13 +116,13 @@ export function finishBake(graph, plan, px, { size, images = null, compiled = nu
   }
   if (px.emit) pbr.emission_color = rgbToAp1([mean(px.emit, 0, true), mean(px.emit, 1, true), mean(px.emit, 2, true)]);
   if (!px.base) pbr.specular_roughness = rough;
-  const mapping = P.mapping === 'box' ? MAPPING.BOX : P.mapping === 'triplanar' ? MAPPING.TRIPLANAR : MAPPING.UV;
+  const mapping = plan.geo ? MAPPING.GEO : P.mapping === 'box' ? MAPPING.BOX : P.mapping === 'triplanar' ? MAPPING.TRIPLANAR : MAPPING.UV;
   return {
     pbr,
     layers: { base: px.base, data: px.data, emit: px.emit },
     height: px.height,
     flags: { rough: plan.linked.has('specular_roughness'), normal: plan.linked.has('normal'), metal: plan.linked.has('base_metalness'), opacity: plan.linked.has('geometry_opacity') },
-    size: [P.width, P.height], mapping, sharpness: P.sharpness, normalStrength: P.normal_strength, displacementScale: P.displacement_scale,
+    size: plan.geo ? [1, 1] : [P.width, P.height], geo: plan.geo, mapping, sharpness: P.sharpness, normalStrength: P.normal_strength, displacementScale: P.displacement_scale,
     color: linearHex(baseLin), rough, metal, opacity, glass: pbr.transmission_weight, notes, linked: [...plan.linked],
   };
 }

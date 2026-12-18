@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metres",
   "dp.o.cadcraft.units.in": "Polzades",
   "dp.o.cadcraft.units.ft": "Peus",
+  "dp.o.cadcraft.units.usft": "peus d'agrimensura dels EUA",
   "dp.p.cadcraft.length.format": "Format de longitud",
   "dp.o.cadcraft.length.format.decimal": "Decimal",
   "dp.o.cadcraft.length.format.architectural": "Arquitectònic",

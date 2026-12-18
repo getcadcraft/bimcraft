@@ -67,7 +67,7 @@ Parehong kasangkapan sa disenyo ayon sa nailathalang mga pamamaraan ang dalawang
 ### Mga assistant at add-on
 
 - **Mas marami para sa AI assistant.** Maaari nang palitan ng pangalan ng assistant ang mga elemento at itakda ang mga halaga ng property, ilipat at burahin ang mga elemento, baguhin ang mga pader, pinto at bintana, i-export ang USD, at mag-render ng larawan o patakbuhin ang render queue; bawat pagbabago ay isang undo step. Tingnan ang [Hayaang gumawa ng AI assistant sa model mo](topic:assistants).
-- **Makakagawa ang add-on sa model.** Pinapayagan ng add-on API 1.1 ang isang add-on na gumawa ng pagbabago sa model bilang isang undo step (nakakarating ito sa Live TeamWork), basahin ang model, at basahin ang mga run ng tubo at duct, port, equipment at spool.
+- **Makakagawa ang add-on sa model.** Pinapayagan ng add-on API 1.1 ang isang add-on na gumawa ng pagbabago sa model bilang isang undo step (nakakarating ito sa TeamWork), basahin ang model, at basahin ang mga run ng tubo at duct, port, equipment at spool.
 - **Ang Plant add-on** (naka-off hanggang i-on mo ito sa {{ui:Settings}} › {{ui:General}} › {{ui:Add-ons}}): mga pipe spec na tinitingnan laban sa mga run, isometric drawing ng isang run bilang SVG at DXF na may bill of materials, generic na process equipment na may nozzle na inilagay sa model, router sa pagitan ng dalawang port, at pagsusuri ng factory layout. Kasangkapan sa pagdo-drafting, hindi pag-apruba ng engineering; English lamang ang mga salita nito.
 
 ## Binago
@@ -79,7 +79,7 @@ Parehong kasangkapan sa disenyo ayon sa nailathalang mga pamamaraan ang dalawang
 ## Naayos
 
 - Ang redo pagkatapos ng hakbang na lumikha ng bagong laki ng family ay pumapalya ("no size"). Ngayon, bawat hakbang ay gumagawa ng parehong IFC GlobalId kapag nag-redo, kaya gumagana ang redo para sa mga family at sa bawat ibang pagbabago.
-- Kapag dalawang tao ang nag-save ng parehong family (sa isang Live TeamWork session o dalawang window), tahimik na pinapalitan ng pangalawang save ang pagbabago ng una. Ngayon, tumatanggi na ito at sinasabi kung paano makikita ang pagbabago nila at muling gawin ang sa iyo.
+- Kapag dalawang tao ang nag-save ng parehong family (sa isang TeamWork session o dalawang window), tahimik na pinapalitan ng pangalawang save ang pagbabago ng una. Ngayon, tumatanggi na ito at sinasabi kung paano makikita ang pagbabago nila at muling gawin ang sa iyo.
 - Binasa ang model sa US survey feet bilang 0.3048 m bawat foot sa halip na 0.3048006096 m, kaya nailipat ang bawat georeferenced na IFC sa US feet sa mapa.
 - Ang family editor: hindi na naaalis ng pagsasara nito ang keyboard focus sa pahina, nananatiling nakikita ang Save nito sa telepono, at hindi na nagzu-zoom in ang telepono dahil sa mga field nito.
 

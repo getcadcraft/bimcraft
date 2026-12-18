@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metri",
   "dp.o.cadcraft.units.in": "Palci",
   "dp.o.cadcraft.units.ft": "Čevlji",
+  "dp.o.cadcraft.units.usft": "ameriški geodetski čevlji",
   "dp.p.cadcraft.length.format": "Oblika dolžine",
   "dp.o.cadcraft.length.format.decimal": "Decimalna",
   "dp.o.cadcraft.length.format.architectural": "Arhitekturna",

@@ -95,7 +95,7 @@ Pregled je obitelj zapisana kao IFC, istim kodom koji je sprema u model, i ponov
 
 {{ui:Spremi obitelj}} provjerava obitelj, zatim ponovno crta svaku njezinu veličinu i ponovno izrađuje svaki njezin element, kao jedan korak koji možete poništiti. Ako se veličina ne može nacrtati s promjenom (na primjer tijelu bi u toj veličini nedostajala širina), ništa se ne sprema i uređivač kaže koja je veličina.
 
-Ako je netko drugi spremio istu obitelj dok je vaš uređivač bio otvoren (u sesiji Live TeamWork ili u drugom prozoru), {{ui:Spremi obitelj}} odbija i to kaže, umjesto da zamijeni njihovu promjenu vašom. Zatvorite uređivač, ponovno otvorite obitelj da vidite njihovu promjenu i napravite svoju ponovno.
+Ako je netko drugi spremio istu obitelj dok je vaš uređivač bio otvoren (u sesiji TeamWork ili u drugom prozoru), {{ui:Spremi obitelj}} odbija i to kaže, umjesto da zamijeni njihovu promjenu vašom. Zatvorite uređivač, ponovno otvorite obitelj da vidite njihovu promjenu i napravite svoju ponovno.
 
 :::note
 Geometrija se sprema kao IFC-ova vlastita tijela: ekstruzije, rotacije, zakrivljeni diskovi i rezultati booleovih operacija. Ništa se ne pretvara u popis trokuta, pa datoteke ostaju male, a drugi programi mogu oblike čitati kao oblike. Profili s lukovima spremaju se s lukovima u IFC4; IFC2X3 nema lučne segmente u profilu, pa se tamo lukovi spremaju kao kratki ravni komadi.

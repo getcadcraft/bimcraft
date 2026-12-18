@@ -7,11 +7,14 @@
  *
  * Floors and ceilings are read from the shape they have in the file: an upright extruded outline, less the openings that void it
  * (stairwells, shafts, a floor's own holes). So it does not matter which tool or add-on made them. What is not read: a floor or
- * ceiling whose shape is anything else (a sloped or mesh solid, a revolved one), beams, ducts and roofs.
+ * ceiling whose shape is anything else (a sloped or mesh solid, a revolved one), ducts and roofs. Beams are read only for their
+ * bearing (beam-bearing-read.js), not as anything overhead.
  */
 import { ModelWriter } from './model-write.js';
 import { ids, val, apply4, inv4 } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
+import { readBearingInput } from './beam-bearing-read.js';
+import { getDisplayUnits } from './model-units.js';
 import { readWalls, wallType } from './model-walls.js';
 import { arcPoints } from './model-arcs.js';
 import { readOpenings } from './model-openings.js';
@@ -254,5 +257,7 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
     for (let i = 0; i <= n; i++) { const q = wallPoint(x, x.len * i / n), p = toWorld(x.storey, q); pts.push([p[0], p[1]]); }
     for (let i = 0; i < n; i++) solids.push({ a: pts[i], b: pts[i + 1], t: x.t, z0: base, z1: base + x.height });
   }
-  return { levels, walls: wallList, openings, doorPoints, rooms, pieces, stairs, ramps, slabs, guards, solids, covered: new Set() };
+  const bearing = safe(() => readBearingInput(w, walls), { beams: [], supports: [], raw: {} });
+  bearing.imperial = ['ftin', 'ft', 'in'].includes(getDisplayUnits());
+  return { bearing, levels, walls: wallList, openings, doorPoints, rooms, pieces, stairs, ramps, slabs, guards, solids, covered: new Set() };
 }

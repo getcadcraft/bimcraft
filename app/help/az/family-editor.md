@@ -95,7 +95,7 @@ Ailədən yerləşdirilən hər element birləşdiricilərini IFC faylında port
 
 {{ui:Save the family}} ailəni yoxlayır, sonra onun hər ölçüsünü yenidən çəkir və hər elementini yenidən yaradır — geri qaytarıla bilən bir addım kimi. Dəyişiklik ilə ölçü çəkilə bilmirsə (məsələn cismin o ölçüdə eni olmazdı), heç nə saxlanmır və redaktor hansı ölçü olduğunu deyir.
 
-Əgər redaktor açıq olarkən kimsə eyni ailəni saxlayıbsa (Live TeamWork sessiyasında və ya başqa pəncərədə), {{ui:Save the family}} imtina edir və bunu deyir, onların dəyişikliyini sizinkilə əvəz etmir. Redaktoru bağlayın, ailəni yenidən açıb onların dəyişikliyini görün və öz dəyişikliyinizi yenidən edin.
+Əgər redaktor açıq olarkən kimsə eyni ailəni saxlayıbsa (TeamWork sessiyasında və ya başqa pəncərədə), {{ui:Save the family}} imtina edir və bunu deyir, onların dəyişikliyini sizinkilə əvəz etmir. Redaktoru bağlayın, ailəni yenidən açıb onların dəyişikliyini görün və öz dəyişikliyinizi yenidən edin.
 
 :::note
 Həndəsə IFC-nin öz cisimlərində saxlanılır: ekstruziyalar, fırlatmalar, sürüşdürülmüş disklər və Bul nəticələri. Heç nə üçbucaqlar siyahısına çevrilmir, buna görə fayllar kiçik qalır və digər proqramlar formaları forma kimi oxuya bilir. Qövslü profillər IFC4-də qövslərlə saxlanılır; IFC2X3-də profildə qövs seqmenti yoxdur, orada qövslər qısa düz parçalar kimi saxlanılır.

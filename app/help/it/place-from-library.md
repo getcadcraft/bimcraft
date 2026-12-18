@@ -46,7 +46,7 @@ In {{ui:Disegna}}, selezionare l'elemento nella pianta. Compare una maniglia qua
 - Premere {{key:R}} per ruotarlo di 90°.
 - Nelle **Proprietà** (anche nella vista 3D), digitare **X**, **Y** e **Rotazione (°)**, oppure fare clic su **Ruota di 90°**.
 
-Ogni spostamento è un passo di annullamento e viaggia in Live TeamWork. L'elemento mantiene il suo numero di elemento, i suoi dati di libreria e la sua altezza sopra il livello. Non ancora implementato: trascinarlo nella vista 3D.
+Ogni spostamento è un passo di annullamento e viaggia in TeamWork. L'elemento mantiene il suo numero di elemento, i suoi dati di libreria e la sua altezza sopra il livello. Non ancora implementato: trascinarlo nella vista 3D.
 
 ## Cosa si dovrebbe vedere
 

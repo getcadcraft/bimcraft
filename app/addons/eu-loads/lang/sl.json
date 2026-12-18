@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Evropske toplotne in hladilne obremenitve",
   "eul.tab": "Evropske obremenitve",
+  "eul.show.design": "Projektna toplotna obremenitev (evropske obtežbe)",
   "eul.notice": "Pripomoček za načrtovalca HVAC, ne certifikat. Projektna toplotna obremenitev sledi metodi standarda EN 12831-1:2017, urni rezultati pa metodi standarda EN ISO 52016-1:2017, zapisani tukaj po samih metodah. Nobena vrednost nacionalnega priloga ni priložena: vrednosti, označene z „Vnesete sami“, vnesite sami iz lastnega izvoda standarda. Pred dimenzioniranjem opreme preverite vsak rezultat.",
   "eul.method": "Metode: projektna toplotna obremenitev {heat}; urno ogrevanje in hlajenje {hourly}; tla na terenu {ground} (plošča na terenu).",
   "eul.sec.country": "Država in nacionalne vrednosti",

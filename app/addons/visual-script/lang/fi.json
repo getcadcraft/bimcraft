@@ -114,5 +114,15 @@
   "choice.window": "ikkuna",
   "choice.concrete": "betoni",
   "choice.wood": "puu",
+  "tool": "Työkalu",
+  "tool.find": "Etsi työkalu",
+  "tool.close": "Sulje",
+  "tool.none": "Mikään työkalu ei täsmää.",
+  "tool.nomodel": "Avaa tai aloita malli ensin.",
+  "tool.required": "pakollinen",
+  "tool.unknown": "tuntematon työkalu {name}",
+  "err.json": "{port}: ei ole kelvollista JSONia.",
+  "port.made": "tehty",
+  "port.result": "tulos",
   "port.levels": "tasot"
 }

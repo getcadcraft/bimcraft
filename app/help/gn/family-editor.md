@@ -95,7 +95,7 @@ Las **manijas** son puntos sobre la vista previa: **La medida** muestra una mani
 
 {{ui:Save the family}} verifica la familia, luego vuelve a dibujar cada una de sus medidas y vuelve a generar cada uno de sus elementos, como un solo paso que puede deshacer. Si una medida no se puede dibujar con el cambio (por ejemplo, un sólido quedaría sin ancho en esa medida), no se guarda nada y el editor indica cuál medida es.
 
-Si otra persona guardó la misma familia mientras su editor estaba abierto (en una sesión de Live TeamWork, o en otra ventana), {{ui:Save the family}} lo rechaza y lo informa, en lugar de reemplazar su cambio por el suyo. Cierre el editor, abra la familia de nuevo para ver el cambio de la otra persona, y vuelva a hacer el suyo.
+Si otra persona guardó la misma familia mientras su editor estaba abierto (en una sesión de TeamWork, o en otra ventana), {{ui:Save the family}} lo rechaza y lo informa, en lugar de reemplazar su cambio por el suyo. Cierre el editor, abra la familia de nuevo para ver el cambio de la otra persona, y vuelva a hacer el suyo.
 
 :::note
 La geometría se guarda como los sólidos propios de IFC: extrusiones, revoluciones, discos barridos y resultados booleanos. No se convierte en una lista de triángulos, así los archivos quedan chicos y otros programas pueden leer las formas como formas. Los perfiles con arcos se guardan con arcos en IFC4; IFC2X3 no tiene segmentos de arco en un perfil, así que allí los arcos se guardan como tramos rectos cortos.

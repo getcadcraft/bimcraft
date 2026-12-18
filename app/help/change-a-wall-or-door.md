@@ -79,6 +79,19 @@ When one wall is picked, it shows three grips: a square at each end and a circle
 4. Or drag it along its wall, or onto another wall: see [Doors and windows](topic:doors-and-windows).
 5. Or give it a **Style**, a named set of settings used on many doors or windows and changed in one place: see [Styles](topic:doors-and-windows).
 
+## Replace a door, a window, a wall or a piece of furniture
+
+In the lab. To turn a door you placed into a window (or into another kind of door), pick it and choose {{ui:Replace…}}: in the right-click menu, in the {{ui:Modify}} menu, or in the command list. One list opens for what you picked, grouped by kind, and each choice shows the size it would give:
+
+- **Doors**: any door type, any window type, or a plain wall opening.
+- **Windows**: any window type, any door type, or a plain wall opening.
+- **Walls**: {{ui:Replace…}} opens {{ui:Swap type}}, the same list as before.
+- **Furniture**: another piece of the starter furniture, in the same place, turned the same way, on the same level.
+
+The new one stays in the same wall, on the same center. It keeps its width and height when the new type allows them (a type allows from 40 % to 250 % of its own size); otherwise it takes the type's own size, and the list shows that size before you choose. A door that becomes a window gets the window's usual sill, and the window is never taller than the door was; a window that becomes a door stands on the floor. The hinge side is kept between doors. Pick many and they all change in one step: {{ui:Undo}} takes them all back. If the new one would not fit in the wall or would reach another opening, nothing changes and the status line says why.
+
+After a replace the new elements are picked and **Properties** shows them. {{ui:Change to window}}, {{ui:Change to door}} and {{ui:Change to opening}} in the right-click menu do the quick versions without the list (the first window or door type); they work in the plan and in the 3D view.
+
 ## Change an opening to a door or window, and back
 
 In the lab. A wall can have an opening with no door or window in it: see [Shape a wall](topic:wall-shape). It changes in one step:

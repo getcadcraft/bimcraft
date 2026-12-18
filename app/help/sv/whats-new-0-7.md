@@ -67,7 +67,7 @@ Båda är konstruktionshjälpmedel enligt publicerade metoder, inte underlag fö
 ### Assistenter och tillägg
 
 - **Mer för AI-assistenter.** En assistent kan nu byta namn på element och sätta egenskapsvärden, flytta och ta bort element, ändra väggar, dörrar och fönster, exportera USD, och rendera en bild eller köra renderingskön; varje ändring är ett ångra-steg. Se [Låt en AI-assistent arbeta med din modell](topic:assistants).
-- **Tillägg kan bygga i modellen.** Tilläggs-API 1.1 låter ett tillägg göra en ändring i modellen som ett ångra-steg (den följer med i Live TeamWork), läsa modellen, och läsa rör- och kanalsträckor, portar, utrustning och spolar.
+- **Tillägg kan bygga i modellen.** Tilläggs-API 1.1 låter ett tillägg göra en ändring i modellen som ett ångra-steg (den följer med i TeamWork), läsa modellen, och läsa rör- och kanalsträckor, portar, utrustning och spolar.
 - **Plant-tillägget** (avstängt tills du slår på det i {{ui:Inställningar}} › {{ui:Allmänt}} › {{ui:Tillägg}}): rörspecifikationer kontrollerade mot sträckorna, isometriska ritningar av en sträcka som SVG och DXF med en stycklista, generisk processutrustning med munstycken placerad i modellen, en router mellan två portar, och en kontroll av fabrikens layout. Ett ritningshjälpmedel, inte ett tekniskt godkännande; dess texter finns bara på engelska.
 
 ## Ändrat
@@ -79,7 +79,7 @@ Båda är konstruktionshjälpmedel enligt publicerade metoder, inte underlag fö
 ## Åtgärdat
 
 - Gör om efter ett steg som skapade en ny familjestorlek misslyckades (”ingen storlek”). Varje steg skapar nu samma IFC GlobalIds igen vid ett gör om, så gör om fungerar för familjer och alla andra ändringar.
-- När två personer sparade samma familj (i en Live TeamWork-session eller i två fönster) ersatte den andra sparningen tyst den första personens ändring. Nu vägrar den och säger hur man ser deras ändring och gör sin egen igen.
+- När två personer sparade samma familj (i en TeamWork-session eller i två fönster) ersatte den andra sparningen tyst den första personens ändring. Nu vägrar den och säger hur man ser deras ändring och gör sin egen igen.
 - En modell i US survey feet lästes som 0.3048 m per fot i stället för 0.3048006096 m, vilket flyttade varje georefererad IFC i US-fot på kartan.
 - Familjeredigeraren: när den stängs flyttas tangentbordsfokus inte längre till sidan, dess {{ui:Spara}} förblir synlig på en telefon, och dess fält får inte längre telefonen att zooma in.
 

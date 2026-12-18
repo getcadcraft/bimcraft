@@ -1,13 +1,13 @@
 ---
-title: Kufanya kazi kwenye modeli moja pamoja na Live TeamWork
-summary: Kinachobadilika katika BimCraft ukiwa kwenye kipindi cha Live TeamWork kutoka CadCraft Studio: mabadiliko ya kila mtu kwenye modeli ile ile ya IFC, kutendua kwako mwenyewe, na kujiunga kutoka kivinjari kwenye mtandao mmoja.
+title: Kufanya kazi kwenye modeli moja pamoja na TeamWork
+summary: Kinachobadilika katika BimCraft ukiwa kwenye kipindi cha TeamWork kutoka CadCraft Studio: mabadiliko ya kila mtu kwenye modeli ile ile ya IFC, kutendua kwako mwenyewe, na kujiunga kutoka kivinjari kwenye mtandao mmoja.
 keywords: live, live teamwork, studio live, pamoja, shirikiana, kipindi, shiriki live, jiunge, ifc, sifa, badili jina, kielekezi, pointa, onana, majina, rangi, uteuzi, tendua, mwenyeji
 from: 32061b72
 ---
 
 ## Utajifunza nini
 
-Kinachotokea kwa modeli ya IFC watu kadhaa wanapoihariri kwa wakati mmoja. CadCraft Studio huanzisha na kujiunga na kipindi cha Live TeamWork (Shiriki, Jiunge); ukurasa huu unahusu modeli yenyewe.
+Kinachotokea kwa modeli ya IFC watu kadhaa wanapoihariri kwa wakati mmoja. CadCraft Studio huanzisha na kujiunga na kipindi cha TeamWork (Shiriki, Jiunge); ukurasa huu unahusu modeli yenyewe.
 
 ## Kila mtu anahariri kwa wakati mmoja
 

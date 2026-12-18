@@ -116,5 +116,15 @@
   "choice.window": "okno",
   "choice.concrete": "beton",
   "choice.wood": "les",
+  "tool": "Orodje",
+  "tool.find": "Poišči orodje",
+  "tool.close": "Zapri",
+  "tool.none": "Nobeno orodje se ne ujema.",
+  "tool.nomodel": "Najprej odprite ali začnite model.",
+  "tool.required": "obvezno",
+  "tool.unknown": "neznano orodje {name}",
+  "err.json": "{port}: to ni veljaven JSON.",
+  "port.made": "ustvarjeno",
+  "port.result": "rezultat",
   "port.levels": "nivoji"
 }

@@ -47,7 +47,7 @@ Að draga spjald hefur engan eigin lykil. Klofni hnappurinn, eða venjulegi hnap
 - Ýttu á {{key:R}} til að snúa honum um 90°.
 - Í **Eiginleikum** (líka í þrívíddarútsýninu), sláðu inn **X**, **Y** og **Snúning (°)**, eða smelltu á **Snúa um 90°**.
 
-Hver færsla er eitt skref af afturköllun og ferðast í Live TeamWork. Hluturinn heldur liðarnúmeri sínu, safngögnum sínum og hæð sinni yfir hæðinni. Ekki enn tilbúið: að draga hann í þrívíddarútsýninu.
+Hver færsla er eitt skref af afturköllun og ferðast í TeamWork. Hluturinn heldur liðarnúmeri sínu, safngögnum sínum og hæð sinni yfir hæðinni. Ekki enn tilbúið: að draga hann í þrívíddarútsýninu.
 
 ## Hvað þú ættir að sjá
 

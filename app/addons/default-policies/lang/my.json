@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "မီတာ",
   "dp.o.cadcraft.units.in": "လက်မ",
   "dp.o.cadcraft.units.ft": "ပေ",
+  "dp.o.cadcraft.units.usft": "US survey ပေ",
   "dp.p.cadcraft.length.format": "အရှည် ပုံစံ",
   "dp.o.cadcraft.length.format.decimal": "ဒဿမ",
   "dp.o.cadcraft.length.format.architectural": "ဗိသုကာ",

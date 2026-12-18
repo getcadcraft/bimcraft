@@ -23,7 +23,7 @@ A két pont a 3D nézetben is kattintható: a Mozgatás bekapcsolt állapotában
 
 A fal magával viszi az ajtóit és ablakait. A megrajzolt födém magával viszi a nyílásait. A helyiségek, valamint a falakat követő födémek és mennyezetek frissülnek. A mozgatott falhoz csatlakozó falak a helyükön maradnak.
 
-Minden mozgatás egy módosítás: egy {{key:Mod+Z}} visszavonja, és eljut mindenkihez egy Live TeamWork munkamenetben. Egy elhelyezett könyvtári elem nem másolható így; használja a {{ui:Szerkesztés}} › {{ui:Másolás}} és {{ui:Beillesztés}} lehetőséget.
+Minden mozgatás egy módosítás: egy {{key:Mod+Z}} visszavonja, és eljut mindenkihez egy TeamWork munkamenetben. Egy elhelyezett könyvtári elem nem másolható így; használja a {{ui:Szerkesztés}} › {{ui:Másolás}} és {{ui:Beillesztés}} lehetőséget.
 
 ## Igazítás
 

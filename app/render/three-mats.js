@@ -52,7 +52,7 @@ function nodeTextures(m, size) {
     for (let i = 0; i < n; i++) { d[i * 4] = src[i * 4]; d[i * 4 + 1] = src[i * 4 + 1]; d[i * 4 + 2] = src[i * 4 + 2]; d[i * 4 + 3] = a === null ? 255 : a(i); }
     return d;
   };
-  c = { w: size, h: size, size: L.size, node: true };
+  c = { w: size, h: size, size: L.size, node: true, geo: L.geo || null };
   if (L.base) c.map = dataTexture(rgb(L.base), size, size, true);
   if ((L.base && L.rough) || (L.data && L.metal)) {
     const d = new Uint8ClampedArray(n * 4);
@@ -70,7 +70,11 @@ function nodeTextures(m, size) {
   }
   if (L.data && L.opacity) { const d = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { d[i * 4 + 1] = L.data[i * 4 + 3]; d[i * 4 + 3] = 255; } c.alpha = dataTexture(d, size, size, false); }
   if (L.emit) c.emissive = dataTexture(rgb(L.emit), size, size, true);
-  for (const k of ['map', 'rm', 'normal', 'alpha', 'emissive']) if (c[k]) uvTransform(c[k], c.size);
+  for (const k of ['map', 'rm', 'normal', 'alpha', 'emissive']) if (c[k]) {
+    uvTransform(c[k], c.size);
+    // a picture read along geometry values does not repeat, and mip levels would blur its values into each other
+    if (c.geo) { c[k].wrapS = c[k].wrapT = THREE.ClampToEdgeWrapping; c[k].generateMipmaps = false; c[k].minFilter = THREE.LinearFilter; c[k].needsUpdate = true; }
+  }
   cache.set(key, c);
   return c;
 }
@@ -120,7 +124,57 @@ function setNodeMaterial(mat, m, size, lambert) {
     mat.metalness = mat.metalnessMap ? 1 : m.metal;
   }
   mat.userData.ccRev = m.rev;
+  setGeo(mat, tx.geo || null);
   mat.needsUpdate = true;
+}
+
+// ---- materials that read geometry (shading/geo.js): the vertex shader makes their texture coordinates (materials.js geoUV) ----
+const GEO_HEAD = `
+uniform vec4 ccGeoA; uniform vec4 ccGeoB; uniform vec4 ccGeoRange;
+float ccGeoValue(vec4 a, vec3 p, vec3 n) {
+  mat3 M = mat3(modelMatrix);
+  vec3 s = vec3(length(M[0]), length(M[1]), length(M[2]));
+  bool world = a.z > 0.5;
+  int i = int(a.y);
+  if (a.x < 0.5) return world ? (modelMatrix * vec4(p, 1.0))[i] : p[i] * s[i];
+  vec3 q = normalize(world ? transpose(inverse(M)) * n : n / s);
+  return a.x < 1.5 ? degrees(acos(clamp(q.z, -1.0, 1.0))) : q[i];
+}
+`;
+const GEO_UV = `
+{
+  vec2 ccUv = vec2(0.5);
+  if (ccGeoA.w > 0.5) ccUv.x = (ccGeoValue(ccGeoA, position, normal) - ccGeoRange.x) / (ccGeoRange.y - ccGeoRange.x);
+  if (ccGeoB.w > 0.5) ccUv.y = (ccGeoValue(ccGeoB, position, normal) - ccGeoRange.z) / (ccGeoRange.w - ccGeoRange.z);
+  #ifdef USE_MAP
+  vMapUv = ccUv;
+  #endif
+  #ifdef USE_ROUGHNESSMAP
+  vRoughnessMapUv = ccUv;
+  #endif
+  #ifdef USE_METALNESSMAP
+  vMetalnessMapUv = ccUv;
+  #endif
+  #ifdef USE_ALPHAMAP
+  vAlphaMapUv = ccUv;
+  #endif
+  #ifdef USE_EMISSIVEMAP
+  vEmissiveMapUv = ccUv;
+  #endif
+}
+`;
+function setGeo(mat, geo) {
+  const U = mat.userData.ccGeoU || (mat.userData.ccGeoU = { ccGeoA: { value: new THREE.Vector4() }, ccGeoB: { value: new THREE.Vector4() }, ccGeoRange: { value: new THREE.Vector4() } });
+  const axes = geo ? geo.axes : [];
+  [U.ccGeoA.value, U.ccGeoB.value].forEach((v, k) => { const a = axes[k]; if (a) v.set({ p: 0, slope: 1, n: 2 }[a.q], a.i, a.space === 'world' ? 1 : 0, 1); else v.set(0, 0, 0, 0); });
+  U.ccGeoRange.value.set(axes[0]?.lo ?? 0, axes[0]?.hi ?? 1, axes[1]?.lo ?? 0, axes[1]?.hi ?? 1);
+  mat.userData.ccGeo = !!geo;
+  mat.customProgramCacheKey = () => (mat.userData.ccGeo ? 'ccgeo' : '');
+  mat.onBeforeCompile = (shader) => {
+    if (!mat.userData.ccGeo) return;
+    Object.assign(shader.uniforms, U);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>' + GEO_HEAD).replace('#include <uv_vertex>', '#include <uv_vertex>' + GEO_UV);
+  };
 }
 function nodeMaterial(m, { size, clipping, front, lambert, fog }) {
   const common = { side: front ? THREE.FrontSide : THREE.DoubleSide, fog, clippingPlanes: clipping, clipShadows: true };
@@ -169,7 +223,7 @@ export function swatchPixels(id, px = 48) {
   if (m.node) {
     // a node material: its base layer at the swatch's size (or its flat colour)
     const L = m.layers(64);
-    if (L && L.base) {
+    if (L && L.base && !L.geo) {
       const k = 64 / px;
       for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
         const i = (Math.min(63, Math.floor((px - 1 - y) * k)) * 64 + Math.min(63, Math.floor(x * k))) * 4;

@@ -24,7 +24,7 @@ Obe tačke se mogu kliknuti i u 3D prikazu: dok je Pomeri uključen, pokazivač 
 
 Zid povlači svoja vrata i prozore sa sobom. Nacrtana ploča povlači svoje otvore. Prostorije, podovi i plafoni koji prate zidove se ažuriraju. Zidovi koji su se spajali sa pomerenim zidom ostaju tamo gde jesu.
 
-Svako pomeranje je jedna promena: jedan {{key:Mod+Z}} je poništava, i prenosi se svima u sesiji Live TeamWork. Postavljena stavka biblioteke ne može da se kopira na ovaj način; koristite {{ui:Edit}} › {{ui:Copy}} i {{ui:Paste}}.
+Svako pomeranje je jedna promena: jedan {{key:Mod+Z}} je poništava, i prenosi se svima u sesiji TeamWork. Postavljena stavka biblioteke ne može da se kopira na ovaj način; koristite {{ui:Edit}} › {{ui:Copy}} i {{ui:Paste}}.
 
 ## Poravnanje
 

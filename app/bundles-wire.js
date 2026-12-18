@@ -225,9 +225,11 @@ export function mountBundlesWire(ctx) {
   if (calcPane) {
     ST.mepCalcUi = mountMepCalc(calcPane, {
       w: () => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('mepc.needs-ifc')); return new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid); },
-      apply: async (label, op) => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('mepc.needs-ifc')); const r = ST.editor.modelChange(op, { label, verb: t('mepc.verb') }); ST.propIx = null; afterEdit(); renderQto(); return r; },
-      problems: window.ccProblems,
+      apply: async (label, op) => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('mepc.needs-ifc')); const r = ST.editor.modelChange(op, { label, verb: t('mepc.verb') }); ST.propIx = null; afterEdit(); renderQto(); ST.modelUi?.edited?.(); return r; },
+      get problems() { return window.ccProblems; },   // read when used: the Problems module may load after this pane is mounted
       save: (name, text) => download(name, text, 'text/csv'),
+      show: (guids) => ST.designUi?.show(guids),   // a finding's click: pick those elements and frame them
+      stamp: () => (ST.editor ? [ST.editor, ST.editor.changes.length, ST.editor.changes[ST.editor.changes.length - 1]] : []),   // changes when the model does (edit, undo, another file)
       // MW.452: Color by pressure zone: express ids of parts → '#rrggbb' (null = the file's own colours); the plan takes the same colours
       paint: (m) => { if (!ST.viewer) return; if (!m) ST.viewer.setColors(null); else { if (ST.mode !== 'ifc' || !ST.model) return; ST.propIx = null; const ix = index(); ST.viewer.setColors(new Map([...m].map(([id, col]) => [ix.keyBase + id, col]))); } window.dispatchEvent(new Event('bimcraft-look')); },
     });

@@ -18,15 +18,15 @@
  */
 import { op, settleFor } from './model-ops.js';
 import { readLevels } from './model-levels.js';
-import { addWall } from './model-walls.js';
-import { addFloor } from './model-slabs.js';
-import { placeRoofPlaneIn } from './res-roofplane.js';
+import { buildShellIn, gableEnds } from './building-from-numbers.js';   // MW.966: Develop uses the generator
 import { addBuilding, buildingsOf, storeyNames, uniqueBuildingName } from './building-add.js';
-import { ids, val, inv4, apply4 } from './ifc-util.js';
+import { ids, val, apply4 } from './ifc-util.js';
 import { scaleT } from './model-write.js';
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 export const MASS_PSET = 'CadCraft_SiteMass';
+/** MW.966: what a city model said about a building (cityjson-mass.js writes it on the mass). */
+export const CITY_PSET = 'CadCraft_CityModel';
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 /** The footprint of a proxy: its extruded profile's outline, world mm. */
@@ -81,7 +81,7 @@ export function readMasses(w) {
       floorHeight: (Number(ps.FloorHeight) || 0) * w.unitMm, footprint: Number(ps.FootprintArea) || 0, gfa: Number(ps.GrossFloorArea) || 0,
       base: String(ps.BaseOnSlope || ''), parcel: String(ps.Parcel || ''), building, storeys: levels.filter((l) => mine.has(l.id)).map((l) => l.id), pts, solid,
       // 0.15 MW.695: a neighboring building fetched from the map sits on the site with no storeys until it is developed
-      neighbor: ps.Neighbor === 'yes', height: (Number(ps.Height) || 0) * w.unitMm, heightFrom: String(ps.HeightFrom || ''), source: String(ps.Source || ''), key: String(ps.Key || ''),
+      neighbor: ps.Neighbor === 'yes', roofKind: String(ps.RoofKind || ''), pitch: Number(ps.RoofPitch) || 0, attrs: w.readPset(id, CITY_PSET), height: (Number(ps.Height) || 0) * w.unitMm, heightFrom: String(ps.HeightFrom || ''), source: String(ps.Source || ''), key: String(ps.Key || ''),
     });
   }
   return out;
@@ -125,32 +125,13 @@ export function developMass({ guid, typeKey = 'ext-2x6', roof = false }) {
     if (!m.storeys.length) refuse('model.err.mass.nostoreys');
     if (m.pts.length < 3 || Math.abs(area(m.pts)) < 1) refuse('model.err.mass.shape');
     const levels = readLevels(w).filter((l) => m.storeys.includes(l.id));
-    const walls = [], floors = [];
-    levels.forEach((l, k) => {
-      const inv = inv4(w.storeyWorld(l.id));
-      const plan = m.pts.map((p) => { const q = apply4(inv, p[0], p[1], 0); return [q[0], q[1]]; });
-      const above = levels[k + 1];
-      for (let i = 0; i < plan.length; i++) {
-        const a = plan[i], b = plan[(i + 1) % plan.length];
-        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) continue;
-        const r = addWall(w, { storey: l.id, a, b, typeKey, topLevel: above ? above.guid : '', height: above ? 0 : (m.floorHeight || l.height), extSide: 'right', justification: 'exterior' });
-        walls.push(r.id);
-      }
-    });
-    settleFor(w, levels.map((l) => l.id));
-    for (const l of levels) {
-      const inv = inv4(w.storeyWorld(l.id));
-      const plan = m.pts.map((p) => { const q = apply4(inv, p[0], p[1], 0); return [q[0], q[1]]; });
-      const r = addFloor(w, { storey: l.id, seed: insidePoint(plan), mode: 'building', kind: 'concrete' });
-      floors.push(r.id);
-    }
-    // 0.15 MW.695: a flat roof over the footprint, on top of the highest walls (a roof plane at no pitch; change its pitch in Properties)
-    const roofs = [];
-    if (roof && levels.length) {
-      const top = levels[levels.length - 1], inv = inv4(w.storeyWorld(top.id));
-      const plan = m.pts.map((p) => { const q = apply4(inv, p[0], p[1], 0); return [q[0], q[1]]; });
-      roofs.push(placeRoofPlaneIn(w, { level: top.guid, host: top.guid, points: plan, pitch: 0, base: m.floorHeight || top.height, thickness: 8 * 25.4 }).id);
-    }
+    // MW.966: a roof only when asked, of the kind the mass states (a city model's), else flat (change it in Properties). A kind this footprint cannot take falls back.
+    let kind = roof ? m.roofKind || 'flat' : '';
+    if (kind === 'gable' && m.pts.length !== 4 && !gableEnds(m.pts).length) kind = 'hip';
+    if (kind === 'barrel' && m.pts.length !== 4) kind = 'flat';
+    const made = buildShellIn(w, { levels, pts: m.pts, topHeight: m.floorHeight, wallType: typeKey, roof: kind, pitch: m.pitch || 30, overhang: m.roofKind ? 300 : 0 });
+    const { walls, floors, roofs } = made;
+    if (m.attrs) w.upsertPset(m.building, CITY_PSET, Object.entries(m.attrs).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, 'IFCLABEL', String(v)]));
     // the building keeps the study's numbers; the proxy has done its work
     w.upsertPset(m.building, MASS_PSET, [['MassId', 'IFCLABEL', m.massId], ['Use', 'IFCLABEL', m.use], ['Floors', 'IFCINTEGER', m.floors], ['Developed', 'IFCBOOLEAN', true], ['BaseOnSlope', 'IFCLABEL', m.base], ['Parcel', 'IFCLABEL', m.parcel],
       ...(m.neighbor ? [['Source', 'IFCLABEL', m.source], ['HeightFrom', 'IFCLABEL', m.heightFrom], ['Key', 'IFCLABEL', m.key]] : [])]);

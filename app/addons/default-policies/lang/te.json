@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "మీటర్లు",
   "dp.o.cadcraft.units.in": "అంగుళాలు",
   "dp.o.cadcraft.units.ft": "అడుగులు",
+  "dp.o.cadcraft.units.usft": "US సర్వే అడుగులు",
   "dp.p.cadcraft.length.format": "పొడవు ఫార్మాట్",
   "dp.o.cadcraft.length.format.decimal": "దశాంశం",
   "dp.o.cadcraft.length.format.architectural": "ఆర్కిటెక్చరల్",

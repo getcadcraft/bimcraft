@@ -119,7 +119,7 @@ Dette er ændringerne i BimCraft 0.8 (2026-11-01) og 0.8.1 (2026-11-02) sammenli
 
 **Tegn og redigér**
 
-- **Flyt, Justér og Fordel.** Under {{ui:Build}}. {{key:Shift+M}} starter Flyt (almindelig {{key:M}} er stadig Mål). Flyt kopierer undervejs med {{key:C}}, hvert trin er ét fortrydelsestrin, og det virker i en Live TeamWork-session. Se [Flyt, kopiér, justér og fordel](topic:move-align-distribute).
+- **Flyt, Justér og Fordel.** Under {{ui:Build}}. {{key:Shift+M}} starter Flyt (almindelig {{key:M}} er stadig Mål). Flyt kopierer undervejs med {{key:C}}, hvert trin er ét fortrydelsestrin, og det virker i en TeamWork-session. Se [Flyt, kopiér, justér og fordel](topic:move-align-distribute).
 - **Billeder under planen.** {{ui:Build}} › {{ui:Billede}} placerer en PNG, JPEG eller WebP under en etages plan eller på et lodret plan. Sæt skalaen med to punkter, og flyt, drej, udtoning og lås den. Et område kopieret i MarkupCraft indsættes i sit arks skala. Se [Læg et billede under planen](topic:pictures-as-backgrounds).
 - **Vægge fra en scanning.** Med en scanning åben kommer vægge, døre og rum som forslag, som du beholder eller afviser et for et, i ét fortrydelsestrin. Kun vægge i to vinkelrette retninger findes. Se [Lav vægge af en scanning](topic:scan-to-walls).
 - **Optegn, penne og trappe fra en skitse.** {{ui:Optegn}} viser en anden etage stiplet under planen. {{ui:Penne}} giver vægge, døre og vinduer deres egen linjetykkelse i én visning. {{ui:Skitsér trappe}} gør en gangsti til en trappe. Et Wavefront OBJ-net åbnes. Se [Optegn en etage, penne og en trappe fra en skitse](topic:trace-pens-stairs-obj).

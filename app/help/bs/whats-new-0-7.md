@@ -67,7 +67,7 @@ Oba su pomagala za projektovanje po objavljenim metodama, a ne proračuni uskla�
 ### Pomoćnici i dodaci
 
 - **Više za AI pomoćnike.** Pomoćnik sada može preimenovati elemente i postaviti vrijednosti svojstava, pomjeriti i izbrisati elemente, mijenjati zidove, vrata i prozore, izvesti USD, i renderovati sliku ili pokrenuti red za renderovanje; svaka izmjena je jedan korak poništavanja. Vidi [Pustite AI pomoćnika da radi s vašim modelom](topic:assistants).
-- **Dodaci mogu graditi u modelu.** API dodataka 1.1 omogućava dodatku da napravi izmjenu u modelu kao jedan korak poništavanja (putuje u Live TeamWork-u), čita model, i čita vodove cijevi i kanala, portove, opremu i spulove.
+- **Dodaci mogu graditi u modelu.** API dodataka 1.1 omogućava dodatku da napravi izmjenu u modelu kao jedan korak poništavanja (putuje u TeamWork-u), čita model, i čita vodove cijevi i kanala, portove, opremu i spulove.
 - **Plant dodatak** (isključen dok ga ne uključite u {{ui:Postavke}} › {{ui:Opšte}} › {{ui:Dodaci}}): specifikacije cijevi provjerene naspram vodova, izometrijski crteži voda kao SVG i DXF s spiskom materijala, generička procesna oprema s priključcima postavljena u model, usmjerivač između dva porta, i provjera rasporeda postrojenja. Pomagalo za crtanje, a ne inženjersko odobrenje; njegove riječi su samo na engleskom.
 
 ## Promijenjeno
@@ -79,7 +79,7 @@ Oba su pomagala za projektovanje po objavljenim metodama, a ne proračuni uskla�
 ## Ispravljeno
 
 - Ponovno (redo) nakon koraka koji je napravio novu veličinu familije nije uspjelo („nema veličine“). Svaki korak sada pravi iste IFC GlobalId-jeve pri ponovnom, pa ponovno radi za familije i svaku drugu izmjenu.
-- Kad su dvije osobe sačuvale istu familiju (u sesiji Live TeamWork ili dva prozora), drugo čuvanje je tiho zamijenilo promjenu prvog. Sada odbija i kaže kako da vidite njihovu promjenu i ponovo napravite svoju.
+- Kad su dvije osobe sačuvale istu familiju (u sesiji TeamWork ili dva prozora), drugo čuvanje je tiho zamijenilo promjenu prvog. Sada odbija i kaže kako da vidite njihovu promjenu i ponovo napravite svoju.
 - Model u američkim geodetskim stopama čitao se kao 0.3048 m po stopi umjesto 0.3048006096 m, što je pomjeralo svaki georeferencirani IFC u američkim stopama na karti.
 - Uređivač familija: zatvaranje ga više ne spušta fokus tastature na stranicu, njegovo Čuvanje ostaje vidljivo na telefonu, a njegova polja više ne uvećavaju telefon.
 

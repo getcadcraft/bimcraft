@@ -47,7 +47,7 @@ Kortin vetämisellä ei ole omaa näppäintä: jakopainike tai tavallinen painik
 - Paina {{key:R}} kääntääksesi sen 90°.
 - **Ominaisuudet** (myös 3D-näkymässä): kirjoita **X**, **Y** ja **Kierto (°)**, tai napsauta **Käännä 90°**.
 
-Jokainen siirto on yksi kumoamisaskel ja kulkee Live TeamWork -yhteistyön kautta. Kohde säilyttää kohdenumeronsa, kirjastotietonsa ja korkeutensa tasosta. Ei vielä toteutettu: vetäminen 3D-näkymässä.
+Jokainen siirto on yksi kumoamisaskel ja kulkee TeamWork -yhteistyön kautta. Kohde säilyttää kohdenumeronsa, kirjastotietonsa ja korkeutensa tasosta. Ei vielä toteutettu: vetäminen 3D-näkymässä.
 
 ## Mitä pitäisi nähdä
 

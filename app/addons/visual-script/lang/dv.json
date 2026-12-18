@@ -114,5 +114,15 @@
   "choice.window": "ކުޑަދޮރު",
   "choice.concrete": "ކޮންކްރީޓު",
   "choice.wood": "ލަކުޑި",
+  "tool": "ޓޫލް",
+  "tool.find": "ޓޫލެއް ހޯދާ",
+  "tool.close": "ބަންދުކުރޭ",
+  "tool.none": "ގުޅޭ ޓޫލެއް ނެތް.",
+  "tool.nomodel": "ފުރަތަމަ މޮޑެލެއް ހުޅުވާ ނުވަތަ ފަށާ.",
+  "tool.required": "ބޭނުންވޭ",
+  "tool.unknown": "ނޭނގޭ ޓޫލް: {name}",
+  "err.json": "{port}: ވަލިޑް JSON ނޫނެވެ.",
+  "port.made": "ހަދާފައި",
+  "port.result": "ނަތީޖާ",
   "port.levels": "ލެވެލްތައް"
 }

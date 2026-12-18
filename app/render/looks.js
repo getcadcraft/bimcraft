@@ -352,6 +352,7 @@ export function defaultScene({ section = false, inside = false } = {}) { return 
 
 /** The material for a colour: its chosen look (settings.looks), else its own (the adapter's), else matte. `key` is '#rrggbb' or 'default'. */
 export function lookFor(key, settings, fallbackColor = '#e6e3dc', ownLook = null) {
+  if (key.startsWith('hair:')) return { color: colorKey(key.slice(5)) || '#8a5a34', rough: 0.35, metal: 0, glass: 0, look: 'hair' };   // fur (the triangle engines)
   const look = (settings && settings.looks && settings.looks[key]) || (LOOKS[ownLook] ? ownLook : 'matte');
   const L = LOOKS[look] || LOOKS.matte;
   const out = { color: colorKey(key) || colorKey(fallbackColor) || '#e6e3dc', rough: L.rough, metal: L.metal, glass: L.glass, look };

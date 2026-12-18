@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Beban haba dan penyejukan Eropah",
   "eul.tab": "Beban Eropah",
+  "eul.show.design": "Beban haba reka bentuk (beban Eropah)",
   "eul.notice": "Alat bantu reka bentuk untuk pereka HVAC, bukan sijil. Beban haba reka bentuk mengikut kaedah EN 12831-1:2017 dan keputusan setiap jam mengikut kaedah EN ISO 52016-1:2017, ditulis di sini daripada kaedah itu sendiri. Tiada nilai lampiran nasional disertakan: nilai yang ditanda \"Anda sediakan\" ialah nilai yang anda taip sendiri daripada salinan standard anda. Semak setiap keputusan sebelum menentukan saiz peralatan daripadanya.",
   "eul.method": "Kaedah: beban haba reka bentuk {heat}; pemanasan dan penyejukan setiap jam {hourly}; lantai atas tanah {ground} (papak atas tanah).",
   "eul.sec.country": "Negara dan nilai nasional",

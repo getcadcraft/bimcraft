@@ -116,5 +116,15 @@
   "choice.window": "langas",
   "choice.concrete": "betonas",
   "choice.wood": "medis",
+  "tool": "Įrankis",
+  "tool.find": "Rasti įrankį",
+  "tool.close": "Uždaryti",
+  "tool.none": "Nė vienas įrankis neatitinka.",
+  "tool.nomodel": "Pirmiausia atidarykite arba pradėkite modelį.",
+  "tool.required": "privalomas",
+  "tool.unknown": "nežinomas įrankis {name}",
+  "err.json": "{port}: tai nėra galiojantis JSON.",
+  "port.made": "sukurta",
+  "port.result": "rezultatas",
   "port.levels": "lygiai"
 }

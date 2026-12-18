@@ -116,5 +116,15 @@
   "choice.window": "окно",
   "choice.concrete": "бетон",
   "choice.wood": "дерево",
+  "tool": "Инструмент",
+  "tool.find": "Найти инструмент",
+  "tool.close": "Закрыть",
+  "tool.none": "Подходящих инструментов нет.",
+  "tool.nomodel": "Сначала откройте или создайте модель.",
+  "tool.required": "обязательно",
+  "tool.unknown": "неизвестный инструмент {name}",
+  "err.json": "{port}: это не корректный JSON.",
+  "port.made": "создан",
+  "port.result": "результат",
   "port.levels": "уровни"
 }

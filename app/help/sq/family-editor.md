@@ -95,7 +95,7 @@ Pamja paraprake është familja e shkruar si IFC, nga i njëjti kod që e ruan n
 
 {{ui:Ruaj familjen}} kontrollon familjen, pastaj vizaton përsëri çdo madhësi të saj dhe bën përsëri çdo element të saj, si një hap i vetëm që mund ta zhbësh. Nëse një madhësi nuk mund të vizatohet me ndryshimin (për shembull një trup do të mbetej pa gjerësi në atë madhësi), asgjë nuk ruhet dhe redaktuesi thotë cila madhësi.
 
-Nëse dikush tjetër ka ruajtur të njëjtën familje ndërsa redaktuesi yt ishte i hapur (në një sesion Live TeamWork, ose në një dritare tjetër), {{ui:Ruaj familjen}} refuzon dhe e thotë këtë, në vend që të zëvendësojë ndryshimin e tyre me tënden. Mbyll redaktuesin, hap përsëri familjen për të parë ndryshimin e tyre, dhe bëje tënden përsëri.
+Nëse dikush tjetër ka ruajtur të njëjtën familje ndërsa redaktuesi yt ishte i hapur (në një sesion TeamWork, ose në një dritare tjetër), {{ui:Ruaj familjen}} refuzon dhe e thotë këtë, në vend që të zëvendësojë ndryshimin e tyre me tënden. Mbyll redaktuesin, hap përsëri familjen për të parë ndryshimin e tyre, dhe bëje tënden përsëri.
 
 :::note
 Gjeometria ruhet si trupat e vetë IFC: ekstrudime, rrotullime, disqe të lëvizur dhe rezultate Boolean. Asgjë nuk kthehet në listë trekëndëshash, kështu që skedarët mbeten të vegjël dhe programet e tjera mund t'i lexojnë format si forma. Profilet me harqe ruhen me harqe në IFC4; IFC2X3 nuk ka segmente harku në profil, kështu që aty harqet ruhen si copa të shkurtra drejt.

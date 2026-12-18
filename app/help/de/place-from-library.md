@@ -47,7 +47,7 @@ Wählen Sie in {{ui:Zeichnen}} das Element im Plan. Ein quadratischer Griff ersc
 - Drücken Sie {{key:R}}, um es um 90° zu drehen.
 - In **Eigenschaften** (auch in der 3D-Ansicht) geben Sie **X**, **Y** und **Drehung (°)** ein oder klicken auf **90° drehen**.
 
-Jede Verschiebung ist ein Schritt zum Rückgängigmachen und wird in Live TeamWork übertragen. Das Element behält seine Artikelnummer, seine Bibliotheksdaten und seine Höhe über dem Geschoss. Noch nicht umgesetzt: Ziehen in der 3D-Ansicht.
+Jede Verschiebung ist ein Schritt zum Rückgängigmachen und wird in TeamWork übertragen. Das Element behält seine Artikelnummer, seine Bibliotheksdaten und seine Höhe über dem Geschoss. Noch nicht umgesetzt: Ziehen in der 3D-Ansicht.
 
 ## Was Sie sehen sollten
 

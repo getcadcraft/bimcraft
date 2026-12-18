@@ -67,7 +67,7 @@ Të dyja janë mjete projektimi sipas metodave të botuara, jo llogaritje përpu
 ### Asistentët dhe shtojcat
 
 - **Më shumë për asistentët AI.** Një asistent tani mund të riemërtojë elemente dhe të caktojë vlera vetish, të zhvendosë dhe fshijë elemente, të ndryshojë muret, dyert dhe dritaret, të eksportojë USD, dhe të renderojë një imazh ose të ekzekutojë radhën e renderimit; çdo ndryshim është një hap zhbërjeje. Shih [Lëre një asistent AI të punojë me modelin tënd](topic:assistants).
-- **Shtojcat mund të ndërtojnë në model.** API e shtojcave 1.1 lejon një shtojcë të bëjë një ndryshim në model si një hap zhbërjeje (udhëton në Live TeamWork), të lexojë modelin, dhe të lexojë rrjedhat e tubave dhe kanaleve, portat, pajisjet dhe spool-et.
+- **Shtojcat mund të ndërtojnë në model.** API e shtojcave 1.1 lejon një shtojcë të bëjë një ndryshim në model si një hap zhbërjeje (udhëton në TeamWork), të lexojë modelin, dhe të lexojë rrjedhat e tubave dhe kanaleve, portat, pajisjet dhe spool-et.
 - **Shtojca Plant** (e fikur derisa ta ndezësh te {{ui:Cilësimet}} › {{ui:Të përgjithshme}} › {{ui:Shtojcat}}): specifikimet e tubave të kontrolluara kundrejt rrjedhave, vizatime izometrike të një rrjedhe si SVG dhe DXF me listë materialesh, pajisje procesi të përgjithshme me nozël të vendosura në model, një router mes dy portash, dhe një kontroll i paraqitjes së fabrikës. Një mjet skicimi, jo miratim inxhinierik; tekstet e saj janë vetëm anglisht.
 
 ## E ndryshuar
@@ -79,7 +79,7 @@ Të dyja janë mjete projektimi sipas metodave të botuara, jo llogaritje përpu
 ## Të rregulluara
 
 - Rifarja pas një hapi që bëri një madhësi të re familjeje dështoi ("nuk ka madhësi"). Çdo hap tani bën të njëjtët IFC GlobalId kur rifilloheet, kështu që rifarja funksionon për familje dhe çdo ndryshim tjetër.
-- Kur dy persona ruajtën të njëjtën familje (në një sesion Live TeamWork ose në dy dritare), ruajtja e dytë e zëvendësonte heshtazi ndryshimin e të parit. Tani refuzon dhe thotë si ta shohësh ndryshimin e tyre dhe ta bësh përsëri tëndin.
+- Kur dy persona ruajtën të njëjtën familje (në një sesion TeamWork ose në dy dritare), ruajtja e dytë e zëvendësonte heshtazi ndryshimin e të parit. Tani refuzon dhe thotë si ta shohësh ndryshimin e tyre dhe ta bësh përsëri tëndin.
 - Një model në këmbë survey të SHBA-së lexohej si 0.3048 m për këmbë në vend të 0.3048006096 m, gjë që zhvendoste çdo IFC të georeferencuar në këmbë SHBA mbi hartë.
 - Redaktori i familjes: mbyllja e tij nuk e heq më fokusin e tastierës në faqe, Ruaj i tij mbetet në sy në telefon, dhe fushat e tij nuk e bëjnë më telefonin të zmadhohet.
 

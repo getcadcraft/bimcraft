@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metrai",
   "dp.o.cadcraft.units.in": "Coliai",
   "dp.o.cadcraft.units.ft": "Pėdos",
+  "dp.o.cadcraft.units.usft": "JAV topografiniai pėdos",
   "dp.p.cadcraft.length.format": "Ilgio formatas",
   "dp.o.cadcraft.length.format.decimal": "Dešimtainis",
   "dp.o.cadcraft.length.format.architectural": "Architektūrinis",

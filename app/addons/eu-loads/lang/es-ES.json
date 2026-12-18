@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Cargas térmicas de calefacción y refrigeración europeas",
   "eul.tab": "Cargas europeas",
+  "eul.show.design": "Carga térmica de diseño (cargas europeas)",
   "eul.notice": "Una ayuda de cálculo para el proyectista de climatización, no un certificado. La carga térmica de diseño sigue el método de EN 12831-1:2017 y los resultados horarios siguen el método de EN ISO 52016-1:2017, redactados aquí a partir de los propios métodos. No se incluye ningún valor de anejo nacional: los valores marcados como \"Usted los aporta\" los escribe usted mismo a partir de su propia copia de la norma. Compruebe cada resultado antes de dimensionar equipos a partir de él.",
   "eul.method": "Métodos: carga térmica de diseño {heat}; calefacción y refrigeración horarias {hourly}; suelos en contacto con el terreno {ground} (solera sobre terreno).",
   "eul.sec.country": "País y valores nacionales",

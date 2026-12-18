@@ -47,7 +47,7 @@ U {{ui:Draw}}, izaberite stavku u planu. Na njenoj tački umetanja pojavljuje se
 - Pritisnite {{key:R}} da je okrenete za 90°.
 - U **Svojstva** (takođe u 3D prikazu) upišite **X**, **Y** i **Rotacija (°)**, ili kliknite **Okreni za 90°**.
 
-Svako pomeranje je jedan korak {{ui:Undo}} i putuje u Live TeamWork. Stavka zadržava svoj broj stavke, svoje podatke iz biblioteke i svoju visinu iznad nivoa. Još nije izrađeno: prevlačenje u 3D prikazu.
+Svako pomeranje je jedan korak {{ui:Undo}} i putuje u TeamWork. Stavka zadržava svoj broj stavke, svoje podatke iz biblioteke i svoju visinu iznad nivoa. Još nije izrađeno: prevlačenje u 3D prikazu.
 
 ## Šta treba da vidite
 

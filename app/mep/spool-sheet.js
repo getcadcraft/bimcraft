@@ -82,7 +82,7 @@ function table(pg, x, y, w, title, head, rows, cols) {
 }
 const colW = (w, cols, i) => { const weights = cols.map((c) => (c === 'w' ? 3 : 1)); return w * weights[i] / weights.reduce((a, b) => a + b, 0); };
 
-const fitText = (f, words) => (f.kind === 'bend' ? words('mep.sp.fit.bend', { a: f.angle }) : f.kind === 'valve' ? words('mep.valve.' + f.valve) : words('mep.fit.' + f.kind)) + (f.generic ? ' ' + words('mep.sp.generic') : '');
+const fitText = (f, words) => (f.kind === 'bend' ? words('mep.sp.fit.bend', { a: f.angle }) : f.kind === 'valve' ? words('mep.valve.' + f.valve) : words('mep.fit.' + (f.word || f.kind))) + (f.generic ? ' ' + words('mep.sp.generic') : '');
 
 export function spoolPdf(sheets, { L = (mm) => Math.round(mm) + ' mm', words = (k) => k, paper = 'letter', project = '', date = '' } = {}) {   // i18n-ignore: default unit for tests
   const [W, H] = PAPER[paper] || PAPER.letter;
@@ -104,7 +104,7 @@ export function spoolPdf(sheets, { L = (mm) => Math.round(mm) + ' mm', words = (
     y = table(pg, x, y, tw, words('mep.sp.fittings'), [words('mep.sp.c.qty'), words('mep.sp.c.what'), words('mep.sp.c.size')], sh.fittings.map((f) => [String(f.qty), fitText(f, words), f.size]), ['l', 'w', 'r']);
     y = table(pg, x, y, tw, words('mep.sp.welds'), [words('mep.sp.c.n'), words('mep.sp.c.kind'), words('mep.sp.c.size')], sh.welds.map((wd) => [wd.n, words('mep.sp.weld.' + wd.kind), wd.size]), ['l', 'w', 'r']);
     y = table(pg, x, y, tw, words('mep.sp.bom'), [words('mep.sp.c.qty'), words('mep.sp.c.what'), words('mep.sp.c.kg')],
-      sh.bom.map((b) => [b.item === 'pipe' ? L(b.qty) : String(b.qty), b.item === 'pipe' ? words('mep.sp.bom.pipe', { size: b.size, sch: b.sch }) : fitText({ kind: b.item, angle: b.angle, valve: b.valve, generic: b.generic }, words) + ' ' + b.size, b.kg === null ? '—' : (Math.round(b.kg * 10) / 10) + ' kg']), ['l', 'w', 'r']);   // i18n-ignore: unit
+      sh.bom.map((b) => [b.item === 'pipe' ? L(b.qty) : String(b.qty), b.item === 'pipe' ? words('mep.sp.bom.pipe', { size: b.size, sch: b.sch }) : fitText({ kind: b.item, word: b.word, angle: b.angle, valve: b.valve, generic: b.generic }, words) + ' ' + b.size, b.kg === null ? '—' : (Math.round(b.kg * 10) / 10) + ' kg']), ['l', 'w', 'r']);   // i18n-ignore: unit
     for (const note of [words('mep.sp.note.cut'), words('mep.sp.note.generic'), words('mep.sp.note.aid')]) { if (y < m + 6) break; for (const part of wrap(note, tw, 2.3)) { pg.text(x, y, part, 2.3); y -= 3.3; } y -= 1; }
     missing += pg.missing;
     pages.push(pg);
@@ -146,7 +146,7 @@ export function spoolCsvRows(sheets, { L = (mm) => String(Math.round(mm)), words
     for (const c of sh.cuts) rows.push([sh.id, words('mep.sp.cuts'), c.n, words('mep.sp.bom.pipe', { size: sh.sizeLabel, sch: sh.sch }), sh.sizeLabel, 1, L(c.length), '']);
     for (const f of sh.fittings) rows.push([sh.id, words('mep.sp.fittings'), '', fitText(f, words), f.size, f.qty, '', '']);
     for (const wd of sh.welds) rows.push([sh.id, words('mep.sp.welds'), wd.n, words('mep.sp.weld.' + wd.kind), wd.size, 1, '', '']);
-    for (const b of sh.bom) rows.push([sh.id, words('mep.sp.bom'), '', b.item === 'pipe' ? words('mep.sp.bom.pipe', { size: b.size, sch: b.sch }) : fitText({ kind: b.item, angle: b.angle, valve: b.valve, generic: b.generic }, words), b.size, b.item === 'pipe' ? '' : b.qty, b.item === 'pipe' ? L(b.qty) : '', b.kg === null ? '' : Math.round(b.kg * 100) / 100]);
+    for (const b of sh.bom) rows.push([sh.id, words('mep.sp.bom'), '', b.item === 'pipe' ? words('mep.sp.bom.pipe', { size: b.size, sch: b.sch }) : fitText({ kind: b.item, word: b.word, angle: b.angle, valve: b.valve, generic: b.generic }, words), b.size, b.item === 'pipe' ? '' : b.qty, b.item === 'pipe' ? L(b.qty) : '', b.kg === null ? '' : Math.round(b.kg * 100) / 100]);
   }
   return rows;
 }

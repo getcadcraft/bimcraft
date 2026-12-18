@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Beban panas dan dingin Eropa",
   "eul.tab": "Beban Eropa",
+  "eul.show.design": "Beban panas desain (beban Eropa)",
   "eul.notice": "Alat bantu desain untuk perancang HVAC, bukan sertifikat. Beban panas desain mengikuti metode EN 12831-1:2017 dan hasil per jam mengikuti metode EN ISO 52016-1:2017, ditulis di sini berdasarkan metodenya sendiri. Tidak ada nilai lampiran nasional yang disertakan: nilai yang bertanda “Anda isi” harus Anda ketik sendiri dari salinan standar Anda. Periksa setiap hasil sebelum Anda menentukan ukuran peralatan darinya.",
   "eul.method": "Metode: beban panas desain {heat}; pemanasan dan pendinginan per jam {hourly}; lantai di atas tanah {ground} (pelat di atas tanah).",
   "eul.sec.country": "Negara dan nilai nasional",

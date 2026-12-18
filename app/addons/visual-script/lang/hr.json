@@ -115,5 +115,15 @@
   "choice.window": "prozor",
   "choice.concrete": "beton",
   "choice.wood": "drvo",
+  "tool": "Alat",
+  "tool.find": "Pronađi alat",
+  "tool.close": "Zatvori",
+  "tool.none": "Nijedan alat ne odgovara.",
+  "tool.nomodel": "Najprije otvorite ili započnite model.",
+  "tool.required": "obavezno",
+  "tool.unknown": "nepoznat alat {name}",
+  "err.json": "{port}: nije ispravan JSON.",
+  "port.made": "izrađeno",
+  "port.result": "rezultat",
   "port.levels": "etaže"
 }

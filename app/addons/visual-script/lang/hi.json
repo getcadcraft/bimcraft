@@ -114,5 +114,15 @@
   "choice.window": "खिड़की",
   "choice.concrete": "कंक्रीट",
   "choice.wood": "लकड़ी",
+  "tool": "टूल",
+  "tool.find": "टूल खोजें",
+  "tool.close": "बंद करें",
+  "tool.none": "कोई टूल मेल नहीं खाता.",
+  "tool.nomodel": "पहले कोई मॉडल खोलें या शुरू करें।",
+  "tool.required": "आवश्यक",
+  "tool.unknown": "अज्ञात टूल {name}",
+  "err.json": "{port}: यह मान्य JSON नहीं है.",
+  "port.made": "बनाया गया",
+  "port.result": "परिणाम",
   "port.levels": "लेवल"
 }

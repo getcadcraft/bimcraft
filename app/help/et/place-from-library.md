@@ -47,7 +47,7 @@ Vali {{ui:Joonista}} režiimis üksus plaanil. Selle sisestuspunktis näidatakse
 - Vajuta {{key:R}}, et pöörata 90°.
 - Omadustes (ka 3D-vaates) sisesta **X**, **Y** ja **Pööre (°)** või klõpsa **Pööra 90°**.
 
-Iga teisaldamine on üks {{ui:Võta tagasi}} samm ja liigub Live TeamWorkis. Üksus säilitab oma üksuse numbri, oma teegi andmed ja oma kõrguse tasandi kohal. Veel ei ole valmis: lohistamine 3D-vaates.
+Iga teisaldamine on üks {{ui:Võta tagasi}} samm ja liigub TeamWorkis. Üksus säilitab oma üksuse numbri, oma teegi andmed ja oma kõrguse tasandi kohal. Veel ei ole valmis: lohistamine 3D-vaates.
 
 ## Mida peaksid nägema
 

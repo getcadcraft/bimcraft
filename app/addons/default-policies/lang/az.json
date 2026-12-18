@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metr",
   "dp.o.cadcraft.units.in": "Düym",
   "dp.o.cadcraft.units.ft": "Fut",
+  "dp.o.cadcraft.units.usft": "ABŞ geodezik futu",
   "dp.p.cadcraft.length.format": "Uzunluq formatı",
   "dp.o.cadcraft.length.format.decimal": "Onluq",
   "dp.o.cadcraft.length.format.architectural": "Memarlıq",

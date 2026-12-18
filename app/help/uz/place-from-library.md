@@ -46,7 +46,7 @@ Kartochkani sudrashning oʻz klavishi yoʻq: boʻlingan tugma yoki oddiy tugma k
 - 90° burish uchun {{key:R}} ni bosing.
 - **Properties** da (3D koʻrinishda ham), **X**, **Y** va **Rotation (°)** ni kiriting yoki **Turn 90°** ni bosing.
 
-Har bir koʻchirish bitta bekor qilish qadami va Live TeamWork orqali uzatiladi. Element oʻz inventar raqamini, kutubxona maʼlumotlarini va qavat ustidagi balandligini saqlaydi. Hali tayyor emas: 3D koʻrinishda sudrash.
+Har bir koʻchirish bitta bekor qilish qadami va TeamWork orqali uzatiladi. Element oʻz inventar raqamini, kutubxona maʼlumotlarini va qavat ustidagi balandligini saqlaydi. Hali tayyor emas: 3D koʻrinishda sudrash.
 
 ## Nimani koʻrishingiz kerak
 

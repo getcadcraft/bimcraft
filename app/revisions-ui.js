@@ -66,7 +66,7 @@ export function mountRevisions(ctx) {
     try { model = await im.load(data, () => {}, { keyBase: keyOf(mi, 0) }); }
     catch (e) { im.close(); throw userError(t('rev.err.read', { rev: rev.rev })); }
     const ix = propertyIndex(WebIFC, im.api, model.modelID, model);
-    return { ix, model, matrix: placementOf({ ifc: im, model, offset: p.entry.offset }), close: () => im.close() };
+    return { ix, model, matrix: placementOf({ ifc: im, model, offset: p.entry.offset, rot: p.entry.rot, frame: p.entry.frame }), close: () => im.close() };
   }
   /** The open model as a comparison side. */
   const liveSide = (m) => ({ ix: propertyIndex(WebIFC, m.ifc.api, m.model.modelID, m.model), model: m.model, matrix: ST.viewer.modelMatrix(m.mi) });

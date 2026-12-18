@@ -1,13 +1,13 @@
 ---
-title: Hal moodel si wadajir ah u shaqee Live TeamWork
-summary: Waxa isbedela BimCraft markaad ku jirto kal-fadhiga Live TeamWork ee CadCraft Studio: tafatirka qof walba ee isla moodelka IFC, ka noqoshadaada gaarka ah, iyo ku biirista browser-ka isla shabakadda.
+title: Hal moodel si wadajir ah u shaqee TeamWork
+summary: Waxa isbedela BimCraft markaad ku jirto kal-fadhiga TeamWork ee CadCraft Studio: tafatirka qof walba ee isla moodelka IFC, ka noqoshadaada gaarka ah, iyo ku biirista browser-ka isla shabakadda.
 keywords: live, live teamwork, studio live, wada, wada shaqee, kal-fadhi, wadaag live, ku biir, ifc, sifooyinka, magac bedel, xuddun, pointer, cursor, isku arag, magacyada, midab, xulasho, ka noqo, martigeliye
 from: 32061b72
 ---
 
 ## Waxa aad baran doontaa
 
-Waxa dhaca moodel IFC marka dhowr qof oo isku mar tafatirayaan. CadCraft Studio ayaa bilaabta oo ku biirta kal-fadhiga Live TeamWork (Wadaag, Ku biir); bogan waxa uu ku saabsan yahay moodelka laftiisa.
+Waxa dhaca moodel IFC marka dhowr qof oo isku mar tafatirayaan. CadCraft Studio ayaa bilaabta oo ku biirta kal-fadhiga TeamWork (Wadaag, Ku biir); bogan waxa uu ku saabsan yahay moodelka laftiisa.
 
 ## Dhammaantood isku mar bay tafatiraan
 

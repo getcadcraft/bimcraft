@@ -95,7 +95,7 @@ As **asas** son puntos na vista previa: **O tamaño** mostra unha asa para Largu
 
 {{ui:Gardar a familia}} comproba a familia, debuxa de novo cada un dos seus tamaños e refai cada elemento, como un único paso que pode desfacer. Se un tamaño non se pode debuxar co cambio (por exemplo, un sólido quedaría sen ancho nese tamaño), non se garda nada e o editor indica cal é o tamaño.
 
-Se outra persoa gardou a mesma familia mentres o seu editor estaba aberto (nunha sesión de Live TeamWork, ou noutra xanela), {{ui:Gardar a familia}} recúsase e dío, en vez de substituír o cambio da outra persoa polo seu. Peche o editor, abra a familia de novo para ver o cambio da outra persoa, e faga o seu de novo.
+Se outra persoa gardou a mesma familia mentres o seu editor estaba aberto (nunha sesión de TeamWork, ou noutra xanela), {{ui:Gardar a familia}} recúsase e dío, en vez de substituír o cambio da outra persoa polo seu. Peche o editor, abra a familia de novo para ver o cambio da outra persoa, e faga o seu de novo.
 
 :::note
 A xeometría gárdase como os propios sólidos de IFC: extrusións, revolucións, discos de barrido e resultados de booleanas. Nada se convirte nunha lista de triángulos, así que os ficheiros quedan pequenos e outros programas poden ler as formas como formas. Os perfís con arcos gárdanse con arcos en IFC4; IFC2X3 non ten segmentos de arco nun perfil, así que alí os arcos se gardan como trazos rectos curtos.

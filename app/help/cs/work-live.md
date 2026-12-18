@@ -1,13 +1,13 @@
 ---
-title: Práce na jednom modelu společně přes Live TeamWork
-summary: Co se v BimCraft mění, když jste v relaci Live TeamWork v CadCraft Studio: úpravy všech na stejném modelu IFC, vaše vlastní zpět a připojení z prohlížeče ve stejné síti.
+title: Práce na jednom modelu společně přes TeamWork
+summary: Co se v BimCraft mění, když jste v relaci TeamWork v CadCraft Studio: úpravy všech na stejném modelu IFC, vaše vlastní zpět a připojení z prohlížeče ve stejné síti.
 keywords: live, live teamwork, studio live, společně, spolupracovat, relace, sdílet živě, připojit se, ifc, vlastnosti, přejmenovat, kurzor, ukazatel, vidět se navzájem, jména, barva, výběr, zpět, hostitel
 from: 32061b72
 ---
 
 ## Co se dozvíte
 
-Co se stane s modelem IFC, když na něm několik lidí upravuje zároveň. CadCraft Studio spustí a připojí relaci Live TeamWork (Sdílet, Připojit se); tato stránka se týká samotného modelu.
+Co se stane s modelem IFC, když na něm několik lidí upravuje zároveň. CadCraft Studio spustí a připojí relaci TeamWork (Sdílet, Připojit se); tato stránka se týká samotného modelu.
 
 ## Všichni upravují najednou
 

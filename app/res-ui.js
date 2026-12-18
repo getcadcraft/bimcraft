@@ -84,6 +84,7 @@ import { setCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: the 
 import { askCadFormat } from './cad-export-ui.js';
 import { DEVICES, symbolPlan, symbolScale, wallSpot, readDevices, placeDevice, changeDevice, linkLight, removeDevices, deviceSchedule, circuitSchedule, isLight, isSwitch, isBoard } from './res-elec.js';
 import { GROUPS as EL_GROUPS, SYMBOLS as EL_SYMBOLS } from './res-elec-symbols.js';
+import { panelSpaces } from './elec-panel-space.js';
 import { counterCabinets, counterRuns, readCountertops, countertopState, placeCountertop, changeCountertop, fitCountertop, removeCountertops, COUNTER_DEFAULTS } from './res-counter.js';
 import { classificationIndex } from './roundtrip.js';   // 0.8 EG.56: the keynote legend's classifications
 import { mountRsuOptions } from './rsu-options.js';
@@ -200,7 +201,7 @@ export function mountRes(modelUi) {
   // ---- terrain (RC.10) ----
   const UNIT_MM = { mm: 1, m: 1000, ft: 304.8, ftUS: 1200 / 3937 * 1000 };
 
-  const { bindElecRow, elClick, elOverlay, elScene, endLink, elProps, elSchedules, elScheduleKeys } = mountRsuElectrical({
+  const { bindElecRow, elClick, elOverlay, elScene, elBoxes, endLink, elProps, elSchedules, elScheduleKeys } = mountRsuElectrical({
     R, t, L, levelGuid,
     get A() { return A; },
   });
@@ -322,6 +323,7 @@ export function mountRes(modelUi) {
       tjiSrc?.invalidate();
       R.secs = w ? readSectionLines(w) : [];
       R.devs = w ? readDevices(w) : [];
+      R.spaces = w && R.devs.some((d) => isBoard(d.kind)) ? panelSpaces(w, { devices: R.devs, slabs: false }) : [];
       R.terrain = w ? readTerrain(w) : null;
       R.pads = w ? readPads(w) : [];
       R.hards = w ? readHardscape(w) : [];
@@ -334,6 +336,7 @@ export function mountRes(modelUi) {
       } else { R.tr.contours = null; }
       bindRows();
       bindElecRow();
+      elBoxes();
     },
     ownKeys(set, k) {
       for (const d of R.devs) set.add(k + d.id);
@@ -518,7 +521,7 @@ export function mountRes(modelUi) {
       if (e.key === 'Enter' && A.S.tool === 'ellink') { const g = R.el.link; endLink(); const d = R.devs.find((x) => x.guid === g); if (d) A.host.select([A.kb() + d.id]); return true; }
       return false;
     },
-    toolChanged(name) { brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
+    toolChanged(name) { brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); elBoxes(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
       const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
     pick(key) {
       const k = A.kb();

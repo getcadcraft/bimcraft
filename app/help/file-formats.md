@@ -3,7 +3,7 @@ title: What BimCraft reads from each format
 summary: Exactly what BimCraft reads from IFC, project and family files, DWG and DXF, and what it leaves alone.
 section: reference
 order: 20
-keywords: formats, ifc, ifc2x3, ifc4, rvt, rfa, rte, rft, dwg, dxf, dgn, ifczip, versions, compatibility, what is read
+keywords: formats, ifc, sqlite, database, hdf5, h5, ifc2x3, ifc4, rvt, rfa, rte, rft, dwg, dxf, dgn, ifczip, json, ifcjson, versions, compatibility, what is read
 ---
 
 ## IFC
@@ -16,7 +16,19 @@ keywords: formats, ifc, ifc2x3, ifc4, rvt, rfa, rte, rft, dwg, dxf, dgn, ifczip,
 | Project facts | Project name, long name and phase; schema; the exporting program, author and export date from the file header |
 | Element data | Name, type, object type, tag, description, GlobalId; every property set and quantity set on the element and on its type |
 
-Editable: name, object type, tag, description, and single property values. Saved as a new IFC file. Schemas IFC2X3, IFC4 and IFC4X3 open, read by BimCraft's own IFC engine; anything it cannot draw yet is listed under **Not drawn yet** in the {{ui:File}} panel. The model is moved to the origin when it opens, so a model placed far from it still shows in the middle of the screen. `.ifczip` and `.ifcxml` do not open.
+Editable: name, object type, tag, description, and single property values. Saved as a new IFC file. Schemas IFC2X3, IFC4 and IFC4X3 open, read by BimCraft's own IFC engine; anything it cannot draw yet is listed under **Not drawn yet** in the {{ui:File}} panel. The model is moved to the origin when it opens, so a model placed far from it still shows in the middle of the screen. In the lab build a zipped IFC (`.ifczip`) and IFC XML (`.ifcxml`, IFC4 and IFC 4.3) open too, and {{ui:Save a copy as…}} writes either one. IFC written as JSON (`.json` or `.ifcjson`, the ifcJSON form) opens and is written the same way. IFC held in a SQLite database (`.sqlite`, `.db`) or in an HDF5 file (`.h5`, `.hdf5`) opens and is written there too: one table, or one dataset, per entity type, with its attributes, and references by instance number. A SQLite copy can be queried with any SQLite tool; its `ifc_reference` table lists what points at what. These are BimCraft's own layouts: a database or HDF5 file laid out another way is refused with a sentence saying so, the HDF5 layout has not been checked against other programs, and files over 2 GB are untested. See [Files BimCraft opens and saves](topic:files).
+
+## FBX
+
+Lab build.
+
+| Read | Details |
+|---|---|
+| Geometry | Mesh objects, binary and text files (FBX 7), in the units and up axis the file states |
+| Names and groups | Each object keeps its name; grouped objects stay grouped in the model tree |
+| Colors | Material colors and opacity |
+
+Opened beside a building it is a reference model: see [several models](topic:several-models). Textures, lights, cameras, skins and animation are not read. The FBX file is not changed; {{ui:Export}} writes FBX separately.
 
 ## Project and family files
 

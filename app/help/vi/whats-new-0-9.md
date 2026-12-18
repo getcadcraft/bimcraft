@@ -119,7 +119,7 @@ Mọi thứ khác nằm trong [Những gì chưa xây dựng](topic:not-built-ye
 
 **Vẽ và chỉnh sửa**
 
-- **Move, Align và Distribute.** Dưới {{ui:Build}}; {{key:Shift+M}} bắt đầu Move (chỉ {{key:M}} vẫn là Measure). Move sao chép khi bạn đi với {{key:C}}, mỗi bước là một lần hoàn tác, và nó đi qua phiên Live TeamWork. Xem [Di chuyển, sao chép, căn chỉnh và phân bố](topic:move-align-distribute).
+- **Move, Align và Distribute.** Dưới {{ui:Build}}; {{key:Shift+M}} bắt đầu Move (chỉ {{key:M}} vẫn là Measure). Move sao chép khi bạn đi với {{key:C}}, mỗi bước là một lần hoàn tác, và nó đi qua phiên TeamWork. Xem [Di chuyển, sao chép, căn chỉnh và phân bố](topic:move-align-distribute).
 - **Ảnh dưới mặt bằng.** {{ui:Build}} › {{ui:Picture}} đặt PNG, JPEG hoặc WebP dưới mặt bằng của một tầng hoặc trên mặt phẳng đứng. Đặt tỷ lệ bằng hai điểm, rồi di chuyển, xoay, làm mờ và khóa nó. Một vùng được sao chép trong MarkupCraft dán vào theo tỷ lệ tờ của nó. Xem [Đặt ảnh dưới mặt bằng](topic:pictures-as-backgrounds).
 - **Tường từ bản quét.** Khi có bản quét mở, tường, cửa đi và phòng xuất hiện như đề xuất để bạn giữ hoặc bỏ từng cái, trong một bước hoàn tác. Chỉ tìm được tường theo hai phương vuông góc. Xem [Biến bản quét thành tường](topic:scan-to-walls).
 - **Trace, nét bút và cầu thang từ phác thảo.** {{ui:Trace}} hiển thị một tầng khác nét đứt dưới mặt bằng, {{ui:Pens}} cho tường, cửa đi và cửa sổ độ dày nét riêng trong một khung nhìn, và {{ui:Sketch stair}} biến một đường đi bộ thành cầu thang. Lưới Wavefront OBJ được mở. Xem [Trace tầng, nét bút và cầu thang từ phác thảo](topic:trace-pens-stairs-obj).

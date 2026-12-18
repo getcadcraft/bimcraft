@@ -17,6 +17,8 @@
 import { readFamilies, readFamilyElements, unhostedFamilies, newSize, renameSize, removeSizes, duplicateFamily, newFamily, importFamilies, removeFamily,
   placeFamily, setFamilySize, familyLibrary, readFamilyLibrary, moveFamilyElement, removeFamilyElements, familyFile, familyWriter, saveFamily, importSizes, sizesCsv, setFamilyDetail, setFamilyInstance, resizeFamilyElements } from './family-ops.js';
 import { familyFor, evaluateFamily, inputParams, sizeParams, instanceParams, fullValues, DETAIL_CHOICES, isWordKind, sizeValues, planBounds, newFamilyKey, familyDetail, detailForScale, evalCtx } from './family-model.js';
+import { ensureBuilt } from './family-script-run.js';   // MW.968
+import { compute as computeExpr } from './expr.js';
 import { renameFamily, renameElement } from './rename-ops.js';   // 0.9 SU.1123: rename from the project browser
 import { dragHotspot } from './family-edit.js';
 import { valueControl, readControl } from './family-values-ui.js';
@@ -42,6 +44,8 @@ import { dot3 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74)
 import * as FAV from './favourite-families.js';   // MW.750
 import * as FUI from './favourite-families-ui.js';   // MW.750
 import { op as modelOp } from './model-ops.js';   // MW.750
+import { familyTotalsOf, quantitiesShown, sizeKeyOf } from './family-cost.js';   // MW.1004
+import { money, unsavedPrices } from './cost5d-ui.js';   // MW.1004: money as the cost pane shows it, and its unsaved prices
 
 const CSS = `
 .bc-fam-dlg { width: min(46rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2rem); overflow: auto; }
@@ -54,6 +58,7 @@ const CSS = `
 .bc-fam-dlg .bc-fam-grid label { display: grid; gap: .1rem; font-size: var(--fs-sm, .875rem); }
 .bc-fam-dlg .bc-fam-grid label.bc-fam-yn { display: flex; gap: .35rem; align-items: center; }
 .bc-fam-dlg h3 { font-size: var(--fs-base, 1rem); margin: .8rem 0 .2rem; }
+.bc-fam-dlg .bc-busy-spin { display: inline-block; width: .8rem; height: .8rem; border-width: 2px; vertical-align: middle; }
 .bc-pb .bc-pb-guess { font-style: italic; }
 `;
 
@@ -233,6 +238,7 @@ export function mountFamilies(modelUi) {
         el('td', {}, z.name, z.legacy ? el('span', { className: 'bc-muted' }, ' ' + t('fam.legacy')) : null),
         el('td', { className: 'bc-muted' }, editable ? valuesText(fam, z.values) : ''),
         el('td', { className: 'bc-fam-n' }, String(z.count)),
+        ...(f.count ? [el('td', { className: 'bc-fam-n', 'data-fam-qty': sizeKeyOf(z) }), el('td', { className: 'bc-fam-n', 'data-fam-cost': sizeKeyOf(z) })] : []),
         el('td', {}, el('span', { className: 'bc-fam-acts' },
           z.count ? small({ 'data-fam-select': '' }, t('fam.select'), () => { R.dlg?.el?.close(); A.host.select(keysOf(z.elements)); }) : null,
           editable && z.guid ? small({ 'data-fam-rename': '' }, t('fam.rename'), () => renameDialog(z)) : null,
@@ -242,15 +248,17 @@ export function mountFamilies(modelUi) {
       if (isPaperCategory(categoryKeyOf(fam))) { body.push(el('p', { className: 'bc-muted', 'data-fam-about': '' }, t({ annotation_head: 'fam.about.head', annotation_tag: 'fam.about.tag', annotation_symbol: 'fam.about.symbol' }[categoryKeyOf(fam)]))); return { body, fam, f, editable }; }   // MW.698: no sizes, nothing to place
       if (editable && fam) body.push(starLine(key, f?.name || fam.name));   // MW.750
       body.push(el('p', { className: 'bc-muted', 'data-fam-about': '' }, f?.source === 'guess' ? t('fam.guess.' + (f.how || 'numbers')) : t(fam.host === 'wall' ? 'fam.about.hosted' : 'fam.about.free', { base: fam.base ? openingTypeName(DOOR_TYPES.concat(WINDOW_TYPES).find((x) => x.key === fam.base)) : '' })));
-      body.push(sizes.length ? el('table', { 'data-fam-sizes': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.size')), el('th', {}, t('fam.values')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), el('th', {}, ''))), el('tbody', {}, ...rows))
+      body.push(sizes.length ? el('table', { 'data-fam-sizes': '' }, el('thead', {}, el('tr', {}, el('th', {}, t('fam.size')), el('th', {}, t('fam.values')), el('th', { className: 'bc-fam-n' }, t('fam.placed')), ...(f.count ? [el('th', { className: 'bc-fam-n' }, t('fam.cost.qty')), el('th', { className: 'bc-fam-n', 'data-fam-costhead': '' }, t('fam.cost.cost'))] : []), el('th', {}, ''))), el('tbody', {}, ...rows))
         : el('p', { className: 'bc-muted' }, t('fam.nosizes')));
+      if (sizes.length && f.count) body.push(el('div', { 'data-fam-totals': '', 'aria-live': 'polite' }));   // MW.1004
       if (editable && fam) {
         const P = paramInputs(fam, sizes.find((z) => z.guid)?.values || {}, 'data-fam-nv');
         const nm = el('input', { type: 'text', className: 'bc-input', 'data-fam-nvname': '', maxLength: 80, placeholder: t('fam.size.autoname') });
-        const make = small({ 'data-fam-newsize': '' }, t('fam.newsize'), () => {
+        const make = small({ 'data-fam-newsize': '' }, t('fam.newsize'), async () => {
           const v = P.value();
           if (!v) { say(t('model.err.length')); return; }
-          say(run(newSize(key, { name: nm.value.trim() || sizeName(fam, v), values: v }), { label: fam.name, verb: t('model.verb.made') }));
+          if (fam.script) { const r = await ensureBuilt(fam, v); if (!r.ok) { say(t(r.error.key, r.error.fill)); return; } }   // MW.968: built first
+          say(run(newSize(key, { name: nm.value.trim() || (fam.script ? '' : sizeName(fam, v)), values: v }), { label: fam.name, verb: t('model.verb.made') }));
         }, 'bi-plus-lg');
         body.push(el('h3', {}, t('fam.newsize.h')), P.box, el('p', { className: 'bc-fam-acts' }, el('label', { className: 'bc-dlg-field' }, el('span', {}, t('fam.size.name')), nm), make));
       }
@@ -281,7 +289,61 @@ export function mountFamilies(modelUi) {
       if (what === 'delete') return run(removeFamily(key), { label: fam.name, verb: t('model.verb.deleted') });
       return null;
     });
-    R.dlg = { el: dlg, key, redraw: () => { const d = draw(); if (d) dlg.querySelector('[data-fam-body]').replaceChildren(...d.body); } };
+    R.dlg = { el: dlg, key, redraw: () => { const d = draw(); if (d) { dlg.querySelector('[data-fam-body]').replaceChildren(...d.body); fillTotals(dlg, key); } } };
+    fillTotals(dlg, key);
+  }
+
+  // ---- MW.1004: what a family's placed elements add up to (family-cost.js): one read for every family, again whenever the dialog is drawn ----
+  /** The figures of the model as it is now, priced with the cost pane's unsaved table when it has one, else the table saved in the model. */
+  async function totalsNow(alive) {
+    const w = W();
+    if (!w) return null;
+    const live = unsavedPrices(w);
+    const res = await familyTotalsOf(w, { families: readFamilies(w), rows: live?.rows || null, currency: live?.currency || '', alive });
+    return res ? { ...res, unsaved: !!live?.rows.length } : null;
+  }
+  async function fillTotals(dlg, key) {
+    const box = dlg.querySelector('[data-fam-totals]');
+    if (!box) return;
+    const cells = [...dlg.querySelectorAll('[data-fam-qty], [data-fam-cost]')];
+    const busy = () => el('span', { className: 'bc-busy-spin', role: 'img', 'aria-label': t('fam.cost.busy'), 'data-fam-busy': '' });
+    for (const c of cells) c.replaceChildren(busy());
+    box.replaceChildren(el('p', { className: 'bc-muted' }, busy(), ' ' + t('fam.cost.busy')));
+    const stamp = R.totalsStamp = (R.totalsStamp || 0) + 1, model = A.ed()?.mid, t0 = performance.now();
+    const current = () => stamp === R.totalsStamp && box.isConnected && A.ed()?.mid === model;
+    let res = null;
+    try { res = await totalsNow(current); } catch (e) {
+      console.error(e);
+      if (current()) { for (const c of cells) c.textContent = '—'; box.replaceChildren(el('p', { className: 'bc-input-err' }, t('fam.cost.failed', { why: e.message || e }))); }
+      return;
+    }
+    if (!res || !current()) return;
+    const units = A.units(), fam = res.byFamily[key];
+    const qtyText = (tot) => quantitiesShown(tot?.qty, units).slice(0, 2).map((q) => (q.kind === 'count' ? t('fam.cost.items', { n: q.text }) : q.text)).join(', ') || '—';
+    for (const c of dlg.querySelectorAll('[data-fam-qty]')) c.textContent = qtyText(fam?.sizes[c.getAttribute('data-fam-qty')]);
+    for (const c of dlg.querySelectorAll('[data-fam-cost]')) {
+      const z = fam?.sizes[c.getAttribute('data-fam-cost')];
+      c.textContent = res.priced && z && (z.priced || !z.count) ? money(z.cost) : '—';
+    }
+    const head = dlg.querySelector('[data-fam-costhead]');
+    if (head && res.priced) head.textContent = t('fam.cost.costin', { cur: res.currency });
+    const line = el('p', { className: 'bc-fam-acts', 'data-fam-total': '' },
+      el('strong', {}, res.priced ? t('fam.cost.total', { cost: fam?.priced ? money(fam.cost) : '—', cur: res.currency }) : t('fam.cost.total.noprices')),
+      el('span', {}, qtyText(fam)),
+      fam?.unpriced && res.priced ? el('span', { 'data-fam-unpriced': '' }, t('fam.cost.unpriced', { n: fam.unpriced })) : null,
+      fam?.unpriced && res.priced ? small({ 'data-fam-selectunpriced': '' }, t('fam.cost.selectunpriced'), () => { R.dlg?.el?.close(); A.host.select(keysOf(fam.unpricedIds)); }) : null,
+      fam?.partial ? el('span', { 'data-fam-partial': '' }, t('fam.cost.partial', { n: fam.partial })) : null);
+    box.replaceChildren(line);
+    if (res.unsaved) box.append(el('p', { className: 'bc-muted', 'data-fam-unsaved': '' }, t('fam.cost.unsaved')));
+    if (!res.priced) box.append(el('p', { className: 'bc-fam-acts bc-muted', 'data-fam-noprices': '' }, el('span', {}, t('fam.cost.noprices')),
+      A.root.querySelector('[data-rtab="energy"]') ? small({ 'data-fam-costpane': '' }, t('fam.cost.open'), openCostPane, 'bi-cash-stack') : null));
+    box.setAttribute('data-fam-ms', String(Math.round(performance.now() - t0)));
+  }
+  function openCostPane() {
+    R.dlg?.el?.close();
+    A.root.querySelector('[data-rtab="energy"]')?.click();
+    const sec = A.root.querySelector('[data-energy-cost]')?.closest('details');
+    if (sec) { sec.open = true; sec.scrollIntoView({ block: 'nearest' }); }
   }
   /** MW.750: the star of a family in its dialog, and, when the favourite it came from differs, a button to bring that up to date. */
   function starLine(key, name) {
@@ -379,10 +441,16 @@ export function mountFamilies(modelUi) {
   const baseName = (key) => String(familyFile(W(), key)?.name || key).replace(/[\\/:*?"<>|]+/g, ' ').trim();
   /** The sizes as a table to save (family-csv.js). */
   /** DC.123: the placed family elements counted per category, family and size, as a CSV (the category filter applies). */
-  function saveSchedule() {
+  async function saveSchedule() {
+    let totals = null;
+    try { totals = await totalsNow(() => true); } catch (e) { console.error(e); A.host.status(t('fam.cost.failed', { why: e.message || e }), true); }   // MW.1004: without the figures the file is the counts alone
     const csv = (v) => '"' + String(v).replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1") + '"';
-    const rows = familyScheduleRows(R.elements.filter((e) => !R.catFilter || categoryKeyOf(recipeOf(e.family)) === R.catFilter), recipeOf);
-    const lines = [t('fam.sched.head'), ...rows.map((r) => [t(categoryOf(r.category).name), r.family, r.size, r.count].map(csv).join(','))];
+    const rows = familyScheduleRows(R.elements.filter((e) => !R.catFilter || categoryKeyOf(recipeOf(e.family)) === R.catFilter), recipeOf, totals ? (e) => totals.byElement.get(e.id) : null);
+    const shown = rows.map((r) => quantitiesShown(r.qty, A.units())), cols = new Map(shown.flat().map((q) => [q.kind, q.mark]));
+    const kinds = ['area', 'volume', 'length', 'mass', 'count'].filter((k) => cols.has(k));
+    const extra = totals ? [...kinds.map((k) => (k === 'count' ? t('fam.cost.sched.items') : t('fam.cost.sched.qty', { unit: cols.get(k) }))), totals.priced ? t('fam.cost.costin', { cur: totals.currency }) : t('fam.cost.cost'), t('fam.cost.sched.unpriced')] : [];
+    const extraOf = (r, i) => (totals ? [...kinds.map((k) => shown[i].find((q) => q.kind === k)?.value ?? ''), totals.priced && r.count > r.unpriced ? (r.cents / 100).toFixed(2) : '', totals.priced ? r.unpriced : ''] : []);
+    const lines = [t('fam.sched.head') + extra.map((h) => ',' + csv(h)).join(''), ...rows.map((r, i) => [t(categoryOf(r.category).name), r.family, r.size, r.count, ...extraOf(r, i)].map(csv).join(','))];
     A.host.download(t('fam.list.title') + '.csv', new TextEncoder().encode(lines.join('\r\n') + '\r\n'), 'text/csv');
   }
   function saveCsv(key) {
@@ -662,11 +730,15 @@ export function mountFamilies(modelUi) {
     const spec = { storey: lv.guid, x: p[0], y: p[1], rot: R.place.rot, hosting: { mode: curMode() } }, rec = FUI.recordFor(R.place.key);
     let got = null;
     if (rec) try { got = FAV.resolve(W(), rec, FUI.copyName); } catch (e) { got = null; }
-    const o = rec ? FAV.placeOp(rec, { ...spec, values: famOf(R.place.key).sizes.find((z) => z.guid === R.place.typeGuid)?.values || {} }, FUI.copyName)
-      : placeFamily({ ...spec, family: R.place.key, typeGuid: R.place.typeGuid || null });
-    const why = run(o, { label: fam.name, verb: t('model.verb.placed') });
-    if (why) A.host.status(why, true);
-    else if (got?.clash) A.host.status(FUI.addedText(got), false, true);
+    const size = famOf(R.place.key)?.sizes.find((z) => z.guid === R.place.typeGuid), key = R.place.key, typeGuid = R.place.typeGuid || null;
+    const go = () => {
+      const o = rec ? FAV.placeOp(rec, { ...spec, values: size?.values || {} }, FUI.copyName) : placeFamily({ ...spec, family: key, typeGuid });
+      const why = run(o, { label: fam.name, verb: t('model.verb.placed') });
+      if (why) A.host.status(why, true);
+      else if (got?.clash) A.host.status(FUI.addedText(got), false, true);
+    };
+    if (!fam.script || (typeGuid && !rec)) return go();
+    ensureBuilt(fam, size?.values || {}).then((r) => { if (r.ok) go(); else A.host.status(t(r.error.key, r.error.fill), true); });   // MW.968: built first
   }
 
   /** The parameters placed elements set themselves (instance parameters), as Properties rows: items = [{ guid, family, instance }]. */
@@ -695,11 +767,43 @@ export function mountFamilies(modelUi) {
     return e && fam?.hotspots?.length ? { e, fam } : null;
   }
   /** Its hotspots in the plan: [{ id, axis, kind, p: [x, y], q: [x, y] | null }], at the dragged size when one is being dragged. */
+  /** MW.968: a script family's hotspots are expressions of its inputs: placed without running the script (so they follow a drag). */
+  function hotspotEval(fam, values) {
+    if (!fam.script) return evaluateFamily(fam, values, evalCtx(W()));
+    const env = sizeValues(fam, values);
+    return { ok: true, hotspots: (fam.hotspots || []).map((x) => ({ ...x, p: x.at.map((s) => computeExpr(s, env).value) })).filter((x) => x.p.every(Number.isFinite)) };
+  }
+  /** Give elements a size by its values; a script family is built at them first (its own sealed run), and a refusal changes nothing. */
+  async function commitValues(fam, guids, values, meta) {
+    if (fam.script) {
+      const r = await ensureBuilt(fam, values);
+      if (!r.ok) { A.host.status(t(r.error.key, r.error.fill), true); A.buildScene(); return false; }
+    }
+    A.commit(resizeFamilyElements(guids, values), meta);
+    return true;
+  }
+  /** MW.968: a script family's shape while a handle is dragged: one run at a time at the newest values; its outline is drawn over the plan. */
+  async function previewDrag(fam) {
+    const hot = R.hot;
+    if (!hot || hot.running) return;
+    hot.running = true;
+    try {
+      const values = hot.values, r = await ensureBuilt(fam, values);
+      if (R.hot !== hot || !r.ok) return;
+      const ev = evaluateFamily(fam, values, evalCtx(W()));
+      if (ev.ok) { hot.boxes = [...ev.solids.values()].filter((s) => s.visible).map((s) => planBounds(s)).filter(Boolean); A.drawOverlay(); }
+    } finally { hot.running = false; }
+    if (R.hot === hot && hot.values && hot.ran !== hot.values) { hot.ran = hot.values; previewDrag(fam); }
+  }
+  function dragOutline(o, e) {
+    const a = e.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), T = (x, y) => [e.x + x * c - y * s, e.y + x * s + y * c];
+    for (const b of R.hot?.boxes || []) { const q = [T(b[0], b[1]), T(b[2], b[1]), T(b[2], b[3]), T(b[0], b[3])]; q.forEach((p, i) => o.lines.push([...p, ...q[(i + 1) % 4]])); }
+  }
   function planHotspots(h) {
     const { e, fam } = h;
     const values = R.hot && R.hot.guid === e.guid && R.hot.values ? { ...R.hot.values, ...e.instance } : { ...e.values, ...e.instance };
     let ev;
-    try { ev = evaluateFamily(fam, values, evalCtx(W())); } catch (x) { return []; }
+    try { ev = hotspotEval(fam, values); } catch (x) { return []; }
     if (!ev.ok) return [];
     const a = e.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), T = (pt) => [e.x + pt[0] * c - pt[1] * s, e.y + pt[0] * s + pt[1] * c];
     return (ev.hotspots || []).filter((x) => x.axis !== 'z').map((x) => ({ id: x.id, name: x.name, axis: x.axis, kind: x.kind, p: T(x.p), q: x.q ? T(x.q) : null }));
@@ -709,7 +813,7 @@ export function mountFamilies(modelUi) {
   function hotspots3d(h, values) {
     const { e, fam } = h;
     let ev;
-    try { ev = evaluateFamily(fam, values, evalCtx(W())); } catch (x) { return []; }
+    try { ev = hotspotEval(fam, values); } catch (x) { return []; }
     if (!ev.ok) return [];
     const lv = (A.S.data?.levels || []).find((l) => l.id === e.storey), z0 = lv?.elevation || 0;
     const a = e.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), T = (pt) => [e.x + pt[0] * c - pt[1] * s, e.y + pt[0] * s + pt[1] * c, z0 + pt[2]];
@@ -743,7 +847,7 @@ export function mountFamilies(modelUi) {
       end() {
         const dr = g3?.drag, hh = g3?.h;
         if (!dr?.values || !hh) return;
-        A.commit(resizeFamilyElements([hh.e.guid], dr.values), { label: hh.fam.name, verb: t('model.verb.changed') });
+        commitValues(hh.fam, [hh.e.guid], dr.values, { label: hh.fam.name, verb: t('model.verb.changed') });
       },
     });
     if (!ok) g3 = null;
@@ -778,6 +882,14 @@ export function mountFamilies(modelUi) {
       const hk = e.host?.kind;
       kit.field(t('fam.host'), el('span', { 'data-mp-famhost': hk || '' }, hk ? t('fam.host.attached', { what: t('fam.host.what.' + hk) }) : t('fam.host.notattached')));
       kit.field('', kit.button(t('fam.host.pick'), 'data-mp-famrehost', () => pickHost(items)));
+    }
+    // MW.968: a script family's declared values, per element (each set of values is its own size, so only what is changed is built again)
+    const scripted = same ? recipeOf(fam0) : null;
+    if (scripted?.script && els.every((e) => e.typeId === els[0].typeId)) for (const p of sizeParams(scripted)) {
+      const ctl = valueControl({ p, value: els[0].values[p.key] ?? p.value, L, units: () => A.units(), parseLen, t, materials: [], attrs: { 'data-mp-script': p.key }, onChange: (v) => {
+        if (v !== null) commitValues(scripted, els.map((e) => e.guid), { ...els[0].values, [p.key]: v }, meta);
+      } });
+      kit.field(p.label || p.key, ctl);
     }
     if (same) instanceFields(els, kit, meta);   // 0.7 BIM-FAM-MORE (7): the parameters each element sets itself
     if (same) kit.field(t('fam.family'), kit.button(t('fam.open'), 'data-mp-famopen', () => openFamily(fam0)));
@@ -817,6 +929,7 @@ export function mountFamilies(modelUi) {
         o.snap = { p: at, kind: 'free' };
       }
       const h = A.S.tool === 'select' ? hotspotElement() : null;
+      if (h && R.hot?.boxes) dragOutline(o, h.e);
       if (h) for (const x of planHotspots(h)) { if (x.q) o.lines.push([x.p[0], x.p[1], x.q[0], x.q[1]]); (o.points ||= []).push(x.q ? [(x.p[0] + x.q[0]) / 2, (x.p[1] + x.q[1]) / 2] : x.p); }   // grips: a point, an edge's middle
     },
     down(p) {
@@ -834,13 +947,13 @@ export function mountFamilies(modelUi) {
       const dx = p[0] - e.x, dy = p[1] - e.y, to = [dx * c - dy * s, dx * s + dy * c, 0];   // the pointer in the family's own axes
       let r = { ok: false };
       try { r = dragHotspot(fam, { ...e.values, ...e.instance }, R.hot.id, to, evalCtx(W())); } catch (x) { /* rebuilding */ }
-      if (r.ok) R.hot.values = r.values;
+      if (r.ok) { R.hot.values = r.values; if (fam.script) previewDrag(fam); }
       A.drawOverlay(); A.buildScene();
     },
     up(p, e0, { moved, cancel }) {
       const h = R.hot; R.hot = null;
       if (!h || !moved || cancel || !h.values) { A.buildScene(); return; }
-      A.commit(resizeFamilyElements([h.guid], h.values), { label: h.fam.name, verb: t('model.verb.changed') });
+      commitValues(h.fam, [h.guid], h.values, { label: h.fam.name, verb: t('model.verb.changed') });
     },
     refresh() { read(); R.scene = null; if (A.S.tool === 'family') fillPlace(); R.dlg?.redraw(); g3 = null; sync3d(); },
     // 0.7 BIM-FAM-MORE (2): a family with a 2D symbol is drawn from it in the plan (the cut of its solids is skipped for it)

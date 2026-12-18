@@ -67,7 +67,7 @@ Mõlemad on projekteerimisabivahendid avaldatud meetodite järgi, mitte vastavus
 ### Assistendid ja lisandmoodulid
 
 - **Rohkem tehisintellekti assistentidele.** Assistent saab nüüd elemente ümber nimetada ja omaduste väärtusi seada, elemente liigutada ja kustutada, seinu, uksi ja aknaid muuta, USD-d eksportida ning pilti või renderdusjärjekorda renderdada; iga muudatus on üks tagasivõtmise samm. Vt [Lase tehisintellekti assistendil mudeliga töötada](topic:assistants).
-- **Lisandmoodulid saavad mudelisse ehitada.** Lisandmooduli API 1.1 laseb lisandmoodulil teha mudelis muudatuse ühe tagasivõtmise sammuna (see liigub Live TeamWork'is), lugeda mudelit ning lugeda toru- ja kanalijooksusid, porte, seadmeid ja spoole.
+- **Lisandmoodulid saavad mudelisse ehitada.** Lisandmooduli API 1.1 laseb lisandmoodulil teha mudelis muudatuse ühe tagasivõtmise sammuna (see liigub TeamWork'is), lugeda mudelit ning lugeda toru- ja kanalijooksusid, porte, seadmeid ja spoole.
 - **Taime lisandmoodul** (väljas, kuni lülitad selle sisse menüüs {{ui:Sätted}} › {{ui:Üldine}} › {{ui:Lisandmoodulid}}): torustiku spetsifikatsioonid kontrollitud jooksude vastu, jooksu isomeetrilised joonised SVG-na ja DXF-na koos materjalide loendiga, üldised protsessiseadmed ühenduspesadega mudelisse paigutatud, marsruuter kahe pordi vahel ja tehase paigutuse kontroll. Joonistusabi, mitte insenerikinnitus; selle sõnad on ainult inglise keeles.
 
 ## Muudetud
@@ -79,7 +79,7 @@ Mõlemad on projekteerimisabivahendid avaldatud meetodite järgi, mitte vastavus
 ## Parandatud
 
 - Pärast sammu, mis tegi uue perekonnasuuruse, ebaõnnestus uuesti tegemine („no size“). Iga samm teeb nüüd uuesti samad IFC GlobalId-d, nii et uuesti tegemine töötab perekondade ja kõigi muude muudatuste puhul.
-- Kui kaks inimest salvestasid sama perekonna (Live TeamWork'i seansis või kahes aknas), asendas teine salvestus vaikselt esimese muudatuse. Nüüd keeldub see ja ütleb, kuidas näha nende muudatust ja teha oma uuesti.
+- Kui kaks inimest salvestasid sama perekonna (TeamWork'i seansis või kahes aknas), asendas teine salvestus vaikselt esimese muudatuse. Nüüd keeldub see ja ütleb, kuidas näha nende muudatust ja teha oma uuesti.
 - USA mõõdu-jalga mudel loeti 0,3048 m jala kohta 0,3048006096 m asemel, mis nihutas iga USA jalgades georefereeritud IFC-d kaardil.
 - Perekonnaredaktor: sulgemine ei vii enam klaviatuuri fookust lehele, selle Salvesta jääb telefonis nähtavale ning väljad ei suurenda enam telefoni.
 

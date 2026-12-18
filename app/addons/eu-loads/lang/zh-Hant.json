@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "歐洲加熱與冷卻負荷",
   "eul.tab": "歐洲負荷",
+  "eul.show.design": "設計熱負荷（歐規負載）",
   "eul.notice": "這是供空調設計人員參考的設計輔助工具，並非證書。設計熱負荷依照EN 12831-1:2017的方法計算，逐時結果依照EN ISO 52016-1:2017的方法計算，兩者皆依方法本身撰寫。本工具未附任何國家附錄數值：標示「需自行提供」的數值，請自行從所持標準的副本輸入。選定設備容量前，請逐項核對所有結果。",
   "eul.method": "計算方法：設計熱負荷{heat}；逐時加熱與冷卻{hourly}；落在地面的樓板{ground}（地面板）。",
   "eul.sec.country": "國家與國家數值",

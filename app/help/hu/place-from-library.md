@@ -47,7 +47,7 @@ A {{ui:Rajzolás}} módban válassza ki az elemet az alaprajzon. Egy négyzet al
 - Nyomja meg az {{key:R}} billentyűt a 90°-os forgatáshoz.
 - A **Tulajdonságok** panelen (a 3D-nézetben is) írja be az **X**, **Y** és a **Forgatás (°)** értékeket, vagy kattintson a **Forgatás 90°-kal** gombra.
 
-Minden mozgatás egy visszavonási lépés, és az Élő csapatmunkában (Live TeamWork) is továbbítódik. Az elem megtartja elemszámát, könyvtári adatait és a szint feletti magasságát. Még nincs elkészítve: a 3D-nézetben történő húzás.
+Minden mozgatás egy visszavonási lépés, és az Élő csapatmunkában (TeamWork) is továbbítódik. Az elem megtartja elemszámát, könyvtári adatait és a szint feletti magasságát. Még nincs elkészítve: a 3D-nézetben történő húzás.
 
 ## Amit látnia kell
 

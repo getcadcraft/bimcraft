@@ -119,7 +119,7 @@ Toto se změnilo v BimCraft 0.8 (2026-11-01) a 0.8.1 (2026-11-02) oproti verzi 0
 
 **Kreslení a úpravy**
 
-- **Přesun, zarovnání a rozmístění.** Pod {{ui:Sestavení}}; {{key:Shift+M}} spustí Přesun (prosté {{key:M}} je pořád Měřit). Přesun při pohybu kopíruje s {{key:C}}, každý krok je jeden krok zpět a funguje i v relaci Live TeamWork. Viz [Přesun, kopírování, zarovnání a rozmístění](topic:move-align-distribute).
+- **Přesun, zarovnání a rozmístění.** Pod {{ui:Sestavení}}; {{key:Shift+M}} spustí Přesun (prosté {{key:M}} je pořád Měřit). Přesun při pohybu kopíruje s {{key:C}}, každý krok je jeden krok zpět a funguje i v relaci TeamWork. Viz [Přesun, kopírování, zarovnání a rozmístění](topic:move-align-distribute).
 - **Obrázky pod půdorysem.** {{ui:Sestavení}} › {{ui:Obrázek}} umístí PNG, JPEG nebo WebP pod půdorys podlaží nebo na svislou rovinu. Měřítko nastavíte dvěma body a můžete jej přesunout, otočit, ztlumit a zamknout. Oblast zkopírovaná v MarkupCraft se vloží v měřítku svého listu. Viz [Obrázek pod půdorysem](topic:pictures-as-backgrounds).
 - **Stěny ze skenu.** Při otevřeném skenu přijdou stěny, dveře a místnosti jako návrhy, které si jednotlivě ponecháte nebo odmítnete, v jednom kroku zpět. Nalezeny jsou jen stěny ve dvou kolmých směrech. Viz [Převod skenu na stěny](topic:scan-to-walls).
 - **Obkreslení, pera a schodiště z náčrtu.** {{ui:Obkreslit}} ukáže jiné podlaží čárkovaně pod půdorysem, {{ui:Pera}} dá stěnám, dveřím a oknům vlastní tloušťku čáry v jednom pohledu a {{ui:Nakreslit schodiště}} promění čáru chůze na schodiště. Otevře se síť Wavefront OBJ. Viz [Obkreslení podlaží, pera a schodiště z náčrtu](topic:trace-pens-stairs-obj).

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Amamitha",
   "dp.o.cadcraft.units.in": "Amayintshi",
   "dp.o.cadcraft.units.ft": "Amafiti",
+  "dp.o.cadcraft.units.usft": "US survey feet",
   "dp.p.cadcraft.length.format": "Ifomethi yobude",
   "dp.o.cadcraft.length.format.decimal": "Ngamadesimali",
   "dp.o.cadcraft.length.format.architectural": "Ngokwezakhiwo",

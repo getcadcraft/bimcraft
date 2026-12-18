@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Carichi termici e frigoriferi europei",
   "eul.tab": "Carichi europei",
+  "eul.show.design": "Carico termico di progetto (carichi europei)",
   "eul.notice": "Un ausilio alla progettazione per il progettista HVAC, non un certificato. Il carico termico di progetto segue il metodo della EN 12831-1:2017 e i risultati orari seguono il metodo della EN ISO 52016-1:2017, scritti qui a partire dai metodi stessi. Nessun valore di allegato nazionale è incluso: i valori contrassegnati come \"Da inserire\" vanno digitati dalla propria copia della norma. Verificare ogni risultato prima di dimensionare un impianto in base ad esso.",
   "eul.method": "Metodi: carico termico di progetto {heat}; riscaldamento e raffrescamento orari {hourly}; pavimenti a contatto con il terreno {ground} (solaio su terreno).",
   "eul.sec.country": "Paese e valori nazionali",

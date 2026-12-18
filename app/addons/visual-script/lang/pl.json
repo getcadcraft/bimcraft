@@ -116,5 +116,15 @@
   "choice.window": "okno",
   "choice.concrete": "beton",
   "choice.wood": "drewno",
+  "tool": "Narzędzie",
+  "tool.find": "Znajdź narzędzie",
+  "tool.close": "Zamknij",
+  "tool.none": "Żadne narzędzie nie pasuje.",
+  "tool.nomodel": "Najpierw otwórz lub utwórz model.",
+  "tool.required": "wymagane",
+  "tool.unknown": "nieznane narzędzie {name}",
+  "err.json": "{port}: to nie jest poprawny JSON.",
+  "port.made": "utworzono",
+  "port.result": "wynik",
   "port.levels": "poziomy"
 }

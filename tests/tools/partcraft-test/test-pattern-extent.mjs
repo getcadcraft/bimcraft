@@ -157,6 +157,73 @@ section('file: round trip, version, old text unchanged, damaged values');
   ok(bad({ both: 'yes' }) && bad({ both: true, countBack: -1 }) && bad({ both: true, countBack: 1.5 }) && bad({ extent: 'far' }) && bad({ extent: 'length' }) && bad({ gap: -1 }) && bad({ upto: { kind: 'x' } }), 'damaged values are refused');
 }
 
+section('layers (MW.1020)');
+{
+  const f = lp({ count: 3, spacing: 20, count2: 2, spacing2: 30, layers: 3, layerSpacing: 15 });
+  let r = E.lpatternOffsets(f, { dir: X, dir2: Y });
+  ok(r.total === 18 && E.places(f) === 18 && E.basePlaces(f) === 6, '3 x 2 x 3 = 18 places');
+  const at = r.offsets.map((v) => v.join());
+  ok(at.slice(0, 6).join(' ') === '0,0,0 20,0,0 40,0,0 0,30,0 20,30,0 40,30,0' && at[6] === '0,0,15' && at[8] === '40,0,15' && at[17] === '40,30,30' && new Set(at).size === 18, 'layer 0 keeps its numbers, then layer 1, then 2: ' + at.join(' '));
+  r = E.lpatternOffsets({ ...f, layerSpacing: -15 }, { dir: X, dir2: Y });
+  ok(r.offsets[6][2] === -15 && r.offsets[17][2] === -30, 'a minus spacing goes the other way');
+  r = E.lpatternOffsets({ ...f, reverse: true }, { dir: [-1, 0, 0], dir2: Y });
+  ok(r.offsets[1][0] === -20 && r.offsets[6][2] === 15, 'Reverse turns the row, not the layers');
+  const one = lp({ count: 2, layers: 2, layerSpacing: 5 });
+  ok(E.lpatternOffsets(one, { dir: X }).offsets[2].join() === '0,0,5' && E.lpatternOffsets(one, { dir: [0, 0, 1] }).offsets[2].join() === '0,5,0' && E.lpatternOffsets(one, { dir: Y }).offsets[2].join() === '0,0,5', 'one direction: the world axis most square to it');
+  ok(E.lpatternOffsets(one, { dir: X, layerDir: Y }).offsets[2].join() === '0,5,0', 'a chosen layer direction');
+  ok(/parallel/.test(E.lpatternOffsets(f, { dir: X, dir2: X }).error), 'parallel directions are refused');
+  ok(/1002 places/.test(E.lpatternOffsets(lp({ count: 334, layers: 3, layerSpacing: 1 }), { dir: X }).error) && !E.lpatternOffsets(lp({ count: 500, layers: 2, layerSpacing: 1 }), { dir: X }).error, 'at most 1000 places with layers');
+  ok(/other than 0/.test(E.lpatternOffsets(lp({ layers: 2, layerSpacing: 0 }), { dir: X }).error), 'a zero spacing is refused');
+  const ring = E.ringCopies({ type: 'cpattern', count: 6, angle: 360, layers: 4, layerSpacing: 10 }, [0, 0, 0], Y);
+  const move = (M, q) => [0, 1, 2].map((c) => M[c] * q[0] + M[4 + c] * q[1] + M[8 + c] * q[2] + M[12 + c]);
+  const pts = Array.from({ length: ring.total }, (_, k) => move(ring.at(k), [30, 0, 0]));
+  ok(ring.total === 24 && ring.step === 60 && [0, 1, 2, 3].every((n) => pts.slice(6 * n, 6 * n + 6).every((q) => near(q[1], 10 * n) && near(Math.hypot(q[0], q[2]), 30))), 'circular: four rings of six, 10 apart up the axis');
+  ok(new Set(pts.map((q) => q.map((v) => Math.round(v * 1e6)).join())).size === 24, 'every place once');
+  const rev = E.ringCopies({ type: 'cpattern', count: 6, angle: 360, reverse: true, layers: 2, layerSpacing: 10 }, [0, 0, 0], Y);
+  ok(near(move(rev.at(6), [30, 0, 0])[1], 10), 'Reverse turns the ring, not the layers');
+}
+{
+  // built with the mesh kernel: a boss on a plate, 3 x 2 x 3
+  const boss = (extra, type = 'lpattern') => {
+    const part = P.newPart('Boss');
+    const a = S.newSketch(); S.addRect(a, [0, 0], [100, 100]);
+    const s1 = P.addFeature(part, 'sketch', { plane: front, sketch: a });
+    P.addFeature(part, 'extrude', { sketch: s1.id, depth: 5 });
+    const b = S.newSketch(); S.addRect(b, [2, 2], [8, 8]);
+    const s2 = P.addFeature(part, 'sketch', { plane: front, sketch: b });
+    const e = P.addFeature(part, 'extrude', { sketch: s2.id, depth: 12 });
+    const p = P.addFeature(part, type, { seeds: [e.id], ...extra });
+    return { part, p };
+  };
+  const two = { dir: { kind: 'world', axis: 'x' }, count: 3, spacing: 20, dir2: { kind: 'world', axis: 'y' }, count2: 2, spacing2: 30 };
+  const PLATE = 100 * 100 * 5, OUT = 6 * 6 * 7, ALL = 6 * 6 * 12;
+  const { part, p } = boss({ ...two, layers: 3, layerSpacing: 15 });
+  let { r, bad, v } = build(part);
+  ok(!bad.length && near(v, PLATE + 6 * OUT + 12 * ALL, 1e-6) && near(r.stats.bbox.max[2], 42, 1e-6), `18 bosses, box up to z 42 (volume ${v}, bbox ${JSON.stringify(r.stats.bbox)})`);
+  p.skip = [8];
+  ({ r, v } = build(part));
+  ok(near(v, PLATE + 6 * OUT + 11 * ALL, 1e-6), 'skip 8 (in layer 1): that one is gone');
+  delete p.skip; p.layerSpacing = -15;
+  ({ r, v } = build(part));
+  ok(near(r.stats.bbox.min[2], -30, 1e-6), 'minus spacing: down to z -30');
+  const plain = boss(two), plainJ = JSON.parse(P.toJSON(plain.part));
+  ok(plainJ.version === 8 && !/layer/.test(JSON.stringify(plainJ.features)), 'no layers: no new keys, version ' + plainJ.version);
+  p.layerSpacing = 15;
+  const j = JSON.parse(P.toJSON(part)), back = P.readPart(JSON.stringify(j)).features.at(-1);
+  ok(j.version === 140 && back.layers === 3 && back.layerSpacing === 15, 'saved as version 140 and read back');
+  const refused = (props) => { const x = JSON.parse(P.toJSON(part)); Object.assign(x.features.at(-1), props); try { P.readPart(JSON.stringify(x)); return ''; } catch (e) { return e.message; } };
+  ok(/number of layers/.test(refused({ layers: 0 })) && /number of layers/.test(refused({ layers: 2.5 })) && /other than 0/.test(refused({ layerSpacing: 0 })), 'layers 0 and spacing 0 are refused in words');
+  const c = boss({ axis: { kind: 'world', axis: 'z' }, count: 1, angle: 360, layers: 3, layerSpacing: 20 }, 'cpattern');
+  ({ r, bad, v } = build(c.part));
+  ok(!bad.length && near(v, PLATE + OUT + 2 * ALL, 1e-6), 'circular, one in the ring, three layers');
+  ok(P.readPart(P.toJSON(c.part)).features.at(-1).layers === 3, 'circular layers are kept in the file');
+  part.params = { vars: [{ name: 'n', expr: '3' }], links: [{ target: p.id + '.layers', expr: 'n' }] };
+  PP.applyPartParams(part);
+  part.params.vars[0].expr = '2'; PP.applyPartParams(part);
+  ({ r, v } = build(part));
+  ok(p.layers === 2 && near(v, PLATE + 6 * OUT + 6 * ALL, 1e-6), 'layers driven by n: 2 layers');
+}
+
 section('equations');
 {
   const { part, p } = plate(200, 20, { extent: 'length', length: 120, both: true, countBack: 2 });

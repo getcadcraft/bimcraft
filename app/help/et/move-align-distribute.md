@@ -24,7 +24,7 @@ Mõlemad punktid saab klõpsata ka 3D-vaates: kui {{ui:Teisalda}} on sisse lüli
 
 Sein võtab oma uksed ja aknad kaasa. Joonistatud põrand võtab oma avad kaasa. Ruumid, põrandad ja laed, mis järgivad seinu, uuendatakse. Seinad, mis ühinesid teisaldatud seinaga, jäävad oma kohale.
 
-Iga teisaldus on üks muudatus: {{key:Mod+Z}} võtab ühe sammu tagasi ning see liigub kõigile sessioonis Live TeamWork. Paigutatud raamatukogu üksust ei saa nii kopeerida; kasuta {{ui:Redigeeri}} › {{ui:Kopeeri}} ja {{ui:Kleebi}}.
+Iga teisaldus on üks muudatus: {{key:Mod+Z}} võtab ühe sammu tagasi ning see liigub kõigile sessioonis TeamWork. Paigutatud raamatukogu üksust ei saa nii kopeerida; kasuta {{ui:Redigeeri}} › {{ui:Kopeeri}} ja {{ui:Kleebi}}.
 
 ## Joonda
 

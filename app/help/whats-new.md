@@ -8,8 +8,24 @@ keywords: whats new, what's new, 0.12.1, patch, release notes, changelog, change
 
 This is what changed in BimCraft 0.12.1, a patch release to 0.12. It switches on a set of interface features that were finished but until now ran only in our test builds. Everything in 0.12 is still there: see What's new in 0.12 (earlier).
 
+## In the lab build (0.16)
+
+- **Assistant suggestions you have not decided are kept** in this browser and offered again when you open the file: **Bring back** or **Discard**. A file never saved keeps none. See [Suggestions you have not decided are kept](topic:check-assistant-suggestions#suggestions-you-have-not-decided-are-kept).
+- **BimCraft: check a pretensioned beam to ACI 318-19**: strand stress, stresses at transfer and in service, and bending strength. See [A pretensioned beam](topic:concrete-and-seismic#a-pretensioned-beam).
+- **BimCraft: a family shows what its placed elements add up to.** Quantity and cost from your price list for each size, a family total, and the ones without a price. See [What a family adds up to](topic:families#what-a-family-adds-up-to).
+- **BimCraft: two pipe branches meeting a pipe from opposite sides become one double tee, double sanitary tee or double wye.** See [The fittings, made for you](topic:pipes-and-ducts#the-fittings-made-for-you).
+- **BimCraft: a beam bearing check measures how far each beam end sits on its wall, column or girder and lists the short ones.** See [Beam bearing](topic:design-checks#beam-bearing).
+- **BimCraft: the space around an electrical panel.** The working space in front of a panel and the dedicated space above it are drawn on the plan and checked. See [Space around a panel](topic:electrical-plan#space-around-a-panel).
+- **BimCraft: choose what draws the live view.** {{ui:Drawn with}} picks WebGPU or WebGL 2, and the pick is kept on this computer. See [What draws the view](topic:live-view#what-draws-the-view).
+- **BimCraft Visual script 0.3.0: views, sheets, schedules and exports as nodes.** See [From the model to drawings and files](topic:visual-script#from-the-model-to-drawings-and-files).
+- **BimCraft: a building from numbers, and city model buildings with their roofs.** See [A whole building from numbers](topic:start-a-new-building#a-whole-building-from-numbers) and [City model buildings](topic:develop-a-mass#city-model-buildings-cityjson).
+- **An assistant or script can work the window itself: list and press buttons, run commands, type answers and take a picture of the window.** It is off until you tick **Press buttons and take pictures of the window** under Assistants in Settings. See [Use BimCraft with an assistant](topic:assistants).
+
 ## In the lab build (0.15)
 
+- **BimCraft: a saved 3D view keeps its section plane or section box, and shows the model cut that way on sheets, in PDF and in print.** See [Kept with a saved view](topic:section-plane#kept-with-a-saved-view).
+- **BimCraft Visual script add-on 0.2.0: every Draw tool is a node, found by name in the Add menu, with a port for each thing the tool takes.** See [Build with a node graph](topic:visual-script).
+- **Command line: `cadcraft query` and `cadcraft props` find elements in an IFC model and read their properties, and `cadcraft bim --step` makes one change without a script file.** See [Without a window](topic:assistants#without-a-window-scripts-and-the-command-line).
 - **BimCraft: walls, doors, windows, floors, ceilings, columns and beams you drew can be copied into another model, in place or on the levels you tick, with their types.** See [Walls, doors and floors into another model](topic:copy-paste#walls-doors-and-floors-into-another-model).
 - **Drafting: an edge of a hatch region or masking region can be an arc.** Press A while you click the corners; DWG and DXF keep the arc as an arc. See [Drafting views](topic:drafting-views).
 - **A phase view in a DWG or DXF: the other phases are written pale (layer A-PALE) and what comes out is dashed.** Plans, sections and elevations. See [Views, view ranges and your own sheets](topic:views-and-sheets).

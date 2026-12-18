@@ -95,7 +95,7 @@ Pratonton ialah keluarga yang ditulis sebagai IFC, oleh kod yang sama yang menyi
 
 {{ui:Save the family}} menyemak keluarga, kemudian melukis semula setiap saizinya dan mencipta semula setiap elemennya, sebagai satu langkah yang boleh anda buat asal. Jika saiz tidak dapat dilukis dengan perubahan itu (contohnya pepejal tiada lebar pada saiz itu), tiada apa disimpan dan editor menyatakan saiz yang mana.
 
-Jika orang lain menyimpan keluarga yang sama semasa editor anda terbuka (dalam sesi Live TeamWork, atau dalam tetingkap lain), {{ui:Save the family}} menolak dan menyatakannya, bukan menggantikan perubahan mereka dengan perubahan anda. Tutup editor, buka semula keluarga untuk melihat perubahan mereka, dan buat semula perubahan anda.
+Jika orang lain menyimpan keluarga yang sama semasa editor anda terbuka (dalam sesi TeamWork, atau dalam tetingkap lain), {{ui:Save the family}} menolak dan menyatakannya, bukan menggantikan perubahan mereka dengan perubahan anda. Tutup editor, buka semula keluarga untuk melihat perubahan mereka, dan buat semula perubahan anda.
 
 :::note
 Geometri disimpan sebagai pepejal IFC sendiri: ekstrusi, putaran, cakera sweep, dan hasil Boolean. Tiada apa yang ditukar kepada senarai segi tiga, jadi fail kekal kecil dan program lain boleh membaca bentuk sebagai bentuk. Profil dengan lengkok disimpan dengan lengkok dalam IFC4; IFC2X3 tidak mempunyai segmen lengkok dalam profil, jadi di situ lengkok disimpan sebagai potongan lurus pendek.

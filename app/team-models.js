@@ -5,11 +5,12 @@
  *
  *   const r = await loadTeamModels({ tw, addModel, request, have }) → { ok, added: [name], skipped: [{name, why}], hidden, turned: n, message }
  *     tw       window.ccTeamwork.tw (its model() → { ok, models[{drawing{uuid,name,app,version}, discipline, offset{x,y,z,rot}, visible}], hidden })
- *     addModel (file, {link}) → entry | null    the app's addModel(); the entry's `offset` (metres) is set here
+ *     addModel (file, {offset, rot}) → entry | null    the app's addModel(): offset in metres, rot in degrees
  *     request  (path) → { status, bytes() } | null   the signed-in transport (window.ccVaultCloud.request, else same-origin fetch)
  *     have     () → [uuid]   cloud files already open (never opened twice)
- * Offsets are millimetres in the team model; BimCraft keeps metres. A turn (rot, degrees about Z) is not applied: the placement matrix of a model here
- * is an offset only, so a turned model is opened unturned and the result says how many. Files that are not IFC are skipped with a reason.
+ * Offsets are millimetres in the team model; BimCraft keeps metres. The turn (rot, degrees about Z, counterclockwise in plan) is about the model's
+ * own file origin, before the offset; `turned` counts the models that have one. Both go to addModel, which puts them on top of where the file's
+ * map coordinates place it. Files that are not IFC are skipped with a reason.
  */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,12 +42,12 @@ export async function loadTeamModels({ tw, addModel, request = defaultRequest(),
       const bytes = await res.bytes();
       const name = String(d.name || d.uuid).replace(/[\\/]/g, '_');
       const file = new FileCtor([bytes], /\.ifc$/i.test(name) ? name : name + '.ifc', { type: 'application/x-step' });
-      const ent = await addModel(file, {});
-      if (!ent) { skipped.push({ name, why: 'full' }); continue; }
       const o = e.offset || {};
-      ent.offset = [Number(o.x) / 1000 || 0, Number(o.y) / 1000 || 0, Number(o.z) / 1000 || 0];
+      const rot = Number(o.rot) || 0, offset = [Number(o.x) / 1000 || 0, Number(o.y) / 1000 || 0, Number(o.z) / 1000 || 0];
+      const ent = await addModel(file, { offset, rot });
+      if (!ent) { skipped.push({ name, why: 'full' }); continue; }
       ent.teamDrawing = d.uuid;
-      if (Number(o.rot)) turned++;
+      if (rot) turned++;
       added.push(name);
     } catch (err) { skipped.push({ name: d.name || d.uuid, why: String((err && err.message) || err) }); }
   }

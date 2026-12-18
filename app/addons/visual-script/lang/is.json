@@ -114,5 +114,15 @@
   "choice.window": "gluggi",
   "choice.concrete": "steinsteypa",
   "choice.wood": "timbur",
+  "tool": "Verkfæri",
+  "tool.find": "Finna verkfæri",
+  "tool.close": "Loka",
+  "tool.none": "Ekkert verkfæri passar.",
+  "tool.nomodel": "Opnaðu eða byrjaðu líkan fyrst.",
+  "tool.required": "krafist",
+  "tool.unknown": "óþekkt verkfæri: {name}",
+  "err.json": "{port}: þetta er ekki gilt JSON.",
+  "port.made": "búið til",
+  "port.result": "niðurstaða",
   "port.levels": "kótar"
 }

@@ -114,5 +114,15 @@
   "choice.window": "ფანჯარა",
   "choice.concrete": "ბეტონი",
   "choice.wood": "ხე",
+  "tool": "ხელსაწყო",
+  "tool.find": "ინსტრუმენტის ძებნა",
+  "tool.close": "დახურვა",
+  "tool.none": "ინსტრუმენტი არ მოიძებნა.",
+  "tool.nomodel": "ჯერ გახსენით ან დაიწყეთ მოდელი.",
+  "tool.required": "აუცილებელია",
+  "tool.unknown": "უცნობი ხელსაწყო: {name}",
+  "err.json": "{port}: ეს არ არის სწორი JSON.",
+  "port.made": "შექმნილი",
+  "port.result": "შედეგი",
   "port.levels": "ნიშნულები"
 }

@@ -114,5 +114,15 @@
   "choice.window": "finestra",
   "choice.concrete": "calcestruzzo",
   "choice.wood": "legno",
+  "tool": "Strumento",
+  "tool.find": "Trova uno strumento",
+  "tool.close": "Chiudi",
+  "tool.none": "Nessuno strumento corrisponde.",
+  "tool.nomodel": "Aprire o avviare prima un modello.",
+  "tool.required": "obbligatorio",
+  "tool.unknown": "Strumento sconosciuto: {name}",
+  "err.json": "{port}: non è un JSON valido.",
+  "port.made": "creato",
+  "port.result": "risultato",
   "port.levels": "livelli"
 }

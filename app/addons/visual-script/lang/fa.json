@@ -114,5 +114,15 @@
   "choice.window": "پنجره",
   "choice.concrete": "بتن",
   "choice.wood": "چوب",
+  "tool": "ابزار",
+  "tool.find": "یافتن یک ابزار",
+  "tool.close": "بستن",
+  "tool.none": "ابزاری مطابقت ندارد.",
+  "tool.nomodel": "ابتدا یک مدل باز یا شروع کنید.",
+  "tool.required": "الزامی",
+  "tool.unknown": "ابزار ناشناخته {name}",
+  "err.json": "‏{port}: JSON معتبر نیست.",
+  "port.made": "ساخته‌شده",
+  "port.result": "نتیجه",
   "port.levels": "ترازها"
 }

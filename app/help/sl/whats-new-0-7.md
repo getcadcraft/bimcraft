@@ -67,7 +67,7 @@ Oboje sta pripomočka za oblikovanje po objavljenih metodah, ne izračuna skladn
 ### Pomočniki in dodatki
 
 - **Več za pomočnike z umetno inteligenco.** Pomočnik lahko zdaj preimenuje elemente in nastavi vrednosti lastnosti, premika in briše elemente, spreminja zidove, vrata in okna, izvozi USD ter upodobi sliko ali zažene vrsto upodabljanja; vsaka sprememba je en korak razveljavitve. Glejte [Naj pomočnik z umetno inteligenco dela z vašim modelom](topic:assistants).
-- **Dodatki lahko gradijo v modelu.** API dodatkov 1.1 omogoča dodatku, da naredi spremembo v modelu kot en korak razveljavitve (potuje v Live TeamWork), prebere model ter prebere cevne in kanalne odseke, priključke, opremo in cevne odseke.
+- **Dodatki lahko gradijo v modelu.** API dodatkov 1.1 omogoča dodatku, da naredi spremembo v modelu kot en korak razveljavitve (potuje v TeamWork), prebere model ter prebere cevne in kanalne odseke, priključke, opremo in cevne odseke.
 - **Dodatek Plant** (izklopljen, dokler ga ne vklopite v {{ui:Nastavitve}} › {{ui:Splošno}} › {{ui:Dodatki}}): specifikacije cevi, preverjene glede na odseke, izometrične risbe odseka kot SVG in DXF s kosovnico, splošna procesna oprema s priključki, postavljena v model, usmerjevalnik med dvema priključkoma in preverjanje postavitve obrata. Pripomoček za risanje, ne inženirska odobritev; njegova besedila so samo v angleščini.
 
 ## Spremenjeno
@@ -79,7 +79,7 @@ Oboje sta pripomočka za oblikovanje po objavljenih metodah, ne izračuna skladn
 ## Popravljeno
 
 - Ponovitev po koraku, ki je naredil novo velikost družine, ni uspela (»ni velikosti«). Vsak korak zdaj ob ponovitvi naredi iste GlobalId-je IFC, zato ponovitev deluje za družine in vsako drugo spremembo.
-- Ko sta dve osebi shranili isto družino (v seji Live TeamWork ali v dveh oknih), je druga shramba tiho nadomestila spremembo prve. Zdaj zavrne in pove, kako videti spremembo drugega in ponovno narediti svojo.
+- Ko sta dve osebi shranili isto družino (v seji TeamWork ali v dveh oknih), je druga shramba tiho nadomestila spremembo prve. Zdaj zavrne in pove, kako videti spremembo drugega in ponovno narediti svojo.
 - Model v ameriških geodetskih čevljih je bil prebran kot 0.3048 m na čevelj namesto 0.3048006096 m, kar je premaknilo vsak georeferenciran IFC v ameriških čevljih na zemljevidu.
 - Urejevalnik družin: zapiranje ne spusti več tipkovniškega fokusa na stran, njegov Shrani ostane viden na telefonu, njegova polja pa ne povečajo telefona.
 

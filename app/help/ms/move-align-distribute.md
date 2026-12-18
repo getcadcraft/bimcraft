@@ -24,7 +24,7 @@ Kedua-dua titik juga boleh diklik dalam pandangan 3D: dengan Alih dihidupkan, pe
 
 Dinding membawa pintu dan tingkapnya bersama. Lantai yang dilukis membawa bukaannya. Bilik, lantai dan siling yang mengikut dinding dikemas kini. Dinding yang bersambung dengan dinding yang dialihkan kekal di tempatnya.
 
-Setiap pergerakan ialah satu perubahan: satu {{key:Mod+Z}} membatalkannya, dan ia dihantar kepada semua orang dalam sesi Live TeamWork. Item pustaka yang diletakkan tidak boleh disalin dengan cara ini; gunakan {{ui:Edit}} › {{ui:Copy}} dan {{ui:Paste}}.
+Setiap pergerakan ialah satu perubahan: satu {{key:Mod+Z}} membatalkannya, dan ia dihantar kepada semua orang dalam sesi TeamWork. Item pustaka yang diletakkan tidak boleh disalin dengan cara ini; gunakan {{ui:Edit}} › {{ui:Copy}} dan {{ui:Paste}}.
 
 ## Jajar
 

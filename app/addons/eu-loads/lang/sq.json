@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Ngarkesat evropiane të ngrohjes dhe ftohjes",
   "eul.tab": "Ngarkesat evropiane",
+  "eul.show.design": "Ngarkesa projektuese e ngrohjes (ngarkesat evropiane)",
   "eul.notice": "Ndihmë projektimi për projektuesin HVAC, jo certifikatë. Ngarkesa e projektimit të ngrohjes ndjek metodën e EN 12831-1:2017, ndërsa rezultatet orare ndjekin metodën e EN ISO 52016-1:2017, të shkruara këtu nga vetë metodat. Asnjë vlerë e aneksit kombëtar nuk është e përfshirë: vlerat e shënuara \"Ju jepni\" janë tuajat për t'i shtypur nga kopja juaj e standardit. Kontrolloni çdo rezultat përpara se të përcaktoni pajisjet nga ai.",
   "eul.method": "Metodat: ngarkesa e projektimit të ngrohjes {heat}; ngrohja dhe ftohja orare {hourly}; dyshemetë mbi tokë {ground} (pllakë mbi tokë).",
   "eul.sec.country": "Vendi dhe vlerat kombëtare",

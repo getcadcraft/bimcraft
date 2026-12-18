@@ -119,7 +119,7 @@ Allt annað er í [Það sem er ekki smíðað enn](topic:not-built-yet). Eldri 
 
 **Teiknaðu og breyttu**
 
-- **Færa, Jafna og Dreifa.** Undir {{ui:Smíð}}; {{key:Shift+M}} ræsir Færa (venjulegt {{key:M}} er enn Mæla). Færsla afritar um leið með {{key:C}}, hvert skref er eitt afturkallsskref, og hún berst í Live TeamWork-lotu. Sjá [Færa, afrita, jafna og dreifa](topic:move-align-distribute).
+- **Færa, Jafna og Dreifa.** Undir {{ui:Smíð}}; {{key:Shift+M}} ræsir Færa (venjulegt {{key:M}} er enn Mæla). Færsla afritar um leið með {{key:C}}, hvert skref er eitt afturkallsskref, og hún berst í TeamWork-lotu. Sjá [Færa, afrita, jafna og dreifa](topic:move-align-distribute).
 - **Myndir undir grunnmyndinni.** {{ui:Smíð}} › {{ui:Mynd}} setur PNG, JPEG eða WebP undir grunnmynd kóta eða á lóðrétt plan. Stilltu mælikvarðann með tveimur punktum, og færðu, snúðu, dofnaðu og læstu henni. Svæði sem afritað er í MarkupCraft límist inn í mælikvarða blaðsins. Sjá [Settu mynd undir grunnmyndina](topic:pictures-as-backgrounds).
 - **Veggir úr skanna.** Þegar skanni er opinn koma veggir, hurðir og rými sem tillögur sem þú heldur eða hafnar einni í einu, í einu afturkallsskrefi. Aðeins veggir í tveimur hornréttum stefnum finnast. Sjá [Breyttu skanna í veggi](topic:scan-to-walls).
 - **Rekja, pennar og skissustigi.** {{ui:Rekja}} sýnir annan kóta brotinn undir grunnmyndinni, {{ui:Pennar}} gefa veggjum, hurðum og gluggum sína eigin línuþykkt í einni sýn, og {{ui:Skissa stiga}} breytir gönguslóð í stiga. Wavefront OBJ-möskvi opnast. Sjá [Rektu kóta, penna og stiga úr skissu](topic:trace-pens-stairs-obj).

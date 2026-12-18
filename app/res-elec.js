@@ -80,6 +80,10 @@ export const isLight = (kind) => /^(luminaire|downlight)/.test(kind);
 export const isSwitch = (kind) => /^(switch|pushbutton|sensor)/.test(kind);
 /** A panel (the main board or a sub-board): never on a circuit of its own in the schedules. */
 export const isBoard = (kind) => /^board/.test(kind);
+/** The bottom edge of a wall device above its level (mm): the stored height is the middle of the body. */
+export const bottomOf = (d) => d.height - (DEVICES[d.kind]?.body.h || 0) / 2;
+/** The stored mounting height that puts the bottom edge of a device of this kind at `bottom` mm. */
+export const heightForBottom = (kind, bottom) => bottom + (DEVICES[kind]?.body.h || 0) / 2;
 /** Volts for the circuit schedule's amps: 120 / 240 in a feet-and-inches model, 230 / 400 in a metric one. */
 export const voltsOf = (kind, units) => (kind === 'socket.3ph' ? (isMetric(units) ? 400 : 240) : /^(cooker|heater|evcharger)$/.test(kind) ? (isMetric(units) ? 230 : 240) : (isMetric(units) ? 230 : 120));
 export function defaultHeight(kind, units, ceiling) {
@@ -154,6 +158,7 @@ export function readDevices(w) {
       out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', kind: ps.Kind, tag: val(l.Tag) || '', circuit: String(ps.Circuit ?? ''), load: num(ps.Load), height: num(ps.MountingHeight) * mm,
         wall: ps.Wall || '', side: num(ps.Side, 1) < 0 ? -1 : 1, offset: num(ps.Offset) * mm, at: [num(ps.X) * mm, num(ps.Y) * mm], angle: num(ps.Angle) * Math.PI / 180,
         controls: String(ps.Controls || '').split(',').map((x) => x.trim()).filter(Boolean),
+        workDepth: num(ps.WorkDepth) * mm, spaceOff: String(ps.SpaceOff || '').trim(),   // a panel's own working-space depth (0 = the project's) and why it has no spaces
         link: String(ps.HostLink || '').trim(),   // FX.481: the linked model whose wall it sits on ('' = a wall of this model, or none)
         room: readLocation(w, id)?.room || '' });   // BK.22: the room it stands in, as the file holds it (room-lookup.js keeps it up to date)
     }
@@ -256,6 +261,9 @@ export function changeDevice(guid, ch) {
     if (typeof ch.circuit === 'string') rows.push(['Circuit', 'IFCLABEL', ch.circuit.trim().slice(0, 20)]);
     if (Number.isFinite(ch.load) && ch.load >= 0) rows.push(['Load', 'IFCPOWERMEASURE', round(ch.load, 3)]);
     if (Number.isFinite(ch.height) && ch.height > 0) { nx.height = ch.height; rows.push(['MountingHeight', 'IFCLENGTHMEASURE', round(w.u(ch.height))]); }
+    // a panel's own working-space figure and the reason it has no spaces; 0 and '' put the project's back
+    if (Number.isFinite(ch.workDepth) && isBoard(d.kind)) rows.push(['WorkDepth', 'IFCLENGTHMEASURE', round(w.u(ch.workDepth > 0 ? Math.min(5000, Math.max(300, ch.workDepth)) : 0))]);
+    if (typeof ch.spaceOff === 'string' && isBoard(d.kind)) rows.push(['SpaceOff', 'IFCLABEL', ch.spaceOff.trim().slice(0, 120) || ' ']);
     if (Array.isArray(ch.controls)) {
       if (!isSwitch(d.kind)) fail('res.err.elnotswitch');
       const lights = new Set(readDevices(w).filter((x) => isLight(x.kind)).map((x) => x.guid));

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metri",
   "dp.o.cadcraft.units.in": "Pollici",
   "dp.o.cadcraft.units.ft": "Piedi",
+  "dp.o.cadcraft.units.usft": "piedi US survey",
   "dp.p.cadcraft.length.format": "Formato delle lunghezze",
   "dp.o.cadcraft.length.format.decimal": "Decimale",
   "dp.o.cadcraft.length.format.architectural": "Architettonico",

@@ -47,7 +47,7 @@ Izvēlieties vienumu plānā {{ui:Zīmēšana}} režīmā. Tā ievietošanas pun
 - Nospiediet {{key:R}}, lai pagrieztu to par 90°.
 - **Rekvizītos** (arī 3D skatā) ierakstiet **X**, **Y** un **Pagrieziens (°)**, vai noklikšķiniet **Pagriezt par 90°**.
 
-Katra pārvietošana ir viens atsaukšanas solis un tiek pārraidīta Live TeamWork. Vienums saglabā savu vienuma numuru, bibliotēkas datus un augstumu virs līmeņa. Vēl nav izveidots: vilkšana 3D skatā.
+Katra pārvietošana ir viens atsaukšanas solis un tiek pārraidīta TeamWork. Vienums saglabā savu vienuma numuru, bibliotēkas datus un augstumu virs līmeņa. Vēl nav izveidots: vilkšana 3D skatā.
 
 ## Ko jūs redzēsiet
 

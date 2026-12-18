@@ -1,13 +1,13 @@
 ---
-title: Praca nad jednym modelem razem z Live TeamWork
-summary: Co zmienia się w BimCraft podczas sesji Live TeamWork w CadCraft Studio: wspólne edycje tego samego modelu IFC, własne cofanie oraz dołączanie z przeglądarki w tej samej sieci.
+title: Praca nad jednym modelem razem z TeamWork
+summary: Co zmienia się w BimCraft podczas sesji TeamWork w CadCraft Studio: wspólne edycje tego samego modelu IFC, własne cofanie oraz dołączanie z przeglądarki w tej samej sieci.
 keywords: live, live teamwork, studio live, razem, współpraca, sesja, udostępnij na żywo, dołącz, ifc, właściwości, zmień nazwę, kursor, wskaźnik, widzą się nawzajem, nazwy, kolor, zaznaczenie, cofnij, gospodarz
 from: 32061b72
 ---
 
 ## Czego się dowiesz
 
-Co dzieje się z modelem IFC, gdy kilka osób edytuje go jednocześnie. CadCraft Studio uruchamia i dołącza do sesji Live TeamWork (Udostępnij, Dołącz); ta strona dotyczy samego modelu.
+Co dzieje się z modelem IFC, gdy kilka osób edytuje go jednocześnie. CadCraft Studio uruchamia i dołącza do sesji TeamWork (Udostępnij, Dołącz); ta strona dotyczy samego modelu.
 
 ## Wszyscy edytują jednocześnie
 

@@ -119,7 +119,7 @@ Viss pārējais ir [Kas vēl nav ieviests](topic:not-built-yet). Iepriekšējās
 
 **Zīmēšana un rediģēšana**
 
-- **Pārvietot, Izlīdzināt un Sadalīt.** Zem {{ui:Būvējums}}; {{key:Shift+M}} sāk Pārvietošanu (vienkārši {{key:M}} joprojām ir Mērīt). Pārvietošana kopē ejot ar {{key:C}}, katrs solis ir viens atsaukums, un tā tiek pārsūtīta Live TeamWork sesijā. Skatiet [Pārvietot, kopēt, izlīdzināt un sadalīt](topic:move-align-distribute).
+- **Pārvietot, Izlīdzināt un Sadalīt.** Zem {{ui:Būvējums}}; {{key:Shift+M}} sāk Pārvietošanu (vienkārši {{key:M}} joprojām ir Mērīt). Pārvietošana kopē ejot ar {{key:C}}, katrs solis ir viens atsaukums, un tā tiek pārsūtīta TeamWork sesijā. Skatiet [Pārvietot, kopēt, izlīdzināt un sadalīt](topic:move-align-distribute).
 - **Attēli zem plāna.** {{ui:Būvējums}} › {{ui:Attēls}} novieto PNG, JPEG vai WebP zem līmeņa plāna vai vertikālā plaknē. Mērogu iestatiet ar diviem punktiem un pārvietojiet, pagrieziet, izbalinājiet un bloķējiet to. Apgabals, kas nokopēts MarkupCraft, tiek ielīmēts savā lapas mērogā. Skatiet [Novietot attēlu zem plāna](topic:pictures-as-backgrounds).
 - **Sienas no skenējuma.** Ar atvērtu skenējumu sienas, durvis un telpas nāk kā priekšlikumi, ko paturat vai noraidāt pa vienam, vienā atsaukšanas solī. Atrod tikai sienas divos perpendikulāros virzienos. Skatiet [Skenējuma pārvēršana sienās](topic:scan-to-walls).
 - **Pārzīmēšana, pildspalvas un skicēšanas kāpnes.** {{ui:Pārzīmēt}} rāda citu līmeni punktētu zem plāna, {{ui:Pildspalvas}} dod sienām, durvīm un logiem savu līnijas biezumu vienā skatā, un {{ui:Skicēt kāpnes}} pārvērš gājiena līniju kāpnēs. Atveras Wavefront OBJ tīkls. Skatiet [Pārzīmēt stāvu, pildspalvas un kāpnes no skices](topic:trace-pens-stairs-obj).

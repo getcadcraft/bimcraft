@@ -46,7 +46,7 @@ Sa {{ui:Draw}}, piliin ang item sa plano. Lalabas ang isang square grip sa inser
 - Pindutin ang {{key:R}} para paikutin ito ng 90°.
 - Sa **Properties** (pati sa 3D view), i-type ang **X**, **Y** at **Rotation (°)**, o i-click ang **Turn 90°**.
 
-Ang bawat paglipat ay isang hakbang ng undo at naipapasa sa Live TeamWork. Pinapanatili ng item ang item number, library data at taas nito mula sa level. Hindi pa ito nagagawa: ang pag-drag nito sa 3D view.
+Ang bawat paglipat ay isang hakbang ng undo at naipapasa sa TeamWork. Pinapanatili ng item ang item number, library data at taas nito mula sa level. Hindi pa ito nagagawa: ang pag-drag nito sa 3D view.
 
 ## Ang dapat mong makita
 

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metros",
   "dp.o.cadcraft.units.in": "Pulgadas",
   "dp.o.cadcraft.units.ft": "Pies",
+  "dp.o.cadcraft.units.usft": "pies topográficos de EE. UU.",
   "dp.p.cadcraft.length.format": "Formato de longitud",
   "dp.o.cadcraft.length.format.decimal": "Decimal",
   "dp.o.cadcraft.length.format.architectural": "Arquitectónico",

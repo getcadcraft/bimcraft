@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "미터",
   "dp.o.cadcraft.units.in": "인치",
   "dp.o.cadcraft.units.ft": "피트",
+  "dp.o.cadcraft.units.usft": "미국 측량 피트",
   "dp.p.cadcraft.length.format": "길이 형식",
   "dp.o.cadcraft.length.format.decimal": "십진",
   "dp.o.cadcraft.length.format.architectural": "건축",

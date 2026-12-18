@@ -67,7 +67,7 @@ Abu yra projektavimo priemonės pagal paskelbtus metodus, ne atitikties skaičia
 ### Asistentai ir priedai
 
 - **Daugiau DI asistentams.** Asistentas dabar gali pervadinti elementus ir nustatyti savybių reikšmes, perkelti ir ištrinti elementus, keisti sienas, duris ir langus, eksportuoti USD bei atvaizduoti paveikslėlį ar paleisti atvaizdavimo eilę; kiekvienas pakeitimas yra vienas anuliavimo žingsnis. Žr. [Leiskite DI asistentui dirbti su jūsų modeliu](topic:assistants).
-- **Priedai gali braižyti modelyje.** Priedų API 1.1 leidžia priedui atlikti pakeitimą modelyje kaip vieną anuliavimo žingsnį (keliauja per Live TeamWork), skaityti modelį ir skaityti vamzdžių bei ortakių maršrutus, jungtis, įrangą ir ruošinius.
+- **Priedai gali braižyti modelyje.** Priedų API 1.1 leidžia priedui atlikti pakeitimą modelyje kaip vieną anuliavimo žingsnį (keliauja per TeamWork), skaityti modelį ir skaityti vamzdžių bei ortakių maršrutus, jungtis, įrangą ir ruošinius.
 - **Augalų priedas** (išjungtas, kol neįjungsite {{ui:Parametrai}} › {{ui:Bendroji}} › {{ui:Priedai}}): vamzdžių specifikacijos tikrinamos pagal maršrutus, maršrutų izometriniai brėžiniai kaip SVG ir DXF su medžiagų sąrašu, bendra proceso įranga su antgaliais, įdėta į modelį, maršrutizatorius tarp dviejų jungčių ir gamyklos išdėstymo patikra. Tai braižymo priemonė, ne inžinerinis patvirtinimas; jo tekstai tik anglų kalba.
 
 ## Pakeitimai
@@ -79,7 +79,7 @@ Abu yra projektavimo priemonės pagal paskelbtus metodus, ne atitikties skaičia
 ## Ištaisyta
 
 - Perdarymas po žingsnio, kuris sukūrė naują šeimos dydį, nepavykdavo („nėra dydžio“). Dabar kiekvienas žingsnis perdarant sukuria tuos pačius IFC GlobalId, todėl perdarymas veikia šeimoms ir kiekvienam kitam pakeitimui.
-- Kai du žmonės įrašė tą pačią šeimą (Live TeamWork sesijoje ar dviejuose languose), antras įrašymas tyliai pakeisdavo pirmojo pakeitimą. Dabar jis atsisako ir pasako, kaip pamatyti jų pakeitimą ir padaryti savąjį iš naujo.
+- Kai du žmonės įrašė tą pačią šeimą (TeamWork sesijoje ar dviejuose languose), antras įrašymas tyliai pakeisdavo pirmojo pakeitimą. Dabar jis atsisako ir pasako, kaip pamatyti jų pakeitimą ir padaryti savąjį iš naujo.
 - Modelis JAV apklausos pėdomis buvo skaitomas kaip 0.3048 m pėda, o ne 0.3048006096 m, todėl kiekvienas geografiškai susietas IFC JAV pėdomis pajudėdavo žemėlapyje.
 - Šeimų redaktorius: jį uždarius klaviatūros fokusas nebeprarandamas puslapyje, jo {{ui:Įrašyti}} lieka matomas telefone, o jo laukai nebeprivers telefono priartinti.
 

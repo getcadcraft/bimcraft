@@ -97,6 +97,14 @@ Good to know:
 - Changing the thickness changes the thickest layer and gives the wall a type of its own name with the new thickness.
 - Its doors and windows move with the wall and keep their own shapes. BimCraft's door and window sizes and hinges do not apply to them.
 
+## Large models with repeated elements
+
+This is in the lab build.
+
+When a large model holds many elements of the same shape (the same window placed again and again), BimCraft keeps the shape once and draws it at each place. The model takes less memory and turns faster. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was.
+
+Measuring, walking, {{ui:Color}} by a property, the exploded view and renders need every triangle. The first time you use one, BimCraft builds them, and the model then uses as much memory as before until you open it again. There is no setting.
+
 ## Moving around
 
 :::mouse
@@ -132,7 +140,7 @@ Three small buttons just above the view cube pick how the model is drawn: {{ui:S
 - **Expecting named views.** BimCraft has four fixed views ({{ui:Fit}}, {{ui:Top}}, {{ui:Front}}, {{ui:Side}}), the view cube in the bottom-right corner and free orbit. It does not save views.
 - **Looking for plans and sections.** There are no 2D plans or section boxes in this build. Cut the model with one {{ui:Section}} plane ([Cut an IFC model with a section plane](topic:section-plane)), or turn storeys off: [Show and hide storeys, spaces and edges](topic:storeys-and-spaces).
 - **Opening a project file and expecting 3D.** A project file opens as a file card. Export IFC first.
-- **Opening an `.ifczip`.** Unzip it, or export plain `.ifc`.
+- **Unzipping an `.ifczip` first.** In the lab build it opens as it is: see [Files BimCraft opens and saves](topic:files).
 - **A very large model makes the tab slow or crash.** See [Browsers, devices and memory](topic:platforms).
 
 ## Next

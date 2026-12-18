@@ -95,7 +95,7 @@ Ang **Handles** ay mga tuldok sa preview: ipinapakita ng **The size** ang handle
 
 Sinusuri ng {{ui:Save the family}} ang family, pagkatapos ay muling iginuguhit ang bawat laki nito at muling ginagawa ang bawat element nito, bilang isang hakbang na maaari mong i-undo. Kapag hindi maiguhit ang isang laki kasama ng pagbabago (halimbawa, walang lapad ang isang solid sa laking iyon), walang sine-save at sinasabi ng editor kung aling laki.
 
-Kung may ibang nag-save ng parehong family habang bukas ang editor mo (sa Live TeamWork session, o sa ibang window), tinatanggihan ng {{ui:Save the family}} ito at sinasabi, sa halip na palitan ang pagbabago nila ng iyo. Isara ang editor, buksan muli ang family para makita ang kanilang pagbabago, at gawin muli ang sa iyo.
+Kung may ibang nag-save ng parehong family habang bukas ang editor mo (sa TeamWork session, o sa ibang window), tinatanggihan ng {{ui:Save the family}} ito at sinasabi, sa halip na palitan ang pagbabago nila ng iyo. Isara ang editor, buksan muli ang family para makita ang kanilang pagbabago, at gawin muli ang sa iyo.
 
 :::note
 Ang geometry ay sine-save bilang sariling solid ng IFC: extrusion, revolve, swept disk, at resulta ng Boolean. Walang ginagawang listahan ng triangle, kaya maliit ang mga file at nababasa ng ibang program ang mga hugis bilang hugis. Ang mga profile na may arko ay sine-save na may arko sa IFC4; walang arc segment sa profile ang IFC2X3, kaya doon ay sine-save ang mga arko bilang maikling tuwid na piraso.

@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europäische Heiz- und Kühllasten",
   "eul.tab": "Europäische Lasten",
+  "eul.show.design": "Auslegungsheizlast (europäische Lasten)",
   "eul.notice": "Eine Entwurfshilfe für Planende der Technischen Gebäudeausrüstung (TGA), kein Zertifikat. Die Auslegungs-Heizlast folgt dem Verfahren von EN 12831-1:2017, die stündlichen Ergebnisse dem Verfahren von EN ISO 52016-1:2017, hier aus den Verfahren selbst formuliert. Es ist kein nationaler Anhangswert mitgeliefert: Die Werte mit der Angabe „Von Ihnen angeben“ tragen Sie selbst aus Ihrem eigenen Exemplar der Norm ein. Prüfen Sie jedes Ergebnis, bevor Sie Geräte danach dimensionieren.",
   "eul.method": "Verfahren: Auslegungs-Heizlast {heat}; stündliche Heizung und Kühlung {hourly}; erdberührte Böden {ground} (Bodenplatte auf dem Erdreich).",
   "eul.sec.country": "Land und nationale Werte",

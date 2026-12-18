@@ -47,7 +47,7 @@ Trong {{ui:Vẽ}}, chọn mục trên mặt bằng. Một tay cầm vuông hiể
 - Nhấn {{key:R}} để xoay 90°.
 - Trong **Thuộc tính** (cũng trong khung nhìn 3D), nhập **X**, **Y** và **Góc xoay (°)**, hoặc bấm **Xoay 90°**.
 
-Mỗi lần di chuyển là một bước hoàn tác và được truyền trong Live TeamWork. Mục giữ số mục, dữ liệu thư viện và chiều cao của nó trên cốt. Chưa xây dựng: kéo nó trong khung nhìn 3D.
+Mỗi lần di chuyển là một bước hoàn tác và được truyền trong TeamWork. Mục giữ số mục, dữ liệu thư viện và chiều cao của nó trên cốt. Chưa xây dựng: kéo nó trong khung nhìn 3D.
 
 ## Bạn sẽ thấy gì
 

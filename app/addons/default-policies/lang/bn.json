@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "মিটার",
   "dp.o.cadcraft.units.in": "ইঞ্চি",
   "dp.o.cadcraft.units.ft": "ফুট",
+  "dp.o.cadcraft.units.usft": "US সার্ভে ফুট",
   "dp.p.cadcraft.length.format": "দৈর্ঘ্যের বিন্যাস",
   "dp.o.cadcraft.length.format.decimal": "দশমিক",
   "dp.o.cadcraft.length.format.architectural": "স্থাপত্য",

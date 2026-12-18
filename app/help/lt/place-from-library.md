@@ -46,7 +46,7 @@ Kortelės vilkimui atskiro klavišo nėra: skaidomasis ar paprastas mygtukas dar
 - Paspauskite {{key:R}}, kad pasuktumėte 90°.
 - **Savybėse** (taip pat 3D rodinyje) įveskite **X**, **Y** ir **Pasukimas (°)**, arba spustelėkite **Pasukti 90°**.
 
-Kiekvienas perkėlimas yra vienas anuliavimo žingsnis ir keliauja per Live TeamWork. Elementas išlaiko savo elemento numerį, bibliotekos duomenis ir aukštį virš lygio. Dar neįgyvendinta: vilkimas 3D rodinyje.
+Kiekvienas perkėlimas yra vienas anuliavimo žingsnis ir keliauja per TeamWork. Elementas išlaiko savo elemento numerį, bibliotekos duomenis ir aukštį virš lygio. Dar neįgyvendinta: vilkimas 3D rodinyje.
 
 ## Ką turėtumėte matyti
 

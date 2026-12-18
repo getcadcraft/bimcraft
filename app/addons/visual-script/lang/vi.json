@@ -113,5 +113,15 @@
   "choice.window": "cửa sổ",
   "choice.concrete": "bê tông",
   "choice.wood": "gỗ",
+  "tool": "Công cụ",
+  "tool.find": "Tìm một công cụ",
+  "tool.close": "Đóng",
+  "tool.none": "Không có công cụ nào khớp.",
+  "tool.nomodel": "Mở hoặc tạo mô hình trước.",
+  "tool.required": "bắt buộc",
+  "tool.unknown": "không rõ công cụ {name}",
+  "err.json": "{port}: không phải JSON hợp lệ.",
+  "port.made": "đã tạo",
+  "port.result": "kết quả",
   "port.levels": "các cốt"
 }

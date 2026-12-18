@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метр",
   "dp.o.cadcraft.units.in": "Дюйм",
   "dp.o.cadcraft.units.ft": "Фут",
+  "dp.o.cadcraft.units.usft": "фути ИМА (survey)",
   "dp.p.cadcraft.length.format": "Шакли дарозӣ",
   "dp.o.cadcraft.length.format.decimal": "Ададӣ (даҳӣ)",
   "dp.o.cadcraft.length.format.architectural": "Меъморӣ",

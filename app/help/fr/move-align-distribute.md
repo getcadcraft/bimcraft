@@ -24,7 +24,7 @@ Les deux points peuvent aussi être cliqués dans la vue 3D : avec Déplacer act
 
 Un mur emporte ses portes et fenêtres. Une dalle dessinée emporte ses ouvertures. Les pièces, dalles et plafonds qui suivent les murs sont mis à jour. Les murs qui étaient raccordés au mur déplacé restent où ils sont.
 
-Chaque déplacement est une seule modification : un {{key:Mod+Z}} l'annule, et elle est transmise à tous les participants d'une session Live TeamWork. Copier fonctionne pour les murs (avec leurs portes et fenêtres), les dalles, les poteaux, les escaliers, les rampes, les garde-corps, les pans de toiture, les luminaires et les autres appareils qui ne sont pas sur un mur, les revêtements extérieurs et les éléments de bibliothèque placés. Une image de fond n'est pas copiée.
+Chaque déplacement est une seule modification : un {{key:Mod+Z}} l'annule, et elle est transmise à tous les participants d'une session TeamWork. Copier fonctionne pour les murs (avec leurs portes et fenêtres), les dalles, les poteaux, les escaliers, les rampes, les garde-corps, les pans de toiture, les luminaires et les autres appareils qui ne sont pas sur un mur, les revêtements extérieurs et les éléments de bibliothèque placés. Une image de fond n'est pas copiée.
 
 ## Faire pivoter
 

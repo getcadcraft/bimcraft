@@ -1,13 +1,13 @@
 ---
-title: Ojapo peteĩ modelo ndive Live TeamWork-pe
-summary: Mba'e ojehasa BimCraft-pe CadCraft Studio-gui Live TeamWork sesión jave: opavave ojapo peteĩ IFC modelo-pe, nde propio Deshacer ha navegador-gui ojoaju.
+title: Ojapo peteĩ modelo ndive TeamWork-pe
+summary: Mba'e ojehasa BimCraft-pe CadCraft Studio-gui TeamWork sesión jave: opavave ojapo peteĩ IFC modelo-pe, nde propio Deshacer ha navegador-gui ojoaju.
 keywords: live, live teamwork, studio live, juntos, colaborar, sesión, compartir live, unirse, ifc, propiedades, renombrar, cursor, puntero, verse, nombres, color, selección, deshacer, anfitrión
 from: 32061b72
 ---
 
 ## Mba'e ikatu ekaru
 
-Mba'e ojehasa IFC modelo peteĩ jave ojapo opavave hese mboyve. CadCraft Studio ojepyrũ ha ojoaju Live TeamWork sesión (**Compartir**, **Unirse**); ko kuatiaroguépe oñe'ẽ modelo rehegua.
+Mba'e ojehasa IFC modelo peteĩ jave ojapo opavave hese mboyve. CadCraft Studio ojepyrũ ha ojoaju TeamWork sesión (**Compartir**, **Unirse**); ko kuatiaroguépe oñe'ẽ modelo rehegua.
 
 ## Opavave ojapo peteĩ jave
 

@@ -24,7 +24,7 @@ Ikkala nuqtani ham 3D koʻrinishda bosish mumkin: Koʻchirish yoqilgan boʻlsa, 
 
 Devor oʻzining eshik va derazalarini olib ketadi. Chizilgan pol oʻz teshiklarini olib ketadi. Devorlarga ergashadigan xonalar, polar va shiftlar yangilanadi. Koʻchirilgan devorga ulangan devorlar oʻz joyida qoladi.
 
-Har bir koʻchirish bitta oʻzgarish: bitta {{key:Mod+Z}} uni bekor qiladi va u Live TeamWork sessiyasidagi hammaga yetkaziladi. Joylashtirilgan kutubxona elementini bu usulda nusxalab boʻlmaydi; buning oʻrniga {{ui:Tahrirlash}} › {{ui:Nusxalash}} va {{ui:Qoʻyish}} dan foydalaning.
+Har bir koʻchirish bitta oʻzgarish: bitta {{key:Mod+Z}} uni bekor qiladi va u TeamWork sessiyasidagi hammaga yetkaziladi. Joylashtirilgan kutubxona elementini bu usulda nusxalab boʻlmaydi; buning oʻrniga {{ui:Tahrirlash}} › {{ui:Nusxalash}} va {{ui:Qoʻyish}} dan foydalaning.
 
 ## Tekislash
 

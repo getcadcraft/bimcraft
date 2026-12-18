@@ -24,7 +24,7 @@
  */
 import { gasSettings, calcGas } from './mep-calc.js';   // MW.452: the gas table on schedules and sheets
 import { gasPipeTable } from './mep/gas-table.js';
-import { inlineFits, readRuns, placeRun, changeRun, setRunSlope, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains,
+import { inlineFits, readRuns, placeRun, changeRun, setRunSlope, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains, doubleKey,
   PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, DUCT_TYPES, ductTypeOf, ductTypeFields, systemLabel, systemColor, SYSTEM_LOOK, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
 import { MATERIALS, CLASSES, DEFAULT_CLASS, sizesFor, pipeSize, standardOf, stdFor, projectStandard, setProjectStandard, PLUMBING_STANDARDS, BR_MAX_VELOCITY } from './mep/pipes.js';
 import { readModelStandard, saveModelStandard } from './mep/standard.js';   // 0.8 SU.955 (mep-08)
@@ -360,6 +360,8 @@ export function mountMep(modelUi) {
       const color = systemColor(r.kind, r.system) || (r.kind === 'pipe' ? PIPE_SYSTEMS[r.system] : DUCT_SYSTEMS[r.system])?.token || '--ink';   // MW.499: a colour the system's record carries
       let longest = null;
       const g = rangeHere(), e0 = elevOf(r.storey);
+      // MW.1002: the one label of a double fitting, beside it, square to its arms
+      const doubleLabel = (p, key, hw) => { const off = hw + A.pv().pxToMm(14); (sc.rooms ||= []).push({ key, label: [t('mep.fit.' + doubleKey(p.form, r.system))], at: [p.at[0] - p.bd[1] * off, p.at[1] + p.bd[0] * off] }); };
       parts.forEach((p, i) => {
         const id = r.parts[i];
         if (id === undefined) return;
@@ -378,6 +380,14 @@ export function mountMep(modelUi) {
           // UP when it leaves this level upward, DN when it goes down out of it; inside the level, the way it runs
           const up = z1 > g.hi ? true : z0 < g.lo ? false : (p.kind === 'segment' ? p.b[2] - p.a[2] : 0) > 0;
           (sc.rooms ||= []).push({ key, label: [t(up ? 'mep.rise.up' : 'mep.rise.down')], at: [c[0] + hw * 1.6, c[1] + hw * 1.6] });
+          if (p.double) {   // MW.1002: a double fitting on a stack shows both arms and its name
+            for (const [bd, mb, bs, o] of [[p.bd, p.mb, p.branchSec, p.at], [p.bd2, p.mb2, p.branchSec2, p.at2]]) {
+              const e = [[o[0], o[1], o[2]], [o[0] + bd[0] * mb, o[1] + bd[1] * mb, o[2]]], S2 = single ? null : sides(e, half(bs));
+              if (S2) sym.lines.push(...segs(S2.left), ...segs(S2.right), [S2.left.at(-1)[0], S2.left.at(-1)[1], S2.right.at(-1)[0], S2.right.at(-1)[1]]);
+              else { sym.lines.push(...segs(e)); sym.thin.push(...tick(e[1], e)); }
+            }
+            doubleLabel(p, key, hw);
+          }
           sc.symbols.push(sym);
           return;
         }
@@ -417,6 +427,7 @@ export function mountMep(modelUi) {
         }
         const extra = [];
         if (p.kind === 'tee') extra.push([[p.at[0], p.at[1], p.at[2]], [p.at[0] + p.bd[0] * p.mb, p.at[1] + p.bd[1] * p.mb, p.at[2]]]);
+        if (p.double) extra.push([[p.at2[0], p.at2[1], p.at2[2]], [p.at2[0] + p.bd2[0] * p.mb2, p.at2[1] + p.bd2[1] * p.mb2, p.at2[2]]]);   // MW.1002: the second arm
         if (single) {
           sym.lines.push(...segs(C), ...extra.flatMap(segs));
           if (p.kind === 'reducer') { const m = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2], n = [-p.d[1], p.d[0]], s = 40; sym.thin.push([p.a[0] + n[0] * s, p.a[1] + n[1] * s, m[0], m[1]], [p.a[0] - n[0] * s, p.a[1] - n[1] * s, m[0], m[1]]); }
@@ -428,9 +439,10 @@ export function mountMep(modelUi) {
           if (!S) return;
           sym.lines.push(...segs(S.left), ...segs(S.right));
           if (p.kind !== 'segment') sym.thin.push([S.left[0][0], S.left[0][1], S.right[0][0], S.right[0][1]], [S.left.at(-1)[0], S.left.at(-1)[1], S.right.at(-1)[0], S.right.at(-1)[1]]);
-          for (const e of extra) { const S2 = sides(e, half(p.branchSec)); if (S2) sym.lines.push(...segs(S2.left), ...segs(S2.right), [S2.left.at(-1)[0], S2.left.at(-1)[1], S2.right.at(-1)[0], S2.right.at(-1)[1]]); }
+          for (const [i, e] of extra.entries()) { const S2 = sides(e, half(i ? p.branchSec2 : p.branchSec)); if (S2) sym.lines.push(...segs(S2.left), ...segs(S2.right), [S2.left.at(-1)[0], S2.left.at(-1)[1], S2.right.at(-1)[0], S2.right.at(-1)[1]]); }
           sym.poly = S.poly;
         }
+        if (p.double) doubleLabel(p, key, half(sec));
         sc.symbols.push(sym);
         if (p.kind === 'segment' && (!longest || pl > longest.l)) longest = { l: pl, p, key };
       });
@@ -723,7 +735,7 @@ export function mountMep(modelUi) {
   /** A fitting of a spec with a fittings table: whose lengths it was drawn with, and what they are. */
   function fitNote(fit) {
     if (!fit) return '';
-    const n = fit.len !== null ? L(fit.len) : fit.cb !== null ? t('mep.sched.fit.tee', { run: L(fit.c), branch: L(fit.cb) }) : L(fit.c);
+    const n = fit.len !== null ? L(fit.len) : fit.cb2 !== undefined ? t('mep.sched.fit.tee2', { run: L(fit.c), branch: L(fit.cb), branch2: L(fit.cb2) }) : fit.cb !== null ? t('mep.sched.fit.tee', { run: L(fit.c), branch: L(fit.cb) }) : L(fit.c);
     return ' · ' + t(fit.by === 'spec' ? 'mep.sched.fit.spec' : 'mep.sched.fit.run', { n });
   }
   function schedules() {
@@ -751,7 +763,7 @@ export function mountMep(modelUi) {
       ...eqTable, ...gasTable,
       pipes: { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces')], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0))] },   // i18n-ignore: size mark
       ducts: { head: [t('mep.system'), t('mep.shape'), t('mep.size'), t('mep.length'), t('mep.surface')], rows: ducts.map((x) => [sys('duct', x.system), t('mep.shape.' + (x.flex ? 'flex' : x.shape)), sizeLabel({ kind: 'duct', round: x.shape === 'round', w: x.w, h: x.h, label: x.label }), len(x.length), area(x.area)]), total: ['', '', '', len(ducts.reduce((s, x) => s + x.length, 0)), area(ducts.reduce((s, x) => s + x.area, 0))] },
-      mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + x.what + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
+      mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + (x.what === 'tee2' ? doubleKey('', x.system) : x.what) + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
     };
   }
   function scheduleKeys(kind, i) {
@@ -785,9 +797,9 @@ export function mountMep(modelUi) {
           lv.runs.push({ item: key, pts: [[p.a[0], p.a[1]], [p.b[0], p.b[1]]] });
         } else {
           const where = p.kind === 'bend' ? p.p0 : p.kind === 'tee' ? p.at : p.a;
-          const what = p.kind === 'valve' ? valveName(p.valve) : t('mep.fit.' + p.kind + (r.kind === 'duct' && p.kind === 'reducer' ? '.duct' : ''));
-          const sizeText = p.kind === 'reducer' ? sizeLabel(p.from) + ' × ' + sizeLabel(p.to) : p.kind === 'tee' ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) : sizeLabel(sec);
-          const key = def(['fit', r.kind, r.system, p.kind, p.valve?.kind || '', p.valve?.fam || '', sizeText, p.kind === 'bend' ? Math.round(p.th * 180 / Math.PI) : ''].join(':'), { name: what + ' ' + sizeText + (p.kind === 'bend' ? ' ' + Math.round(p.th * 180 / Math.PI) + '°' : '') + ', ' + systemLabel(r.kind, r.system), type: 'count' });
+          const what = p.kind === 'valve' ? valveName(p.valve) : t('mep.fit.' + (p.double ? doubleKey(p.form, r.system) : p.kind) + (r.kind === 'duct' && p.kind === 'reducer' ? '.duct' : ''));
+          const sizeText = p.kind === 'reducer' ? sizeLabel(p.from) + ' × ' + sizeLabel(p.to) : p.double ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) + ' × ' + sizeLabel(p.branchSec2) : p.kind === 'tee' ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) : sizeLabel(sec);
+          const key = def(['fit', r.kind, r.system, p.double ? (p.form === 'wye' ? 'wye2' : 'tee2') : p.kind, p.valve?.kind || '', p.valve?.fam || '', sizeText, p.kind === 'bend' ? Math.round(p.th * 180 / Math.PI) : ''].join(':'), { name: what + ' ' + sizeText + (p.kind === 'bend' ? ' ' + Math.round(p.th * 180 / Math.PI) + '°' : '') + ', ' + systemLabel(r.kind, r.system), type: 'count' });
           lv.counts.push({ item: key, at: [where[0], where[1]] });
         }
       });

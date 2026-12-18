@@ -33,7 +33,7 @@ import { annotationKey } from './view-copies.js';
 import { sectionModel, straightElevationWidth } from './wall-section-graphics.js';
 import { readCopies } from './view-copies.js';
 import { viewHidden, hiddenInModel, withoutHidden } from './design-options.js';   // MW.286
-import { views3dSheet } from './sheet-3d.js';   // 0.14 MW.353: saved 3D views on sheets
+import { views3dSheet, sectionPicture } from './sheet-3d.js';   // 0.14 MW.353: saved 3D views on sheets
 import { readViews } from './views-bim.js';
 import { overlayView3d, readKindTemplates } from './kind-template-store.js';   // MW.289
 import { placedItems } from './model-move.js';
@@ -546,7 +546,7 @@ export function mountRsuSheets(mc) {
       const canvas = [...mc.A.root.querySelectorAll('canvas')].find((c) => c.viewer);
       let pix = null;
       const phased = (v) => { try { pix = pix || propertyIndex(WebIFC, ifc.api, model.modelID, model); const r = phaseView(pix, v.phase); return { show: r.show, ghost: v.pale === true || r.ghost.length > 0 }; } catch (e) { console.error(e); return null; } };   // MW.548
-      input.views3d = views3dSheet({ phased, viewer: canvas?.viewer, views: readViews(w.api, w.mid).views.map(((kt) => (v) => overlayView3d(v, kt))(readKindTemplates(w))), C: canvas?.frameC?.() || [...ifc.api.GetCoordinationMatrix(model.modelID)], crop: typeof window !== 'undefined' ? window.bimcraftCloudPreview : null, explode: canvas?.explodePicture });
+      input.views3d = views3dSheet({ phased, viewer: canvas?.viewer, views: readViews(w.api, w.mid).views.map(((kt) => (v) => overlayView3d(v, kt))(readKindTemplates(w))), C: canvas?.frameC?.() || [...ifc.api.GetCoordinationMatrix(model.modelID)], crop: typeof window !== 'undefined' ? window.bimcraftCloudPreview : null, explode: canvas?.explodePicture, section: canvas?.viewer ? sectionPicture(canvas.viewer) : null });
     } catch (e) { console.error(e); input.views3d = []; }
     // MW.565: a calculation block's lines worked out against this model by the document calc function, each time a sheet is drawn
     let calcIx = null;   // built the first time a block needs it, from the model as it is now (a new sheet input is made on every open and print)

@@ -12,6 +12,7 @@ import { mountWallFinishes } from './finishes/finishes-ui.js';
 import { mountSweeps } from './sweeps-ui.js';   // 0.14 MW.374: profiles and swept trims
 import { mountWallTools } from './wall-tools-ui.js';
 import { mountWallShape } from './wall-shape-ui.js';
+import { mountReplace } from './replace-ui.js';   // FX.1326
 import { mountOpeningChange } from './wall-opening-ui.js';   // MW.266
 import { mountWallAdopt } from './wall-adopt-ui.js';   // MW.767
 import { mountViewDisplay } from './view-display-ui.js';   // MW.486
@@ -174,6 +175,8 @@ export function mountDrawWire(ctx) {
         ray: (e) => { const r = v.sceneRay(e.clientX, e.clientY), o = mm(r.o), q = mm([r.o[0] + r.d[0], r.o[1] + r.d[1], r.o[2] + r.d[2]]); return { o, d: [q[0] - o[0], q[1] - o[1], q[2] - o[2]] }; },
         project: (p) => v.project(w(p)),
         world: w, scene: v.scene, render: () => v.render(), canvas: v.canvas,   // MW.626: the brush's live ground is a mesh of its own in this scene
+        // faint boxes for the space around a panel: [{ c: 8 corners in model mm, color }] (bottom 0-3, top 4-7); null removes them
+        boxes: (list) => v.setSpaceBoxes?.((list || []).map((b) => ({ color: b.color, c: b.c.map(w) }))),
         draw: (o) => {
           if (!o) { v.setPlanOverlay(null); return true; }
           const seg = (s) => [...w(s.slice(0, 3)), ...w(s.slice(3, 6))];
@@ -200,6 +203,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) { let sw = null; try { sw = mountSweeps(ST.modelUi); } catch (e) { console.error(e); } root.querySelector('[data-sweeps-open]')?.addEventListener('click', () => { sw?.open(); root.querySelectorAll('details.bc-mb-more[open]').forEach((d) => d.removeAttribute('open')); }); }   // 0.14 MW.374 (sweeps-ui.js): the Walls menu's Profiles and sweeps… button
   if (ST.modelUi) mountWallTools(ST.modelUi);   // 0.9 WT.2-WT.7 (wall-tools-ui.js): wall shapes, split, offset, box stretch, align and lock, grid locks
   if (ST.modelUi) mountWallShape(ST.modelUi);   // 0.9 WT.6 (wall-shape-ui.js): attach top / base, profile, slant, wall openings
+  if (ST.modelUi) { try { mountReplace(ST.modelUi); } catch (e) { console.error(e); } }   // FX.1326 (replace-ui.js): Replace… and the context menu's Replace entry
   if (ST.modelUi) mountOpeningChange(ST.modelUi);   // MW.266 (wall-opening-ui.js): Lintels schedule, Change to door / window / opening
   if (ST.modelUi) mountWallAdopt(ST.modelUi);   // MW.767 (wall-adopt-ui.js): Make editable for walls another program wrote
   if (ST.modelUi) mountViewDisplay(ST.modelUi);   // MW.486 (view-display-ui.js): Display in this view, halftone or see-through for picked elements
@@ -291,6 +295,7 @@ export function mountDrawWire(ctx) {
   });
   if (ST.modelUi) installAgents(ST.modelUi, {
     control: fileHost.control,
+    appTools: (list) => { ST.appTools = list; },   // MW.969: for add-ons' api.app
     frameModel: () => ST.analysisUi?.frameModel?.() || null,   // 0.8 EG.47 (bim-sim_PART_3): hazard_run source 'frame'
     ask: {   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): the answer is selected and framed in 3D (view state only: nothing in the model changes)
       index: () => (ST.mode === 'ifc' && ST.model ? index() : null),

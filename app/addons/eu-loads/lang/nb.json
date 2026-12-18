@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europeiske varme- og kjølelaster",
   "eul.tab": "Europeiske laster",
+  "eul.show.design": "Dimensjonerende varmelast (europeiske laster)",
   "eul.notice": "Et hjelpemiddel for VVS-prosjekterende, ikke et sertifikat. Dimensjonerende varmebehov følger metoden i EN 12831-1:2017, og timeresultatene følger metoden i EN ISO 52016-1:2017, skrevet her etter selve metodene. Ingen nasjonal tillegsverdi er levert med: verdiene merket «Oppgis selv» skrives inn fra egen kopi av standarden. Kontroller hvert resultat før utstyr dimensjoneres etter det.",
   "eul.method": "Metoder: dimensjonerende varmebehov {heat}; time for time oppvarming og kjøling {hourly}; gulv mot grunn {ground} (platting på grunn).",
   "eul.sec.country": "Land og nasjonale verdier",

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "متر",
   "dp.o.cadcraft.units.in": "اینچ",
   "dp.o.cadcraft.units.ft": "فوت",
+  "dp.o.cadcraft.units.usft": "فوت نقشه‌برداری آمریکا",
   "dp.p.cadcraft.length.format": "قالب طول",
   "dp.o.cadcraft.length.format.decimal": "اعشاری",
   "dp.o.cadcraft.length.format.architectural": "معماری",

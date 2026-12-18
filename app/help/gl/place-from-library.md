@@ -47,7 +47,7 @@ En {{ui:Debuxar}}, escolla o elemento na planta. Aparece unha agarradeira cadrad
 - Prema {{key:R}} para xirar 90°.
 - En **Propiedades** (tamén na vista 3D), escriba **X**, **Y** e **Rotación (°)**, ou prema **Xirar 90°**.
 
-Cada movemento é un paso de desfacer e viaxa en Live TeamWork. O elemento conserva o seu número, os seus datos de biblioteca e a súa altura sobre o nivel. Aínda non está feito: arrastralo na vista 3D.
+Cada movemento é un paso de desfacer e viaxa en TeamWork. O elemento conserva o seu número, os seus datos de biblioteca e a súa altura sobre o nivel. Aínda non está feito: arrastralo na vista 3D.
 
 ## Que debe ver
 

@@ -113,5 +113,15 @@
   "choice.window": "ပြတင်းပေါက်",
   "choice.concrete": "ကွန်ကရစ်",
   "choice.wood": "သစ်",
+  "tool": "ကိရိယာ",
+  "tool.find": "ကိရိယာ ရှာရန်",
+  "tool.close": "ပိတ်ရန်",
+  "tool.none": "ကိုက်ညီသော ကိရိယာ မရှိပါ။",
+  "tool.nomodel": "ဦးစွာ မော်ဒယ်ကို ဖွင့်ပါ သို့မဟုတ် စတင်ပါ။",
+  "tool.required": "လိုအပ်သည်",
+  "tool.unknown": "မသိသော ကိရိယာ {name}",
+  "err.json": "{port}: ဤသည်မှာ မှန်ကန်သော JSON မဟုတ်ပါ။",
+  "port.made": "ဖန်တီးပြီး",
+  "port.result": "ရလဒ်",
   "port.levels": "အဆင့်များ"
 }

@@ -67,7 +67,7 @@ Beides sind Entwurfshilfen nach veröffentlichten Verfahren, keine Nachweisrechn
 ### Assistenten und Add-ons
 
 - **Mehr für KI-Assistenten.** Ein Assistent kann jetzt Elemente umbenennen und Eigenschaftswerte setzen, Elemente verschieben und löschen, Wände, Türen und Fenster ändern, USD exportieren und ein Bild rendern oder die Renderwarteschlange ausführen; jede Änderung ist ein Rückgängig-Schritt. Siehe [Einen KI-Assistenten mit Ihrem Modell arbeiten lassen](topic:assistants).
-- **Add-ons können im Modell bauen.** Die Add-on-API 1.1 erlaubt einem Add-on, eine Änderung im Modell als einen Rückgängig-Schritt vorzunehmen (sie reist in Live TeamWork mit), das Modell zu lesen und Rohr- und Kanalleitungen, Anschlüsse, Ausstattung und Rohrstücke zu lesen.
+- **Add-ons können im Modell bauen.** Die Add-on-API 1.1 erlaubt einem Add-on, eine Änderung im Modell als einen Rückgängig-Schritt vorzunehmen (sie reist in TeamWork mit), das Modell zu lesen und Rohr- und Kanalleitungen, Anschlüsse, Ausstattung und Rohrstücke zu lesen.
 - **Das Plant-Add-on** (ausgeschaltet, bis Sie es unter {{ui:Einstellungen}} › {{ui:Allgemein}} › {{ui:Add-ons}} einschalten): Rohrspezifikationen gegen die Leitungen geprüft, isometrische Zeichnungen einer Leitung als SVG und DXF mit Stückliste, allgemeine Prozessausstattung mit Stutzen im Modell platziert, ein Router zwischen zwei Anschlüssen und eine Prüfung des Layouts der Anlage. Eine Entwurfshilfe, keine technische Freigabe; seine Texte sind nur auf Englisch.
 
 ## Geändert

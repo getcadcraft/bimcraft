@@ -39,7 +39,7 @@ While a command picks points in the 3D view, rest the pointer for a moment on a 
 
 A wall takes its doors and windows with it. A drawn floor takes its openings. Rooms, floors and ceilings that follow the walls are brought up to date. Walls that joined the moved wall stay where they are.
 
-Each move is one change: one {{key:Mod+Z}} undoes it, and it travels to everyone in a Live TeamWork session. Copy works for walls (with their doors and windows), floors, columns, stairs, ramps, railings, roof planes, lights and other devices that are not on a wall, paving and placed library items. A background picture is not copied.
+Each move is one change: one {{key:Mod+Z}} undoes it, and it travels to everyone in a TeamWork session. Copy works for walls (with their doors and windows), floors, columns, stairs, ramps, railings, roof planes, lights and other devices that are not on a wall, paving and placed library items. A background picture is not copied.
 
 ## Nudge with the arrow keys
 

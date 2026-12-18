@@ -44,7 +44,11 @@ export const CIRCUIT_PSET = 'CadCraft_Circuit';
 export const PANEL_SYS_PSET = 'CadCraft_PanelSystem';
 export const SETTINGS_PSET = 'CadCraft_ElectricalSettings';
 export const MAKEUP_PSET = 'CadCraft_ElectricalMakeups';   // MW.498: the project's list of cable makeups (one text property, JSON)
-export const SETTINGS_DEFAULTS = { maxDropPct: 3, tempC: 75, loadFactor: 1, pf: 1, factor: 1, xMohmPerM: 0, sizes: 'metric', ampacityName: '', ampacityText: '' };
+export const SETTINGS_DEFAULTS = { maxDropPct: 3, tempC: 75, loadFactor: 1, pf: 1, factor: 1, xMohmPerM: 0, sizes: 'metric', ampacityName: '', ampacityText: '',
+  // the space around a panel (elec-panel-space.js), mm; commonly published figures, typed over by the person
+  workDepth: 914, workWidthMin: 762, workHeight: 1981, dedicatedAbove: 1829, panelSpaces: true };
+/** Figure key → [property, lowest, highest] in mm; a value outside them reads as the default and is refused when typed. */
+export const SPACE_FIGURES = { workDepth: ['WorkDepth', 300, 5000], workWidthMin: ['WorkWidthMin', 300, 3000], workHeight: ['WorkHeight', 1000, 4000], dedicatedAbove: ['DedicatedAbove', 100, 6000] };
 const fail = (key, params) => { throw Object.assign(new Error(key), { key, params }); };
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const list = (w, cls) => { try { return ids(w.api, w.mid, cls); } catch (e) { return []; } };
@@ -63,7 +67,9 @@ export function readElecSettings(w) {
   const pj = project(w);
   const ps = (pj !== undefined && w.readPset(pj, SETTINGS_PSET)) || {};
   const pos = (v, d) => (num(v, 0) > 0 ? num(v) : d);
-  return { maxDropPct: pos(ps.MaxDropPct, SETTINGS_DEFAULTS.maxDropPct), tempC: Number.isFinite(Number(ps.ConductorTempC)) && ps.ConductorTempC !== null && ps.ConductorTempC !== undefined ? Number(ps.ConductorTempC) : SETTINGS_DEFAULTS.tempC,
+  const spaces = {};
+  for (const [k, [name, lo, hi]] of Object.entries(SPACE_FIGURES)) { const v = Math.round(Number(ps[name]) * w.unitMm * 1e6) / 1e6; spaces[k] = v >= lo - 1e-6 && v <= hi + 1e-6 ? v : SETTINGS_DEFAULTS[k]; }
+  return { ...spaces, panelSpaces: !(ps.PanelSpaces === false || String(ps.PanelSpaces).toLowerCase() === 'false' || ps.PanelSpaces === 'F'), maxDropPct: pos(ps.MaxDropPct, SETTINGS_DEFAULTS.maxDropPct), tempC: Number.isFinite(Number(ps.ConductorTempC)) && ps.ConductorTempC !== null && ps.ConductorTempC !== undefined ? Number(ps.ConductorTempC) : SETTINGS_DEFAULTS.tempC,
     loadFactor: Math.min(1, pos(ps.LoadFactor, 1)), pf: Math.min(1, pos(ps.PowerFactor, 1)), factor: pos(ps.ResistanceFactor, 1), xMohmPerM: Math.max(0, num(ps.ReactanceMohmPerM, 0)),
     sizes: ps.Sizes === 'awg' ? 'awg' : 'metric', ampacityName: String(ps.AmpacityName || '').trim(), ampacityText: String(ps.Ampacity || '') };
 }
@@ -474,6 +480,13 @@ export function setElecSettings(ch) {
       rows.push(['Ampacity', 'IFCTEXT', text.trim() ? text : ' ']);
     }
     if (ch.ampacityName !== undefined) rows.push(['AmpacityName', 'IFCLABEL', String(ch.ampacityName).trim().slice(0, 120) || ' ']);
+    for (const [k, [name, lo, hi]] of Object.entries(SPACE_FIGURES)) {
+      if (ch[k] === undefined) continue;
+      const v = Number(ch[k]);
+      if (!(v >= lo - 1e-6 && v <= hi + 1e-6)) fail('elc.err.setting');
+      rows.push([name, 'IFCLENGTHMEASURE', round(w.u(v))]);
+    }
+    if (ch.panelSpaces !== undefined) rows.push(['PanelSpaces', 'IFCBOOLEAN', !!ch.panelSpaces]);
     if (rows.length) w.upsertPset(pj, SETTINGS_PSET, rows);
     return { id: null, ids: [] };
   });

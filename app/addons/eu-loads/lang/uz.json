@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Yevropa uchun isitish va sovutish yuklamalari",
   "eul.tab": "Yevropa yuklamalari",
+  "eul.show.design": "Loyiha issiqlik yuklamasi (Yevropa yuklamalari)",
   "eul.notice": "HVAC loyihachisi uchun yordamchi vosita, sertifikat emas. Loyihaviy issiqlik yuklamasi EN 12831-1:2017 usuliga, soatlik natijalar EN ISO 52016-1:2017 usuliga muvofiq hisoblanadi; ular usullarning oʻzidan kelib chiqib bu yerda yozilgan. Hech qanday milliy ilova qiymati joʻnatilmaydi: «Siz kiritasiz» deb belgilangan qiymatlarni standartning oʻz nusxangizdan oʻzingiz kiriting. Jihozni shu natijaga qarab tanlashdan oldin har bir natijani tekshiring.",
   "eul.method": "Usullar: loyihaviy issiqlik yuklamasi {heat}; soatlik isitish va sovutish {hourly}; yer bilan tutash pollar {ground} (yerdagi plita).",
   "eul.sec.country": "Mamlakat va milliy qiymatlar",

@@ -24,7 +24,7 @@ Begge punkter kan også klikkes i 3D-visningen: med Flyt tændt møder markøren
 
 En væg tager sine døre og vinduer med sig. Et tegnet gulv tager sine åbninger med. Rum, gulve og lofter, der følger væggene, opdateres. Vægge, der var forbundet med den flyttede væg, bliver, hvor de er.
 
-Hver flytning er én ændring: ét {{key:Mod+Z}} fortryder den, og den sendes til alle i en Live TeamWork-session. Et placeret biblioteksemne kan ikke kopieres på denne måde; brug {{ui:Rediger}} › {{ui:Kopiér}} og {{ui:Sæt ind}}.
+Hver flytning er én ændring: ét {{key:Mod+Z}} fortryder den, og den sendes til alle i en TeamWork-session. Et placeret biblioteksemne kan ikke kopieres på denne måde; brug {{ui:Rediger}} › {{ui:Kopiér}} og {{ui:Sæt ind}}.
 
 ## Justér
 

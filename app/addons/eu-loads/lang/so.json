@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Kulaylka kulaylinta iyo qabowga Yurub",
   "eul.tab": "Kulaylka Yurub",
+  "eul.show.design": "Culayska kulaylka naqshadda (culayska Yurub)",
   "eul.notice": "Caawin naqshadeed oo loogu talagalay naqshadeeraha HVAC, ma aha shahaado. Xoogga kulaylka naqshadeynta waxa raacaya habka EN 12831-1:2017, natiijooyinka saacad-saacadlaha waxa raacaya habka EN ISO 52016-1:2017, halkan oo laga qoray hababka laftooda. Qiime heer qaran lama soo dirin: qiimayaasha lagu calaamadiyay \"Adigu bixi\" waa kuwa aad ku qortid nuqulkaaga caadiga ah ee heerka. Hal natiijo oo kasta hubi ka hor intaadan qalabka ka cabbirin.",
   "eul.method": "Hababka: xoogga kulaylka naqshadeynta {heat}; kulaylinta iyo qabowga saacad-saacadlaha {hourly}; dabaqyada dhulka ku taal {ground} (balaadhka dhulka ku saaran).",
   "eul.sec.country": "Dalka iyo qiimayaasha qaranka",

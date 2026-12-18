@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "メートル",
   "dp.o.cadcraft.units.in": "インチ",
   "dp.o.cadcraft.units.ft": "フィート",
+  "dp.o.cadcraft.units.usft": "米国測量フィート",
   "dp.p.cadcraft.length.format": "長さの形式",
   "dp.o.cadcraft.length.format.decimal": "小数点",
   "dp.o.cadcraft.length.format.architectural": "建築",

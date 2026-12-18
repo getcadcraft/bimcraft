@@ -47,7 +47,7 @@ A {{ui:Dibuixa}}, trieu l'element al plànol. Una nansa quadrada es mostra al se
 - Premeu {{key:R}} per girar-lo 90°.
 - A **Propietats** (també a la vista 3D), escriviu **X**, **Y** i **Rotació (°)**, o feu clic a **Gira 90°**.
 
-Cada moviment és un pas de {{ui:Desfés}} i viatja en Live TeamWork. L'element manté el seu número d'element, les seves dades de biblioteca i la seva alçada sobre el nivell. Encara no implementat: arrossegar-lo a la vista 3D.
+Cada moviment és un pas de {{ui:Desfés}} i viatja en TeamWork. L'element manté el seu número d'element, les seves dades de biblioteca i la seva alçada sobre el nivell. Encara no implementat: arrossegar-lo a la vista 3D.
 
 ## Què hauríeu de veure
 

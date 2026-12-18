@@ -95,7 +95,7 @@ Peržiūra – tai šeima, užrašyta kaip IFC tuo pačiu kodu, kuris ją įraš
 
 {{ui:Save the family}} patikrina šeimą, tada iš naujo nubraižo visus jos dydžius ir iš naujo sukuria visus jos elementus, kaip vieną žingsnį, kurį galite atšaukti. Jei dydžio su pakeitimu nebegalima nubraižyti (pavyzdžiui, kūnas tame dydyje neturėtų pločio), niekas neįrašoma, o redaktorius nurodo, kuris dydis.
 
-Jei kas nors kitas įrašė tą pačią šeimą, kol jūsų redaktorius buvo atidarytas (Live TeamWork sesijoje arba kitame lange), {{ui:Save the family}} atsisako ir apie tai praneša, o ne pakeičia jų pakeitimo jūsų. Uždarykite redaktorių, atidarykite šeimą iš naujo, kad pamatytumėte jų pakeitimą, ir padarykite savo vėl.
+Jei kas nors kitas įrašė tą pačią šeimą, kol jūsų redaktorius buvo atidarytas (TeamWork sesijoje arba kitame lange), {{ui:Save the family}} atsisako ir apie tai praneša, o ne pakeičia jų pakeitimo jūsų. Uždarykite redaktorių, atidarykite šeimą iš naujo, kad pamatytumėte jų pakeitimą, ir padarykite savo vėl.
 
 :::note
 Geometrija įrašoma kaip pats IFC kūnai: ištraukimai, sukimai, šliejami diskai ir būlio operacijų rezultatai. Niekas nepaverčiama trikampių sąrašu, todėl failai lieka maži, o kitos programos gali skaityti formas kaip formas. Profiliai su lankais IFC4 įrašomi su lankais; IFC2X3 profilyje lankų segmentų nėra, todėl ten lankai įrašomi kaip trumpos tiesios atkarpos.

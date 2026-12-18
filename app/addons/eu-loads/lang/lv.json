@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Eiropas apkures un dzesēšanas slodzes",
   "eul.tab": "Eiropas slodzes",
+  "eul.show.design": "Projektētā siltumslodze (Eiropas slodzes)",
   "eul.notice": "Projektēšanas palīglīdzeklis HVAC projektētājam, nevis sertifikāts. Projektējamā siltumslodze tiek noteikta pēc EN 12831-1:2017 metodes, bet stundas rezultāti — pēc EN ISO 52016-1:2017 metodes, šeit izklāstītas pēc pašām metodēm. Nekādas valsts pielikuma vērtības nav iekļautas: vērtības, kas atzīmētas kā \"Jūs ievadāt\", ir jāieraksta no sava standarta eksemplāra. Pārbaudiet katru rezultātu, pirms pēc tā izvēlaties iekārtu.",
   "eul.method": "Metodes: projektējamā siltumslodze {heat}; stundas apkure un dzesēšana {hourly}; grīdas uz grunts {ground} (plāksne uz grunts).",
   "eul.sec.country": "Valsts un valsts vērtības",

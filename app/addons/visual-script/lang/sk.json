@@ -115,5 +115,15 @@
   "choice.window": "okno",
   "choice.concrete": "betón",
   "choice.wood": "drevo",
+  "tool": "Nástroj",
+  "tool.find": "Nájsť nástroj",
+  "tool.close": "Zavrieť",
+  "tool.none": "Žiadny nástroj nevyhovuje.",
+  "tool.nomodel": "Najprv otvorte alebo vytvorte model.",
+  "tool.required": "povinný",
+  "tool.unknown": "neznámy nástroj {name}",
+  "err.json": "{port}: nie je to platný JSON.",
+  "port.made": "vytvorený",
+  "port.result": "výsledok",
   "port.levels": "úrovne"
 }

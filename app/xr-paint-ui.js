@@ -4,6 +4,7 @@
  * mountXrPaint(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { cleanSection } from './views-bim.js';   // MW.911
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { HIDDEN } from './ifc-vis.js';
@@ -239,6 +240,17 @@ export function mountXrPaint(ctx) {
         editor: () => (ctx.mode === 'ifc' ? ctx.editor : null),
         frameC,
         crop: { get: () => ctx.pc?.crop?.(), set: (c) => ctx.pc?.setCrop?.(c) },   // 0.14: a saved view keeps the point cloud's crop box
+        section: {   // MW.911: a saved view keeps the section plane or box; set after the exploded view (the cut's bounds follow it)
+          get: () => { const c = window.bimcraftSection?.get(), turn = ctx.viewer.sectionTurn; return c ? { ...structuredClone(c), ...(turn ? { turn } : {}) } : null; },
+          set: (c) => {
+            const s = window.bimcraftSection;
+            if (!s) return;
+            if (!c) { if (s.get()) s.set(null); return; }
+            const apply = () => { const { turn, ...cut } = structuredClone(cleanSection(c, ctx.viewer.sizeIfc()) || c); s.set(cut); };
+            apply();
+            if ((ctx.viewer.sectionTurn || 0) !== (c.turn || 0)) { ctx.viewer.setSectionTurn(c.turn || 0); apply(); }   // the view's numbers are in the frame it was saved in
+          },
+        },
         phase: { get: () => ctx.phasesUi?.state?.view || 'all', pale: () => ctx.phasesUi?.state?.pale === true, set: (m, pale) => ctx.phasesUi?.setView?.(m, pale) },   // 0.14 MW.548: a saved view keeps its phase view
         explode: { get: () => ctx.explodeUi?.get?.() ?? null, set: (x) => ctx.explodeUi?.set?.(x) },   // 0.14 MW.346: a saved view keeps the exploded view
         design: { get: () => ctx.designOptionsUi?.get3d?.() || null, set: (c) => ctx.designOptionsUi?.set3d?.(c) },   // 0.14 MW.286: a saved view keeps the design options it shows

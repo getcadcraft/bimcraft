@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Meetrid",
   "dp.o.cadcraft.units.in": "Tollid",
   "dp.o.cadcraft.units.ft": "Jalad",
+  "dp.o.cadcraft.units.usft": "USA mõõdistusjalad",
   "dp.p.cadcraft.length.format": "Pikkuse vorming",
   "dp.o.cadcraft.length.format.decimal": "Kümnendsüsteem",
   "dp.o.cadcraft.length.format.architectural": "Arhitektuurne",

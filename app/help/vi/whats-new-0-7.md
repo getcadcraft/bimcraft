@@ -67,7 +67,7 @@ Cả hai đều là công cụ thiết kế theo các phương pháp đã công 
 ### Trợ lý và tiện ích bổ sung
 
 - **Nhiều hơn cho trợ lý AI.** Một trợ lý giờ có thể đổi tên phần tử và đặt giá trị thuộc tính, di chuyển và xóa phần tử, thay đổi tường, cửa đi và cửa sổ, xuất USD, và kết xuất một ảnh hoặc chạy hàng đợi kết xuất; mỗi thay đổi là một bước hoàn tác. Xem [Để trợ lý AI làm việc với mô hình của bạn](topic:assistants).
-- **Tiện ích bổ sung có thể xây dựng trong mô hình.** API tiện ích bổ sung 1.1 cho phép một tiện ích bổ sung thực hiện một thay đổi trong mô hình như một bước hoàn tác (nó đi qua Live TeamWork), đọc mô hình, và đọc các đoạn ống và ống gió, cổng, thiết bị và đoạn ống.
+- **Tiện ích bổ sung có thể xây dựng trong mô hình.** API tiện ích bổ sung 1.1 cho phép một tiện ích bổ sung thực hiện một thay đổi trong mô hình như một bước hoàn tác (nó đi qua TeamWork), đọc mô hình, và đọc các đoạn ống và ống gió, cổng, thiết bị và đoạn ống.
 - **Tiện ích bổ sung Nhà máy** (tắt cho đến khi bạn bật nó trong {{ui:Cài đặt}} › {{ui:Chung}} › {{ui:Tiện ích bổ sung}}): thông số ống được kiểm tra so với các đoạn, bản vẽ đẳng trục của một đoạn dưới dạng SVG và DXF với bảng vật tư, thiết bị quy trình chung với các ống nối đặt trong mô hình, một bộ định tuyến giữa hai cổng, và kiểm tra bố trí nhà máy. Đây là công cụ hỗ trợ bản vẽ, không phải phê duyệt kỹ thuật; các từ của nó chỉ bằng tiếng Anh.
 
 ## Thay đổi
@@ -79,7 +79,7 @@ Cả hai đều là công cụ thiết kế theo các phương pháp đã công 
 ## Đã sửa
 
 - Làm lại sau một bước đã tạo một kích thước họ mới ("không có kích thước") bị lỗi. Mọi bước giờ tạo lại cùng các GlobalId IFC khi làm lại, nên làm lại hoạt động với họ và mọi thay đổi khác.
-- Khi hai người lưu cùng một họ (trong một phiên Live TeamWork hoặc hai cửa sổ), lần lưu thứ hai âm thầm thay thế thay đổi của lần đầu. Giờ nó từ chối và cho biết cách xem thay đổi của họ và thực hiện lại thay đổi của bạn.
+- Khi hai người lưu cùng một họ (trong một phiên TeamWork hoặc hai cửa sổ), lần lưu thứ hai âm thầm thay thế thay đổi của lần đầu. Giờ nó từ chối và cho biết cách xem thay đổi của họ và thực hiện lại thay đổi của bạn.
 - Một mô hình bằng feet khảo sát của Hoa Kỳ được đọc là 0.3048 m cho mỗi foot thay vì 0.3048006096 m, làm mọi IFC có tọa độ bản đồ bằng feet Hoa Kỳ bị lệch trên bản đồ.
 - Trình chỉnh sửa họ: đóng nó không còn làm mất tiêu điểm bàn phím về trang, nút Lưu luôn hiển thị trên điện thoại, và các trường không còn làm điện thoại phóng to.
 

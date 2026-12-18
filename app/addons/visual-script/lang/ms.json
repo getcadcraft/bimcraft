@@ -113,5 +113,15 @@
   "choice.window": "tingkap",
   "choice.concrete": "konkrit",
   "choice.wood": "kayu",
+  "tool": "Alat",
+  "tool.find": "Cari alat",
+  "tool.close": "Tutup",
+  "tool.none": "Tiada alat yang sepadan.",
+  "tool.nomodel": "Buka atau mulakan model dahulu.",
+  "tool.required": "diperlukan",
+  "tool.unknown": "alat tidak diketahui {name}",
+  "err.json": "{port}: itu bukan JSON yang sah.",
+  "port.made": "dibuat",
+  "port.result": "hasil",
   "port.levels": "aras"
 }

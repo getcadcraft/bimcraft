@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "European heating and cooling loads",
   "eul.tab": "European loads",
+  "eul.show.design": "Disenyong heat load (mga European load)",
   "eul.notice": "Pantulong sa disenyo para sa HVAC designer, hindi sertipiko. Ang design heat load ay sumusunod sa paraan ng EN 12831-1:2017 at ang oras-oras na resulta ay sumusunod sa paraan ng EN ISO 52016-1:2017, isinulat dito mula mismo sa mga paraan. Walang halaga ng national annex na kasama: ang mga halagang minarkahan ng \"You supply\" ay ikaw ang mag-type mula sa sarili mong kopya ng pamantayan. Suriin ang bawat resulta bago ka pumili ng kagamitan batay dito.",
   "eul.method": "Mga paraan: design heat load {heat}; oras-oras na heating at cooling {hourly}; mga sahig sa lupa {ground} (slab on ground).",
   "eul.sec.country": "Bansa at mga pambansang halaga",

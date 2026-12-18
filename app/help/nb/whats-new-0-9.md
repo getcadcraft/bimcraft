@@ -119,7 +119,7 @@ Dette er hva som endret seg i BimCraft 0.8 (2026-11-01) og 0.8.1 (2026-11-02), s
 
 **Tegn og rediger**
 
-- **Flytt, Innrett og Fordel.** Under {{ui:Bygg}}; {{key:Shift+M}} starter Flytt (vanlig {{key:M}} er fortsatt Mål). Flytt kopierer etter hvert som du går med {{key:C}}, hvert steg er ett angretrinn, og den går med i en Live TeamWork-økt. Se [Flytt, kopier, innrett og fordel](topic:move-align-distribute).
+- **Flytt, Innrett og Fordel.** Under {{ui:Bygg}}; {{key:Shift+M}} starter Flytt (vanlig {{key:M}} er fortsatt Mål). Flytt kopierer etter hvert som du går med {{key:C}}, hvert steg er ett angretrinn, og den går med i en TeamWork-økt. Se [Flytt, kopier, innrett og fordel](topic:move-align-distribute).
 - **Bilder under planen.** {{ui:Bygg}} › {{ui:Bilde}} plasserer en PNG, JPEG eller WebP under et nivås plan eller på et vertikalt plan. Sett målestokken med to punkter, og flytt, roter, fade og lås det. Et område kopiert i MarkupCraft limes inn i sin arkmålestokk. Se [Legg et bilde under planen](topic:pictures-as-backgrounds).
 - **Vegger fra en skanning.** Med en skanning åpen kommer vegger, dører og rom som forslag du beholder eller forkaster ett for ett, i ett angretrinn. Bare vegger i to vinkelrette retninger finnes. Se [Gjør en skanning til vegger](topic:scan-to-walls).
 - **Spor, penner og skissetrapp.** {{ui:Spor}} viser et annet nivå stiplet under planen, {{ui:Penner}} gir vegger, dører og vinduer sin egen linjevekt i én visning, og {{ui:Skisser trapp}} gjør en gangsti til en trapp. En Wavefront OBJ-nett åpnes. Se [Spor et nivå, penner og en trapp fra en skisse](topic:trace-pens-stairs-obj).

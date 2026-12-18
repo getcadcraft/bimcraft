@@ -114,5 +114,15 @@
   "choice.window": "bintana",
   "choice.concrete": "kongkreto",
   "choice.wood": "kahoy",
+  "tool": "Tool",
+  "tool.find": "Maghanap ng tool",
+  "tool.close": "Isara",
+  "tool.none": "Walang tugmang tool.",
+  "tool.nomodel": "Magbukas o gumawa muna ng model.",
+  "tool.required": "Kinakailangan",
+  "tool.unknown": "Hindi kilalang tool: {name}",
+  "err.json": "{port}: Hindi ito valid na JSON.",
+  "port.made": "Nagawa",
+  "port.result": "Resulta",
   "port.levels": "mga level"
 }

@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europeiska värme- och kylbelastningar",
   "eul.tab": "Europeiska belastningar",
+  "eul.show.design": "Dimensionerande värmelast (europeiska laster)",
   "eul.notice": "Ett beräkningsstöd för VVS-projektören, inte ett intyg. Dimensionerande värmeeffekt följer metoden i EN 12831-1:2017 och de timvisa resultaten följer metoden i EN ISO 52016-1:2017, här skrivna utifrån metoderna själva. Inget nationellt bilagevärde levereras: värdena märkta ”Du anger” skriver du själv in från din egen kopia av standarden. Kontrollera varje resultat innan du dimensionerar utrustning efter det.",
   "eul.method": "Metoder: dimensionerande värmeeffekt {heat}; timvis uppvärmning och kyla {hourly}; golv på mark {ground} (platta på mark).",
   "eul.sec.country": "Land och nationella värden",

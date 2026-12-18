@@ -15,11 +15,16 @@
  *     key() → string (changes when what the view shows changes: edits, visibility),  camKey() → string (the view's camera),
  *     settings() → the app's render settings,  sunBase() → {month, day, hour},  sun({month, day, hour}) → [x, y, z] | null }
  *
+ * Drawn with (the bar) picks WebGPU or WebGL 2. The pick is kept on this computer (localStorage `<app>.rtBackend`), never in
+ * the model; a change restarts the view on a fresh canvas. `?rt=` in the address still wins.
+ *
  * The view draws only when something changed (an edit, the camera, the sun) and then a few frames more while TAA settles, or
  * every frame while walking. Edits rebuild the scene after a quarter second of quiet and bake the bounce light again in the
  * background. Walk: W A S D or arrows, Shift runs, a drag looks round, Q / E up and down with gravity off; Esc stops.
  */
 import { createRealtime } from './rt-renderer.js';
+import { BACKENDS, availableBackends, backendFromQuery, chooseBackend, cleanBackendPref } from './rt-backend.js';
+import { probeCached } from '../compute/probe.js';
 import { walkScene, createWalker } from './rt-walk.js';
 import { QUALITY } from './rt-look.js';
 import { createScatterPanel } from './rt-scatter-ui.js';
@@ -40,6 +45,8 @@ const CSS = `
 .rt-live-stage { position: relative; flex: 1; min-height: 0; background: #000; }
 .rt-live-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 .rt-live-status { padding: 0.125rem 0.5rem; border-top: 1px solid var(--line, #8a8f96); color: var(--ink-2, #4a525c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-live-note { padding: 0.125rem 0.5rem; border-top: 1px solid var(--line, #8a8f96); }
+.rt-live-note[hidden] { display: none; }
 .rt-live-msg { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; padding: 1rem; text-align: center; }
 .rt-live-body { display: flex; flex: 1; min-height: 0; }
 .rt-live-body > .rt-live-stage { flex: 1; }
@@ -102,14 +109,25 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
   const hour = h('input', { type: 'range', min: '5', max: '21', step: '0.25', value: String(base.hour ?? 15) });
   const month = h('input', { type: 'range', min: '1', max: '12', step: '1', value: String(base.month || 6) });
   const quality = h('select', {}, h('option', { value: '', text: t('rt.quality.auto') }), ...QUALITY.map((q) => h('option', { value: q, text: t('rt.quality.' + q) })));
+  const prefKey = adapter.app + '.rtBackend';
+  const readPref = () => { try { return cleanBackendPref(globalThis.localStorage?.getItem(prefKey)); } catch { return 'auto'; } };
+  const facts = await probeCached(globalThis);
+  const has = availableBackends(facts);
+  const drawnWith = h('select', {}, h('option', { value: 'auto', text: t('rt.quality.auto') }),
+    ...BACKENDS.map((b) => h('option', { value: b, text: t('rt.backend.' + b), disabled: !has[b], title: has[b] ? '' : t('rt.backend.absent') })));
+  drawnWith.value = readPref();
   const popBtn = win ? null : h('button', { type: 'button', text: t('rt.window'), title: t('rt.window.tip') });
   const scatterBtn = adapter.scatter ? h('button', { type: 'button', text: t('rt.scatter'), title: t('rt.scatter.title') }) : null;
   scatterBtn?.setAttribute('aria-pressed', 'false');
   const closeBtn = h('button', { type: 'button', text: t('rt.close') });
   const stage = h('div', { className: 'rt-live-stage' });
-  const canvas = h('canvas', { tabIndex: 0 });
-  canvas.setAttribute('aria-label', t('rt.canvas'));
+  // a canvas keeps the first kind of drawing surface it gave out, and a disposed WebGL 2 renderer leaves its context lost: every
+  // restart gets a fresh one (start())
+  const makeCanvas = () => { const c = h('canvas', { tabIndex: 0 }); c.setAttribute('aria-label', t('rt.canvas')); return c; };
+  let canvas = makeCanvas(), canvasUsed = false;
   stage.append(canvas);
+  const note = h('div', { className: 'rt-live-note', hidden: true });
+  note.setAttribute('role', 'status');
   const status = h('div', { className: 'rt-live-status' });
   status.setAttribute('role', 'status');
   const hourOut = h('output', { text: '' }), monthOut = h('output', { text: '' });
@@ -121,6 +139,7 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     h('label', {}, h('span', { text: t('rt.hour') }), hour, hourOut),
     h('label', {}, h('span', { text: t('rt.month') }), month, monthOut),
     h('label', {}, h('span', { text: t('rt.quality') }), quality),
+    h('label', {}, h('span', { text: t('rt.drawnwith') }), drawnWith),
     scatterBtn, null, popBtn, closeBtn);
   const body = h('div', { className: 'rt-live-body' }, stage);
   // RT.4: Share (panorama, tour, standalone viewer, video), when the app can save files
@@ -131,7 +150,7 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     hold: (on) => { held = Math.max(0, held + (on ? 1 : -1)); if (!held) { dirty = true; loop(); } },
   } }) : null;
   if (share) bar.insertBefore(share.el, popBtn || closeBtn);
-  const el = h('section', { className: 'rt-live' + (win ? ' rt-win' : '') }, bar, body, status);
+  const el = h('section', { className: 'rt-live' + (win ? ' rt-win' : '') }, bar, body, note, status);
   el.setAttribute('aria-label', t('rt.title'));
   (win ? doc.body : parent).append(el);
 
@@ -154,22 +173,43 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     say(t('rt.status', { backend: t('rt.backend.' + i.backend), quality: t('rt.quality.' + i.preset.quality) }) + ' · ' + gi + (view.walking ? ' · ' + t('rt.walk.keys') : ''));   // i18n-ignore: a separator
   };
 
-  // ---- start (and restart for another quality) ----
+  // ---- start (and restart for another quality or interface) ----
+  let turn = 0;   // a later start() takes over: an earlier one drops what it made
+  const sayNote = (text) => { note.textContent = text; note.hidden = !text; };
+  const create = (backend, opts) => {
+    if (canvasUsed) swapCanvas();
+    canvasUsed = true;
+    return createRealtime({ ...opts, canvas, facts, backend });
+  };
   async function start() {
+    const mine = ++turn;
     rt?.dispose();
     rt = null;
+    view.rt = null;
+    sayNote('');
     message(t('rt.starting'));
-    const opts = { canvas, quality: quality.value || null, pool };
+    const opts = { quality: quality.value || null, pool };
+    const pick = cleanBackendPref(drawnWith.value);
+    const chosen = chooseBackend(facts, { override: backendFromQuery(globalThis.location?.search), pick });
+    const other = chosen.backend === 'webgpu' ? 'webgl2' : 'webgpu';
+    let made = null;
     try {
-      try { rt = await createRealtime(opts); } catch (e) {
-        if (!win || (e && e.code === 'no_gpu')) throw e;
-        rt = await createRealtime({ ...opts, backend: 'webgl2' });   // a window of its own may refuse WebGPU: WebGL 2 there
+      try { made = await create(chosen.backend, opts); } catch (e) {
+        if (e && e.code === 'no_gpu') throw e;
+        // the picked one would not start: the other, once. A window of its own may refuse WebGPU: WebGL 2 there
+        if (mine !== turn || view.closed || !(chosen.reason === 'pick' ? has[other] : win)) throw e;
+        made = await create(chosen.reason === 'pick' ? other : 'webgl2', opts);
       }
     } catch (e) {
-      message(e && e.code === 'no_gpu' ? t('rt.none') : t('rt.failed', { error: String((e && e.message) || e) }));
+      if (mine === turn) message(e && e.code === 'no_gpu' ? t('rt.none') : t('rt.failed', { error: String((e && e.message) || e) }));
       return;
     }
-    if (view.closed) { rt.dispose(); return; }
+    if (view.closed || mine !== turn) { made.dispose(); return; }
+    rt = made;
+    const got = rt.info.backend, names = { asked: t('rt.backend.' + pick), got: t('rt.backend.' + got) };
+    if (chosen.reason === 'pick-unavailable') sayNote(t('rt.backend.unavailable', names));
+    else if (chosen.reason === 'pick' && got !== pick) sayNote(t('rt.backend.fell', names));
+    else if (chosen.reason === 'pick' && got === 'webgpu' && facts.gpu?.fallback) sayNote(t('rt.backend.slow'));
     view.rt = rt;
     rt.onGi = () => { describe(); dirty = true; };
     if (adapter.scatter && !panel) {
@@ -186,7 +226,8 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
       scatterBtn.addEventListener('click', () => { panel.el.hidden = !panel.el.hidden; scatterBtn.setAttribute('aria-pressed', String(!panel.el.hidden)); resize(); if (!panel.el.hidden) panel.fill(); });
     }
     resize();
-    try { await rebuild(); } catch (e) { message(t('rt.failed', { error: String((e && e.message) || e) })); return; }
+    try { await rebuild(); } catch (e) { if (mine === turn) message(t('rt.failed', { error: String((e && e.message) || e) })); return; }
+    if (mine !== turn) return;
     message(null);
     describe();
     loop();
@@ -235,15 +276,15 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
   }
   walkBtn.addEventListener('click', () => { if (view.walking) stopWalk(); else if (rt && plain) startWalk(); });
   gravity.addEventListener('change', () => { if (walker) startWalk(walker.eye, walker.forward()); });
-  canvas.addEventListener('keydown', (e) => {
+  const onKeyDown = (e) => {
     if (e.key === 'Escape' && view.walking) { stopWalk(); e.preventDefault(); return; }
     const k = KEYMAP[e.key.toLowerCase()];
     if (!k || !view.walking) return;
     keysDown.add(k);
     if (k !== 'run') e.preventDefault();
     dirty = true;
-  });
-  canvas.addEventListener('keyup', (e) => { const k = KEYMAP[e.key.toLowerCase()]; if (k) keysDown.delete(k); });
+  };
+  const onKeyUp = (e) => { const k = KEYMAP[e.key.toLowerCase()]; if (k) keysDown.delete(k); };
   W.addEventListener('blur', () => keysDown.clear());
   let drag = null;
   /** The world ray under a pointer event (painting scatter). */
@@ -259,34 +300,50 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     dirty = true;
     return true;
   };
-  canvas.addEventListener('pointerdown', (e) => {
+  const onDown = (e) => {
     canvas.focus({ preventScroll: true });
     if (paint('down', e)) { canvas.setPointerCapture(e.pointerId); return; }
     if (!view.walking) return;
     drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener('pointermove', (e) => {
+  };
+  const onMove = (e) => {
     if (paint('move', e)) return;
     if (!drag || !walker) return;
     walker.look(e.clientX - drag.x, e.clientY - drag.y);
     drag = { x: e.clientX, y: e.clientY };
     rt.setCamera(walker.camera(aspect()));
     dirty = true;
-  });
-  canvas.addEventListener('pointerup', (e) => { paint('up', e); drag = null; });
+  };
+  const onUp = (e) => { paint('up', e); drag = null; };
+  const listen = (c) => {
+    for (const [type, fn] of [['keydown', onKeyDown], ['keyup', onKeyUp], ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp]]) c.addEventListener(type, fn);
+  };
+  listen(canvas);
+  function swapCanvas() {
+    const old = canvas, focused = doc.activeElement === old;
+    canvas = makeCanvas();
+    listen(canvas);
+    old.replaceWith(canvas);
+    drag = null; keysDown.clear();
+    if (focused) canvas.focus({ preventScroll: true });
+  }
 
   // ---- sun, quality, follow ----
   const sunInput = () => { showSun(); if (rt) { rt.setSun(adapter.sun(sunNow())); dirty = true; } };
   hour.addEventListener('input', sunInput);
   month.addEventListener('input', sunInput);
   quality.addEventListener('change', () => start());
+  drawnWith.addEventListener('change', () => {
+    try { globalThis.localStorage?.setItem(prefKey, cleanBackendPref(drawnWith.value)); } catch { /* a private window keeps nothing */ }
+    start();
+  });
   follow.addEventListener('change', () => { if (follow.checked) { stopWalk(); camNow = null; dirty = true; } });
 
   // ---- moving the panel by its title bar ----
   if (!win) {
     let mv = null;
     bar.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, input, select, label')) return;   // i18n-ignore: a CSS selector
+      if (e.target.closest('button, input, select, label, summary')) return;   // i18n-ignore: a CSS selector
       const r = el.getBoundingClientRect();
       mv = { dx: e.clientX - r.left, dy: e.clientY - r.top };
       bar.setPointerCapture(e.pointerId);

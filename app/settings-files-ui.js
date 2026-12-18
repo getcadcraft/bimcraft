@@ -19,7 +19,7 @@ export function mountSettingsFiles(ctx) {
   // 0.4 X.7: assistants (AGENTS-SPEC §7): off unless the person turned them on; groups read, edit and (0.6 DF.25) save
   function readAssist(v) {
     const a = v && v.assistants;
-    if (a && typeof a === 'object') ctx.settings.assistants = { enabled: a.enabled === true, groups: (Array.isArray(a.groups) ? a.groups : []).filter((g) => g === 'read' || g === 'suggest' || g === 'edit' || g === 'save' || g === 'export') };
+    if (a && typeof a === 'object') ctx.settings.assistants = { enabled: a.enabled === true, groups: (Array.isArray(a.groups) ? a.groups : []).filter((g) => g === 'read' || g === 'suggest' || g === 'edit' || g === 'save' || g === 'export' || g === 'interface') };
   }
 
   // 0.8 D8.9: a system chosen from the whole catalog (or one of the person's own) shows as one more option beside the quick picks
@@ -66,6 +66,7 @@ export function mountSettingsFiles(ctx) {
     f('bcAssistEdit').forEach((i) => { i.checked = as.groups.includes('edit'); i.disabled = !as.enabled; });
     f('bcAssistSave').forEach((i) => { i.checked = as.groups.includes('save'); i.disabled = !as.enabled; });   // 0.6 DF.25
     f('bcAssistExport').forEach((i) => { i.checked = as.groups.includes('export'); i.disabled = !as.enabled; });   // 0.7 AS.6
+    f('bcAssistInterface').forEach((i) => { i.checked = as.groups.includes('interface'); i.disabled = !as.enabled; });   // MW.939
   }
 
   function addCorner(host, opts) {

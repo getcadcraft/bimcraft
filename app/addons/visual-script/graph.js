@@ -12,18 +12,22 @@
  * A node type (nodes.js): { type, cat, inputs: [{ key, kind, default, wire? }], outputs: [{ key, kind }], run(inputs, cx) }.
  * kind says how deep a value nests (DEPTH): a number is 0, a point [x, y] is 1, points (an outline) are 2. A value deeper
  * than its input takes runs the node once per item (the longest list wins; shorter ones repeat their last item), and its
- * outputs become lists — as Dynamo's "longest" lacing. kind 'any' takes whatever comes.
+ * outputs become lists, "longest" lacing. kind 'any' takes whatever comes.
  *
  *   await runGraph(graph, types, cx, { onNode }) → { out: Map(id → outputs), errors: Map(id → message), order: [ids] }
  *   cx is handed to every run(): the editor passes { draw(name, args) → Promise<result>, … }.
  *   A node that fails stops only the nodes downstream of it (their error: 'upstream').
- *   cleanGraph(json, types) → a graph that is safe to keep (unknown types, bad links and values dropped)
+ *   cleanGraph(json, types) → a graph that is safe to keep (unknown types, bad links and values dropped; a node of a Draw
+ *   tool that is not there ("tool:<name>") is kept with its values and wires, and defOf gives it a type that only refuses)
  */
 
 export const FORMAT = 'bimcraft-visual-script';
 export const VERSION = 1;
 export const LIMITS = { nodes: 500, links: 2000, items: 10000 };
-export const DEPTH = { number: 0, text: 0, bool: 0, choice: 0, guid: 0, point: 1, numbers: 1, guids: 1, texts: 1, points: 2, any: Infinity };
+export const DEPTH = { number: 0, text: 0, bool: 0, choice: 0, guid: 0, point: 1, numbers: 1, guids: 1, texts: 1, points: 2, any: Infinity, json: Infinity };
+/** A node made from a Draw tool (tool-nodes.js) has the type "tool:<name>". */
+export const TOOL_PREFIX = 'tool:';
+const TOOL_RE = /^tool:[a-z][a-z0-9_]{0,63}$/i;
 
 const ID_RE = /^[a-z][a-z0-9_-]{0,31}$/i;
 const KEY_RE = /^[a-z][a-z0-9_]{0,31}$/i;
@@ -45,12 +49,26 @@ export function nextId(graph) {
   return 'n' + n;
 }
 
+/** The type of a node; a tool node whose tool is not there gets a stand-in that keeps its values and wires and does not run. */
+export function defOf(graph, node, byType) {
+  const known = byType.get(node.type);
+  if (known || !TOOL_RE.test(String(node.type))) return known || null;
+  const ins = new Set([...Object.keys(node.v || {}), ...graph.links.filter((l) => l.to === node.id).map((l) => l.in)]);
+  const outs = new Set(graph.links.filter((l) => l.from === node.id).map((l) => l.out));
+  return {
+    type: node.type, cat: 'model', unknown: node.type.slice(TOOL_PREFIX.length),
+    inputs: [...ins].map((key) => ({ key, kind: 'any' })),
+    outputs: [...outs].map((key) => ({ key, kind: 'any' })),
+    run: () => { throw new Error('unknown-tool'); },
+  };
+}
+
 /** A plain value kept in v: numbers, text, booleans and short arrays of them. */
-function cleanValue(x, depth = 0) {
+function cleanValue(x, depth = 0, chars = 2000) {
   if (typeof x === 'number') return Number.isFinite(x) ? x : null;
-  if (typeof x === 'string') return x.slice(0, 2000);
+  if (typeof x === 'string') return x.slice(0, chars);
   if (typeof x === 'boolean') return x;
-  if (Array.isArray(x) && depth < 3 && x.length <= 1000) { const a = x.map((y) => cleanValue(y, depth + 1)); return a.includes(null) ? null : a; }
+  if (Array.isArray(x) && depth < 3 && x.length <= 1000) { const a = x.map((y) => cleanValue(y, depth + 1, chars)); return a.includes(null) ? null : a; }
   return null;
 }
 
@@ -58,12 +76,14 @@ function cleanValue(x, depth = 0) {
 export function cleanGraph(json, types) {
   const g = newGraph();
   if (!json || typeof json !== 'object' || json.format !== FORMAT) return g;
-  const byType = types instanceof Map ? types : new Map(types.map((t) => [t.type, t]));
+  const byType = typeof types.get === 'function' ? types : new Map(types.map((t) => [t.type, t]));
   for (const n of Array.isArray(json.nodes) ? json.nodes.slice(0, LIMITS.nodes) : []) {
     const def = n && byType.get(n.type);
-    if (!def || typeof n.id !== 'string' || !ID_RE.test(n.id) || g.nodes.some((x) => x.id === n.id)) continue;
+    const tool = !!n && TOOL_RE.test(String(n.type));
+    if ((!def && !tool) || typeof n.id !== 'string' || !ID_RE.test(n.id) || g.nodes.some((x) => x.id === n.id)) continue;
     const v = {};
-    for (const inp of def.inputs) if (n.v && Object.prototype.hasOwnProperty.call(n.v, inp.key)) { const c = cleanValue(n.v[inp.key]); if (c !== null) v[inp.key] = c; }
+    const keys = def ? def.inputs.map((i) => i.key) : Object.keys(n.v || {}).filter((k) => KEY_RE.test(k)).slice(0, 100);
+    for (const key of keys) if (n.v && Object.prototype.hasOwnProperty.call(n.v, key)) { const c = cleanValue(n.v[key], 0, tool ? 20000 : 2000); if (c !== null) v[key] = c; }
     g.nodes.push({ id: n.id, type: n.type, x: Number.isFinite(n.x) ? n.x : 0, y: Number.isFinite(n.y) ? n.y : 0, v });
   }
   const node = (id) => g.nodes.find((x) => x.id === id);
@@ -71,9 +91,10 @@ export function cleanGraph(json, types) {
     if (!l || !KEY_RE.test(String(l.out)) || !KEY_RE.test(String(l.in))) continue;
     const a = node(l.from), b = node(l.to);
     if (!a || !b || a === b) continue;
-    if (!byType.get(a.type).outputs.some((o) => o.key === l.out)) continue;
-    const inp = byType.get(b.type).inputs.find((i) => i.key === l.in);
-    if (!inp || inp.wire === false) continue;
+    const from = byType.get(a.type), into = byType.get(b.type);   // none: a tool that is not there, its wires are kept
+    if (from && !from.outputs.some((o) => o.key === l.out)) continue;
+    const inp = into?.inputs.find((i) => i.key === l.in);
+    if (into && (!inp || inp.wire === false)) continue;
     if (g.links.some((x) => x.to === l.to && x.in === l.in)) continue;
     g.links.push({ from: l.from, out: l.out, to: l.to, in: l.in });
   }
@@ -140,13 +161,13 @@ function gather(def, r) {
 
 /** Run the whole graph. */
 export async function runGraph(graph, types, cx = {}, { onNode } = {}) {
-  const byType = types instanceof Map ? types : new Map(types.map((t) => [t.type, t]));
+  const byType = typeof types.get === 'function' ? types : new Map(types.map((t) => [t.type, t]));
   const out = new Map(), errors = new Map();
   const seq = order(graph);
   if (!seq) throw new Error('loop');
   const count = { n: 0 };
   for (const id of seq) {
-    const node = graph.nodes.find((n) => n.id === id), def = byType.get(node.type);
+    const node = graph.nodes.find((n) => n.id === id), def = defOf(graph, node, byType);
     const vals = {};
     let blocked = false;
     for (const inp of def.inputs) {
@@ -156,7 +177,7 @@ export async function runGraph(graph, types, cx = {}, { onNode } = {}) {
     }
     if (blocked) { errors.set(id, 'upstream'); onNode?.(id, null, 'upstream'); continue; }
     try {
-      const r = gather(def, await laced(def, vals, cx, count));
+      const r = gather(def, await laced(def, vals, { ...cx, node: id }, count));
       out.set(id, r);
       onNode?.(id, r, null);
     } catch (e) {

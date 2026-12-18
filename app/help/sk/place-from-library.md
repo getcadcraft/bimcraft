@@ -47,7 +47,7 @@ V {{ui:Kresliť}} vyberte položku v pôdoryse. Na jej vkladacom bode sa zobraz�
 - Stlačte {{key:R}} na otočenie o 90°.
 - Vo **Vlastnostiach** (aj v 3D pohľade) zadajte **X**, **Y** a **Otočenie (°)**, alebo kliknite na **Otočiť o 90°**.
 
-Každý presun je jeden krok {{ui:Späť}} a prenáša sa v Live TeamWork. Položka si ponechá číslo položky, svoje údaje z knižnice a výšku nad úrovňou. Ešte nie je hotové: potiahnutie v 3D pohľade.
+Každý presun je jeden krok {{ui:Späť}} a prenáša sa v TeamWork. Položka si ponechá číslo položky, svoje údaje z knižnice a výšku nad úrovňou. Ešte nie je hotové: potiahnutie v 3D pohľade.
 
 ## Čo by ste mali vidieť
 

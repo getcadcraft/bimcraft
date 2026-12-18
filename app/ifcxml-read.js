@@ -11,11 +11,12 @@
  */
 import { parseXml } from './interop/xml.js';
 import { schemaFor } from './ifc/schema.js';
+import { formatReal } from './ifc/step.js';
 
 const UP = (s) => String(s).toUpperCase();
 const stripNs = (s) => String(s).replace(/^[A-Za-z0-9_]+:(?=Ifc)/, '');
-const strLit = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/[^ -~]/g, (c) => '\\X2\\' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '\\X0\\') + "'";
-const realLit = (v) => { const n = Number(v); if (!Number.isFinite(n)) return '$'; const s = String(n); return /[.eE]/.test(s) ? s.replace('e', 'E') : s + '.'; };
+const strLit = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "''").replace(/[^ -~]/g, (c) => '\\X2\\' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '\\X0\\') + "'";
+const realLit = (v) => { const n = Number(v); return Number.isFinite(n) ? formatReal(n) : '$'; };
 const intLit = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? String(n) : '$'; };
 const boolLit = (v) => (/^(true|1|\.t\.)$/i.test(String(v).trim()) ? '.T.' : /^(unknown|\.u\.)$/i.test(String(v).trim()) ? '.U.' : '.F.');
 
@@ -39,10 +40,10 @@ const failAt = (code, vars) => { throw Object.assign(new Error(code), { code, va
 
 export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
   let root;
-  try { root = parseXml(text); } catch (e) { failAt('ifcxml.err.xml', { why: e && e.message }); }
+  try { root = parseXml(text, { maxBytes: 512 * 1024 * 1024, maxNodes: 12_000_000 }); } catch (e) { failAt('ifcxml.err.xml', { why: e && e.message }); }
   if (!/^(ifc:)?ifcxml$/i.test(root.tag)) failAt('ifcxml.err.root');
   const ns = String(root.attrs.xmlns || root.attrs['xmlns:ifc'] || '');
-  const schemaName = /ifc4x3/i.test(ns) ? 'IFC4X3_ADD2' : /ifc2x3/i.test(ns) ? 'IFC2X3' : 'IFC4';
+  const schemaName = /ifc4[x_]3/i.test(ns) ? 'IFC4X3_ADD2' : /ifc2x3/i.test(ns) ? 'IFC2X3' : 'IFC4';
   if (schemaName === 'IFC2X3') failAt('ifcxml.err.2x3');
   const S = schemaFor(schemaName);
   const issues = new Map();
@@ -59,7 +60,7 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
     if (S.has(UP(node.tag)) && /^Ifc/i.test(node.tag)) return UP(node.tag);
     return null;
   };
-  const isRef = (node) => (node.attrs.href !== undefined || node.attrs.ref !== undefined) && !node.children.length && Object.keys(node.attrs).every((k) => /^(xsi:|xmlns|href$|ref$|id$)/.test(k) || k === 'xsi:nil');
+  const isRef = (node) => (node.attrs.href !== undefined || node.attrs.ref !== undefined) && !node.children.length && Object.keys(node.attrs).every((k) => /^(xsi:|xmlns|href$|ref$|id$|pos$)/.test(k) || k === 'xsi:nil');
   const refOf = (node) => '#' + numFor(node.attrs.href !== undefined ? node.attrs.href : node.attrs.ref);
 
   /** The entity a node without xsi:type holds: by what the attribute name says, else the smallest entity that has all the node's names. */
@@ -69,7 +70,7 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
     if (attrName === 'Coordinates' && node.attrs.CoordList !== undefined) h = S.isA(parentUp, 'IFCCARTESIANPOINTLIST2D') || String(node.attrs.CoordList).split(/\s+/).length % 3 ? 'IFCCARTESIANPOINTLIST2D' : 'IFCCARTESIANPOINTLIST3D';
     if (attrName === 'Location' && parentUp === 'IFCAXIS2PLACEMENT2D') h = 'IFCCARTESIANPOINT';
     if (h && S.has(h)) return h;
-    const names = new Set([...Object.keys(node.attrs).filter((k) => !/^(xsi:|xmlns|id$|href$|ref$)/.test(k)), ...node.children.map((c) => c.tag)]);
+    const names = new Set([...Object.keys(node.attrs).filter((k) => !/^(xsi:|xmlns|id$|href$|ref$|pos$)/.test(k)), ...node.children.map((c) => c.tag)]);
     let best = null;
     for (const up of Object.keys(S.table.ent)) {
       const e = S.entity(up);
@@ -88,6 +89,7 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
     if (b === 'i') return intLit(v);
     if (b === 'b') return boolLit(v) === '.U.' ? '.F.' : boolLit(v);
     if (b === 'l') return boolLit(v);
+    if (b === 'x') return '"' + String(v).replace(/[^0-9A-Fa-f]/g, '') + '"';
     if (b === 'e') return '.' + UP(String(v).trim()).replace(/[^A-Z0-9_]/g, '_') + '.';
     return '$';
   }
@@ -102,36 +104,52 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
     for (let i = 0; i < parts.length; i += k) rows.push('(' + parts.slice(i, i + k).map((p) => scalar(def, p, up)).join(',') + ')');
     return '(' + rows.join(',') + ')';
   }
-  /** A typed value inside a select: <IfcLabel-wrapper>x</IfcLabel-wrapper> → IFCLABEL('x'). */
-  function wrapped(node) {
+  /** A typed value inside a select: <IfcLabel-wrapper>x</IfcLabel-wrapper> → IFCLABEL('x'). In a list of plain values (no select,
+   *  `bare`) the value is written alone. */
+  function wrapped(node, bare) {
     const m = /^(Ifc\w+)-wrapper$/i.exec(node.tag);
     if (!m) return null;
     const tn = UP(m[1]);
     const code = S.typeCode(tn) || 's';
-    const v = node.text.trim();
-    let lit;
-    if (/^\[*[rn]$/.test(code)) lit = realLit(v); else if (/^\[*i$/.test(code)) lit = intLit(v); else if (/^\[*b$/.test(code)) lit = boolLit(v); else if (/^\[*l$/.test(code)) lit = boolLit(v); else lit = strLit(v);
-    return S.pretty(tn) ? tn + '(' + lit + ')' : lit;
+    const kind = code.replace(/^\[+/, '')[0];
+    const one = (v) => (kind === 'r' || kind === 'n' ? realLit(v) : kind === 'i' ? intLit(v) : kind === 'b' || kind === 'l' ? boolLit(v)
+      : kind === 'e' ? '.' + UP(v).replace(/[^A-Z0-9_]/g, '_') + '.' : strLit(v));
+    const text = kind === 's' ? node.text : node.text.trim();
+    const lit = code.startsWith('[') ? '(' + text.split(/\s+/).filter(Boolean).map(one).join(',') + ')' : one(text);
+    return !bare && S.pretty(tn) ? tn + '(' + lit + ')' : lit;
   }
   /** One item of a child element: an entity, a reference or a typed value. */
-  function item(node, attrName, parentUp, fill) {
+  function item(node, attrName, parentUp, fill, bare) {
     if (isRef(node)) return refOf(node);
-    const w = wrapped(node);
+    const w = wrapped(node, bare);
     if (w) return w;
     let up = entityTagOf(node);
     if (!up) {
       // a wrapper element that holds the real item (RelativePlacement > IfcAxis2Placement3D, NominalValue > IfcLabel-wrapper)
       const kids = node.children;
-      if (kids.length === 1 && (entityTagOf(kids[0]) || /-wrapper$/.test(kids[0].tag) || isRef(kids[0]))) return item(kids[0], attrName, parentUp, fill);
+      if (kids.length === 1 && (entityTagOf(kids[0]) || /-wrapper$/.test(kids[0].tag) || isRef(kids[0]))) return item(kids[0], attrName, parentUp, fill, bare);
       up = infer(node, attrName, parentUp);
     }
     if (!up) { issue('unknown', attrName); return '$'; }
     return build(node, up, fill);
   }
-  function listOf(node, attrName, parentUp) {
+  function listOf(node, attrName, parentUp, bare) {
     const items = [];
-    for (const c of node.children) items.push(item(c, attrName, parentUp));
+    for (const c of node.children) items.push(item(c, attrName, parentUp, undefined, bare));
     return items;
+  }
+  /** A list of lists written as child elements, each carrying pos="row column …". */
+  function byPos(node, attrName, parentUp, depth, bare) {
+    const tree = [];
+    for (const c of node.children) {
+      const at = String(c.attrs.pos || '').trim().split(/\s+/).map(Number);
+      if (at.length !== depth || !at.every((n) => Number.isInteger(n) && n >= 0 && n < 1e7)) return null;
+      let cur = tree;
+      for (let d = 0; d < depth - 1; d++) cur = cur[at[d]] || (cur[at[d]] = []);
+      cur[at[depth - 1]] = item(c, attrName, parentUp, undefined, bare);
+    }
+    const lit = (l) => (Array.isArray(l) ? '(' + Array.from(l, (w) => (w === undefined ? '()' : lit(w))).join(',') + ')' : l);
+    return lit(tree);
   }
 
   function build(node, up, fill) {
@@ -148,7 +166,7 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
       if (isList) { const cur = lists.get(i) || []; cur.push(...val); lists.set(i, cur); rec.vals[i] = '(' + cur.join(',') + ')'; } else rec.vals[i] = val;
     };
     for (const [k, v] of Object.entries(node.attrs)) {
-      if (/^(xsi:|xmlns|id$|href$|ref$)/.test(k)) continue;
+      if (/^(xsi:|xmlns|id$|href$|ref$|pos$)/.test(k)) continue;
       const i = e.index.get(k);
       if (i === undefined) { issue('attr', up + '.' + k); continue; }
       rec.vals[i] = fromAttribute(e.attrs[i], v, up);
@@ -169,9 +187,12 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
       const def = e.attrs[i];
       if (def.t.agg) {
         if (c.text.trim() && !c.children.length) { rec.vals[i] = fromAttribute(def, c.text, up); continue; }
-        const items = listOf(c, c.tag, up);
-        if (def.t.agg === 1) set(c.tag, items, true);
-        else issue('nested-list', up + '.' + c.tag);
+        const bare = def.t.base !== 'S';
+        if (def.t.agg === 1) set(c.tag, listOf(c, c.tag, up, bare), true);
+        else {
+          const nested = byPos(c, c.tag, up, def.t.agg, bare);
+          if (nested === null) issue('nested-list', up + '.' + c.tag); else rec.vals[i] = nested;
+        }
       } else if (c.children.length || isRef(c) || entityTagOf(c) || Object.keys(c.attrs).some((k) => !/^(xsi:|xmlns)/.test(k))) {
         rec.vals[i] = item(c, c.tag, up);
       } else rec.vals[i] = scalar(def, c.text, up);

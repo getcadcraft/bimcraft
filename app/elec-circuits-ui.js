@@ -15,6 +15,9 @@
  * [data-elc-sel=<circuit guid>] (tick in the schedule), [data-elc-mk-pick], [data-elc-mk-set] (Set makeup on the ticked circuits).
  */
 import { t } from './i18n.js';
+import { checkPanelSpaces, spaceProblems } from './elec-panel-space.js';
+import { SETTINGS_DEFAULTS, SPACE_FIGURES } from './elec-circuits.js';
+import { fmtLen, parseLen, getDisplayUnits } from './model-units.js';
 import { readDevices, isBoard } from './res-elec.js';
 import { readCircuits, readElecSettings, setElecSettings, addCircuit, changeCircuit, removeCircuits, assignDevices, circuitsFromLabels, readMakeups, setMakeups, setMakeup, checkCircuits, applySizes, panelSchedule, scheduleCsv } from './elec-circuits.js';
 import { BREAKERS_IEC, BREAKERS_US, sizeList } from './elec-wire.js';
@@ -34,7 +37,13 @@ export function mountCircuits(app, redraw) {
     return n;
   };
   const S = { sel: new Set(), mk: null, mkPick: '', panel: '', pick: '', said: '', check: null, loads: null, roomsFrom: 'auto', set: null };
-  let src = null;
+  let src = null, spaceSeen = null;
+  /** The check of the space around the panels, worked out once per state of the model (it reads every element's shape). */
+  const spaceCheck = (devs) => {
+    const key = app.stamp?.() || [];
+    if (!spaceSeen || !key.length || key.some((k, i) => k !== spaceSeen.key[i])) spaceSeen = { key, result: checkPanelSpaces(app.w(), devs ? { devices: devs } : {}) };
+    return spaceSeen.result;
+  };
   const post = (list) => { try { src ||= app.problems?.source?.({ id: 'bimcraft.elec.circuits', kind: 'engine', label: t('elc.title') }); src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
   const say = (text) => { S.said = text; };
   const msg = (e) => (e?.key ? t(e.key, e.params) : String(e?.message || e));
@@ -131,12 +140,30 @@ export function mountCircuits(app, redraw) {
     nm.addEventListener('change', () => { draft.ampacityName = nm.value; });
     const ta = el('textarea', { rows: 6, class: 'form-control form-control-sm', 'data-elc-set': 'ampacityText', placeholder: '1.5, …\n2.5, …\n4, …' }, draft.ampacityText.trim() ? draft.ampacityText : '');
     ta.addEventListener('change', () => { draft.ampacityText = ta.value; });
-    return el('details', { 'data-elc-settings': true, style: 'margin:0.5rem 0' }, el('summary', {}, t('elc.set.title')),   // i18n-ignore: CSS
+    // the space around a panel: the project's figures, typed in the project's lengths
+    const U = getDisplayUnits(), len = (mm) => fmtLen(mm, U);
+    const spaceInput = (key, label) => {
+      const i = el('input', { type: 'text', class: 'form-control form-control-sm', value: len(draft[key]), 'data-elc-set': key });
+      i.addEventListener('change', () => {
+        const mm = parseLen(i.value.trim(), U), [, lo, hi] = SPACE_FIGURES[key];
+        if (mm >= lo && mm <= hi) { draft[key] = mm; i.value = len(mm); } else { i.value = len(draft[key]); S.said = t('eps.err.figure', { min: len(lo), max: len(hi) }); redraw(); }
+      });
+      return lab(label, i);
+    };
+    const on = el('input', { type: 'checkbox', 'data-elc-set': 'panelSpaces' });
+    on.checked = draft.panelSpaces;
+    on.addEventListener('change', () => { draft.panelSpaces = on.checked; });
+    const spaceBlock = [el('p', { style: 'margin:0.5rem 0 0.25rem;font-weight:600' }, t('eps.set.title')), el('p', { style: 'opacity:0.85' }, t('eps.set.note')),
+      el('label', { style: 'display:flex;gap:0.4rem;align-items:center' }, on, el('span', {}, t('eps.set.on'))),
+      spaceInput('workDepth', t('eps.set.depth')), spaceInput('workWidthMin', t('eps.set.width')), spaceInput('workHeight', t('eps.set.height')), spaceInput('dedicatedAbove', t('eps.set.above')),
+      button(t('eps.set.reset'), () => { for (const k of Object.keys(SPACE_FIGURES)) draft[k] = SETTINGS_DEFAULTS[k]; draft.panelSpaces = true; }, { 'data-elc-set-spacereset': true })];
+    return el('details', { 'data-elc-settings': true, style: 'margin:0.5rem 0', open: !!S.setOpen, on: { toggle: (e) => { S.setOpen = e.target.open; } } }, el('summary', {}, t('elc.set.title')),   // i18n-ignore: CSS
       el('p', { style: 'opacity:0.85' }, t('elc.set.method')),
+      ...spaceBlock,
       num('maxDropPct', t('elc.set.maxdrop')), num('tempC', t('elc.set.temp')), num('loadFactor', t('elc.set.loadfactor')), num('pf', t('elc.set.pf')), num('factor', t('elc.set.factor')), num('xMohmPerM', t('elc.set.reactance')),
       lab(t('elc.set.sizes'), sizes),
       el('p', { style: 'margin:0.5rem 0 0.25rem;font-weight:600' }, t('elc.set.table')), el('p', { style: 'opacity:0.85' }, t('elc.set.table.note')), lab(t('elc.set.tablename'), nm), lab(t('elc.set.tabletext'), ta),
-      button(t('elc.set.save'), () => { const dft = S.draft; S.draft = null; return run(t('elc.verb.settings'), setElecSettings({ maxDropPct: dft.maxDropPct, tempC: dft.tempC, loadFactor: dft.loadFactor, pf: dft.pf, factor: dft.factor, xMohmPerM: dft.xMohmPerM, sizes: dft.sizes, ampacityName: dft.ampacityName, ampacityText: dft.ampacityText }), t('elc.set.saved')); }, { 'data-elc-set-save': true }));
+      button(t('elc.set.save'), () => { const dft = S.draft; S.draft = null; return run(t('elc.verb.settings'), setElecSettings({ maxDropPct: dft.maxDropPct, tempC: dft.tempC, loadFactor: dft.loadFactor, pf: dft.pf, factor: dft.factor, xMohmPerM: dft.xMohmPerM, sizes: dft.sizes, ampacityName: dft.ampacityName, ampacityText: dft.ampacityText, panelSpaces: dft.panelSpaces, ...Object.fromEntries(Object.keys(SPACE_FIGURES).map((k) => [k, dft[k]])) }), t('elc.set.saved')); }, { 'data-elc-set-save': true }));
   }
 
   function loads(w) {
@@ -183,12 +210,15 @@ export function mountCircuits(app, redraw) {
         el('tr', { 'data-elc-total': true, style: 'font-weight:600' }, el('td', {}), ...cols.map((i) => el('td', {}, i === 1 ? t('elc.total.circuits', { n: sch.rows.length }) : sch.total[i])))));
     const picked = mine.find((c) => c.guid === S.pick);
     for (const g of [...S.sel]) if (!mine.some((c) => c.guid === g)) S.sel.delete(g);   // a tick only counts on the panel shown
-    const probs = el('ul', { 'data-elc-problems': true, style: 'padding-left:1rem' }, ...chk.problems.map((p) => el('li', {}, (p.severity === 'error' ? '⛔ ' : p.severity === 'warning' ? '⚠ ' : 'ℹ ') + p.text)));
+    const spaceList = spaceProblems(spaceCheck(devs));
+    const mark = (p) => (p.severity === 'error' ? '⛔ ' : p.severity === 'warning' ? '⚠ ' : 'ℹ ');
+    const probs = el('ul', { 'data-elc-problems': true, style: 'padding-left:1rem' }, ...chk.problems.map((p) => el('li', {}, mark(p) + p.text)),
+      ...spaceList.map((p) => el('li', { 'data-elc-space': p.code }, mark(p), el('button', { type: 'button', class: 'btn btn-link p-0 text-start align-baseline', style: 'font-size:inherit', on: { click: () => app.show?.(p.about.map((a) => a.id)) } }, p.text))));
     const notes = el('ul', { 'data-elc-notes': true, style: 'padding-left:1rem;opacity:0.85' }, ...chk.notes.map((n) => el('li', {}, t(n.key))), chk.settings.ampacityRows ? el('li', {}, t('elc.note.table', { name: chk.settings.ampacityName || t('elc.note.table.unnamed'), n: chk.settings.ampacityRows })) : null);
     const acts = [
       button(t('elc.add'), () => run(t('elc.verb.add'), addCircuit({ panel: S.panel }, { units: U })), { 'data-elc-add': true }),
       button(t('elc.labels'), () => run(t('elc.verb.labels'), circuitsFromLabels(S.panel, { units: U })), { 'data-elc-labels': true }),
-      button(t('elc.check'), () => { S.check = checkCircuits(app.w(), { units: U }); post(S.check.problems); say(t('elc.checked', { n: S.check.circuits.length, bad: S.check.circuits.filter((c) => c.status === 'fail').length })); }, { 'data-elc-check': true }),
+      button(t('elc.check'), () => { S.check = checkCircuits(app.w(), { units: U }); post([...S.check.problems, ...spaceProblems(spaceCheck())]); say(t('elc.checked', { n: S.check.circuits.length, bad: S.check.circuits.filter((c) => c.status === 'fail').length })); }, { 'data-elc-check': true }),
       chk.proposals.length ? button(t('elc.apply', { n: chk.proposals.length }), () => run(t('elc.verb.sizes'), applySizes(chk.proposals, { units: U }), t('elc.applied', { n: chk.proposals.length })), { 'data-elc-apply': true }) : null,
       app.save && sch.rows.length ? button(t('elc.csv'), async () => { await app.save('panel-schedule-' + (boards.find((b) => b.guid === S.panel)?.tag || 'panel') + '.csv', scheduleCsv(sch)); }, { 'data-elc-csv': true }) : null,
     ];

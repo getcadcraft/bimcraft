@@ -46,7 +46,7 @@ En {{ui:Draw}}, elegí el elemento en el plano. Aparece un agarre cuadrado en su
 - Presioná {{key:R}} para girarlo 90°.
 - En **Properties** (también en la vista 3D), escribí **X**, **Y** y **Rotation (°)**, o hacé clic en **Turn 90°**.
 
-Cada movimiento es un paso de {{ui:Undo}} y viaja en Live TeamWork. El elemento conserva su número de elemento, sus datos de biblioteca y su altura sobre el nivel. Todavía no está hecho: arrastrarlo en la vista 3D.
+Cada movimiento es un paso de {{ui:Undo}} y viaja en TeamWork. El elemento conserva su número de elemento, sus datos de biblioteca y su altura sobre el nivel. Todavía no está hecho: arrastrarlo en la vista 3D.
 
 ## Lo que deberías ver
 

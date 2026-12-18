@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metrlar",
   "dp.o.cadcraft.units.in": "Dyuymlar",
   "dp.o.cadcraft.units.ft": "Futlar",
+  "dp.o.cadcraft.units.usft": "AQSh geodezik futi",
   "dp.p.cadcraft.length.format": "Uzunlik formati",
   "dp.o.cadcraft.length.format.decimal": "Oʻnlik",
   "dp.o.cadcraft.length.format.architectural": "Arxitektura",

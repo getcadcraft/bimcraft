@@ -24,7 +24,7 @@ Oba punkty można też kliknąć w widoku 3D: gdy {{ui:Przesuń}} jest włączon
 
 Ściana zabiera ze sobą swoje drzwi i okna. Narysowana podłoga zabiera swoje otwory. Pomieszczenia, podłogi i sufity, które podążają za ścianami, są aktualizowane. Ściany połączone z przesuwaną ścianą pozostają na miejscu.
 
-Każde przesunięcie to jedna zmiana: jeden {{key:Mod+Z}} ją cofa, a zmiana trafia do wszystkich w sesji Live TeamWork. Umieszczonego elementu biblioteki nie można tak skopiować; użyj {{ui:Edycja}} › {{ui:Kopiuj}} i {{ui:Wklej}}.
+Każde przesunięcie to jedna zmiana: jeden {{key:Mod+Z}} ją cofa, a zmiana trafia do wszystkich w sesji TeamWork. Umieszczonego elementu biblioteki nie można tak skopiować; użyj {{ui:Edycja}} › {{ui:Kopiuj}} i {{ui:Wklej}}.
 
 ## Wyrównaj
 

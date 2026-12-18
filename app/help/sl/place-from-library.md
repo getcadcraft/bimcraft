@@ -47,7 +47,7 @@ V {{ui:Risanje}} izberite element v tlorisu. Na njegovi vstavitveni točki se pr
 - Pritisnite {{key:R}}, da ga zasukate za 90°.
 - V **Lastnostih** (tudi v 3D pogledu) vpišite **X**, **Y** in **Vrtenje (°)** ali kliknite **Zasukaj za 90°**.
 
-Vsak premik je en korak razveljavitve in se prenese v Live TeamWork. Element ohrani svojo številko elementa, svoje podatke iz knjižnice in višino nad etažo. Še ni izdelano: povlečenje v 3D pogledu.
+Vsak premik je en korak razveljavitve in se prenese v TeamWork. Element ohrani svojo številko elementa, svoje podatke iz knjižnice in višino nad etažo. Še ni izdelano: povlečenje v 3D pogledu.
 
 ## Kaj boste videli
 

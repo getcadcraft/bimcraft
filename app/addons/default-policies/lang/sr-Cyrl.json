@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метри",
   "dp.o.cadcraft.units.in": "Инчи",
   "dp.o.cadcraft.units.ft": "Стопе",
+  "dp.o.cadcraft.units.usft": "америчке геодетске стопе",
   "dp.p.cadcraft.length.format": "Формат дужине",
   "dp.o.cadcraft.length.format.decimal": "Децимални",
   "dp.o.cadcraft.length.format.architectural": "Архитектонски",

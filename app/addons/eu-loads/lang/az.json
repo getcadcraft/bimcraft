@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Avropa istilik və soyutma yükləri",
   "eul.tab": "Avropa yükləri",
+  "eul.show.design": "Layihə istilik yükü (Avropa yükləri)",
   "eul.notice": "HVAC layihəçisi üçün köməkçi vasitə, sertifikat deyil. Layihə istilik yükü EN 12831-1:2017 metodunu, saatlıq nəticələr isə EN ISO 52016-1:2017 metodunu izləyir; metodların özlərindən yazılıb. Heç bir milli əlavə dəyəri daxil edilməyib: «Siz daxil edin» işarəli dəyərləri standartın öz nüsxənizdən özünüz yazmalısınız. Avadanlığı bu nəticələrə görə ölçməzdən əvvəl hər nəticəni yoxlayın.",
   "eul.method": "Metodlar: layihə istilik yükü {heat}; saatlıq istilik və soyutma {hourly}; yerdə olan döşəmələr {ground} (yerdə plitə).",
   "eul.sec.country": "Ölkə və milli dəyərlər",

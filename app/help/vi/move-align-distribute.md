@@ -24,7 +24,7 @@ Cả hai điểm cũng có thể nhấp trong khung nhìn 3D: khi Di chuyển đ
 
 Tường mang theo cửa đi và cửa sổ của nó. Sàn đã vẽ mang theo các lỗ mở của nó. Phòng, sàn và trần bám theo tường được cập nhật. Tường nối với tường được di chuyển thì vẫn đứng yên.
 
-Mỗi lần di chuyển là một thay đổi: một lần {{key:Mod+Z}} hoàn tác nó, và nó được truyền tới mọi người trong phiên Live TeamWork. Mục thư viện đã đặt không thể sao chép theo cách này; hãy dùng {{ui:Edit}} › {{ui:Copy}} và {{ui:Paste}}.
+Mỗi lần di chuyển là một thay đổi: một lần {{key:Mod+Z}} hoàn tác nó, và nó được truyền tới mọi người trong phiên TeamWork. Mục thư viện đã đặt không thể sao chép theo cách này; hãy dùng {{ui:Edit}} › {{ui:Copy}} và {{ui:Paste}}.
 
 ## Căn chỉnh
 

@@ -20,6 +20,7 @@
  * of the building's footprint (a thin element whose outer face is within 0.3 m of the footprint's edge), and the doors and
  * windows in that edge, away from the centre. A building turned in its site is judged on the model's axes (untested).
  */
+import { instancedBatch, instRunBox } from './ifc-instances.js';
 export const MAX_PCT = 100;
 const FLAT = 0.6, EDGE = 0.3;   // m: an outer wall is thinner than FLAT, and its outer face is within EDGE of the footprint
 const WALLS = new Set(['IfcWall', 'IfcWallStandardCase', 'IfcCurtainWall']);
@@ -129,6 +130,7 @@ function sideOf(lo, hi, B) {
 }
 
 function runBox(b, i) {
+  if (b.inst) return instRunBox(b, i);
   const P = b.positions, e = b.elems, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let v = e.v0[i], n = e.v0[i] + e.vn[i]; v < n; v++) for (let k = 0; k < 3; k++) { const x = P[v * 3 + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
   return { lo, hi };
@@ -138,6 +140,16 @@ function runBox(b, i) {
 function cut(b, labels) {
   const e = b.elems, groups = new Map();
   labels.forEach((l, i) => { if (!groups.has(l)) groups.set(l, []); groups.get(l).push(i); });
+  // MW.962: a batch of copies is divided by its placements (spreading it would make its arrays)
+  if (b.inst) {
+    if (groups.size === 1 && !labels[0]) return [b];
+    const I = b.inst;
+    return [...groups].map(([label, runs]) => {
+      const shape = [], ids = [], m = [];
+      for (const r of runs) for (let i = e.i0[r]; i < e.i0[r] + e.in[r]; i++) { shape.push(I.shape[i]); ids.push(I.ids[i]); for (let k = 0; k < 16; k++) m.push(I.m[i * 16 + k]); }
+      return instancedBatch({ storey: b.storey, space: b.space, color: b.color, shapes: I.shapes, shape, ids, m, part: label || undefined });
+    });
+  }
   if (groups.size === 1) { const l = labels[0]; return l ? [{ ...b, part: l }] : [b]; }
   const out = [];
   for (const [label, runs] of groups) {

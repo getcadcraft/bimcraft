@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Méter",
   "dp.o.cadcraft.units.in": "Hüvelyk",
   "dp.o.cadcraft.units.ft": "Láb",
+  "dp.o.cadcraft.units.usft": "amerikai felmérési láb",
   "dp.p.cadcraft.length.format": "Hosszúság formátuma",
   "dp.o.cadcraft.length.format.decimal": "Tizedes",
   "dp.o.cadcraft.length.format.architectural": "Építészeti",

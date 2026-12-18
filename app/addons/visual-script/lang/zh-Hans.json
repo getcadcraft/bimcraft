@@ -113,5 +113,15 @@
   "choice.window": "窗",
   "choice.concrete": "混凝土",
   "choice.wood": "木材",
+  "tool": "工具",
+  "tool.find": "查找工具",
+  "tool.close": "关闭",
+  "tool.none": "没有匹配的工具。",
+  "tool.nomodel": "请先打开或新建模型。",
+  "tool.required": "必填",
+  "tool.unknown": "未知工具{name}",
+  "err.json": "{port}：不是有效的JSON。",
+  "port.made": "已生成",
+  "port.result": "结果",
   "port.levels": "标高"
 }

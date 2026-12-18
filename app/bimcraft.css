@@ -1613,3 +1613,11 @@ mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transpar
 .bc-stack-head { margin: .6rem 0 .2rem; font-weight: 500; }
 .bc-stack-del { margin-left: auto; }
 .bc-stack-block { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+/* FX.1326: the Replace… dialog (replace-ui.js): one choice per line, the size at the end, a long list scrolls inside the dialog */
+.bc-replace-body { max-height: 60vh; overflow-y: auto; }
+.bc-replace-group { margin: 0 0 .75rem; padding: 0; border: 0; min-width: 0; }
+.bc-replace-group > legend { padding: 0; margin: 0 0 .25rem; font-weight: 600; float: none; width: auto; font-size: inherit; }
+.bc-replace-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: .1rem .6rem; padding: .2rem .25rem; cursor: pointer; }
+.bc-replace-row:hover:not(.is-off) { background: var(--sheet-2); }
+.bc-replace-row.is-off { opacity: .6; cursor: default; }
+.bc-replace-size { text-align: right; white-space: nowrap; }

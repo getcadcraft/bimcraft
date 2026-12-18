@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метр",
   "dp.o.cadcraft.units.in": "Дюйм",
   "dp.o.cadcraft.units.ft": "Фут",
+  "dp.o.cadcraft.units.usft": "АҚШ геодезиялық футтары",
   "dp.p.cadcraft.length.format": "Ұзындық пішімі",
   "dp.o.cadcraft.length.format.decimal": "Ондық",
   "dp.o.cadcraft.length.format.architectural": "Сәулеттік",

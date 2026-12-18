@@ -7,8 +7,10 @@
  * is used. Geometry types MultiSurface, CompositeSurface, Solid, MultiSolid and CompositeSolid are read (outer ring of every surface; interior rings are
  * not cut out). Coordinates: a projected CRS is shifted to the model's center (lowest point at 0); a geographic CRS (EPSG 4326, 6697 ... as latitude, longitude, height)
  * becomes local metres around the center.
- * Not carried over: semantics and attributes (the id and type are kept), appearance (materials, textures), templates (GeometryInstance), points and lines.
- *   cityjsonToSolids(text) → { solids, facts: { objects, surfaces, crs }, issues: [{ key, n }] }
+ * Buildings with a readable footprint do not come in as meshes but as building masses with their attributes (MW.966, cityjson-mass.js).
+ * Not carried over: appearance (materials, textures), templates (GeometryInstance), points and lines.
+ *   cityjsonFrame(d) → { P(i) → mm, geo }   the model's own coordinates, shared with the masses
+ *   cityjsonToSolids(text, { skip }) → { solids, facts: { objects, surfaces, crs }, issues: [{ key, n }] }   skip = ids taken as masses
  */
 import { polygon3, mesh } from './industry-geom.js';
 
@@ -22,11 +24,14 @@ function surfaces(b, depth, out) {
   for (const s of b) if (Array.isArray(s) && Array.isArray(s[0])) out.push(s);
 }
 
-export function cityjsonToSolids(text) {
+export function cityjsonParse(text) {
   let d;
   try { d = JSON.parse(text); } catch (e) { fail('cityjson.err.json'); }
   if (!d || d.type !== 'CityJSON' || !d.CityObjects || !Array.isArray(d.vertices)) fail('cityjson.err.notcityjson');
-  const issues = new Map(), issue = (k) => issues.set(k, (issues.get(k) || 0) + 1);
+  return d;
+}
+
+export function cityjsonFrame(d) {
   const sc = (d.transform && d.transform.scale) || [1, 1, 1], tr = (d.transform && d.transform.translate) || [0, 0, 0];
   const V = d.vertices, n = V.length;
   const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n);
@@ -40,9 +45,16 @@ export function cityjsonToSolids(text) {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const kE = 111320 * Math.cos(cx * Math.PI / 180);   // geographic: vertex = (latitude, longitude, height): metres per degree east at the center latitude
   const P = geo ? (i) => [(Y[i] - cy) * kE * 1000, (X[i] - cx) * 110540 * 1000, (Z[i] - z0) * 1000] : (i) => [(X[i] - cx) * 1000, (Y[i] - cy) * 1000, (Z[i] - z0) * 1000];
-  const solids = [], facts = { objects: 0, surfaces: 0, crs: crs.replace(/^.*\/(\d+)$/, 'EPSG:$1') || 'none' };
+  return { P, geo, crs: crs.replace(/^.*\/(\d+)$/, 'EPSG:$1') || 'none' };
+}
+
+export function cityjsonToSolids(text, { skip = null } = {}) {
+  const d = typeof text === 'string' ? cityjsonParse(text) : text;
+  const issues = new Map(), issue = (k) => issues.set(k, (issues.get(k) || 0) + 1);
+  const { P, crs } = cityjsonFrame(d);
+  const solids = [], facts = { objects: 0, surfaces: 0, crs };
   for (const [id, o] of Object.entries(d.CityObjects)) {
-    if (!o.geometry || !o.geometry.length) continue;
+    if (!o.geometry || !o.geometry.length || skip?.has(id)) continue;
     let best = null;
     for (const g of o.geometry) { const lod = parseFloat(g.lod); if (!(g.type in SURFACE_DEPTH)) { issue('kinds'); continue; } if (!best || lod > parseFloat(best.lod)) best = g; }
     if (!best) continue;
@@ -58,6 +70,6 @@ export function cityjsonToSolids(text) {
     solids.push(m.solid(o.type + ' ' + id));
     facts.objects++;
   }
-  if (!solids.length) fail('cityjson.err.empty');
+  if (!solids.length && !skip?.size) fail('cityjson.err.empty');
   return { solids, facts, issues: [...issues].map(([key, c]) => ({ key, n: c })) };
 }

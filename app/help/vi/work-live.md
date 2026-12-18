@@ -1,13 +1,13 @@
 ---
-title: Làm việc trên một mô hình cùng nhau với Live TeamWork
-summary: Điều gì thay đổi trong BimCraft khi bạn ở trong phiên Live TeamWork từ CadCraft Studio: chỉnh sửa của mọi người trên cùng một mô hình IFC, hoàn tác của riêng bạn, và tham gia từ trình duyệt trong cùng mạng.
+title: Làm việc trên một mô hình cùng nhau với TeamWork
+summary: Điều gì thay đổi trong BimCraft khi bạn ở trong phiên TeamWork từ CadCraft Studio: chỉnh sửa của mọi người trên cùng một mô hình IFC, hoàn tác của riêng bạn, và tham gia từ trình duyệt trong cùng mạng.
 keywords: live, live teamwork, studio live, cùng nhau, cộng tác, phiên, chia sẻ live, tham gia, ifc, thuộc tính, đổi tên, con trỏ, pointer, thấy nhau, tên, màu, vùng chọn, hoàn tác, máy chủ
 from: 32061b72
 ---
 
 ## Bạn sẽ tìm hiểu
 
-Điều gì xảy ra với một mô hình IFC khi nhiều người cùng chỉnh sửa nó một lúc. CadCraft Studio bắt đầu và tham gia phiên Live TeamWork (Chia sẻ, Tham gia); trang này nói về chính mô hình.
+Điều gì xảy ra với một mô hình IFC khi nhiều người cùng chỉnh sửa nó một lúc. CadCraft Studio bắt đầu và tham gia phiên TeamWork (Chia sẻ, Tham gia); trang này nói về chính mô hình.
 
 ## Mọi người cùng chỉnh sửa
 

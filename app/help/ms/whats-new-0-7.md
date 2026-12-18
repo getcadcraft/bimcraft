@@ -67,7 +67,7 @@ Kedua-duanya ialah alat reka bentuk mengikut kaedah yang diterbitkan, bukan peng
 ### Pembantu dan add-on
 
 - **Lebih banyak untuk pembantu AI.** Pembantu kini boleh menamakan semula elemen dan menetapkan nilai sifat, mengalih dan memadam elemen, menukar dinding, pintu dan tingkap, mengeksport USD, serta merender gambar atau menjalankan barisan render; setiap perubahan ialah satu langkah buat asal. Lihat [Biarkan pembantu AI bekerja dengan model anda](topic:assistants).
-- **Add-on boleh membina dalam model.** API add-on 1.1 membenarkan add-on membuat perubahan dalam model sebagai satu langkah buat asal (ia bergerak dalam Live TeamWork), membaca model, dan membaca larian paip dan saluran, port, peralatan dan spul.
+- **Add-on boleh membina dalam model.** API add-on 1.1 membenarkan add-on membuat perubahan dalam model sebagai satu langkah buat asal (ia bergerak dalam TeamWork), membaca model, dan membaca larian paip dan saluran, port, peralatan dan spul.
 - **Add-on Plant** (dimatikan sehingga anda menghidupkannya dalam {{ui:Tetapan}} › {{ui:Umum}} › {{ui:Add-on}}): spesifikasi paip diperiksa terhadap larian, lukisan isometrik larian sebagai SVG dan DXF dengan senarai bahan, peralatan proses generik dengan muncung diletakkan dalam model, penghala antara dua port, dan semakan susun atur kilang. Ia alat lukisan, bukan kelulusan kejuruteraan; perkataannya hanya dalam bahasa Inggeris.
 
 ## Diubah
@@ -79,7 +79,7 @@ Kedua-duanya ialah alat reka bentuk mengikut kaedah yang diterbitkan, bukan peng
 ## Diperbetulkan
 
 - Buat semula selepas langkah yang mencipta saiz keluarga baharu gagal ("tiada saiz"). Setiap langkah kini membuat GlobalId IFC yang sama semula apabila buat semula, jadi buat semula berfungsi untuk keluarga dan setiap perubahan lain.
-- Apabila dua orang menyimpan keluarga yang sama (dalam sesi Live TeamWork atau dua tetingkap), simpanan kedua secara senyap menggantikan perubahan yang pertama. Ia kini menolak dan menyatakan cara melihat perubahan mereka dan membuat perubahan anda semula.
+- Apabila dua orang menyimpan keluarga yang sama (dalam sesi TeamWork atau dua tetingkap), simpanan kedua secara senyap menggantikan perubahan yang pertama. Ia kini menolak dan menyatakan cara melihat perubahan mereka dan membuat perubahan anda semula.
 - Model dalam kaki tinjauan AS dibaca sebagai 0.3048 m setiap kaki dan bukannya 0.3048006096 m, yang mengalihkan setiap IFC yang dikoordinatkan secara geografi dalam kaki AS pada peta.
 - Penyunting keluarga: menutupnya tidak lagi menjatuhkan fokus papan kekunci ke halaman, butang Simpan kekal kelihatan pada telefon, dan medannya tidak lagi menyebabkan telefon membesar.
 

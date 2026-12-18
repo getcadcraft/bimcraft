@@ -24,7 +24,7 @@ Os dois pontos também podem ser clicados na vista 3D: com Mover ativado, o pont
 
 Uma parede leva as suas portas e janelas consigo. Um piso desenhado leva as suas aberturas. Ambientes, pisos e forros que acompanham as paredes são atualizados. Paredes que estavam unidas à parede movida permanecem onde estão.
 
-Cada movimento é uma alteração: um {{key:Mod+Z}} o desfaz, e ele chega a todos em uma sessão Live TeamWork. Copiar funciona para paredes (com as suas portas e janelas), pisos, pilares, escadas, rampas, guarda-corpos, planos de cobertura, luminárias e outros dispositivos que não estão em uma parede, pavimentações e itens posicionados da biblioteca. Uma imagem de fundo não é copiada.
+Cada movimento é uma alteração: um {{key:Mod+Z}} o desfaz, e ele chega a todos em uma sessão TeamWork. Copiar funciona para paredes (com as suas portas e janelas), pisos, pilares, escadas, rampas, guarda-corpos, planos de cobertura, luminárias e outros dispositivos que não estão em uma parede, pavimentações e itens posicionados da biblioteca. Uma imagem de fundo não é copiada.
 
 ## Girar
 

@@ -47,7 +47,7 @@ Ku-{{ui:Dweba}}, khetha into epulanini. Igridi eyisikwele ibonakala endaweni yok
 - Cindezela {{key:R}} ukuze uyiphendulele ngama-90°.
 - Ku-**Izici** (futhi ku-3D view), thayipha **X**, **Y** kanye **Rotation (°)**, noma chofoza **Turn 90°**.
 
-Ukuhamba ngakunye yinyathelo elilodwa le-undo futhi kuhamba ku-Live TeamWork. Into igcina inombolo yayo, idatha yayo ye-library kanye nokuphakama kwayo ngaphezu kwesitezi. Akukakhiwa okwamanje: ukuhudula kumbono we-3D.
+Ukuhamba ngakunye yinyathelo elilodwa le-undo futhi kuhamba ku-TeamWork. Into igcina inombolo yayo, idatha yayo ye-library kanye nokuphakama kwayo ngaphezu kwesitezi. Akukakhiwa okwamanje: ukuhudula kumbono we-3D.
 
 ## Okufanele ukubone
 

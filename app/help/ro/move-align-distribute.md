@@ -24,7 +24,7 @@ Ambele puncte pot fi indicate și cu clic în vizualizarea 3D: cu Mutare activă
 
 Un perete își ia cu el ușile și ferestrele. Un planșeu desenat își ia golurile. Încăperile, planșeele și tavanele care urmează pereții sunt actualizate. Pereții care s-au unit cu peretele mutat rămân unde sunt.
 
-Fiecare mutare este o singură modificare: {{key:Mod+Z}} o anulează, iar ea ajunge la toți cei dintr-o sesiune Live TeamWork. Un element de bibliotecă plasat nu poate fi copiat în acest fel; folosiți {{ui:Editare}} › {{ui:Copiere}} și {{ui:Lipire}}.
+Fiecare mutare este o singură modificare: {{key:Mod+Z}} o anulează, iar ea ajunge la toți cei dintr-o sesiune TeamWork. Un element de bibliotecă plasat nu poate fi copiat în acest fel; folosiți {{ui:Editare}} › {{ui:Copiere}} și {{ui:Lipire}}.
 
 ## Aliniere
 

@@ -24,7 +24,7 @@ Abus punktus var noklikšķināt arī 3D skatā: ar ieslēgtu Pārvietot rādīt
 
 Siena paņem līdzi savas durvis un logus. Zīmēta grīda paņem līdzi savas atveres. Telpas, grīdas un griesti, kas seko sienām, tiek atjaunināti. Sienas, kas bija savienotas ar pārvietoto sienu, paliek savās vietās.
 
-Katra pārvietošana ir viena izmaiņa: viens {{key:Mod+Z}} to atsauc, un tā tiek nosūtīta visiem Live TeamWork sesijā. Novietotu bibliotēkas vienumu šādi kopēt nevar; izmantojiet {{ui:Rediģēt}} › {{ui:Kopēt}} un {{ui:Ielīmēt}}.
+Katra pārvietošana ir viena izmaiņa: viens {{key:Mod+Z}} to atsauc, un tā tiek nosūtīta visiem TeamWork sesijā. Novietotu bibliotēkas vienumu šādi kopēt nevar; izmantojiet {{ui:Rediģēt}} › {{ui:Kopēt}} un {{ui:Ielīmēt}}.
 
 ## Izlīdzināt
 

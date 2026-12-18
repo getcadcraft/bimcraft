@@ -28,6 +28,8 @@ import { t } from "./i18n.js";
 import { lengthUnitMm } from './ifc-util.js';   // GH.3-A: lengths in Properties follow the display unit
 import { weldMarkers } from './ifc-welds.js';   // 0.14: welds that are only a line get a marker
 import { splitForExplode, roofElements } from './explode.js';   // 0.14 MW.346
+import { makeSharer, placeShape } from './ifc/mesh-share.js';   // MW.962: repeated shapes kept once
+import { instanceLimits, planInstances, instancedBatch } from './ifc-instances.js';
 
 const OTHER = -1; // storey key for elements outside any storey
 /** Triangles in one batch at most (an element is never split, so one bigger than this has a batch to itself): what the viewer does per batch — the
@@ -107,6 +109,15 @@ export class IfcModel {
       }
       return b;
     };
+    // MW.962: each piece is noted as (shape, placement); the batches are made at the end, when it is known which shapes repeat
+    const limits = instanceLimits();
+    let records = limits ? [] : null;
+    let share = makeSharer();
+    let shapes = [];
+    const note = (id, color, shape, m) => {
+      records.push({ storey: storeyOf.get(id) ?? OTHER, space: classFor(id) === 'IfcSpace', color, id: keyBase + id, shape, m });
+      triangles += shape.idx.length / 3;
+    };
     const onMesh = (mesh, index, total) => {
       const id = mesh.expressID;
       const space = classFor(id) === 'IfcSpace';
@@ -118,6 +129,12 @@ export class IfcModel {
         const verts = api.GetVertexArray(geom.GetVertexData(), geom.GetVertexDataSize());
         const idx = api.GetIndexArray(geom.GetIndexData(), geom.GetIndexDataSize());
         const c = pg.color;
+        if (records) {
+          const sh = share(pg.geometryExpressID, verts, idx).shape;
+          note(id, [c.x, c.y, c.z, c.w], sh, Float64Array.from(pg.flatTransformation));
+          geom.delete();
+          continue;
+        }
         appendGeometry(batchFor(storey, space, [c.x, c.y, c.z, c.w], keyBase + id, idx.length / 3), verts, idx, pg.flatTransformation, keyBase + id);
         triangles += idx.length / 3;
         geom.delete();
@@ -130,13 +147,20 @@ export class IfcModel {
       let lastIndex = -1;
       try {
         const r = await meshesInWorker(api.file(modelID), {
-          settings, booleans: !!api.booleans, passes: [null, ['IFCSPACE']],
+          settings, booleans: !!api.booleans, passes: [null, ['IFCSPACE']], share: !!records,
           onPieces: (pieces) => {
             if (this.modelID !== modelID) throw new Error('closed');   // another open started: stop this one
             for (const p of pieces) {
-              const space = classFor(p.id) === 'IfcSpace';
-              appendPlaced(batchFor(storeyOf.get(p.id) ?? OTHER, space, p.color, keyBase + p.id, p.idx.length / 3), p.pos, p.nrm, p.idx, keyBase + p.id);
-              triangles += p.idx.length / 3;
+              if (records) {
+                if (p.shape) shapes[p.sid] = p.shape;
+                const sh = shapes[p.sid];
+                note(p.id, p.color, sh, p.m);
+                if (onPieces) { const w = placeShape(sh, p.m); p.pos = w.pos; p.nrm = w.nrm; p.idx = sh.idx; }   // the progressive display draws them placed
+              } else {
+                const space = classFor(p.id) === 'IfcSpace';
+                appendPlaced(batchFor(storeyOf.get(p.id) ?? OTHER, space, p.color, keyBase + p.id, p.idx.length / 3), p.pos, p.nrm, p.idx, keyBase + p.id);
+                triangles += p.idx.length / 3;
+              }
               if (p.pass === 0 && p.index !== lastIndex) { lastIndex = p.index; if (p.index % 200 === 0) onProgress(p.index + 1, p.total); }
             }
             onPieces?.(pieces, keyBase);
@@ -144,7 +168,7 @@ export class IfcModel {
         });
         if (r && !r.cancelled) { api.SetCoordinationMatrix(modelID, r.C); inWorker = true; }
       } catch (e) { if (this.modelID !== modelID) throw e; }
-      if (!inWorker) { batches.clear(); filled.length = 0; typeCounts.clear(); seen.clear(); classOf.clear(); triangles = 0; }   // a pass that failed half way: the page does all of it
+      if (!inWorker) { batches.clear(); filled.length = 0; typeCounts.clear(); seen.clear(); classOf.clear(); triangles = 0; if (records) { records = []; share = makeSharer(); shapes = []; } }   // a pass that failed half way: the page does all of it
     }
     this.geometryIn = inWorker ? 'worker' : 'page';
     if (!inWorker) {
@@ -158,16 +182,44 @@ export class IfcModel {
       else api.StreamAllMeshesWithTypes(modelID, [WebIFC.IFCSPACE], (mesh) => onMesh(mesh, 1, 1));
     }
 
+    let instanced = [];
+    if (records) {
+      const copies = planInstances(records, limits);
+      const lists = new Map(), made = [];
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        records[i] = null;
+        const nt = r.shape.idx.length / 3;
+        if (!copies.has(r)) {
+          const w = placeShape(r.shape, r.m);
+          appendPlaced(batchFor(r.storey, r.space, r.color, r.id, nt), w.pos, w.nrm, r.shape.idx, r.id);
+          continue;
+        }
+        copies.delete(r);
+        const key = r.storey + '|' + r.color.map((v) => v.toFixed(3)).join(',');
+        let l = lists.get(key);
+        if (!l || (l.tris + nt > BATCH_TRIS && l.ids[l.ids.length - 1] !== r.id)) {
+          l = { storey: r.storey, color: r.color, shapes: [], at: new Map(), shape: [], ids: [], m: [], tris: 0 };
+          lists.set(key, l); made.push(l);
+        }
+        let si = l.at.get(r.shape);
+        if (si === undefined) { si = l.shapes.push(r.shape) - 1; l.at.set(r.shape, si); }
+        l.shape.push(si); l.ids.push(r.id); for (let k = 0; k < 16; k++) l.m.push(r.m[k]); l.tris += nt;
+      }
+      instanced = made.map(instancedBatch);
+      records = null; shapes = [];
+    }
+
     // 0.14: curve-only welds (IfcFastener) get marker meshes, kept apart from `batches` so nothing measures or exports them
     let welds = { batches: [], ids: [], noLine: [] };
     if (typeof api.file === 'function') {
-      try { welds = await weldMarkers(api, modelID, { keyBase, drawn: classOf, storeyOf, recentre: !coordination && !filled.length }); }
+      try { welds = await weldMarkers(api, modelID, { keyBase, drawn: classOf, storeyOf, recentre: !coordination && !filled.length && !instanced.length }); }
       catch (e) { console.warn('weld markers:', e); }   // i18n-ignore: a console note
       if (this.modelID !== modelID) throw new Error('closed');
       for (const id of welds.ids) classFor(id);   // listed, counted, hidden and picked like any element
     }
 
-    const out = splitForExplode(filled.map(finishBatch), classOf, keyBase, roofElements(api, WebIFC, modelID));   // 0.14 MW.346: the roof and the outer walls are batches of their own, so the exploded view can move them
+    const out = splitForExplode([...filled.map(finishBatch), ...instanced], classOf, keyBase, roofElements(api, WebIFC, modelID));   // 0.14 MW.346: the roof and the outer walls are batches of their own, so the exploded view can move them
     filled.length = 0; batches.clear();
     return {
       modelID,

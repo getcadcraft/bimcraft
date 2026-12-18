@@ -67,7 +67,7 @@ Kokubili kuyizinsiza zokuklama ngezindlela ezishicilelwe, hhayi izibalo zokuhamb
 ### Abasizi be-AI nezengeziwe
 
 - **Okwengeziwe kubasizi be-AI.** Umsizi manje angathola amagama ezinto nokusetha izakhiwo, ahambise futhi asuse izinto, ashintshe izindonga, iminyango namafasitela, akhiphe i-USD, arende isithombe noma asebenzise uhlu lokurenda; ngayinye iyisinyathelo esisodwa sokuhlehlisa. Bheka [Let an AI assistant work with your model](topic:assistants).
-- **Izengezo zingakha emodelini.** I-add-on API 1.1 ivumela isengezo ukwenza ushintsho emodelini njengesinyathelo esisodwa sokuhlehlisa (lihamba ku-Live TeamWork), ukufunda imodeli, nokufunda imigqa yamapayipi nomoya, izixhunyo, izinsiza kanye nezinkanyezi.
+- **Izengezo zingakha emodelini.** I-add-on API 1.1 ivumela isengezo ukwenza ushintsho emodelini njengesinyathelo esisodwa sokuhlehlisa (lihamba ku-TeamWork), ukufunda imodeli, nokufunda imigqa yamapayipi nomoya, izixhunyo, izinsiza kanye nezinkanyezi.
 - **Isengezo se-Plant** (sivaliwe kuze kube yilapho usivula ku-{{ui:Settings}} › {{ui:General}} › {{ui:Add-ons}}): izici zamapayipi ezihlolwa ngemigqa, imidwebo ye-isometric yomugqa njenge-SVG ne-DXF nohlu lwezinto, izinsiza zokucubungula ezijwayelekile ezinezinzipho ezibekwe emodelini, umelalumanzi phakathi kwezixhunyo ezimbili, kanye nokuhlolwa kokuhlelwa kwendawo. Isiza sokudweba, hhayi ukugunyazwa kwezinjiniyela; amazwi aso ngesiNgisi kuphela.
 
 ## Kushintshiwe
@@ -79,7 +79,7 @@ Kokubili kuyizinsiza zokuklama ngezindlela ezishicilelwe, hhayi izibalo zokuhamb
 ## Kulungisiwe
 
 - Ukuphinda ukwenza ngemva kwesinyathelo esidale usayizi omusha womndeni kwehluleka ("no size"). Yonke isinyathelo manje senza i-IFC GlobalIds efanayo uma kuphinda kwenziwe, ngakho ukuphinda kusebenza kumindeni nakokunye konke ukushintsha.
-- Lapho abantu ababili belondoloza umndeni ofanayo (esikhathini se-Live TeamWork noma ngamawindi amabili), ukugcinwa kwesibili kwashintsha okokuqala ngokuthula. Manje kuyenqaba bese kuchaza ukuthi ungabona kanjani ushintsho lwabo bese wenze olwakho kabusha.
+- Lapho abantu ababili belondoloza umndeni ofanayo (esikhathini se-TeamWork noma ngamawindi amabili), ukugcinwa kwesibili kwashintsha okokuqala ngokuthula. Manje kuyenqaba bese kuchaza ukuthi ungabona kanjani ushintsho lwabo bese wenze olwakho kabusha.
 - Imodeli ngamafiti esizwe sase-US yayifundwa njengo-0.3048 m ngefiti esikhundleni se-0.3048006096 m, okwakunyakazisa zonke ama-IFC anendawo emhlabeni ngamafiti esizwe sase-US ebhaleni.
 - Umhleli womndeni: ukuvala akusayikhipha ukugxila kwekhibhodi ekhasini, i-Save yakhe isalokhu ibonakala ku-foni, nezinkambu zakhe azisenzi ifoni ilingane.
 

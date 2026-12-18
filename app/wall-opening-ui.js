@@ -89,6 +89,9 @@ export function mountOpeningChange(modelUi) {
       A.commit(elementsToOpenings(list.map((o) => o.guid)), { label: t('opening'), verb: A.t('model.verb.changed') });
       return;
     }
+    // FX.1326: a door or window picked (plan or 3D): Change to window / door is a Replace with the first type of that kind, no dialog
+    const keys = A.selectedKeys();
+    if (!guid && elements().length && elements().length === keys.length) { window.bimcraftReplace?.change(kind); return; }
     const o = guid ? holes().find((x) => x.guid === guid) : target();
     if (!o) { say(t('change.pick'), true); return; }
     const wall = walls().find((w) => w.id === o.wall), before = A.S.data;
@@ -142,7 +145,11 @@ export function mountOpeningChange(modelUi) {
       picked = null;
       const o = where === 'plan' ? holeAt(e) : null;
       if (o) { picked = o.guid; return ['opening.todoor', 'opening.towindow']; }
-      return elements().length ? ['opening.toopening'] : [];
+      // FX.1326: what every picked element can become: doors → window, windows → door, either → opening; a mixed pick only what all share
+      const els = elements(), n = A.selectedKeys().length;
+      if (!els.length || els.length !== n) return [];
+      const doors = els.filter((x) => x.kind !== 'window').length;
+      return [...(doors === els.length ? ['opening.towindow'] : []), ...(doors === 0 ? ['opening.todoor'] : []), 'opening.toopening'];
     },
   };
   return {};

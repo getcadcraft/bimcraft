@@ -114,5 +114,15 @@
   "choice.window": "መስኮት",
   "choice.concrete": "ኮንክሪት",
   "choice.wood": "እንጨት",
+  "tool": "መሳሪያ",
+  "tool.find": "መሳሪያ ፈልግ",
+  "tool.close": "ዝጋ",
+  "tool.none": "የሚዛመድ መሣሪያ የለም።",
+  "tool.nomodel": "መጀመሪያ ሞዴል ይክፈቱ ወይም ይጀምሩ።",
+  "tool.required": "ያስፈልጋል",
+  "tool.unknown": "ያልታወቀ መሳሪያ: {name}",
+  "err.json": "{port}: ትክክለኛ JSON አይደለም።",
+  "port.made": "የተሰራ",
+  "port.result": "ውጤት",
   "port.levels": "ደረጃዎች"
 }

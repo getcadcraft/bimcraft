@@ -114,5 +114,15 @@
   "choice.window": "fenêtre",
   "choice.concrete": "béton",
   "choice.wood": "bois",
+  "tool": "Outil",
+  "tool.find": "Trouver un outil",
+  "tool.close": "Fermer",
+  "tool.none": "Aucun outil ne correspond.",
+  "tool.nomodel": "Ouvrez ou créez d'abord un modèle.",
+  "tool.required": "requis",
+  "tool.unknown": "outil inconnu : {name}",
+  "err.json": "{port} n'est pas un JSON valide.",
+  "port.made": "produit",
+  "port.result": "résultat",
   "port.levels": "niveaux"
 }

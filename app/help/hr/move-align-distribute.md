@@ -24,7 +24,7 @@ Obje točke mogu se kliknuti i u 3D prikazu: dok je Pomakni uključen, pokaziva�
 
 Zid povlači sa sobom svoja vrata i prozore. Nacrtani pod povlači svoje otvore. Prostorije, podovi i stropovi koji prate zidove ažuriraju se. Zidovi koji su se spajali s pomaknutim zidom ostaju gdje jesu.
 
-Svaki pomak je jedna promjena: jedan {{key:Mod+Z}} ga poništava, i putuje do svih u sesiji Live TeamWork. Postavljena stavka knjižnice ne može se ovako kopirati; upotrijebite {{ui:Edit}} › {{ui:Copy}} i {{ui:Paste}}.
+Svaki pomak je jedna promjena: jedan {{key:Mod+Z}} ga poništava, i putuje do svih u sesiji TeamWork. Postavljena stavka knjižnice ne može se ovako kopirati; upotrijebite {{ui:Edit}} › {{ui:Copy}} i {{ui:Paste}}.
 
 ## Poravnaj
 

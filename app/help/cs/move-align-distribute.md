@@ -24,7 +24,7 @@ Oba body lze klikat i v 3D pohledu: když je Posun zapnutý, kurzor se setká s 
 
 Stěna si s sebou vezme své dveře a okna. Nakreslená podlaha si odnese své otvory. Místnosti, podlahy a stropy, které sledují stěny, se aktualizují. Stěny, které se připojovaly k posunuté stěně, zůstanou na místě.
 
-Každý posun je jedna změna: jedno {{key:Mod+Z}} ji vrátí zpět a přenese se ke všem v relaci Live TeamWork. Umístěnou položku knihovny takto kopírovat nelze; použijte {{ui:Úpravy}} › {{ui:Kopírovat}} a {{ui:Vložit}}.
+Každý posun je jedna změna: jedno {{key:Mod+Z}} ji vrátí zpět a přenese se ke všem v relaci TeamWork. Umístěnou položku knihovny takto kopírovat nelze; použijte {{ui:Úpravy}} › {{ui:Kopírovat}} a {{ui:Vložit}}.
 
 ## Zarovnání
 

@@ -119,7 +119,7 @@ Det här är vad som ändrats i BimCraft 0.8 (2026-11-01) och 0.8.1 (2026-11-02)
 
 **Rita och redigera**
 
-- **Flytta, Justera och Fördela.** Under {{ui:Bygge}}; {{key:Shift+M}} startar Flytta (vanliga {{key:M}} är fortfarande Mät). Flytta kopierar när du går med {{key:C}}, varje steg är ett ångra-steg, och det följer med i en Live TeamWork-session. Se [Flytta, kopiera, justera och fördela](topic:move-align-distribute).
+- **Flytta, Justera och Fördela.** Under {{ui:Bygge}}; {{key:Shift+M}} startar Flytta (vanliga {{key:M}} är fortfarande Mät). Flytta kopierar när du går med {{key:C}}, varje steg är ett ångra-steg, och det följer med i en TeamWork-session. Se [Flytta, kopiera, justera och fördela](topic:move-align-distribute).
 - **Bilder under planen.** {{ui:Bygge}} › {{ui:Bild}} placerar en PNG, JPEG eller WebP under en nivås plan eller på ett vertikalt plan. Ange skalan med två punkter, och flytta, vrid, tona och lås den. Ett område kopierat i MarkupCraft klistras in i sin bladskala. Se [Lägg en bild under planen](topic:pictures-as-backgrounds).
 - **Väggar från en skanning.** När en skanning är öppen kommer väggar, dörrar och rum som förslag som du behåller eller förkastar ett i taget, i ett ångra-steg. Endast väggar i två vinkelräta riktningar hittas. Se [Gör en skanning till väggar](topic:scan-to-walls).
 - **Spår, pennor och trappa från skiss.** {{ui:Spåra}} visar en annan nivå streckad under planen, {{ui:Pennor}} ger väggar, dörrar och fönster egen linjetjocklek i en vy, och {{ui:Skissa trappa}} gör en gångled till en trappa. Ett Wavefront OBJ-nät öppnas. Se [Spåra en nivå, pennor och en trappa från en skiss](topic:trace-pens-stairs-obj).

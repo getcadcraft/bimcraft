@@ -1,13 +1,13 @@
 ---
-title: Sebenzela emodelini eyodwa ndawonye nge-Live TeamWork
-summary: Yini eshintsha ku-BimCraft uma useseshini ye-Live TeamWork evela ku-CadCraft Studio: ukuhlela kwabo bonke ku-imodeli efanayo ye-IFC, ukuhlehlisa komsebenzi wakho, nokujoyina usebenzisa isiphequluli kunethiwekhi efanayo.
+title: Sebenzela emodelini eyodwa ndawonye nge-TeamWork
+summary: Yini eshintsha ku-BimCraft uma useseshini ye-TeamWork evela ku-CadCraft Studio: ukuhlela kwabo bonke ku-imodeli efanayo ye-IFC, ukuhlehlisa komsebenzi wakho, nokujoyina usebenzisa isiphequluli kunethiwekhi efanayo.
 keywords: live, live teamwork, studio live, ndawonye, sebenzisana, iseshini, yabelana live, joyina, ifc, izici, qamba kabusha, umbala, isikhombi, bonana, amagama, ukukhetha, hlehlisa, umphathi
 from: 32061b72
 ---
 
 ## Okuzofunda
 
-Yini eyenzeka ku-modeli ye-IFC uma abantu abaningi behlela ngesikhathi esifanayo. I-CadCraft Studio iqala futhi ijoyine iseshini ye-Live TeamWork (Yabelana, Joyina); leli khasi likhuluma ngemodeli ngokwayo.
+Yini eyenzeka ku-modeli ye-IFC uma abantu abaningi behlela ngesikhathi esifanayo. I-CadCraft Studio iqala futhi ijoyine iseshini ye-TeamWork (Yabelana, Joyina); leli khasi likhuluma ngemodeli ngokwayo.
 
 ## Bonke bahlela ngesikhathi esisodwa
 

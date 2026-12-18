@@ -1,13 +1,13 @@
 ---
-title: Magtrabaho sa iisang model nang sabay gamit ang Live TeamWork
-summary: Ano ang nagbabago sa BimCraft habang nasa Live TeamWork session ka mula sa CadCraft Studio: ang mga pag-edit ng lahat sa parehong IFC model, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
+title: Magtrabaho sa iisang model nang sabay gamit ang TeamWork
+summary: Ano ang nagbabago sa BimCraft habang nasa TeamWork session ka mula sa CadCraft Studio: ang mga pag-edit ng lahat sa parehong IFC model, ang sarili mong undo, at pagsali mula sa browser sa parehong network.
 keywords: live, live teamwork, studio live, magkasama, mag-collaborate, session, ibahagi live, sumali, ifc, properties, palitan ang pangalan, cursor, pointer, makita ang isa't isa, mga pangalan, kulay, pagpili, undo, host
 from: 32061b72
 ---
 
 ## Ano ang matututunan mo
 
-Ano ang nangyayari sa isang IFC model habang ilang tao ang sabay-sabay na nag-e-edit nito. Sinisimulan at sinasalihan ng CadCraft Studio ang Live TeamWork session (Ibahagi, Sumali); ang pahinang ito ay tungkol sa mismong model.
+Ano ang nangyayari sa isang IFC model habang ilang tao ang sabay-sabay na nag-e-edit nito. Sinisimulan at sinasalihan ng CadCraft Studio ang TeamWork session (Ibahagi, Sumali); ang pahinang ito ay tungkol sa mismong model.
 
 ## Sabay-sabay ang pag-edit ng lahat
 

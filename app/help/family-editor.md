@@ -1,9 +1,9 @@
 ---
 title: Edit a family
-summary: Change a family's sizes, reference planes, parameters, formulas and solids, show parts by a Yes / No parameter, cut and join solids, give it connectors for pipes and ducts, and see the result drawn from the IFC it will save.
+summary: Change a family's sizes, reference planes, parameters, formulas and solids, show parts by a Yes / No parameter, cut and join solids, give it connectors for pipes and ducts, make a family from a Lua or Python script, and see the result drawn from the IFC it will save.
 section: tasks
 order: 38
-keywords: types table, size table, paste from spreadsheet, reference plane, reference planes, favorite family, favorite families, favourite families, star a family, reuse a family, annotation head, grid head, level head, section head, hexagon, family editor, edit family, parameter, parameters, formula, formulas, visibility, yes no, solid, solids, box, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, new family, connector, connectors, port, ports, pipe connector, duct connector, drain, water supply
+keywords: types table, size table, paste from spreadsheet, reference plane, reference planes, favorite family, favorite families, favourite families, star a family, reuse a family, annotation head, grid head, level head, section head, hexagon, family editor, edit family, parameter, parameters, formula, formulas, visibility, yes no, solid, solids, box, extrusion, extrude, revolve, sweep, profile, arc, boolean, booleans, cut, join, difference, union, handle, handles, work plane, sketch, new family, connector, connectors, port, ports, pipe connector, duct connector, drain, water supply, script, scripted family, lua, python, loop, shelf, stairs, truss
 ---
 
 ## Open the editor
@@ -104,6 +104,63 @@ A hotspot is a point or an edge you drag to change a parameter. On the {{ui:Hots
 
 In the 3D view the same hotspots show as grips on the picked element, and the up-and-down ones (axis z) show there too, which the plan cannot draw. Pick the element, drag a grip along its axis and let go: the element takes the size that puts the hotspot there, as one undo step. The grips are hidden while the section box is on, since it uses the same grips.
 
+## Families from a script
+
+A family placed on a floor can be made by a Lua or Python script, for things with logic: stairs, trusses, shelf units, fittings. Doors and windows cannot. In the lab.
+
+For a worked example with pictures see [Make a shelf family from a script](topic:script-a-family).
+
+### Before you start
+
+Add **Python scripting** under Settings, {{ui:Add-ons}}. It is off until you add it, and it runs Lua as well as Python.
+
+### Make one
+
+1. Open the family list ({{ui:Build}} › {{ui:Families…}}), click {{ui:New family}}, give it a name and pick a kind other than door or window.
+2. In the editor, choose the {{ui:Script}} tab and press {{ui:Start from a script}} (Lua) or {{ui:Start from a Python script}}. You get a shelf unit with a loop and a width handle.
+3. Change the text and press {{ui:Run}}. A mistake is reported with its line number, and the family keeps what it had.
+4. Press {{ui:Save the family}}, then place it like any family.
+
+The script makes the whole family, so a script family shows only the {{ui:Script}} and {{ui:Types}} tabs. Parameters, solids and hotspots you had made by hand are replaced by what the script declares and builds.
+
+### Values and handles
+
+Comment lines declare what a person can change. They are read without running the script:
+
+```
+-- input width = 900 in 600..1500
+-- input shelves = 3 in 1..12 integer
+-- handle width at (width, 0, 900) along x
+```
+
+In Python the comment lines start with `#`. An input is a length in millimeters unless it ends with `integer`, `number`, `angle` or `yesno`; the range after `in` holds its value. Two more kinds: a choice, `-- input style = "open" of open, closed`, and a project material, `-- input finish = "" material`, used as `material(finish)`. A handle names the number input it drags, its place (expressions of the inputs) and the axis (x, y or z). Each input is a variable in the script.
+
+### Tools
+
+Lengths are in millimeters.
+
+- `box(x0, y0, z0, x1, y1, z1)`
+- `extrude(plane, at, {{u, v}, ...}, depth)`, with the plane `"xy"`, `"xz"` or `"yz"`; a third number in a point is an arc's bulge
+- `revolve(plane, at, profile, {u0, v0, u1, v1}, angle)`
+- `sweep({{x, y, z}, ...}, radius)`
+- `subtract(a, b)` and `union(a, b)`, with what the tools above returned
+- `material(name)`: the shapes made after it take this look (`frame`, `leaf`, `glass`, `garage`, `wood`, `metal`, `stone`, `solid`, `ceramic`) or a project material
+- `part(familyKey, x, y, z, turn, {Width = 600})`: puts another family inside this one
+
+Python has the same names. There a point is a list, `[u, v]`, and the values for `part` are a dictionary.
+
+### On placed elements
+
+Properties shows the inputs, and the handles drag in the plan and in 3D. While you drag in the plan, the new outline is drawn as the script rebuilds it; in 3D the shape is rebuilt when you let go. The handles do not drag in the editor's own preview. Changing a value on one element builds a size for it and leaves the others as they are. Each change is one undo step.
+
+### When the script runs
+
+It runs only when you make a change yourself (Run, Save, place, a value, a handle), never when a file opens. It runs sealed: it cannot read or change the model or your files. A script that runs too long is stopped and nothing changes. The file keeps the shapes already built, so without the add-on placed elements still show them; a new value then says that the script cannot run.
+
+### Limits
+
+A script can be 20,000 characters long, declare 40 inputs (40 choices each) and 20 handles, and build 200 solids, 100 cuts or joins and 50 families inside.
+
 ## Connectors
 
 Families placed on a floor (furniture, fixtures and others) have a {{ui:Connectors}} tab: the points where a pipe or a duct joins the element, as on a basin's tap and drain. Click {{ui:Add a connector}} and set:
@@ -133,7 +190,7 @@ The preview is the family written as IFC, by the same code that saves it into th
 
 {{ui:Save the family}} checks the family, then draws every size of it again and makes every element of it again, as one step you can undo. If a size cannot be drawn with the change (for example a solid would have no width at that size), nothing is saved and the editor says which size.
 
-If someone else saved the same family while your editor was open (in a Live TeamWork session, or in another window), {{ui:Save the family}} refuses and says so instead of replacing their change with yours. Close the editor, open the family again to see their change, and make yours again.
+If someone else saved the same family while your editor was open (in a TeamWork session, or in another window), {{ui:Save the family}} refuses and says so instead of replacing their change with yours. Close the editor, open the family again to see their change, and make yours again.
 
 :::note
 The geometry is saved as IFC's own solids: extrusions, revolves, swept disks, and Boolean results. Nothing is turned into a list of triangles, so files stay small and other programs can read the shapes as shapes. Profiles with arcs are saved with arcs in IFC4; IFC2X3 has no arc segments in a profile, so there the arcs are saved as short straight pieces.

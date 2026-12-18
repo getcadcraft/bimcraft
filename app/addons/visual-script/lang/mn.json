@@ -114,5 +114,15 @@
   "choice.window": "цонх",
   "choice.concrete": "бетон",
   "choice.wood": "мод",
+  "tool": "Хэрэгсэл",
+  "tool.find": "Хэрэгсэл хайх",
+  "tool.close": "Хаах",
+  "tool.none": "Тохирох хэрэгсэл алга.",
+  "tool.nomodel": "Эхлээд загвар нээх эсвэл эхлүүлнэ үү.",
+  "tool.required": "шаардлагатай",
+  "tool.unknown": "Тодорхойгүй хэрэгсэл: {name}",
+  "err.json": "{port}: JSON хүчинтэй бус байна.",
+  "port.made": "Хийсэн",
+  "port.result": "Үр дүн",
   "port.levels": "түвшингүүд"
 }

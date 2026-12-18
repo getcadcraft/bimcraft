@@ -114,5 +114,15 @@
   "choice.window": "прозорец",
   "choice.concrete": "бетон",
   "choice.wood": "дърво",
+  "tool": "Инструмент",
+  "tool.find": "Намиране на инструмент",
+  "tool.close": "Затваряне",
+  "tool.none": "Няма съвпадащ инструмент.",
+  "tool.nomodel": "Първо отворете или започнете модел.",
+  "tool.required": "задължителен",
+  "tool.unknown": "неизвестен инструмент {name}",
+  "err.json": "{port}: това не е валиден JSON.",
+  "port.made": "създаден",
+  "port.result": "резултат",
   "port.levels": "нива"
 }

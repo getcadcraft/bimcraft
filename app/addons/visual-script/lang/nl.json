@@ -114,5 +114,15 @@
   "choice.window": "raam",
   "choice.concrete": "beton",
   "choice.wood": "hout",
+  "tool": "Tool",
+  "tool.find": "Een hulpmiddel zoeken",
+  "tool.close": "Sluiten",
+  "tool.none": "Geen hulpmiddel komt overeen.",
+  "tool.nomodel": "Open of start eerst een model.",
+  "tool.required": "vereist",
+  "tool.unknown": "onbekende tool {name}",
+  "err.json": "{port}: dit is geen geldige JSON.",
+  "port.made": "gemaakt",
+  "port.result": "resultaat",
   "port.levels": "niveaus"
 }

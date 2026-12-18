@@ -67,7 +67,7 @@ Ambas son ayudas de diseño con métodos publicados, no cálculos de cumplimient
 ### Asistentes y complementos
 
 - **Más para asistentes de IA.** Un asistente ahora puede renombrar elementos y definir valores de propiedades, mover y eliminar elementos, cambiar muros, puertas y ventanas, exportar USD, y renderizar una imagen o ejecutar la cola de render; cada cambio es un paso de deshacer. Vea [Dejar que un asistente de IA trabaje con su modelo](topic:assistants).
-- **Los complementos pueden construir en el modelo.** La API de complementos 1.1 permite que un complemento haga un cambio en el modelo como un solo paso de deshacer (viaja en Live TeamWork), lea el modelo, y lea tramos de tubería y ducto, puertos, equipos y carretes.
+- **Los complementos pueden construir en el modelo.** La API de complementos 1.1 permite que un complemento haga un cambio en el modelo como un solo paso de deshacer (viaja en TeamWork), lea el modelo, y lea tramos de tubería y ducto, puertos, equipos y carretes.
 - **El complemento Planta** (apagado hasta que lo active en {{ui:Configuración}} › {{ui:General}} › {{ui:Complementos}}): especificaciones de tubería revisadas contra los tramos, dibujos isométricos de un tramo como SVG y DXF con lista de materiales, equipo genérico de proceso con boquillas colocado en el modelo, un enrutador entre dos puertos, y una revisión de distribución de la planta. Es una ayuda de dibujo, no una aprobación de ingeniería; sus textos están solo en inglés.
 
 ## Cambiado
@@ -79,7 +79,7 @@ Ambas son ayudas de diseño con métodos publicados, no cálculos de cumplimient
 ## Corregido
 
 - Rehacer después de un paso que creó un nuevo tamaño de familia fallaba ("sin tamaño"). Ahora cada paso crea otra vez los mismos GlobalId de IFC al rehacer, así que rehacer funciona para familias y para cualquier otro cambio.
-- Cuando dos personas guardaban la misma familia (en una sesión de Live TeamWork o en dos ventanas), el segundo guardado reemplazaba en silencio el cambio del primero. Ahora se rechaza y explica cómo ver el cambio de la otra persona y volver a hacer el suyo.
+- Cuando dos personas guardaban la misma familia (en una sesión de TeamWork o en dos ventanas), el segundo guardado reemplazaba en silencio el cambio del primero. Ahora se rechaza y explica cómo ver el cambio de la otra persona y volver a hacer el suyo.
 - Un modelo en pies de agrimensura de EE. UU. se leía como 0.3048 m por pie en vez de 0.3048006096 m, lo que movía en el mapa cada IFC georreferenciado en pies de EE. UU.
 - El editor de familias: al cerrarlo ya no devuelve el foco del teclado a la página, su botón Guardar se ve en un teléfono, y sus campos ya no hacen que el teléfono se acerque.
 

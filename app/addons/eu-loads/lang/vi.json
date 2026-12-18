@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Tải nhiệt và tải lạnh châu Âu",
   "eul.tab": "Tải châu Âu",
+  "eul.show.design": "Tải nhiệt thiết kế (tải trọng châu Âu)",
   "eul.notice": "Công cụ hỗ trợ thiết kế cho người thiết kế HVAC, không phải chứng nhận. Tải nhiệt thiết kế theo phương pháp của EN 12831-1:2017, còn kết quả theo giờ theo phương pháp của EN ISO 52016-1:2017, được viết lại ở đây từ chính các phương pháp đó. Không có giá trị phụ lục quốc gia nào được cung cấp sẵn: các giá trị ghi \"You supply\" là do bạn nhập từ bản sao tiêu chuẩn của mình. Kiểm tra mọi kết quả trước khi chọn thiết bị dựa trên đó.",
   "eul.method": "Phương pháp: tải nhiệt thiết kế {heat}; nhiệt và lạnh theo giờ {hourly}; sàn trên đất {ground} (bản trên đất).",
   "eul.sec.country": "Quốc gia và giá trị quốc gia",

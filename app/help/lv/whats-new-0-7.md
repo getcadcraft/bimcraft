@@ -67,7 +67,7 @@ Abi ir projektēšanas palīglīdzekļi pēc publicētām metodēm, nevis atbils
 ### Asistenti un papildinājumi
 
 - **Vairāk MI asistentiem.** Asistents tagad var pārdēvēt elementus un iestatīt rekvizītu vērtības, pārvietot un dzēst elementus, mainīt sienas, durvis un logus, eksportēt USD un renderēt attēlu vai palaist renderēšanas rindu; katra izmaiņa ir viens atsaukšanas solis. Sk. [Ļaujiet MI asistentam strādāt ar jūsu modeli](topic:assistants).
-- **Papildinājumi var veidot modelī.** Papildinājumu API 1.1 ļauj papildinājumam veikt izmaiņu modelī kā vienu atsaukšanas soli (tā ceļo Live TeamWork), lasīt modeli un lasīt cauruļu un gaisa vadu trases, portus, aprīkojumu un spolas.
+- **Papildinājumi var veidot modelī.** Papildinājumu API 1.1 ļauj papildinājumam veikt izmaiņu modelī kā vienu atsaukšanas soli (tā ceļo TeamWork), lasīt modeli un lasīt cauruļu un gaisa vadu trases, portus, aprīkojumu un spolas.
 - **Augu papildinājums** (izslēgts, kamēr to neieslēdzat {{ui:Iestatījumi}} › {{ui:Vispārīgi}} › {{ui:Papildinājumi}}): cauruļu specifikācijas pārbaudītas pret trasēm, trases izometriskie zīmējumi kā SVG un DXF ar materiālu sarakstu, vispārīgs procesa aprīkojums ar pieslēgumiem, kas novietots modelī, maršrutētājs starp diviem portiem un rūpnīcas izkārtojuma pārbaude. Projektēšanas palīglīdzeklis, nevis inženiertehnisks apstiprinājums; tā teksts ir tikai angļu valodā.
 
 ## Mainīts
@@ -79,7 +79,7 @@ Abi ir projektēšanas palīglīdzekļi pēc publicētām metodēm, nevis atbils
 ## Labots
 
 - Atkārtot pēc soļa, kas izveidoja jaunu saimes izmēru, neizdevās ("nav izmēra"). Katrs solis tagad atkārtoti veido tos pašus IFC GlobalId atkārtojot, tāpēc atkārtošana darbojas saimēm un visām pārējām izmaiņām.
-- Kad divi cilvēki saglabāja to pašu saimi (Live TeamWork sesijā vai divos logos), otrais saglabājums klusi aizstāja pirmā izmaiņu. Tagad tas noraida un saka, kā redzēt viņa izmaiņu un veikt savu atkal.
+- Kad divi cilvēki saglabāja to pašu saimi (TeamWork sesijā vai divos logos), otrais saglabājums klusi aizstāja pirmā izmaiņu. Tagad tas noraida un saka, kā redzēt viņa izmaiņu un veikt savu atkal.
 - Modelis US pārbaudes pēdās tika nolasīts kā 0.3048 m uz pēdu, nevis 0.3048006096 m, kas pārvietoja katru georeferencētu IFC US pēdās kartē.
 - Saimes redaktors: aizverot to, fokuss vairs nenokrīt uz lapu, tā Saglabāt paliek redzama tālrunī, un tā lauki vairs neliek tālrunim tuvināt.
 

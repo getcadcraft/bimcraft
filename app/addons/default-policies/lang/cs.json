@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metry",
   "dp.o.cadcraft.units.in": "Palce",
   "dp.o.cadcraft.units.ft": "Stopy",
+  "dp.o.cadcraft.units.usft": "americké geodetické stopy",
   "dp.p.cadcraft.length.format": "Formát délky",
   "dp.o.cadcraft.length.format.decimal": "Desetinný",
   "dp.o.cadcraft.length.format.architectural": "Architektonický",

@@ -1,9 +1,9 @@
 ---
 title: Design checks: does the design work to live in and to build
-summary: Rooms with no door, doors and windows with no room left on their wall, stairs and ramps against your own figures, floor edges with no guard and where the ground meets each outside wall, in their own tab beside Properties.
+summary: Rooms with no door, doors and windows with no room left on their wall, stairs and ramps against your own figures, floor edges with no guard where the ground meets each outside wall and how far each beam end sits on its support, in their own tab beside Properties.
 section: tasks
 order: 31
-keywords: design checks, design review, room with no door, headroom, stair width, riser, tread, ramp slope, ground, grade, buried wall, hanging wall, ground slopes to the wall, profile, CSV, guard, railing, half wall, sunk floor, raised floor, buildability, livability
+keywords: design checks, design review, room with no door, headroom, stair width, riser, tread, ramp slope, ground, grade, beam bearing, bearing length, seat, seating, precast, beam on wall, support length, buried wall, hanging wall, ground slopes to the wall, profile, CSV, guard, railing, half wall, sunk floor, raised floor, buildability, livability
 ---
 
 ## What you'll do
@@ -36,6 +36,7 @@ Design checks never reports elements that overlap or get in each other's way, an
 - **Stairs and ramps**: width, riser, tread and slope against your figures, and the clear height over every step and along every ramp, measured to the floors and ceilings above. A stairwell or other opening in a floor counts as open.
 - **Raised and sunk floor edges**: an edge of a floor you drew where the drop is more than your figure, with no wall, half wall or guard railing of your guard height, and no stair or ramp arriving there. A handrail is not a guard.
 - **Ground along outside walls**: where the site's finished ground meets each outside wall. See the next heading.
+- **Beam bearing**: how far each end of a beam sits on its wall, column or girder. See [Beam bearing](topic:design-checks#beam-bearing).
 
 Add-ons can add their own findings under their own heading. The Dome generator lists its dome findings there.
 
@@ -60,6 +61,32 @@ The spacing of the heights (starting figure 500 mm) and the three figures are un
 An upper wall that stands on the building below is left out unless the ground reaches it.
 
 **What it does not see:** a dip or bump between two heights; drains, waterproofing, retaining walls, light wells, decks and the kind of soil; how deep a foundation reaches. Curved walls and imported ground with very large triangles have not been tried. It is not a code check.
+
+## Beam bearing
+
+In the lab build (0.16). The group {{ui:Beam bearing}} measures how far each end of a beam you drew sits on what carries it, and lists the ends that sit too little or rest on nothing. It is an aid: the engineer decides.
+
+**What a seat is.** The **seat** (also called the bearing length) is the length of the beam's center line, measured from the end inward, that lies inside the outline of the wall, column or beam that carries it. A beam that stops at the far face of a 200 mm wall has a 200 mm seat. A beam that meets a wall at a slant is measured along the beam, which is the long way: at 45 degrees over a 200 mm wall the seat is 283 mm, although the wall is still 200 mm wide.
+
+**What counts as a support.** A wall or column whose top is within 25 mm of the beam's underside, or one that holds the beam's whole depth inside its own height (the beam is built into it). A beam counts as a support where the other beam's end meets its side, at an angle. When several qualify, the longest seat is used.
+
+**How much is needed.**
+
+| Beam | Starting figure | Where it comes from |
+| --- | --- | --- |
+| Concrete | the clear span divided by 180, and at least 75 mm (3 in) | figures commonly published for precast members |
+| Steel | 100 mm (4 in) | a starting figure of ours, not from a standard |
+| Timber | 40 mm (1 1/2 in) | a starting figure of ours, not from a standard |
+
+The clear span is the distance between the inner faces of the two end supports, or the beam's length when one is missing. A project in feet or inches starts from the inch figures.
+
+**What is listed.** An end with too little seat is {{ui:Act on}}. An end with no support is {{ui:Look at}}: {{ui:resting on nothing}}. An end with a wall, column or beam within 500 mm beyond it, or a wall or column topped no more than 1 m under it, is an end that stopped short. An end that runs on more than 5 mm past the far face of its last support is a free end (a cantilever): it is not listed, and the group says how many there are. A support in the middle of a beam is not measured. A level with beams but no wall, column or carrying beam gets one line, not one for each end. {{ui:Show}} selects the beam and its support and zooms to the end. Each end is named by the side of the plan it faces (left, right, top or bottom), and the findings are also in {{ui:Problems}}.
+
+**Try it.** On a level 3 m high, draw two walls at least 100 mm thick with 6 m between their faces, 2.5 m high, so that their tops meet the underside of a 500 mm deep beam whose top is at the level above. Draw a concrete beam across them that reaches 100 mm onto one wall and 40 mm onto the other. One end is listed: it sits 40 mm and needs 75 mm, because 6 m divided by 180 is less than the least figure. Lengthen that end to 80 mm and the finding goes.
+
+**Your own figures.** Open {{ui:Limits you can type over}} and type them under {{ui:Beam bearing}}. Unlike the other limits they are kept **in the model file**, so they travel with the project and each change is one step you can undo. A length can be 10 to 1,000 mm and the span divisor 50 to 500. Empty a box, or click {{ui:Use the starting figures}}, to go back. Clear {{ui:Check beam bearing}} to turn the group off.
+
+**What is not checked:** bearing stress, pads, the support itself, slabs and planks, beam-and-block floors, openings in the supporting wall, and beams of an opened model that were not drawn with the Beam tool. A beam cut back at a column face (see [Beams](topic:beams#beams-at-columns)) has no seat there and is listed: the connection carries it. {{ui:Cut beams back at columns}} is on in a new building, so expect this for beams that run into the side of a column. Shaped, slanted and attached wall tops are not followed.
 
 ## A kind of building the building rules do not cover
 
@@ -91,14 +118,14 @@ Click {{ui:Show}} on a finding to select its pieces and draw what was measured o
 
 ## The limits are starting figures
 
-Every limit is a starting figure of ours, **not from a standard**. Type your own over it in the units you work in; leave a box empty to go back to the starting figure. They are kept in this browser. This is not a code check, a structural check or an approval. With a building regulations add-on on, its results are in {{ui:Problems}}, and a stair figure it already reports is not listed again here.
+Every limit is a starting figure of ours, **not from a standard**. Type your own over it in the units you work in; leave a box empty to go back to the starting figure. They are kept in this browser (the [Beam bearing](topic:design-checks#beam-bearing) figures are kept in the model). This is not a code check, a structural check or an approval. With a building regulations add-on on, its results are in {{ui:Problems}}, and a stair figure it already reports is not listed again here.
 
 ## What it does not see
 
 Each group has a {{ui:What this does not see}} line. Read it. In short:
 
 - Only walls, doors and windows drawn with BimCraft's own tools are judged for doors, windows and rooms. A door from another program still counts as a way into a room.
-- Headroom is measured only to flat floors and ceilings. Beams, ducts, roofs, other stairs and sloped surfaces overhead are not seen.
+- Headroom is measured only to flat floors and ceilings. Beams overhead, ducts, roofs, other stairs and sloped surfaces overhead are not seen.
 - Only the edges of floors you drew are looked at. The edges of room floors, stairwells and other holes, roofs and the ground outside are not. A raised floor with nothing drawn beside it is measured to its own level.
 - A wall with a shaped, slanted or attached top is not judged for the height over its openings.
 
@@ -120,3 +147,5 @@ The same line is at the end of the entry in the Problems list.
 - [Stairs and railings](topic:stairs-and-railings)
 - [Check for clashes](topic:clash-check)
 - [Check a model for common problems](topic:model-checks)
+
+The space in front of and above an electrical panel is checked with the electrical circuits, not here: see [Space around a panel](topic:electrical-plan#space-around-a-panel).

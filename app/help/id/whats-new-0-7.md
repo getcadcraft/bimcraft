@@ -67,7 +67,7 @@ Keduanya adalah alat bantu desain dengan metode yang diterbitkan, bukan perhitun
 ### Asisten dan add-on
 
 - **Lebih banyak untuk asisten AI.** Asisten kini dapat mengganti nama elemen dan mengatur nilai properti, memindahkan dan menghapus elemen, mengubah dinding, pintu, dan jendela, mengekspor USD, serta merender gambar atau menjalankan antrean render; setiap perubahan adalah satu langkah urungkan. Lihat [Biarkan asisten AI bekerja dengan model Anda](topic:assistants).
-- **Add-on dapat membangun di dalam model.** API add-on 1.1 memungkinkan add-on membuat perubahan dalam model sebagai satu langkah urungkan (perubahan itu ikut dalam Live TeamWork), membaca model, dan membaca jalur pipa dan duct, port, peralatan, serta spool.
+- **Add-on dapat membangun di dalam model.** API add-on 1.1 memungkinkan add-on membuat perubahan dalam model sebagai satu langkah urungkan (perubahan itu ikut dalam TeamWork), membaca model, dan membaca jalur pipa dan duct, port, peralatan, serta spool.
 - **Add-on Plant** (dimatikan sampai Anda menyalakannya di {{ui:Pengaturan}} › {{ui:Umum}} › {{ui:Add-on}}): spesifikasi pipa diperiksa terhadap jalur, gambar isometrik sebuah jalur sebagai SVG dan DXF dengan daftar material, peralatan proses generik dengan nozel yang ditempatkan dalam model, router antara dua port, dan pemeriksaan tata letak pabrik. Alat bantu drafting, bukan persetujuan rekayasa; kata-katanya hanya bahasa Inggris.
 
 ## Diubah
@@ -79,7 +79,7 @@ Keduanya adalah alat bantu desain dengan metode yang diterbitkan, bukan perhitun
 ## Diperbaiki
 
 - Mengulang setelah langkah yang membuat ukuran famili baru gagal ("no size"). Setiap langkah kini membuat GlobalId IFC yang sama kembali saat diulang, sehingga mengulang berfungsi untuk famili dan setiap perubahan lain.
-- Ketika dua orang menyimpan famili yang sama (dalam sesi Live TeamWork atau dua jendela), penyimpanan kedua diam-diam menimpa perubahan pertama. Kini ia menolak dan menjelaskan cara melihat perubahan mereka dan membuat perubahan Anda kembali.
+- Ketika dua orang menyimpan famili yang sama (dalam sesi TeamWork atau dua jendela), penyimpanan kedua diam-diam menimpa perubahan pertama. Kini ia menolak dan menjelaskan cara melihat perubahan mereka dan membuat perubahan Anda kembali.
 - Model dalam kaki survei AS dibaca sebagai 0.3048 m per kaki, bukan 0.3048006096 m, sehingga setiap IFC yang digeoreferensi dalam kaki AS bergeser di peta.
 - Penyunting famili: menutupnya tidak lagi menjatuhkan fokus keyboard ke halaman, Simpan-nya tetap terlihat di ponsel, dan kolom isiannya tidak lagi membuat ponsel melakukan zoom.
 

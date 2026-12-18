@@ -24,7 +24,7 @@ Labada barood waxaa sidoo kale lagu gujin karaa muuqaalka 3D: marka Guuri uu sha
 
 Darbiga waxa la socda albaabyadiisa iyo daaqadahiisa. Sagxadda la sawiray waxay qaadaa godadkeeda. Qolalka, sagxadaha iyo saqaf hoosaha ee raacaya darbiyada waa la cusbooneysiiyaa. Darbiyada ku xidhnaa darbiga la guuray waxay sii joogaan meeshooda.
 
-Guurid kasta waa hal isbeddel: hal {{key:Mod+Z}} ayaa ka noqda, waxayna gaadhaa qof walba oo ku jira kulan Live TeamWork ah. Walax maktabad oo la dhigay looma koobiyeyn habkan; isticmaal {{ui:Wax ka beddel}} › {{ui:Koobiyee}} iyo {{ui:Dhaji}}.
+Guurid kasta waa hal isbeddel: hal {{key:Mod+Z}} ayaa ka noqda, waxayna gaadhaa qof walba oo ku jira kulan TeamWork ah. Walax maktabad oo la dhigay looma koobiyeyn habkan; isticmaal {{ui:Wax ka beddel}} › {{ui:Koobiyee}} iyo {{ui:Dhaji}}.
 
 ## Isu-dhig
 

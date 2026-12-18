@@ -119,7 +119,7 @@ Isto é o que cambiou en BimCraft 0.8 (2026-11-01) e 0.8.1 (2026-11-02), en comp
 
 **Debuxar e editar**
 
-- **Mover, Aliñar e Distribuír.** Baixo {{ui:Compilación}}; {{key:Shift+M}} inicia Mover (o {{key:M}} simple segue sendo Medir). Mover copia mentres avanza con {{key:C}}, cada paso é un desfacer, e viaxa nunha sesión de Live TeamWork. Vea [Mover, copiar, aliñar e distribuír](topic:move-align-distribute).
+- **Mover, Aliñar e Distribuír.** Baixo {{ui:Compilación}}; {{key:Shift+M}} inicia Mover (o {{key:M}} simple segue sendo Medir). Mover copia mentres avanza con {{key:C}}, cada paso é un desfacer, e viaxa nunha sesión de TeamWork. Vea [Mover, copiar, aliñar e distribuír](topic:move-align-distribute).
 - **Imaxes baixo a planta.** {{ui:Compilación}} › {{ui:Imaxe}} coloca un PNG, JPEG ou WebP baixo a planta dun nivel ou nun plano vertical. Fixe a escala con dous puntos e mova, xire, esvaeza e bloquee. Unha área copiada en MarkupCraft pégase á escala da súa folla. Vea [Pór unha imaxe baixo a planta](topic:pictures-as-backgrounds).
 - **Muros desde un escaneado.** Con un escaneado aberto, os muros, as portas e os cuartos chegan como propostas que conserva ou rexeita unha a unha, nun só paso de desfacer. Só se atopan muros en dúas direccións perpendiculares. Vea [Converter un escaneado en muros](topic:scan-to-walls).
 - **Trazo, plumas e escaleira por esbozo.** {{ui:Calcar}} amosa outro nivel a trazos baixo a planta, {{ui:Plumas}} dá aos muros, portas e xanelas o seu propio grosor de liña nunha vista, e {{ui:Esbozar escaleira}} converte unha liña de paseo nunha escaleira. Ábrese unha malla Wavefront OBJ. Vea [Calcar un piso, plumas e unha escaleira desde un esbozo](topic:trace-pens-stairs-obj).

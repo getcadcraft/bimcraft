@@ -67,7 +67,7 @@ Beide zijn ontwerphulpmiddelen volgens gepubliceerde methoden, geen nalevingsber
 ### Assistenten en add-ons
 
 - **Meer voor AI-assistenten.** Een assistent kan nu elementen hernoemen en eigenschapswaarden instellen, elementen verplaatsen en verwijderen, wanden, deuren en ramen wijzigen, USD exporteren, en een afbeelding renderen of de renderwachtrij uitvoeren; elke wijziging is één stap ongedaan maken. Zie [Laat een AI-assistent met uw model werken](topic:assistants).
-- **Add-ons kunnen in het model bouwen.** De add-on-API 1.1 laat een add-on een wijziging in het model maken als één stap ongedaan maken (die reist mee in Live TeamWork), het model lezen, en leiding- en kanaalruns, aansluitpunten, apparatuur en spools lezen.
+- **Add-ons kunnen in het model bouwen.** De add-on-API 1.1 laat een add-on een wijziging in het model maken als één stap ongedaan maken (die reist mee in TeamWork), het model lezen, en leiding- en kanaalruns, aansluitpunten, apparatuur en spools lezen.
 - **De Plant-add-on** (uitgeschakeld tot u hem aanzet in {{ui:Instellingen}} › {{ui:Algemeen}} › {{ui:Add-ons}}): leidingspecificaties gecontroleerd tegen de runs, isometrische tekeningen van een run als SVG en DXF met een stuklijst, algemene procesapparatuur met aansluitstukken in het model geplaatst, een router tussen twee aansluitpunten, en een controle van de indeling van de fabriek. Een tekenhulpmiddel, geen technische goedkeuring; de tekst ervan is alleen Engels.
 
 ## Gewijzigd
@@ -79,7 +79,7 @@ Beide zijn ontwerphulpmiddelen volgens gepubliceerde methoden, geen nalevingsber
 ## Opgelost
 
 - Opnieuw doen na een stap die een nieuwe familiemaat maakte, mislukte ("geen maat"). Elke stap maakt nu bij opnieuw doen dezelfde IFC-GlobalIds, dus opnieuw doen werkt voor families en elke andere wijziging.
-- Wanneer twee mensen dezelfde familie opsloegen (in een Live TeamWork-sessie of twee vensters), verving de tweede opslag stilzwijgend de wijziging van de eerste. Nu weigert hij en zegt hoe u hun wijziging ziet en de uwe opnieuw maakt.
+- Wanneer twee mensen dezelfde familie opsloegen (in een TeamWork-sessie of twee vensters), verving de tweede opslag stilzwijgend de wijziging van de eerste. Nu weigert hij en zegt hoe u hun wijziging ziet en de uwe opnieuw maakt.
 - Een model in US survey feet werd gelezen als 0,3048 m per foot in plaats van 0,3048006096 m, wat elke IFC met georeferentie in US feet op de kaart verschoof.
 - De familie-editor: het sluiten ervan zet de toetsenbordfocus niet meer terug op de pagina, zijn Opslaan blijft zichtbaar op een telefoon, en zijn velden zorgen niet meer dat een telefoon inzoomt.
 

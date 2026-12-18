@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Evropské tepelné a chladicí zátěže",
   "eul.tab": "Evropské zátěže",
+  "eul.show.design": "Návrhová tepelná ztráta (evropská zatížení)",
   "eul.notice": "Pomůcka pro projektanta VZT, nikoli certifikát. Návrhová tepelná zátěž vychází z postupu EN 12831-1:2017 a hodinové výsledky z postupu EN ISO 52016-1:2017, zpracovaného zde podle samotných postupů. Žádná hodnota národní přílohy není součástí dodávky: hodnoty označené \"Zadáte vy\" zapíšete sami podle vlastního výtisku normy. Před dimenzováním zařízení každý výsledek zkontrolujte.",
   "eul.method": "Postupy: návrhová tepelná zátěž {heat}; hodinové vytápění a chlazení {hourly}; podlahy na terénu {ground} (deska na terénu).",
   "eul.sec.country": "Země a národní hodnoty",

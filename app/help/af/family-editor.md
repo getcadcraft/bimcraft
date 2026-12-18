@@ -95,7 +95,7 @@ Die voorskou is die familie geskryf as IFC, deur dieselfde kode wat dit in die m
 
 {{ui:Save the family}} kontroleer die familie, teken elke grootte weer en maak elke element weer, as een stap wat jy kan ontdoen. As 'n grootte nie met die verandering geteken kan word nie (byvoorbeeld 'n massiewe liggaam sou geen breedte by daardie grootte hê nie), word niks gestoor nie en die redigeerder sê watter grootte.
 
-As iemand anders dieselfde familie gestoor het terwyl jou redigeerder oop was (in 'n Live TeamWork-sessie, of in 'n ander venster), weier {{ui:Save the family}} en sê dit, in plaas daarvan om hulle verandering met joune te vervang. Maak die redigeerder toe, maak die familie weer oop om hulle verandering te sien, en maak joune weer.
+As iemand anders dieselfde familie gestoor het terwyl jou redigeerder oop was (in 'n TeamWork-sessie, of in 'n ander venster), weier {{ui:Save the family}} en sê dit, in plaas daarvan om hulle verandering met joune te vervang. Maak die redigeerder toe, maak die familie weer oop om hulle verandering te sien, en maak joune weer.
 
 :::note
 Die meetkunde word as IFC se eie massiewe liggame gestoor: ekstrusies, rotasies, geswaaide skywe en Booleaans-resultate. Niks word in 'n lys driehoeke omskep nie, so lêers bly klein en ander programme kan die vorms as vorms lees. Profiele met boë word met boë in IFC4 gestoor; IFC2X3 het geen boogsegmente in 'n profiel nie, so daar word die boë as kort reguit stukke gestoor.

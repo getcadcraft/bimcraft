@@ -32,9 +32,10 @@ import { makeMedia, VOL, hgPhase, hgSampleCos } from './pt-volume.js';
 import { CAUS, readCaustic } from './pt-caustic.js';
 import { sceneFromV2, sceneHit } from '../compute/bvh-scene.js';
 import { traverseWide, newStack } from '../compute/bvh-wide.js';
-import { intersectTri } from '../compute/bvh-core.js';
+import { intersectTri, curveFrame, CURVE } from '../compute/bvh-core.js';
 
 const INF = 1e30;
+const cf1 = [0, 0, 0], cf2 = [0, 0, 0];
 const NOLIGHT = 0xffffffff;
 
 /** e1, e2 square to unit u, written into t and b (the same basis() as looks.js and the kernels). */
@@ -160,7 +161,11 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     const o = hr.slot * TRI_FLOATS, a = hr.slot * ATTR_FLOATS, b1 = hr.u, b2 = hr.v, b0 = 1 - b1 - b2;
     for (let k = 0; k < 3; k++) S.p[k] = ro[k] + rd[k] * hr.t;
     const e1x = tris[o + 4], e1y = tris[o + 5], e1z = tris[o + 6], e2x = tris[o + 8], e2y = tris[o + 9], e2z = tris[o + 10];
-    toWorldN(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x, hr.inst, S.ng);
+    if (tris[o + 11] === CURVE) {   // a strand: straight out from its line, the way round in v
+      curveFrame(e1x, e1y, e1z, cf1, cf2);
+      const a2 = 2 * Math.PI * b2, c = Math.cos(a2), sn = Math.sin(a2);
+      toWorldN(c * cf1[0] + sn * cf2[0], c * cf1[1] + sn * cf2[1], c * cf1[2] + sn * cf2[2], hr.inst, S.ng);
+    } else toWorldN(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x, hr.inst, S.ng);
     const nx = b0 * attrs[a] + b1 * attrs[a + 4] + b2 * attrs[a + 8], ny = b0 * attrs[a + 1] + b1 * attrs[a + 5] + b2 * attrs[a + 9], nz = b0 * attrs[a + 2] + b1 * attrs[a + 6] + b2 * attrs[a + 10];
     if (!toWorldN(nx, ny, nz, hr.inst, S.ns)) { S.ns[0] = S.ng[0]; S.ns[1] = S.ng[1]; S.ns[2] = S.ng[2]; }
     S.uv[0] = b0 * attrs[a + 3] + b1 * attrs[a + 7] + b2 * attrs[a + 11];
@@ -251,7 +256,8 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     const o = s.mat * MAT_FLOATS, flags = mats[o + 15];
     if (!(flags & TEXP)) return P[s.mat];
     params(mats, o, pT);
-    const u = s.uv[0] * mats[o + 17], v = s.uv[1] * mats[o + 18];
+    let u = s.uv[0] * mats[o + 17], v = s.uv[1] * mats[o + 18];
+    if (mats[o + 66] === MAPPING.GEO) { u = Math.min(1 - 0.5 / TEX_SIZE, Math.max(0.5 / TEX_SIZE, u)); v = Math.min(1 - 0.5 / TEX_SIZE, Math.max(0.5 / TEX_SIZE, v)); }
     if (flags & MAT_FLAG.BASE_TEX) {
       const t = texLookup(mats[o + 16], u, v);
       const r = srgbToLinear(t[0]), g = srgbToLinear(t[1]), b = srgbToLinear(t[2]);

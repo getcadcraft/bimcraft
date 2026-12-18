@@ -24,7 +24,7 @@ Nukta zote mbili zinaweza kubofya kwenye mwonekano wa 3D pia: {{ui:Sogeza}} ikiw
 
 Ukuta unachukua milango na madirisha yake nao. Sakafu iliyochorwa inachukua fursa zake. Vyumba, sakafu na dari zinazofuata kuta zinasasishwa. Kuta zilizounganishwa na ukuta uliosogezwa zinabaki pale zilipo.
 
-Kila hoja ni badiliko moja: {{key:Mod+Z}} moja inalitendua, na linafika kwa kila mtu kwenye kikao cha Live TeamWork. Kipengee cha maktaba kilichowekwa hakiwezi kunakiliwa kwa njia hii; tumia {{ui:Hariri}} › {{ui:Nakili}} na {{ui:Bandika}}.
+Kila hoja ni badiliko moja: {{key:Mod+Z}} moja inalitendua, na linafika kwa kila mtu kwenye kikao cha TeamWork. Kipengee cha maktaba kilichowekwa hakiwezi kunakiliwa kwa njia hii; tumia {{ui:Hariri}} › {{ui:Nakili}} na {{ui:Bandika}}.
 
 ## Pangilia
 

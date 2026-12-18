@@ -130,7 +130,16 @@ export const NODE_TYPES = [
     run: async (i, cx) => {
       const n = Math.floor(num(i.count)), h = num(i.height);
       if (!(n >= 1 && n <= 100) || !(h >= 1000)) refuse('size');
-      const r = await cx.draw('levels_add', { elevations: Array.from({ length: n }, (_, k) => k * h) });
+      const want = Array.from({ length: n }, (_, k) => k * h);
+      let r;
+      try { r = await cx.draw('levels_add', { elevations: want }); }
+      catch (e) {   // run again: the levels of the last run stay (they are not removed), so there is nothing to add
+        const have = (await cx.draw('model_describe', {})).levels || [];
+        const low = Math.min(...have.map((l) => l.elevation));
+        const there = want.map((z) => have.find((l) => Math.abs(l.elevation - low - z) < 1));
+        if (!have.length || there.some((l) => !l)) throw e;
+        return { names: there.map((l) => l.name) };
+      }
       return { names: (r.levels || []).map((l) => l.name) };
     },
   },

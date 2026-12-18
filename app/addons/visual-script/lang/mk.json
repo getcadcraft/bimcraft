@@ -114,5 +114,15 @@
   "choice.window": "прозорец",
   "choice.concrete": "бетон",
   "choice.wood": "дрво",
+  "tool": "Алатка",
+  "tool.find": "Најди алатка",
+  "tool.close": "Затвори",
+  "tool.none": "Ниедна алатка не одговара.",
+  "tool.nomodel": "Прво отвори или започни модел.",
+  "tool.required": "задолжителна",
+  "tool.unknown": "непозната алатка: {name}",
+  "err.json": "{port}: не е валиден JSON.",
+  "port.made": "направено",
+  "port.result": "резултат",
   "port.levels": "нивоа"
 }

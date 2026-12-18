@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europejskie obciążenia cieplne i chłodnicze",
   "eul.tab": "Obciążenia europejskie",
+  "eul.show.design": "Projektowe obciążenie cieplne (obciążenia europejskie)",
   "eul.notice": "Pomoc projektowa dla projektanta HVAC, a nie certyfikat. Projektowe obciążenie cieplne jest liczone według metody z EN 12831-1:2017, a wyniki godzinowe według metody z EN ISO 52016-1:2017, opisanej tutaj na podstawie samych metod. Wartości z załącznika krajowego nie są dołączone: wartości oznaczone „Do podania” należy wpisać z własnej kopii normy. Sprawdź każdy wynik, zanim na jego podstawie dobierzesz urządzenia.",
   "eul.method": "Metody: projektowe obciążenie cieplne {heat}; godzinowe ogrzewanie i chłodzenie {hourly}; podłogi na gruncie {ground} (płyta na gruncie).",
   "eul.sec.country": "Kraj i wartości krajowe",

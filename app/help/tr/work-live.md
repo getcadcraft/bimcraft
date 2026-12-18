@@ -1,13 +1,13 @@
 ---
-title: Live TeamWork ile tek bir modeli birlikte düzenleyin
-summary: CadCraft Studio'dan bir Live TeamWork oturumundayken BimCraft'ta neler değişir: herkesin aynı IFC modeldeki düzenlemeleri, kendi geri almanız ve aynı ağdaki bir tarayıcıdan katılma.
+title: TeamWork ile tek bir modeli birlikte düzenleyin
+summary: CadCraft Studio'dan bir TeamWork oturumundayken BimCraft'ta neler değişir: herkesin aynı IFC modeldeki düzenlemeleri, kendi geri almanız ve aynı ağdaki bir tarayıcıdan katılma.
 keywords: canlı, live teamwork, studio canlı, birlikte, işbirliği, oturum, canlı paylaş, katıl, ifc, özellikler, yeniden adlandır, imleç, işaretçi, birbirinizi görün, adlar, renk, seçim, geri al, ev sahibi
 from: 32061b72
 ---
 
 ## Ne öğreneceksiniz
 
-Birkaç kişi aynı anda bir IFC modelini düzenlerken modelin başına neler geldiğini öğrenin. CadCraft Studio Live TeamWork oturumunu başlatır ve bu oturuma katılır (Paylaş, Katıl); bu sayfa modelin kendisiyle ilgilidir.
+Birkaç kişi aynı anda bir IFC modelini düzenlerken modelin başına neler geldiğini öğrenin. CadCraft TeamWork TeamWork oturumunu başlatır ve bu oturuma katılır (Paylaş, Katıl); bu sayfa modelin kendisiyle ilgilidir.
 
 ## Herkes aynı anda düzenler
 

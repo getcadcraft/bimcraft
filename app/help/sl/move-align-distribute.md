@@ -24,7 +24,7 @@ Obe točki lahko kliknete tudi v 3D pogledu: z vklopljenim Premakni kazalec zade
 
 Zid s seboj prinese svoja vrata in okna. Narisana plošča prinese svoje odprtine. Sobe, plošče in stropovi, ki sledijo zidovom, se posodobijo. Zidovi, ki so se pridružili premaknjenemu zidu, ostanejo, kjer so.
 
-Vsak premik je ena sprememba: en {{key:Mod+Z}} jo razveljavi, in gre k vsakemu v seji Live TeamWork. Postavljenega elementa knjižnice na ta način ni mogoče kopirati; uporabite {{ui:Urejanje}} › {{ui:Kopiraj}} in {{ui:Prilepi}}.
+Vsak premik je ena sprememba: en {{key:Mod+Z}} jo razveljavi, in gre k vsakemu v seji TeamWork. Postavljenega elementa knjižnice na ta način ni mogoče kopirati; uporabite {{ui:Urejanje}} › {{ui:Kopiraj}} in {{ui:Prilepi}}.
 
 ## Poravnava
 

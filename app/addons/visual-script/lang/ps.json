@@ -114,5 +114,15 @@
   "choice.window": "کړکۍ",
   "choice.concrete": "کنکریټ",
   "choice.wood": "لرگی",
+  "tool": "وسیله",
+  "tool.find": "یوه وسیله ومومئ",
+  "tool.close": "بندول",
+  "tool.none": "هېڅ وسیله سره نه برابرېږي.",
+  "tool.nomodel": "لومړی ماډل پرانیزئ یا پیل کړئ.",
+  "tool.required": "اړین",
+  "tool.unknown": "نامعلومه وسیله {name}",
+  "err.json": "{port}: دا معتبر JSON نه دی.",
+  "port.made": "جوړ شو",
+  "port.result": "پایله",
   "port.levels": "ترازونه"
 }

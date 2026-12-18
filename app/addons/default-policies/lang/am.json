@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "ሜትር",
   "dp.o.cadcraft.units.in": "ኢንች",
   "dp.o.cadcraft.units.ft": "ጫማ",
+  "dp.o.cadcraft.units.usft": "የአሜሪካ የዳሰሳ ጫማ",
   "dp.p.cadcraft.length.format": "የርዝመት ቅርጸት",
   "dp.o.cadcraft.length.format.decimal": "አስርዮሽ",
   "dp.o.cadcraft.length.format.architectural": "አርኪቴክቸራል",

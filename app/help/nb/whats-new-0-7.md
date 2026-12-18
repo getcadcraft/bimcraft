@@ -67,7 +67,7 @@ Begge er designhjelpemidler etter publiserte metoder, ikke samsvarsberegninger, 
 ### Assistenter og tillegg
 
 - **Mer for AI-assistenter.** En assistent kan nå gi nytt navn til elementer og sette egenskapsverdier, flytte og slette elementer, endre vegger, dører og vinduer, eksportere USD, og rendere et bilde eller kjøre renderkøen. Hver endring er ett angretrinn. Se [La en AI-assistent jobbe med modellen din](topic:assistants).
-- **Tillegg kan bygge i modellen.** Tillegs-API 1.1 lar et tillegg gjøre en endring i modellen som ett angretrinn (den reiser med Live TeamWork), lese modellen, og lese rør- og kanalløp, porter, utstyr og spoler.
+- **Tillegg kan bygge i modellen.** Tillegs-API 1.1 lar et tillegg gjøre en endring i modellen som ett angretrinn (den reiser med TeamWork), lese modellen, og lese rør- og kanalløp, porter, utstyr og spoler.
 - **Anleggstillegget** (avslått til du slår det på i {{ui:Innstillinger}} › {{ui:Generelt}} › {{ui:Tillegg}}): rørspesifikasjoner sjekket mot løpene, isometriske tegninger av et løp som SVG og DXF med en materialliste, generisk prosessutstyr med dyser plassert i modellen, en ruter mellom to porter, og en sjekk av anleggets layout. Et tegnehjelpemiddel, ikke en ingeniørgodkjenning. Teksten er bare på engelsk.
 
 ## Endret
@@ -79,7 +79,7 @@ Begge er designhjelpemidler etter publiserte metoder, ikke samsvarsberegninger, 
 ## Rettet
 
 - Gjør om etter et steg som lagde en ny familiestørrelse, feilet («ingen størrelse»). Hvert steg lager nå de samme IFC-GlobalId-ene igjen ved gjør om, så gjør om virker for familier og alle andre endringer.
-- Når to personer lagret den samme familien (i en Live TeamWork-økt eller to vinduer), erstattet den andre lagringen den første endringen stille. Den avviser nå, og sier hvordan du ser deres endring og gjør din igjen.
+- Når to personer lagret den samme familien (i en TeamWork-økt eller to vinduer), erstattet den andre lagringen den første endringen stille. Den avviser nå, og sier hvordan du ser deres endring og gjør din igjen.
 - En modell i amerikanske målefot ble lest som 0,3048 m per fot i stedet for 0,3048006096 m, noe som flyttet hver georeferert IFC i amerikanske fot på kartet.
 - Familieeditoren: å lukke den flytter ikke lenger tastaturfokus til siden, Lagre forblir synlig på en telefon, og feltene gjør ikke at en telefon zoomer inn.
 

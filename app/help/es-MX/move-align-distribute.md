@@ -24,7 +24,7 @@ Ambos puntos también se pueden hacer clic en la vista 3D: con {{ui:Desplazar}} 
 
 Un muro lleva consigo sus puertas y ventanas. Un piso dibujado lleva sus aberturas. Las habitaciones, pisos y techos que siguen a los muros se actualizan. Los muros que se unían al muro movido permanecen donde están.
 
-Cada desplazamiento es un cambio: un {{key:Mod+Z}} lo deshace, y llega a todos en una sesión de Live TeamWork. Un elemento de biblioteca colocado no se puede copiar así; use {{ui:Editar}} › {{ui:Copiar}} y {{ui:Pegar}}.
+Cada desplazamiento es un cambio: un {{key:Mod+Z}} lo deshace, y llega a todos en una sesión de TeamWork. Un elemento de biblioteca colocado no se puede copiar así; use {{ui:Editar}} › {{ui:Copiar}} y {{ui:Pegar}}.
 
 ## Alinear
 

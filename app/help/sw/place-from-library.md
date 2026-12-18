@@ -46,7 +46,7 @@ Kwenye {{ui:Draw}}, chagua kipengee kwenye mpango. Mshiko wa mraba unaonekana kw
 - Bonyeza {{key:R}} kukizungusha kwa 90°.
 - Kwenye **Properties** (pia kwenye mwonekano wa 3D), andika **X**, **Y** na **Rotation (°)**, au bofya **Turn 90°**.
 
-Kila mwendo ni hatua moja ya kutendua na unasafiri kwenye Live TeamWork. Kipengee kinabaki na namba yake ya kipengee, data yake ya maktaba na urefu wake juu ya ngazi. Bado hakijajengwa: kukiburuta kwenye mwonekano wa 3D.
+Kila mwendo ni hatua moja ya kutendua na unasafiri kwenye TeamWork. Kipengee kinabaki na namba yake ya kipengee, data yake ya maktaba na urefu wake juu ya ngazi. Bado hakijajengwa: kukiburuta kwenye mwonekano wa 3D.
 
 ## Unachopaswa kuona
 

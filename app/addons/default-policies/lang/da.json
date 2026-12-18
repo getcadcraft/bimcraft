@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Meter",
   "dp.o.cadcraft.units.in": "Tommer",
   "dp.o.cadcraft.units.ft": "Fod",
+  "dp.o.cadcraft.units.usft": "amerikanske opmålingsfod",
   "dp.p.cadcraft.length.format": "Længdeformat",
   "dp.o.cadcraft.length.format.decimal": "Decimal",
   "dp.o.cadcraft.length.format.architectural": "Arkitekt",

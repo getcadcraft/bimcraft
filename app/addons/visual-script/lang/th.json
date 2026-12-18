@@ -113,5 +113,15 @@
   "choice.window": "หน้าต่าง",
   "choice.concrete": "คอนกรีต",
   "choice.wood": "ไม้",
+  "tool": "เครื่องมือ",
+  "tool.find": "ค้นหาเครื่องมือ",
+  "tool.close": "ปิด",
+  "tool.none": "ไม่มีเครื่องมือที่ตรงกัน",
+  "tool.nomodel": "เปิดหรือเริ่มโมเดลก่อน",
+  "tool.required": "จำเป็น",
+  "tool.unknown": "ไม่รู้จักเครื่องมือ {name}",
+  "err.json": "{port}: ไม่ใช่ JSON ที่ถูกต้อง",
+  "port.made": "สร้างแล้ว",
+  "port.result": "ผลลัพธ์",
   "port.levels": "ระดับ"
 }

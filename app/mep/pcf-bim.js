@@ -59,7 +59,7 @@ export function exportPcf(runs, { header = true } = {}) {
         comps.push({ type: Math.abs(deg - 90) < 1 ? 'ELBOW' : 'BEND', ends: [end(part.p0, b), end(part.p1, b)], centre: corner, branch: null, at: null, skey: 'ELBW', angle: +deg.toFixed(2), attrs: [], line: 0 });
       } else if (part.kind === 'tee') {
         const m = part.m, mb = part.mb;
-        comps.push({ type: 'TEE', ends: [end(sub(part.at, mul(part.d, m)), b), end(add(part.at, mul(part.d, m)), b)], centre: part.at.slice(), branch: { ...P3(add(part.at, mul(part.bd, mb))), bore: bore(part.branchSec || sec), end: '' }, at: null, skey: 'TEBW', angle: null, attrs: [], line: 0 });
+        comps.push({ type: part.double ? 'CROSS' : 'TEE', ...(part.double ? { branch2: { ...P3(add(part.at2, mul(part.bd2, part.mb2))), bore: bore(part.branchSec2), end: '' } } : {}), ends: [end(sub(part.at, mul(part.d, m)), b), end(add(part.at, mul(part.d, m)), b)], centre: part.at.slice(), branch: { ...P3(add(part.at, mul(part.bd, mb))), bore: bore(part.branchSec || sec), end: '' }, at: null, skey: part.double ? 'CRBW' : 'TEBW', angle: null, attrs: [], line: 0 });
       } else if (part.kind === 'reducer') {
         comps.push({ type: 'REDUCER-CONCENTRIC', ends: [end(part.a, bore(part.from)), end(part.b, bore(part.to))], centre: null, branch: null, at: null, skey: 'RCBW', angle: null, attrs: [], line: 0 });
       } else if (part.kind === 'valve') {
@@ -80,6 +80,7 @@ export function importPcf(model) {
   const problems = [];
   const runs = [];
   let reduced = 0, tees = 0, unk = 0, sizes = 0, coarse = 0;
+  const crossArms = [];   // MW.1002: a CROSS's two branch points, joined to their pipes after every line is read
   for (const pl of model.pipelines) {
     const comps = pl.components.filter((c) => c.ends.length >= 2 || c.type === 'SUPPORT');
     const { joins } = connect({ components: comps }, 0.6);
@@ -152,6 +153,7 @@ export function importPcf(model) {
       if (c.type !== 'TEE' && c.type !== 'CROSS' && c.type !== 'OLET') return;
       tees++;
       if (!c.branch || !c.centre) return;
+      if (c.type === 'CROSS' && c.branch2) { for (const [k, b] of [[2, c.branch], [3, c.branch2]]) crossArms.push({ centre: c.centre, b, pl, piped: adj[i].some((x) => x.k === k) }); return; }
       const b = c.branch;
       // follow the straight piece(s) that start at the branch point
       const nb = adj[i].find((a) => a.k === 2);
@@ -165,6 +167,19 @@ export function importPcf(model) {
     reduced += comps.filter((c) => c.type.startsWith('REDUCER')).length;
     unk += comps.filter((c) => !through(c) && !['TEE', 'CROSS', 'OLET', 'SUPPORT', 'WELD', 'CAP', 'FLANGE-BLIND'].includes(c.type) && !c.type.startsWith('REDUCER')).length;
     coarse += comps.filter((c) => c.type === 'BEND' && c.angle !== null && Math.abs(c.angle - 90) > 5 && c.angle < 175).length;
+  }
+  // MW.1002: our own file keeps each branch in a line of its own: the run that ends at a branch point goes on to the cross's centre
+  for (const { centre, b, pl, piped } of crossArms) {
+    const at = [b.x, b.y, b.z];
+    let found = false;
+    // the branch point stays a corner only where the pipe turns there (else the fitting would find a leg too short for it)
+    const straight = (p, q, r) => { const u = sub(q, p), v = sub(r, q); return len(u) > 0 && len(v) > 0 && (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (len(u) * len(v)) > 0.9999; };
+    for (const r of runs) {
+      const q = r.points;
+      if (len(sub(q[0], at)) < 0.6) { if (q.length > 1 && straight(centre, q[0], q[1])) q.shift(); q.unshift(centre.slice()); found = true; }
+      else if (len(sub(q[q.length - 1], at)) < 0.6) { if (q.length > 1 && straight(q[q.length - 2], q[q.length - 1], centre)) q.pop(); q.push(centre.slice()); found = true; }
+    }
+    if (!found && !piped) runs.push({ kind: 'pipe', mat: 'steel', cls: DEFAULT_CLASS.steel, size: npsOfDn(b.bore) || '2', points: [centre.slice(), at], valves: [], line: pl.ref, system: 'chw', pipeline: pl.ref, bore: b.bore });
   }
   const P = (code, severity, n, text) => n && problems.push({ code, severity, vars: { n }, text: n + ' ' + text });
   P('pcf.import.reducer', 'note', reduced, 'reducer(s) are not carried: a size change starts a new run and the model lays its own reducer where two runs of different sizes meet.');

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "މީޓަރު",
   "dp.o.cadcraft.units.in": "އިންޗު",
   "dp.o.cadcraft.units.ft": "ފޫޓު",
+  "dp.o.cadcraft.units.usft": "އަމެރިކާ ސަރވޭ ފޫޓު",
   "dp.p.cadcraft.length.format": "ދިގުމިނުގެ ފޯމެޓް",
   "dp.o.cadcraft.length.format.decimal": "ދަސަމަލް",
   "dp.o.cadcraft.length.format.architectural": "އާކިޓެކްޗަރަލް",

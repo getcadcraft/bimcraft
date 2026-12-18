@@ -24,7 +24,7 @@ Kedua titik juga dapat diklik di tampilan 3D: dengan Pindahkan aktif, penunjuk b
 
 Dinding ikut membawa pintu dan jendelanya. Lantai yang digambar ikut membawa bukaannya. Ruang, lantai, dan langit-langit yang mengikuti dinding diperbarui. Dinding yang tersambung ke dinding yang dipindahkan tetap di tempatnya.
 
-Setiap perpindahan adalah satu perubahan: satu {{key:Mod+Z}} mengurungkannya, dan perubahan itu diteruskan ke semua orang dalam sesi Live TeamWork. Item pustaka yang ditempatkan tidak dapat disalin dengan cara ini; gunakan {{ui:Edit}} › {{ui:Copy}} dan {{ui:Paste}}.
+Setiap perpindahan adalah satu perubahan: satu {{key:Mod+Z}} mengurungkannya, dan perubahan itu diteruskan ke semua orang dalam sesi TeamWork. Item pustaka yang ditempatkan tidak dapat disalin dengan cara ini; gunakan {{ui:Edit}} › {{ui:Copy}} dan {{ui:Paste}}.
 
 ## Sejajarkan
 

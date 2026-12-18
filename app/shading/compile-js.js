@@ -13,6 +13,7 @@
 import { nodeType } from './nodes.js';
 import { hexLinear, luminance } from './lib.js';
 import { outputNode } from './graph.js';
+import { geoPlan, geoReader } from './geo.js';
 
 export function constValue(inp, v) {
   if (inp.kind === 'c') return typeof v === 'string' ? hexLinear(v) : Array.isArray(v) ? v.slice(0, 3) : hexLinear('#cccccc');
@@ -32,6 +33,8 @@ export function convertJs(from, to) {
 }
 
 export function compileJS(graph, ctx) {
+  const plan = geoPlan(graph);
+  ctx = { ...ctx, geo: (q, i, space) => geoReader(plan, q, i, space) };
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const runs = new Map();
   const linkOf = (nid, iid) => graph.links.find((l) => l.to[0] === nid && l.to[1] === iid) || null;

@@ -10,6 +10,10 @@ import { parseLen, isMetric } from './model-units.js';
 import { DEVICES, wallSpot, placeDevice, symbolPlan, symbolScale, isSwitch, changeDevice, isBoard, isLight, deviceSchedule, circuitSchedule } from './res-elec.js';
 import { loadedLinks, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): wall devices on the walls of a loaded linked model
 import { ModelWriter } from './model-write.js';
+import { panelSpaces } from './elec-panel-space.js';
+import { bottomOf, heightForBottom } from './res-elec.js';
+import { readElecSettings } from './elec-circuits.js';
+import { apply4 } from './ifc-util.js';
 import { readCircuits, checkCircuits, panelSchedule } from './elec-circuits.js';   // 0.12 FX.480 (/suggest #1991): the panel schedule, from the circuits
 
 export function mountRsuElectrical(ctx) {
@@ -109,6 +113,47 @@ export function mountRsuElectrical(ctx) {
         scene.symbols.push({ key: null, dashed: pts.slice(1).map((q, i) => [pts[i][0], pts[i][1], q[0], q[1]]) });
       }
     }
+    // the space around each panel: dashed outlines, never picked; the working space has a diagonal so the two read apart
+    for (const s of R.spaces || []) {
+      if (s.storey !== ctx.A.S.level || s.off) continue;
+      const ring = (p) => p.map((q, i) => [q[0], q[1], p[(i + 1) % p.length][0], p[(i + 1) % p.length][1]]);
+      const w4 = s.work.poly;
+      scene.symbols.push({ key: null, dashed: [...ring(w4), [w4[0][0], w4[0][1], w4[2][0], w4[2][1]], ...ring(s.dedicated.poly)] });
+    }
+  }
+  /** The two spaces of each panel as faint boxes in 3D while the Electrical tool is in the hand. */
+  function elBoxes() {
+    const v = ctx.A.host.view3d?.();
+    if (!v?.boxes) return;
+    const tool = ctx.A.S.tool, ed = ctx.A.ed?.();
+    if ((tool !== 'electrical' && tool !== 'ellink') || !ed || ed.mid == null) { v.boxes(null); return; }
+    const w = new ModelWriter(ed.W, ed.api, ed.mid), list = [];
+    for (const s of panelSpaces(w)) {
+      if (s.off) continue;
+      const M = w.storeyWorld(s.storey);
+      for (const [box, color] of [[s.work, 0xf5a623], [s.dedicated, 0x3b82f6]]) {
+        const at = (z) => box.poly.map((p) => apply4(M, p[0], p[1], z));
+        list.push({ color, c: [...at(box.z0), ...at(box.z1)] });
+      }
+    }
+    v.boxes(list);
+  }
+  /** A panel's own fields: the bottom edge, its own working depth and whether it has spaces at all. */
+  function boardFields(d, kit, run) {
+    kit.field(t('eps.prop.bottom'), kit.lenInput(bottomOf(d), 'data-mp-elbottom', (mm) => run({ height: heightForBottom(d.kind, mm) }), { allowZero: true }));
+    const ed = ctx.A.ed?.();
+    const project = ed ? readElecSettings(new ModelWriter(ed.W, ed.api, ed.mid)).workDepth : 0;
+    const dp = el('input', { type: 'text', className: 'bc-input bc-num', value: d.workDepth > 0 ? L(d.workDepth) : '', placeholder: project ? L(project) : '', 'data-mp-elworkdepth': '', 'aria-label': t('eps.prop.depth') });
+    dp.addEventListener('change', () => {
+      const v = dp.value.trim();
+      if (!v) return run({ workDepth: 0 });
+      const mm = parseLen(v, ctx.A.units());
+      if (mm >= 300 && mm <= 5000) run({ workDepth: mm }); else { ctx.A.host.status(t('eps.err.depth', { min: L(300), max: L(5000) }), true); dp.value = d.workDepth > 0 ? L(d.workDepth) : ''; }
+    });
+    kit.field(t('eps.prop.depth'), dp);
+    const off = el('input', { type: 'text', className: 'bc-input', value: d.spaceOff, maxLength: 120, placeholder: t('eps.prop.off.eg'), 'data-mp-elspaceoff': '', 'aria-label': t('eps.prop.off') });
+    off.addEventListener('change', () => run({ spaceOff: off.value }));
+    kit.field(t('eps.prop.off'), off);
   }
   function endLink() { R.el.link = null; ctx.A.setTool('select'); }
   function elProps(items, kit) {
@@ -135,6 +180,7 @@ export function mountRsuElectrical(ctx) {
       kit.field(t('res.el.load'), ld, el('span', { className: 'bc-sub' }, ' W'));   // i18n-ignore: watts
     }
     kit.field(DEVICES[d.kind].mount === 'ceiling' ? t('res.el.height.at') : t('res.el.height'), kit.lenInput(d.height, 'data-mp-elheight', (mm) => run({ height: mm }), { min: 50 }));
+    if (isBoard(d.kind)) boardFields(d, kit, run);
     kit.field(t('res.el.room'), el('span', { 'data-mp-elroom': '' }, d.room || t('res.el.room.none')));   // 0.10 BK.22 (bk-r3-types-10): the room it stands in (room-lookup.js keeps it up to date)
     if (isSwitch(d.kind)) {
       const tags = d.controls.map((g) => R.devs.find((x) => x.guid === g)?.tag).filter(Boolean);
@@ -184,5 +230,5 @@ export function mountRsuElectrical(ctx) {
     return R.devs.filter((d) => !isBoard(d.kind) && d.circuit === c).map((d) => k + d.id);
   }
 
-  return { bindElecRow, elClick, elOverlay, elScene, endLink, elProps, elSchedules, elScheduleKeys };
+  return { bindElecRow, elClick, elOverlay, elScene, elBoxes, endLink, elProps, elSchedules, elScheduleKeys };
 }

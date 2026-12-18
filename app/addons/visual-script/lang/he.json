@@ -115,5 +115,15 @@
   "choice.window": "חלון",
   "choice.concrete": "בטון",
   "choice.wood": "עץ",
+  "tool": "כלי",
+  "tool.find": "חיפוש כלי",
+  "tool.close": "סגירה",
+  "tool.none": "אין כלי תואם.",
+  "tool.nomodel": "פתחו או התחילו מודל קודם.",
+  "tool.required": "נדרש",
+  "tool.unknown": "כלי לא מוכר: {name}",
+  "err.json": "{port}: הערך אינו JSON תקין.",
+  "port.made": "נוצר",
+  "port.result": "תוצאה",
   "port.levels": "מפלסים"
 }

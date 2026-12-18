@@ -119,7 +119,7 @@ Ovo je šta se promenilo u BimCraft 0.8 (2026-11-01) i 0.8.1 (2026-11-02), u odn
 
 **Crtanje i izmena**
 
-- **Pomeri, poravnaj i rasporedi.** Pod {{ui:Verzija}}; {{key:Shift+M}} pokreće Pomeri (obično {{key:M}} je i dalje Izmeri). Pomeranje kopira dok idete uz {{key:C}}, svaki korak je jedan opoziv, i putuje u sesiji Live TeamWork. Pogledajte [Pomeranje, kopiranje, poravnanje i raspoređivanje](topic:move-align-distribute).
+- **Pomeri, poravnaj i rasporedi.** Pod {{ui:Verzija}}; {{key:Shift+M}} pokreće Pomeri (obično {{key:M}} je i dalje Izmeri). Pomeranje kopira dok idete uz {{key:C}}, svaki korak je jedan opoziv, i putuje u sesiji TeamWork. Pogledajte [Pomeranje, kopiranje, poravnanje i raspoređivanje](topic:move-align-distribute).
 - **Slike ispod osnove.** {{ui:Verzija}} › {{ui:Slika}} postavlja PNG, JPEG ili WebP ispod osnove nivoa ili na vertikalnoj ravni. Podesite razmeru sa dve tačke, pa pomerajte, okrećite, bledite i zaključavajte. Oblast kopirana u MarkupCraft-u nalepljuje se u razmeri svog lista. Pogledajte [Stavljanje slike ispod osnove](topic:pictures-as-backgrounds).
 - **Zidovi iz skeniranja.** Sa otvorenim skeniranjem, zidovi, vrata i prostorije dolaze kao predlozi koje zadržavate ili odbijate jedan po jedan, u jednom koraku opozivanja. Nalaze se samo zidovi u dva normalna pravca. Pogledajte [Pretvaranje skeniranja u zidove](topic:scan-to-walls).
 - **Prati, olovke i skica stepenica.** {{ui:Prati}} prikazuje drugi nivo isprekidano ispod osnove, {{ui:Olovke}} daje zidovima, vratima i prozorima sopstvenu debljinu linije u jednom prikazu, a {{ui:Skiciraj stepenice}} pretvara liniju hodanja u stepenice. Otvara se Wavefront OBJ mreža. Pogledajte [Praćenje nivoa, olovke i stepenice iz skice](topic:trace-pens-stairs-obj).

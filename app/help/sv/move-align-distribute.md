@@ -24,7 +24,7 @@ Båda punkterna kan också klickas i 3D-vyn: med Flytta på pekar pekaren på ni
 
 En vägg tar med sig sina dörrar och fönster. Ett ritat golv tar med sina öppningar. Rum, golv och undertak som följer väggarna uppdateras. Väggar som var sammanfogade med den flyttade väggen står kvar där de är.
 
-Varje flyttning är en ändring: ett {{key:Mod+Z}} ångrar den, och den går till alla i en Live TeamWork-session. Ett placerat biblioteksobjekt kan inte kopieras på detta sätt; använd {{ui:Redigera}} › {{ui:Kopiera}} och {{ui:Klistra in}}.
+Varje flyttning är en ändring: ett {{key:Mod+Z}} ångrar den, och den går till alla i en TeamWork-session. Ett placerat biblioteksobjekt kan inte kopieras på detta sätt; använd {{ui:Redigera}} › {{ui:Kopiera}} och {{ui:Klistra in}}.
 
 ## Justera
 

@@ -1,13 +1,13 @@
 ---
-title: Live TeamWork 세션에서 모델 하나를 함께 작업하기
-summary: CadCraft Studio의 Live TeamWork 세션 중 BimCraft에서 달라지는 점: 같은 IFC 모델에 대한 모든 사람의 편집, 나의 실행 취소, 같은 네트워크의 브라우저에서 참여하기.
+title: TeamWork 세션에서 모델 하나를 함께 작업하기
+summary: CadCraft Studio의 TeamWork 세션 중 BimCraft에서 달라지는 점: 같은 IFC 모델에 대한 모든 사람의 편집, 나의 실행 취소, 같은 네트워크의 브라우저에서 참여하기.
 keywords: live, live teamwork, studio live, 함께, 공동 작업, 세션, 라이브 공유, 참여, ifc, 특성, 이름 바꾸기, 커서, 포인터, 서로 보기, 이름, 색, 선택, 실행 취소, 호스트
 from: 32061b72
 ---
 
 ## 배울 내용
 
-여러 사람이 같은 IFC 모델을 동시에 편집할 때 모델에 무슨 일이 일어나는지 설명합니다. CadCraft Studio에서 Live TeamWork 세션을 시작하고 참여합니다(Share, Join). 이 페이지는 모델 자체를 다룹니다.
+여러 사람이 같은 IFC 모델을 동시에 편집할 때 모델에 무슨 일이 일어나는지 설명합니다. CadCraft Studio에서 TeamWork 세션을 시작하고 참여합니다(Share, Join). 이 페이지는 모델 자체를 다룹니다.
 
 ## 모두 동시에 편집
 

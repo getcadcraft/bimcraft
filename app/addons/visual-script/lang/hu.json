@@ -114,5 +114,15 @@
   "choice.window": "ablak",
   "choice.concrete": "beton",
   "choice.wood": "fa",
+  "tool": "Eszköz",
+  "tool.find": "Eszköz keresése",
+  "tool.close": "Bezárás",
+  "tool.none": "Nincs egyező eszköz.",
+  "tool.nomodel": "Először nyisson meg vagy hozzon létre egy modellt.",
+  "tool.required": "kötelező",
+  "tool.unknown": "ismeretlen eszköz {name}",
+  "err.json": "{port}: nem érvényes JSON.",
+  "port.made": "kész",
+  "port.result": "eredmény",
   "port.levels": "szintek"
 }

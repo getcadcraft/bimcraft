@@ -114,5 +114,15 @@
   "choice.window": "deraza",
   "choice.concrete": "beton",
   "choice.wood": "yogʻoch",
+  "tool": "Asbob",
+  "tool.find": "Vositani qidirish",
+  "tool.close": "Yopish",
+  "tool.none": "Mos asbob topilmadi.",
+  "tool.nomodel": "Avval modelni oching yoki yarating.",
+  "tool.required": "majburiy",
+  "tool.unknown": "Noma’lum asbob: {name}",
+  "err.json": "{port}: yaroqli JSON emas.",
+  "port.made": "yaratilgan",
+  "port.result": "natija",
   "port.levels": "sathlar"
 }

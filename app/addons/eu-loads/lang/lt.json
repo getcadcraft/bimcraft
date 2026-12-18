@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europos šildymo ir vėsinimo apkrovos",
   "eul.tab": "Europos apkrovos",
+  "eul.show.design": "Projektinė šilumos apkrova (Europos apkrovos)",
   "eul.notice": "Projektavimo priemonė ŠVOK projektuotojui, o ne sertifikatas. Projektinė šilumos apkrova atliekama pagal EN 12831-1:2017 metodą, o valandiniai rezultatai — pagal EN ISO 52016-1:2017 metodą, čia perrašytą pagal pačius metodus. Nacionalinio priedo reikšmės nepridedamos: reikšmes, pažymėtas „Jūs įvedate“, įveskite iš savo standarto egzemplioriaus. Prieš pagal rezultatus parinkdami įrangą, patikrinkite kiekvieną rezultatą.",
   "eul.method": "Metodai: projektinė šilumos apkrova {heat}; valandinis šildymas ir vėsinimas {hourly}; grindys ant grunto {ground} (plokštė ant grunto).",
   "eul.sec.country": "Šalis ir nacionalinės reikšmės",

@@ -114,5 +114,15 @@
   "choice.window": "کھڑکی",
   "choice.concrete": "کنکریٹ",
   "choice.wood": "لکڑی",
+  "tool": "ٹول",
+  "tool.find": "ایک ٹول تلاش کریں",
+  "tool.close": "بند کریں",
+  "tool.none": "کوئی ٹول مطابقت نہیں رکھتا۔",
+  "tool.nomodel": "پہلے کوئی ماڈل کھولیں یا شروع کریں۔",
+  "tool.required": "ضروری",
+  "tool.unknown": "نامعلوم ٹول {name}",
+  "err.json": "{port}: یہ درست JSON نہیں ہے۔",
+  "port.made": "بنایا گیا",
+  "port.result": "نتیجہ",
   "port.levels": "لیولز"
 }

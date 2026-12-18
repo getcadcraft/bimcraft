@@ -67,7 +67,7 @@ Yote mawili ni misaada ya usanifu kwa mbinu zilizochapishwa, si hesabu za kufuat
 ### Visaidizi na programu-jalizi
 
 - **Zaidi kwa visaidizi vya AI.** Msaidizi sasa anaweza kubadili jina la vipengele na kuweka thamani za sifa, kuhamisha na kufuta vipengele, kubadilisha kuta, milango na madirisha, kuhamisha USD, na kutoa picha au kuendesha foleni ya utoaji; kila badiliko ni hatua moja ya kutendua. Tazama [Acha msaidizi wa AI afanye kazi na modeli yako](topic:assistants).
-- **Programu-jalizi zinaweza kujenga kwenye modeli.** API ya programu-jalizi 1.1 inaruhusu programu-jalizi kufanya badiliko kwenye modeli kama hatua moja ya kutendua (linasafiri kwenye Live TeamWork), kusoma modeli, na kusoma mikanda ya mabomba na mifereji, milango, vifaa na spuli.
+- **Programu-jalizi zinaweza kujenga kwenye modeli.** API ya programu-jalizi 1.1 inaruhusu programu-jalizi kufanya badiliko kwenye modeli kama hatua moja ya kutendua (linasafiri kwenye TeamWork), kusoma modeli, na kusoma mikanda ya mabomba na mifereji, milango, vifaa na spuli.
 - **Programu-jalizi ya Plant** (imezimwa hadi uiwashe kwenye {{ui:Mipangilio}} › {{ui:Jumla}} › {{ui:Programu-jalizi}}): vipimo vya mabomba vinakaguliwa dhidi ya mikanda, michoro ya isometriki ya mkanda kama SVG na DXF pamoja na orodha ya vifaa, vifaa vya mchakato vya jumla vyenye nozzles vilivyowekwa kwenye modeli, kipanga njia kati ya milango miwili, na ukaguzi wa mpangilio wa kiwanda. Ni msaada wa rasimu, si idhini ya uhandisi; maneno yake ni ya Kiingereza tu.
 
 ## Imebadilika
@@ -79,7 +79,7 @@ Yote mawili ni misaada ya usanifu kwa mbinu zilizochapishwa, si hesabu za kufuat
 ## Imerekebishwa
 
 - Kurudia baada ya hatua iliyounda ukubwa mpya wa familia kulishindwa ("hakuna ukubwa"). Kila hatua sasa inatengeneza GlobalIds zile zile za IFC inaporudiwa, kwa hiyo kurudia kunafanya kazi kwa familia na kila badiliko lingine.
-- Watu wawili walipohifadhi familia ileile (kwenye kikao cha Live TeamWork au madirisha mawili), uhifadhi wa pili ulibadilisha kimya badiliko la kwanza. Sasa unakataa na unasema jinsi ya kuona badiliko lao na kufanya lako tena.
+- Watu wawili walipohifadhi familia ileile (kwenye kikao cha TeamWork au madirisha mawili), uhifadhi wa pili ulibadilisha kimya badiliko la kwanza. Sasa unakataa na unasema jinsi ya kuona badiliko lao na kufanya lako tena.
 - Modeli iliyo kwenye futi za US survey ilisomwa kama 0.3048 m kwa futi badala ya 0.3048006096 m, jambo lililosogeza kila IFC iliyowekwa kijiografia kwenye futi za US kwenye ramani.
 - Kihariri cha familia: kukifunga hakutupi tena mwelekeo wa kibodi kwenye ukurasa, Hifadhi yake inabaki kuonekana kwenye simu, na sehemu zake hazisababishi simu kukuza.
 

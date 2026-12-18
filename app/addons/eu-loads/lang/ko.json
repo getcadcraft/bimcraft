@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "유럽의 난방 및 냉방 부하",
   "eul.tab": "유럽 부하",
+  "eul.show.design": "설계 열부하 (유럽 하중)",
   "eul.notice": "HVAC 설계자를 위한 설계 참고 자료이며 인증서가 아닙니다. 설계 난방 부하는 EN 12831-1:2017 방법을 따르고, 시간별 결과는 EN ISO 52016-1:2017 방법을 따릅니다. 두 방법은 표준 자체를 바탕으로 여기에 기술했습니다. 국가별 부속서 값은 포함되어 있지 않습니다. \"직접 입력\"으로 표시된 값은 사용자가 표준 사본에서 직접 입력해야 합니다. 장비 용량을 정하기 전에 모든 결과를 확인하십시오.",
   "eul.method": "방법: 설계 난방 부하 {heat}, 시간별 난방 및 냉방 {hourly}, 지반 위 바닥 {ground} (지반 위 슬래브).",
   "eul.sec.country": "국가 및 국가별 값",

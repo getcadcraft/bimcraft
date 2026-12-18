@@ -3,7 +3,7 @@ title: Develop a building mass from a site study
 summary: Take a building mass studied in CivilCraft's site view and develop it into levels, walls and floors, with the site's place on the map kept.
 section: tasks
 order: 71
-keywords: elements on faces, wall on a face, floors from a mass, roof from a mass, update from mass, mass faces, mass, building mass, massing, site study, develop, CivilCraft, hand over, levels, walls, floors, footprint, georeference, IFC
+keywords: CityJSON, city model, roof type, elements on faces, wall on a face, floors from a mass, roof from a mass, update from mass, mass faces, mass, building mass, massing, site study, develop, CivilCraft, hand over, levels, walls, floors, footprint, georeference, IFC
 ---
 
 CivilCraft's site view can draw building masses on a parcel and test them against the ground, the limits you type and the sun. **Develop in BimCraft** there opens BimCraft in a new tab with the masses; **Masses as IFC** saves them as a file you open here the usual way. Either way each mass arrives as a site, a building with one level per floor, and one block (the mass itself) carrying its numbers.
@@ -14,6 +14,18 @@ CivilCraft's site view can draw building masses on a parcel and test them agains
 2. Click **Develop this mass**.
 
 In one undo step, every level of that building gets walls round the footprint (the footprint is the walls' outer face; each wall goes up to the level above, and the top one is one floor high) and a floor under the whole building. The block is replaced, and the building keeps the study's numbers in the property set `CadCraft_SiteMass`, marked as developed. Tick **Add a flat roof** first if you want one (it is ticked for a [neighboring building](topic:site-from-civilcraft) brought in from the map); otherwise there is no roof, as a roof depends on the design.
+
+## City model buildings (CityJSON)
+
+This is in the lab build (0.16).
+
+Open a CityJSON file (`.city.json` or `.cityjson`) as you open any file. Each building (or building part) with a ground surface comes in as a building mass: its ground outline, raised to the eaves. Other city objects come in as plain shapes. Pick a mass and Properties lists what the file said about it (roof type, storeys, height, function and every other attribute) under **From the city model**.
+
+- **Floors** come from `storeysAboveGround`; without it, one floor for about every 3 m.
+- **Height** comes from `measuredHeight`, or from the shape. The walls stop at the eaves when the file marks its roof surfaces.
+- **Roof kind** comes from `roofType`, as a CityGML code (1000 flat, 2100 shed, 3100 gable, 3200 hip, 3400 mansard) or a word. The pitch is read from the roof surfaces, else 30 degrees.
+
+Press **Develop this mass** for levels, walls, floors and the stated roof, in one undo step. Untick the roof box to leave it off. A roof kind the footprint cannot take (a barrel on anything but a rectangle) is made as a flat roof, and a gable on an outline with no wing ends as a hip roof. Only the largest ground surface is used as the footprint, courtyards (holes) are not cut out, and materials and textures are not read. The attributes stay on the developed building.
 
 ## The site's place
 

@@ -114,5 +114,15 @@
   "choice.window": "জানালা",
   "choice.concrete": "কংক্রিট",
   "choice.wood": "কাঠ",
+  "tool": "টুল",
+  "tool.find": "একটি টুল খুঁজুন",
+  "tool.close": "বন্ধ করুন",
+  "tool.none": "কোনো টুল মেলেনি।",
+  "tool.nomodel": "প্রথমে একটি মডেল খুলুন বা শুরু করুন।",
+  "tool.required": "প্রয়োজনীয়",
+  "tool.unknown": "অজানা টুল {name}",
+  "err.json": "{port}: এটি বৈধ JSON নয়।",
+  "port.made": "তৈরি হয়েছে",
+  "port.result": "ফলাফল",
   "port.levels": "স্তরসমূহ"
 }

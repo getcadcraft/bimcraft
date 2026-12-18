@@ -6,8 +6,20 @@
  */
 import { viewCrop } from './plan-turn.js';   // MW.246
 import { PlanView } from './model-planview.js';
-import { rclickIds, openRclickMenu } from './rclick-menu.js';
+import { rclickGroups, openRclickMenu } from './rclick-menu.js';
+import { registerRclick, contextOf, collect } from './rclick-context.js';   // FX.1326
 import { t } from './i18n.js';
+
+// FX.1326: the old hand-written chain is five providers now, same order, same answers (each window.bimcraftXxx.rclick still works on its own).
+// Add-ons register theirs through window.bimcraftRclick.register(name, fn, { order }).
+const ON = (c) => (c.empty ? null : c.key);
+const ctxGroup = (ids) => ({ group: 'context', ids: ids || [] });   // what applies to the pick: ONE block above the first separator
+registerRclick('adopt', (c) => ctxGroup(window.bimcraftAdopt?.rclick(ON(c))), { order: 20 });
+registerRclick('display', (c) => ctxGroup(window.bimcraftViewDisplay?.rclick(ON(c), c.where)), { order: 30 });
+registerRclick('jog', (c) => ctxGroup(window.bimcraftSectionJog?.rclick(c.key)), { order: 40 });   // MW.491: Add a jog / Remove jogs on a section line
+registerRclick('opening', (c) => ctxGroup(window.bimcraftOpeningChange?.rclick(c.event, c.where)), { order: 12 });   // MW.266: Change to door / window / opening
+registerRclick('terrain', (c) => ctxGroup(window.bimcraftTerrainBrush?.rclick(c.where, ON(c), c.kb)), { order: 60 });
+if (typeof window !== 'undefined') window.bimcraftRclick = { register: registerRclick };
 
 export function mountMuiLayout(ctx) {
   const { MS, ui, S, ed, refresh, viewRange, setTool, onDown, onUp, onMove, onClick, onDbl, endChain, applyTyped, drawOverlay, host, selectedKeys, kb } = ctx;
@@ -54,8 +66,17 @@ export function mountMuiLayout(ctx) {
     const wall = keys.length === 1 && (S.data?.walls || []).some((w) => kb() + w.id === keys[0]);
     let allPinned = false;
     try { const p = window.bimcraftModify?.pinState?.(); allPinned = !!p && p.n > 0 && p.pinned === p.n; } catch (err) { allPinned = false; }
-    const ids = rclickIds({ onObject: on, wall, allPinned, where, extra: [...(window.bimcraftAdopt?.rclick(on ? key : null) || []), ...(window.bimcraftViewDisplay?.rclick(on ? key : null, where) || []), ...(window.bimcraftSectionJog?.rclick(key) || []), ...(window.bimcraftOpeningChange?.rclick(e, where) || []), ...(window.bimcraftTerrainBrush?.rclick(where, on ? key : null, kb()) || [])] });   // MW.491: Add a jog / Remove jogs on a section line   // MW.266
-    const m = openRclickMenu({ x: e.clientX ?? 0, y: e.clientY ?? 0, ids, kind: on ? 'object' : 'empty', label: t(on ? 'rclick.aria.object' : 'rclick.aria.empty'), run: (id) => window.ccInput?.run(id) });
+    const kindOf = (k) => {   // what a picked key is: door | window | wallopening | wall | furniture | other (FX.1326)
+      const o = (S.data?.openings || []).find((x) => kb() + x.id === k);
+      if (o) return { kind: o.kind === 'window' ? 'window' : 'door', id: o.id, guid: o.guid };
+      const w = (S.data?.walls || []).find((x) => kb() + x.id === k);
+      if (w) return { kind: 'wall', id: w.id, guid: w.guid };
+      return window.bimcraftReplace?.kindOf?.(k) || { kind: 'other' };
+    };
+    const cx = contextOf({ keys, where, key, event: e, data: { classify: kindOf } });
+    cx.kb = kb();
+    const groups = rclickGroups({ onObject: on, wall, allPinned, where, context: collect(cx) });
+    const m = openRclickMenu({ x: e.clientX ?? 0, y: e.clientY ?? 0, groups, kind: on ? 'object' : 'empty', label: t(on ? 'rclick.aria.object' : 'rclick.aria.empty'), run: (id) => window.ccInput?.run(id) });
     return !!m;
   }
 

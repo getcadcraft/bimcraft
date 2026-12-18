@@ -119,7 +119,7 @@ Dit is wat in BimCraft 0.8 (2026-11-01) en 0.8.1 (2026-11-02) verander het, verg
 
 **Teken en wysig**
 
-- **Skuif, belyn en versprei.** Onder {{ui:Bou}}; {{key:Shift+M}} begin Skuif (gewone {{key:M}} is steeds Meet). Skuif kopieer terwyl jy gaan met {{key:C}}, elke stap is een ontdoening, en dit beweeg in 'n Live TeamWork-sessie. Sien [Skuif, kopieer, belyn en versprei](topic:move-align-distribute).
+- **Skuif, belyn en versprei.** Onder {{ui:Bou}}; {{key:Shift+M}} begin Skuif (gewone {{key:M}} is steeds Meet). Skuif kopieer terwyl jy gaan met {{key:C}}, elke stap is een ontdoening, en dit beweeg in 'n TeamWork-sessie. Sien [Skuif, kopieer, belyn en versprei](topic:move-align-distribute).
 - **Prente onder die plan.** {{ui:Bou}} › {{ui:Prent}} plaas 'n PNG, JPEG of WebP onder 'n vlak se plan of op 'n vertikale vlak. Stel die skaal deur twee punte, en skuif, draai, verdof en sluit dit. 'n Gebied wat in MarkupCraft gekopieer is, plak in teen die skaal van sy blad. Sien [Plaas 'n prent onder die plan](topic:pictures-as-backgrounds).
 - **Mure uit 'n skandering.** Met 'n skandering oop kom mure, deure en vertrekke as voorstelle wat jy een vir een hou of verwerp, in een ontdoenstap. Slegs mure in twee loodregte rigtings word gevind. Sien [Verander 'n skandering in mure](topic:scan-to-walls).
 - **Spoor, penne en skets-trap.** {{ui:Spoor}} wys 'n ander vlak stippellyn onder die plan, {{ui:Penne}} gee mure, deure en vensters hul eie lynwydte in een aansig, en {{ui:Skets trap}} verander 'n loopreël in 'n trap. 'n Wavefront OBJ-net open. Sien [Spoor 'n vlak, penne en 'n trap uit 'n skets](topic:trace-pens-stairs-obj).

@@ -12,7 +12,10 @@
  *         images: n (pictures in the page), pictures: [{ m: matrix of the picture's unit square, w, h (pixels), rgb, alpha?, bitmap? }], picSkipped: n (masks and ones that could not be read),
  *         truncated: bool }  (a shape may carry dash: [on, off, …] in points; a text font: the family pdf.js names)
  *     A shape filled with a pattern carries pattern: { families: [{ dx, dy (line direction), gap (between lines), ox, oy (a point on one) }] } when
- *     the pattern cell is straight lines that tile without breaks, else { families: null, step (the cell's size) }. A picture under a clip path
+ *     the pattern cell is straight lines that tile without breaks, else { families: null, step (the cell's size), cell? (what the cell
+ *     holds: { marks: 'dots'|'lines'|'curves'|'picture', segs?, box, m (cell → page), xs, ys }) }. A shaded fill (a shading pattern, or the
+ *     `sh` operator, which fills the clip in force) carries pattern: { families: null, shading: { kind: 'axial'|'radial', p0, p1, r0, r1
+ *     (page points), stops: [[t, '#rrggbb']] } }; an `sh` shape also carries shade: 'sh' (it has no outline of its own). A picture under a clip path
  *     carries clip: [[x, y], …] (the part of it that shows) and clipApprox when the clip had to be simplified; one clipped away is counted in picSkipped.
  *   segmentsOf(page, opts)      → { segs: Float64Array [x1,y1,x2,y2, …], curve: Uint8Array, n } flattened for snapping (pdf-snap.js)
  *   viewMatrix(view, rotate)    → [a b c d e f]: PDF user space → displayed page
@@ -260,19 +263,117 @@ export function lineFamilies(segs, xs, ys) {
   return out.length ? out : null;
 }
 
+const MAX_CELL_MARKS = 400;
+/** What a tiling cell that is not a set of straight lines holds: its marks as short segments (curves flattened), and their kind. */
+function cellMarks(OPS, ir, box) {
+  const fn = ir?.fnArray, args = ir?.argsArray;
+  if (!fn || !args || fn.length > MAX_CELL_OPS) return null;
+  let ctm = [1, 0, 0, 1, 0, 0], color = null, fillColor = null, lw = 1;
+  const stack = [], marks = [];   // one per subpath: { pts, filled, curved, closed }
+  let picture = false;
+  const [bx0, by0, bx1, by1] = box, size = Math.max(bx1 - bx0, by1 - by0) || 1;
+  for (let i = 0; i < fn.length && marks.length < MAX_CELL_MARKS; i++) {
+    const f = fn[i], a = args[i];
+    if (f === OPS.save) stack.push(ctm);
+    else if (f === OPS.restore) ctm = stack.pop() || ctm;
+    else if (f === OPS.transform && a?.length >= 6) ctm = mul(ctm, Array.from(a));
+    else if (f === OPS.setStrokeRGBColor) color = colorOf(a) || color;
+    else if (f === OPS.setFillRGBColor) fillColor = colorOf(a) || fillColor;
+    else if (f === OPS.setLineWidth) lw = Number.isFinite(+a?.[0]) ? +a[0] : lw;
+    else if (f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject || f === OPS.paintImageMaskXObject || f === OPS.paintJpegXObject) {
+      // a small picture in the cell reads as a dot; one that covers the cell stays a picture
+      if (Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) <= size * 0.6) marks.push({ pts: [], dot: true, c: [(ctm[0] + ctm[2]) / 2 + ctm[4], (ctm[1] + ctm[3]) / 2 + ctm[5]] });
+      else picture = true;
+    }
+    else if (f === OPS.constructPath) {
+      const op = a?.[0], d = a?.[1]?.[0];
+      if (op === OPS.endPath || !d) continue;
+      const filled = op !== OPS.stroke && op !== OPS.closeStroke;
+      for (const sub of subpaths(d, ctm)) {
+        if (marks.length >= MAX_CELL_MARKS) break;
+        const pts = [];
+        let px = 0, py = 0, curved = false;
+        for (const o of sub.ops) {
+          if (o[0] === 'C') {
+            curved = true;
+            for (let k = 1; k <= 6; k++) { const t = k / 6, u = 1 - t; pts.push([u * u * u * px + 3 * u * u * t * o[1] + 3 * u * t * t * o[3] + t * t * t * o[5], u * u * u * py + 3 * u * u * t * o[2] + 3 * u * t * t * o[4] + t * t * t * o[6]]); }
+            px = o[5]; py = o[6];
+          } else { px = o[1]; py = o[2]; pts.push([px, py]); }
+        }
+        const closed = sub.closed || op === OPS.closeStroke || (filled && pts.length > 2);
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+        const w = pts.length ? Math.max(...xs) - Math.min(...xs) : 0, h = pts.length ? Math.max(...ys) - Math.min(...ys) : 0;
+        // a dot: a small blob (filled or a closed outline), or a stroke no longer than it is wide
+        const dot = pts.length > 0 && Math.max(w, h) <= size * 0.45 && (filled || closed || Math.max(w, h) <= lw * 1.5 + 1e-9);
+        if (pts.length) marks.push({ pts, closed, curved, dot, c: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2] });
+      }
+    }
+  }
+  if (!marks.length) return picture ? { marks: 'picture', box } : null;
+  const dots = marks.every((m) => m.dot);
+  const segs = [];
+  if (!dots) for (const m of marks) {
+    for (let k = 1; k < m.pts.length; k++) segs.push([...m.pts[k - 1], ...m.pts[k]]);
+    if (m.closed && m.pts.length > 2) segs.push([...m.pts[m.pts.length - 1], ...m.pts[0]]);
+    if (segs.length > MAX_CELL_SEGS) break;
+  }
+  return { marks: dots ? 'dots' : marks.some((m) => m.curved) ? 'curves' : 'lines', box, ...(dots ? { at: marks.slice(0, 16).map((m) => m.c) } : { segs: segs.slice(0, MAX_CELL_SEGS) }), color: fillColor || color };
+}
+
+/** pdf.js's shading IR ['RadialAxial', kind, bbox, stops, p0, p1, r0, r1] through `m` (shading space → page) → { kind, p0, p1, r0, r1, stops } or null. */
+export function shadingOf(ir, m) {
+  if (!Array.isArray(ir) || ir[0] !== 'RadialAxial') return null;
+  const [, kind, , raw, a, b, ra, rb] = ir;
+  const stops = (Array.isArray(raw) ? raw : []).slice(0, 512).filter((x) => Number.isFinite(+x?.[0]) && /^#[0-9a-f]{6}$/i.test(x[1])).map((x) => [Math.max(0, Math.min(1, +x[0])), x[1].toLowerCase()]);
+  if (stops.length < 2 || !a || !b) return null;
+  const P = (p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
+  const p0 = P(a), p1 = P(b), k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  if (![...p0, ...p1, k].every(Number.isFinite)) return null;
+  return { kind: kind === 'radial' ? 'radial' : 'axial', p0, p1, r0: (+ra || 0) * k, r1: (+rb || 0) * k, stops };
+}
+/** A page object pdf.js has sent (by id), or null; never waits more than two seconds. */
+function pageObj(page, id) {
+  if (typeof id !== 'string') return Promise.resolve(null);
+  const from = id.startsWith('g_') ? page.commonObjs : page.objs;
+  if (!from?.get) return Promise.resolve(null);
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(null), 2000);
+    try { from.get(id, (v) => { clearTimeout(timer); done(v); }); } catch { clearTimeout(timer); done(null); }
+  });
+}
+/** The part of the page the clips let through, as one outline (page points). */
+function clipRegion(clips, w, h) {
+  let region = [[0, 0], [w, 0], [w, h], [0, h]];
+  for (const c of clips) {
+    if (c.pts.length < 3) return [];
+    if (c.convex) region = cutTo(region, c.pts);
+    else if (isConvex(region)) region = cutTo(c.pts, region);
+    else region = c.pts;
+    if (region.length < 3) return [];
+  }
+  return region;
+}
+
 /** pdf.js's pattern argument of setFillColorN, with `base` = the matrix of the content that names it → { pattern, color }. */
 function readPattern(OPS, a, base, budget) {
   if (a?.[0] !== 'TilingPattern') return { pattern: { families: null, step: 0 }, color: null };   // a gradient
   const [, color, ir, matrix, bbox, xstep, ystep, paintType] = a;
   const M = matrix?.length >= 6 ? mul(base, Array.from(matrix)) : base;
   const xs = Math.abs(+xstep), ys = Math.abs(+ystep), det = M[0] * M[3] - M[1] * M[2];
-  const none = { pattern: { families: null, step: Math.max(xs, ys) * Math.sqrt(Math.abs(det)) || 0 }, color: null };
+  const step = Math.max(xs, ys) * Math.sqrt(Math.abs(det)) || 0;
+  const none = { pattern: { families: null, step }, color: null };
   if (!(xs > 0) || !(ys > 0) || !(Math.abs(det) > 0) || !bbox || bbox.length < 4) return none;
   const box = [Math.min(bbox[0], bbox[2]), Math.min(bbox[1], bbox[3]), Math.max(bbox[0], bbox[2]), Math.max(bbox[1], bbox[3])];
   const cell = budget.segs > 0 ? cellSegments(OPS, ir, box) : null;
   if (cell) budget.segs -= cell.segs.length;
   const fam = cell && lineFamilies(cell.segs, xs, ys);
-  if (!fam) return none;
+  if (!fam) {
+    const marks = budget.marks > 0 ? cellMarks(OPS, ir, box) : null;
+    if (!marks) return none;
+    budget.marks -= marks.segs?.length || marks.at?.length || 1;
+    const { color: own, ...rest } = marks;
+    return { pattern: { families: null, step, cell: { ...rest, m: M, xs, ys } }, color: paintType === 2 ? colorOf(color) : own || null };
+  }
   const families = fam.map((f) => {
     const vx = M[0] * f.ux + M[2] * f.uy, vy = M[1] * f.ux + M[3] * f.uy, len = Math.hypot(vx, vy);
     const x = -f.uy * f.c, y = f.ux * f.c;
@@ -291,7 +392,7 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
   let ctm = V, lw = 1, sc = '#000000', fc = '#000000', dash = null, images = 0, truncated = false;
   const pics = [], masks = [];   // pictures (not stencil masks) with the matrix that draws their unit square on the page (MW.376)
   let clips = [], pendingClip = false, pat = null, base = V;
-  const budget = { segs: MAX_PATTERN_SEGS };
+  const budget = { segs: MAX_PATTERN_SEGS, marks: MAX_PATTERN_SEGS };
   const stack = [];
   const mc = [];   // marked content: true while that level is switched off (a layer of the PDF)
   let off = 0;
@@ -318,7 +419,18 @@ export async function extractPage(pdfjs, page, { maxShapes = MAX_SHAPES, maxText
     }
     else if (f === OPS.paintFormXObjectEnd) { const s = stack.pop(); if (s) ({ ctm, lw, sc, fc, dash, clips, pat, base } = s); }
     else if (f === OPS.clip || f === OPS.eoClip) pendingClip = true;   // the path that follows becomes the clip
-    else if (f === OPS.setFillColorN) pat = readPattern(OPS, a, base, budget);
+    else if (f === OPS.setFillColorN) {
+      if (a?.[0] === 'Shading') {
+        const s = shadingOf(await pageObj(page, a[1]), a[2]?.length >= 6 ? mul(base, Array.from(a[2])) : base);
+        pat = { pattern: { families: null, step: 0, ...(s ? { shading: s } : {}) }, color: s ? s.stops[0][1] : null };
+      } else pat = readPattern(OPS, a, base, budget);
+    } else if (f === OPS.shadingFill) {
+      if (off) continue;
+      const s = shadingOf(await pageObj(page, a?.[0]), ctm), region = s ? clipRegion(clips, w, h) : [];
+      if (!s || region.length < 3) continue;
+      if (shapes.length >= maxShapes) { truncated = true; continue; }
+      shapes.push({ stroke: null, fill: s.stops[0][1], eo: false, lw: 0, shade: 'sh', pattern: { families: null, step: 0, shading: s }, subs: [{ closed: true, ops: region.map(([x, y], k) => [k ? 'L' : 'M', x, y]) }] });
+    }
     else if (f === OPS.setDash) { const d = Array.isArray(a?.[0]) || ArrayBuffer.isView(a?.[0]) ? Array.from(a[0]).map(Number) : []; dash = d.length && d.every((v) => Number.isFinite(v) && v >= 0) && d.reduce((x, y) => x + y, 0) > 0 ? d : null; }
     else if (f === OPS.setLineWidth) lw = Number.isFinite(+a?.[0]) ? +a[0] : 1;
     else if (f === OPS.setStrokeRGBColor) sc = colorOf(a) || sc;
@@ -405,6 +517,7 @@ export function segmentsOf(pageVec, { maxSegs = 400000 } = {}) {
     segs[n * 4] = ax; segs[n * 4 + 1] = ay; segs[n * 4 + 2] = bx; segs[n * 4 + 3] = by; curve[n] = fl; n++;
   };
   for (const sh of pageVec.shapes) {
+    if (sh.shade) continue;   // an area shaded by `sh` has no drawn line to snap to
     for (const sub of sh.subs) {
       let px = 0, py = 0, sx = 0, sy = 0;
       for (const o of sub.ops) {

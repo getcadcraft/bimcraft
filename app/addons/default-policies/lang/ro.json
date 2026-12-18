@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metri",
   "dp.o.cadcraft.units.in": "Inci",
   "dp.o.cadcraft.units.ft": "Picioare",
+  "dp.o.cadcraft.units.usft": "picioare topografice SUA",
   "dp.p.cadcraft.length.format": "Format de lungime",
   "dp.o.cadcraft.length.format.decimal": "Zecimal",
   "dp.o.cadcraft.length.format.architectural": "Arhitectural",

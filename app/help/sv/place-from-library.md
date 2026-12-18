@@ -46,7 +46,7 @@ I {{ui:Rita}}, välj objektet i planen. Ett fyrkantigt handtag visas vid dess in
 - Tryck på {{key:R}} för att vrida det 90°.
 - I **Egenskaper** (även i 3D-vyn) skriver du **X**, **Y** och **Rotation (°)**, eller klickar på **Vrid 90°**.
 
-Varje flyttning är ett steg i ångra och följer med i Live TeamWork. Objektet behåller sitt artikelnummer, sina bibliotekdata och sin höjd över nivån. Ännu inte byggt: att dra det i 3D-vyn.
+Varje flyttning är ett steg i ångra och följer med i TeamWork. Objektet behåller sitt artikelnummer, sina bibliotekdata och sin höjd över nivån. Ännu inte byggt: att dra det i 3D-vyn.
 
 ## Vad du ska se
 

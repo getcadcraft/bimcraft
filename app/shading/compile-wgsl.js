@@ -18,6 +18,7 @@ import { outputNode } from './graph.js';
 import { constValue } from './compile-js.js';
 import { planBake } from './bake.js';
 import { IMG_SIZE } from './images.js';
+import { geoPlan, geoWgsl } from './geo.js';
 
 const f = (x) => { const v = Number.isFinite(x) ? x : 0, s = String(v); return /[.e]/.test(s) ? s : s + '.0'; };
 const TYPE = { f: 'f32', c: 'vec3f', v3: 'vec3f', v2: 'vec2f' };
@@ -39,7 +40,7 @@ function literal(inp, v) {
 export function graphFunctions(graph, { size, tile, imageKeys = [] }) {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const linkOf = (nid, iid) => graph.links.find((l) => l.to[0] === nid && l.to[1] === iid) || null;
-  const fns = [], done = new Set();
+  const fns = [], done = new Set(), geo = geoPlan(graph);
   const inputExpr = (n, inp, uv) => {
     const l = linkOf(n.id, inp.id);
     if (l && byId.has(l.from[0])) {
@@ -55,6 +56,7 @@ export function graphFunctions(graph, { size, tile, imageKeys = [] }) {
     const t = nodeType(n.type);
     const C = {
       size, tile,
+      geo: (q, i, space) => geoWgsl(geo, q, i, space),
       in: (id, uv = 'uv') => inputExpr(n, t.inputs.find((i) => i.id === id), uv),
       imageLayer: (key) => imageKeys.indexOf(key),
     };

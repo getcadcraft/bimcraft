@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metre",
   "dp.o.cadcraft.units.in": "İnç",
   "dp.o.cadcraft.units.ft": "Fit",
+  "dp.o.cadcraft.units.usft": "ABD ölçme fiti",
   "dp.p.cadcraft.length.format": "Uzunluk biçimi",
   "dp.o.cadcraft.length.format.decimal": "Ondalık",
   "dp.o.cadcraft.length.format.architectural": "Mimari",

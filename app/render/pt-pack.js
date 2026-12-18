@@ -37,9 +37,10 @@ import { causticBlock } from './pt-caustic.js';
 import { preetham, sunTransmittance, bakeEnvMap, envFromImage, envTables } from './pt-sky.js';
 import { readIes, profileGrid } from './pt-ies.js';
 import { buildScene, packV2, sceneFromV2, sceneHit } from '../compute/bvh-scene.js';
+import { CURVE } from '../compute/bvh-core.js';
 import { levelCamera, cameraWords, writeMotion, cameraRay } from './pt-camera.js';
 import { SKIES, NIGHT, lookFor, farPlane, basis, lampCandela } from './looks.js';
-import { material as libDef, materialLayers } from './materials.js';
+import { material as libDef, materialLayers, geoUV } from './materials.js';
 import { makeTexture } from './textures.js';
 
 class Grow {
@@ -76,6 +77,7 @@ export function bakeTriangles(items, planes = [], ids = null) {
     const ua = key.includes('|bk:') ? g.getAttribute('uv1') || g.getAttribute('uv') : g.getAttribute('uv');   // MW.633: a baked item's one UV set is the baked one
     if (!pa) continue;
     const m = it.matrix || null;
+    const geo = key.startsWith('mat:') ? libDef(key.slice(4))?.geo || null : null;   // texture coordinates from geometry values
     // normal matrix = inverse transpose of the upper 3 × 3 (column-major m)
     let nm = null;
     if (m) {
@@ -100,6 +102,7 @@ export function bakeTriangles(items, planes = [], ids = null) {
         const l = Math.hypot(nx, ny, nz);
         pn[k * 3] = l ? nx / l : 0; pn[k * 3 + 1] = l ? ny / l : 0; pn[k * 3 + 2] = l ? nz / l : 0;
         pu[k * 2] = ua ? ua.getX(vi) : 0; pu[k * 2 + 1] = ua ? ua.getY(vi) : 0;
+        if (geo) { const t = geoUV(geo, [x, y, z], na ? [na.getX(vi), na.getY(vi), na.getZ(vi)] : [0, 0, 1], m); pu[k * 2] = t[0]; pu[k * 2 + 1] = t[1]; }
       }
       // section cuts (Sutherland–Hodgman against each plane)
       let src = [pp, pn, pu], dst = [qp, qn, qu];
@@ -179,7 +182,7 @@ export function recordFrom(o, tex = null) {
   r.set([n('transmission_scatter_anisotropy', -1, 1), n('transmission_dispersion_scale', 0, 1), n('transmission_dispersion_abbe_number', 1, 1000), n('subsurface_scatter_anisotropy', -1, 1)], 52);
   r.set([n('geometry_opacity', 0, 1), n('coat_roughness_anisotropy', 0, 1), 0, 0], 56);
   if (data >= 0 || emit >= 0 || base >= 0) {
-    const t = T0, m = t.mapping === MAPPING.BOX || t.mapping === MAPPING.TRIPLANAR ? t.mapping : MAPPING.UV;
+    const t = T0, m = t.mapping === MAPPING.BOX || t.mapping === MAPPING.TRIPLANAR || t.mapping === MAPPING.GEO ? t.mapping : MAPPING.UV;
     const k = Number.isFinite(t.sharpness) ? Math.min(64, Math.max(1, t.sharpness)) : 4;
     const ns = Number.isFinite(t.normalStrength) ? Math.min(8, Math.max(0, t.normalStrength)) : 1;
     if (base < 0 && t.scale) { r[17] = t.scale[0]; r[18] = t.scale[1]; }   // the tile's scale also places the data and emission layers
@@ -218,6 +221,11 @@ export function materialRecord(key, settings, scene, tex = null) {
     color = settings && SKIES[settings.sky] && SKIES[settings.sky].plain ? '#e2e2e0' : '#cbc6bb'; rough = 1;
     const gl = scene && scene.groundLook;   // the adapter's own ground look (render-core.js); absent = the matte plane
     if (gl) { color = gl.color; rough = gl.rough; metal = gl.metal; }
+  }
+  else if (key.startsWith('hair:')) {
+    // fur and hair: a soft-edged glossy fibre (index of keratin); the highlight along a strand comes from its round section
+    const c0 = hexToAp1(key.slice(5));
+    return recordFrom({ base_color: c0, specular_roughness: 0.28, specular_ior: 1.55, base_metalness: 0 }, null);
   }
   else if (key.startsWith('mat:') && libDef(key.slice(4))) {
     const m = libDef(key.slice(4));
@@ -414,6 +422,36 @@ function meshRecords(baked, mat) {
   return { tris, attrs, n };
 }
 
+/**
+ * Curve segments (fur and hair) as records beside the triangles (compute/bvh-core.js CURVE): an item with `strands`
+ * (x0 y0 z0 r0 x1 y1 z1 r1 per segment, in the item's own space) is put in world space; a section cut drops the segments
+ * whose middle it cuts away. → {tris, attrs, n} like meshRecords.
+ */
+export function strandRecords(items, mat, planes = []) {
+  let cap = 0;
+  for (const it of items) cap += it.strands.length / 8;
+  const tris = new Float32Array(cap * TRI_FLOATS), tu = new Uint32Array(tris.buffer);
+  let n = 0;
+  for (const it of items) {
+    const S = it.strands, m = it.matrix || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    // `bands`: a look per segment of a strand, root to tip; else the item's own look
+    const mis = it.bands ? it.bands.map((look) => mat({ look })) : [mat(it)];
+    const k = Math.cbrt(Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]))) || 1;   // the placement's scale, for the radius
+    for (let i = 0; i < S.length; i += 8) {
+      const a = [0, 1, 2].map((q) => m[q] * S[i] + m[4 + q] * S[i + 1] + m[8 + q] * S[i + 2] + m[12 + q]);
+      const b = [0, 1, 2].map((q) => m[q] * S[i + 4] + m[4 + q] * S[i + 5] + m[8 + q] * S[i + 6] + m[12 + q]);
+      if ((planes || []).some((pl) => pl.n[0] * (a[0] + b[0]) / 2 + pl.n[1] * (a[1] + b[1]) / 2 + pl.n[2] * (a[2] + b[2]) / 2 > pl.d)) continue;
+      const o = n * TRI_FLOATS;
+      tris.set(a, o); tu[o + 3] = mis[(i / 8) % mis.length];
+      for (let q = 0; q < 3; q++) tris[o + 4 + q] = b[q] - a[q];
+      tu[o + 7] = it.obj >>> 0;
+      tris[o + 8] = S[i + 3] * k; tris[o + 9] = S[i + 7] * k; tris[o + 11] = CURVE;
+      n++;
+    }
+  }
+  return { tris: tris.subarray(0, n * TRI_FLOATS), attrs: new Float32Array(n * ATTR_FLOATS), n };
+}
+
 /** What a record means for lights (RN.3): {glow (emits), L (AP1 radiance at normal incidence, the scene's scale), thin, sheet
  * (a smooth thin transmissive sheet: window glass, a portal for the sky)}. */
 export function emissionOf(r) {
@@ -546,12 +584,17 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
     groundMesh = meshRecords({ n: 2, pos, nor, uv: new Float32Array(12), obj: [GROUND_OBJ, GROUND_OBJ] }, () => 0);
   }
   // one level or two?
-  const items = (scene.items || []).filter((it) => it && !it.lines && it.geometry);
+  const items = (scene.items || []).filter((it) => it && !it.lines && it.geometry && !it.strands);
+  // fur and hair: curve segments (their ribbons in `geometry` are for engines that only know triangles)
+  const furItems = (scene.items || []).filter((it) => it && it.strands && it.strands.length);
+  const furRecords = () => strandRecords(furItems, (it) => matIndex(bakeKey(it)), scene.clip);
   const geoms = new Map();
   for (const it of items) geoms.set(it.geometry, (geoms.get(it.geometry) || 0) + 1);
   // emissive placements are baked to world space (their triangles become lights, one each, RN.3)
   const emissive = (it) => { const r = matRecs[matIndex(bakeKey(it))]; return r[23] > 0 && (r[20] > 0 || r[21] > 0 || r[22] > 0); };
-  const two = instancing && !(scene.clip && scene.clip.length) && items.length > 1 && [...geoms.values()].some((n) => n > 1);
+  // a material that reads geometry has its own values on every placement: no shared (instanced) meshes then
+  const geoMats = items.some((it) => (it.look || '').startsWith('mat:') && libDef(it.look.slice(4))?.geo);
+  const two = instancing && !geoMats && !(scene.clip && scene.clip.length) && items.length > 1 && [...geoms.values()].some((n) => n > 1);
   let meshes, instances = null;
   if (two) {
     // a mesh per distinct geometry (object space, its first placement's look); an instance per placement (its own look)
@@ -579,6 +622,7 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
       instances.push({ mesh: mi, m: it.matrix || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], material: matIndex(bakeKey(it)), obj: ii });
     }
     if (groundMesh) { meshes.push(groundMesh); instances.push({ mesh: meshes.length - 1, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], material: 0, obj: -2 }); }
+    if (furItems.length) { const f = furRecords(); if (f.n) { meshes.push(f); instances.push({ mesh: meshes.length - 1, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], material: 0xffffffff, obj: -1 }); } }
     if (!instances.length) { meshes = null; instances = null; }
   }
   if (!meshes) {
@@ -589,6 +633,11 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
       t.set(mesh.tris); t.set(groundMesh.tris, mesh.n * TRI_FLOATS); a.set(mesh.attrs); a.set(groundMesh.attrs, mesh.n * ATTR_FLOATS);
       meshes = [{ tris: t, attrs: a, n: mesh.n + 2 }];
     } else meshes = [mesh];
+    if (furItems.length) {
+      const f = furRecords(), m = meshes[0], t = new Float32Array((m.n + f.n) * TRI_FLOATS), a = new Float32Array((m.n + f.n) * ATTR_FLOATS);
+      t.set(m.tris.subarray(0, m.n * TRI_FLOATS)); t.set(f.tris, m.n * TRI_FLOATS); a.set(m.attrs.subarray(0, m.n * ATTR_FLOATS));
+      meshes = [{ tris: t, attrs: a, n: m.n + f.n }];
+    }
     instances = null;
   }
   const parts = appLightParts(scene, settings, R, { hdri });

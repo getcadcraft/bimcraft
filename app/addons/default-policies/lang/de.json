@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Meter",
   "dp.o.cadcraft.units.in": "Zoll",
   "dp.o.cadcraft.units.ft": "Fuß",
+  "dp.o.cadcraft.units.usft": "US Survey Feet",
   "dp.p.cadcraft.length.format": "Längenformat",
   "dp.o.cadcraft.length.format.decimal": "Dezimal",
   "dp.o.cadcraft.length.format.architectural": "Architektur",

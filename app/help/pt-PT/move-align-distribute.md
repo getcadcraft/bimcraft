@@ -24,7 +24,7 @@ Os dois pontos também podem ser clicados na vista 3D: com Mover ativo, o cursor
 
 Uma parede leva consigo as suas portas e janelas. Um pavimento desenhado leva as suas aberturas. Os compartimentos, pavimentos e tetos que seguem as paredes são atualizados. As paredes que se ligavam à parede movida mantêm-se onde estão.
 
-Cada movimento é uma alteração: um {{key:Mod+Z}} desfaz-o, e propaga-se a todos numa sessão Live TeamWork. Um item de biblioteca colocado não pode ser copiado assim; use {{ui:Editar}} › {{ui:Copiar}} e {{ui:Colar}}.
+Cada movimento é uma alteração: um {{key:Mod+Z}} desfaz-o, e propaga-se a todos numa sessão TeamWork. Um item de biblioteca colocado não pode ser copiado assim; use {{ui:Editar}} › {{ui:Copiar}} e {{ui:Colar}}.
 
 ## Alinhar
 

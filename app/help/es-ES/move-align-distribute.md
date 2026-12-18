@@ -24,7 +24,7 @@ También se pueden hacer clic en ambos puntos en la vista 3D: con {{ui:Desplazar
 
 Un muro se lleva consigo sus puertas y ventanas. Una losa dibujada se lleva sus huecos. Las habitaciones, losas y techos que siguen a los muros se actualizan. Los muros que se unían al muro desplazado se quedan donde están.
 
-Cada desplazamiento es un solo cambio: un {{key:Mod+Z}} lo deshace, y llega a todos en una sesión de Live TeamWork. Un elemento de biblioteca colocado no se puede copiar de esta forma; use {{ui:Edición}} › {{ui:Copiar}} y {{ui:Pegar}}.
+Cada desplazamiento es un solo cambio: un {{key:Mod+Z}} lo deshace, y llega a todos en una sesión de TeamWork. Un elemento de biblioteca colocado no se puede copiar de esta forma; use {{ui:Edición}} › {{ui:Copiar}} y {{ui:Pegar}}.
 
 ## Alinear
 

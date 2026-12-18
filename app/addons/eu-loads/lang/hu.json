@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Európai fűtési és hűtési terhelések",
   "eul.tab": "Európai terhelések",
+  "eul.show.design": "Tervezési hőterhelés (európai terhelések)",
   "eul.notice": "Tervezési segédlet a fűtés-hűtés-szellőzés tervezőjének, nem tanúsítvány. A méretezési hőterhelés az EN 12831-1:2017 módszerét követi, az órás eredmények pedig az EN ISO 52016-1:2017 módszerét; ezek a módszerek innen, magukból a szabványokból vannak leírva. Nemzeti melléklet értéke nincs mellékelve: a „Ön adja meg” jelzésű értékeket a szabvány saját példányából kell beírnia. Minden eredményt ellenőrizzen, mielőtt berendezést méretezne belőle.",
   "eul.method": "Módszerek: méretezési hőterhelés {heat}; órás fűtés és hűtés {hourly}; talajon fekvő padlók {ground} (talajon fekvő födém).",
   "eul.sec.country": "Ország és nemzeti értékek",

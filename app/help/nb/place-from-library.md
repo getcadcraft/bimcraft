@@ -46,7 +46,7 @@ Under {{ui:Draw}} velger du elementet i planen. Et kvadratisk håndtak vises ved
 - Trykk {{key:R}} for å snu det 90°.
 - I **Properties** (også i 3D-visningen) skriver du inn **X**, **Y** og **Rotation (°)**, eller klikker **Turn 90°**.
 
-Hver flytting er ett steg i {{ui:Undo}} og sendes i Live TeamWork. Elementet beholder elementnummeret sitt, bibliotekdataene sine og høyden sin over nivået. Ikke bygget ennå: dra det i 3D-visningen.
+Hver flytting er ett steg i {{ui:Undo}} og sendes i TeamWork. Elementet beholder elementnummeret sitt, bibliotekdataene sine og høyden sin over nivået. Ikke bygget ennå: dra det i 3D-visningen.
 
 ## Hva du bør se
 

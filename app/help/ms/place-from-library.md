@@ -47,7 +47,7 @@ Dalam {{ui:Lukis}}, pilih item dalam pelan. Pegangan segi empat sama dipaparkan 
 - Tekan {{key:R}} untuk memusingkannya 90°.
 - Dalam **Sifat** (juga dalam paparan 3D), taip **X**, **Y** dan **Putaran (°)**, atau klik **Pusing 90°**.
 
-Setiap pergerakan ialah satu langkah buat asal dan dihantar dalam Live TeamWork. Item itu mengekalkan nombor itemnya, datanya dalam pustaka dan ketinggiannya di atas aras. Belum dibina: menyeretnya dalam paparan 3D.
+Setiap pergerakan ialah satu langkah buat asal dan dihantar dalam TeamWork. Item itu mengekalkan nombor itemnya, datanya dalam pustaka dan ketinggiannya di atas aras. Belum dibina: menyeretnya dalam paparan 3D.
 
 ## Apa yang sepatutnya anda lihat
 

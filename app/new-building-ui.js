@@ -16,8 +16,10 @@ import { ModelWriter } from './model-write.js';
 import { withPictures } from './autosave-pictures.js';
 import { ifcJournal } from "./history/ifc-journal.js";
 import { recentFolders, reopenFolder, forgetFolder } from './folder-pick.js';
+import { generateBuilding } from './building-from-numbers.js';
 import { newBuildingOp, describeBuildings, uniqueBuildingName, refusal, suggestOffset } from './building-add.js';   // 0.12 FX.573: a second building in the open model
 import { fmtLen, parseLen } from './model-units.js';
+import { numbersBlock } from './building-from-numbers-ui.js';   // MW.966: a whole building from a few numbers
 import { methods as buildingMethods } from './wizard-hook.js';   // 0.12 DOME.13: building methods an add-on offers (wizard-hook.js)
 
 export function mountNewBuilding(ctx) {
@@ -45,12 +47,13 @@ export function mountNewBuilding(ctx) {
    */
   async function addToModel(result, metric) {
     const draw = ST.modelUi && typeof ST.modelUi.extend === 'function' ? ST.modelUi.extend({ tools: [] }) : null;
-    const run = newBuildingOp({ name: result.name, levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation, height: l.height })), at: result.at, content: !!result.method });
+    // MW.966: from numbers, the building, its levels, walls, floors and roof are ONE step
+    const run = result.gen ? generateBuilding({ ...result.gen, at: result.at, building: { name: result.name, levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation })) } }) : newBuildingOp({ name: result.name, levels: result.levels.map((l) => ({ name: l.name, elevation: l.elevation, height: l.height })), at: result.at, content: !!result.method });
     const meta = { label: t('new.add.label', { name: result.name }), verb: t('model.verb.added') };
     const settle = async () => { const t0 = Date.now(); while (draw && (draw.S.busy || draw.S.reloading || draw.S.queue?.length) && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
     if (draw) { await settle(); draw.commit(run, meta); await settle(); }
     else { ST.editor.modelChange(run, meta); renderChanges(); }
-    const made = run.result();
+    const made = result.gen ? run.result()?.building : run.result();
     if (!made) return;   // the change was refused (its words are on the status line)
     renderChanges();
     ST.modelUi?.show(true);
@@ -61,6 +64,18 @@ export function mountNewBuilding(ctx) {
       try { if (m) await m.start({ name: made.name, metric, units: getDisplayUnits(), levels: made.storeys.map((l) => ({ name: l.name, guid: l.guid, elevation: l.elevation })), at: result.at, added: true, building: made.guid, status: (text) => status(String(text)) }); }
       catch (e) { status(t('new.method.failed', { name: m ? m.name : result.method, why: String((e && e.message) || e) }), true); }
     }
+  }
+  /** MW.966: walls, floors and roof of a building from numbers, ONE undo step, on the open model. */
+  async function generate(spec, name) {
+    const draw = ST.modelUi && typeof ST.modelUi.extend === 'function' ? ST.modelUi.extend({ tools: [] }) : null;
+    const run = generateBuilding(spec), meta = { label: t('gen.label', { name }), verb: t('model.verb.added') };
+    const settle = async () => { const t0 = Date.now(); while (draw && (draw.S.busy || draw.S.reloading || draw.S.queue?.length) && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
+    await new Promise((r) => setTimeout(r, 0));   // a new project's own first step (its view schemes) goes in first, so one Undo takes back the building
+    if (draw) { await settle(); draw.commit(run, meta); await settle(); }
+    else { ST.editor.modelChange(run, meta); }
+    renderChanges();
+    const made = run.result();
+    if (made) status(t('gen.done', { name, walls: made.walls.length, floors: made.floors.length }));
   }
   async function askNewBuilding() {
     const model = openModel();   // 0.12 FX.573: with a model open the choice is "Add to this model" (the default) or "Start a new file"; the unsaved-work question waits for the second
@@ -98,13 +113,15 @@ export function mountNewBuilding(ctx) {
       unitSel = unitPick.value; start = startForUnits(start0, unitSel);
       if (!heightTouched && !start.from.height) height.value = start.heightText;   // a height the person typed, or a policy set, stays
       starts.update(unitSel, start);
+      numbers.units(unitSel);
     });
-    const from = await ctx.templates.startField((on) => { for (const f of levelFields) { f.hidden = on; f.style.display = on ? 'none' : ''; } starts.show(!on); }, (bad) => { const b = document.querySelector('dialog.bc-new [data-new-ok]'); if (b) b.disabled = !!bad; });   // MW.303: a template that does not read keeps Create off
+    const numbers = numbersBlock({ units: unitSel });   // MW.966
+    const from = await ctx.templates.startField((on) => { for (const f of levelFields) { f.hidden = on; f.style.display = on ? 'none' : ''; } numbers.show(!on); starts.show(!on); }, (bad) => { const b = document.querySelector('dialog.bc-new [data-new-ok]'); if (b) b.disabled = !!bad; });   // MW.303: a template that does not read keeps Create off
     // 0.12 DOME.13: a "Building method" row, only when an add-on provides one (api.wizard.provide); with none the dialog is exactly what it was. Choosing a method hides the level boxes and the
     // template row (the method makes the levels) and makes a one-level building that the method then starts on.
     const provided = buildingMethods();
     let methodId = '';
-    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : ''; const noTpl = on || adding; from.block(noTpl); from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
+    const applyMethod = () => { const on = !!methodId, tpl = !on && !!from.choice(); for (const f of levelFields) { f.hidden = on || tpl; f.style.display = on || tpl ? 'none' : ''; } unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : ''; const noTpl = on || adding; numbers.show(!on && !tpl); from.block(noTpl); from.row.hidden = noTpl; from.row.style.display = noTpl ? 'none' : ''; starts.show(!tpl && !adding); const okBtn = methodRow?.closest('dialog')?.querySelector('[data-new-ok]'); if (okBtn) okBtn.textContent = t(provided.some((m) => m.id === methodId && m.next) ? 'new.next' : 'new.create'); };
     const methodRow = provided.length ? el('fieldset', { className: 'bc-new-methods', 'data-new-methods': '' }, el('legend', {}, t('new.method')),
       ...[{ id: '', name: t('new.method.conventional'), summary: t('new.method.conventional.sum'), addon: '' }, ...provided].map((m) => el('label', { className: 'bc-new-method', 'data-new-method': m.id || 'conventional' },
         el('input', { type: 'radio', name: 'bc-new-method', value: m.id, checked: m.id === '', onClick: () => { methodId = m.id; applyMethod(); } }),
@@ -124,7 +141,7 @@ export function mountNewBuilding(ctx) {
       posRow.hidden = !adding; posRow.style.display = adding ? '' : 'none';
       unitsRow.hidden = adding; unitsRow.style.display = adding ? 'none' : '';
       if (!nameTouched) name.value = defaultName(adding);
-      if (adding) { for (const f of levelFields) { f.hidden = !!methodId; f.style.display = methodId ? 'none' : ''; } from.row.hidden = true; from.row.style.display = 'none'; from.block(true); starts.show(false); }
+      if (adding) { for (const f of levelFields) { f.hidden = !!methodId; f.style.display = methodId ? 'none' : ''; } from.row.hidden = true; from.row.style.display = 'none'; from.block(true); starts.show(false); numbers.show(!methodId); }
       else applyMethod();
     };
     if (model) applyWhere();   // the dialog opens in "Add to this model": no template row, no new-file block
@@ -141,6 +158,7 @@ export function mountNewBuilding(ctx) {
           from.pane,
           unitsRow,
           ...levelFields,
+          numbers.row,
           ...starts.rows,
           err,
           el('p', { className: 'bc-lib-actions' },
@@ -170,7 +188,8 @@ export function mountNewBuilding(ctx) {
         const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricSel ? 1 : 304.8);   // an untouched policy height is used exactly (no trip through text)
         const levels = Number.isFinite(n) && n >= 1 ? stackLevels(n, h, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))) : [];
         const bad = !name.value.trim() ? 'new.err.name' : levelsProblem(levels);
-        return { bad, levels, name: name.value.trim(), wallType: starts.wallType(), units: unitSel, metric: metricSel };
+        const gen = bad ? null : numbers.read({ floors: n, floorHeight: h, wallType: starts.wallType() });   // MW.966: null = empty levels, as before
+        return { bad: bad || gen?.bad || '', levels, name: name.value.trim(), wallType: starts.wallType(), units: unitSel, metric: metricSel, gen: gen?.spec || null };
       };
       dlg.querySelector('form').addEventListener('submit', (e) => {
         if (e.submitter?.value !== 'ok') return;
@@ -214,6 +233,7 @@ export function mountNewBuilding(ctx) {
     ST.modelUi?.show(true);   // a new building opens with its plan, ready to draw
     if (ST.workspace?.active) ST.workspace.activatePlanWhenReady();   // owner 2026-12-04: the ribbon layouts open a file on its 3D view; a NEW building opens on its lowest floor plan, ready for walls
     try { if (ST.annoUi?.startFromOffice()) status(t('new.done', { name: result.name, n: result.levels.length })); } catch (e) { /* the building keeps BimCraft's own sizes */ }   // 0.10 BK.10: the office's paper heights (Default Policies), when set
+    if (result.gen) await generate(result.gen, result.name);   // MW.966
     if (start.tool === 'wall') ST.modelUi?.useTool?.('wall');   // 0.10 DP.1: the "tool after Create" policy (not set: Select, as before)
     if (result.method) {   // 0.12 DOME.13: the building method an add-on offered takes over from here (it makes the other levels, opens its own tab, places its parts)
       const m = buildingMethods().find((x) => x.id === result.method);

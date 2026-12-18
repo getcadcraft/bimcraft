@@ -119,7 +119,7 @@ Iată ce s-a schimbat în BimCraft 0.8 (2026-11-01) și 0.8.1 (2026-11-02), comp
 
 **Desenare și editare**
 
-- **Mutare, aliniere și distribuire.** Sub {{ui:Build}}; {{key:Shift+M}} pornește Mutarea (simplu {{key:M}} rămâne Măsurare). Mutarea copiază din mers cu {{key:C}}, fiecare pas este o anulare, iar funcția circulă într-o sesiune Live TeamWork. Vezi [Mutare, copiere, aliniere și distribuire](topic:move-align-distribute).
+- **Mutare, aliniere și distribuire.** Sub {{ui:Build}}; {{key:Shift+M}} pornește Mutarea (simplu {{key:M}} rămâne Măsurare). Mutarea copiază din mers cu {{key:C}}, fiecare pas este o anulare, iar funcția circulă într-o sesiune TeamWork. Vezi [Mutare, copiere, aliniere și distribuire](topic:move-align-distribute).
 - **Imagini sub plan.** {{ui:Build}} › {{ui:Imagine}} plasează un PNG, JPEG sau WebP sub planul unui nivel sau pe un plan vertical. Stabiliți scara prin două puncte și mutați, rotiți, estompați și blocați imaginea. O zonă copiată în MarkupCraft se lipește la scara foii ei. Vezi [Punerea unei imagini sub plan](topic:pictures-as-backgrounds).
 - **Pereți dintr-o scanare.** Cu o scanare deschisă, pereții, ușile și încăperile apar ca propuneri pe care le păstrați sau le respingeți pe rând, într-un singur pas de anulare. Se găsesc doar pereții în două direcții perpendiculare. Vezi [Transformarea unei scanări în pereți](topic:scan-to-walls).
 - **Calchiere, penițe și schițare scară.** {{ui:Calchiere}} arată alt nivel punctat sub plan, {{ui:Penițe}} dă pereților, ușilor și ferestrelor propria grosime de linie într-o vizualizare, iar {{ui:Schițare scară}} transformă o linie de mers într-o scară. Se deschide o plasă Wavefront OBJ. Vezi [Calchierea unui nivel, penițe și o scară dintr-o schiță](topic:trace-pens-stairs-obj).

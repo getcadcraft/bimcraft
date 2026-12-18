@@ -115,5 +115,15 @@
   "choice.window": "fereastră",
   "choice.concrete": "beton",
   "choice.wood": "lemn",
+  "tool": "Instrument",
+  "tool.find": "Găsiți un instrument",
+  "tool.close": "Închidere",
+  "tool.none": "Niciun instrument nu corespunde.",
+  "tool.nomodel": "Deschideți sau începeți mai întâi un model.",
+  "tool.required": "obligatoriu",
+  "tool.unknown": "instrument necunoscut {name}",
+  "err.json": "{port}: nu este JSON valid.",
+  "port.made": "creat",
+  "port.result": "rezultat",
   "port.levels": "niveluri"
 }

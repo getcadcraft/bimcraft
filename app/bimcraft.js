@@ -625,7 +625,7 @@ function init(root) {
     get redrawMeasure() { return redrawMeasure; },
   });
   const { isCardDrag, dragOver, dragEnd, dropIt, outsideFiles, unsavedIn, anyDirty, keepEdits, open, fromFolder } = mountLibraryDrop({
-    ST, ui, status, frame, guard, openIfcx, openObj, ifcWithUnits, cur, setActive, saveIfc, openCloud, startPlacing, moveGhost, moveGhostXY, commitPlace, root, hasFiles, startsWith, download,
+    ST, ui, status, frame, guard, addModel, openIfcx, openObj, ifcWithUnits, cur, setActive, saveIfc, openCloud, startPlacing, moveGhost, moveGhostXY, commitPlace, root, hasFiles, startsWith, download,
     get DRAG_TYPE() { return DRAG_TYPE; },
     get models() { return models; },
     get openDwg() { return openDwg; },
@@ -697,10 +697,10 @@ function init(root) {
       else if (t.name === 'bcIfcx') { settings.ifcx = t.checked; applyIfcxOption(); }   // 0.9 SU.882: the IFC5 alpha lab option
       else if (t.name === 'bcExportReview') settings.exportReview = t.checked;   // MW.329
       else if (t.name === 'bcIdsEmbed') settings.idsEmbed = t.checked;   // 0.7.1 71.25: applies the next time an IDS is loaded
-      else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistSuggest' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport') {
+      else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistSuggest' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport' || t.name === 'bcAssistInterface') {
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('[name="' + n + '"]')?.checked;
         if (t.name === 'bcAssist') { as.enabled = t.checked; if (t.checked && !as.groups.length) as.groups = ['read']; }
-        else as.groups = [on('bcAssistRead') && 'read', on('bcAssistSuggest') && !on('bcAssistEdit') && 'suggest', on('bcAssistEdit') && 'edit', on('bcAssistSave') && 'save', on('bcAssistExport') && 'export'].filter(Boolean);
+        else as.groups = [on('bcAssistRead') && 'read', on('bcAssistSuggest') && !on('bcAssistEdit') && 'suggest', on('bcAssistEdit') && 'edit', on('bcAssistSave') && 'save', on('bcAssistExport') && 'export', on('bcAssistInterface') && 'interface'].filter(Boolean);
         syncSettingsForm();
         applyAssist();
       }
@@ -793,7 +793,7 @@ function init(root) {
   // path), a double-clicked file opens at launch or while running; in the browser the same input as before.
   const fileHost = getHost({ app: 'bimcraft' });
   const IFC_TYPES = [{ description: 'IFC', extensions: ['.ifc'] }];   // i18n-ignore: a file type label the OS shows
-  const OPEN_TYPES = [{ description: 'IFC, RVT, RFA, DWG, DXF, LAS, LAZ, STEP', extensions: ['.ifc', '.rvt', '.rfa', '.rte', '.rft', '.dwg', '.dxf', '.step', '.stp', '.obj', '.ifcx', '.ifcxml', '.sh3d', '.stf', '.plan', '.gbxml', '.xml', '.gml', '.citygml', '.qif', '.xlsx', '.rvm', '.stpnc', '.cityjson', '.json', '.evo', '.l3d', '.gldf', '.pln', '.pla', '.tpl', '.bpn', '.ccbundle', '.zip', '.igs', '.iges', '.fcstd', '.sldprt', '.f3d', '.f3z', '.ipt', '.iam', '.catpart', '.prt', '.ics', '.sat', '.sab', '.smt', '.smb', '.ad_prt', '.par', '.psm', '.asm', '.pvz', '.eprt', '.easm', '.db1', ...CLOUD_ACCEPT.split(',')] }];   // i18n-ignore: OS file types
+  const OPEN_TYPES = [{ description: 'IFC, RVT, RFA, DWG, DXF, LAS, LAZ, STEP', extensions: ['.ifc', '.rvt', '.rfa', '.rte', '.rft', '.dwg', '.dxf', '.step', '.stp', '.obj', '.ifcx', '.ifcxml', '.ifcjson', '.sqlite', '.sqlite3', '.db', '.h5', '.hdf5', '.ifczip', '.sh3d', '.stf', '.plan', '.gbxml', '.xml', '.gml', '.citygml', '.qif', '.xlsx', '.rvm', '.stpnc', '.cityjson', '.json', '.evo', '.l3d', '.gldf', '.fbx', '.pln', '.pla', '.tpl', '.bpn', '.ccbundle', '.zip', '.igs', '.iges', '.fcstd', '.sldprt', '.f3d', '.f3z', '.ipt', '.iam', '.catpart', '.prt', '.ics', '.sat', '.sab', '.smt', '.smb', '.ad_prt', '.par', '.psm', '.asm', '.pvz', '.eprt', '.easm', '.db1', ...CLOUD_ACCEPT.split(',')] }];   // i18n-ignore: OS file types
   if (fileHost.kind === 'desktop') {
     root.querySelector('label[for="bc-file"]')?.addEventListener('click', (e) => {
       e.preventDefault();
@@ -936,7 +936,7 @@ function init(root) {
   function fillStoreys(model) {
     ui.storeyList.replaceChildren();
     const counts = new Map();
-    for (const b of model.batches) counts.set(b.storey, (counts.get(b.storey) || 0) + b.indices.length / 3);
+    for (const b of model.batches) counts.set(b.storey, (counts.get(b.storey) || 0) + (b.triCount ?? b.indices.length / 3));
     const entries = model.storeys.filter((s) => counts.has(s.id)).map((s) => ({ id: s.id, name: s.name }));
     if (counts.has(-1)) entries.push({ id: -1, name: t('storey.none') });
     for (const s of entries.slice().reverse()) {   // top storey first, like a section
@@ -1177,7 +1177,8 @@ function init(root) {
     editor: () => (ST.mode === 'ifc' && ST.model && ST.editor?.mid != null ? ST.editor : null),
     show: (guids) => {
       if (!ST.viewer) return 0;
-      const keys = [...new Set(keysOfGuids(guids))];
+      let keys = [...new Set(keysOfGuids(guids))];
+      if (keys.length < new Set(guids).size) { ST.guidKeys = null; keys = [...new Set(keysOfGuids(guids))]; }   // the index is older than the element
       if (!keys.length) return 0;
       ST.modelUi?.need3d?.();
       ST.viewer.select(keys); afterPick();
@@ -1186,6 +1187,8 @@ function init(root) {
     },
     selected: () => { const sel = ST.viewer?.selection; if (!sel || !sel.size) return []; const out = []; for (const [g, k] of guidIndex()) if (sel.has(k)) out.push(g); return out; },   // 0.13 MW.100: Mark as
     plan: () => window.bimcraftPlan?.view || null,
+    edit: (op, label) => { ST.editor.modelChange(op, { label, verb: '' }); ST.propIx = null; afterEdit(); },   // Beam bearing's project figures
+    zoomAt: (p) => { if (ST.viewer) ST.viewer.frameAt(toViewer(coordMatrix(), p), 1.5); },
     openClash: () => openLeft(ui.clashDetails, () => renderClash()),
     openModelChecks: () => openLeft(ui.checksDetails, () => renderChecks()),
     openHelp: () => window.cadcraftHelp?.open('design-checks'),

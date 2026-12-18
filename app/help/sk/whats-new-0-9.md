@@ -119,7 +119,7 @@ Toto sa zmenilo v BimCraft 0.8 (2026-11-01) a 0.8.1 (2026-11-02) oproti 0.7. Bim
 
 **Kreslenie a úprava**
 
-- **Presun, kopírovanie, zarovnanie a rozmiestnenie.** Pod {{ui:Zostava}}; {{key:Shift+M}} spustí Presun (obyčajné {{key:M}} je stále Merať). Presun kopíruje za pochodu s {{key:C}}, každý krok je jeden krok späť a funguje v relácii Live TeamWork. Pozrite si [Presun, kopírovanie, zarovnanie a rozmiestnenie](topic:move-align-distribute).
+- **Presun, kopírovanie, zarovnanie a rozmiestnenie.** Pod {{ui:Zostava}}; {{key:Shift+M}} spustí Presun (obyčajné {{key:M}} je stále Merať). Presun kopíruje za pochodu s {{key:C}}, každý krok je jeden krok späť a funguje v relácii TeamWork. Pozrite si [Presun, kopírovanie, zarovnanie a rozmiestnenie](topic:move-align-distribute).
 - **Obrázky pod pôdorysom.** {{ui:Zostava}} › {{ui:Obrázok}} umiestni PNG, JPEG alebo WebP pod pôdorys úrovne alebo na zvislú rovinu. Mierku nastavte dvoma bodmi a posúvajte, otáčajte, zoslabte a zamknite ho. Oblasť skopírovaná v MarkupCraft sa vloží v mierke svojho listu. Pozrite si [Vloženie obrázka pod pôdorys](topic:pictures-as-backgrounds).
 - **Múry zo skenu.** Pri otvorenom skene prídu múry, dvere a miestnosti ako návrhy, ktoré jeden po druhom ponechajte alebo odmietnete, v jednom kroku späť. Nájdu sa len múry v dvoch kolmých smeroch. Pozrite si [Premena skenu na múry](topic:scan-to-walls).
 - **Obkreslenie, perá a schodisko z náčrtu.** {{ui:Obkresliť}} zobrazí inú úroveň čiarkovane pod pôdorysom, {{ui:Perá}} dá múrom, dverám a oknám vlastnú hrúbku čiary v jednom pohľade a {{ui:Náčrt schodiska}} premení chôdzovú čiaru na schodisko. Otvára sa sieť Wavefront OBJ. Pozrite si [Obkreslenie úrovne, perá a schodisko z náčrtu](topic:trace-pens-stairs-obj).

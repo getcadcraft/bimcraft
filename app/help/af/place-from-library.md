@@ -47,7 +47,7 @@ In {{ui:Teken}}, kies die item in die plan. 'n Vierkantige handvatsel verskyn by
 - Druk {{key:R}} om dit 90° te draai.
 - In **Eienskappe** (ook in die 3D-aansig), tik **X**, **Y** en **Rotasie (°)**, of klik **Draai 90°**.
 
-Elke skuif is een ontdoen-stap en reis in Live TeamWork. Die item hou sy itemnommer, sy biblioteekdata en sy hoogte bo die vlak. Nog nie gebou nie: sleep dit in die 3D-aansig.
+Elke skuif is een ontdoen-stap en reis in TeamWork. Die item hou sy itemnommer, sy biblioteekdata en sy hoogte bo die vlak. Nog nie gebou nie: sleep dit in die 3D-aansig.
 
 ## Wat jy behoort te sien
 

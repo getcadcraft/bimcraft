@@ -95,7 +95,7 @@ Les **poignées** sont des points sur l'aperçu : **La dimension** affiche une p
 
 {{ui:Save the family}} vérifie la famille, puis redessine chacune de ses dimensions et recrée chacun de ses éléments, en une seule étape que vous pouvez annuler. Si une dimension ne peut pas être dessinée avec la modification (par exemple, un solide n'aurait pas de largeur pour cette dimension), rien n'est enregistré et l'éditeur indique la dimension concernée.
 
-Si quelqu'un d'autre a enregistré la même famille pendant que votre éditeur était ouvert (dans une session Live TeamWork, ou dans une autre fenêtre), {{ui:Save the family}} refuse et le signale, au lieu de remplacer sa modification par la vôtre. Fermez l'éditeur, rouvrez la famille pour voir sa modification, puis refaites la vôtre.
+Si quelqu'un d'autre a enregistré la même famille pendant que votre éditeur était ouvert (dans une session TeamWork, ou dans une autre fenêtre), {{ui:Save the family}} refuse et le signale, au lieu de remplacer sa modification par la vôtre. Fermez l'éditeur, rouvrez la famille pour voir sa modification, puis refaites la vôtre.
 
 :::note
 La géométrie est enregistrée sous forme de solides propres à IFC : extrusions, révolutions, disques balayés et résultats des opérations booléennes. Rien n'est converti en liste de triangles : les fichiers restent petits et les autres logiciels lisent les formes comme des formes. Les profils comportant des arcs sont enregistrés avec des arcs en IFC4 ; IFC2X3 n'a pas de segments d'arc dans un profil, donc les arcs y sont enregistrés sous forme de courts segments droits.

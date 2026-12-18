@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "මීටර",
   "dp.o.cadcraft.units.in": "අඟල්",
   "dp.o.cadcraft.units.ft": "අඩි",
+  "dp.o.cadcraft.units.usft": "US survey අඩි",
   "dp.p.cadcraft.length.format": "දිග ආකෘතිය",
   "dp.o.cadcraft.length.format.decimal": "දශමය",
   "dp.o.cadcraft.length.format.architectural": "ගෘහ නිර්මාණ",

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "متره",
   "dp.o.cadcraft.units.in": "انچونه",
   "dp.o.cadcraft.units.ft": "فوټونه",
+  "dp.o.cadcraft.units.usft": "د امریکا سروې فټ",
   "dp.p.cadcraft.length.format": "د اوږدوالي بڼه",
   "dp.o.cadcraft.length.format.decimal": "اعشاري",
   "dp.o.cadcraft.length.format.architectural": "معماري",

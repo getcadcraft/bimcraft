@@ -342,7 +342,7 @@ function pickLoop(w, storey, seed, mode) {
 }
 
 // ---- roofs ----
-export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, gables = [], thickness = 8 * IN, guid, edges = '', rake = null, plate = 0, fascia = ROOF_DEFAULTS.fascia, soffit = true, typeKey = '', shape = null, gutters = null, glazing = null } = {}) {
+export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, gables = [], thickness = 8 * IN, guid, edges = '', rake = null, plate = 0, fascia = ROOF_DEFAULTS.fascia, soffit = true, typeKey = '', shape = null, gutters = null, glazing = null, host: hostLevel = null } = {}) {
   const shp = readShape(shape);
   const rty = typeKey ? ensureTypeLine(w, 'roof', typeKey).type : null;   // BK.24: a typed roof is as thick as its type
   if (rty) thickness = typeTotal(rty);
@@ -354,7 +354,7 @@ export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, g
   const plan = roofGeometry(outline.poly, kinds, { thickness, plate: 0, fascia, soffit });
   if (plan.error) throw Object.assign(new Error(plan.error), { key: plan.error });
   const levels = readLevels(w), lv = levelOf(levels, storey);
-  const host = lv.above || lv.level;
+  const host = levels.find((l) => l.id === hostLevel) || lv.above || lv.level;   // a generated building keeps its roof on its own top level
   const st = w.api.GetLine(w.mid, host.id, false);
   const lp = w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0);
   const g = w.gid(guid);

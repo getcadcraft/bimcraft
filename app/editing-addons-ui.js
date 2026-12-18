@@ -10,6 +10,7 @@ import { elementText, elementCsv } from './clipboard.js';
 import { handoverBundleFiles } from './handover-docs.js';
 import { mountAlignments3d } from './alignments-3d.js';   // 0.11 IFC43.3: an IFC 4.3 file's alignments drawn in 3D
 import { keeper as keepCopy } from './render/keep-copy.js';   // 0.14 MW.362
+import { mountPackSave } from './ifc-pack-ui.js';
 import { mountSchemaPick } from './ifc-schema-ui.js';   // 0.11 IFC43.2: the IFC version beside Save as IFC
 import { tidyForExport } from './ifc-export-tidy.js';   // 0.12 (#1984, #1986, #1987): the saved IFC mended for strict readers
 import { readConversion } from './georef-model.js';   // 0.12 #1984: a model not on a map is told where to place it
@@ -18,6 +19,7 @@ export function mountEditingAddons(ctx) {
   const { ST, ui, status, guard, rebuild, download, syncEdit, copyText, root } = ctx;
   ST.alignUi = mountAlignments3d({ ST });   // draw() after a model opens (ifc-open-ui.js)
   const schemaPick = ST.schemaPick = mountSchemaPick({ ST, ui, status });   // the IFC version list (rebuilt in renderChanges), and the move to 4.3 when one is asked for
+  const packSave = mountPackSave({ ST, ui, status, guard, schemaPick, root, get fileHost() { return ctx.fileHost; } });   // Save a copy as .ifczip / .ifcxml
 
   // ---- Editing ----
   const readRow = (k, v) => [el('dt', {}, k), el('dd', {}, v === null || v === undefined ? '' : String(v))];
@@ -129,6 +131,7 @@ export function mountEditingAddons(ctx) {
     ui.save.disabled = !unsaved && !ST.editor?.recovered && !ST.editor?.isNew && !(ST.ifcName && !/\.ifc$/i.test(ST.ifcName));   // owner 2026-12-14: a .rvt document can always be saved as IFC
     ctx.syncAutosave();
     schemaPick.sync();
+    packSave.sync();
     ui.save.lastChild.textContent = ' ' + (unsaved ? t('save.ifc.count', { n: unsaved }) : t('save.ifc'));
     syncEdit();
     ST.addons?.changed('model');   // 0.5 AO.7: after an edit, an undo, a rebuild or a new model

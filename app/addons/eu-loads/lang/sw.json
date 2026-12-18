@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Mizigo ya joto na ubaridi ya Ulaya",
   "eul.tab": "Mizigo ya Ulaya",
+  "eul.show.design": "Mzigo wa joto wa usanifu (mizigo ya Ulaya)",
   "eul.notice": "Msaada wa usanifu kwa mbunifu wa HVAC, si cheti. Mzigo wa joto wa usanifu unafuata mbinu ya EN 12831-1:2017 na matokeo ya kila saa yanafuata mbinu ya EN ISO 52016-1:2017, yameandikwa hapa kutoka kwenye mbinu zenyewe. Hakuna thamani ya kiambatisho cha kitaifa iliyojumuishwa: thamani zilizowekwa alama ya \"Unaweka mwenyewe\" ni zako kuandika kutoka nakala yako ya kiwango. Kagua kila matokeo kabla ya kuchagua ukubwa wa vifaa kutokana nayo.",
   "eul.method": "Mbinu: mzigo wa joto wa usanifu {heat}; joto na ubaridi wa kila saa {hourly}; sakafu zilizo ardhini {ground} (bamba juu ya ardhi).",
   "eul.sec.country": "Nchi na thamani za kitaifa",

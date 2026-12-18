@@ -13,6 +13,10 @@ BimCraft reads files on your computer, in the browser tab. **Nothing is uploaded
 | Format | Extensions | What you get |
 |---|---|---|
 | IFC | `.ifc` | The model in 3D, storeys, element counts and every element's properties. Names, tags and single property values can be changed. |
+| FBX | `.fbx` | Lab build: the meshes of a modeling program in 3D, with their names, groups and colors. Beside an open building it is a reference model: see [See several models together](topic:several-models#a-model-from-a-mesh-program-fbx). |
+| Zipped IFC | `.ifczip` | Lab build: the first `.ifc` or `.ifcxml` inside the zip, opened like any IFC. The model keeps the zip's name, so {{ui:Save as IFC}} writes a `.ifc` of that name. |
+| IFC written as XML | `.ifcxml` | Lab build: the IFC4 and IFC 4.3 forms, opened like any IFC. The IFC2x3 form is not read. |
+| IFC written as JSON | `.json` `.ifcjson` | Lab build: the ifcJSON form (IFC2X3, IFC4, IFC 4.3), opened like any IFC. A `.json` file that is not ifcJSON is not taken for one. |
 | Project and family files | `.rvt` `.rfa` `.rte` `.rft` | A file card: release, build, worksharing, project information, family parameters, linked files and the preview picture. No 3D. |
 | DWG | `.dwg` | The drawing in 2D: model space, every sheet, layers, linked drawings, images and print view. Model space in 3D too. Formats from AutoCAD 2000 to 2018 are the ones checked. |
 | DXF | `.dxf` | The same as DWG. |
@@ -28,7 +32,6 @@ BimCraft decides what a file is by looking at its first bytes as well as its nam
 
 ### Not opened
 
-- `.ifczip` and `.ifcxml`: BimCraft says ".ifczip is not supported yet. Save or export the model as a plain .ifc file." Unzip the `.ifczip` (it holds a plain `.ifc`) or export again as plain IFC.
 - DGN drawings are listed in a folder report but do not open.
 - PDF, images and office files do not open on their own. Images are used as pictures inside a DWG, and {{ui:Build}} › {{ui:From a drawing…}} turns the pages of a PDF or a scan into walls: see [Walls from a set of plans](topic:walls-from-plans).
 
@@ -39,7 +42,22 @@ BimCraft decides what a file is by looking at its first bytes as well as its nam
 | You click | You get | Where |
 |---|---|---|
 | {{ui:Save as IFC}} | A new IFC file with your edits, named "*original name* (edited).ifc" | Your browser's downloads folder |
+| {{ui:Save a copy as…}} › {{ui:Zipped IFC (.ifczip)}} (lab build) | A zip holding one `.ifc` of the same name, with every change | Your browser's downloads folder |
+| {{ui:Save a copy as…}} › {{ui:IFC XML (.ifcxml)}} (lab build) | The model written as XML, with every change | Your browser's downloads folder |
+| {{ui:Save a copy as…}} › {{ui:IFC as JSON (.json)}} (lab build) | The model written as JSON, with every change | Your browser's downloads folder |
 | {{ui:Download CSV}} in the equipment schedule | A CSV of the items in the list, named "*drawing name* equipment.csv" | Your browser's downloads folder |
+
+### Zipped IFC, IFC XML and IFC as JSON (lab build)
+
+With an IFC model open, the list {{ui:Save a copy as…}} under {{ui:Close}} in the {{ui:File}} panel writes the model as it stands, edits included, in one of three other forms. It is a **copy**: the open model keeps its name, and changes you have not saved stay marked as unsaved. The copy follows the {{ui:IFC version}} list.
+
+- IFC XML exists here in its IFC4 and IFC 4.3 forms, so a copy of an IFC2x3 model is moved to IFC4 first, and the status line says so.
+- Every element is written on its own and points at the others by number. A program that only reads the nested style of IFC XML may not take it.
+- Pictures kept beside the model (not inside it) are not in a copy.
+- IFC XML and IFC as JSON are several times larger than the same model as `.ifc`. Use {{ui:Zipped IFC (.ifczip)}} to make a file smaller.
+- IFC as JSON keeps the model's own IFC version. Every item is in one `data` list with its `type`; names are written in camel case (`globalId`, `name`), and one item points at another with `{"type": …, "ref": …}`. Items that have no GlobalId in IFC get a short number in `globalId` so they can be pointed at.
+
+From the command line, `cadcraft info` reads `.ifc`, `.ifczip`, `.ifcxml` and IFC as JSON. `cadcraft convert model.ifc model.json --as ifcjson` writes JSON, and `cadcraft convert model.json model.ifc` turns it back into IFC.
 
 ### IFC from an opened CAD file
 

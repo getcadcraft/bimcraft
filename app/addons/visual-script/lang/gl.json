@@ -114,5 +114,15 @@
   "choice.window": "xanela",
   "choice.concrete": "formigón",
   "choice.wood": "madeira",
+  "tool": "Ferramenta",
+  "tool.find": "Buscar unha ferramenta",
+  "tool.close": "Pechar",
+  "tool.none": "Non coincide ningunha ferramenta.",
+  "tool.nomodel": "Abra ou comece primeiro un modelo.",
+  "tool.required": "obrigatoria",
+  "tool.unknown": "ferramenta descoñecida {name}",
+  "err.json": "{port}: non é un JSON válido.",
+  "port.made": "creado",
+  "port.result": "resultado",
   "port.levels": "niveis"
 }

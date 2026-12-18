@@ -23,7 +23,7 @@ Punto oĩ mbohapy: clic 3D vista-pe ikatu, Move oñeporavo rire: pointer oñemo�
 
 Pared oguereko pórtico ha ventana. Piso drawn-pe oguereko abertura. Ambiente, piso ha cielorraso paredes ojeguerohorýva ojehechaukáva oñemoambue. Pared ojoapy ojogueru ndoñemoambueiva.
 
-Mboguejy peteĩ cambio: peteĩ {{key:Mod+Z}} oñemboguejy, ha ojegueru opavave Live TeamWork sesión-pe. Biblioteca mbaʼe emoĩva ndaikatúi kopia ko modo-pe; eiporu {{ui:Edit}} › {{ui:Copy}} ha {{ui:Paste}}.
+Mboguejy peteĩ cambio: peteĩ {{key:Mod+Z}} oñemboguejy, ha ojegueru opavave TeamWork sesión-pe. Biblioteca mbaʼe emoĩva ndaikatúi kopia ko modo-pe; eiporu {{ui:Edit}} › {{ui:Copy}} ha {{ui:Paste}}.
 
 ## Align
 

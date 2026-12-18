@@ -58,6 +58,7 @@ import { t as tr } from './i18n.js';
 import { FIXTURE_KINDS, fixtureOf } from './mep/fixtures.js';
 import { classesFor } from './ifc-place.js';   // DC.123
 import { categoryClasses, categoryOf, isCategory, HOSTINGS, GENERIC, isPaperCategory } from './family-categories.js';   // DC.123
+import { parseDeclared, clampInput, stampOf, cachedBuild, MAX_SCRIPT, MAX_BUILDS, SCRIPT_LANGS } from './family-script.js';   // MW.968: families from a script
 
 export const FAMILY_FORMAT = 'cadcraft-family';
 export const FAMILY_PSET = 'CadCraft_Family';
@@ -147,6 +148,20 @@ export function readFamily(obj) {
   if (!isObj(obj)) return { ok: false, family: null, errors: [err('fam.err.notfamily')] };
   if (obj.format !== FAMILY_FORMAT) return { ok: false, family: null, errors: [err('fam.err.notfamily')] };
   if (obj.version !== 1) return { ok: false, family: null, errors: [err('fam.err.version', { v: String(obj.version).slice(0, 12) })] };
+  // MW.968: a script family's parameters and hotspots are what its comment lines declare; its solids come from running it
+  let script = null, declared = null;
+  if (isObj(obj.script)) {
+    const s = obj.script;
+    if (!SCRIPT_LANGS.includes(s.lang) || typeof s.text !== 'string' || s.text.length > MAX_SCRIPT) return { ok: false, family: null, errors: [err('fam.err.script.text')] };
+    if (obj.host === 'wall') return { ok: false, family: null, errors: [err('fam.err.script.hosted')] };
+    declared = parseDeclared(s.text);
+    if (!declared.ok) return { ok: false, family: null, errors: [err('fam.err.script.declare', { line: declared.line, name: declared.name })] };
+    script = { lang: s.lang, text: s.text };
+    const labels = new Map((Array.isArray(obj.params) ? obj.params : []).filter(isObj).map((p) => [p.key, p.label]));
+    obj = { ...obj, params: declared.inputs.map((p) => ({ key: p.key, kind: p.kind, value: p.value, ...(labels.get(p.key) ? { label: labels.get(p.key) } : {}) })),
+      hotspots: declared.handles.map((h, i) => ({ id: 'h' + (i + 1), kind: 'point', axis: h.axis, drives: h.input, at: h.at })),
+      solids: [], booleans: [], parts: [], planes: [], connectors: [], symbol: undefined, script: s };
+  }
   const f = { format: FAMILY_FORMAT, version: 1 };
   if (Number.isInteger(obj.revision) && obj.revision >= 0 && obj.revision < 1e9) f.revision = obj.revision;   // 0.7 BIM-FAM-SOLID: which save an editor opened (saveFamily refuses a stale one)
   f.key = typeof obj.key === 'string' && KEY_RE.test(obj.key) ? obj.key : bad('fam.err.key');
@@ -168,6 +183,7 @@ export function readFamily(obj) {
   } else if (f.ifc.class === 'IfcDoor' || f.ifc.class === 'IfcWindow') f.ifc.class = 'IfcBuildingElementProxy';
   if (obj.starter === true) f.starter = true;
   if (obj.fixture !== undefined && obj.fixture !== null && obj.fixture !== '') { if (f.host === 'wall' || !FIXTURE_KINDS.includes(obj.fixture)) bad('fam.err.fixture'); else f.fixture = obj.fixture; }
+  if (script) f.script = script;
   // parameters
   const params = Array.isArray(obj.params) ? obj.params.slice(0, LIMITS.params + 1) : [];
   if (params.length > LIMITS.params) bad('fam.err.toomany', { what: 'params', n: LIMITS.params });
@@ -186,6 +202,7 @@ export function readFamily(obj) {
     }
     f.params.push(q);
   }
+  if (script) for (const q of f.params) { const d = declared.inputs.find((p) => p.key === q.key); if (d && d.min !== undefined) { q.min = d.min; q.max = d.max; } if (d?.choices) q.choices = d.choices; }
   if (f.host === 'wall') for (const k of ['Width', 'Height']) {
     const p = f.params.find((x) => x.key === k);
     if (!p || p.kind !== 'length' || p.formula || p.instance) bad('fam.err.needs', { name: k });   // a door's width and height are its size
@@ -283,7 +300,7 @@ export function readFamily(obj) {
     }
     f.parts.push(q);
   }
-  if (!f.solids.length && !f.parts.length && !isPaperCategory(f.category)) bad('fam.err.nosolids');   // MW.698: a head is its 2D symbol
+  if (!script && !f.solids.length && !f.parts.length && !isPaperCategory(f.category)) bad('fam.err.nosolids');   // MW.698: a head is its 2D symbol
   // connectors (kept out of the recipe when there are none, so families without them read and write as before)
   const conns = Array.isArray(obj.connectors) ? obj.connectors : [];
   if (conns.length && f.host === 'wall') bad('fam.err.connhosted');
@@ -326,6 +343,16 @@ export function readFamily(obj) {
   if (!f.hotspots.length) delete f.hotspots;
   const symbol = readSymbol(obj.symbol, { bad, hosted: f.host === 'wall' });   // 0.7 BIM-FAM-MORE (2): its own 2D symbol
   if (symbol) f.symbol = symbol;
+  // MW.968: what the script built at each size, kept so the family still draws without the add-on (each read as a family of its own)
+  if (script && isObj(obj.script.builds)) {
+    const builds = {};
+    for (const [stamp, b] of Object.entries(obj.script.builds).slice(-MAX_BUILDS)) {
+      if (!/^s[0-9a-z]+-[0-9a-z]+$/.test(stamp) || !isObj(b)) continue;
+      const r = readFamily({ format: FAMILY_FORMAT, version: 1, key: f.key, name: f.name || 'Script', kind: f.kind, host: 'none', category: f.category, params: [], solids: b.solids, booleans: b.booleans, parts: b.parts });
+      if (r.ok) builds[stamp] = { solids: r.family.solids, booleans: r.family.booleans, ...(r.family.parts ? { parts: r.family.parts } : {}) };
+    }
+    if (Object.keys(builds).length) f.script.builds = builds;
+  }
   // sizes kept in a family file
   if (Array.isArray(obj.sizes)) {
     f.sizes = [];
@@ -441,9 +468,10 @@ export function sizeValues(fam, values = {}) {
   const out = {};
   for (const p of sizeParams(fam)) {
     const given = values?.[p.key];
-    if (isWordKind(p.kind)) { out[p.key] = given === undefined || given === null ? p.value : cleanValue(p.kind, given); continue; }
+    if (isWordKind(p.kind)) { out[p.key] = given === undefined || given === null ? p.value : cleanValue(p.kind, given); if (p.choices) out[p.key] = clampInput(p, out[p.key]); continue; }
     const v = Number(given);
     out[p.key] = Number.isFinite(v) ? cleanValue(p.kind, v) : p.value;
+    if (p.min !== undefined) out[p.key] = clampInput(p, out[p.key]);   // MW.968: a script's declared range
   }
   return out;
 }
@@ -456,11 +484,16 @@ export function sizeKey(fam, values) {
 export function defaultSizeName(fam, values, fmt = (mm) => String(Math.round(mm))) {
   const v = sizeValues(fam, values);
   const lens = sizeParams(fam).filter((p) => p.kind === 'length').map((p) => p.key);
-  const keys = ['Width', 'Height'].every((k) => k in v) ? ['Width', 'Height'] : lens.slice(0, 3);
+  const keys = fam.script ? sizeParams(fam).map((p) => p.key).slice(0, 6) : ['Width', 'Height'].every((k) => k in v) ? ['Width', 'Height'] : lens.slice(0, 3);   // MW.968: a script's counts tell sizes apart too
   return keys.length ? keys.map((k) => fmt(v[k])).join(' × ') : fam.name;
 }
 
 export function evaluateFamily(fam, values = {}, ctx = {}) {
+  if (fam.script) {   // MW.968: the solids the script built at these values, then evaluated like any family's
+    const built = cachedBuild(fam, stampOf(fam.script.text, sizeValues(fam, values)));
+    if (!built) return { ok: false, error: err('fam.err.script.notbuilt') };
+    fam = { ...fam, script: null, solids: built.solids, booleans: built.booleans, parts: built.parts };
+  }
   const rank = Number.isInteger(ctx.detail) ? Math.min(2, Math.max(0, ctx.detail)) : typeof ctx.detail === 'string' ? (ctx.detail === 'auto' ? 2 : detailRank(ctx.detail)) : 2;   // the detail level asked for: 0 coarse, 1 medium, 2 fine (default)
   const env = {}, texts = {};   // numbers an expression may use; words (text, material, fill) beside them
   try {
@@ -896,6 +929,14 @@ export function storeFamily(w, fam, { update = false } = {}) {
 /** The recipe as kept in the file: sizes live as types, so they are left out. */
 function stripFile(fam) { const { sizes, revision, ...rest } = fam; void sizes; void revision; return rest; }
 
+/** MW.968: the script's build for this size goes into the family stored in the file. */
+function keepBuild(w, fam, values) {
+  if (!fam.script) return;
+  const stamp = stampOf(fam.script.text, sizeValues(fam, values)), built = cachedBuild(fam, stamp), g = familyIndex(w).groups.get(fam.key);
+  if (!built || !g?.fam?.script || g.fam.script.text !== fam.script.text || g.fam.script.builds?.[stamp]) return;
+  g.fam = { ...g.fam, script: { ...g.fam.script, builds: { ...g.fam.script.builds, [stamp]: built } } };
+  w.upsertPset(g.id, FAMILY_PSET, [['Key', 'IFCIDENTIFIER', fam.key], ['Category', 'IFCLABEL', fam.category || fam.kind], ['Version', 'IFCINTEGER', g.revision || 1], ['Recipe', 'IFCTEXT', JSON.stringify(stripFile(g.fam))]]);
+}
 /** The type for a size of a family: found by its values, else made (with its maps) and assigned to the family's group. */
 export function sizeTypeFor(w, fam, values, { name = null, op = null } = {}) {
   const idx = familyIndex(w), key = sizeKey(fam, values);
@@ -951,6 +992,7 @@ export const evalCtx = (w, extra = {}) => ({ detail: familyDetail(w), resolve: (
 export function writeSizeMaps(w, typeId, fam, values) {
   const ev = evaluateFamily(fam, values, evalCtx(w));
   if (!ev.ok) throw Object.assign(new Error(ev.error.key), { key: ev.error.key, fill: ev.error.fill });
+  keepBuild(w, fam, values);
   const ctx = w.contexts();
   const body = bodyItems(w, ev);
   const reps = [['body', 'Body', body.type, body.items]];

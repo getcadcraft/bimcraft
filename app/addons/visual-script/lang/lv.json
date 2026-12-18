@@ -115,5 +115,15 @@
   "choice.window": "logs",
   "choice.concrete": "betons",
   "choice.wood": "koks",
+  "tool": "Rīks",
+  "tool.find": "Atrast rīku",
+  "tool.close": "Aizvērt",
+  "tool.none": "Neviens rīks neatbilst.",
+  "tool.nomodel": "Vispirms atveriet vai izveidojiet modeli.",
+  "tool.required": "obligāts",
+  "tool.unknown": "nezināms rīks: {name}",
+  "err.json": "{port}: nav derīgs JSON.",
+  "port.made": "izveidots",
+  "port.result": "rezultāts",
   "port.levels": "līmeņi"
 }

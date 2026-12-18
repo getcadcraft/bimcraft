@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "ແມັດ",
   "dp.o.cadcraft.units.in": "ນິ້ວ",
   "dp.o.cadcraft.units.ft": "ຟຸດ",
+  "dp.o.cadcraft.units.usft": "ຟຸດສຳຫຼວດສະຫະລັດ",
   "dp.p.cadcraft.length.format": "ຮູບແບບຄວາມຍາວ",
   "dp.o.cadcraft.length.format.decimal": "ທົດສະນິຍົມ",
   "dp.o.cadcraft.length.format.architectural": "ສະຖາປັດຕະຍະກຳ",

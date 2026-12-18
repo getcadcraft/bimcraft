@@ -3,7 +3,7 @@ title: The electrical plan
 summary: Place outlets, switches, lights, sensors, junction boxes and panels on the plan with the same symbols as CadCraft's Electrical add-on, link switches to the lights they turn on, and list devices and circuits in the schedules.
 section: tasks
 order: 27
-keywords: electrical, electrical plan, outlet, receptacle, duplex, switch, three-way, dimmer, light, ceiling light, recessed light, downlight, motion sensor, junction box, panel, distribution board, circuit, load, watts, amps, switch leg, device schedule, panel schedule
+keywords: electrical, electrical plan, outlet, receptacle, duplex, switch, three-way, dimmer, light, ceiling light, recessed light, downlight, motion sensor, junction box, panel, distribution board, circuit, load, watts, amps, switch leg, device schedule, panel schedule, working space, working clearance, dedicated space, panel clearance, clear space, panelboard, bottom of panel
 ---
 
 ## What you'll do
@@ -36,6 +36,25 @@ Every device knows the room it stands in. A device on a wall is in the room it f
 It is kept up to date: rename or renumber the room, move the device, or move a wall, and the room follows in the same step. A device on the outside face of a building, or in a space that is not a room, says it is not in a room.
 
 The room is also written into the file, in the device's property set `CadCraft_Location` (Room, RoomNumber, RoomName), so Find, Color by property and a tag schedule can use it, and so can another program. Plan symbols and elements linked to a symbol get the same set; see [Symbol palette](topic:symbol-palette).
+
+## Space around a panel
+
+A panel needs room around it. BimCraft draws two spaces for every panel and checks what is in them:
+
+- The **working space**, in front of the panel, where a person stands to work on it: by default 914 mm (3'-0") deep, as wide as the panel but at least 762 mm (2'-6"), from the floor to 1981 mm (6'-6") or to the top of the panel if that is higher.
+- The **dedicated space**, the panel's own width and depth from the floor to 1829 mm (6'-0") above the top of the panel, or up to the first floor or ceiling over the panel if that is lower.
+
+On the plan both are dashed outlines; the working space also has a diagonal. They are notes on the drawing: you cannot pick them, they are not counted in schedules, and they are not written to the IFC file as elements. With the plan's Electrical tool in your hand, the 3D view shows the two as faint boxes.
+
+**What is listed.** In the **Circuits** tab of the calculations pane, and in Problems after you click {{ui:Check}} there, each thing that is in a space is listed with the panel's tag: walls and columns, pipes, ducts and their fittings, plumbing fixtures, equipment, furniture, other built objects with a shape, and other electrical devices. Click a line to pick the panel and the thing and look at them. A crossing of 5 mm or less is not listed.
+
+**What is not listed.** The panel's own wall; floors, ceilings and roofs; a second panel beside it on the same wall (the two share the working space); in the dedicated space, electrical things such as cable trays, conduits and other panels. Doors and windows are not checked, so look yourself at a door that swings into the working space. Things in linked models are not looked at. A wall counts as solid along its whole length, also where it has a door or other opening.
+
+**Your own figures.** Pick a panel and, in **Properties**, type **Bottom edge above floor** to move it, or a **Working space depth** of its own (leave it empty for the project's). A deeper working space, for a higher voltage or for live parts on the other side, is for you to type: BimCraft does not know which applies. To have no spaces for one panel, type the reason in **No spaces for this panel**; the panel is then listed once as skipped, with your reason. The project's figures, and the switch **Panel spaces** that turns the outlines and findings off, are in **Limits and capacity table** in the Circuits tab; they are saved in the model.
+
+:::note
+The starting figures are commonly published dimensions of the usual rules for space around panelboards. Drawing and checking them is an aid to the design, not a code check: the authority having jurisdiction decides what applies to your installation.
+:::
 
 ## Let your assistant place them
 

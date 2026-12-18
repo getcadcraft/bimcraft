@@ -114,5 +114,15 @@
   "choice.window": "παράθυρο",
   "choice.concrete": "σκυρόδεμα",
   "choice.wood": "ξύλο",
+  "tool": "Εργαλείο",
+  "tool.find": "Εύρεση εργαλείου",
+  "tool.close": "Κλείσιμο",
+  "tool.none": "Κανένα εργαλείο δεν ταιριάζει.",
+  "tool.nomodel": "Ανοίξτε ή ξεκινήστε πρώτα ένα μοντέλο.",
+  "tool.required": "απαιτείται",
+  "tool.unknown": "άγνωστο εργαλείο {name}",
+  "err.json": "{port}: δεν είναι έγκυρο JSON.",
+  "port.made": "δημιουργήθηκε",
+  "port.result": "αποτέλεσμα",
   "port.levels": "στάθμες"
 }

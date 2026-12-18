@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метри",
   "dp.o.cadcraft.units.in": "Дюйми",
   "dp.o.cadcraft.units.ft": "Фути",
+  "dp.o.cadcraft.units.usft": "US survey feet",
   "dp.p.cadcraft.length.format": "Формат довжини",
   "dp.o.cadcraft.length.format.decimal": "Десятковий",
   "dp.o.cadcraft.length.format.architectural": "Архітектурний",

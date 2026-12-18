@@ -113,5 +113,15 @@
   "choice.window": "បង្អួច",
   "choice.concrete": "បេតុង",
   "choice.wood": "ឈើ",
+  "tool": "ឧបករណ៍",
+  "tool.find": "ស្វែងរកឧបករណ៍",
+  "tool.close": "បិទ",
+  "tool.none": "គ្មានឧបករណ៍ត្រូវគ្នាទេ។",
+  "tool.nomodel": "សូមបើក ឬចាប់ផ្តើមម៉ូដែលជាមុនសិន។",
+  "tool.required": "ត្រូវការ",
+  "tool.unknown": "ឧបករណ៍មិនស្គាល់៖ {name}",
+  "err.json": "{port} ៖ មិនមែនជា JSON ត្រឹមត្រូវទេ។",
+  "port.made": "បានបង្កើត",
+  "port.result": "លទ្ធផល",
   "port.levels": "កម្រិត"
 }

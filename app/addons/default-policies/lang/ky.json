@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метрлер",
   "dp.o.cadcraft.units.in": "Дюймдор",
   "dp.o.cadcraft.units.ft": "Футтар",
+  "dp.o.cadcraft.units.usft": "АКШ геодезиялык футтары",
   "dp.p.cadcraft.length.format": "Узундуктун форматы",
   "dp.o.cadcraft.length.format.decimal": "Ондук",
   "dp.o.cadcraft.length.format.architectural": "Архитектуралык",

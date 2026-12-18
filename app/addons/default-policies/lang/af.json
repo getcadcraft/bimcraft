@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Meter",
   "dp.o.cadcraft.units.in": "Duim",
   "dp.o.cadcraft.units.ft": "Voet",
+  "dp.o.cadcraft.units.usft": "Amerikaanse opmetingsvoet",
   "dp.p.cadcraft.length.format": "Lengte-formaat",
   "dp.o.cadcraft.length.format.decimal": "Desimaal",
   "dp.o.cadcraft.length.format.architectural": "Argitektonies",

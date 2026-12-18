@@ -70,7 +70,7 @@ export function mountVisAgents(ctx) {
     if (ban) {
       ban.hidden = !c.enabled || !on.length;
       const who = on.length ? on[on.length - 1].client?.name || t('set.assist.activity.someone') : '';
-      ban.querySelector('p').textContent = on.length ? t(c.groups.includes('edit') ? 'assist.banner.edit' : c.groups.includes('suggest') ? 'assist.banner.suggest' : 'assist.banner.read', { client: who }) : '';
+      ban.querySelector('p').textContent = on.length ? t(c.groups.includes('edit') ? 'assist.banner.edit' : c.groups.includes('suggest') ? 'assist.banner.suggest' : 'assist.banner.read', { client: who }) + (c.groups.includes('interface') ? ' ' + t('assist.banner.interface') : '') : '';
     }
     const list = settingsDlg?.querySelector('[data-bc-assist-log] ol');
     if (list && settingsDlg.open) {

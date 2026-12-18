@@ -112,6 +112,43 @@ def({
   wgsl: (P) => ({ pre: '', out: { color: v3(lin(P.color)) } }),
 });
 
+// ---------------------------------------------------------------- input: the surface's geometry (shading/geo.js)
+// The values come from the baked picture's own axes: `C.geo(q, i, space)` reads one (js: a function of u, v; wgsl: an
+// expression of uv). Each renderer finds them per vertex (render/materials.js geoUV).
+const SPACE = { id: 'frame', kind: 'enum', def: 'object', options: ['object', 'world'] };
+const XYZ = [{ id: 'x', kind: 'f' }, { id: 'y', kind: 'f' }, { id: 'z', kind: 'f' }];
+const vectorNode = (type, q, params) => def({
+  type, cat: 'input', outputs: [{ id: type, kind: 'v3' }, ...XYZ], params,
+  js: (P, C) => {
+    const r = [0, 1, 2].map((i) => C.geo(q, i, P.frame));
+    return (u, v, I, O) => { O.x = r[0](u, v); O.y = r[1](u, v); O.z = r[2](u, v); O[type][0] = O.x; O[type][1] = O.y; O[type][2] = O.z; };
+  },
+  wgsl: (P, C) => {
+    const [x, y, z] = [0, 1, 2].map((i) => C.geo(q, i, P.frame));
+    return { pre: '', out: { [type]: `vec3f(${x}, ${y}, ${z})`, x, y, z } };
+  },
+});
+vectorNode('position', 'p', [SPACE, { id: 'min', kind: 'float', def: -5, min: -100000, max: 100000 }, { id: 'max', kind: 'float', def: 5, min: -100000, max: 100000 }]);
+vectorNode('normal', 'n', [SPACE]);
+def({
+  type: 'height', cat: 'input', outputs: [{ id: 'fraction', kind: 'f' }, { id: 'meters', kind: 'f' }],
+  params: [SPACE, { id: 'min', kind: 'float', def: 0, min: -100000, max: 100000 }, { id: 'max', kind: 'float', def: 3, min: -100000, max: 100000 }],
+  js: (P, C) => {
+    const h = C.geo('p', 2, P.frame), lo = P.min, span = P.max - P.min;
+    return (u, v, I, O) => { O.meters = h(u, v); O.fraction = span !== 0 ? clamp01((O.meters - lo) / span) : O.meters < lo ? 0 : 1; };
+  },
+  wgsl: (P, C) => {
+    const h = C.geo('p', 2, P.frame), span = P.max - P.min;
+    return { pre: `let h = ${h};`, out: { meters: 'h', fraction: span !== 0 ? `clamp((h - ${f(P.min)}) / ${f(span)}, 0.0, 1.0)` : `select(1.0, 0.0, h < ${f(P.min)})` } };
+  },
+});
+def({
+  type: 'slope', cat: 'input', outputs: [{ id: 'slope', kind: 'f' }, { id: 'angle', kind: 'f' }],
+  params: [SPACE],
+  js: (P, C) => { const a = C.geo('slope', 0, P.frame); return (u, v, I, O) => { O.angle = a(u, v); O.slope = clamp01(O.angle / 90); }; },
+  wgsl: (P, C) => ({ pre: `let a = ${C.geo('slope', 0, P.frame)};`, out: { angle: 'a', slope: 'clamp(a / 90.0, 0.0, 1.0)' } }),
+});
+
 // ---------------------------------------------------------------- textures
 /** Bilinear lookup, wrapping, of a prepared image ({w, h, data RGBA8, rows bottom-up}) — the same taps as the WGSL `img`. */
 export function imageAt(im, u, v, out) {

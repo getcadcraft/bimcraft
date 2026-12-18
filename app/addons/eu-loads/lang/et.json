@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Euroopa küte- ja jahutuskoormused",
   "eul.tab": "Euroopa koormused",
+  "eul.show.design": "Arvutuslik soojuskoormus (Euroopa koormused)",
   "eul.notice": "Projekteerija abivahend HVAC-projekteerijale, mitte sertifikaat. Projekteerimisliku küttekoormuse arvutus järgib standardi EN 12831-1:2017 meetodit ning tunniviisilised tulemused standardi EN ISO 52016-1:2017 meetodit, mis on siin kirjutatud meetodite endi järgi. Riigi lisaväärtusi ei ole kaasas: väärtused, mis on märgitud „Sisestad ise“, tuleb sisestada oma standardi eksemplarist. Kontrolli iga tulemust enne, kui seadmeid selle järgi mõõdad.",
   "eul.method": "Meetodid: projekteerimisliku küttekoormus {heat}; tunniviisiline küte ja jahutus {hourly}; maapinnal olevad põrandad {ground} (plaat maapinnal).",
   "eul.sec.country": "Riik ja riigi väärtused",

@@ -17,6 +17,8 @@
  *   boundsOf(batches, keys) → { min: [x,y,z], max: [x,y,z] } | null
  */
 
+import { instRunBox } from './ifc-instances.js';
+
 export const HIDDEN = 0, SOLID = 1, GHOST = 2;
 
 export class Visibility {
@@ -195,9 +197,10 @@ export function boundsOf(batches, keys) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   let any = false;
   for (const b of batches) {
-    const E = b.elems, P = b.positions;
+    const E = b.elems, P = b.inst ? null : b.positions;
     for (let r = 0; r < E.ids.length; r++) {
       if (!want.has(E.ids[r])) continue;
+      if (b.inst) { instRunBox(b, r, min, max); any = true; continue; }
       for (let v = E.v0[r], vEnd = E.v0[r] + E.vn[r]; v < vEnd; v++) {
         for (let k = 0; k < 3; k++) { const x = P[v * 3 + k]; if (x < min[k]) min[k] = x; if (x > max[k]) max[k] = x; }
       }
@@ -212,12 +215,13 @@ export function boundsMapOf(batches, keys) {
   const want = keys instanceof Set ? keys : new Set(keys);
   const out = new Map();
   for (const b of batches) {
-    const E = b.elems, P = b.positions;
+    const E = b.elems, P = b.inst ? null : b.positions;
     for (let r = 0; r < E.ids.length; r++) {
       const key = E.ids[r];
       if (!want.has(key)) continue;
       let bb = out.get(key);
       if (!bb) { bb = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; out.set(key, bb); }
+      if (b.inst) { instRunBox(b, r, bb.min, bb.max); continue; }
       for (let v = E.v0[r], vEnd = E.v0[r] + E.vn[r]; v < vEnd; v++) {
         for (let k = 0; k < 3; k++) { const x = P[v * 3 + k]; if (x < bb.min[k]) bb.min[k] = x; if (x > bb.max[k]) bb.max[k] = x; }
       }

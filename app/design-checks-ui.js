@@ -5,12 +5,15 @@
  * shown, after an edit, an undo or a change of units. It writes nothing; a finding's own button (an add-on's) may.
  *
  *   mountDesignChecks({ box, editor(), show(guids) → count, selected() → [GlobalId] (0.13 MW.100 Mark as), plan() → PlanView | null (the Living drawing), openClash(), openModelChecks(), openHelp(), status(text, bad),
+ *     edit(op, label) (writes to the model, one undo step), zoomAt([x, y, z] model mm) (the Beam bearing group's Show),
  *     rulesOn(), coverage() → { places, covers, review } | null (DOME.31: the picked places' packs, via the regulations add-on), openPlaces() → bool }) → { shown(), render(), result(), collect() → [finding] (for the Problems flag, design-problems.js), signature() }
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
 import { readDesignInput } from './design-read.js';
+import { cleanBearing, BEARING_FIELDS } from './beam-bearing.js';
+import { setBearingFigures } from './beam-bearing-read.js';
 import { runLivingChecks } from './living-checks.js';   // 0.13 MW.100
 import { designProviders, onDesignChange, designChanged, cleanBasis } from './design-hook.js';
 import { coverageFindings } from './design-coverage.js';   // 0.12 DOME.31
@@ -20,7 +23,7 @@ import { getDisplayUnits, lenMark, fmtAreaMm2, parseLen } from './model-units.js
 export const LIMITS_KEY = 'bimcraft.designlimits';
 export const MARKS_KEY = 'bimcraft.livingmarks';   // 0.13 MW.100: { GlobalId: 'sink' | 'hob' | 'fridge' | 'bed' | 'none' }, kept where the limits are (this browser)
 const MARK_ROLES = ['sink', 'hob', 'fridge', 'bed', 'none'];
-const GROUPS = ['openings', 'rooms', 'stairs', 'edges'];
+const GROUPS = ['openings', 'rooms', 'stairs', 'edges', 'bearing'];
 /** The stair figures a regulations add-on's problems may already report, by its rule ids. */
 const COVERED = { 'stair.riser.max': 'riser', 'stair.tread.min': 'tread', 'stair.width.min': 'width', 'stair.headroom.min': 'headroom' };
 
@@ -51,7 +54,9 @@ export function mountDesignChecks(ctx) {
 
   const counted = el('div', { 'data-design-results': '', 'aria-live': 'polite' });
   const limitBox = el('div', { className: 'bc-design-limits' });
-  const limits = el('details', { className: 'bc-find-details bc-design-limitsec', 'data-design-limits': '' }, el('summary', { className: 'bc-h' }, t('dc.limits')), el('p', { className: 'bc-muted' }, t('dc.limits.help')), limitBox);
+  const bearingBox = el('div', { className: 'bc-design-limits', 'data-bearing-limits': '' });
+  const limits = el('details', { className: 'bc-find-details bc-design-limitsec', 'data-design-limits': '' }, el('summary', { className: 'bc-h' }, t('dc.limits')), el('p', { className: 'bc-muted' }, t('dc.limits.help')), limitBox,
+    el('h4', { className: 'bc-h' }, t('dc.group.bearing')), el('p', { className: 'bc-muted' }, t('dc.bearing.kept')), bearingBox);
   box.replaceChildren(
     el('p', { 'data-design-intro': '' }, t('dc.intro')),
     el('div', { className: 'bc-design-links' },
@@ -88,7 +93,45 @@ export function mountDesignChecks(ctx) {
       });
       const label = t('dc.limit.' + String(k).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + (unitOf(k) === 'm2' ? ' (m²)' : '');
       return el('label', { className: 'bc-design-limit' }, el('span', {}, label), input, bad);
-    }), el('button', { type: 'button', className: 'bc-linkbtn', 'data-design-limits-reset': '', onClick: () => { raw = {}; try { localStorage.removeItem(LIMITS_KEY); } catch (e) { /* */ } drawLimits(); render(); } }, t('dc.limits.reset')));
+    }), el('button', { type: 'button', className: 'bc-linkbtn', 'data-design-limits-reset': '', onClick: () => { raw = {}; try { localStorage.removeItem(LIMITS_KEY); } catch (e) { /* */ } resetBearing(); drawLimits(); render(); } }, t('dc.limits.reset')));
+  }
+
+  // ---- Beam bearing's figures: the project's, kept in the model (beam-bearing-read.js)
+  const imperialNow = () => ['ftin', 'ft', 'in'].includes(getDisplayUnits());
+  const writeBearing = (changes) => {
+    try { ctx.edit(setBearingFigures(changes), t('dc.group.bearing')); } catch (e) { console.error(e); ctx.status(String(e.message || e), true); }
+  };
+  function resetBearing() {
+    const typed = last?.bearingRaw || {}, back = {};
+    for (const k of BEARING_FIELDS) if (typed[k] !== undefined) back[k] = 0;
+    if (Object.keys(back).length) writeBearing(back);
+  }
+  function drawBearing(raw0) {
+    const imperial = imperialNow(), c = cleanBearing(raw0, imperial), start = cleanBearing({}, imperial).values;
+    const shown = (k, v) => (k === 'concreteDiv' ? String(v) : lenMark(v, getDisplayUnits()));
+    const rows = BEARING_FIELDS.map((k) => {
+      const typed = c.from[k] === 'yours';
+      const input = el('input', { type: 'text', inputmode: k === 'concreteDiv' ? 'decimal' : 'text', className: 'form-control form-control-sm', 'data-bearing-limit': k, autocomplete: 'off', value: typed ? shown(k, c.values[k]) : '', placeholder: shown(k, start[k]) });
+      const note = el('small', { className: 'bc-muted', 'data-bearing-limit-from': k }, typed ? t('dc.limits.yours') : t('dc.limits.start'));
+      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') input.blur(); });
+      input.addEventListener('change', () => {
+        const s = input.value.trim();
+        let v = 0;
+        if (s !== '') {
+          if (k === 'concreteDiv') v = Number(s.replace(',', '.')); else { try { v = parseLen(s, getDisplayUnits()); } catch (e) { v = NaN; } }
+          const p = cleanBearing({ [k]: Number.isFinite(v) && v !== 0 ? v : 'x' }, imperial).problems[0];
+          if (p) { note.textContent = t('dc.limits.bad', { lo: shown(k, p.lo), hi: shown(k, p.hi) }); input.classList.add('is-invalid'); return; }
+        }
+        writeBearing({ [k]: v });
+        render();
+        bearingBox.querySelector('[data-bearing-limit="' + k + '"]')?.focus({ preventScroll: true });
+      });
+      return el('label', { className: 'bc-design-limit' }, el('span', {}, t('dc.bearing.limit.' + k.replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase()))), input, note);
+    });
+    const on = el('input', { type: 'checkbox', className: 'form-check-input', 'data-bearing-on': '' });
+    on.checked = !c.off;
+    on.addEventListener('change', () => { writeBearing({ off: !on.checked }); render(); });
+    bearingBox.replaceChildren(el('label', { className: 'bc-design-limit' }, el('span', {}, t('dc.bearing.on')), on), ...rows);
   }
 
   // ---- one finding
@@ -97,16 +140,17 @@ export function mountDesignChecks(ctx) {
     const v = f.unit === 'count' ? String(Math.round(f.value)) : f.unit === 'mm' ? lenMark(f.value, u) : f.unit === 'm2' ? fmtAreaMm2(f.value * 1e6, u, true) : '1 : ' + Number(f.value.toFixed(1));
     return t('dc.fig.' + String(f.id).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + ': ' + v;   // figure ids camelCase, keys snake_case
   };
-  function show(guids, draw = null, id = null) {
+  function show(guids, draw = null, id = null, zoomAt = null) {
     // 0.13 MW.100: a Living finding also draws what it measured on the plan (PlanView.livingDraw, the fit check's overlay); never part of the model
     const n = guids.length ? ctx.show(guids) : 0;
+    if (n && zoomAt) ctx.zoomAt?.(zoomAt);
     if (draw || drawnId) { try { const pv = ctx.plan?.(); if (pv) { pv.livingDraw = draw || null; pv.render?.(); } } catch (e) { /* no plan open */ } drawnId = draw ? id : null; }
     if (draw) ctx.status(n ? t('dc.liv.drawn', { n }) : t('dc.liv.drawonly'));
     else ctx.status(n ? t('dc.shown', { n }) : t('dc.show.gone'), !n);
   }
   function card(f, source) {
     const guids = (f.guids || []).filter(Boolean);
-    const showBtn = guids.length || f.draw ? tip(el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-show': f.id, onClick: () => show(guids, f.draw || null, f.id) }, t('dc.show')), t('dc.show.tip')) : null;
+    const showBtn = guids.length || f.draw ? tip(el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-show': f.id, onClick: () => show(guids, f.draw || null, f.id, f.zoomAt || null) }, t('dc.show')), t('dc.show.tip')) : null;
     const fix = f.fix ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-fix': f.id, onClick: async () => {
       try { await f.fix.run(); ctx.status(t('dc.fixed', { label: f.fix.label })); } catch (e) { ctx.status(String(e.message || e), true); }
       render();
@@ -168,7 +212,13 @@ export function mountDesignChecks(ctx) {
       if (f.kind === 'crossed' && !vars.piece) vars.piece = t('dc.liv.apiece');
       if (f.kind === 'walkpiece' && !vars.piece) vars.piece = t('dc.liv.itspiece');
     }
-    return { id: f.id, level: f.level, title: t('dc.f.' + f.kind + '.title', vars), why: t('dc.f.' + f.kind + '.why', vars), figures: f.figures.map(figText), guids: f.guids, basis: coreBasis(f), ...(f.draw ? { draw: f.draw } : {}) };
+    if (f.group === 'bearing') {
+      if (f.out) vars.side = t('dc.gw.side.' + (Math.abs(f.out[0]) >= Math.abs(f.out[1]) ? (f.out[0] > 0 ? 'right' : 'left') : (f.out[1] > 0 ? 'top' : 'bottom')));
+      if (vars.seat !== undefined) vars.seat = lenMark(vars.seat, getDisplayUnits());
+      if (vars.need !== undefined) vars.need = lenMark(vars.need, getDisplayUnits());
+      if (vars.on) vars.on = t('dc.bearing.on.' + vars.on);
+    }
+    return { id: f.id, level: f.level, title: t('dc.f.' + f.kind + '.title', vars), why: t('dc.f.' + f.kind + '.why', vars), figures: f.figures.map(figText), guids: f.guids, basis: coreBasis(f), ...(f.draw ? { draw: f.draw } : {}), ...(f.zoomAt ? { zoomAt: f.zoomAt } : {}) };
   };
   const groundFinding = (f) => coreFinding({ ...f, basis: basisOf(f.kind, cleanLimits(readRaw()).from) });
   function groundGroup(input, all) {
@@ -258,14 +308,19 @@ export function mountDesignChecks(ctx) {
       input.covered = cov;
       const r = runDesignChecks(input, raw);
       last = r;
+      r.bearingRaw = input.bearing?.raw || {};
+      drawBearing(r.bearingRaw);
       const shaped = r.skipped.find((x) => x.kind === 'shapedwall')?.n || 0;
-      const nOf = { openings: t('dc.n.openings', { n: r.counted.openings }), rooms: t('dc.n.rooms', { n: r.counted.rooms }), stairs: t('dc.n.stairs', { s: r.counted.stairs, r: r.counted.ramps }), edges: t('dc.n.edges', { n: r.counted.floors }) };
+      const nOf = { openings: t('dc.n.openings', { n: r.counted.openings }), rooms: t('dc.n.rooms', { n: r.counted.rooms }), stairs: t('dc.n.stairs', { s: r.counted.stairs, r: r.counted.ramps }), edges: t('dc.n.edges', { n: r.counted.floors }), bearing: t('dc.n.bearing', { n: r.counted.beams }) };
       for (const g of GROUPS) {
         const list = r.findings.filter((f) => f.group === g).map(coreFinding);
         all.push(...list);
         const see = el('details', { className: 'bc-find-details', 'data-design-notseen': g }, el('summary', {}, t('dc.notseen')), el('p', { className: 'bc-muted' }, t('dc.see.' + g, { shaped })));
         const note = g === 'stairs' && cov.size ? el('p', { className: 'bc-muted', 'data-design-regs': '' }, t('dc.regs.left', { n: cov.size })) : null;
-        groups.push(group(g, t('dc.group.' + g), list, [el('p', { className: 'bc-muted' }, t('dc.looked', { n: nOf[g] })), note, see].filter(Boolean)));
+        const off = g === 'bearing' && cleanBearing(r.bearingRaw).off;
+        const free = g === 'bearing' && r.freeEnds.length ? el('p', { className: 'bc-muted', 'data-bearing-free': String(r.freeEnds.length) }, t('dc.bearing.free', { n: r.freeEnds.length, names: r.freeEnds.slice(0, 8).map((e) => e.name).join(', ') })) : null;
+        const looked = el('p', { className: 'bc-muted', ...(off ? { 'data-bearing-off': '' } : {}) }, off ? t('dc.bearing.off') : t('dc.looked', { n: nOf[g] }));
+        groups.push(group(g, t('dc.group.' + g), list, [looked, free, note, see].filter(Boolean)));
       }
       try { groups.push(groundGroup(input, all)); } catch (e) { console.error(e); groups.push(el('p', { className: 'bc-muted', role: 'alert' }, t('dc.group.ground') + ': ' + t('dc.failed', { why: String(e.message || e) }))); }   // 0.15 MW.688
       groups.push(livingGroup(input, all));

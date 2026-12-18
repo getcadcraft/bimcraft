@@ -95,7 +95,7 @@ Pregled je porodica zapisana kao IFC, istim kodom koji je spašava u model, i na
 
 {{ui:Save the family}} provjerava porodicu, zatim ponovo crta svaku njenu veličinu i ponovo pravi svaki njen element, kao jedan korak koji možete poništiti. Ako se veličina ne može nacrtati s promjenom (na primjer, tijelo bi imalo nultu širinu pri toj veličini), ništa se ne spašava i uređivač kaže koja veličina je u pitanju.
 
-Ako je neko drugi spasio istu porodicu dok je vaš uređivač bio otvoren (u sesiji Live TeamWork ili u drugom prozoru), {{ui:Save the family}} to odbija i kaže to, umjesto da zamijeni njihovu promjenu vašom. Zatvorite uređivač, ponovo otvorite porodicu da vidite njihovu promjenu, i napravite svoju ponovo.
+Ako je neko drugi spasio istu porodicu dok je vaš uređivač bio otvoren (u sesiji TeamWork ili u drugom prozoru), {{ui:Save the family}} to odbija i kaže to, umjesto da zamijeni njihovu promjenu vašom. Zatvorite uređivač, ponovo otvorite porodicu da vidite njihovu promjenu, i napravite svoju ponovo.
 
 :::note
 Geometrija se čuva kao vlastita IFC tijela: ekstruzije, rotacije, savijeni diskovi i rezultati Boolean operacija. Ništa se ne pretvara u spisak trouglova, pa datoteke ostaju male, a drugi programi mogu čitati oblike kao oblike. Profili sa lukovima čuvaju se sa lukovima u IFC4; IFC2X3 nema lučne segmente u profilu, pa se tamo lukovi čuvaju kao kratki ravni dijelovi.

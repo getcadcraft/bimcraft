@@ -24,7 +24,7 @@ Beide punten kunnen ook in de 3D-weergave worden aangeklikt: met Verplaatsen aan
 
 Een muur neemt zijn deuren en ramen mee. Een getekende vloer neemt zijn openingen mee. Kamers, vloeren en plafonds die de muren volgen, worden bijgewerkt. Muren die aan de verplaatste muur vastzaten, blijven staan waar ze staan.
 
-Elke verplaatsing is één wijziging: één {{key:Mod+Z}} maakt haar ongedaan, en ze gaat naar iedereen in een Live TeamWork-sessie. Een geplaatst bibliotheekitem kan zo niet worden gekopieerd; gebruik {{ui:Bewerken}} › {{ui:Kopiëren}} en {{ui:Plakken}}.
+Elke verplaatsing is één wijziging: één {{key:Mod+Z}} maakt haar ongedaan, en ze gaat naar iedereen in een TeamWork-sessie. Een geplaatst bibliotheekitem kan zo niet worden gekopieerd; gebruik {{ui:Bewerken}} › {{ui:Kopiëren}} en {{ui:Plakken}}.
 
 ## Uitlijnen
 

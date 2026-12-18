@@ -95,7 +95,7 @@ Forskoðunin er fjölskyldan skrifuð sem IFC, með sama kóða og vistar hana �
 
 {{ui:Vista fjölskylduna}} yfirfer fjölskylduna, teiknar síðan hverja stærð hennar aftur og býr til alla hluti hennar aftur, sem eitt skref sem þú getur afturkallað. Ef stærð getur ekki verið teiknuð með breytingunni (til dæmis hefði búkur enga breidd í þeirri stærð), er ekkert vistað og ritillinn segir hvaða stærð.
 
-Ef einhver annar vistaði sömu fjölskyldu meðan ritillinn þinn var opinn (í Live TeamWork-lotu, eða í öðrum glugga), hafnar {{ui:Vista fjölskylduna}} því og segir það í stað þess að skipta breytingu þeirra út fyrir þína. Lokaðu ritlinum, opnaðu fjölskylduna aftur til að sjá breytingu þeirra, og gerðu þína aftur.
+Ef einhver annar vistaði sömu fjölskyldu meðan ritillinn þinn var opinn (í TeamWork-lotu, eða í öðrum glugga), hafnar {{ui:Vista fjölskylduna}} því og segir það í stað þess að skipta breytingu þeirra út fyrir þína. Lokaðu ritlinum, opnaðu fjölskylduna aftur til að sjá breytingu þeirra, og gerðu þína aftur.
 
 :::note
 Rúmfræðin er vistuð sem eigin búkar IFC: útdrættir, snúningar, sópaðar skífur og niðurstöður boole-aðgerða. Ekkert er breytt í lista yfir þríhyrninga, svo skrár haldast smáar og önnur forrit geta lesið formin sem form. Prófílar með bogum eru vistaðir með bogum í IFC4; IFC2X3 hefur engin bogastykki í prófíl, svo þar eru bogarnir vistaðir sem stuttir beinir bútar.

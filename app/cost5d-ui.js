@@ -15,6 +15,7 @@ import { t } from './i18n.js';
 import { priceFromCostBook, IMPORT_LABEL } from './data-packs.js';
 import { matchTasks, dayText, parseDay, groupsOf } from './ifc-4d.js';
 import { readElements } from './carbon-calc.js';
+import { ids } from './ifc-util.js';
 import { cleanCurrency, DEFAULT_CURRENCY, calcCost5d, setCostSettings, valueAt, costCsv, priceCsv, priceJson, readPriceCsv, readPriceJson, fromTakeoff, PROFILES, TIME_UNITS, cleanTimeLine, cleanPriceRow, estimate, estimateRows, estimateCsv, VERSION_LIMIT, makeVersion, monthsVsVersion, referenceCurve, compareVersions, compareCsv } from './cost5d.js';
 import { parseDelimited, guessColumns, headingKey, buildRows, rememberMapping, recallMapping, ROLES } from './price-list.js';
 import { readXlsx, writeXlsx } from './assets-bim-xlsx.js';
@@ -63,7 +64,7 @@ export const STRINGS = {
 };
 // i18n-ignore-end
 const tr = (k, v) => { const s = t(k, v); return s === k ? String(STRINGS[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v?.[n] ?? '') : s; };
-const money = (x) => (Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
+export const money = (x) => (Number.isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
 
 /** The cumulative curve as an SVG string: a step-free polyline of the points, a bar per period, a light baseline. Pure, so the test reads it. */
 export function curveSvg(points, { w = 320, h = 140, pad = 24 } = {}, ref = null) {   // ref (MW.561): the baseline's running totals, one per point: a second, lighter line; the axes grow to hold both
@@ -76,6 +77,18 @@ export function curveSvg(points, { w = 320, h = 140, pad = 24 } = {}, ref = null
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${tr('cost5d.curve')}" style="width:100%;height:auto;color:inherit"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="currentColor" opacity="0.4"/>${bars}${ref?.length ? `<polyline data-cost5d-baseline-line="1" points="${ref.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" opacity="0.4"/>` : ''}<polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2"/><text x="${pad}" y="12" font-size="10" fill="currentColor">${money(max)}</text><text x="${pad}" y="${h - 8}" font-size="9" fill="currentColor">${points[0].label}</text><text x="${w - pad}" y="${h - 8}" font-size="9" text-anchor="end" fill="currentColor">${points[n - 1].label}</text></svg>`;
 }
 
+/** MW.1004: the price table as the pane shows it while it holds changes that are not saved yet; null when the saved table of the model is
+ *  the one to use (the pane was not opened, nothing was changed, or the model's own table has changed since the pane read it). */
+let livePane = null;
+export function unsavedPrices(w) {
+  try {
+    const s = livePane?.S, file = costPlan(w);
+    if (!s?.rows || s.project !== projectOf(w) || JSON.stringify(file.rows) !== s.loaded || JSON.stringify(s.rows) === s.loaded) return null;
+    return { rows: s.rows.map((r) => cleanPriceRow(r).row).filter(Boolean), currency: cleanCurrency(s.currency) };
+  } catch (e) { return null; }
+}
+const projectOf = (w) => { try { return w.guidOf(ids(w.api, w.mid, 'IFCPROJECT')[0]); } catch (e) { return ''; } };
+
 export function mountCost5d(pane, app) {
   const d = pane.ownerDocument;
   const el = (tag, attrs = {}, ...kids) => {
@@ -86,7 +99,8 @@ export function mountCost5d(pane, app) {
   };
   const blank = () => ({ id: '', name: '', rate: '', per: 'week', over: 'all', tasks: [], which: '' });
   const S = { rows: null, profile: 'even', per: 'week', date: '', paste: '', last: null, said: '', form: blank(), withPlan: false, version: '', timeSaid: '', pl: null, vname: '', verSaid: '', cmpA: '', cmpB: 'present', cmp: null };
-  const load = () => { const s = costPlan(app.w()); S.rows = s.rows; S.profile = s.profile; S.currency = s.currency; };
+  const load = () => { const w = app.w(), s = costPlan(w); S.rows = s.rows; S.profile = s.profile; S.currency = s.currency; S.loaded = JSON.stringify(s.rows); S.project = projectOf(w); };
+  livePane = { S };
   const plan = () => { try { return costPlan(app.w()); } catch { return { time: [], fixed: [] }; } };
   const button = (label, fn, attr) => el('button', { type: 'button', class: 'btn-line btn-sm-cc', ...attr, on: { click: async () => { try { await fn(); } catch (e) { S.said = String(e.key ? tr(e.key) : e.message); } draw(); } } }, label);
   const select = (key, options, label, prefix) => {
@@ -450,7 +464,7 @@ export function mountCost5d(pane, app) {
           for (const x of r.rows) by.set(x.id, x);
           S.rows = [...by.values()]; S.said = tr('cost5d.imported', { n: r.rows.length }) + ' ' + tr('cost5d.import.label');
         }, { 'data-cost5d-book': true }),
-        button(tr('cost5d.save'), async () => { await app.apply('prices', setCostSettings({ rows: S.rows, profile: S.profile, currency: S.currency || undefined })); S.said = tr('cost5d.saved'); }, { 'data-cost5d-save': true }),
+        button(tr('cost5d.save'), async () => { await app.apply('prices', setCostSettings({ rows: S.rows, profile: S.profile, currency: S.currency || undefined })); S.loaded = JSON.stringify(costPlan(app.w()).rows); S.rows = costPlan(app.w()).rows; S.said = tr('cost5d.saved'); }, { 'data-cost5d-save': true }),
         button(tr('cost5d.csv.out'), () => app.save?.('prices.csv', priceCsv(S.rows)), { 'data-cost5d-csv': true }), button(tr('cost5d.json.out'), () => app.save?.('prices.json', priceJson(S.rows, S.currency)), { 'data-cost5d-json': true })),
       timeSection(), versionSection(),
       select('profile', PROFILES, tr('cost5d.profile'), 'cost5d.p.'), select('per', ['day', 'week', 'month'], tr('cost5d.per'), 'cost5d.per.'),

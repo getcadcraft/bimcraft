@@ -3,7 +3,7 @@ title: Start a new building
 summary: Make a blank building model with its levels, draw its walls, place items from the library, and save it as IFC.
 section: start
 order: 15
-keywords: new, new building, blank, empty, start from scratch, template, levels, storeys, floors, create, model
+keywords: building from numbers, footprint, roof kind, generate a building, new, new building, blank, empty, start from scratch, template, levels, storeys, floors, create, model
 ---
 
 ## What you'll do
@@ -11,7 +11,7 @@ keywords: new, new building, blank, empty, start from scratch, template, levels,
 Start a building model from nothing instead of opening one. BimCraft makes a blank IFC model with a project, a site, the building and its levels. You can place equipment and furniture on the levels from the library and save it as an IFC file.
 
 :::note
-Walls can be drawn now: see [Draw walls](topic:draw-walls). Doors, windows, floors and roofs are being built next.
+You can draw on the new building straight away: see [Draw walls](topic:draw-walls), [Doors and windows](topic:doors-and-windows) and [Rooms, floors, ceilings and roofs](topic:floors-and-roofs).
 :::
 
 ## Steps
@@ -26,6 +26,28 @@ Walls can be drawn now: see [Draw walls](topic:draw-walls). Doors, windows, floo
 8. Draw the walls: click {{ui:Wall}} and two points. See [Draw walls](topic:draw-walls). Rename levels or change their heights in the **Levels** panel.
 9. Place items: see [Place equipment and furniture from the library](topic:place-from-library). The placing bar lists every level.
 10. Click {{ui:Save as IFC}}. The file is named after the building, for example `Smith's house.ifc`.
+
+## A whole building from numbers
+
+This is in the lab build (0.16).
+
+In {{ui:New building}}, under **Building from numbers**, tick {{ui:Also make the walls, floors and roof}}.
+
+1. Choose the **Footprint shape**: rectangle, L, T or U.
+2. Type the **Width** and **Depth**, to the outside face of the walls. For L, T and U you can also type the **Wing width** and **Bar depth**; empty takes a third of the width and half the depth.
+3. Choose the **Roof**: flat, gable, hip, shed, mansard or barrel (barrel needs a rectangle), its **pitch** in degrees and its **overhang**.
+4. The **Levels** and **Level height** boxes above say how many floors there are and how high each is.
+5. Click {{ui:Create}}.
+
+You get one level a floor, a wall on every side of the footprint on every level (in the wall type shown in the box), a floor under each level and the roof. A gable roof on a rectangle has its ridge along the long side; on an L, T or U the gables are at the ends of the wings. They are ordinary walls, floors and roof: change any of them as if you had drawn it. One Undo takes them all away and leaves the empty levels. With **Add to this model** (below) the whole new building is made at its start point, and one Undo takes all of it away.
+
+Limits:
+
+- Width and depth: 1 m to 1000 m. Floors: 1 to 200. Level height: at least 1 m. Pitch: 1 to 75 degrees. Overhang: 0 to 5 m.
+- The overhang is for pitched roofs; a flat roof follows the footprint. A barrel roof takes its curve from the shorter side, not from the pitch. A mansard has a steep lower slope, and the pitch sets the upper one (up to 45 degrees).
+- There is no parapet, no courtyard, and the window has no way to draw your own outline. The assistant tool and the command line take your own corner points (`points`).
+
+An assistant can do the same with the tool `building_generate`, and so can the command line: `cadcraft bim --step building_generate width=12000 depth=8000 floors=3 floor_height=3000 roof=gable pitch=35 -o house.ifc` (lengths in millimeters). See [Use BimCraft with an assistant](topic:assistants).
 
 ## A second building in the same model
 

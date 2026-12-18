@@ -1,13 +1,13 @@
 ---
-title: Vinna saman að einu líkani með Live TeamWork
-summary: Hvað breytist í BimCraft meðan þú ert í Live TeamWork-lotu úr CadCraft Studio: breytingar allra á sama IFC-líkaninu, þín eigin afturköllun og þátttaka úr vafra á sama neti.
+title: Vinna saman að einu líkani með TeamWork
+summary: Hvað breytist í BimCraft meðan þú ert í TeamWork-lotu úr CadCraft Studio: breytingar allra á sama IFC-líkaninu, þín eigin afturköllun og þátttaka úr vafra á sama neti.
 keywords: bein, bein teymisvinna, Studio bein, saman, vinna saman, lota, deila í beinni, taka þátt, ifc, eiginleikar, endurnefna, bendill, benda, sjá hvort annað, nöfn, litur, val, afturkalla, gestgjafi
 from: 32061b72
 ---
 
 ## Það sem þú lærir
 
-Hvað gerist með IFC-líkan meðan nokkrir breyta því samtímis. CadCraft Studio ræsir og tekur þátt í Live TeamWork-lotunni ({{ui:Deila}}, Taka þátt); þessi síða fjallar um líkanið sjálft.
+Hvað gerist með IFC-líkan meðan nokkrir breyta því samtímis. CadCraft Studio ræsir og tekur þátt í TeamWork-lotunni ({{ui:Deila}}, Taka þátt); þessi síða fjallar um líkanið sjálft.
 
 ## Allir breyta í einu
 

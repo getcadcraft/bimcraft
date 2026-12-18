@@ -114,5 +114,15 @@
   "choice.window": "fönster",
   "choice.concrete": "betong",
   "choice.wood": "trä",
+  "tool": "Verktyg",
+  "tool.find": "Hitta ett verktyg",
+  "tool.close": "Stäng",
+  "tool.none": "Inget verktyg matchar.",
+  "tool.nomodel": "Öppna eller starta en modell först.",
+  "tool.required": "obligatoriskt",
+  "tool.unknown": "okänt verktyg {name}",
+  "err.json": "{port}: det är inte giltig JSON.",
+  "port.made": "skapad",
+  "port.result": "resultat",
   "port.levels": "nivåer"
 }

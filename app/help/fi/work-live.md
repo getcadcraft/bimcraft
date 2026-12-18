@@ -1,13 +1,13 @@
 ---
-title: Mallin työstäminen yhdessä Live TeamWork -istunnossa
-summary: Mitä BimCraftissa muuttuu, kun olet Live TeamWork -istunnossa CadCraft Studiosta: kaikkien muokkaukset samaan IFC-malliin, oma kumoaminen ja liittyminen selaimesta samassa verkossa.
+title: Mallin työstäminen yhdessä TeamWork -istunnossa
+summary: Mitä BimCraftissa muuttuu, kun olet TeamWork -istunnossa CadCraft Studiosta: kaikkien muokkaukset samaan IFC-malliin, oma kumoaminen ja liittyminen selaimesta samassa verkossa.
 keywords: live, live teamwork, studio live, yhdessä, yhteistyö, istunto, jaa live, liity, ifc, ominaisuudet, nimeä uudelleen, kohdistin, osoitin, nähdä toisensa, nimet, väri, valinta, kumoa, isäntä
 from: 32061b72
 ---
 
 ## Mitä opit
 
-Mitä tapahtuu IFC-mallille, kun useat ihmiset muokkaavat sitä samaan aikaan. CadCraft Studio käynnistää ja liittää Live TeamWork -istunnon (Jaa, Liity); tämä sivu koskee itse mallia.
+Mitä tapahtuu IFC-mallille, kun useat ihmiset muokkaavat sitä samaan aikaan. CadCraft Studio käynnistää ja liittää TeamWork -istunnon (Jaa, Liity); tämä sivu koskee itse mallia.
 
 ## Kaikki muokkaavat yhtä aikaa
 

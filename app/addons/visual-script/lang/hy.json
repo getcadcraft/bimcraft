@@ -114,5 +114,15 @@
   "choice.window": "պատուհան",
   "choice.concrete": "բետոն",
   "choice.wood": "փայտ",
+  "tool": "Գործիք",
+  "tool.find": "Գտնել գործիք",
+  "tool.close": "Փակել",
+  "tool.none": "Համապատասխան գործիք չկա։",
+  "tool.nomodel": "Նախ բացեք կամ սկսեք մոդել։",
+  "tool.required": "պարտադիր",
+  "tool.unknown": "անհայտ գործիք՝ {name}",
+  "err.json": "{port}՝ վավեր JSON չէ։",
+  "port.made": "ստեղծված",
+  "port.result": "արդյունք",
   "port.levels": "մակարդակներ"
 }

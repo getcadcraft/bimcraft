@@ -47,7 +47,7 @@ Em {{ui:Desenhar}}, escolha o item na planta. Aparece uma pega quadrada no seu p
 - Prima {{key:R}} para o rodar 90°.
 - Em **Propriedades** (também na vista 3D), escreva **X**, **Y** e **Rotação (°)**, ou clique em **Rodar 90°**.
 
-Cada movimento é um passo de anular e é transmitido no Live TeamWork. O item mantém o seu número de item, os seus dados da biblioteca e a sua altura acima do nível. Ainda não implementado: arrastá-lo na vista 3D.
+Cada movimento é um passo de anular e é transmitido no TeamWork. O item mantém o seu número de item, os seus dados da biblioteca e a sua altura acima do nível. Ainda não implementado: arrastá-lo na vista 3D.
 
 ## O que deve ver
 

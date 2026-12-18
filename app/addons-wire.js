@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { startAddons } from './addons/bimcraft-api.js';
+import { saveTarget } from './save-target.js';   // MW.969: api.app.saveTarget
 import { mountPlanPick } from './plan-pick-ui.js';   // 0.12.1 DOME.19: api.planPick
 import { createCommands } from './workspace/commands.js';
 import { t } from './i18n.js';
@@ -69,6 +70,14 @@ export function mountAddonsWire(ctx) {
     draw: addonDraw ? {   // api.draw (PR getcadcraft/bimcraft#22): the assistant's Draw tools for an add-on with the "draw" permission
       ed: () => (ST.mode === 'ifc' ? ST.editor : null),
       apply: (label, run, prefix = '', by = null) => addonWrite(run, { label: prefix + label, ...(by ? { by } : {}) }),
+    } : null,
+    appEnv: addonDraw ? {   // api.app (MW.969): plan views, sheets, schedules and files for an add-on with "views" or "export"
+      tools: () => ST.appTools || [],
+      sheetsPdf: (ids) => addonDraw.ask('issueSheetsPdf', ids),
+      schedules: () => addonDraw.schedules(),
+      units: () => addonDraw.units(),
+      fileName: () => ST.ifcName,
+      saveTarget: (spec) => saveTarget(fileHost, spec),
     } : null,
     status: (text) => status(text),
     later: async (fn) => { while (ST.busy) await new Promise((r) => setTimeout(r, 200)); await guard(fn); },   // MW.867: what a hidden add-on job ends with, once the app is free

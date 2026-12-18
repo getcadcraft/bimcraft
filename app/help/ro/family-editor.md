@@ -95,7 +95,7 @@ Previzualizarea este familia scrisă ca IFC, de același cod care o salvează î
 
 {{ui:Save the family}} verifică familia, apoi desenează din nou fiecare dimensiune a ei și refac fiecare element, ca un singur pas de anulare. Dacă o dimensiune nu poate fi desenată cu schimbarea (de exemplu, un solid ar avea lățime zero la acea dimensiune), nimic nu se salvează, iar editorul spune care dimensiune este.
 
-Dacă altcineva a salvat aceeași familie cât timp editorul dumneavoastră era deschis (într-o sesiune Live TeamWork sau într-o altă fereastră), {{ui:Save the family}} refuză și o spune, în loc să-i înlocuiască modificarea cu a dumneavoastră. Închideți editorul, deschideți din nou familia pentru a vedea modificarea lor și faceți-o pe a dumneavoastră din nou.
+Dacă altcineva a salvat aceeași familie cât timp editorul dumneavoastră era deschis (într-o sesiune TeamWork sau într-o altă fereastră), {{ui:Save the family}} refuză și o spune, în loc să-i înlocuiască modificarea cu a dumneavoastră. Închideți editorul, deschideți din nou familia pentru a vedea modificarea lor și faceți-o pe a dumneavoastră din nou.
 
 :::note
 Geometria este salvată ca solidele proprii ale IFC: extrudări, revoluții, discuri baleiate și rezultate booleene. Nimic nu este transformat într-o listă de triunghiuri, astfel încât fișierele rămân mici, iar alte programe pot citi formele ca forme. Profilele cu arce sunt salvate cu arce în IFC4; IFC2X3 nu are segmente de arc într-un profil, deci acolo arcele sunt salvate ca piese drepte scurte.

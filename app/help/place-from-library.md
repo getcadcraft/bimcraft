@@ -78,7 +78,7 @@ In the lab build, a placed item can also be dragged in the 3D view. Nothing may 
 - One item moves at a time (as in the plan). A pinned item does not move and the status line says so.
 - Dragging an item away from its neighbour ends the join.
 
-Each move is one undo step and travels in Live TeamWork. The item keeps its item number, its library data and its height above the level. Not built yet: dragging it in the 3D view.
+Each move is one undo step and travels in TeamWork. The item keeps its item number, its library data and its height above the level. Not built yet: dragging it in the 3D view.
 
 ## What you should see
 

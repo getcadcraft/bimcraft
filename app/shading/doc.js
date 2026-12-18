@@ -171,12 +171,13 @@ export class MaterialTable {
       get pbr() { return T.bake(id, 512).pbr; },
       get size() { return small().size; },
       get mapping() { return small().mapping; },
+      get geo() { return small().geo; },   // a graph that reads geometry (shading/geo.js): how the renderers find its two values
       bake: (size = 512) => T.bake(id, size),
       layers: (size = 512) => {
         const b = T.bake(id, size), L = b.layers;
         if (!L.base && !L.data && !L.emit) return null;
         return { base: L.base, data: L.data, emit: L.emit, size: b.size, rough: b.flags.rough, normal: b.flags.normal, metal: b.flags.metal,
-          opacity: b.flags.opacity, mapping: b.mapping, sharpness: b.sharpness, normalStrength: b.normalStrength };
+          opacity: b.flags.opacity, geo: b.geo, mapping: b.mapping, sharpness: b.sharpness, normalStrength: b.normalStrength };
       },
     };
   }

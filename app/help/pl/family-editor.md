@@ -95,7 +95,7 @@ Podgląd to rodzina zapisana jako IFC tym samym kodem, który zapisuje ją do mo
 
 {{ui:Zapisz rodzinę}} sprawdza rodzinę, a potem rysuje ponownie każdy jej rozmiar i odtwarza każdy jej element, jako jeden krok, który możesz cofnąć. Jeśli rozmiar nie da się narysować przy tej zmianie (na przykład bryła miałaby w tym rozmiarze zerową szerokość), nic nie zostaje zapisane, a edytor wskazuje, który rozmiar.
 
-Jeśli ktoś inny zapisał tę samą rodzinę, gdy twój edytor był otwarty (w sesji Live TeamWork albo w innym oknie), {{ui:Zapisz rodzinę}} odmawia i mówi o tym, zamiast zastępować jego zmianę twoją. Zamknij edytor, otwórz rodzinę ponownie, aby zobaczyć jego zmianę, i wprowadź swoją ponownie.
+Jeśli ktoś inny zapisał tę samą rodzinę, gdy twój edytor był otwarty (w sesji TeamWork albo w innym oknie), {{ui:Zapisz rodzinę}} odmawia i mówi o tym, zamiast zastępować jego zmianę twoją. Zamknij edytor, otwórz rodzinę ponownie, aby zobaczyć jego zmianę, i wprowadź swoją ponownie.
 
 :::note
 Geometria jest zapisywana jako własne bryły IFC: wyciągnięcia, obroty, przeciągnięte krążki i wyniki operacji logicznych. Nic nie jest zamieniane na listę trójkątów, więc pliki pozostają małe, a inne programy odczytują kształty jako kształty. Profile z łukami są zapisywane z łukami w IFC4; IFC2X3 nie ma segmentów łuku w profilu, więc tam łuki są zapisywane jako krótkie odcinki proste.

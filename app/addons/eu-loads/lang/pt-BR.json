@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Cargas térmicas de aquecimento e resfriamento europeias",
   "eul.tab": "Cargas europeias",
+  "eul.show.design": "Carga térmica de projeto (cargas europeias)",
   "eul.notice": "Um apoio de projeto para o projetista de HVAC, não um certificado. A carga térmica de projeto segue o método da EN 12831-1:2017 e os resultados horários seguem o método da EN ISO 52016-1:2017, redigidos aqui a partir dos próprios métodos. Nenhum valor de anexo nacional é fornecido: os valores marcados \"Informado por você\" devem ser digitados por você a partir da sua própria cópia da norma. Confira todo resultado antes de dimensionar equipamentos a partir dele.",
   "eul.method": "Métodos: carga térmica de projeto {heat}; aquecimento e resfriamento horários {hourly}; pisos sobre o terreno {ground} (laje sobre o solo).",
   "eul.sec.country": "País e valores nacionais",

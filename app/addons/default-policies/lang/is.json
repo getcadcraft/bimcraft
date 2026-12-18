@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metrar",
   "dp.o.cadcraft.units.in": "Tommur",
   "dp.o.cadcraft.units.ft": "Fet",
+  "dp.o.cadcraft.units.usft": "Bandarísk landmælingafet",
   "dp.p.cadcraft.length.format": "Snið lengdar",
   "dp.o.cadcraft.length.format.decimal": "Aukastafir",
   "dp.o.cadcraft.length.format.architectural": "Byggingarlistarlegt",

@@ -47,7 +47,7 @@ Dhismaha {{ui:Sawir}} dhexdiisa, dooro shayga qorshaha. Calaamad yar oo afar-gee
 - Riix {{key:R}} si aad u leexiso 90°.
 - Properties (sidoo kale aragtida 3D), ku qor **X**, **Y** iyo **Rotation (°)**, ama guji **Turn 90°**.
 
-Guuri kasta waa hal tallaabo oo undo ah, wuxuuna u socdaa Live TeamWork. Shayga wuxuu sii hayaa lambarkiisa, xogta maktabadda iyo dhererka uu kor ka yaal dabaqa. Weli lama dhisin: jiidista aragtida 3D.
+Guuri kasta waa hal tallaabo oo undo ah, wuxuuna u socdaa TeamWork. Shayga wuxuu sii hayaa lambarkiisa, xogta maktabadda iyo dhererka uu kor ka yaal dabaqa. Weli lama dhisin: jiidista aragtida 3D.
 
 ## Waxa aad arki lahayd
 

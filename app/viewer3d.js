@@ -45,6 +45,7 @@
 import { isGlowRgb } from './coves-shape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies } from './viewer-instances.js';   // MW.962
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
@@ -144,7 +145,8 @@ export class Viewer3D {
     this.layers = new Map();       // model index → { group, meshes, edges, spaceMeshes, batches, storeyGroups, box }
     this.matrices = new Map();     // model index → placement (kept over rebuilds)
     this.hiddenModels = new Set();
-    this.meshes = [];
+    this._meshes = [];
+    this._copies = [];
     this.edges = [];
     this.spaceMeshes = [];
     this.highlight = null;
@@ -183,6 +185,38 @@ export class Viewer3D {
     });
   }
 
+  // MW.962: repeated elements are instanced copies (this._copies), apart from the merged meshes. A caller that asks for `meshes` (renders, exports,
+  // other features that read triangles) gets them as merged meshes: flatten() makes those once, and the model draws as before MW.962.
+  get meshes() { this.flatten(); return this._meshes; }
+  get ghostOpacity() { return GHOST_OPACITY; }
+  get edgesShown() { return this.displayMode === 'edges' && !PASS_LOOKS.includes(this.look); }
+
+  /** Turn every model's copies into merged meshes (walk, measure, color by property, exploded view, renders …). → true when there were any. */
+  flatten() {
+    let did = false;
+    for (const L of this.layers?.values?.() || []) {
+      if (!L.copies?.length) continue;
+      did = true;
+      for (const c of L.copies) disposeCopy(c);
+      L.copies = [];
+      for (const b of L.copyBatches) this.addBatch(L, b, L.drawEdges, true);
+      L.copyBatches = [];
+    }
+    if (!did) return false;
+    this.flattened = (this.flattened || 0) + 1;
+    this.flattenedBy ||= new Error().stack;   // tests and the console: what asked first
+    for (const L of this.layers.values()) { this.fillEdges(L); this.prepareHits(L); }
+    this.relist();
+    this.applyVisibility(false);
+    if (this.clip.length) this.updateCaps(); else this.render();
+    return true;
+  }
+  /** Meshes and copies: what a ray can hit. */
+  drawn() { return this._copies.length ? [...this._meshes, ...this._copies] : this._meshes; }
+  /** The element a ray hit (a triangle of a merged mesh, or one copy). */
+  hitKey(h) { return h.object.userData.keys ? h.object.userData.keys[h.instanceId] : h.object.userData.triIds[h.faceIndex]; }
+  refreshCopies() { for (const L of this.layers.values()) for (const c of L.copies) refreshCopy(this, L, c); }
+
   /** Background, edge and highlight colours come from the page's paper/model tokens. */
   applyTheme() {
     const cs = getComputedStyle(document.documentElement);
@@ -196,6 +230,7 @@ export class Viewer3D {
     for (const o of this.caps || []) if (o.userData.capPlane) o.material.color.copy(this.colors.cap);
     this.scene.background = this.moodBg || this.colors.bg;
     for (const e of this.edges) for (const m of e.material) m.color.copy(this.colors.edge);
+    for (const c of this._copies || []) c.userData.lines?.material.color.copy(this.colors.edge);
     if (this.highlight) this.highlight.material.color.copy(this.colors.pick);
     if (this.sectionFrame) this.sectionFrame.material.color.copy(this.colors.pick);
     this.render();
@@ -228,25 +263,27 @@ export class Viewer3D {
     this.render();
   }
   disposeLayer(L) {
-    for (const m of L.meshes) { m.userData.dead = true; m.userData.treeWant = null; m.userData.fullTree = null; m.geometry.boundsTree = null; }
+    for (const m of L._meshes) { m.userData.dead = true; m.userData.treeWant = null; m.userData.fullTree = null; m.geometry.boundsTree = null; }
     this._bvhWorkers?.prune();   // a build under way for this model stops at once
-    for (const m of [...L.meshes, ...L.edges, ...(L.markerLines || [])]) { m.geometry.dispose(); for (const mat of [].concat(m.material)) mat.dispose(); }
+    for (const c of L.copies || []) disposeCopy(c);
+    for (const m of [...L._meshes, ...L.edges, ...(L.markerLines || [])]) { m.geometry.dispose(); for (const mat of [].concat(m.material)) mat.dispose(); }
     L.group.removeFromParent();
   }
   /** The flat lists every other method reads (meshes, edges, spaces, batches, box) from the model layers. */
   relist() {
     const Ls = [...this.layers.values()];
-    this.meshes = Ls.flatMap((L) => L.meshes);
+    this._meshes = Ls.flatMap((L) => L._meshes);
     this.edges = Ls.flatMap((L) => L.edges);
     this.spaceMeshes = Ls.flatMap((L) => L.spaceMeshes);
     this.batches = Ls.flatMap((L) => L.batches);
+    this._copies = Ls.flatMap((L) => L.copies);
     this.markers = Ls.flatMap((L) => L.markers || []);   // weld markers: not in `batches`
     this.markerLines = Ls.flatMap((L) => L.markerLines || []);
     this.edgesAvailable = Ls.some((L) => L.edges.length);
     this.applyDisplayMode();
     this.box.makeEmpty();
     for (const L of Ls) if (L.group.visible && !L.box.isEmpty()) this.box.union(L.box.clone().applyMatrix4(L.group.matrix));
-    if (this.box.isEmpty()) for (const L of Ls) if (L.group.visible) for (const m of [...L.spaceMeshes, ...L.meshes.filter((x) => x.userData.marker)]) this.box.union(m.geometry.boundingBox.clone().applyMatrix4(L.group.matrix));
+    if (this.box.isEmpty()) for (const L of Ls) if (L.group.visible) for (const m of [...L.spaceMeshes, ...L._meshes.filter((x) => x.userData.marker)]) this.box.union(m.geometry.boundingBox.clone().applyMatrix4(L.group.matrix));
     for (const f of this.extraBoxes || []) { const b = f(); if (b && !b.isEmpty()) this.box.union(b); }   // a point cloud (0.5 SG.1)
   }
 
@@ -272,10 +309,27 @@ export class Viewer3D {
     group.visible = this.hiddenModels.has(mi) ? false : true;
     group.userData.mi = mi;
     this.root.add(group);
-    const L = { mi, model, group, meshes: [], edges: [], spaceMeshes: [], batches: [], markers: [], markerLines: [], storeyGroups: new Map(), box: new THREE.Box3() };
+    const L = { mi, model, group, _meshes: [], edges: [], spaceMeshes: [], batches: [], copyBatches: [], copies: [], markers: [], markerLines: [], storeyGroups: new Map(), box: new THREE.Box3() };
+    Object.defineProperty(L, 'meshes', { get: () => { this.flatten(); return L._meshes; }, enumerable: true });   // MW.962: see get meshes()
     this.layers.set(mi, L);
     const drawEdges = model.triangles <= EDGE_LIMIT;
-    for (const b of [...model.batches, ...(model.markers || [])]) {
+    L.drawEdges = drawEdges;
+    for (const b of [...model.batches, ...(model.markers || [])]) this.addBatch(L, b, drawEdges);
+    L.copies = buildCopies(this, L, L.copyBatches, drawEdges);
+    this.fillEdges(L);
+    this.prepareHits(L);
+    this.relist();
+    this.applyVisibility(false);
+    if (this.colorMap) this.setColors(this.baseColors);   // a rebuild keeps Color by
+    if (this.clip.length) this.updateCaps();
+    if (this.explode) this.setExplode(this.explode);   // 0.14 MW.346: a rebuild keeps the exploded view
+    if (cam) { this.camera.position.copy(cam.p); this.controls.target.copy(cam.t); this.controls.update(); this.render(); }
+    else this.view('iso');
+  }
+
+  /** One batch of a layer as a merged mesh (`again`: a batch of copies being flattened, already listed). */
+  addBatch(L, b, drawEdges, again = false) {
+      const group = L.group;
       let host;
       let g = L.storeyGroups.get(b.storey);
       if (!g) {
@@ -284,7 +338,8 @@ export class Viewer3D {
         L.storeyGroups.set(b.storey, g);
         group.add(g);
       }
-      (b.marker ? L.markers : L.batches).push(b);
+      if (!again) (b.marker ? L.markers : L.batches).push(b);
+      if (b.inst && !again) { L.copyBatches.push(b); return; }   // MW.962: drawn as copies (viewer-instances.js)
       // 0.14 MW.346: the roof and the outer walls are batches of their own (explode.js), each in a group the exploded view can move
       if (b.part) {
         let pg = g.userData.parts?.get(b.part);
@@ -315,7 +370,7 @@ export class Viewer3D {
       mesh.userData.space = b.space;
       mesh.userData.marker = b.marker || null;
       host.add(mesh);
-      L.meshes.push(mesh);
+      L._meshes.push(mesh);
       if (b.marker) {
         // the weld line itself, one pixel wide, so a weld shows when its marker is smaller than that on screen
         const lg = new THREE.BufferGeometry();
@@ -349,17 +404,7 @@ export class Viewer3D {
           (L.edgeJobs ||= []).push({ lines, b });
         }
       }
-    }
-    this.fillEdges(L);
-    this.prepareHits(L);
-    this.relist();
-    this.applyVisibility(false);
-    if (this.colorMap) this.setColors(this.baseColors);   // a rebuild keeps Color by
-    if (this.clip.length) this.updateCaps();
-    if (this.explode) this.setExplode(this.explode);   // 0.14 MW.346: a rebuild keeps the exploded view
-    if (cam) { this.camera.position.copy(cam.p); this.controls.target.copy(cam.t); this.controls.update(); this.render(); }
-    else this.view('iso');
-  }
+      }
 
   /**
    * 0.11 PERF.8: progressive display. A new file's model is drawn while it opens: each group of pieces the geometry worker sends (world space,
@@ -460,7 +505,7 @@ export class Viewer3D {
     try { if (!this._bvh) this._bvh = await import('three-mesh-bvh'); } catch (e) { return; }   // not mapped (a host page without it): the plain raycast stays
     await null;   // setModel has finished: the batches have their solid / see-through groups
     if (this.layers.get(L.mi) !== L) return;
-    for (const m of L.meshes) this.treeFor(m);
+    for (const m of L._meshes) this.treeFor(m);
   }
   /** Ask for the tree of a batch's index as it is now. */
   treeFor(m) {
@@ -498,7 +543,7 @@ export class Viewer3D {
   /** Trees are still coming for so many triangles that a raycast now would hold the page: looks under a moving pointer wait (a click does not). */
   get hitsPending() {
     let n = 0;
-    for (const m of this.meshes) if (m.userData.treeWant && !m.geometry.boundsTree) n += m.geometry.index.count / 3;
+    for (const m of this._meshes) if (m.userData.treeWant && !m.geometry.boundsTree) n += m.geometry.index.count / 3;
     return n > SLOW_HIT;
   }
 
@@ -521,6 +566,7 @@ export class Viewer3D {
   setModelSeeThrough(mi, pct) {
     const L = this.layers.get(mi), k = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
     if (!L) return;
+    if (k > 0) this.flatten();
     L.group.traverse((o) => {
       if (!o.isMesh && !o.isLine && !o.isLineSegments) return;
       for (const m of [].concat(o.material)) {
@@ -600,11 +646,12 @@ export class Viewer3D {
 
   /** MW.637: the face under the pointer for face hosting: { p: the point (a Vector3 carrying .normal, outward to the eye, and .key) } or { err: 'face' }. */
   faceHit(clientX, clientY) {
+    this.flatten();
     const r = this.canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     this.camera.updateMatrixWorld();
     ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
-    const h = ray.intersectObjects(this.meshes.filter((m) => this.isShown(m) && !m.userData.marker), false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
+    const h = ray.intersectObjects(this._meshes.filter((m) => this.isShown(m) && !m.userData.marker), false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
     if (!h?.face) return { err: 'face' };
     const p = h.point.clone(), n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
     if (n.dot(ray.ray.direction) > 0) n.negate();
@@ -648,6 +695,25 @@ export class Viewer3D {
     this.render();
   }
 
+  /** Faint boxes that only show a space (never picked): [{ c: 8 corners in viewer space (bottom 0-3, top 4-7), color }], or null / [] to remove them. */
+  setSpaceBoxes(list) {
+    if (this.spaceBoxes) { this.spaceBoxes.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.spaceBoxes.removeFromParent(); this.spaceBoxes = null; }
+    if (list?.length) {
+      this.spaceBoxes = new THREE.Group();
+      const F = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7];
+      const E = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7];
+      for (const { c, color } of list) {
+        const geo = (ix) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(ix.flatMap((i) => c[i]), 3));
+        const faces = new THREE.Mesh(geo(F), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+        const lines = new THREE.LineSegments(geo(E), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7, depthTest: false }));
+        faces.renderOrder = lines.renderOrder = 10;
+        this.spaceBoxes.add(faces, lines);
+      }
+      this.scene.add(this.spaceBoxes);
+    }
+    this.render();
+  }
+
   /** Ghost box: 8 corners [x,y,z] in viewer space (bottom 0-3, top 4-7), or null to remove it. */
   setGhost(c) {
     if (!c) {
@@ -682,6 +748,7 @@ export class Viewer3D {
   setExplode(spec) {
     const s = spec ? normSpec(spec) : null;
     this.explode = s && s.pct > 0 ? s : null;
+    if (this.explode) this.flatten();
     this.shifts = new WeakMap();
     this._secBox = null;
     for (const L of this.layers.values()) {
@@ -695,7 +762,7 @@ export class Viewer3D {
           const q = move ? explodeOffset(k, part, top, s) : [0, 0, 0];
           put(pg, [q[0] - o[0], q[1] - o[1], q[2] - o[2]]);
         }
-        for (const m of L.meshes) if (m.userData.batch.storey === sid) {
+        for (const m of L._meshes) if (m.userData.batch.storey === sid) {
           const part = m.userData.batch.part, q = move ? explodeOffset(k, part || null, top, s) : [0, 0, 0];
           if (q[0] || q[1] || q[2]) this.shifts.set(m.userData.batch, q);
         }
@@ -724,7 +791,11 @@ export class Viewer3D {
   /** A storey of one model (default the first) on or off. */
   setStoreyVisible(storey, visible, mi = 0) {
     const g = this.layers.get(mi)?.storeyGroups.get(storey);
-    if (g) { g.visible = visible; this.render(); }
+    if (!g) return;
+    g.visible = visible;
+    const L = this.layers.get(mi);
+    if (L.copies.length) { for (const c of L.copies) refreshCopy(this, L, c); if (this.clip.length) this.updateCaps(); if (this.selection.size) this.select([...this.selection]); }
+    this.render();
   }
 
   setSpacesVisible(on) {
@@ -821,7 +892,8 @@ export class Viewer3D {
     this.clip.length = 0;
     this.clip.push(...planes.map((p) => { const q = p.clone(); q.constant += CLIP_EPS; return q; }));
     this.renderer.clippingPlanes = [];
-    for (const m of this.meshes) for (const mat of m.material) mat.needsUpdate = true;
+    for (const m of this._meshes) for (const mat of m.material) mat.needsUpdate = true;
+    for (const c of this._copies) for (const o of [c, c.userData.ghost, c.userData.lines]) if (o) o.material.needsUpdate = true;
     for (const e of this.edges) for (const mat of e.material) mat.needsUpdate = true;
     if (this.highlight) this.highlight.material.needsUpdate = true;
     this.updateCaps();
@@ -839,17 +911,17 @@ export class Viewer3D {
    * share the batch's vertices with an index of their own, rebuilt here — every visibility change calls updateCaps().
    */
   updateCaps() {
-    for (const o of this.caps) { if (o.userData.capPlane || o.userData.capStencil) { o.geometry.dispose(); } for (const m of [].concat(o.material)) m.dispose(); o.removeFromParent(); }
+    for (const o of this.caps) { if ((o.userData.capPlane || o.userData.capStencil) && !o.userData.shared) { o.geometry.dispose(); } for (const m of [].concat(o.material)) m.dispose(); o.removeFromParent(); }
     this.caps = [];
     if (!this.capsOn || !this.clip.length || this.box.isEmpty()) { this.render(); return; }
     const around = this.explode ? this.secBox() : this.box;   // 0.14 MW.346: the cut face reaches the lifted storeys
     const size = around.getSize(new THREE.Vector3()).length() * 2 + 1;
     // Once per set of batches: which elements are open, judged over every batch an element is in (an element of several
     // colours is in several: 0.6 DC.53); then per batch the closed elements' shown triangles, over its own vertices.
-    const solid = this.meshes.filter((m) => !m.userData.space && !m.userData.marker && m.userData.batch).map((m) => m.userData.batch);
+    const solid = this._meshes.filter((m) => !m.userData.space && !m.userData.marker && m.userData.batch).map((m) => m.userData.batch);
     if (solid.some((b) => !b.openIds)) { const open = openAcross(solid); for (const b of solid) b.openIds = open; }
     const parts = [];
-    for (const m of this.meshes) {
+    for (const m of this._meshes) {
       if (m.userData.space) continue;
       const b = m.userData.batch;
       const idx = m.geometry.index.array;
@@ -866,6 +938,7 @@ export class Viewer3D {
       geo.setIndex(new THREE.BufferAttribute(sel, 1));
       parts.push({ m, geo });
     }
+    for (const c of this._copies) if (c.count && !copyOpen(c)) parts.push({ m: c, geo: c.geometry, copies: c });
     const groups = this.clipGroups || [this.clip.map((_, i) => i)];
     groups.forEach((g, gi) => g.forEach((i) => {
       const plane = this.clip[i];
@@ -873,8 +946,9 @@ export class Viewer3D {
       const flip = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, clippingPlanes: [plane], depthWrite: false, depthTest: false, colorWrite: false,
         stencilWrite: true, stencilWriteMask: 1, stencilFunc: THREE.AlwaysStencilFunc,
         stencilFail: THREE.InvertStencilOp, stencilZFail: THREE.InvertStencilOp, stencilZPass: THREE.InvertStencilOp });
-      for (const { m, geo } of parts) {
-        const sm = new THREE.Mesh(geo, flip);   // one stencil geometry per batch, shared by every plane's pass
+      for (const { m, geo, copies } of parts) {
+        const sm = copies ? new THREE.InstancedMesh(geo, flip, copies.count) : new THREE.Mesh(geo, flip);
+        if (copies) { sm.instanceMatrix = copies.instanceMatrix; sm.userData.shared = true; }   // one stencil geometry per batch, shared by every plane's pass
         sm.userData.capStencil = true;
         sm.renderOrder = order;
         sm.frustumCulled = false;
@@ -919,22 +993,30 @@ export class Viewer3D {
   secBox() {
     if (!this.sectionTurn && !this.explode) return this.box;
     // 0.14 MW.346: exploded, the section's bounds are those of the picture (setExplode drops the cache)
-    const key = this.box.min.toArray().concat(this.box.max.toArray()).join() + '|' + this.sectionTurn + '|' + this.meshes.length;
+    const key = this.box.min.toArray().concat(this.box.max.toArray()).join() + '|' + this.sectionTurn + '|' + this._meshes.length;
     if (!this.sectionTurn) {
       if (this._secBox && this._secBoxKey === key) return this._secBox;
       const bb = this.box.clone();
       this.root.updateMatrixWorld(true);
-      for (const m of this.meshes) if (this.shifts.has(m.userData.batch)) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+      for (const m of this._meshes) if (this.shifts.has(m.userData.batch)) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
       this._secBox = bb; this._secBoxKey = key;
       return bb;
     }
     if (this._secBox && this._secBoxKey === key) return this._secBox;
     const bb = new THREE.Box3(), v = new THREE.Vector3();
-    for (const m of [...this.meshes, ...(this.spaceMeshes || [])]) {
+    for (const m of [...this._meshes, ...(this.spaceMeshes || [])]) {
       if (!m.visible && !m.parent?.visible) continue;
       m.updateMatrixWorld();
       const pos = m.geometry.getAttribute('position');
       for (let i = 0; i < pos.count; i++) bb.expandByPoint(this.toTurned(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)));
+    }
+    for (const c of this._copies) {
+      c.updateMatrixWorld();
+      const B = c.geometry.boundingBox, M = new THREE.Matrix4();
+      for (let i = 0; i < c.count; i++) {
+        c.getMatrixAt(i, M); M.premultiply(c.matrixWorld);
+        for (let k = 0; k < 8; k++) bb.expandByPoint(this.toTurned(v.set(k & 1 ? B.max.x : B.min.x, k & 2 ? B.max.y : B.min.y, k & 4 ? B.max.z : B.min.z).applyMatrix4(M)));
+      }
     }
     if (bb.isEmpty()) bb.copy(this.box);
     this._secBox = bb; this._secBoxKey = key;
@@ -1056,12 +1138,16 @@ export class Viewer3D {
   }
 
   applyDisplayMode() {
-    for (const mesh of this.meshes) for (const material of mesh.material) material.wireframe = this.displayMode === 'wireframe';
+    for (const mesh of this._meshes) for (const material of mesh.material) material.wireframe = this.displayMode === 'wireframe';
     for (const edge of this.edges) edge.visible = this.displayMode === 'edges' && !PASS_LOOKS.includes(this.look);
+    for (const c of this._copies) {
+      c.material.wireframe = this.displayMode === 'wireframe';
+      if (c.userData.lines) c.userData.lines.visible = c.count > 0 && this.edgesShown;
+    }
   }
 
   // ---- 0.14 MW.353: looks (an edge and colour pass over the picture) and moods (sun, sky, shadows) ----
-  triangles() { let n = 0; for (const m of this.meshes) n += (m.geometry.index ? m.geometry.index.count : 0) / 3; return n; }
+  triangles() { let n = 0; for (const m of this._meshes) n += (m.geometry.index ? m.geometry.index.count : 0) / 3; for (const c of this._copies) n += c.userData.nSolid * c.count; return n; }
   /** One frame: the look's pass when it is on and the view rests (or the model is small), else plain Shaded. `force` = a picture, always the full look. */
   draw(force = false) {
     this.syncShadows();
@@ -1084,7 +1170,7 @@ export class Viewer3D {
   /** Clay: one matte colour on every solid batch; glass (see-through batches) keeps its own. */
   applyClay() {
     const on = this.look === 'clay', clay = new THREE.Color(0.86, 0.83, 0.78);
-    for (const mesh of this.meshes) {
+    for (const mesh of this.drawn()) {
       const m = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
       if (!m || m.transparent) continue;
       if (on) { if (!mesh.userData.clay0) mesh.userData.clay0 = m.color.clone(); m.color.copy(clay); }
@@ -1116,7 +1202,7 @@ export class Viewer3D {
   sunInfo() { const pl = this.place, s = sunAt(this.time, { lat: pl ? pl.lat : 48, doy: this.doy || 80 }); return { ...s, lat: pl ? pl.lat : 48, placed: !!pl, doy: this.doy || 80, ...(this.sunExactInfo || {}) }; }   // MW.320: the sun path's own height and bearing while it is in use
   /** Shadows from the sun: on for Clay and whenever the time is not the default one. Cheap: only the flags change. */
   syncShadows(force = false) {
-    const on = this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact, key = on + ':' + this.meshes.length;
+    const on = this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact, key = on + ':' + this._meshes.length;
     if (!force && this._shKey === key) return;
     this._shKey = key; this.applyClay();
     this.renderer.shadowMap.enabled = on; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1128,7 +1214,7 @@ export class Viewer3D {
       this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02;
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
-    for (const m of this.meshes) { m.castShadow = on; m.receiveShadow = on; for (const mm of Array.isArray(m.material) ? m.material : [m.material]) mm.needsUpdate = true; }
+    for (const m of this.drawn()) { m.castShadow = on; m.receiveShadow = on; for (const mm of Array.isArray(m.material) ? m.material : [m.material]) mm.needsUpdate = true; }
   }
 
   /** The view presets' frame (0.6 DC.57): turned by `rad` about the vertical, so a building turned in its site is seen
@@ -1280,9 +1366,9 @@ export class Viewer3D {
     const p = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.camera.updateMatrixWorld();   // as screenOf: the view may have changed since the last render
     ray.setFromCamera(p, this.camera);
-    const targets = this.meshes.filter((m) => this.isShown(m));
+    const targets = this.drawn().filter((m) => this.isShown(m));
     const hit = ray.intersectObjects(targets, false).find((h) => h.faceIndex < h.object.userData.nSolid && this.keeps(h.point));
-    return hit ? { id: hit.object.userData.triIds[hit.faceIndex], point: hit.point.toArray() } : null;
+    return hit ? { id: this.hitKey(hit), point: hit.point.toArray() } : null;
   }
 
   /**
@@ -1291,7 +1377,7 @@ export class Viewer3D {
    */
   applyVisibility(render = true) {
     const stale = [];
-    for (const m of this.meshes) {
+    for (const m of this._meshes) {
       const r = batchIndex(m.userData.batch, this.vis);
       const geo = m.geometry;
       if (geo.index.array !== r.index) {   // the tree is of the old index: dropped, and asked for again below (all shown again = the one kept)
@@ -1314,6 +1400,7 @@ export class Viewer3D {
       geo.addGroup(0, r.nSolid * 2, 0);
       if (r.nGhost) geo.addGroup(r.nSolid * 2, r.nGhost * 2, 1);
     }
+    this.refreshCopies();
     if (stale.length) setTimeout(() => { for (const m of stale) this.treeFor(m); }, 0);
     if (this.selection.size) this.select([...this.selection].filter((k) => this.vis.state(k) === SOLID));
     else if (render) this.render();
@@ -1328,8 +1415,9 @@ export class Viewer3D {
     const fc = this.filterColors;
     this.colorMap = fc && fc.size ? new Map([...(this.baseColors || []), ...fc]) : this.baseColors;
     map = this.colorMap;
+    if (map) this.flatten();
     const c = new THREE.Color();
-    for (const m of this.meshes) {
+    for (const m of this._meshes) {
       const b = m.userData.batch, geo = m.geometry, mats = m.material;
       if (!this.colorMap) {
         if (geo.getAttribute('color')) geo.deleteAttribute('color');
@@ -1363,10 +1451,11 @@ export class Viewer3D {
   /** Keys of every element drawn solid right now (visible storeys; spaces only while they are shown). */
   shownKeys() {
     const out = new Set();
-    for (const m of this.meshes) {
+    for (const m of this._meshes) {
       if (!this.isShown(m)) continue;
       for (const k of m.userData.batch.elems.ids) if (this.vis.state(k) === SOLID) out.add(k);
     }
+    for (const c of this._copies) if (this.isShown(c)) for (let i = 0; i < c.count; i++) out.add(c.userData.keys[i]);
     return out;
   }
 
@@ -1376,12 +1465,13 @@ export class Viewer3D {
    * the pointer is on (its area and triangles, for Face area). Skips see-through elements and what a section cuts away.
    */
   measureAt(clientX, clientY) {
+    this.flatten();
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.camera.updateMatrixWorld();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const h = ray.intersectObjects(this.meshes.filter((m) => this.isShown(m) && !m.userData.marker), false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
+    const h = ray.intersectObjects(this._meshes.filter((m) => this.isShown(m) && !m.userData.marker), false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
     // a point cloud's drawn point (0.5 SG.1, this.cloudSnap = pointcloud-three.js pick) wins over a face, unless the
     // model is in front of it; a model corner or edge in reach still wins over the cloud
     const cp = this.cloudSnap?.(clientX, clientY) || null;
@@ -1452,6 +1542,7 @@ export class Viewer3D {
    * Q / E or PageUp / PageDown up and down while gravity is off. A drag looks round. The wheel walks or zooms (walkWheel).
    */
   startWalk(point, opts = {}) {
+    this.flatten();
     const o = { height: 1.6, speed: 1.4, gravity: true, collide: true, doors: true, radius: 0.25, step: 0.4, ...opts };
     const d = new THREE.Vector3(); this.camera.getWorldDirection(d);
     const yaw = Math.atan2(-d.x, -d.z);
@@ -1494,7 +1585,7 @@ export class Viewer3D {
     const by = new Map(found.map((d) => [d.key, d]));
     const pts = new Map(), runs = new Map();
     const v = new THREE.Vector3();
-    for (const m of this.meshes) {
+    for (const m of this._meshes) {
       const b = m.userData.batch, E = b.elems, P = b.positions;
       m.updateMatrixWorld(true);
       for (let r = 0; r < E.ids.length; r++) {
@@ -1659,7 +1750,7 @@ export class Viewer3D {
   /** The first solid surface a ray meets (what is drawn solid and kept by a section), or null. */
   walkRay(from, dir, far) {
     const ray = new THREE.Raycaster(from, dir, 0, far);
-    const list = this.meshes.filter((m) => this.isShown(m) && !m.userData.space && !m.userData.marker);
+    const list = this._meshes.filter((m) => this.isShown(m) && !m.userData.space && !m.userData.marker);
     if (this.walkDoors) for (const p of this.walkDoors.proxies.values()) if (p.open <= PASS) list.push(...p.meshes);   // MW.70: a door more than 80% open does not stop you
     const h = ray.intersectObjects(list, false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
     return h || null;
@@ -1905,7 +1996,7 @@ export class Viewer3D {
     const pos = [], q = new THREE.Vector3();
     for (const L of this.layers.values()) {
       const M = L.group.matrix, plain = M.equals(new THREE.Matrix4());
-      for (const m of L.meshes) {
+      for (const m of L._meshes) {
         const b = m.userData.batch, E = b.elems, idx = b.indices, p = b.positions, sh = this.shifts.get(b) || [0, 0, 0];   // 0.14 MW.346: drawn where the exploded view puts it
         for (let r = 0; r < E.ids.length; r++) {
           if (!lit.has(E.ids[r])) continue;
@@ -1917,6 +2008,7 @@ export class Viewer3D {
         }
       }
     }
+    for (const L of this.layers.values()) if (L.copies.length) litCopies(L, L.copyBatches, lit, (b) => this.shifts.get(b), pos);
     if (!pos.length) { this.render(); return; }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

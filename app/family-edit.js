@@ -26,6 +26,7 @@ import { isPaperCategory } from './family-categories.js';   // MW.748
 import { parse, evaluate, renameIn, formatNumber, literal, NAME_RE, RESERVED } from './expr.js';
 import { SYMBOL_KINDS, SYMBOL_FIELDS, SYMBOL_LIMITS, FILL_KEYS as SYM_FILLS } from './family-symbol.js';
 import { partExprs, hotspotExprs, fieldAxis, planeNames } from './family-model.js';
+import { clampInput } from './family-script.js';
 import { fullValues, readFamily, evaluateFamily, inputParams, sizeValues, planBounds, CONTEXT_NAMES, PARAM_KINDS, SOLID_OPS, STYLES, LIMITS, isWordKind, cleanValue,
   CONNECTOR_DOMAINS, CONNECTOR_DIRS, CONNECTOR_FIELDS } from './family-model.js';
 
@@ -375,6 +376,7 @@ export function dragHotspot(fam, values, id, to, ctx = {}) {
   if (x === null) return err('fam.err.handle');
   if (p.kind === 'integer') x = Math.round(x);
   if (p.kind === 'pen') x = Math.min(16, Math.max(1, Math.round(x)));
+  if (p.min !== undefined) x = clampInput(p, x);
   if (p.kind === 'length' && !(x > 0)) return err('fam.err.handle');
   return { ok: true, values: { ...v, [key]: round3(x) }, key };
 }
@@ -769,6 +771,10 @@ export function solidHandles(fam, values, id, ctx = {}) {
 }
 /** A field's value for these values (NaN when it does not evaluate). */
 function fieldValue(fam, values, ctx, src) {
+  if (fam.script) {   // MW.968: a script's handle places are expressions of its inputs, so a drag needs no run
+    const q = parse(String(src ?? ''));
+    try { return q.ok ? evaluate(q.ast, { ...sizeValues(fam, {}), ...values }) : NaN; } catch (e) { return NaN; }
+  }
   const ev = evaluateFamily(fam, values, ctx);
   if (!ev.ok) return NaN;
   const p = parse(String(src ?? ''));

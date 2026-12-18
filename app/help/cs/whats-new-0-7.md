@@ -67,7 +67,7 @@ Obojí jsou pomůcky pro návrh podle publikovaných metod, ne výpočty pro sho
 ### Asistenti a doplňky
 
 - **Další možnosti pro asistenty AI.** Asistent nyní umí přejmenovat prvky a nastavit hodnoty vlastností, přesunout a smazat prvky, změnit stěny, dveře a okna, exportovat USD a vykreslit obrázek nebo spustit frontu vykreslování; každá změna je jeden krok zpět. Viz [Nechte asistenta AI pracovat s vaším modelem](topic:assistants).
-- **Doplňky mohou stavět v modelu.** API doplňků 1.1 umožňuje doplňku provést změnu v modelu jako jeden krok zpět (putuje v Live TeamWork), číst model a číst trasy potrubí a vzduchovodů, porty, zařízení a svary.
+- **Doplňky mohou stavět v modelu.** API doplňků 1.1 umožňuje doplňku provést změnu v modelu jako jeden krok zpět (putuje v TeamWork), číst model a číst trasy potrubí a vzduchovodů, porty, zařízení a svary.
 - **Doplněk Plant** (vypnutý, dokud jej nezapnete v {{ui:Nastavení}} › {{ui:Obecné}} › {{ui:Doplňky}}): kontrola specifikací potrubí proti trasám, izometrické výkresy trasy jako SVG a DXF s kusovníkem, obecná procesní zařízení s hrdly umístěná v modelu, směrovač mezi dvěma porty a kontrola rozvržení továrny. Pomůcka pro kreslení, ne schválení inženýrem; jeho texty jsou jen v angličtině.
 
 ## Změněno
@@ -79,7 +79,7 @@ Obojí jsou pomůcky pro návrh podle publikovaných metod, ne výpočty pro sho
 ## Opraveno
 
 - Opakování (redo) po kroku, který vytvořil novou velikost rodiny, selhalo („žádná velikost“). Každý krok nyní při opakování vytváří stejné GlobalId IFC, takže opakování funguje u rodin a každé další změny.
-- Když dva lidé uložili tutéž rodinu (v relaci Live TeamWork nebo ve dvou oknech), druhé uložení tiše přepsalo změnu prvního. Nyní uložení odmítne a řekne, jak vidět jejich změnu a znovu udělat tu vaši.
+- Když dva lidé uložili tutéž rodinu (v relaci TeamWork nebo ve dvou oknech), druhé uložení tiše přepsalo změnu prvního. Nyní uložení odmítne a řekne, jak vidět jejich změnu a znovu udělat tu vaši.
 - Model v amerických geodetických stopách byl čten jako 0,3048 m na stopu místo 0,3048006096 m, což posunulo každé georeferencované IFC v amerických stopách na mapě.
 - Editor rodin: jeho zavření už neshodí zaměření klávesnice na stránku, jeho Uložit zůstává na očích na telefonu a jeho pole už nezpůsobují, že telefon přiblíží.
 

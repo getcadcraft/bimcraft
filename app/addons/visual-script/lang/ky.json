@@ -114,5 +114,15 @@
   "choice.window": "терезе",
   "choice.concrete": "бетон",
   "choice.wood": "жыгач",
+  "tool": "Инструмент",
+  "tool.find": "Куралды табуу",
+  "tool.close": "Жабуу",
+  "tool.none": "Ылайык келген курал жок.",
+  "tool.nomodel": "Адегенде моделди ачыңыз же баштаңыз.",
+  "tool.required": "милдеттүү",
+  "tool.unknown": "белгисиз инструмент: {name}",
+  "err.json": "{port}: бул жарамдуу JSON эмес.",
+  "port.made": "туташты",
+  "port.result": "натыйжа",
   "port.levels": "деңгээлдер"
 }

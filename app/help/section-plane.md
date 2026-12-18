@@ -3,7 +3,7 @@ title: Cut an IFC model with a section plane
 summary: Slice the 3D model from the top, front or side, or keep only what is inside a section box or a volume of several boxes with tilted faces, to see inside; move the cut by dragging or typing, flip it, and pick what the cut shows.
 section: tasks
 order: 25
-keywords: section, section plane, section box, grips, drag, margin, selection box, clip box, cut, clipping, slice, plan cut, floor plan, elevation, inside, interior, flip, offset, section volume, stepped section, L-shaped, tilt, sloping cut, oblique plane, extra plane
+keywords: section, section plane, section box, grips, drag, margin, selection box, clip box, cut, clipping, slice, plan cut, floor plan, elevation, inside, interior, flip, offset, section volume, saved view, cutaway, stepped section, L-shaped, tilt, sloping cut, oblique plane, extra plane
 ---
 
 ## What you'll do
@@ -47,6 +47,12 @@ If the outline disappears and nothing is left, the tilts or planes leave nothing
 ## A building turned in its site
 
 Many models put the building at an angle to the file's axes (true north, shared coordinates). When the walls run at an angle, a new section starts square to the building: {{ui:Front}}, {{ui:Side}} and the box run along its own walls, and {{ui:Square to the building}} in the section bar is on. Click it for the model's axes, and again to go back (the status line says by how much the building is turned). With **Settings › BimCraft › A building turned in its site › As placed in the site**, sections and views start on the model's axes instead. See [Settings](topic:settings).
+
+## Kept with a saved view
+
+In the lab. Save the 3D view under {{ui:Views}} while a section plane, a section box or a volume is on, and the view keeps it. Going to the view puts the cut back, with its boxes, tilted faces and extra planes. Going to a view saved without a cut turns the cut off. Save a view again under the same name to change its cut. The cut is saved in the IFC file.
+
+A [saved 3D view on a sheet](topic:sheets#put-a-saved-3d-view-on-a-sheet) is drawn cut that way, on screen, in the PDF and in print; the 3D view itself does not change while the sheet is drawn.
 
 ## What you should see
 

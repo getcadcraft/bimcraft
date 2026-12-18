@@ -114,5 +114,15 @@
   "choice.window": "venster",
   "choice.concrete": "beton",
   "choice.wood": "hout",
+  "tool": "Gereedskap",
+  "tool.find": "Soek 'n gereedskap",
+  "tool.close": "Maak toe",
+  "tool.none": "Geen gereedskap pas nie.",
+  "tool.nomodel": "Maak eers 'n model oop of begin een.",
+  "tool.required": "vereis",
+  "tool.unknown": "onbekende gereedskap: {name}",
+  "err.json": "{port}: dit is nie geldige JSON nie.",
+  "port.made": "gemaak",
+  "port.result": "resultaat",
   "port.levels": "vlakke"
 }

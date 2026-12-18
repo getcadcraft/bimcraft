@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europese verwarmings- en verkoellaste",
   "eul.tab": "Europese laste",
+  "eul.show.design": "Ontwerpverwarmingslas (Europese laste)",
   "eul.notice": "’n Ontwerphulpmiddel vir die HVAC-ontwerper, nie ’n sertifikaat nie. Die ontwerpverwarmingslas volg die metode van EN 12831-1:2017 en die uurlikse resultate volg die metode van EN ISO 52016-1:2017, hier geskryf uit die metodes self. Geen nasionale bylaagwaarde word saamgelewer nie: die waardes wat as “Jy verskaf” gemerk is, is joune om uit jou eie afskrif van die standaard in te tik. Kontroleer elke resultaat voordat jy toerusting daarvolgens dimensioneer.",
   "eul.method": "Metodes: ontwerpverwarmingslas {heat}; uurlikse verwarming en verkoeling {hourly}; vloere op die grond {ground} (plaat op grond).",
   "eul.sec.country": "Land en nasionale waardes",

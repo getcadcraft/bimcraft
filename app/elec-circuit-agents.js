@@ -22,6 +22,7 @@ import { ToolError } from './host.js';
 import { ModelWriter } from './model-write.js';
 import { readDevices, isBoard } from './res-elec.js';
 import { readCircuits, readElecSettings, setElecSettings, addCircuit, changeCircuit, removeCircuits, assignDevices, circuitsFromLabels, checkCircuits, panelSchedule, scheduleCsv } from './elec-circuits.js';
+import { checkPanelSpaces, spaceProblems } from './elec-panel-space.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
 const GUID = (d) => ({ type: 'string', description: d, minLength: 1, maxLength: 64 });
@@ -74,11 +75,12 @@ export function circuitTools(env) {
     },
     {
       name: 'circuits_check', group: 'read', untrusted: true, title: 'Check circuit load, wire and drop',
-      description: 'Checks every circuit: the load current against the breaker, the voltage drop at the last device against the limit, and, only when the person has entered a current-carrying capacity table, the conductor against the breaker. Returns Problems and the conductor sizes that would pass (apply them with circuit_change). The result says which checks ran and the method used.',
+      description: 'Checks every circuit: the load current against the breaker, the voltage drop at the last device against the limit, and, only when the person has entered a current-carrying capacity table, the conductor against the breaker; also what stands in the working space in front of a panel or in the dedicated space above and below it (an aid, not a code check). Returns Problems and the conductor sizes that would pass (apply them with circuit_change). The result says which checks ran and the method used.',
       inputSchema: obj({ units: UNITS }),
       run: (a) => {
         const r = checkCircuits(W(), { units: a.units || 'mm' });
-        return { circuits: r.circuits.slice(0, 500).map(rowOut), problems: r.problems.slice(0, 200).map((p) => ({ code: p.code, severity: p.severity, text: p.text, about: (p.about || []).map((x) => x.id), req: p.req, found: p.found })),
+        const around = spaceProblems(checkPanelSpaces(W()));   // the space around each panel: listed with the circuits' findings
+        return { circuits: r.circuits.slice(0, 500).map(rowOut), problems: [...r.problems, ...around.map((p) => ({ ...p, severity: p.severity === 'note' ? 'info' : p.severity, about: p.about }))].slice(0, 200).map((p) => ({ code: p.code, severity: p.severity, text: p.text, about: (p.about || []).map((x) => x.id), req: p.req, found: p.found })),
           proposals: r.proposals.map((p) => ({ circuit: p.guid, size: p.size, drop_pct: r2(p.dropPct), capacity_checked: p.ampacityChecked })), checks_run: checked(r), settings: settingsOut(r.settings), method,
           notes: r.notes.map((n) => n.key === 'elc.note.noampacity' ? 'No current-carrying capacity table is entered: sizes are judged on voltage drop only. Enter the table of the code in force with circuit_settings_set.' : 'Resistance is that of a solid conductor of the nominal area (resistance factor 1); stranding adds a few percent.') };
       },

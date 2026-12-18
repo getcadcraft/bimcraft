@@ -95,7 +95,7 @@ Het voorbeeld is de familie geschreven als IFC, door dezelfde code die haar in h
 
 {{ui:De familie opslaan}} controleert de familie, tekent daarna elke maat ervan opnieuw en maakt elk element ervan opnieuw, als één stap die u ongedaan kunt maken. Als een maat niet met de wijziging kan worden getekend (bijvoorbeeld omdat een volume bij die maat geen breedte zou hebben), wordt er niets opgeslagen en zegt de editor welke maat het is.
 
-Als iemand anders dezelfde familie heeft opgeslagen terwijl uw editor openstond (in een Live TeamWork-sessie, of in een ander venster), weigert {{ui:De familie opslaan}} en zegt dat, in plaats van hun wijziging met de uwe te vervangen. Sluit de editor, open de familie opnieuw om hun wijziging te zien, en maak de uwe opnieuw.
+Als iemand anders dezelfde familie heeft opgeslagen terwijl uw editor openstond (in een TeamWork-sessie, of in een ander venster), weigert {{ui:De familie opslaan}} en zegt dat, in plaats van hun wijziging met de uwe te vervangen. Sluit de editor, open de familie opnieuw om hun wijziging te zien, en maak de uwe opnieuw.
 
 :::note
 De geometrie wordt opgeslagen als de eigen volumes van IFC: extrusies, omwentelingen, uitgeveegde schijven en resultaten van booleaanse bewerkingen. Niets wordt omgezet in een lijst met driehoeken, zodat bestanden klein blijven en andere programma's de vormen als vormen kunnen lezen. Profielen met bogen worden in IFC4 met bogen opgeslagen; IFC2X3 kent geen boogsegmenten in een profiel, dus daar worden de bogen als korte rechte stukken opgeslagen.

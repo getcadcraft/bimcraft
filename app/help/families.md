@@ -3,7 +3,7 @@ title: Families and their sizes
 summary: Doors, windows and furniture come in families. Each size of a family is one type in the IFC file, so the type list stays short in BimCraft while other programs read plain types.
 section: tasks
 order: 37
-keywords: family, families, type, types, size, sizes, door type, window type, furniture, table, shelf, cabinet, new size, duplicate, place family, family file, ccfamily, ifc library, project library, group, visibility, IfcDoorType, IfcWindowType, IfcGroup
+keywords: family, families, type, types, size, sizes, door type, window type, furniture, table, shelf, cabinet, new size, duplicate, place family, family file, ccfamily, ifc library, project library, group, visibility, IfcDoorType, IfcWindowType, IfcGroup, cost per family, quantities per family, family cost, type cost, family total
 ---
 
 ## What a family is
@@ -17,6 +17,21 @@ IFC has no families. In the file each size is an ordinary type (a door type, a w
 - The project browser's **Families** group lists the families in this model, with how many sizes each has and how many are placed. Below them are the **Starter families**: the doors and windows of the Door and Window tools, and a table, a shelf unit and a base cabinet.
 - {{ui:Build}} › {{ui:Families…}} shows the same list in a window.
 - Click a family to open it: its sizes, what each size's values are, and how many elements use each.
+
+## What a family adds up to
+
+Open a family that has elements in the model. Beside each size, after how many are placed, are two more figures:
+
+- **Quantity**: the area, volume or length of those elements, in the units of your project. With a price list it is what the prices are per (square meter, cubic meter, meter, kilogram or item), and different units are never added together. It counts the priced elements; with no price list it is the quantity of all of them. A cell shows at most two kinds of quantity.
+- **Cost**: what those elements cost at the prices in your price list, worked out as in the cost pane: quantity times (1 + waste) times the material price, plus quantity times labor.
+
+Under the table is the **Family total**. **N without a price** counts the elements no price row matched; {{ui:Select those without a price}} selects exactly them. The total covers the priced ones only. An element made of several materials, where some have a price and some have none, counts as priced and is shown as **priced only in part**.
+
+The prices are yours, from the price table in the cost pane of the Energy tab (see [Costs on the 4D schedule](topic:embodied-carbon-and-5d-cost#costs-on-the-4d-schedule)). A price row is matched by material name and element class, not by family, so two sizes made of different materials can have different prices. To fix "without a price", add a row, or a keyword to a row, that matches the element's material (or its name, when it has no material) and its class, then save the price table. If the cost pane holds prices you have not saved yet, the dialog uses them and says so. With no price list the quantities still show and the cost is a dash; {{ui:Open the cost pane}} takes you to the price table.
+
+The figures are worked out each time the dialog opens and when the model changes; a small spinning mark shows while they are being worked out.
+
+{{ui:Save family schedule}} adds the same figures to the file it saves: a column for each quantity, the cost and how many are without a price. That file lists free-standing family elements; doors and windows are in the door and window schedules.
 
 ## Doors and windows
 
@@ -114,4 +129,4 @@ Types made by other programs show in the Families group too, grouped by a guess:
 The starter doors and windows are drawn exactly as they were before families. Files made before families open unchanged: their doors and windows show under their family with the sizes in use, and move onto a size of their own the first time you change them.
 :::
 
-See also [Edit a family](topic:family-editor) and [Doors and windows](topic:doors-and-windows).
+See also [Edit a family](topic:family-editor) and [Doors and windows](topic:doors-and-windows). To make a family with a short script, see [Make a shelf family from a script](topic:script-a-family).

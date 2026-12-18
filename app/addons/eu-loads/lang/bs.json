@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europska toplotna i rashladna opterećenja",
   "eul.tab": "Europska opterećenja",
+  "eul.show.design": "Projektno toplotno opterećenje (evropska opterećenja)",
   "eul.notice": "Pomoćno sredstvo za projektanta HVAC instalacija, a ne potvrda. Projektno toplotno opterećenje slijedi metodu EN 12831-1:2017, a satni rezultati slijede metodu EN ISO 52016-1:2017, napisane ovdje prema samim metodama. Nijedna vrijednost nacionalnog aneksa nije isporučena: vrijednosti označene kao \"Vi unosite\" unosite sami iz vlastitog primjerka norme. Provjerite svaki rezultat prije dimenzioniranja opreme.",
   "eul.method": "Metode: projektno toplotno opterećenje {heat}; satno grijanje i hlađenje {hourly}; podovi na tlu {ground} (ploča na tlu).",
   "eul.sec.country": "Država i nacionalne vrijednosti",

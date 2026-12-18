@@ -1,13 +1,13 @@
 ---
-title: Lavorare su un modello insieme con Live TeamWork
-summary: Cosa cambia in BimCraft mentre si è in una sessione Live TeamWork da CadCraft Studio: le modifiche di tutti allo stesso modello IFC, l'annullamento delle proprie modifiche e l'unione da un browser sulla stessa rete.
+title: Lavorare su un modello insieme con TeamWork
+summary: Cosa cambia in BimCraft mentre si è in una sessione TeamWork da CadCraft Studio: le modifiche di tutti allo stesso modello IFC, l'annullamento delle proprie modifiche e l'unione da un browser sulla stessa rete.
 keywords: live, live teamwork, studio live, insieme, collaborare, sessione, condividi live, unisciti, ifc, proprietà, rinomina, cursore, puntatore, vedersi a vicenda, nomi, colore, selezione, annulla, host
 from: 32061b72
 ---
 
 ## Cosa si imparerà
 
-Cosa succede a un modello IFC quando più persone lo modificano allo stesso tempo. CadCraft Studio avvia e unisce la sessione Live TeamWork (Condividi, Unisciti); questa pagina riguarda il modello stesso.
+Cosa succede a un modello IFC quando più persone lo modificano allo stesso tempo. CadCraft Studio avvia e unisce la sessione TeamWork (Condividi, Unisciti); questa pagina riguarda il modello stesso.
 
 ## Tutti modificano insieme
 

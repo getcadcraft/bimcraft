@@ -1,13 +1,13 @@
 ---
-title: Ühe mudeli koostöö Live TeamWorkiga
-summary: Mis muutub BimCraftis, kui oled CadCraft Studio Live TeamWorki seansis: kõigi muudatused samas IFC-mudelis, sinu enda tagasivõtmine ja liitumine brauserist samas võrgus.
+title: Ühe mudeli koostöö TeamWorkiga
+summary: Mis muutub BimCraftis, kui oled CadCraft TeamWork TeamWorki seansis: kõigi muudatused samas IFC-mudelis, sinu enda tagasivõtmine ja liitumine brauserist samas võrgus.
 keywords: live, live teamwork, studio live, koos, koostöö, seanss, jaga reaalajas, liitu, ifc, omadused, nimeta ümber, kursor, osuti, näevad teineteist, nimed, värv, valik, võta tagasi, korraldaja
 from: 32061b72
 ---
 
 ## Mida sa õpid
 
-Mis juhtub IFC-mudelile, kui mitu inimest seda samal ajal muudab. CadCraft Studio alustab Live TeamWorki seanssi ja liitub sellega (Jaga, Liitu); see lehekülg räägib mudelist endast.
+Mis juhtub IFC-mudelile, kui mitu inimest seda samal ajal muudab. CadCraft Studio alustab TeamWorki seanssi ja liitub sellega (Jaga, Liitu); see lehekülg räägib mudelist endast.
 
 ## Kõik muudavad korraga
 

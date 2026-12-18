@@ -585,7 +585,7 @@ export const legendBlock = (paper) => { const [PW, PH] = PAPERS[paper] || PAPERS
 export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', project = '', date = '', info = {} } = {}) {
   const [PW, PH] = PAPERS[paper] || PAPERS.tabloid;
   const s = sheet(spec.number || '', spec.title || '', [], { paper, project, date, titleBlock: spec.titleBlockSpec || null, fields: spec.fields || {}, margin: spec.margin ?? null, info });   // 0.9 SU.1123   // 0.13 MW.83: info = the project's information words
-  s.views = []; s.missing = [];
+  s.views = []; s.missing = []; s.uncut = [];
   const label = (r) => scaleLabel(units, r);
   const find = (kind, ref) => ((kind === 'view3d' ? [] : kind === 'plan' ? input.plans : kind === 'rcp' ? input.rcps : kind === 'callout' ? input.callouts : kind === 'drafting' ? input.draftings : kind === 'elevation' ? input.elevations : kind === 'interior' ? input.interiors : kind === 'section' ? input.sections : kind === 'unrolled' ? input.unrolled : input.schedules) || []).find((x) => x.ref === ref);
   const planLike = (kind) => kind === 'plan' || kind === 'rcp' || kind === 'callout' || kind === 'drafting';   // MW.236   // 0.6 DC.117: a ceiling plan and a callout draw as a plan
@@ -765,6 +765,7 @@ function view3dItems(s, v, i, input, paperSize) {
   if (pic) s.items.push({ t: 'image', image: pic.image, w: pic.w, h: pic.h, opacity: 1, href: pic.href, name: src.title, m: [w / pic.w, 0, 0, -h / pic.h, x0, y0 + h] });
   else s.items.push({ t: 'text', s: tr(src ? 'model.sh.3d.nopicture' : 'model.sh.3d.gone', { name: v.ref }), x: v.x, y: v.y, size: annoPt('text'), align: 'center' });
   if (!src) s.missing.push(i);
+  if (pic?.uncut) s.uncut.push(v.ref);   // MW.911: the sheet's problems line names the view
   s.items.push({ t: 'line', pts: [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h], [x0, y0]], w: 0.25, g: 0 });
   s.items.push({ t: 'text', s: v.ref, x: x0, y: y0 - 6, size: annoPt('title'), align: 'left', bold: true });
   s.items.push({ t: 'line', pts: [[x0, y0 - 7], [x0 + Math.min(w, 90), y0 - 7]], w: 0.35, g: 0 });

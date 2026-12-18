@@ -67,7 +67,7 @@ Mindkettő tervezési segédeszköz közzétett módszerekkel, nem megfelelősé
 ### Asszisztensek és bővítmények
 
 - **Több az MI-asszisztenseknek.** Az asszisztens most át tud nevezni elemeket és be tud állítani tulajdonságértékeket, mozgatni és törölni elemeket, módosítani falakat, ajtókat és ablakokat, USD-t exportálni, és képet vagy renderelési sort futtatni; minden változtatás egy visszavonási lépés. Lásd: [MI-asszisztens használata a modelljével](topic:assistants).
-- **A bővítmények építhetnek a modellbe.** Az 1.1-es bővítmény-API lehetővé teszi, hogy egy bővítmény egy visszavonási lépésben változtasson a modellen (ez a Live TeamWorkben is utazik), olvassa a modellt, és olvassa a cső- és légcsatornaszakaszokat, csatlakozópontokat, berendezéseket és spoolokat.
+- **A bővítmények építhetnek a modellbe.** Az 1.1-es bővítmény-API lehetővé teszi, hogy egy bővítmény egy visszavonási lépésben változtasson a modellen (ez a TeamWorkben is utazik), olvassa a modellt, és olvassa a cső- és légcsatornaszakaszokat, csatlakozópontokat, berendezéseket és spoolokat.
 - **A Plant bővítmény** (ki van kapcsolva, amíg be nem kapcsolja a Beállítások › Általános › Bővítmények menüben): csőspecifikációk ellenőrzése a szakaszokkal szemben, egy szakasz izometrikus rajzai SVG és DXF formában, anyagjegyzékkel, általános folyamatberendezések csonkokkal a modellben, útválasztó két csatlakozópont között, és gyári elrendezés-ellenőrzés. Tervezési segédeszköz, nem mérnöki jóváhagyás; a szövegei csak angolul vannak.
 
 ## Módosult
@@ -79,7 +79,7 @@ Mindkettő tervezési segédeszköz közzétett módszerekkel, nem megfelelősé
 ## Javítva
 
 - Az újraismétlés egy olyan lépés után, amely új családméretet hozott létre, hibát adott („nincs méret”). Minden lépés most ugyanazokat az IFC GlobalId-kat hozza létre újraismétléskor, így az újraismétlés működik a családoknál és minden más változásnál.
-- Ha két személy ugyanazt a családot mentette (Live TeamWork munkamenetben vagy két ablakban), a második mentés csendben felülírta az első változtatását. Most megtagadja, és megmondja, hogyan lássa a másik változtatását, és hogyan tegye meg a sajátját újra.
+- Ha két személy ugyanazt a családot mentette (TeamWork munkamenetben vagy két ablakban), a második mentés csendben felülírta az első változtatását. Most megtagadja, és megmondja, hogyan lássa a másik változtatását, és hogyan tegye meg a sajátját újra.
 - Az amerikai földmérési lábban megadott modellt 0,3048 m/láb értékkel olvasta 0,3048006096 m helyett, ami minden térképen elmozdította az amerikai lábas, georeferált IFC-fájlokat.
 - A családszerkesztő: bezárása már nem ejti a billentyűfókuszt az oldalra, a Mentése telefonon is látható marad, a mezői pedig nem nagyítják be a telefon képernyőjét.
 

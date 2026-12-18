@@ -118,5 +118,15 @@
   "choice.window": "نافذة",
   "choice.concrete": "خرسانة",
   "choice.wood": "خشب",
+  "tool": "أداة",
+  "tool.find": "البحث عن أداة",
+  "tool.close": "إغلاق",
+  "tool.none": "لا توجد أداة مطابقة.",
+  "tool.nomodel": "افتح نموذجاً أو أنشئه أولاً.",
+  "tool.required": "مطلوب",
+  "tool.unknown": "أداة غير معروفة {name}",
+  "err.json": "{port}: ليس JSON صالحًا.",
+  "port.made": "مُنشأ",
+  "port.result": "النتيجة",
   "port.levels": "المناسيب"
 }

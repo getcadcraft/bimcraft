@@ -24,7 +24,7 @@ Els dos punts també es poden fer clic a la vista 3D: amb {{ui:Mou}} activat, el
 
 Un mur es porta amb les seves portes i finestres. Un forjat dibuixat es porta amb les seves obertures. Les sales, els forjats i els sostres que segueixen els murs s'actualitzen. Els murs que estaven units al mur desplaçat es queden on són.
 
-Cada desplaçament és un sol canvi: un {{key:Mod+Z}} el desfà, i arriba a tothom en una sessió de Live TeamWork. Un element col·locat de la biblioteca no es pot copiar d'aquesta manera; useu {{ui:Edita}} › {{ui:Copia}} i {{ui:Enganxa}}.
+Cada desplaçament és un sol canvi: un {{key:Mod+Z}} el desfà, i arriba a tothom en una sessió de TeamWork. Un element col·locat de la biblioteca no es pot copiar d'aquesta manera; useu {{ui:Edita}} › {{ui:Copia}} i {{ui:Enganxa}}.
 
 ## Alinea
 

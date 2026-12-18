@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { QUALITY, SKIES, NIGHT, lookFor, farPlane, basis, lampCandela } from './looks.js';
-import { material as libDef } from './materials.js';
+import { material as libDef, geoUV } from './materials.js';
 import { libTextures, imageTextureReady } from './three-mats.js';
 import { packScene, setCamera } from './pt-pack.js';
 import { equirectForThree } from './pt-sky.js';
@@ -50,10 +50,12 @@ export function bakeItems(items, planes = []) {
     const idx = g.index ? g.index.array : null, start = g.drawRange.start || 0;
     const count = Math.min(idx ? idx.length : P.count, g.drawRange.count === Infinity ? Infinity : start + g.drawRange.count) - start;
     const v = new THREE.Vector3(), n = new THREE.Vector3();
+    const geo = it.look && it.look.startsWith('mat:') ? libDef(it.look.slice(4))?.geo || null : null;   // coordinates from geometry values
     const vert = (i) => {
       v.fromBufferAttribute(P, i).applyMatrix4(M);
       n.fromBufferAttribute(N, i).applyMatrix3(Nm).normalize();
-      return { p: v.toArray(), n: n.toArray(), uv: U ? [U.getX(i), U.getY(i)] : null };
+      const uv = geo ? geoUV(geo, [P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], it.matrix || null) : U ? [U.getX(i), U.getY(i)] : null;
+      return { p: v.toArray(), n: n.toArray(), uv };
     };
     const lerp = (a, b, f) => ({ p: a.p.map((x, k) => x + (b.p[k] - x) * f), n: a.n.map((x, k) => x + (b.n[k] - x) * f), uv: a.uv ? a.uv.map((x, k) => x + (b.uv[k] - x) * f) : null });
     const pos = [], nor = [], uv = [];

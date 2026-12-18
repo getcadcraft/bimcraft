@@ -3,7 +3,7 @@ title: Check an assistant's changes before you accept them
 summary: Let an AI assistant or a script propose changes, see them drawn in the 3D view, accept the good ones and send the others back with a note. A worked example in a new building (in the lab).
 section: tasks
 order: 61
-keywords: ai, assistant, suggest, suggestions, review, accept, reject, send back, note, preview, ghost, draft, tinted, approve changes, check changes, permissions, mcp, script
+keywords: ai, assistant, suggest, suggestions, review, accept, reject, send back, note, preview, ghost, draft, tinted, approve changes, check changes, permissions, mcp, script, kept suggestions, drafts, reopen, closed the app, come back later
 ---
 
 ## What you will learn
@@ -68,8 +68,19 @@ Press **Accept the other 3**. The door, the name and the new wall are made, and 
 
 At the foot of the {{ui:Suggestions}} panel, **In this file** can set **Assistants may only suggest here** or **Assistants may only look here** for the open file. A file can only narrow what the app allows, never widen it. A new building that has not been saved has no settings of its own yet.
 
+## Suggestions you have not decided are kept
+
+If you close the tab, reload the page or open another file while changes wait, BimCraft keeps them (in the lab). When you open the same file again, the {{ui:Suggestions}} button shows, and the panel says how many were kept, from whom and when.
+
+- **Bring back** lists them as waiting, marked **kept**. Nothing is made until you accept it. The file may have changed since, so look before you accept; a change that no longer fits is marked as not applied.
+- **Discard** removes them.
+- They are kept in this browser on this computer, for 30 days, for up to 20 files. They are not in the file, so they are not on another computer and do not travel with a copy you send.
+- A building that has never been saved keeps none. Save it, and what is suggested after that is kept.
+- A brought-back change is listed, but its draft is not drawn in the 3D view again.
+- If there is too much to keep for one file, the oldest sets are dropped and the panel says how many.
+
 ## Good to know
 
-- Suggestions are kept in the open window only. Opening another file closes what was waiting, and so does reloading the page.
+- Opening another file or reloading the page takes the list off the panel. What was waiting in a saved building is kept: see below.
 - If you edit the model while changes wait, the panel says they were suggested before your edit. Look before you accept.
 - A change that can no longer be made, for example because you deleted its wall, is marked as not applied; the others are still made.

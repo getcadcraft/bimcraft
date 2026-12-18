@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метри",
   "dp.o.cadcraft.units.in": "Инчове",
   "dp.o.cadcraft.units.ft": "Фута",
+  "dp.o.cadcraft.units.usft": "американски геодезически футове",
   "dp.p.cadcraft.length.format": "Формат на дължината",
   "dp.o.cadcraft.length.format.decimal": "Десетичен",
   "dp.o.cadcraft.length.format.architectural": "Архитектурен",

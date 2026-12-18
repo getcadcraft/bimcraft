@@ -4,20 +4,55 @@
  * file. When a sheet is drawn, printed or saved, the 3D view is drawn with the saved camera, look and time into the viewer's own canvas, read back
  * in the same task, and the live view (camera, look, time, size) is put back and drawn again before the browser paints.
  *
- *   views3dSheet({ viewer, views, C, phased, crop, explode }) → [{ ref, title, picture(wMm, hMm) → { image, w, h, href } | null }]   (input.views3d of res-sheets.js)
+ *   views3dSheet({ viewer, views, C, phased, crop, explode, section }) → [{ ref, title, picture(wMm, hMm) → { image, w, h, href } | null }]   (input.views3d of res-sheets.js)
  *   explode(spec|null) (0.14 MW.346, explode-ui.js forPicture): the view's own exploded view, not the one on screen
+ *   section(cut|null) → back() (MW.911, sectionPicture): the viewer is cut as the view kept it (or not at all); picture() says uncut: true when it could not be
  *   pictureSize(wMm, hMm) → [w, h]   150 dpi, the longest side at most 4096 px
  */
 import * as THREE from 'three';
 import { fromIfcPoint, fromIfcDir } from './bcf.js';
+import { cleanSection } from './views-bim.js';
 
 export function pictureSize(wMm, hMm) {
   const k = Math.min(150 / 25.4, 4096 / Math.max(wMm, hMm));
   return [Math.max(1, Math.round(wMm * k)), Math.max(1, Math.round(hMm * k))];
 }
 
+/**
+ * MW.911: cuts the viewer for one picture: the saved view's own plane or box, or none. Only the viewer is touched (not the page's
+ * cut, panel or grips); the outline and grips stay off the picture. → back() restoring the viewer's clipping, or null when there
+ * was nothing to change. Throws when the view's cut cannot be applied.
+ */
+export const sectionPicture = (v) => (saved) => {
+  if (saved && v.box.isEmpty()) throw new Error('no model to cut');   // i18n-ignore: a console note
+  if (!saved && !v.section && !v.grips) return null;
+  const live = { section: v.section, spec: v.clipSpec, groups: v.clipGroups, frame: v.sectionFrame, turn: v.sectionTurn || 0, grips: v.grips, hover: v.gripHover };
+  const back = () => {
+    if (v.sectionFrame) { v.sectionFrame.geometry.dispose(); v.sectionFrame.material.dispose(); v.sectionFrame.removeFromParent(); }
+    v.sectionFrame = live.frame; if (live.frame) live.frame.visible = true;
+    v.setSectionTurn(live.turn);
+    v.section = live.section; v.clipSpec = live.spec; v.clipGroups = live.groups;
+    v.setClip(live.section ? live.section.planes || [live.section.plane] : []);
+    v.setGrips(live.grips, live.hover);
+  };
+  v.sectionFrame = null; if (live.frame) live.frame.visible = false;   // kept aside, not disposed
+  try {
+    v.setGrips(null);
+    let cut = null;
+    if (saved) {
+      v.setSectionTurn(saved.turn || 0);
+      cut = cleanSection(saved, v.sizeIfc());
+      if (!cut) throw new Error('not a section');   // i18n-ignore: a console note
+      if (cut.axis !== 'box' && cut.offset === null) cut.offset = v.sectionRange(cut.axis)[1] * 0.5;   // the middle, as the page does
+    }
+    v.setSection(cut);
+    if (v.sectionFrame) v.sectionFrame.visible = false;
+  } catch (e) { back(); throw e; }
+  return back;
+};
+
 /** Draw one saved view at w × h pixels → a JPEG data URL. Everything changed on the viewer is put back. */
-function snapshot(v, view, C, w, h, shown, cropHook = null, explode = null) {
+function snapshot(v, view, C, w, h, shown, cropHook = null, explode = null, sectionHook = null, said = {}) {
   const r = v.renderer, clear = r.getClearColor(v.hemi.color.clone()), alpha = r.getClearAlpha(), live = v.camera, size = r.getSize(new THREE.Vector2()), pr = r.getPixelRatio();
   const keep = { look: v.look, time: v.time, display: v.displayMode, sunExact: v.sunExact, moving: v.moving, onLookChange: v.onLookChange, onLookFail: v.onLookFail };
   const set = (look, time, display) => { v.look = look; v.displayMode = display; v.applyClay(); v.applyDisplayMode(); v.setTime(time); };
@@ -27,6 +62,7 @@ function snapshot(v, view, C, w, h, shown, cropHook = null, explode = null) {
   const visKeep = shown && v.vis ? v.vis.toJSON() : null;
   const texOff = [];
   let cropBack = null;   // 0.15 MW.627: the point cloud is cut by the box this view kept
+  let sectionBack = null;   // MW.911: the model is cut as this view kept it
   try {
     if (view.crop && cropHook) { try { cropBack = cropHook(view.crop); } catch (e) { cropBack = null; } }
     if (visKeep) { const vis = v.vis, on = (k) => !vis.hidden.has(k) && (!vis.isolated || vis.isolated.has(k)); vis.isolate(shown.show.filter(on), { ghost: shown.ghost }); v.applyVisibility(); }
@@ -44,6 +80,7 @@ function snapshot(v, view, C, w, h, shown, cropHook = null, explode = null) {
     const look = view.look || 'shaded';
     set(look === 'wireframe' ? 'shaded' : look, view.time ?? 12, look === 'wireframe' ? 'wireframe' : keep.display === 'edges' ? 'edges' : 'shaded');
     if (!v.moodBg) { v.scene.background = null; r.setClearColor(0xffffff, 1); }   // paper shows white, whatever the app's theme
+    try { sectionBack = sectionHook?.(view.section || null) || null; } catch (e) { said.uncut = !!view.section; console.warn('sheet-3d: the view could not be cut:', e); }   // i18n-ignore: a console note
     v.draw(true);
     return r.domElement.toDataURL('image/jpeg', 0.92);
   } finally {
@@ -51,6 +88,7 @@ function snapshot(v, view, C, w, h, shown, cropHook = null, explode = null) {
     try { cropBack?.(); } catch (e) { /* the working box stays as it was drawn */ }
     if (visKeep) { v.vis.load(visKeep); v.applyVisibility(); }
     try { explodeBack?.(); } catch (e) { console.warn('sheet-3d: the exploded view could not be put back:', e); }   // i18n-ignore: a console note
+    try { sectionBack?.(); } catch (e) { console.warn('sheet-3d: the cut could not be put back:', e); }   // i18n-ignore: a console note; after explodeBack: the caps follow the storeys as they are now
     v.camera = live;
     r.setPixelRatio(pr); r.setSize(size.x, size.y, false);
     r.setClearColor(clear, alpha);
@@ -62,7 +100,7 @@ function snapshot(v, view, C, w, h, shown, cropHook = null, explode = null) {
   }
 }
 
-export function views3dSheet({ viewer, views, C, phased = null, crop = null, explode = null }) {
+export function views3dSheet({ viewer, views, C, phased = null, crop = null, explode = null, section = null }) {
   return views.map((view) => {
     const made = new Map();
     return {
@@ -73,8 +111,8 @@ export function views3dSheet({ viewer, views, C, phased = null, crop = null, exp
         let out = null;
         try {
           if (viewer && viewer.meshes.length) {
-            const href = snapshot(viewer, view, C, w, h, view.phase && phased ? phased(view) : null, crop, explode), bin = atob(href.slice(href.indexOf(',') + 1));
-            out = { href, w, h, image: { kind: 'jpeg', comps: 3, w, h, bytes: Uint8Array.from(bin, (ch) => ch.charCodeAt(0)) } };
+            const said = {}, href = snapshot(viewer, view, C, w, h, view.phase && phased ? phased(view) : null, crop, explode, section, said), bin = atob(href.slice(href.indexOf(',') + 1));
+            out = { href, w, h, uncut: said.uncut === true, image: { kind: 'jpeg', comps: 3, w, h, bytes: Uint8Array.from(bin, (ch) => ch.charCodeAt(0)) } };
           }
         } catch (e) { console.warn('sheet-3d: the view could not be drawn:', e); }   // i18n-ignore: a console note
         made.set(key, out);

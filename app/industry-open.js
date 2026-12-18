@@ -19,10 +19,31 @@ const baseOf = (n) => String(n).replace(/\.[^.]+$/, '');
 export async function readIndustry(file, kindArg = null) {
   const kind = kindArg || industryKind(file.name);
   const name = baseOf(file.name);
+  if (kind === 'fbx') {   // a coordination model from a mesh program (fbx-ref.js): names, tree, colors, units and up axis from the file
+    const { readFbxRef } = await import('./fbx-ref.js');
+    let r;
+    try { r = readFbxRef(new Uint8Array(await file.arrayBuffer())); }
+    catch (e) { throw new Error(e.message); }   // already worded; its `code` is not a language key
+    const text = solidsToIfc(r.solids, { title: name, tag: 'FBX', note: 'FBX', from: 'FBX', groups: r.groups });
+    const L = r.facts.left, n = L.textures + L.lights + L.cameras + L.skins + L.animations;
+    return { name, text, facts: { key: 'industry.fbx.opened', vars: { n: r.solids.length, groups: r.groups.length, colors: r.facts.colors, unit: r.facts.unitCm, up: r.facts.up } }, notes: n ? [{ key: 'industry.fbx.left', vars: { n } }] : [] };
+  }
   if (kind === 'ifcxml') {
     const r = ifcxmlToStep(await file.text(), { name });
     const notes = r.issues.length ? [{ key: 'industry.ifcxml.issues', vars: { n: r.issues.reduce((a, i) => a + i.n, 0), what: [...new Set(r.issues.map((i) => i.what))].slice(0, 4).join(', ') } }] : [];
     return { name, text: r.text, facts: { key: 'industry.ifcxml.opened', vars: { schema: r.schema, n: r.entities } }, notes };
+  }
+  if (kind === 'ifcjson') {
+    const { ifcJsonToStep } = await import('./ifc/json.js');
+    const r = ifcJsonToStep(await file.text(), { name });
+    const notes = r.issues.length ? [{ key: 'industry.ifcjson.issues', vars: { n: r.issues.reduce((a, i) => a + i.n, 0), what: [...new Set(r.issues.map((i) => i.what))].slice(0, 4).join(', ') } }] : [];
+    return { name: name.replace(/\.ifc$/i, ''), text: r.text, facts: { key: 'industry.ifcjson.opened', vars: { schema: r.schema, n: r.entities } }, notes };
+  }
+  if (kind === 'ifcsqlite' || kind === 'ifchdf5') {
+    const sql = kind === 'ifcsqlite';
+    const M = sql ? await import('./ifc-sqlite.js') : await import('./ifc-hdf5.js');
+    const r = await (sql ? M.ifcSqliteToStep : M.ifcHdf5ToStep)(new Uint8Array(await file.arrayBuffer()));
+    return { name: name.replace(/\.ifc$/i, ''), text: r.text, facts: { key: sql ? 'industry.ifcsqlite.opened' : 'industry.ifchdf5.opened', vars: { schema: r.schema, n: r.entities } }, notes: [] };
   }
   if (kind === 'sh3d') {
     const { sh3dToSolids } = await import('./sh3d-read.js');
@@ -99,10 +120,10 @@ export async function readIndustry(file, kindArg = null) {
     return { name, text, facts: { key: 'industry.planogram.opened', vars: r.facts }, notes: r.issues.map((i) => ({ key: 'industry.planogram.' + i.key, vars: { n: i.n } })).concat([{ key: 'industry.planogram.dropped', vars: {} }]) };
   }
   if (kind === 'cityjson') {
-    const { cityjsonToSolids } = await import('./cityjson-read.js');
-    const r = cityjsonToSolids(await file.text());
-    const text = solidsToIfc(r.solids, { title: name, tag: 'CityJSON', note: 'CityJSON', from: 'CityJSON' });
-    return { name, text, facts: { key: 'industry.cityjson.opened', vars: r.facts }, notes: r.issues.map((i) => ({ key: 'industry.cityjson.' + i.key, vars: { n: i.n } })).concat([{ key: 'industry.cityjson.dropped', vars: {} }]) };
+    const { cityjsonToModel } = await import('./cityjson-mass.js');
+    const r = cityjsonToModel(await file.text(), { title: name });
+    return { name, text: r.text, facts: { key: r.masses ? 'industry.cityjson.masses' : 'industry.cityjson.opened', vars: { ...r.facts, n: r.masses } },
+      notes: r.issues.map((i) => ({ key: 'industry.cityjson.' + i.key, vars: { n: i.n } })).concat([{ key: 'industry.cityjson.dropped', vars: {} }]) };
   }
   if (kind === 'evo') {
     const { evoToSolids } = await import('./evo-read.js');

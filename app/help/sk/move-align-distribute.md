@@ -23,7 +23,7 @@ Oba body sa dajú klikať aj v 3D pohľade: keď je zapnutý Presunúť, kurzor 
 
 Stena si so sebou vezme svoje dvere a okná. Nakreslená podlaha si vezme svoje otvory. Miestnosti, podlahy a stropy, ktoré nasledujú steny, sa aktualizujú. Steny, ktoré sa spájali s presunutou stenou, zostávajú na mieste.
 
-Každé presunutie je jedna zmena: jedným {{key:Mod+Z}} sa vráti späť a prenesie sa všetkým v relácii Live TeamWork. Umiestnenú položku knižnice takto nemožno kopírovať; použite {{ui:Upraviť}} › {{ui:Kopírovať}} a {{ui:Prilepiť}}.
+Každé presunutie je jedna zmena: jedným {{key:Mod+Z}} sa vráti späť a prenesie sa všetkým v relácii TeamWork. Umiestnenú položku knižnice takto nemožno kopírovať; použite {{ui:Upraviť}} › {{ui:Kopírovať}} a {{ui:Prilepiť}}.
 
 ## Zarovnať
 

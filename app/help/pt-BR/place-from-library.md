@@ -47,7 +47,7 @@ Em {{ui:Desenhar}}, escolha o item na planta. Um grip quadrado aparece no seu po
 - Pressione {{key:R}} para girá-lo 90°.
 - Em **Propriedades** (também na vista 3D), digite **X**, **Y** e **Rotação (°)**, ou clique em **Girar 90°**.
 
-Cada movimento é uma etapa de {{ui:Desfazer}} e é transmitido no Live TeamWork. O item mantém o seu número, os seus dados da biblioteca e a sua altura acima do nível. Ainda não implementado: arrastá-lo na vista 3D.
+Cada movimento é uma etapa de {{ui:Desfazer}} e é transmitido no TeamWork. O item mantém o seu número, os seus dados da biblioteca e a sua altura acima do nível. Ainda não implementado: arrastá-lo na vista 3D.
 
 ## O que você deve ver
 

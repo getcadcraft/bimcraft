@@ -24,7 +24,7 @@ Kokubili amaphoyinti angachofozwa nasku-3D view: nge-Hambisa ivuliwe, isikhombi 
 
 Udonga luhamba nemisebe yalo namafasitela. Ifulowa elidwetshwe lihamba namavulo alo. Amagumbi, amafulowa nezilingi ezilandela izindonga ayavuselelwa. Izindonga ezixhumene nodonga oluhanjisiwe zihlala lapho zazikhona.
 
-Ukuhanjiswa ngakunye kuyinguquko eyodwa: {{key:Mod+Z}} eyodwa iyayihlehlisa, futhi iyafika kubo bonke ku-Live TeamWork session. Into yethala ebekiwe ayikwazi ukukopishwa ngale ndlela; sebenzisa {{ui:Hlela}} › {{ui:Kopisha}} no-{{ui:Namathisela}}.
+Ukuhanjiswa ngakunye kuyinguquko eyodwa: {{key:Mod+Z}} eyodwa iyayihlehlisa, futhi iyafika kubo bonke ku-TeamWork session. Into yethala ebekiwe ayikwazi ukukopishwa ngale ndlela; sebenzisa {{ui:Hlela}} › {{ui:Kopisha}} no-{{ui:Namathisela}}.
 
 ## Linganisa
 

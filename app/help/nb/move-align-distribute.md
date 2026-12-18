@@ -24,7 +24,7 @@ Begge punktene kan også klikkes i 3D-visningen: med Flytt på, møter pekeren g
 
 En vegg tar sine dører og vinduer med seg. Et tegnet gulv tar med seg sine åpninger. Rom, gulv og himlinger som følger veggene, oppdateres. Vegger som var sammenføyd med den flyttede veggen, blir stående der de er.
 
-Hver flytting er én endring: ett {{key:Mod+Z}} angrer den, og den går til alle i en Live TeamWork-økt. Et plassert bibliotekselement kan ikke kopieres på denne måten; bruk {{ui:Rediger}} › {{ui:Kopier}} og {{ui:Lim inn}}.
+Hver flytting er én endring: ett {{key:Mod+Z}} angrer den, og den går til alle i en TeamWork-økt. Et plassert bibliotekselement kan ikke kopieres på denne måten; bruk {{ui:Rediger}} › {{ui:Kopier}} og {{ui:Lim inn}}.
 
 ## Innrett
 

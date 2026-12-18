@@ -1,13 +1,13 @@
 ---
-title: Bekerja pada satu model bersama Live TeamWork
-summary: Apa yang berubah dalam BimCraft semasa anda berada dalam sesi Live TeamWork daripada CadCraft Studio: suntingan semua orang pada model IFC yang sama, buat asal kerja anda sendiri dan menyertai dari pelayar dalam rangkaian yang sama.
+title: Bekerja pada satu model bersama TeamWork
+summary: Apa yang berubah dalam BimCraft semasa anda berada dalam sesi TeamWork daripada CadCraft Studio: suntingan semua orang pada model IFC yang sama, buat asal kerja anda sendiri dan menyertai dari pelayar dalam rangkaian yang sama.
 keywords: live, live teamwork, studio live, bersama, bekerjasama, sesi, kongsi live, sertai, ifc, sifat, namakan semula, kursor, penunjuk, lihat antara satu sama lain, nama, warna, pilihan, buat asal, hos
 from: 32061b72
 ---
 
 ## Apa yang akan anda pelajari
 
-Perkara yang berlaku kepada model IFC apabila beberapa orang menyuntingnya serentak. CadCraft Studio memulakan dan menyertai sesi Live TeamWork (Kongsi, Sertai); halaman ini membincangkan model itu sendiri.
+Perkara yang berlaku kepada model IFC apabila beberapa orang menyuntingnya serentak. CadCraft Studio memulakan dan menyertai sesi TeamWork (Kongsi, Sertai); halaman ini membincangkan model itu sendiri.
 
 ## Semua orang menyunting serentak
 

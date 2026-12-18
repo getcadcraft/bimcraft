@@ -95,7 +95,7 @@ Eelvaade on perekond kirjutatuna IFC-na, sama koodiga, mis selle mudelisse salve
 
 {{ui:Salvesta perekond}} kontrollib perekonda, joonistab iga selle mõõdu uuesti ja loob iga selle elemendi uuesti ühe tagasivõetava sammuna. Kui mõõtu ei saa muudatusega joonistada (näiteks tahkekehal ei oleks sellel mõõdul laiust), ei salvestata midagi ja redaktor ütleb, millist mõõtu see puudutab.
 
-Kui keegi teine salvestas sama perekonna, kui teie redaktor oli avatud (Live TeamWorki seansis või teises aknas), keeldub {{ui:Salvesta perekond}} ja ütleb seda, selle asemel et asendada nende muudatust teie omaga. Sulgege redaktor, avage perekond uuesti, et näha nende muudatust, ja tehke oma uuesti.
+Kui keegi teine salvestas sama perekonna, kui teie redaktor oli avatud (TeamWorki seansis või teises aknas), keeldub {{ui:Salvesta perekond}} ja ütleb seda, selle asemel et asendada nende muudatust teie omaga. Sulgege redaktor, avage perekond uuesti, et näha nende muudatust, ja tehke oma uuesti.
 
 :::note
 Geomeetria salvestatakse IFC enda tahkekehadena: ekstrusioonid, pööramised, nihutatud kettad ja Boolean-tulemused. Midagi ei muudeta kolmnurkade loendiks, nii et failid jäävad väikeseks ja teised programmid saavad kujundeid lugeda kujunditena. Kaartega profiilid salvestatakse IFC4-s kaartega; IFC2X3-s pole profiilis kaare lõike, seal salvestatakse kaared lühikeste sirgete tükkidena.

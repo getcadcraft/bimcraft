@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "เมตร",
   "dp.o.cadcraft.units.in": "นิ้ว",
   "dp.o.cadcraft.units.ft": "ฟุต",
+  "dp.o.cadcraft.units.usft": "ฟุตสำรวจของสหรัฐฯ",
   "dp.p.cadcraft.length.format": "รูปแบบความยาว",
   "dp.o.cadcraft.length.format.decimal": "ทศนิยม",
   "dp.o.cadcraft.length.format.architectural": "สถาปัตย์",

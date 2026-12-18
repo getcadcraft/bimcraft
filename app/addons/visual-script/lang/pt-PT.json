@@ -114,5 +114,15 @@
   "choice.window": "janela",
   "choice.concrete": "betão",
   "choice.wood": "madeira",
+  "tool": "Ferramenta",
+  "tool.find": "Encontrar uma ferramenta",
+  "tool.close": "Fechar",
+  "tool.none": "Nenhuma ferramenta corresponde.",
+  "tool.nomodel": "Abra ou crie primeiro um modelo.",
+  "tool.required": "obrigatória",
+  "tool.unknown": "ferramenta desconhecida {name}",
+  "err.json": "{port}: não é JSON válido.",
+  "port.made": "criado",
+  "port.result": "resultado",
   "port.levels": "níveis"
 }

@@ -2,7 +2,7 @@
 title: Novidades da versão 0.7 (anteriores)
 summary: O BimCraft acrescenta paredes em vários níveis e Copiar este nível, paredes a partir de PDFs e varreduras, as suas próprias composições de parede, famílias mais ricas, equipamentos MEP com conexões, conjuntos de interferências, vãos e spools de tubulação, documentos de ativos, COBie e leituras de sensores, céu, sol, luz natural em grade e cargas de aquecimento e resfriamento, registro de varreduras, uma vista ao vivo e rastreamento de caminhos na placa de vídeo, STEP e USD, variantes da biblioteca, e mais para assistentes de IA.
 keywords: novidades 0.7, versão anterior, notas de versão, registro de alterações, alterações, 0.7, versão, novos recursos, paredes em vários níveis, copiar este nível, pdf, varredura, decalque, paredes a partir de plantas, composições de parede, camadas, núcleo, câmara de ar, membrana, cotas de referência, biblioteca de materiais, unidades de exibição, estilo de vista, estrutura, vigas, famílias, parâmetros, símbolo de planta, pontos de controle, repetição, nível de detalhe, famílias aninhadas, tamanhos em CSV, por elemento, equipamentos, conexões, folgas, vãos, spools, folhas de spool, solda de campo, lista de corte de dutos, documentos, cobie, sensores, mqtt, feed ao vivo, componente de céu vertical, ganho solar, grade de luz natural, aquecimento, resfriamento, cargas, valor-u, registrar varreduras, icp, e57, vista ao vivo, rastreamento de caminhos, webgpu, redução de ruído, céu físico, mistura de luz, fila de renderização, sua máquina, step, usd, pacote de projeto, desenvolver uma massa, variantes, assistentes, api de complementos, planta, elétrica, verificações de projeto
-from: cec70da1
+from: 9912065b
 ---
 
 Isto é o que mudou no BimCraft 0.7, em comparação com a 0.6. A lista está agrupada por área, com o mais importante primeiro.
@@ -67,7 +67,7 @@ Ambos são ferramentas de projeto por métodos publicados, não cálculos de con
 ### Assistentes e complementos
 
 - **Mais para assistentes de IA.** Um assistente agora pode renomear elementos e definir valores de propriedades, mover e excluir elementos, alterar paredes, portas e janelas, exportar USD, e renderizar uma imagem ou executar a fila de renderização; cada alteração é uma etapa de desfazer. Veja [Deixe um assistente de IA trabalhar com o seu modelo](topic:assistants).
-- **Complementos podem construir no modelo.** A API de complementos 1.1 permite que um complemento faça uma alteração no modelo como uma etapa de desfazer (ela viaja no Live TeamWork), leia o modelo, e leia trechos de tubulação e de duto, conexões, equipamentos e spools.
+- **Complementos podem construir no modelo.** A API de complementos 1.1 permite que um complemento faça uma alteração no modelo como uma etapa de desfazer (ela viaja no TeamWork), leia o modelo, e leia trechos de tubulação e de duto, conexões, equipamentos e spools.
 - **O complemento Plant** (desligado até você ligá-lo em {{ui:Configurações}} › {{ui:Geral}} › {{ui:Complementos}}): especificações de tubulação verificadas contra os trechos, desenhos isométricos de um trecho em SVG e DXF com uma lista de materiais, equipamentos genéricos de processo com bocais posicionados no modelo, um roteador entre duas conexões, e uma verificação de layout de fábrica. Uma ferramenta de desenho, não uma aprovação de engenharia; seus textos são apenas em inglês.
 
 ## Alterado
@@ -79,7 +79,7 @@ Ambos são ferramentas de projeto por métodos publicados, não cálculos de con
 ## Corrigido
 
 - Refazer depois de uma etapa que criou um novo tamanho de família falhava ("nenhum tamanho"). Cada etapa agora cria de novo os mesmos GlobalIds do IFC ao refazer, de modo que refazer funciona para famílias e para qualquer outra alteração.
-- Quando duas pessoas salvavam a mesma família (em uma sessão do Live TeamWork ou em duas janelas), o segundo salvamento substituía em silêncio a alteração do primeiro. Agora ele recusa e diz como ver a alteração da outra pessoa e refazer a sua.
+- Quando duas pessoas salvavam a mesma família (em uma sessão do TeamWork ou em duas janelas), o segundo salvamento substituía em silêncio a alteração do primeiro. Agora ele recusa e diz como ver a alteração da outra pessoa e refazer a sua.
 - Um modelo em pés de levantamento dos EUA era lido como 0,3048 m por pé em vez de 0,3048006096 m, o que deslocava no mapa cada IFC georreferenciado em pés dos EUA.
 - O editor de famílias: fechá-lo não tira mais o foco do teclado para a página, o seu Salvar fica visível em um telefone, e os seus campos não fazem mais um telefone ampliar.
 

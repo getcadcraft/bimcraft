@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metri",
   "dp.o.cadcraft.units.in": "Collas",
   "dp.o.cadcraft.units.ft": "Pēdas",
+  "dp.o.cadcraft.units.usft": "ASV mērnieku pēdas",
   "dp.p.cadcraft.length.format": "Garuma formāts",
   "dp.o.cadcraft.length.format.decimal": "Decimāls",
   "dp.o.cadcraft.length.format.architectural": "Arhitektūras",

@@ -24,7 +24,7 @@ Albei punte kan ook in die 3D-aansig geklik word: met Skuif aan, ontmoet die aan
 
 'n Muur neem sy deure en vensters saam. 'n Geteekende vloer neem sy openings saam. Kamers, vloere en plafonne wat die mure volg, word bygewerk. Mure wat by die geskuifde muur aangesluit het, bly waar hulle is.
 
-Elke skuif is een verandering: een {{key:Mod+Z}} maak dit ongedaan, en dit reis na almal in 'n Live TeamWork-sessie. 'n Geplaasde biblioteekitem kan nie so gekopieer word nie; gebruik {{ui:Wysig}} › {{ui:Kopieer}} en {{ui:Plak}}.
+Elke skuif is een verandering: een {{key:Mod+Z}} maak dit ongedaan, en dit reis na almal in 'n TeamWork-sessie. 'n Geplaasde biblioteekitem kan nie so gekopieer word nie; gebruik {{ui:Wysig}} › {{ui:Kopieer}} en {{ui:Plak}}.
 
 ## Belyn
 

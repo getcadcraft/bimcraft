@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metri",
   "dp.o.cadcraft.units.in": "Inči",
   "dp.o.cadcraft.units.ft": "Stope",
+  "dp.o.cadcraft.units.usft": "američke geodetske stope",
   "dp.p.cadcraft.length.format": "Format dužine",
   "dp.o.cadcraft.length.format.decimal": "Decimalni",
   "dp.o.cadcraft.length.format.architectural": "Arhitektonski",

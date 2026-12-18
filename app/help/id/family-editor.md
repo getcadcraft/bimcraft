@@ -95,7 +95,7 @@ Pratinjau adalah family yang ditulis sebagai IFC, oleh kode yang sama yang menyi
 
 {{ui:Save the family}} memeriksa family, lalu menggambar setiap ukurannya kembali dan membuat setiap elemennya kembali, sebagai satu langkah yang dapat Anda urungkan. Jika sebuah ukuran tidak dapat digambar dengan perubahan itu (misalnya sebuah solid tidak akan punya lebar pada ukuran tersebut), tidak ada yang disimpan dan editor menyebutkan ukuran mana.
 
-Jika orang lain menyimpan family yang sama saat editor Anda terbuka (dalam sesi Live TeamWork, atau di jendela lain), {{ui:Save the family}} menolak dan menyatakannya, alih-alih menimpa perubahan mereka dengan perubahan Anda. Tutup editor, buka kembali family untuk melihat perubahan mereka, lalu buat perubahan Anda lagi.
+Jika orang lain menyimpan family yang sama saat editor Anda terbuka (dalam sesi TeamWork, atau di jendela lain), {{ui:Save the family}} menolak dan menyatakannya, alih-alih menimpa perubahan mereka dengan perubahan Anda. Tutup editor, buka kembali family untuk melihat perubahan mereka, lalu buat perubahan Anda lagi.
 
 :::note
 Geometri disimpan sebagai solid IFC itu sendiri: ekstrusi, revolusi, cakram sweep, dan hasil Boolean. Tidak ada yang diubah menjadi daftar segitiga, sehingga file tetap kecil dan program lain dapat membaca bentuknya sebagai bentuk. Profil dengan busur disimpan dengan busur di IFC4; IFC2X3 tidak memiliki segmen busur dalam profil, sehingga di sana busur disimpan sebagai potongan lurus pendek.

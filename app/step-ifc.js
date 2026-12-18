@@ -33,7 +33,7 @@ export function stepToIfc(bytes, { name = 'STEP', parametric = true } = {}) {
 
 /** Solids ({ name?, positions (mm: x y z …), indices }) as a small IFC4 file: one proxy element per solid on one storey.
  *  The OBJ reader (obj-ifc.js, 0.8 SU.1055) uses it too. */
-export function solidsToIfc(solids, { title: name = 'Model', tag = 'STEP', note = '', from = 'STEP', parametric = false, stats = null } = {}) {
+export function solidsToIfc(solids, { title: name = 'Model', tag = 'STEP', note = '', from = 'STEP', parametric = false, stats = null, groups = [] } = {}) {
   const lines = [];
   let id = 0;
   const add = (text) => { lines.push('#' + (++id) + '=' + text + ';'); return '#' + id; };
@@ -53,7 +53,19 @@ export function solidsToIfc(solids, { title: name = 'Model', tag = 'STEP', note 
   add('IFCRELAGGREGATES(' + str(guid()) + ',' + owner + ',$,$,' + project + ',(' + site + '))');
   add('IFCRELAGGREGATES(' + str(guid()) + ',' + owner + ',$,$,' + site + ',(' + bld + '))');
   add('IFCRELAGGREGATES(' + str(guid()) + ',' + owner + ',$,$,' + bld + ',(' + sto + '))');
-  const elems = [];
+  const elems = [], inGroup = groups.map(() => []), styles = new Map();
+  /** An element goes on the storey, or under its group (an assembly) when the reader gave it one (the FBX reader does). */
+  const put = (ref, g) => (inGroup[g] ? inGroup[g] : elems).push(ref);
+  const paint = (item, part) => {
+    if (!part.color) return;
+    const k = part.color.map((c) => real(c)).join(',') + ',' + real(part.transparency || 0);
+    if (!styles.has(k)) {
+      const rgb = add('IFCCOLOURRGB($,' + part.color.map((c) => real(c)).join(',') + ')');
+      const shading = add('IFCSURFACESTYLESHADING(' + rgb + ',' + real(part.transparency || 0) + ')');
+      styles.set(k, add('IFCSURFACESTYLE($,.BOTH.,(' + shading + '))'));
+    }
+    add('IFCSTYLEDITEM(' + item + ',(' + styles.get(k) + '),$)');
+  };
   solids.forEach((s, i) => {
     const P = s.positions, pts = [];
     const prism = parametric ? meshToPrism(P, s.indices) : null;   // DC.115: IFC's own solid where the mesh is exactly one
@@ -67,15 +79,23 @@ export function solidsToIfc(solids, { title: name = 'Model', tag = 'STEP', note 
       return;
     }
     for (let k = 0; k < P.length; k += 3) pts.push('(' + real(P[k]) + ',' + real(P[k + 1]) + ',' + real(P[k + 2]) + ')');
-    const tri = [];
-    for (let k = 0; k < s.indices.length; k += 3) tri.push('(' + (s.indices[k] + 1) + ',' + (s.indices[k + 1] + 1) + ',' + (s.indices[k + 2] + 1) + ')');
     const list = add('IFCCARTESIANPOINTLIST3D((' + pts.join(',') + '))');
-    const fs = add('IFCTRIANGULATEDFACESET(' + list + ',$,$,(' + tri.join(',') + '),$)');
-    const rep = add("IFCSHAPEREPRESENTATION(" + body + ",'Body','Tessellation',(" + fs + '))');
+    const sets = (s.parts || [{ indices: s.indices }]).map((part) => {
+      const tri = [], ix = part.indices;
+      for (let k = 0; k < ix.length; k += 3) tri.push('(' + (ix[k] + 1) + ',' + (ix[k + 1] + 1) + ',' + (ix[k + 2] + 1) + ')');
+      const fs = add('IFCTRIANGULATEDFACESET(' + list + ',$,$,(' + tri.join(',') + '),$)');
+      paint(fs, part);
+      return fs;
+    });
+    const rep = add("IFCSHAPEREPRESENTATION(" + body + ",'Body','Tessellation',(" + sets.join(',') + '))');
     const shape = add('IFCPRODUCTDEFINITIONSHAPE($,$,(' + rep + '))');
     const label = s.name || title + ' ' + (i + 1);
-    elems.push(add('IFCBUILDINGELEMENTPROXY(' + str(guid()) + ',' + owner + ',' + str(label) + ",'" + note + "',$," + place(pSto) + ',' + shape + ',$,$)'));
+    put(add('IFCBUILDINGELEMENTPROXY(' + str(guid()) + ',' + owner + ',' + str(label) + ",'" + note + "',$," + place(pSto) + ',' + shape + ',$,$)'), s.group);
   });
+  // Groups become assemblies that hold their members; deepest first, so a parent's list is complete when it is written.
+  const assembly = groups.map((g) => add('IFCELEMENTASSEMBLY(' + str(guid()) + ',' + owner + ',' + str(g.name) + ",'" + note + "',$," + place(pSto) + ',$,$,$,$)'));
+  groups.forEach((g, i) => put(assembly[i], g.parent));
+  groups.forEach((g, i) => { if (inGroup[i].length) add('IFCRELAGGREGATES(' + str(guid()) + ',' + owner + ',$,$,' + assembly[i] + ',(' + inGroup[i].join(',') + '))'); });
   add('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + str(guid()) + ',' + owner + ',$,$,(' + elems.join(',') + '),' + sto + ')');
   const text = ['ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');", 'FILE_NAME(' + str(title + '.ifc') + ",'',(''),(''),'CadCraft BimCraft (from " + from + ")','','');",   // i18n-ignore: file header (data)
     "FILE_SCHEMA(('IFC4'));", 'ENDSEC;', 'DATA;', ...lines, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');

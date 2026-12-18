@@ -95,7 +95,7 @@ La vista previa es la familia escrita como IFC, con el mismo código que la guar
 
 {{ui:Guardar la familia}} comprueba la familia, vuelve a dibujar cada uno de sus tamaños y rehace cada uno de sus elementos, en un solo paso que puede deshacer. Si un tamaño no se puede dibujar con el cambio (por ejemplo, un sólido quedaría sin ancho en ese tamaño), no se guarda nada y el editor indica cuál es ese tamaño.
 
-Si otra persona guardó la misma familia mientras su editor estaba abierto (en una sesión de Live TeamWork, o en otra ventana), {{ui:Guardar la familia}} lo rechaza y lo indica, en lugar de sustituir su cambio por el suyo. Cierre el editor, vuelva a abrir la familia para ver su cambio y haga el suyo de nuevo.
+Si otra persona guardó la misma familia mientras su editor estaba abierto (en una sesión de TeamWork, o en otra ventana), {{ui:Guardar la familia}} lo rechaza y lo indica, en lugar de sustituir su cambio por el suyo. Cierre el editor, vuelva a abrir la familia para ver su cambio y haga el suyo de nuevo.
 
 :::note
 La geometría se guarda como sólidos propios de IFC: extrusiones, revoluciones, discos barridos y resultados booleanos. Nada se convierte en una lista de triángulos, así que los archivos siguen siendo pequeños y otros programas pueden leer las formas como formas. Los perfiles con arcos se guardan con arcos en IFC4; IFC2X3 no tiene segmentos de arco en un perfil, así que allí los arcos se guardan como trozos rectos cortos.

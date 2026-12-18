@@ -43,11 +43,13 @@ export function mountSiteMass(modelUi) {
         row(t('nearby.height'), fmtLen(m.height, A.units()) + (m.heightFrom && m.heightFrom !== 'source' ? ' ' + t('nearby.from.' + (m.heightFrom === 'levels' ? 'levels' : 'assumed')) : ''), 'data-mass-height');
         if (m.source) row(t('nearby.source'), m.source);
       }
+      // MW.966: a city model's attributes, as the file gave them
+      if (m.attrs) { kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('b', {}, t('mass.city'))), el('dd', { className: 'bc-mp-wide' }, '')); for (const [k, v] of Object.entries(m.attrs)) if (v !== null && v !== undefined && v !== '') row(k, String(v), 'data-mass-attr'); }
       // 0.15 MW.695: a flat roof on request (ticked for a neighbor building, which arrives with nothing else)
       const roof = el('input', { type: 'checkbox', 'data-mass-roof': '' });
       roof.checked = !!m.neighbor;
       const go = kit.button(t('mass.develop'), 'data-mass-develop', () => A.commit(developMass({ guid: m.guid, roof: !!roof.checked }), { label: t('mass.develop.label', { name: m.name }), verb: t('mass.verb') }));
-      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, el('label', {}, roof, ' ', t('mass.develop.roof'))));
+      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, el('label', {}, roof, ' ', m.roofKind ? t('mass.develop.roofkind', { kind: t('gen.roof.' + m.roofKind).toLocaleLowerCase() }) : t('mass.develop.roof'))));
       kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, go, ' ', el('span', { className: 'bc-sub' }, t('mass.develop.note'))));
       // 0.15 MW.694: elements on the faces; the mass stays, and they can follow it
       const holder = el('dd', { className: 'bc-mp-wide' });

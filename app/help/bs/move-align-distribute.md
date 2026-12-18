@@ -24,7 +24,7 @@ Obje tačke se mogu kliknuti i u 3D pogledu: kad je Pomjeri uključeno, pokaziva
 
 Zid sa sobom nosi svoja vrata i prozore. Nacrtana ploča nosi svoje otvore. Prostorije, podovi i plafoni koji prate zidove se ažuriraju. Zidovi koji su se spajali sa pomaknutim zidom ostaju na mjestu.
 
-Svako pomjeranje je jedna promjena: jedno {{key:Mod+Z}} je poništava, i stiže svima u sesiji Live TeamWork. Postavljena stavka iz biblioteke ne može se kopirati na ovaj način; koristi {{ui:Uredi}} › {{ui:Kopiraj}} i {{ui:Zalijepi}}.
+Svako pomjeranje je jedna promjena: jedno {{key:Mod+Z}} je poništava, i stiže svima u sesiji TeamWork. Postavljena stavka iz biblioteke ne može se kopirati na ovaj način; koristi {{ui:Uredi}} › {{ui:Kopiraj}} i {{ui:Zalijepi}}.
 
 ## Poravnaj
 

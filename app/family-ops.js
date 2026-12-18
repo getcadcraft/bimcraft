@@ -272,6 +272,7 @@ export function saveFamily(recipe, table = null) {
     storeFamily(w, fam, { update: true });
     for (const [tid, s] of sizes) {
       const sv = sizeValues(fam, s.values);
+      if (fam.script && old && !old.script) s.name = defaultSizeName(fam, sv);   // MW.968: a size named from the values it no longer has
       setTypePset(w, tid, SIZE_PSET, sizeRows(w, fam, s.name, sv));
       const l = w.touch(tid); l.Name = w.L(fam.name + ' ' + s.name); w.write(l);
       writeSizeMaps(w, tid, fam, sv);

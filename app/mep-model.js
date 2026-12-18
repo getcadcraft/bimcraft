@@ -202,6 +202,8 @@ function bendAt(P, d1, d2, R) {
 // ---- a pipe spec's fittings table: parts of a run in a spec that has one carry `fit` = { by: 'spec' (the table's length) | 'run' (not
 // in the table, or no room for it: sized from the run) }. Runs in specs without a table carry nothing (they are made as before). ----
 const tableOf = (r) => { const s = r.kind === 'pipe' ? specOfMaterial(r.mat) : null; return s && hasFittings(s) ? s : null; };
+/** MW.1002: how far apart along the pipe two branches may meet it and still be one fitting (mm). */
+export const DOUBLE_TOL = 5;
 const sameSpec = (a, b) => !!a.sec.p?.spec && a.sec.p.spec === b.sec.p?.spec;
 function reducerFit(a, b) {
   const spec = tableOf(a) || tableOf(b);
@@ -219,7 +221,7 @@ function teeFit(host, branch, wye) {
 /**
  * What the runs of one level make. runs: [{ guid, kind, system, sec, verts, valves: [{ s (mm along the run), kind }] }]
  * → { runs: Map(guid → { parts: [part] }), error } where a part is
- *   { kind: 'segment', a, b, d, wd }  { kind: 'bend', p0, p1, center, n, th, R, d1, d2, wd }   { kind: 'tee', at, d, bd, m, mb, wd, branch } (0.13 MEP.2: `form: 'wye', angle` too when the branch run is marked `junction: 'wye'` and leans with the flow; still a tee part for the IFC class, the spools and the PCF)
+ *   { kind: 'segment', a, b, d, wd }  { kind: 'bend', p0, p1, center, n, th, R, d1, d2, wd }   { kind: 'tee', at, d, bd, m, mb, wd, branch } (0.13 MEP.2: `form: 'wye', angle` too when the branch run is marked `junction: 'wye'` and leans with the flow; still a tee part for the IFC class, the spools and the PCF; MW.1002: `double: true` with `bd2, at2, mb2, run2, branchSec2, angle2` when two branches meet there from opposite sides)
  *   { kind: 'reducer', a, b, d, wd, from, to }  { kind: 'valve', a, b, d, wd, valve }
  * and every part has `ports`: [{ p, out (unit, outward), flow: 'SINK' | 'SOURCE' }].
  */
@@ -242,6 +244,21 @@ export function mepLayout(runs) {
   const endAt = (r, e) => (e === 0 ? r.verts[0] : r.verts[r.verts.length - 1]);
   const joins = [], tees = [];
   const used = new Set();
+  // MW.1002: two pipe ends that meet ON a third pipe's line, coming from opposite sides of it, are two branches into it (one double fitting),
+  // not a pipe running end to end through it. Only exactly two: with a third end there, all is joined as before.
+  const backToBack = (r, e, o, f) => {
+    if (r.kind !== 'pipe' || o === r) return false;
+    const P = endAt(r, e), Q = endAt(o, f), tol = Math.max(tolOf(r), tolOf(o));
+    if (R.some((x) => x.kind === r.kind && [0, 1].some((g) => !(x === r && g === e) && !(x === o && g === f) && dist(endAt(x, g), P) <= tol))) return false;
+    const out = (x, g) => norm(sub(x.verts[g === 1 ? x.verts.length - 2 : 1], endAt(x, g)));
+    return R.some((h) => h !== r && h !== o && h.kind === r.kind && h.legs.some((l, i) => {
+      const sp = dot(sub(P, l.a), l.d), sq = dot(sub(Q, l.a), l.d);
+      if (sp <= 1 || sp >= l.L - 1 || Math.abs(sp - sq) > DOUBLE_TOL) return false;
+      if (!touches(h, i, P, add(l.a, mul(l.d, sp)), tol) || !touches(h, i, Q, add(l.a, mul(l.d, sq)), tol)) return false;
+      const side = (v) => norm(sub(v, mul(l.d, dot(v, l.d))));
+      return dot(side(out(r, e)), side(out(o, f))) < -0.5;
+    }));
+  };
   for (const r of R) for (const e of [0, 1]) {
     const P = endAt(r, e), key = r.guid + ':' + e;
     if (used.has(key)) continue;
@@ -251,7 +268,7 @@ export function mepLayout(runs) {
       if (o === r || o.kind !== r.kind) continue;
       for (const f of [0, 1]) {
         if (used.has(o.guid + ':' + f) || o.ends?.[f]) continue;
-        if (dist(P, endAt(o, f)) <= Math.max(tolOf(r), tolOf(o))) { joins.push({ a: { r, e }, b: { r: o, e: f } }); used.add(key); used.add(o.guid + ':' + f); done = true; break; }
+        if (dist(P, endAt(o, f)) <= Math.max(tolOf(r), tolOf(o)) && !backToBack(r, e, o, f)) { joins.push({ a: { r, e }, b: { r: o, e: f } }); used.add(key); used.add(o.guid + ':' + f); done = true; break; }
       }
       if (done) break;
     }
@@ -321,24 +338,51 @@ export function mepLayout(runs) {
     A.r.endFit[A.e] = { kind: 'bend', b };
   }
   // tees: the host is split round the joint, the branch stops short of it
+  const dims = (t, wye) => {
+    const h = t.host.sec, b = t.branch.sec, sn = wye ? Math.sin(t.th) : 1;
+    let m = Math.max(25, 0.5 * Math.max(b.w, b.h) / sn + 0.25 * Math.max(h.w, h.h)), mb = Math.max(25, 0.5 * Math.max(h.w, h.h) / sn + 0.25 * Math.max(b.w, b.h));
+    const fit = teeFit(t.host, t.branch, wye);
+    if (fit?.by === 'spec') { m = fit.run; mb = fit.branch; }
+    return { m, mb, fit };
+  };
   for (const t of tees) {
-    const h = t.host.sec, b = t.branch.sec;
-    let m = Math.max(25, 0.5 * Math.max(b.w, b.h) + 0.25 * Math.max(h.w, h.h)), mb = Math.max(25, 0.5 * Math.max(h.w, h.h) + 0.25 * Math.max(b.w, b.h));
     const legB = t.e === 1 ? t.branch.legs.length - 1 : 0;
+    t.legB = legB;
     t.bd = norm(sub(t.e === 1 ? t.branch.verts[t.branch.verts.length - 2] : t.branch.verts[1], t.at));   // from the joint out along the branch
     // 0.13 MEP.2: a branch marked as a wye that comes in leaning with the flow (at most 60 degrees from the drain's direction) is a WYE: the branch arm leans
     // downstream, so the body is longer along the drain and along the arm than a square tee's. A square or backward branch stays a tee.
     const hd = t.host.legs[t.leg].d, lean = dot(hd, mul(t.bd, -1));
-    if (t.branch.junction === 'wye' && lean >= 0.5 && lean < 0.9998) {
-      const th = Math.acos(Math.min(1, lean)), sn = Math.sin(th);
-      t.wye = { angle: th };
-      m = Math.max(25, 0.5 * Math.max(b.w, b.h) / sn + 0.25 * Math.max(h.w, h.h));
-      mb = Math.max(25, 0.5 * Math.max(h.w, h.h) / sn + 0.25 * Math.max(b.w, b.h));
+    if (t.branch.junction === 'wye' && lean >= 0.5 && lean < 0.9998) { t.th = Math.acos(Math.min(1, lean)); t.wye = { angle: t.th }; }
+  }
+  // MW.1002: two branches of PIPE meeting one leg at one point (5 mm) from opposite sides are ONE double fitting. Three or more there, or two on
+  // the same side, stay separate tees (and are refused for want of room, as before).
+  const across2 = (t) => { const hd = t.host.legs[t.leg].d; return norm(sub(t.bd, mul(hd, dot(t.bd, hd)))); };
+  const near = (t) => tees.filter((u) => u !== t && u.host === t.host && u.leg === t.leg && Math.abs(u.s - t.s) <= DOUBLE_TOL);
+  const merged = new Set();
+  for (const t of tees) {
+    if (merged.has(t) || t.host.kind !== 'pipe') continue;
+    const n = near(t);
+    if (n.length !== 1 || near(n[0]).length !== 1 || dot(across2(t), across2(n[0])) >= -0.5) continue;
+    // the first arm is the larger branch (then the first by GlobalId): "host × branch × branch" reads large to small
+    const size = (x) => Math.max(x.branch.sec.w, x.branch.sec.h);
+    const [a, b] = size(t) > size(n[0]) + 0.5 || (Math.abs(size(t) - size(n[0])) <= 0.5 && t.branch.guid <= n[0].branch.guid) ? [t, n[0]] : [n[0], t];
+    merged.add(a); merged.add(b); a.other = b; b.skip = true;
+  }
+  for (const t of tees) {
+    if (t.skip) continue;
+    const u = t.other, wye = u ? !!(t.wye && u.wye) : !!t.wye;
+    if (!wye) delete t.wye;
+    const one = dims(t, wye);
+    let { m, mb, fit } = one, mb2;
+    if (u) {
+      if (!wye) delete u.wye;
+      const two = dims(u, wye);
+      m = Math.max(m, two.m); mb2 = two.mb;
+      if (fit && fit.by !== two.fit?.by) fit = { by: 'run' };   // the table has only one of the two: said as sized from the run
     }
-    const tf = teeFit(t.host, t.branch, !!t.wye);
-    if (tf?.by === 'spec') { m = tf.run; mb = tf.branch; }
-    t.host.cuts[t.leg].push({ s: t.s, half: m, kind: 'tee', tee: t, m, mb, fit: tf });
-    trimBy(t.branch, legB, t.e === 1 ? 1 : 0, mb, { kind: 'tee', at: t.at, other: t.host.guid });
+    t.host.cuts[t.leg].push({ s: t.s, half: m, kind: 'tee', tee: t, m, mb, mb2, fit });
+    trimBy(t.branch, t.legB, t.e === 1 ? 1 : 0, mb, { kind: 'tee', at: t.at, other: t.host.guid });
+    if (u) trimBy(u.branch, u.legB, u.e === 1 ? 1 : 0, mb2, { kind: 'tee', at: u.at, other: t.host.guid });
   }
   // 0.7: welds that cut straight pipe (spools), by distance along the run
   for (const r of R) for (const s of r.weldCuts || []) {
@@ -369,8 +413,8 @@ export function mepLayout(runs) {
       const cuts = r.cuts[i].slice().sort((a, b) => a.s - b.s);
       let s0 = r.trim[i][0];
       // #1989: which fittings leave no room, for the refusal: the run, the leg, the piece left, what they need and where they are
-      const cutWhat = (c) => (c.kind === 'tee' ? { kind: 'tee', at: c.tee.at, other: c.tee.branch.guid, len: c.half } : { kind: c.kind, at: add(l.a, mul(l.d, c.s)), len: c.half, valve: c.valve?.kind });
-      const short = (left, right, have) => ({ runs: out, error: 'mep.err.short', detail: { run: r.guid, kind: r.kind, leg: i, a: l.a, b: l.b, length: l.L, have, need: [...left, ...right].reduce((n, f) => n + f.len, 0), fits: [...left, ...right].map((f) => ({ kind: f.kind, at: f.at, other: f.other || null, valve: f.valve || null })) } });
+      const cutWhat = (c) => (c.kind === 'tee' ? { kind: 'tee', at: c.tee.at, other: c.tee.branch.guid, ...(c.tee.other ? { other2: c.tee.other.branch.guid } : {}), len: c.half } : { kind: c.kind, at: add(l.a, mul(l.d, c.s)), len: c.half, valve: c.valve?.kind });
+      const short = (left, right, have) => ({ runs: out, error: 'mep.err.short', detail: { run: r.guid, kind: r.kind, leg: i, a: l.a, b: l.b, length: l.L, have, need: [...left, ...right].reduce((n, f) => n + f.len, 0), fits: [...left, ...right].map((f) => ({ kind: f.kind, at: f.at, other: f.other || null, ...(f.other2 ? { other2: f.other2 } : {}), valve: f.valve || null })) } });
       let before = r.by[i][0];
       for (const c of cuts) {
         const s1 = c.s - c.half;
@@ -379,7 +423,7 @@ export function mepLayout(runs) {
         push({ kind: 'segment', a: add(l.a, mul(l.d, s0)), b: add(l.a, mul(l.d, s1)), d: l.d, wd });
         if (c.kind === 'weld') { s0 = c.s; continue; }
         const a = add(l.a, mul(l.d, c.s - c.half)), b = add(l.a, mul(l.d, c.s + c.half));
-        if (c.kind === 'tee') push({ kind: 'tee', ...(c.tee.wye ? { form: 'wye', angle: c.tee.wye.angle } : {}), at: c.tee.at, d: l.d, bd: c.tee.bd, m: c.m, mb: c.mb, wd, branchGuid: c.tee.branch.guid, branchSec: c.tee.branch.sec, a, b, ...(c.fit ? { fit: c.fit } : {}) });
+        if (c.kind === 'tee') push({ kind: 'tee', ...(c.tee.wye ? { form: 'wye', angle: c.tee.wye.angle } : {}), at: c.tee.at, d: l.d, bd: c.tee.bd, m: c.m, mb: c.mb, wd, branchGuid: c.tee.branch.guid, branchSec: c.tee.branch.sec, a, b, ...(c.tee.other ? { double: true, bd2: c.tee.other.bd, at2: c.tee.other.at, mb2: c.mb2, run2: c.tee.other.branch.guid, branchSec2: c.tee.other.branch.sec, ...(c.tee.wye ? { angle2: c.tee.other.wye.angle } : {}) } : {}), ...(c.fit ? { fit: c.fit } : {}) });
         else push({ kind: 'valve', a, b, d: l.d, wd, valve: c.valve });
         s0 = c.s + c.half;
       }
@@ -405,7 +449,7 @@ function endPart(f, wd, e) {
 function portsOf(p) {
   if (p.kind === 'segment' || p.kind === 'reducer' || p.kind === 'valve') return [{ p: p.a, out: mul(p.d, -1), flow: 'SINK' }, { p: p.b, out: p.d, flow: 'SOURCE' }];
   if (p.kind === 'bend') return [{ p: p.p0, out: mul(p.d1, -1), flow: 'SINK' }, { p: p.p1, out: p.d2, flow: 'SOURCE' }];
-  return [{ p: sub(p.at, mul(p.d, p.m)), out: mul(p.d, -1), flow: 'SINK' }, { p: add(p.at, mul(p.d, p.m)), out: p.d, flow: 'SOURCE' }, { p: add(p.at, mul(p.bd, p.mb)), out: p.bd, flow: 'SOURCE' }];
+  return [{ p: sub(p.at, mul(p.d, p.m)), out: mul(p.d, -1), flow: 'SINK' }, { p: add(p.at, mul(p.d, p.m)), out: p.d, flow: 'SOURCE' }, { p: add(p.at, mul(p.bd, p.mb)), out: p.bd, flow: 'SOURCE' }, ...(p.double ? [{ p: add(p.at2, mul(p.bd2, p.mb2)), out: p.bd2, flow: 'SOURCE' }] : [])];
 }
 
 // ---- reading ----
@@ -531,7 +575,9 @@ function bodyOf(w, part, sec) {
     const run = w.extrudeAt(profileFor(w, sec), frame(sub(part.at, mul(part.d, part.m)), part.d, part.wd), 2 * part.m);
     const bwd = across(part.bd, part.wd);
     const br = w.extrudeAt(profileFor(w, bsec), frame(part.at, part.bd, bwd), part.mb);
-    return { type: 'SweptSolid', items: [run, br] };
+    if (!part.double) return { type: 'SweptSolid', items: [run, br] };
+    const br2 = w.extrudeAt(profileFor(w, part.branchSec2), frame(part.at2, part.bd2, across(part.bd2, part.wd)), part.mb2);
+    return { type: 'SweptSolid', items: [run, br, br2] };
   }
   if (part.kind === 'reducer') {
     const L = dist(part.a, part.b);
@@ -718,8 +764,8 @@ function writePart(w, r, sec, part, lp) {
   const predefined = pre;
   const spec = r.kind === 'pipe' ? specOfMaterial(r.mat) : null;   // 0.9.1 #1499: a run drawn in a person's pipe spec
   const sysName = systemLabel(r.kind, r.system);
-  const sizeText = part.kind === 'tee' && !sameSec(sec, part.branchSec) ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label;
-  const what = flexSeg ? tr('mep.part.flex') : part.kind === 'segment' ? tr(r.kind === 'pipe' ? 'mep.part.pipe' : carrierOf(r) ? 'mep.part.' + carrierOf(r) : 'mep.part.duct') : part.kind === 'valve' ? (inl.fam ? inl.fam.name : tr('mep.valve.' + part.valve.kind)) : tr('mep.fit.' + (part.form === 'wye' ? 'wye' : part.kind) + (r.kind === 'duct' && part.kind === 'reducer' ? '.duct' : ''));
+  const sizeText = part.double ? sec.label + ' × ' + part.branchSec.label + ' × ' + part.branchSec2.label : part.kind === 'tee' && !sameSec(sec, part.branchSec) ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label;
+  const what = flexSeg ? tr('mep.part.flex') : part.kind === 'segment' ? tr(r.kind === 'pipe' ? 'mep.part.pipe' : carrierOf(r) ? 'mep.part.' + carrierOf(r) : 'mep.part.duct') : part.kind === 'valve' ? (inl.fam ? inl.fam.name : tr('mep.valve.' + part.valve.kind)) : tr('mep.fit.' + (part.double ? doubleKey(part.form, r.system) : (part.form === 'wye' ? 'wye' : part.kind) + (r.kind === 'duct' && part.kind === 'reducer' ? '.duct' : '')));
   const name = w.L(what + ' ' + sizeText + ' ' + sysName);
   const place = w.H(w.placeAt(lp, 0, 0, 0, 0));
   const objType = part.kind === 'valve' ? w.L(what) : null;
@@ -761,8 +807,10 @@ function writePart(w, r, sec, part, lp) {
     const angle = part.kind === 'bend' ? round(part.th * 180 / Math.PI, 3) : null;
     const fit = part.fit, byTable = fit?.by === 'spec';
     // a run in a spec with a fittings table: the lengths drawn, and whether they are the table's ('spec') or sized from the run
-    const fitRows = !fit ? [] : [['LengthSource', 'IFCLABEL', fit.by], ...(part.kind === 'bend' ? [Lm('CenterToEnd', part.T)] : part.kind === 'tee' ? [Lm('CenterToEnd', part.m), Lm('BranchCenterToEnd', part.mb)] : [Lm('Length', dist(part.a, part.b))]), ['Spec', 'IFCLABEL', spec?.name || '']];
-    w.upsertPset(id, 'CadCraft_MepFitting', [['Run', 'IFCLABEL', run], ['Kind', 'IFCLABEL', part.kind], ['System', 'IFCLABEL', r.system], ['Size', 'IFCLABEL', sizeText], ['AngleDegrees', 'IFCREAL', angle], ['Generic', 'IFCBOOLEAN', !byTable], ...fitRows]);
+    const fitRows = !fit ? [] : [['LengthSource', 'IFCLABEL', fit.by], ...(part.kind === 'bend' ? [Lm('CenterToEnd', part.T)] : part.kind === 'tee' ? [Lm('CenterToEnd', part.m), Lm('BranchCenterToEnd', part.mb), ...(part.double ? [Lm('Branch2CenterToEnd', part.mb2)] : [])] : [Lm('Length', dist(part.a, part.b))]), ['Spec', 'IFCLABEL', spec?.name || '']];
+    w.upsertPset(id, 'CadCraft_MepFitting', [['Run', 'IFCLABEL', run], ['Kind', 'IFCLABEL', part.kind], ['System', 'IFCLABEL', r.system], ['Size', 'IFCLABEL', sizeText], ['AngleDegrees', 'IFCREAL', angle], ['Generic', 'IFCBOOLEAN', !byTable], ...fitRows,
+      // MW.1002: only a double fitting has these: a file without them reads as before
+      ...(part.double ? [['Double', 'IFCBOOLEAN', true], ['Form', 'IFCLABEL', part.form === 'wye' ? 'wye' : 'tee'], ['Branch2Size', 'IFCLABEL', part.branchSec2.label], ...(part.form === 'wye' ? [['Angle2Degrees', 'IFCREAL', round(part.angle2 * 180 / Math.PI, 3)]] : [])] : [])]);
   }
   // ports
   const S2 = sysOf(r), myLp = w.api.GetLine(w.mid, id, false).ObjectPlacement.value, made = [];
@@ -776,6 +824,8 @@ function writePart(w, r, sec, part, lp) {
   if (w.v4 && made.length) w.make('IFCRELNESTS', w.guid(), w.ownerHistory(), null, null, w.H(id), made.map((m) => w.H(m.id)));
   return { id, ports: made };
 }
+/** MW.1002: the word key of a double fitting: 'wye2', or 'tee2' ('tee2.drain' on a drain, waste or vent system). */
+export const doubleKey = (form, system) => (form === 'wye' ? 'wye2' : PIPE_SYSTEMS[system]?.drain || system === 'vent' ? 'tee2.drain' : 'tee2');
 const sameSec = (a, b) => a.shape === b.shape && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5;
 
 /** FX.813: what the last move of equipment did to its network, for the status line: [{ key, fill }] (the equipment panel shows them and empties the list). */
@@ -878,7 +928,7 @@ function layoutFit(runs) {
   for (;;) {
     const L = mepLayout(runs.map((r) => ({ ...r, sec: sectionOf(r), verts: runVertices(r) })));
     if (L.error !== 'mep.err.short' || !L.detail) return L;
-    const near = new Set([L.detail.run, ...L.detail.fits.map((f) => f.other).filter(Boolean)]);
+    const near = new Set([L.detail.run, ...L.detail.fits.flatMap((f) => [f.other, f.other2]).filter(Boolean)]);
     const again = runs.filter((r) => near.has(r.guid) && !r.noFit && tableOf(r));
     if (!again.length) return L;
     for (const r of again) r.noFit = true;
@@ -891,7 +941,7 @@ export function refuseLayout(L) {
   const d = L.detail;
   if (L.error !== 'mep.err.short' || !d) refuse(L.error);
   const counts = new Map();
-  for (const f of d.fits) { const k = f.kind === 'valve' && f.valve ? 'valve' : f.kind; counts.set(k, (counts.get(k) || 0) + 1); }
+  for (const f of d.fits) { const k = f.kind === 'valve' && f.valve ? 'valve' : f.other2 ? 'tee2' : f.kind; counts.set(k, (counts.get(k) || 0) + 1); }
   const fits = [...counts].map(([k, n]) => tr('mep.fit.n.' + k, { n })).join(', ');
   const mm = (x) => Math.max(0, Math.round(x)) + ' mm';   // i18n-ignore: the unit mark (the plan's panel rewrites these in the display unit)
   throw Object.assign(new Error('mep.err.short.at'), { key: 'mep.err.short.at', fill: { leg: d.leg + 1, fits, have: mm(d.have), need: mm(d.need), length: mm(d.length) }, detail: d });
@@ -1020,7 +1070,7 @@ function fingerprint(r, lay) {
   const s = JSON.stringify([r.kind, r.system, r.mat, r.cls, r.size, r.shape, ...(r.flex ? ['flex'] : []), Math.round(r.w), Math.round(r.h), round(r.slope || 0, 9), r.flow || 0, r.valves,
     ...(sp ? [specStamp(sp.id), sp.standard, sp.joint, sp.roughness, sp.check] : []), ...(fams.length ? [fams] : []),   // 0.9.1: a spec's numbers or a family's ports changed = written again (other runs hash as before)
     ...(spooled(r) ? [r.spoolMax, r.line, (r.breaks || []).map((b) => [Math.round(b.s * 10), b.kind])] : []),
-    (lay?.parts || []).map((p) => [p.kind, ...(p.ports || []).map((q) => R3(q.p)), p.kind === 'tee' ? p.branchSec?.label : p.kind === 'reducer' ? [p.from.label, p.to.label] : p.valve?.kind || ''])]);
+    (lay?.parts || []).map((p) => [p.kind, ...(p.ports || []).map((q) => R3(q.p)), p.kind === 'tee' ? (p.double ? [p.branchSec?.label, p.branchSec2?.label, p.form || ''] : p.branchSec?.label) : p.kind === 'reducer' ? [p.from.label, p.to.label] : p.valve?.kind || ''])]);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return 'v1:' + h.toString(16).padStart(8, '0') + ':' + s.length;
@@ -1386,12 +1436,13 @@ export function runSchedules(w) {
       }
       const f = w.readPset(id, 'CadCraft_MepFitting') || w.readPset(id, 'CadCraft_Valve');
       if (!f) continue;
-      const kind = String(f.Kind || '');
+      const double = f.Double === true || String(f.Double) === 'T' || String(f.Double) === 'true';
+      const kind = double ? (String(f.Form) === 'wye' ? 'wye2' : 'tee2') : String(f.Kind || '');   // MW.1002: a double fitting is its own line
       const famName = kind === OEM_KIND ? String(f.Family || '') : '';
       // a fittings table's lengths (mm), rounded to a thousandth so equal ones make one row
       const mm = (v) => (v === undefined || v === null || v === '' ? null : Math.round(Number(v) * w.unitMm * 1000) / 1000);
-      const fit = f.LengthSource ? { by: String(f.LengthSource), c: mm(f.CenterToEnd), cb: mm(f.BranchCenterToEnd), len: mm(f.Length) } : null;
-      bump(fits, [r.kind, r.system, kind, f.Size, f.AngleDegrees ?? '', famName, ...(fit ? [fit.by, fit.c, fit.cb, fit.len] : [])].join('|'), { kind: r.kind, system: r.system, what: kind, valve: !!VALVE_KINDS[kind] || kind === OEM_KIND, name: famName, size: String(f.Size || ''), angle: f.AngleDegrees ?? null, storey: so.get(id), ...(fit ? { fit } : {}) }, { id });
+      const fit = f.LengthSource ? { by: String(f.LengthSource), c: mm(f.CenterToEnd), cb: mm(f.BranchCenterToEnd), len: mm(f.Length), ...(double ? { cb2: mm(f.Branch2CenterToEnd) } : {}) } : null;
+      bump(fits, [r.kind, r.system, kind, f.Size, f.AngleDegrees ?? '', famName, ...(fit ? [fit.by, fit.c, fit.cb, fit.len, ...(double ? [fit.cb2] : [])] : [])].join('|'), { kind: r.kind, system: r.system, what: kind, valve: !!VALVE_KINDS[kind] || kind === OEM_KIND, name: famName, size: String(f.Size || ''), angle: f.AngleDegrees ?? null, storey: so.get(id), ...(fit ? { fit } : {}) }, { id });
     }
   }
   return { pipes: [...pipes.values()], ducts: [...ducts.values()], fittings: [...fits.values()] };

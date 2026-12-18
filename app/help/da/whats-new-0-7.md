@@ -67,7 +67,7 @@ Begge er designhjælpemidler efter offentliggjorte metoder, ikke overensstemmels
 ### Assistenter og add-ons
 
 - **Mere til AI-assistenter.** En assistent kan nu omdøbe elementer og sætte egenskabsværdier, flytte og slette elementer, ændre vægge, døre og vinduer, eksportere USD og rendere et billede eller køre render-køen. Hver ændring er ét fortrydelsestrin. Se [Lad en AI-assistent arbejde med din model](topic:assistants).
-- **Add-ons kan bygge i modellen.** Add-on-API 1.1 lader et add-on lave en ændring i modellen som ét fortrydelsestrin (den følger med i Live TeamWork), læse modellen og læse rør- og kanalstrækninger, porte, udstyr og spoler.
+- **Add-ons kan bygge i modellen.** Add-on-API 1.1 lader et add-on lave en ændring i modellen som ét fortrydelsestrin (den følger med i TeamWork), læse modellen og læse rør- og kanalstrækninger, porte, udstyr og spoler.
 - **Plant-add-on'en** (slået fra, indtil du tænder den i {{ui:Indstillinger}} › {{ui:Generelt}} › {{ui:Add-ons}}): rørspecifikationer kontrolleret mod strækningerne, isometriske tegninger af en strækning som SVG og DXF med en stykliste, generisk procesudstyr med dyser placeret i modellen, en router mellem to porte og en kontrol af fabrikslayoutet. Et tegnehjælpemiddel, ikke en teknisk godkendelse. Dens tekst er kun på engelsk.
 
 ## Ændret
@@ -79,7 +79,7 @@ Begge er designhjælpemidler efter offentliggjorte metoder, ikke overensstemmels
 ## Rettet
 
 - Redo efter et trin, der lavede en ny familiestørrelse, fejlede ("ingen størrelse"). Hvert trin laver nu de samme IFC-GlobalId'er igen ved redo, så redo virker for familier og alle andre ændringer.
-- Når to personer gemte den samme familie (i en Live TeamWork-session eller to vinduer), erstattede den anden gemning stille den første persons ændring. Nu afvises den, og den siger, hvordan man ser deres ændring og laver sin egen igen.
+- Når to personer gemte den samme familie (i en TeamWork-session eller to vinduer), erstattede den anden gemning stille den første persons ændring. Nu afvises den, og den siger, hvordan man ser deres ændring og laver sin egen igen.
 - En model i US survey feet blev læst som 0,3048 m pr. fod i stedet for 0,3048006096 m, hvilket flyttede hver georefereret IFC i US feet på kortet.
 - Familieeditoren: lukning af den flytter ikke længere tastaturfokus til siden, dens Gem bliver synlig på en telefon, og dens felter får ikke længere en telefon til at zoome ind.
 

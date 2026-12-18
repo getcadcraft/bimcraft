@@ -47,7 +47,7 @@ Kartı sürükləmənin öz klavişi yoxdur: bölünmüş düymə, və ya sadə 
 - {{key:R}} basın — 90° döndərir.
 - **Xassələr**də (3D görünüşdə də) **X**, **Y** və **Fırlanma (°)** yazın, və ya **90° döndər** klikləyin.
 
-Hər köçürmə bir geri-alma addımıdır və Live TeamWork-də gedir. Element öz element nömrəsini, kitabxana məlumatını və səviyyədən yüksəkliyini saxlayır. Hələ hazır deyil: 3D görünüşdə sürükləmək.
+Hər köçürmə bir geri-alma addımıdır və TeamWork-də gedir. Element öz element nömrəsini, kitabxana məlumatını və səviyyədən yüksəkliyini saxlayır. Hələ hazır deyil: 3D görünüşdə sürükləmək.
 
 ## Nəyi görməlisiniz
 

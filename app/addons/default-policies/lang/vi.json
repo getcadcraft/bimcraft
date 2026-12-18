@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Mét",
   "dp.o.cadcraft.units.in": "Inch",
   "dp.o.cadcraft.units.ft": "Feet",
+  "dp.o.cadcraft.units.usft": "US survey feet",
   "dp.p.cadcraft.length.format": "Định dạng độ dài",
   "dp.o.cadcraft.length.format.decimal": "Thập phân",
   "dp.o.cadcraft.length.format.architectural": "Kiến trúc",

@@ -47,7 +47,7 @@ En {{ui:Dibujo}}, elija el elemento en la planta. Un agarre cuadrado aparece en 
 - Pulse {{key:R}} para girarlo 90°.
 - En **Propiedades** (también en la vista 3D), escriba **X**, **Y** y **Rotación (°)**, o haga clic en **Girar 90°**.
 
-Cada movimiento es un paso de deshacer y viaja en Live TeamWork. El elemento conserva su número de elemento, sus datos de biblioteca y su altura sobre el nivel. Todavía no está hecho: arrastrarlo en la vista 3D.
+Cada movimiento es un paso de deshacer y viaja en TeamWork. El elemento conserva su número de elemento, sus datos de biblioteca y su altura sobre el nivel. Todavía no está hecho: arrastrarlo en la vista 3D.
 
 ## Lo que debería ver
 

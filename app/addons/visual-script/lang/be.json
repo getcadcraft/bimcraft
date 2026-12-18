@@ -116,5 +116,15 @@
   "choice.window": "акно",
   "choice.concrete": "бетон",
   "choice.wood": "дрэва",
+  "tool": "Інструмент",
+  "tool.find": "Знайсці інструмент",
+  "tool.close": "Закрыць",
+  "tool.none": "Ніводны інструмент не адпавядае.",
+  "tool.nomodel": "Спачатку адкрыйце або пачніце мадэль.",
+  "tool.required": "абавязковы",
+  "tool.unknown": "Невядомы інструмент: {name}",
+  "err.json": "{port}: гэта не сапраўдны JSON.",
+  "port.made": "зроблены",
+  "port.result": "вынік",
   "port.levels": "узроўні"
 }

@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Càrregues tèrmiques de calefacció i refrigeració europees",
   "eul.tab": "Càrregues europees",
+  "eul.show.design": "Càrrega tèrmica de disseny (càrregues europees)",
   "eul.notice": "Una eina d'ajuda per al dissenyador de HVAC, no un certificat. La càrrega tèrmica de disseny segueix el mètode de l'EN 12831-1:2017 i els resultats horaris segueixen el mètode de l'EN ISO 52016-1:2017, redactats aquí a partir dels mateixos mètodes. No s'inclou cap valor d'annex nacional: els valors marcats com a \"Cal introduir-lo\" els heu d'escriure vosaltres a partir de la vostra còpia de la norma. Reviseu cada resultat abans de dimensionar cap equip a partir d'ell.",
   "eul.method": "Mètodes: càrrega tèrmica de disseny {heat}; calefacció i refrigeració horàries {hourly}; sòls sobre el terreny {ground} (llosa sobre el terreny).",
   "eul.sec.country": "País i valors nacionals",

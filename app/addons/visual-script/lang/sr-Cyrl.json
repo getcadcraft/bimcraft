@@ -115,5 +115,15 @@
   "choice.window": "прозор",
   "choice.concrete": "бетон",
   "choice.wood": "дрво",
+  "tool": "Алат",
+  "tool.find": "Пронађи алат",
+  "tool.close": "Затвори",
+  "tool.none": "Ниједан алат не одговара.",
+  "tool.nomodel": "Прво отворите или започните модел.",
+  "tool.required": "обавезно",
+  "tool.unknown": "непознат алат: {name}",
+  "err.json": "{port}: није исправан JSON.",
+  "port.made": "направљено",
+  "port.result": "резултат",
   "port.levels": "нивои"
 }

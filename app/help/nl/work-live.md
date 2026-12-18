@@ -1,13 +1,13 @@
 ---
-title: Samen aan één model werken met Live TeamWork
-summary: Wat er in BimCraft verandert terwijl u in een Live TeamWork-sessie vanuit CadCraft Studio zit: ieders bewerkingen aan hetzelfde IFC-model, uw eigen ongedaan maken, en deelnemen vanuit een browser op hetzelfde netwerk.
+title: Samen aan één model werken met TeamWork
+summary: Wat er in BimCraft verandert terwijl u in een TeamWork-sessie vanuit CadCraft Studio zit: ieders bewerkingen aan hetzelfde IFC-model, uw eigen ongedaan maken, en deelnemen vanuit een browser op hetzelfde netwerk.
 keywords: live, live teamwork, studio live, samen, samenwerken, sessie, live delen, deelnemen, ifc, eigenschappen, hernoemen, cursor, aanwijzer, elkaar zien, namen, kleur, selectie, ongedaan maken, host
 from: 32061b72
 ---
 
 ## Wat u leert
 
-Wat er met een IFC-model gebeurt terwijl meerdere personen het tegelijk bewerken. CadCraft Studio start en neemt deel aan de Live TeamWork-sessie (Delen, Deelnemen); deze pagina gaat over het model zelf.
+Wat er met een IFC-model gebeurt terwijl meerdere personen het tegelijk bewerken. CadCraft Studio start en neemt deel aan de TeamWork-sessie (Delen, Deelnemen); deze pagina gaat over het model zelf.
 
 ## Iedereen bewerkt tegelijk
 

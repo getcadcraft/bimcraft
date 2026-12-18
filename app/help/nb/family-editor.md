@@ -95,7 +95,7 @@ Forhåndsvisningen er familien skrevet som IFC, av samme kode som lagrer den i m
 
 {{ui:Lagre familien}} kontrollerer familien, tegner deretter hver størrelse på nytt og lager hvert element på nytt, som ett steg som kan angres. Hvis en størrelse ikke kan tegnes med endringen (for eksempel ville et legeme ikke ha bredde i den størrelsen), lagres ingenting, og redigeringsprogrammet sier hvilken størrelse.
 
-Hvis noen andre lagret den samme familien mens redigeringsprogrammet var åpent (i en Live TeamWork-økt, eller i et annet vindu), avviser {{ui:Lagre familien}} og sier det i stedet for å erstatte deres endring med din. Lukk redigeringsprogrammet, åpne familien på nytt for å se endringen deres, og gjør din om igjen.
+Hvis noen andre lagret den samme familien mens redigeringsprogrammet var åpent (i en TeamWork-økt, eller i et annet vindu), avviser {{ui:Lagre familien}} og sier det i stedet for å erstatte deres endring med din. Lukk redigeringsprogrammet, åpne familien på nytt for å se endringen deres, og gjør din om igjen.
 
 :::note
 Geometrien lagres som IFCs egne legemer: ekstrudering, rotasjon, sveipede skiver og boolske resultater. Ingenting gjøres om til en liste av trekanter, så filene forblir små, og andre programmer kan lese formene som former. Profiler med buer lagres med buer i IFC4; IFC2X3 har ingen bue-segmenter i en profil, så der lagres buene som korte rette stykker.

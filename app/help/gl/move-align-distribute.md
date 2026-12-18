@@ -24,7 +24,7 @@ Os dous puntos tamén se poden prender na vista 3D: con Mover activo, o punteiro
 
 Un muro leva consigo as súas portas e xanelas. Un chan debuxado leva as súas aberturas. Os cuartos, os chans e os teitos que seguen os muros actualízanse. Os muros que se unían ao muro desprazado quedan onde están.
 
-Cada desprazamento é un só cambio: un {{key:Mod+Z}} o desfai, e chega a todos nunha sesión de Live TeamWork. Un elemento colocado da biblioteca non se pode copiar desta maneira; use {{ui:Editar}} › {{ui:Copiar}} e {{ui:Pegar}}.
+Cada desprazamento é un só cambio: un {{key:Mod+Z}} o desfai, e chega a todos nunha sesión de TeamWork. Un elemento colocado da biblioteca non se pode copiar desta maneira; use {{ui:Editar}} › {{ui:Copiar}} e {{ui:Pegar}}.
 
 ## Aliñar
 

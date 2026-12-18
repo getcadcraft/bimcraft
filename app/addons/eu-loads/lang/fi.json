@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Eurooppalaiset lämmitys- ja jäähdytyskuormat",
   "eul.tab": "Eurooppalaiset kuormat",
+  "eul.show.design": "Mitoituslämpökuorma (eurooppalaiset kuormat)",
   "eul.notice": "Suunnittelun apuväline LVI-suunnittelijalle, ei todistus. Mitoituslämmitysteho noudattaa standardin EN 12831-1:2017 menetelmää ja tuntikohtaiset tulokset standardin EN ISO 52016-1:2017 menetelmää; ne on kirjoitettu tähän itse menetelmistä. Kansallisen liitteen arvoja ei toimiteta mukana: arvot, joissa lukee ”Itse syötettävä”, syötetään omasta standardikopiosta. Tarkista jokainen tulos ennen kuin mitoitat laitteita sen perusteella.",
   "eul.method": "Menetelmät: mitoituslämmitysteho {heat}; tuntikohtainen lämmitys ja jäähdytys {hourly}; maanvaraiset lattiat {ground} (laatta maanvaralla).",
   "eul.sec.country": "Maa ja kansalliset arvot",

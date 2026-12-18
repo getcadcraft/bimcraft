@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "欧洲供暖与制冷负荷",
   "eul.tab": "欧洲负荷",
+  "eul.show.design": "设计热负荷（欧洲荷载）",
   "eul.notice": "这是供暖通风与空调设计人员使用的设计辅助工具，不是证书。设计热负荷依据 EN 12831-1:2017 的方法计算，逐时结果依据 EN ISO 52016-1:2017 的方法计算，此处根据方法原文编写。未附带任何国家附录数值：标为“由你提供”的数值须由你从自己的标准副本中录入。根据结果选用设备前，请逐项核对。",
   "eul.method": "计算方法：设计热负荷 {heat}；逐时供暖与制冷 {hourly}；接地楼板 {ground}（地面上的板式楼板）。",
   "eul.sec.country": "国家与国家数值",

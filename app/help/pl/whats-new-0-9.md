@@ -119,7 +119,7 @@ To jest lista zmian w BimCraft 0.8 (2026-11-01) i 0.8.1 (2026-11-02) w porównan
 
 **Rysuj i edytuj**
 
-- **Przesuń, wyrównaj i rozłóż.** Pod {{ui:Kompilacja}}; {{key:Shift+M}} uruchamia Przesuń (zwykłe {{key:M}} nadal oznacza Zmierz). Przesuwanie kopiuje w trakcie z {{key:C}}, każdy krok to jedno cofnięcie, a działa także w sesji Live TeamWork. Zobacz [Przesuń, kopiuj, wyrównaj i rozłóż](topic:move-align-distribute).
+- **Przesuń, wyrównaj i rozłóż.** Pod {{ui:Kompilacja}}; {{key:Shift+M}} uruchamia Przesuń (zwykłe {{key:M}} nadal oznacza Zmierz). Przesuwanie kopiuje w trakcie z {{key:C}}, każdy krok to jedno cofnięcie, a działa także w sesji TeamWork. Zobacz [Przesuń, kopiuj, wyrównaj i rozłóż](topic:move-align-distribute).
 - **Obrazy pod planem.** {{ui:Kompilacja}} › {{ui:Obraz}} umieszcza PNG, JPEG lub WebP pod planem kondygnacji albo na płaszczyźnie pionowej. Ustaw skalę dwoma punktami i przesuwaj, obracaj, wygaszaj i blokuj obraz. Obszar skopiowany w MarkupCraft wkleja się w skali swojego arkusza. Zobacz [Umieść obraz pod planem](topic:pictures-as-backgrounds).
 - **Ściany ze skanu.** Przy otwartym skanie ściany, drzwi i pomieszczenia pojawiają się jako propozycje, które zachowujesz lub odrzucasz pojedynczo, w jednym kroku cofnięcia. Wykrywane są tylko ściany w dwóch prostopadłych kierunkach. Zobacz [Zamień skan w ściany](topic:scan-to-walls).
 - **Śledzenie, pióra i szkic schodów.** {{ui:Śledzenie}} pokazuje inną kondygnację przerywaną linią pod planem, {{ui:Pióra}} nadaje ścianom, drzwiom i oknom własną grubość linii w jednym widoku, a {{ui:Szkicuj schody}} zamienia linię chodzenia w schody. Otwiera się siatka Wavefront OBJ. Zobacz [Śledzenie kondygnacji, pióra i schody z szkicu](topic:trace-pens-stairs-obj).

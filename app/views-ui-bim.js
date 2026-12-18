@@ -4,7 +4,7 @@
  * play the views in order, and record a walkthrough while walking and play it back. Kept in the IFC (views-bim.js); each
  * save, rename, reorder or delete is one undo step. Imported on first use by bimcraft.js ("Views").
  *
- *   mountViews({ root, parent, crop: { get(), set(crop) } | null, viewer(), editor(), frameC(), stopWalk(), status(text, isError, fade), afterEdit(), renderWalk(walk) })
+ *   mountViews({ root, parent, crop: { get(), set(crop) } | null, section: { get(), set(cut | null) }, viewer(), editor(), frameC(), stopWalk(), status(text, isError, fade), afterEdit(), renderWalk(walk) })
  *     → { open(), close(), isOpen(), refresh() }
  */
 import { t } from "./i18n.js";
@@ -56,7 +56,13 @@ export function mountViews(o) {
   /** MW.289: the view as shown: with the template it follows laid over it. */
   const shown = (vw) => { const ed = o.editor(); if (!ed || !vw.template) return vw; try { return overlayView3d(vw, readKindTemplates(new ModelWriter(ed.W, ed.api, ed.mid))); } catch (e) { console.error(e); return vw; } };
   /** MW.289: saving a following view again moves its camera; what the template sets stays as the view had it. */
-  const keepTied = (old, cam) => { if (!old?.template) return cam; const { pos, dir, fov } = cam; return { ...old, name: cam.name, pos, dir, fov }; };
+  const keepTied = (old, cam) => {
+    if (!old?.template) return cam;
+    const { pos, dir, fov } = cam, out = { ...old, name: cam.name, pos, dir, fov };
+    delete out.section;   // MW.911: a template sets no cut, so the view keeps the one on screen (or none)
+    if (cam.section) out.section = cam.section;
+    return out;
+  };
   function save(next, label) {
     const ed = o.editor();
     if (!ed) return false;
@@ -267,6 +273,7 @@ export function mountViews(o) {
       const at = s.views.findIndex((x) => x.name === name), cam = { name, ...capture() };
       const crop = o.crop?.get();   // 0.14: the point cloud's crop box goes with the view (null = none made; undefined = no cloud open: keep what the view had)
       if (crop) cam.crop = crop; else if (crop === undefined && at >= 0 && s.views[at].crop) cam.crop = s.views[at].crop;
+      const sc = o.section?.get(); if (sc) cam.section = sc;   // MW.911: the view keeps the section plane or box (cut off = none)
       const ph = o.phase?.get(); if (ph && ph !== 'all') { cam.phase = ph; if (o.phase.pale?.()) cam.pale = true; }   // 0.14 MW.548: the view keeps the phase view the Phases section shows
       const ex = o.explode?.get(); if (ex && ex.pct > 0) cam.explode = ex;   // 0.14 MW.346: the view keeps the exploded view (slider, gap, choices)
       const dc = o.design?.get(); if (dc) cam.designChoice = dc;   // 0.14 MW.286: the view keeps the design options it shows
@@ -290,7 +297,7 @@ export function mountViews(o) {
     const ic = (cls, label, fn, data) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-ic', title: label, 'aria-label': label, dataset: data || {} }, icon(cls)); b.addEventListener('click', fn); return b; };
     const list = el('ul', { dataset: { viewList: '' } }, views.map((vw, i) => {
       const go = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-views-go', dataset: { viewGo: String(i) } }, vw.name);
-      go.addEventListener('click', () => { const vw = shown(state().views.find((x) => x.name === views[i].name) || views[i]); stopPlaying();if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all', vw.pale === true); o.explode?.set(vw.explode || null); o.design?.set(vw.designChoice || null); o.look?.set(vw.look || 'shaded', vw.time); goTo(vw); o.status(t('views.shown', { name: vw.name }), false, true); });
+      go.addEventListener('click', () => { const vw = shown(state().views.find((x) => x.name === views[i].name) || views[i]); stopPlaying();if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all', vw.pale === true); o.explode?.set(vw.explode || null); o.design?.set(vw.designChoice || null); o.look?.set(vw.look || 'shaded', vw.time); const cutOff = !vw.section && !!o.section?.get(); o.section?.set(vw.section || null); goTo(vw); o.status(t('views.shown', { name: vw.name }) + (cutOff ? ' ' + t('views.cutoff') : ''), false, !cutOff); });
       return el('li', { dataset: { viewRow: String(i) } }, go,
         ic('bi-sliders', t('model.vt.view3d', { name: vw.name }), () => window.bimcraftViews?.api?.open3dSettings?.(vw.name), { viewSettings: String(i) }),
         ic('bi-arrow-up', t('views.up'), () => move(i, -1)), ic('bi-arrow-down', t('views.down'), () => move(i, 1)),
@@ -325,6 +332,7 @@ export function mountViews(o) {
       const base = nm;
       while (s.views.some((x) => x.name === nm)) nm = cleanName(base + ' ' + (++k));
       const cam = { name: nm, ...capture() };
+      const sc = o.section?.get(); if (sc) cam.section = sc;   // MW.911
       const dc = o.design?.get(); if (dc) cam.designChoice = dc;   // 0.14 MW.286: the view keeps the design options it shows
       const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }
       const done = save({ views: [...s.views, cam], walks: s.walks }, nm);

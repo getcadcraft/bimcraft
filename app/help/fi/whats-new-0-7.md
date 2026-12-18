@@ -67,7 +67,7 @@ Molemmat ovat suunnittelun apuvälineitä julkaistuilla menetelmillä, eivät va
 ### Avustajat ja lisäosat
 
 - **Lisää tekoälyavustajille.** Avustaja voi nyt nimetä elementit uudelleen ja asettaa ominaisuusarvoja, siirtää ja poistaa elementtejä, muuttaa seiniä, ovia ja ikkunoita, viedä USD:n sekä renderöidä kuvan tai ajaa renderointijonon; jokainen muutos on yksi kumoamisvaihe. Katso [Anna tekoälyavustajan työskennellä mallisi kanssa](topic:assistants).
-- **Lisäosat voivat rakentaa mallissa.** Lisäosa-API 1.1 antaa lisäosan tehdä mallissa muutoksen yhtenä kumoamisvaiheena (se kulkee Live TeamWork -yhteistyössä), lukea mallin sekä lukea putki- ja kanavalinjoja, liitäntöjä, laitteita ja putkiosia.
+- **Lisäosat voivat rakentaa mallissa.** Lisäosa-API 1.1 antaa lisäosan tehdä mallissa muutoksen yhtenä kumoamisvaiheena (se kulkee TeamWork -yhteistyössä), lukea mallin sekä lukea putki- ja kanavalinjoja, liitäntöjä, laitteita ja putkiosia.
 - **Plant-lisäosa** ({{ui:Asetukset}} › {{ui:Yleinen}} › {{ui:Lisäosat}} kytkee sen päälle; oletuksena pois): putkimääritykset tarkistettuna linjoja vasten, linjan isometriset piirustukset SVG- ja DXF-muodossa osaluettelon kanssa, yleiset prosessilaitteet suuttimineen mallissa, reititin kahden liitännän välillä ja tehtaan asettelun tarkistus. Piirtämisen apuväline, ei insinöörihyväksyntä; sen tekstit ovat vain englanniksi.
 
 ## Muuttunut
@@ -79,7 +79,7 @@ Molemmat ovat suunnittelun apuvälineitä julkaistuilla menetelmillä, eivät va
 ## Korjattu
 
 - Tee uudelleen -toiminto epäonnistui vaiheen jälkeen, joka teki uuden perhekoon (”no size”). Jokainen vaihe luo nyt uudelleen saman IFC GlobalId:n tehtäessä, joten tee uudelleen toimii perheille ja jokaiselle muulle muutokselle.
-- Kun kaksi henkilöä tallensi saman perheen (Live TeamWork -istunnossa tai kahdessa ikkunassa), toinen tallennus korvasi ensimmäisen muutoksen huomaamatta. Nyt se kieltäytyy ja kertoo, miten näet heidän muutoksensa ja teet omasi uudelleen.
+- Kun kaksi henkilöä tallensi saman perheen (TeamWork -istunnossa tai kahdessa ikkunassa), toinen tallennus korvasi ensimmäisen muutoksen huomaamatta. Nyt se kieltäytyy ja kertoo, miten näet heidän muutoksensa ja teet omasi uudelleen.
 - Mallia US survey -jaloissa luettiin 0.3048 m jalkaa kohden 0.3048006096 m sijaan, mikä siirsi jokaista karttaan sidottua IFC:tä US-jaloissa.
 - Perhe-editori: sen sulkeminen ei enää siirrä näppäimistön kohdistusta sivulle, sen Tallenna pysyy näkyvissä puhelimessa, eikä sen kentät enää saa puhelinta zoomaamaan.
 

@@ -67,7 +67,7 @@ Ce sont des aides à la conception selon des méthodes publiées, pas des calcul
 ### Assistants et modules complémentaires
 
 - **Davantage pour les assistants IA.** Un assistant peut désormais renommer des éléments et définir des valeurs de propriétés, déplacer et supprimer des éléments, modifier murs, portes et fenêtres, exporter en USD, et calculer une image ou lancer la file de rendu ; chaque modification est une seule étape d'annulation. Voir [Laisser un assistant IA travailler sur votre modèle](topic:assistants).
-- **Les modules peuvent construire dans le modèle.** L'API des modules 1.1 permet à un module d'apporter une modification au modèle en une seule étape d'annulation (elle circule dans Live TeamWork), de lire le modèle, et de lire les tronçons de tuyauterie et de gaine, les ports, les équipements et les tronçons.
+- **Les modules peuvent construire dans le modèle.** L'API des modules 1.1 permet à un module d'apporter une modification au modèle en une seule étape d'annulation (elle circule dans TeamWork), de lire le modèle, et de lire les tronçons de tuyauterie et de gaine, les ports, les équipements et les tronçons.
 - **Le module Plant** (désactivé tant que vous ne l'activez pas dans {{ui:Paramètres}} › {{ui:Général}} › {{ui:Modules complémentaires}}) : spécifications de tuyauterie contrôlées par rapport aux tronçons, plans isométriques d'un tronçon en SVG et DXF avec une nomenclature, équipements de procédé génériques avec piquages placés dans le modèle, un routage entre deux ports, et un contrôle de l'implantation de l'usine. Une aide au dessin, pas une validation d'ingénierie ; ses textes ne sont qu'en anglais.
 
 ## Modifié
@@ -79,7 +79,7 @@ Ce sont des aides à la conception selon des méthodes publiées, pas des calcul
 ## Corrigé
 
 - Le rétablissement après une étape ayant créé une nouvelle taille de famille échouait (« aucune taille »). Chaque étape recrée désormais les mêmes GlobalId IFC lors d'un rétablissement, de sorte que le rétablissement fonctionne pour les familles et pour toutes les autres modifications.
-- Lorsque deux personnes enregistraient la même famille (dans une session Live TeamWork ou dans deux fenêtres), le second enregistrement remplaçait silencieusement la modification du premier. Il refuse désormais et indique comment voir leur modification et refaire la vôtre.
+- Lorsque deux personnes enregistraient la même famille (dans une session TeamWork ou dans deux fenêtres), le second enregistrement remplaçait silencieusement la modification du premier. Il refuse désormais et indique comment voir leur modification et refaire la vôtre.
 - Un modèle en pieds d'arpenteur américains était lu comme 0.3048 m par pied au lieu de 0.3048006096 m, ce qui déplaçait sur la carte chaque IFC géoréférencé en pieds américains.
 - L'éditeur de familles : sa fermeture ne rend plus le focus du clavier à la page, son bouton Enregistrer reste visible sur un téléphone, et ses champs ne font plus zoomer le téléphone.
 

@@ -95,7 +95,7 @@ Forhåndsvisningen er familien skrevet som IFC, af den samme kode der gemmer den
 
 {{ui:Save the family}} kontrollerer familien og tegner så hver af dens størrelser igen og laver hvert af dens elementer igen, som ét trin du kan fortryde. Hvis en størrelse ikke kan tegnes med ændringen (fx ville et legeme have ingen bredde i den størrelse), gemmes intet, og editoren siger hvilken størrelse.
 
-Hvis nogen andre gemte den samme family mens din editor var åben (i en Live TeamWork-session, eller i et andet vindue), afviser {{ui:Save the family}} og siger det, i stedet for at erstatte deres ændring med din. Luk editoren, åbn familien igen for at se deres ændring, og lav din igen.
+Hvis nogen andre gemte den samme family mens din editor var åben (i en TeamWork-session, eller i et andet vindue), afviser {{ui:Save the family}} og siger det, i stedet for at erstatte deres ændring med din. Luk editoren, åbn familien igen for at se deres ændring, og lav din igen.
 
 :::note
 Geometrien gemmes som IFC's egne legemer: udtrækninger, omdrejninger, sweepede skiver og boolean-resultater. Intet bliver til en liste af trekanter, så filerne forbliver små, og andre programmer kan læse formerne som former. Profiler med buer gemmes med buer i IFC4. IFC2X3 har ingen bue-segmenter i en profil, så der gemmes buerne som korte rette stykker.

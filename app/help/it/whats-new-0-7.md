@@ -2,7 +2,7 @@
 title: Novità nella 0.7 (precedente)
 summary: BimCraft aggiunge muri su più livelli e Copia questo livello, muri da PDF e scansioni, composizioni di muro proprie, famiglie più ricche, attrezzature MEP con bocche, insiemi di interferenze, aperture e spool di tubazioni, documenti di asset, COBie e letture dei sensori, cielo, sole, luce diurna su una griglia e carichi di riscaldamento e raffrescamento, registrazione di scansioni, una vista in tempo reale e path tracing sulla scheda grafica, STEP e USD, varianti di libreria, e altro per gli assistenti IA.
 keywords: novità 0.7, versione precedente, note di rilascio, registro modifiche, modifiche, 0.7, versione, nuove funzioni, muri su più livelli, copia questo livello, pdf, scansione, traccia, muri da planimetrie, composizioni di muro, strati, nucleo, membrana, quote di riferimento, libreria dei materiali, unità di visualizzazione, stile di vista, orditura, travetti, famiglie, parametri, simbolo in pianta, punti di controllo, ripetizione, livello di dettaglio, famiglie annidate, tabella CSV delle dimensioni, per elemento, attrezzature, bocche, collegamenti, distanze libere, aperture, spool, tavole degli spool, saldatura di cantiere, elenco di taglio dei canali, documenti, cobie, sensori, mqtt, flusso in tempo reale, componente del cielo verticale, guadagno solare, griglia di luce diurna, riscaldamento, raffrescamento, carichi, valore u, registra scansioni, icp, e57, vista in tempo reale, path tracing, webgpu, riduzione del rumore, cielo fisico, miscelazione delle luci, coda di rendering, il tuo computer, step, usd, pacchetto di progetto, sviluppa una massa, varianti, assistenti, api degli add-on, impianto, elettrico, verifiche di progetto
-from: cec70da1
+from: 9912065b
 ---
 
 Questo è ciò che è cambiato in BimCraft 0.7, rispetto alla 0.6. L'elenco è raggruppato per area, con le cose più importanti per prime.
@@ -67,7 +67,7 @@ Entrambi sono ausili di progetto con metodi pubblicati, non calcoli di conformit
 ### Assistenti e add-on
 
 - **Altro per gli assistenti IA.** Un assistente ora può rinominare elementi e impostare valori di proprietà, spostare ed eliminare elementi, cambiare muri, porte e finestre, esportare USD, e renderizzare un'immagine o eseguire la coda di rendering; ogni modifica è un passo di annullamento. Vedi [Lascia che un assistente IA lavori con il tuo modello](topic:assistants).
-- **Gli add-on possono costruire nel modello.** L'API degli add-on 1.1 permette a un add-on di fare una modifica nel modello come un unico passo di annullamento (viaggia in Live TeamWork), leggere il modello, e leggere tratte di tubi e canali, bocche, attrezzature e spool.
+- **Gli add-on possono costruire nel modello.** L'API degli add-on 1.1 permette a un add-on di fare una modifica nel modello come un unico passo di annullamento (viaggia in TeamWork), leggere il modello, e leggere tratte di tubi e canali, bocche, attrezzature e spool.
 - **L'add-on Plant** (disattivato finché non lo attivi in {{ui:Settings}} › {{ui:General}} › {{ui:Add-ons}}): specifiche di tubazioni verificate sulle tratte, disegni isometrici di una tratta come SVG e DXF con una distinta dei materiali, attrezzature di processo generiche con bocchelli posizionate nel modello, un instradatore tra due bocche, e una verifica del layout dell'impianto. Un ausilio di disegno, non un'approvazione ingegneristica; i suoi testi sono solo in inglese.
 
 ## Modificato
@@ -79,7 +79,7 @@ Entrambi sono ausili di progetto con metodi pubblicati, non calcoli di conformit
 ## Corretto
 
 - Il ripeti dopo un passo che aveva creato una nuova dimensione di famiglia non riusciva ("no size"). Ogni passo ora ricrea gli stessi GlobalId IFC al ripeti, quindi il ripeti funziona per le famiglie e per ogni altra modifica.
-- Quando due persone salvavano la stessa famiglia (in una sessione Live TeamWork o in due finestre), il secondo salvataggio sostituiva in silenzio la modifica del primo. Ora rifiuta e dice come vedere la loro modifica e rifare la tua.
+- Quando due persone salvavano la stessa famiglia (in una sessione TeamWork o in due finestre), il secondo salvataggio sostituiva in silenzio la modifica del primo. Ora rifiuta e dice come vedere la loro modifica e rifare la tua.
 - Un modello in piedi topografici statunitensi veniva letto come 0,3048 m per piede invece di 0,3048006096 m, il che spostava ogni IFC georeferenziato in piedi statunitensi sulla mappa.
 - L'editor di famiglie: chiuderlo non fa più cadere il fuoco della tastiera sulla pagina, il suo Save resta visibile su un telefono, e i suoi campi non fanno più ingrandire il telefono.
 

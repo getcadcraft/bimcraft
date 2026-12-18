@@ -119,7 +119,7 @@ Ini ialah perubahan dalam BimCraft 0.8 (2026-11-01) dan 0.8.1 (2026-11-02), berb
 
 **Lukis dan sunting**
 
-- **Alih, Jajar dan Agih.** Di bawah {{ui:Binaan}}; {{key:Shift+M}} memulakan Alih (biasa {{key:M}} masih Ukur). Alih menyalin semasa anda bergerak dengan {{key:C}}, setiap langkah ialah satu buat asal, dan ia bergerak dalam sesi Live TeamWork. Lihat [Alih, salin, jajar dan agih](topic:move-align-distribute).
+- **Alih, Jajar dan Agih.** Di bawah {{ui:Binaan}}; {{key:Shift+M}} memulakan Alih (biasa {{key:M}} masih Ukur). Alih menyalin semasa anda bergerak dengan {{key:C}}, setiap langkah ialah satu buat asal, dan ia bergerak dalam sesi TeamWork. Lihat [Alih, salin, jajar dan agih](topic:move-align-distribute).
 - **Gambar di bawah pelan.** {{ui:Binaan}} › {{ui:Gambar}} meletakkan PNG, JPEG atau WebP di bawah pelan aras atau pada satah menegak. Tetapkan skala dengan dua titik, dan alih, pusing, pudar dan kunci. Kawasan yang disalin dalam MarkupCraft ditampal pada skala helaiannya. Lihat [Letakkan gambar di bawah pelan](topic:pictures-as-backgrounds).
 - **Dinding daripada imbasan.** Dengan imbasan dibuka, dinding, pintu dan bilik datang sebagai cadangan yang anda simpan atau tolak satu demi satu, dalam satu langkah buat asal. Hanya dinding dalam dua arah berserenjang yang dikesan. Lihat [Tukar imbasan kepada dinding](topic:scan-to-walls).
 - **Jejak, pen dan tangga lakaran.** {{ui:Jejak}} menunjukkan aras lain putus-putus di bawah pelan, {{ui:Pen}} memberikan dinding, pintu dan tingkap ketebalan garisan sendiri dalam satu pandangan, dan {{ui:Tangga lakaran}} menukar garisan berjalan kepada tangga. Mesh Wavefront OBJ dibuka. Lihat [Jejak aras, pen dan tangga daripada lakaran](topic:trace-pens-stairs-obj).

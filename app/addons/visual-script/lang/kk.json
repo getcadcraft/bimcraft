@@ -114,5 +114,15 @@
   "choice.window": "терезе",
   "choice.concrete": "бетон",
   "choice.wood": "ағаш",
+  "tool": "Құрал",
+  "tool.find": "Құралды табу",
+  "tool.close": "Жабу",
+  "tool.none": "Сәйкес құрал жоқ.",
+  "tool.nomodel": "Алдымен модельді ашыңыз немесе жаңасын бастаңыз.",
+  "tool.required": "міндетті",
+  "tool.unknown": "Белгісіз құрал: {name}",
+  "err.json": "{port}: бұл жарамды JSON емес.",
+  "port.made": "жасалды",
+  "port.result": "нәтиже",
   "port.levels": "деңгейлер"
 }

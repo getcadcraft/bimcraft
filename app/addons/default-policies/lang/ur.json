@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "میٹر",
   "dp.o.cadcraft.units.in": "انچ",
   "dp.o.cadcraft.units.ft": "فٹ",
+  "dp.o.cadcraft.units.usft": "US سروے فٹ",
   "dp.p.cadcraft.length.format": "لمبائی کا فارمیٹ",
   "dp.o.cadcraft.length.format.decimal": "اعشاری",
   "dp.o.cadcraft.length.format.architectural": "آرکیٹیکچرل",

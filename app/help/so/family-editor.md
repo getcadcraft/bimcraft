@@ -95,7 +95,7 @@ Preview-ka waa qoyska oo loo qoray sida IFC, isla koodka uu moodeelka ku kaydiyo
 
 {{ui:Kaydi qoyska}} wuxuu hubiyaa qoyska, kadibna wuu dib u sawiraa cabbir kasta oo qoyska ah wuuna dib u sameeyaa elementi kasta, hal tallaabo oo aad ka noqon karto. Haddii cabbir aan lagu sawiri karin isbeddelkaas (tusaale solid-ka uu ballac eber ahaan ku yaali doono cabbirkaas), wax lama kaydiyo, tafatiraha wuxuu sheegaa cabbirka.
 
-Haddii qof kale uu kaydiyey qoyskii isla markaa tafatirkaaga furnaa (Live TeamWork ama daaqad kale), {{ui:Kaydi qoyska}} wuu diidaa oo wuu sheegaa, halkii uu ku beddeli lahaa isbeddelkiisa kan aad. Xir tafatiraha, mar kale fur qoyska si aad isbeddelkooda u aragto, oo mar kale samee kaaga.
+Haddii qof kale uu kaydiyey qoyskii isla markaa tafatirkaaga furnaa (TeamWork ama daaqad kale), {{ui:Kaydi qoyska}} wuu diidaa oo wuu sheegaa, halkii uu ku beddeli lahaa isbeddelkiisa kan aad. Xir tafatiraha, mar kale fur qoyska si aad isbeddelkooda u aragto, oo mar kale samee kaaga.
 
 :::note
 Geometry-ga waxa loo kaydiyaa sida solids-ka IFC: extrusions, revolves, diskiyada sweep-ka, iyo natiijooyinka Boolean. Waxba laguma beddelo liis xagal saddex-geesood ah, sidaas darteed faylashu way yaraadaan, barnaamijyada kale waxay akhrin karaan qaababka sida qaabab. Profiles-ka leh arc waxay kaydiyaan arc-yada IFC4 ku jira; IFC2X3 ma lahan arc-yo profile-ka ku jira, halkaasna arc-yada waxaa loo kaydiyaa qaybo toos ah oo gaaban.

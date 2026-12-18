@@ -73,8 +73,10 @@ export function drainNetwork(runs, fixtures) {
     let best = null;
     for (const o of runs) {
       if (o === r) continue;
-      const d = offLine(o.verts, end);
-      if (d <= Math.max(tol(r), tol(o)) && (!best || d < best.d)) best = { o, d };
+      const d = offLine(o.verts, end), e = o.verts[o.verts.length - 1];
+      // MW.1002: a run that ENDS at the same point (the other branch of a double fitting) is not what this one flows into, where one runs on
+      const twin = Math.hypot(e[0] - end[0], e[1] - end[1], e[2] - end[2]) <= Math.max(tol(r), tol(o)) ? 1 : 0;
+      if (d <= Math.max(tol(r), tol(o)) && (!best || twin < best.twin || (twin === best.twin && d < best.d))) best = { o, d, twin };
     }
     if (best) { out.get(r.guid).down = best.o.guid; out.get(best.o.guid).up.push(r.guid); }
   }

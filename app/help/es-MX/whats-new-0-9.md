@@ -119,7 +119,7 @@ Esto es lo que cambió en BimCraft 0.8 (2026-11-01) y 0.8.1 (2026-11-02), compar
 
 **Dibuje y edite**
 
-- **Mover, Alinear y Distribuir.** En {{ui:Build}}; {{key:Shift+M}} inicia Mover (la tecla {{key:M}} sola sigue siendo Medir). Mover copia mientras avanza con {{key:C}}, cada paso es un deshacer y se comparte en una sesión de Live TeamWork. Vea [Mover, copiar, alinear y distribuir](topic:move-align-distribute).
+- **Mover, Alinear y Distribuir.** En {{ui:Build}}; {{key:Shift+M}} inicia Mover (la tecla {{key:M}} sola sigue siendo Medir). Mover copia mientras avanza con {{key:C}}, cada paso es un deshacer y se comparte en una sesión de TeamWork. Vea [Mover, copiar, alinear y distribuir](topic:move-align-distribute).
 - **Imágenes bajo la planta.** {{ui:Build}} › {{ui:Picture}} coloca un PNG, JPEG o WebP bajo la planta de un nivel o en un plano vertical. Defina la escala con dos puntos, y mueva, gire, atenúe y bloquee la imagen. Un área copiada en MarkupCraft se pega a la escala de su hoja. Vea [Poner una imagen bajo la planta](topic:pictures-as-backgrounds).
 - **Muros desde un escaneo.** Con un escaneo abierto, los muros, puertas y cuartos llegan como propuestas que conserva o rechaza una por una, en un solo paso de deshacer. Solo se encuentran muros en dos direcciones perpendiculares. Vea [Convertir un escaneo en muros](topic:scan-to-walls).
 - **Calco, plumillas y escalera por croquis.** {{ui:Trace}} muestra otro nivel punteado bajo la planta, {{ui:Pens}} da a muros, puertas y ventanas su propio grosor de línea en una sola vista, y {{ui:Sketch stair}} convierte una línea de recorrido en una escalera. Se abre una malla Wavefront OBJ. Vea [Calcar un nivel, plumillas y una escalera desde un croquis](topic:trace-pens-stairs-obj).

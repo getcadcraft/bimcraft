@@ -47,6 +47,8 @@ In the lab build (0.14) a beam stops at the face of a column. Draw it from colum
 
 A curved beam is not cut back at columns, and cannot be split yet.
 
+To see how far each end sits on its wall, column or girder, and which ends sit too little, see [Beam bearing](topic:design-checks#beam-bearing).
+
 ## What you should see
 
 - On the plan of its level: the beam dashed, because it is overhead, with its center line.

@@ -45,7 +45,9 @@ In the lab. A sheet you arrange can hold a 3D view you saved under {{ui:Views}},
 
 The model keeps the name of the view and the size of the box, not a picture. The view is drawn again each time the sheet is opened or printed, so a change to the saved view or to the model shows. If you delete or rename the saved view, the box says it is gone.
 
-The picture shows what the 3D view shows now: hidden elements, the section box, the selection and the phase view are the ones in the 3D view at that moment, not ones saved with the view. A view saved [exploded](topic:exploded-view) is drawn pulled apart, and one saved in place is drawn in place, whatever the 3D view shows now. A saved point cloud box is applied too. The sun uses the date picked under the 3D view. DWG and DXF keep no picture of a 3D view.
+A view saved while a [section plane or section box](topic:section-plane) was on is drawn cut that way, with the cut faces filled when {{ui:Fill}} is on; one saved without a cut is drawn whole, whatever the 3D view shows now. So one sheet can hold a cutaway and the whole building. If a saved cut cannot be applied to the model, the view is drawn uncut and a line at the top of the sheet names it.
+
+Hidden elements, the selection and the colors are the ones in the 3D view at that moment, not ones saved with the view. A view saved [exploded](topic:exploded-view) is drawn pulled apart, and one saved in place is drawn in place, whatever the 3D view shows now. A saved point cloud box is applied too. The sun uses the date picked under the 3D view. DWG and DXF keep no picture of a 3D view.
 
 ## Standard notes from a regulation pack
 

@@ -67,7 +67,7 @@ Són ajuts de disseny segons mètodes publicats, no càlculs de compliment, i ca
 ### Assistents i complements
 
 - **Més per als assistents d'IA.** Un assistent ara pot canviar el nom dels elements i fixar valors de propietats, moure i suprimir elements, canviar murs, portes i finestres, exportar USD, i renderitzar una imatge o executar la cua de render; cada canvi és un sol pas de desfer. Consulta [Deixa que un assistent d'IA treballi amb el teu model](topic:assistants).
-- **Els complements poden construir al model.** L'API de complements 1.1 permet que un complement faci un canvi al model com a un sol pas de desfer (viatja a Live TeamWork), llegeixi el model, i llegeixi recorreguts de canonada i conducte, ports, equips i trams.
+- **Els complements poden construir al model.** L'API de complements 1.1 permet que un complement faci un canvi al model com a un sol pas de desfer (viatja a TeamWork), llegeixi el model, i llegeixi recorreguts de canonada i conducte, ports, equips i trams.
 - **El complement Plant** (desactivat fins que l'activis a {{ui:Configuració}} › {{ui:General}} › {{ui:Complements}}): especificacions de canonada comprovades contra els recorreguts, dibuixos isomètrics d'un recorregut en SVG i DXF amb una llista de materials, equips de procés genèrics amb broquets col·locats al model, un encaminador entre dos ports, i una comprovació de la disposició de la planta. Un ajut de dibuix, no una aprovació d'enginyeria; les seves paraules són només en anglès.
 
 ## Canvis
@@ -79,7 +79,7 @@ Són ajuts de disseny segons mètodes publicats, no càlculs de compliment, i ca
 ## Corregit
 
 - Refer després d'un pas que havia creat una mida nova de família fallava («cap mida»). Ara cada pas fa els mateixos GlobalId IFC en refer, de manera que refer funciona per a les famílies i per a qualsevol altre canvi.
-- Quan dues persones desaven la mateixa família (en una sessió de Live TeamWork o en dues finestres), el segon desament reemplaçava en silenci el canvi del primer. Ara es rebutja i diu com veure el canvi de l'altre i tornar a fer el teu.
+- Quan dues persones desaven la mateixa família (en una sessió de TeamWork o en dues finestres), el segon desament reemplaçava en silenci el canvi del primer. Ara es rebutja i diu com veure el canvi de l'altre i tornar a fer el teu.
 - Un model en peus d'enquesta dels Estats Units es llegia com a 0,3048 m per peu en lloc de 0,3048006096 m, cosa que movia cada IFC georeferenciat en peus US sobre el mapa.
 - L'editor de famílies: en tancar-lo ja no tira el focus del teclat a la pàgina, el seu {{ui:Desa}} es queda a la vista en un telèfon, i els seus camps ja no fan que un telèfon faci zoom.
 

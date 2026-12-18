@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "मीटर",
   "dp.o.cadcraft.units.in": "इंच",
   "dp.o.cadcraft.units.ft": "फ़ीट",
+  "dp.o.cadcraft.units.usft": "यूएस सर्वे फ़ुट",
   "dp.p.cadcraft.length.format": "लंबाई का प्रारूप",
   "dp.o.cadcraft.length.format.decimal": "दशमलव",
   "dp.o.cadcraft.length.format.architectural": "आर्किटेक्चरल",

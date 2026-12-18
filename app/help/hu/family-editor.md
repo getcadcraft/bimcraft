@@ -95,7 +95,7 @@ A **fogantyúk** pontok az előnézeten: a **Méret** a szélességhez, mélysé
 
 A {{ui:Save the family}} ellenőrzi a családot, majd újrarajzolja annak minden méretét, és újra elkészíti minden elemét, egyetlen visszavonható lépésben. Ha egy méret nem rajzolható meg a változtatással (például egy test szélessége nullára csökkenne az adott méretnél), semmi sem mentődik, és a szerkesztő megmondja, melyik méretről van szó.
 
-Ha valaki más mentette ugyanazt a családot, miközben a szerkesztője nyitva volt (egy Live TeamWork munkamenetben vagy egy másik ablakban), a {{ui:Save the family}} visszautasítja a mentést, és ezt jelzi, ahelyett hogy az ő változtatását az Öné felülírná. Zárja be a szerkesztőt, nyissa meg újra a családot, hogy lássa a változtatásukat, és készítse el újra a sajátját.
+Ha valaki más mentette ugyanazt a családot, miközben a szerkesztője nyitva volt (egy TeamWork munkamenetben vagy egy másik ablakban), a {{ui:Save the family}} visszautasítja a mentést, és ezt jelzi, ahelyett hogy az ő változtatását az Öné felülírná. Zárja be a szerkesztőt, nyissa meg újra a családot, hogy lássa a változtatásukat, és készítse el újra a sajátját.
 
 :::note
 A geometria az IFC saját testeiként mentődik: kihúzások, forgatások, végigvezetett korongok és logikai műveletek eredményei. Semmi sem alakul háromszögek listájává, így a fájlok kicsik maradnak, és más programok alakzatként olvashatják a formákat. Az íveket tartalmazó profilok IFC4-ben ívekkel mentődnek; az IFC2X3 nem ismer ívszakaszokat a profilban, ezért ott az ívek rövid egyenes darabokként mentődnek.

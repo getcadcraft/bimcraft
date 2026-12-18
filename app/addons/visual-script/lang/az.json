@@ -114,5 +114,15 @@
   "choice.window": "pəncərə",
   "choice.concrete": "beton",
   "choice.wood": "taxta",
+  "tool": "Alət",
+  "tool.find": "Alət tapın",
+  "tool.close": "Bağla",
+  "tool.none": "Heç bir alət uyğun gəlmir.",
+  "tool.nomodel": "Əvvəlcə modeli açın və ya yaradın.",
+  "tool.required": "tələb olunur",
+  "tool.unknown": "naməlum alət {name}",
+  "err.json": "{port}: bu etibarlı JSON deyil.",
+  "port.made": "yaradılıb",
+  "port.result": "nəticə",
   "port.levels": "səviyyələr"
 }

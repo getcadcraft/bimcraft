@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Charges thermiques européennes (chauffage et refroidissement)",
   "eul.tab": "Charges européennes",
+  "eul.show.design": "Charge thermique de dimensionnement (charges européennes)",
   "eul.notice": "Outil d'aide à la conception pour le concepteur CVC, et non un certificat. La charge thermique de dimensionnement suit la méthode de l'EN 12831-1:2017 et les résultats horaires suivent la méthode de l'EN ISO 52016-1:2017, rédigée ici à partir des méthodes elles-mêmes. Aucune valeur d'annexe nationale n'est fournie : les valeurs marquées « Vous fournissez » sont à saisir par vous à partir de votre propre exemplaire de la norme. Vérifiez chaque résultat avant de dimensionner un équipement à partir de celui-ci.",
   "eul.method": "Méthodes : charge thermique de dimensionnement {heat} ; chauffage et refroidissement horaires {hourly} ; planchers sur terre-plein {ground} (dalle sur terre-plein).",
   "eul.sec.country": "Pays et valeurs nationales",

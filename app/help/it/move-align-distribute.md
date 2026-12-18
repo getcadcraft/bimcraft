@@ -24,7 +24,7 @@ Entrambi i punti possono essere cliccati anche nella vista 3D: con Move attivo, 
 
 Un muro porta con sé le sue porte e finestre. Un solaio disegnato porta con sé le sue aperture. Stanze, solai e soffitti che seguono i muri vengono aggiornati. I muri che erano uniti al muro spostato restano dove sono.
 
-Ogni spostamento è una modifica: un {{key:Mod+Z}} lo annulla, e viaggia verso tutti in una sessione Live TeamWork. Copia funziona per muri (con le loro porte e finestre), solai, pilastri, scale, rampe, ringhiere, piani di copertura, luci e altri dispositivi che non sono su un muro, pavimentazioni e oggetti della libreria posati. Un'immagine di sfondo non viene copiata.
+Ogni spostamento è una modifica: un {{key:Mod+Z}} lo annulla, e viaggia verso tutti in una sessione TeamWork. Copia funziona per muri (con le loro porte e finestre), solai, pilastri, scale, rampe, ringhiere, piani di copertura, luci e altri dispositivi che non sono su un muro, pavimentazioni e oggetti della libreria posati. Un'immagine di sfondo non viene copiata.
 
 ## Ruota
 

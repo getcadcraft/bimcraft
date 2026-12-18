@@ -114,5 +114,15 @@
   "choice.window": "aken",
   "choice.concrete": "betoon",
   "choice.wood": "puit",
+  "tool": "Tööriist",
+  "tool.find": "Otsi tööriista",
+  "tool.close": "Sulge",
+  "tool.none": "Ükski tööriist ei sobi.",
+  "tool.nomodel": "Ava või alusta kõigepealt mudelit.",
+  "tool.required": "nõutud",
+  "tool.unknown": "tundmatu tööriist: {name}",
+  "err.json": "{port}: see ei ole kehtiv JSON.",
+  "port.made": "loodud",
+  "port.result": "tulemus",
   "port.levels": "tasandid"
 }

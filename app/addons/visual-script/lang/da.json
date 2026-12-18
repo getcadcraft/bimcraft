@@ -114,5 +114,15 @@
   "choice.window": "vindue",
   "choice.concrete": "beton",
   "choice.wood": "træ",
+  "tool": "Værktøj",
+  "tool.find": "Find et værktøj",
+  "tool.close": "Luk",
+  "tool.none": "Intet værktøj passer.",
+  "tool.nomodel": "Åbn eller start en model først.",
+  "tool.required": "påkrævet",
+  "tool.unknown": "ukendt værktøj {name}",
+  "err.json": "{port}: det er ikke gyldig JSON.",
+  "port.made": "oprettet",
+  "port.result": "resultat",
   "port.levels": "niveauer"
 }

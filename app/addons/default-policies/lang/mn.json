@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Метр",
   "dp.o.cadcraft.units.in": "Инч",
   "dp.o.cadcraft.units.ft": "Фут",
+  "dp.o.cadcraft.units.usft": "АНУ-ын хэмжилтийн фут",
   "dp.p.cadcraft.length.format": "Уртын хэлбэр",
   "dp.o.cadcraft.length.format.decimal": "Аравт",
   "dp.o.cadcraft.length.format.architectural": "Архитектур",

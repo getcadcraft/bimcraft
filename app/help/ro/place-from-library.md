@@ -47,7 +47,7 @@ Tragerea unui card nu are o tastă proprie: butonul divizat, sau cel simplu, fac
 - Apăsați {{key:R}} ca să-l rotiți cu 90°.
 - În **Properties** (Proprietăți), și în vederea 3D, tastați **X**, **Y** și **Rotation (°)** (Rotație (°)), sau faceți clic pe **Turn 90°** (Rotire cu 90°).
 
-Fiecare mutare este un pas de anulare și călătorește în Live TeamWork. Elementul își păstrează numărul, datele din bibliotecă și înălțimea deasupra nivelului. Încă nerealizat: tragerea lui în vederea 3D.
+Fiecare mutare este un pas de anulare și călătorește în TeamWork. Elementul își păstrează numărul, datele din bibliotecă și înălțimea deasupra nivelului. Încă nerealizat: tragerea lui în vederea 3D.
 
 ## Ce ar trebui să vedeți
 

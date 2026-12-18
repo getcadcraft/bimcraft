@@ -95,7 +95,7 @@ Bản xem trước là family được viết thành IFC, bởi cùng mã lưu n
 
 {{ui:Lưu family}} kiểm tra family, rồi vẽ lại mọi kích thước của nó và tạo lại mọi phần tử của nó, như một bước bạn có thể hoàn tác. Nếu một kích thước không thể vẽ được với thay đổi (ví dụ một khối đặc sẽ không có chiều rộng ở kích thước đó), không có gì được lưu và trình chỉnh sửa cho biết kích thước nào.
 
-Nếu người khác đã lưu cùng family khi trình chỉnh sửa của bạn đang mở (trong phiên Live TeamWork, hoặc trong một cửa sổ khác), {{ui:Lưu family}} sẽ từ chối và báo như vậy, thay vì thay thế thay đổi của họ bằng của bạn. Đóng trình chỉnh sửa, mở lại family để xem thay đổi của họ, rồi làm lại thay đổi của bạn.
+Nếu người khác đã lưu cùng family khi trình chỉnh sửa của bạn đang mở (trong phiên TeamWork, hoặc trong một cửa sổ khác), {{ui:Lưu family}} sẽ từ chối và báo như vậy, thay vì thay thế thay đổi của họ bằng của bạn. Đóng trình chỉnh sửa, mở lại family để xem thay đổi của họ, rồi làm lại thay đổi của bạn.
 
 :::note
 Hình học được lưu dưới dạng các khối đặc IFC của chính nó: khối đùn, khối quay tròn, đĩa quét và kết quả Boolean. Không có gì bị đổi thành danh sách tam giác, nên tệp vẫn nhỏ và các chương trình khác có thể đọc hình dạng như hình dạng. Biên dạng có cung được lưu với cung trong IFC4; IFC2X3 không có đoạn cung trong biên dạng, nên ở đó các cung được lưu thành các đoạn thẳng ngắn.

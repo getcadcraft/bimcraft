@@ -148,6 +148,45 @@ fn instMat(slot: u32, ins: u32) -> u32 {
   if (ins != NOINST) { let ov = bitcast<u32>(NODE[instBase(ins) + 3u].w); if (ov != 0xffffffffu) { return ov; } }
   return bitcast<u32>(TRI[slot * 3u].w);
 }
+// a curve segment (a record whose twelfth word is 1; compute/bvh-core.js intersectCurve, line for line): the way in only, so a
+// ray that starts on a strand never hits it again. -> (t, how far along, the way round 0..1); t < 0 = no hit
+fn curveFrame1(e: vec3f) -> vec3f {
+  let u = normalize(e);
+  return normalize(cross(u, select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(u.z) < 0.9)));
+}
+fn hitCurve(j: u32, o: vec3f, d: vec3f, best: f32) -> vec3f {
+  let miss = vec3f(-1.0, 0.0, 0.0);
+  let e = TRI[j * 3u + 1u].xyz;
+  let ee = dot(e, e);
+  let DD = dot(d, d);
+  if (!(ee > 0.0) || !(DD > 0.0)) { return miss; }
+  var p = o - TRI[j * 3u].xyz;
+  let t0 = -dot(p, d) / DD;
+  p = p + d * t0;
+  let pe = dot(p, e) / ee;
+  let de = dot(d, e) / ee;
+  let a = p - e * pe;
+  let b = d - e * de;
+  let A = dot(b, b);
+  if (!(A > 1e-12 * DD)) { return miss; }
+  let tc = -dot(a, b) / A;
+  let m = a + b * tc;
+  let r01 = TRI[j * 3u + 2u].xy;
+  let r = r01.x + (r01.y - r01.x) * clamp(pe + de * tc, 0.0, 1.0);
+  let m2 = dot(m, m);
+  if (!(m2 <= r * r)) { return miss; }
+  let th = tc - sqrt((r * r - m2) / A);
+  let t = t0 + th;
+  if (!(t > 0.0 && t < best)) { return miss; }
+  let s = pe + de * th;
+  let pad = r / sqrt(ee);
+  if (s < -pad || s > 1.0 + pad) { return miss; }
+  let n = a + b * th;
+  let b1 = curveFrame1(e);
+  let b2 = cross(normalize(e), b1);
+  let ang = atan2(dot(n, b2), dot(n, b1)) / 6.283185307179586;
+  return vec3f(t, clamp(s, 0.0, 1.0), select(ang, ang + 1.0, ang < 0.0));
+}
 `;
 const TRACE_CLOSEST = `
 struct THit { t: f32, slot: u32, inst: u32, u: f32, v: f32 }
@@ -221,6 +260,11 @@ fn traceClosest(o: vec3f, d: vec3f, tmaxIn: f32) -> THit {
             }
           } else {
         for (var j = slot; j < slot + c; j++) {
+          if (TRI[j * 3u + 2u].w == 1.0) {
+            let k = hitCurve(j, lo, ld, best);
+            if (k.x > 0.0) { best = k.x; hs = j; hi = cur; hu = k.y; hv = k.z; }
+            continue;
+          }
           let v0 = TRI[j * 3u].xyz;
           let e1 = TRI[j * 3u + 1u].xyz;
           let e2 = TRI[j * 3u + 2u].xyz;
@@ -319,6 +363,8 @@ fn traceTransmit(o: vec3f, d: vec3f, tmaxIn: f32) -> vec4f {
             }
           } else {
         for (var j = slot; j < slot + c; j++) {
+          // a strand is opaque
+          if (TRI[j * 3u + 2u].w == 1.0) { if (hitCurve(j, lo, ld, best).x > 0.0) { return vec4f(0.0, 0.0, 0.0, -1.0); } continue; }
           let v0 = TRI[j * 3u].xyz;
           let e1 = TRI[j * 3u + 1u].xyz;
           let e2 = TRI[j * 3u + 2u].xyz;
@@ -1539,6 +1585,12 @@ fn surfaceAt(h: THit, pathIx: u32, s: u32, k: u32) -> Surf {
   let tri = h.slot;
   let b0 = 1.0 - h.u - h.v;
   var ng = cross(TRI[tri * 3u + 1u].xyz, TRI[tri * 3u + 2u].xyz);
+  if (TRI[tri * 3u + 2u].w == 1.0) {   // a strand: straight out from its line, the way round in v
+    let e = TRI[tri * 3u + 1u].xyz;
+    let b1 = curveFrame1(e);
+    let ang = 6.283185307179586 * h.v;
+    ng = cos(ang) * b1 + sin(ang) * cross(normalize(e), b1);
+  }
   let A0 = ATTR[tri * 4u]; let A1 = ATTR[tri * 4u + 1u]; let A2 = ATTR[tri * 4u + 2u]; let A3 = ATTR[tri * 4u + 3u];
   var ns = b0 * A0.xyz + h.u * A1.xyz + h.v * A2.xyz;
   var obj = bitcast<u32>(TRI[tri * 3u + 1u].w);
@@ -1576,7 +1628,9 @@ fn matAt(mi: u32, uv: vec2f) -> Mat {
   let mo = mi * ${MAT_VEC4}u;
   let m4 = MAT[mo + 4u];
   let mflags = u32(MAT[mo + 3u].w);
-  let tuv = uv * m4.yz;
+  var tuv = uv * m4.yz;
+  // coordinates that are geometry values end at the picture's edge (the sampler itself repeats)
+  if (u32(MAT[mo + 16u].z) == ${MAPPING.GEO}u) { let e = 0.5 / f32(textureDimensions(TEX).x); tuv = clamp(tuv, vec2f(e), vec2f(1.0 - e)); }
   if ((mflags & ${MAT_FLAG.BASE_TEX}u) != 0u) {
     let tx = texBase(m4.x, tuv);
     p.base = toAp1(tx) * MAT[mo].w;

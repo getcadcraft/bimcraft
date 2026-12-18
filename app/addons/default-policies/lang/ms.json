@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Meter",
   "dp.o.cadcraft.units.in": "Inci",
   "dp.o.cadcraft.units.ft": "Kaki",
+  "dp.o.cadcraft.units.usft": "kaki tinjauan AS",
   "dp.p.cadcraft.length.format": "Format panjang",
   "dp.o.cadcraft.length.format.decimal": "Perpuluhan",
   "dp.o.cadcraft.length.format.architectural": "Seni bina",

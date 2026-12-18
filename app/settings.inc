@@ -281,6 +281,7 @@
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistEdit"> <?= Lang::e('set.assist.edit') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistSave"> <?= Lang::e('set.assist.save') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistExport"> <?= Lang::e('set.assist.export') ?></label>
+  <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistInterface"> <?= Lang::e('set.assist.interface') ?></label>
   <details class="bc-assist-log" data-bc-assist-log>
     <summary><?= Lang::e('set.assist.activity') ?></summary>
     <ol></ol>

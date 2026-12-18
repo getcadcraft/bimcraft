@@ -1,13 +1,13 @@
 ---
-title: 与 Live TeamWork 一起编辑同一个模型
-summary: 当你在 CadCraft Studio 中处于 Live TeamWork 会话时，BimCraft 中会发生的变化：每个人对同一 IFC 模型的编辑、你自己的撤销，以及从同一网络中的浏览器加入。
+title: 与 TeamWork 一起编辑同一个模型
+summary: 当你在 CadCraft Studio 中处于 TeamWork 会话时，BimCraft 中会发生的变化：每个人对同一 IFC 模型的编辑、你自己的撤销，以及从同一网络中的浏览器加入。
 keywords: live, live teamwork, studio live, 一起, 协作, 会话, 共享实时, 加入, ifc, 属性, 重命名, 光标, 指针, 相互查看, 名称, 颜色, 选择, 撤销, 主持人
 from: 32061b72
 ---
 
 ## 你将了解
 
-当多人同时编辑一个 IFC 模型时会发生什么。CadCraft Studio 负责启动和加入 Live TeamWork 会话（共享、加入）；本页说明的是模型本身。
+当多人同时编辑一个 IFC 模型时会发生什么。CadCraft Studio 负责启动和加入 TeamWork 会话（共享、加入）；本页说明的是模型本身。
 
 ## 所有人同时编辑
 

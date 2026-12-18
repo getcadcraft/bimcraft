@@ -95,7 +95,7 @@ Náhled je rodina zapsaná jako IFC stejným kódem, který ji ukládá do model
 
 {{ui:Save the family}} rodinu zkontroluje, pak každou její velikost nakreslí znovu a každý její prvek vytvoří znovu, jako jeden krok, který lze vrátit zpět. Pokud velikost nelze nakreslit se změnou (například těleso by v dané velikosti nemělo šířku), nic se neuloží a editor uvede, která velikost to je.
 
-Pokud někdo jiný uložil stejnou rodinu, zatímco byl váš editor otevřen (v relaci Live TeamWork nebo v jiném okně), {{ui:Save the family}} odmítne a řekne to, místo aby nahradil jeho změnu vaší. Zavřete editor, rodinu znovu otevřete, uvidíte jeho změnu a udělejte svou znovu.
+Pokud někdo jiný uložil stejnou rodinu, zatímco byl váš editor otevřen (v relaci TeamWork nebo v jiném okně), {{ui:Save the family}} odmítne a řekne to, místo aby nahradil jeho změnu vaší. Zavřete editor, rodinu znovu otevřete, uvidíte jeho změnu a udělejte svou znovu.
 
 :::note
 Geometrie se ukládá jako vlastní tělesa IFC: vytažení, rotační tělesa, tažené kotouče a výsledky booleovských operací. Nic se nepřevádí na seznam trojúhelníků, takže soubory zůstávají malé a ostatní programy mohou tvary číst jako tvary. Profily s oblouky se ukládají s oblouky v IFC4; IFC2X3 nemá oblouky v profilu, takže se tam oblouky ukládají jako krátké rovné kusy.

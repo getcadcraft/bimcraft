@@ -67,7 +67,7 @@ Oba to pomoce projektowe według opublikowanych metod, a nie obliczenia zgodnoś
 ### Asystenci i dodatki
 
 - **Więcej dla asystentów AI.** Asystent może teraz zmieniać nazwy elementów i ustawiać wartości właściwości, przesuwać i usuwać elementy, zmieniać ściany, drzwi i okna, eksportować USD oraz renderować obraz lub uruchamiać kolejkę renderowania; każda zmiana to jeden krok cofnięcia. Zobacz [Pozwól asystentowi AI pracować z twoim modelem](topic:assistants).
-- **Dodatki mogą budować w modelu.** API dodatków 1.1 pozwala dodatkowi wykonać zmianę w modelu jako jeden krok cofnięcia (przenosi się w Live TeamWork), czytać model oraz czytać trasy rur i kanałów, porty, wyposażenie i spoole.
+- **Dodatki mogą budować w modelu.** API dodatków 1.1 pozwala dodatkowi wykonać zmianę w modelu jako jeden krok cofnięcia (przenosi się w TeamWork), czytać model oraz czytać trasy rur i kanałów, porty, wyposażenie i spoole.
 - **Dodatek Plant** (wyłączony, dopóki nie włączysz go w {{ui:Ustawienia}} › {{ui:Ogólne}} › {{ui:Dodatki}}): specyfikacje rur sprawdzane względem tras, rysunki izometryczne trasy jako SVG i DXF z zestawieniem materiałów, ogólne wyposażenie procesowe z króćcami umieszczonymi w modelu, router między dwoma portami i kontrola układu fabryki. To pomoc kreślarska, a nie zatwierdzenie inżynierskie; jego teksty są tylko po angielsku.
 
 ## Zmienione
@@ -79,7 +79,7 @@ Oba to pomoce projektowe według opublikowanych metod, a nie obliczenia zgodnoś
 ## Naprawione
 
 - Ponowienie po kroku, który utworzył nowy rozmiar rodziny, kończyło się błędem („brak rozmiaru”). Każdy krok tworzy teraz przy ponowieniu te same identyfikatory IFC GlobalId, więc ponowienie działa dla rodzin i każdej innej zmiany.
-- Gdy dwie osoby zapisały tę samą rodzinę (w sesji Live TeamWork albo w dwóch oknach), drugi zapis po cichu zastępował zmianę pierwszego. Teraz odmawia i mówi, jak zobaczyć ich zmianę i zrobić swoją ponownie.
+- Gdy dwie osoby zapisały tę samą rodzinę (w sesji TeamWork albo w dwóch oknach), drugi zapis po cichu zastępował zmianę pierwszego. Teraz odmawia i mówi, jak zobaczyć ich zmianę i zrobić swoją ponownie.
 - Model w stopach amerykańskich (US survey) był odczytywany jako 0.3048 m na stopę zamiast 0.3048006096 m, co przesuwało każdy IFC z georeferencją w stopach US na mapie.
 - Edytor rodziny: zamknięcie go nie gubi już fokusu klawiatury na stronę, jego Zapisz zostaje w zasięgu na telefonie, a jego pola nie powodują już przybliżania telefonu.
 

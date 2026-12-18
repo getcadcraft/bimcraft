@@ -95,7 +95,7 @@ Ukubuka kwangaphambili umndeni ophrintwe njenge-IFC, ngekhodi efanayo eyawugcina
 
 {{ui:Save the family}} ihlola umndeni, bese idweba wonke usayizi wawo futhi yenze wonke umuntu wawo kabusha, njengesinyathelo esisodwa osingahlehlisa. Uma usayizi ungadwetshwa ngoshintsho (isibonelo into eqinile ingaba nobubanzi obungenalutho kuleyo sayizi), akukho okugciniwe futhi umhleli usho ukuthi yiliphi usayizi.
 
-Uma omunye umuntu egcine lo mndeni ngesikhathi umhleli wakho uvulekile (esikhathini se-Live TeamWork, noma kwenye iwindi), {{ui:Save the family}} iyenqaba iphinde ichaze lokho kunokuba ibhale ushintsho lwakho esikhundleni salokho. Vala umhleli, vula umndeni futhi ubone ushintsho lwakhe, bese wenza lwakho kabusha.
+Uma omunye umuntu egcine lo mndeni ngesikhathi umhleli wakho uvulekile (esikhathini se-TeamWork, noma kwenye iwindi), {{ui:Save the family}} iyenqaba iphinde ichaze lokho kunokuba ibhale ushintsho lwakho esikhundleni salokho. Vala umhleli, vula umndeni futhi ubone ushintsho lwakhe, bese wenza lwakho kabusha.
 
 :::note
 Ijiyomethri igcinwa njengezinto eziqinile zangempela ze-IFC: ama-extrusion, ama-revolve, amadiski ahudulwayo, nemiphumela ye-Boolean. Akukho okuguqulwa kube uhlu lwamatriyangela, ngakho amafayela ayancipha futhi ezinye izinhlelo zifunda izimo njengezimo. Iphrofayili enama-arc igcinwa namakhonco ku-IFC4; i-IFC2X3 ayinawo amakhonco ephrofayili, ngakho lapho ama-arc agcinwa njengezingcezu ezimfushane ezigqamile.

@@ -114,5 +114,15 @@
   "choice.window": "vindu",
   "choice.concrete": "betong",
   "choice.wood": "tre",
+  "tool": "Verktøy",
+  "tool.find": "Finn et verktøy",
+  "tool.close": "Lukk",
+  "tool.none": "Ingen verktøy samsvarer.",
+  "tool.nomodel": "Åpne eller start en modell først.",
+  "tool.required": "påkrevd",
+  "tool.unknown": "ukjent verktøy {name}",
+  "err.json": "{port}: Dette er ikke gyldig JSON.",
+  "port.made": "laget",
+  "port.result": "resultat",
   "port.levels": "nivåer"
 }

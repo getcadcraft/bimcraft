@@ -18,6 +18,8 @@ Elements with no match, or with no quantity, are listed as Problems rather than 
 
 On the **Energy/Cost** tab of the right panel, open **Costs over the 4D schedule** (load the schedule in **4D schedule** first). Give it prices (type them, import a CSV or JSON, or bring TakeoffCraft's lines), map each price to model materials with keywords, and it prices every task's elements. A task's cost is spread over its start to finish days (even, or front or back loaded), and the pane draws the cumulative cash-flow curve by day, week or month, with cost by stage and package and what is planned against what is built on a date. CSV out. Nothing is priced until you give prices: none are shipped.
 
+A family's dialog shows what its placed elements add up to at these prices: see [What a family adds up to](topic:families#what-a-family-adds-up-to).
+
 ## Price lists from a spreadsheet
 
 This section, **Waste** and **By chapter** are in the lab build.

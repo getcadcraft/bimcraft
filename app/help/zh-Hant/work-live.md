@@ -1,13 +1,13 @@
 ---
-title: 與 Live TeamWork 共同處理同一個模型
-summary: 在 CadCraft Studio 中進行 Live TeamWork 工作階段時，BimCraft 會有哪些變化：每位成員對同一個 IFC 模型的編輯、你自己的復原，以及從同一網路的瀏覽器加入。
+title: 與 TeamWork 共同處理同一個模型
+summary: 在 CadCraft Studio 中進行 TeamWork 工作階段時，BimCraft 會有哪些變化：每位成員對同一個 IFC 模型的編輯、你自己的復原，以及從同一網路的瀏覽器加入。
 keywords: live, live teamwork, studio live, 一起, 協作, 工作階段, 分享 live, 加入, ifc, 特性, 更名, 游標, 指標, 彼此可見, 名稱, 顏色, 選取, 復原, 主持人
 from: 32061b72
 ---
 
 ## 你將學到的內容
 
-當數人同時編輯同一個 IFC 模型時，模型會發生什麼變化。CadCraft Studio 負責開始及加入 Live TeamWork 工作階段（分享、加入）；本頁說明的是模型本身。
+當數人同時編輯同一個 IFC 模型時，模型會發生什麼變化。CadCraft Studio 負責開始及加入 TeamWork 工作階段（分享、加入）；本頁說明的是模型本身。
 
 ## 所有人同時編輯
 

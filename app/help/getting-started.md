@@ -3,7 +3,7 @@ title: Getting started with BimCraft
 summary: What BimCraft does today, how to open your first model, look at it in 3D, change one value and save a copy.
 section: start
 order: 10
-keywords: start, first run, open, ifc, rvt, dwg, quick start, introduction, viewer, bim
+keywords: start, first run, open, ifc, rvt, dwg, quick start, introduction, viewer, bim, list of files, file list, CSV, spreadsheet, file register
 ---
 
 BimCraft is the building-model app of the CadCraft family. In this build it **opens, reads and inspects** building files, and it **edits the data in IFC models**. It does not draw or model new elements yet. Think of it as a model viewer and checker that also lets you correct names, tags and property values in an IFC file.
@@ -50,7 +50,7 @@ The IFC engine loads from the site the first time you open an IFC model, unless 
 Going somewhere without a connection? Click {{ui:Save for offline}} in the app bar and wait for {{ui:Offline ready}}. The saved copy (about 11 MB) includes the IFC engine. See [Working offline](common:offline).
 :::
 
-**Recent files on the start screen** appear as tiles with a small picture of each file as it looked at its last save; the two buttons beside {{ui:Recent files}} switch to a plain list and back. The pictures stay on this computer, are never sent anywhere, and go when you take a file off the list. {{ui:Add a description}} under a tile or row takes one line of your own words (up to 200 characters); it is kept with that file's entry on this computer only, not written into the file. Files are listed in Chrome, Edge and CadCraft Studio; where saving is a download, the picture goes to the file you opened. Press Enter to keep a description, or Escape to leave it as it was. The start screen shows the six newest files and remembers for each app whether you chose tiles or the list. A file not saved since the pictures arrived shows a plain icon until its next save.
+**Recent files on the start screen** appear as tiles with a small picture of each file as it looked at its last save; the two buttons beside {{ui:Recent files}} switch to a plain list and back. The pictures stay on this computer, are never sent anywhere, and go when you take a file off the list. {{ui:Add a description}} under a tile or row takes one line of your own words (up to 200 characters); it is kept with that file's entry on this computer only, not written into the file. Files are listed in Chrome, Edge and CadCraft Studio; where saving is a download, the picture goes to the file you opened. Press Enter to keep a description, or Escape to leave it as it was. The start screen shows the six newest files and remembers for each app whether you chose tiles or the list. A file not saved since the pictures arrived shows a plain icon until its next save. In the lab build, {{ui:Save list}} under the list saves recent-files.csv, a spreadsheet file with one line for each file of this app in the recent list: name, folder, size in bytes, last changed, last opened, last saved here and your description. It includes the files past those shown, up to the twenty the app keeps, so it is a list of recent files and not of every file in a folder. In a browser the file is downloaded and the folder column is empty; CadCraft Studio asks where to save it. A file saved as a download has no size. Text that a spreadsheet would run as a formula is kept as text, with an apostrophe in front. A phone's short start card does not show the button.
 
 ## Look around
 
@@ -80,6 +80,10 @@ Going somewhere without a connection? Click {{ui:Save for offline}} in the app b
 2. Find the new file in your downloads folder. It is named after the original with " (edited)" added, for example `Clinic (edited).ifc`.
 
 Your original file is never changed. [Change IFC properties and save an edited copy](topic:edit-ifc-properties) explains editing in full.
+
+In the lab build, {{ui:Tour of the screen}} goes over the tools, the model view, the model browser, Properties, command search and Help, one at a time, on the layout you have. Open it from {{ui:Help}} or from the start card; a part your layout does not show is skipped.
+
+In the lab build, a first start offers a short card: {{ui:Show me around}} opens it, and its second step, {{ui:Choose your layout}}, draws up to four screen layouts with the one in use selected. Pick one and the app changes at once; going on without a pick keeps what you have. The last step offers the {{ui:Tour of the screen}} for the layout you chose. The first thing you draw closes the card, and on a phone the layout step is left out.
 
 ## Where to go next
 

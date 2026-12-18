@@ -95,7 +95,7 @@ Le **maniglie** sono punti sull'anteprima: **La dimensione** mostra una maniglia
 
 {{ui:Salva la famiglia}} controlla la famiglia, poi ridisegna ogni sua dimensione e ricrea ogni suo elemento, come un solo passo annullabile. Se una dimensione non può essere disegnata con la modifica (per esempio un solido non avrebbe larghezza a quella dimensione), nulla viene salvato e l'editor indica quale dimensione.
 
-Se qualcun altro ha salvato la stessa famiglia mentre l'editor era aperto (in una sessione Live TeamWork, o in un'altra finestra), {{ui:Salva la famiglia}} rifiuta e lo dice, invece di sostituire la sua modifica con la propria. Chiudere l'editor, riaprire la famiglia per vedere la sua modifica, e rifare la propria.
+Se qualcun altro ha salvato la stessa famiglia mentre l'editor era aperto (in una sessione TeamWork, o in un'altra finestra), {{ui:Salva la famiglia}} rifiuta e lo dice, invece di sostituire la sua modifica con la propria. Chiudere l'editor, riaprire la famiglia per vedere la sua modifica, e rifare la propria.
 
 :::note
 La geometria viene salvata come solidi propri di IFC: estrusioni, rivoluzioni, dischi lungo un percorso e risultati di booleane. Nulla viene trasformato in un elenco di triangoli, così i file restano piccoli e gli altri programmi leggono le forme come forme. I profili con archi vengono salvati con archi in IFC4; IFC2X3 non ha segmenti d'arco in un profilo, quindi lì gli archi vengono salvati come brevi tratti dritti.

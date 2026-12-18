@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Մետր",
   "dp.o.cadcraft.units.in": "Դյույմ",
   "dp.o.cadcraft.units.ft": "Ֆուտ",
+  "dp.o.cadcraft.units.usft": "ԱՄՆ հետազոտական ֆուտ",
   "dp.p.cadcraft.length.format": "Երկարության ձևաչափ",
   "dp.o.cadcraft.length.format.decimal": "Տասնորդական",
   "dp.o.cadcraft.length.format.architectural": "Ճարտարապետական",

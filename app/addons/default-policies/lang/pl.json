@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metry",
   "dp.o.cadcraft.units.in": "Cale",
   "dp.o.cadcraft.units.ft": "Stopy",
+  "dp.o.cadcraft.units.usft": "stopy amerykańskie geodezyjne",
   "dp.p.cadcraft.length.format": "Format długości",
   "dp.o.cadcraft.length.format.decimal": "Dziesiętny",
   "dp.o.cadcraft.length.format.architectural": "Architektoniczny",

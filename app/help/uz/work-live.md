@@ -1,13 +1,13 @@
 ---
-title: Bitta modelda Live TeamWork orqali birga ishlash
-summary: CadCraft Studio dan Live TeamWork sessiyasi davomida BimCraftda nima oʻzgaradi: hammaning bir xil IFC modeliga tahrirlari, oʻz ortga qaytarishingiz va bir tarmoqdagi brauzerdan qoʻshilish.
+title: Bitta modelda TeamWork orqali birga ishlash
+summary: CadCraft Studio dan TeamWork sessiyasi davomida BimCraftda nima oʻzgaradi: hammaning bir xil IFC modeliga tahrirlari, oʻz ortga qaytarishingiz va bir tarmoqdagi brauzerdan qoʻshilish.
 keywords: live, live teamwork, studio live, birga, hamkorlik, sessiya, ulashish, qoʻshilish, ifc, xossalar, qayta nomlash, kursor, koʻrsatkich, bir-birini koʻrish, nomlar, rang, tanlov, ortga qaytarish, xost
 from: 32061b72
 ---
 
 ## Nimani oʻrganasiz
 
-Bir nechta kishi bir vaqtda tahrirlaganda IFC model bilan nima sodir boʻladi. CadCraft Studio Live TeamWork sessiyasini boshlaydi va unga qoʻshiladi (Ulashish, Qoʻshilish); bu sahifa modelning oʻzi haqida.
+Bir nechta kishi bir vaqtda tahrirlaganda IFC model bilan nima sodir boʻladi. CadCraft TeamWork TeamWork sessiyasini boshlaydi va unga qoʻshiladi (Ulashish, Qoʻshilish); bu sahifa modelning oʻzi haqida.
 
 ## Hamma bir vaqtda tahrirlaydi
 

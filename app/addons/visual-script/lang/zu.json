@@ -114,5 +114,15 @@
   "choice.window": "iwindi",
   "choice.concrete": "ukhonkolo",
   "choice.wood": "izinkuni",
+  "tool": "Ithuluzi",
+  "tool.find": "Thola ithuluzi",
+  "tool.close": "Vala",
+  "tool.none": "Akukho thuluzi elifanayo.",
+  "tool.nomodel": "Vula noma qala imodeli kuqala.",
+  "tool.required": "kudingekile",
+  "tool.unknown": "Ithuluzi elingaziwa: {name}",
+  "err.json": "{port}: lokhu akulona uhlobo lwe-JSON oluvumelekile.",
+  "port.made": "yenziwe",
+  "port.result": "umphumela",
   "port.levels": "amazinga"
 }

@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Avrupa ısıtma ve soğutma yükleri",
   "eul.tab": "Avrupa yükleri",
+  "eul.show.design": "Tasarım ısıtma yükü (Avrupa yükleri)",
   "eul.notice": "HVAC tasarımcısı için bir tasarım yardımcısıdır, sertifika değildir. Tasarım ısıtma yükü EN 12831-1:2017 yöntemini, saatlik sonuçlar EN ISO 52016-1:2017 yöntemini izler; bu yöntemler buraya kendilerinden yazılmıştır. Hiçbir ulusal ek değeri dahil edilmemiştir: \"Siz girin\" işaretli değerleri standardın kendi kopyanızdan siz yazarsınız. Ekipman boyutlandırmadan önce her sonucu denetleyin.",
   "eul.method": "Yöntemler: tasarım ısıtma yükü {heat}; saatlik ısıtma ve soğutma {hourly}; zemin üzerindeki katlar {ground} (zemin üzerinde döşeme).",
   "eul.sec.country": "Ülke ve ulusal değerler",

@@ -119,7 +119,7 @@ Ovo je što se promijenilo u BimCraftu 0.8 (2026-11-01) i 0.8.1 (2026-11-02) u o
 
 **Crtanje i uređivanje**
 
-- **Pomakni, Poravnaj i Rasporedi.** Pod {{ui:Izgradnja}}; {{key:Shift+M}} pokreće Pomakni (obično {{key:M}} je još Mjeri). Pomakni kopira dok idete uz {{key:C}}, svaki korak je jedno poništavanje i putuje u sesiji Live TeamWork. Pogledajte [Pomicanje, kopiranje, poravnanje i raspodjela](topic:move-align-distribute).
+- **Pomakni, Poravnaj i Rasporedi.** Pod {{ui:Izgradnja}}; {{key:Shift+M}} pokreće Pomakni (obično {{key:M}} je još Mjeri). Pomakni kopira dok idete uz {{key:C}}, svaki korak je jedno poništavanje i putuje u sesiji TeamWork. Pogledajte [Pomicanje, kopiranje, poravnanje i raspodjela](topic:move-align-distribute).
 - **Slike ispod tlocrta.** {{ui:Izgradnja}} › {{ui:Slika}} postavlja PNG, JPEG ili WebP ispod tlocrta razine ili na okomitoj ravnini. Postavite mjerilo s dvije točke te pomaknite, okrenite, zatamnite i zaključajte. Područje kopirano u MarkupCraftu zalijepi se po mjerilu svog lista. Pogledajte [Stavljanje slike ispod tlocrta](topic:pictures-as-backgrounds).
 - **Zidovi iz skeniranja.** S otvorenim skeniranjem zidovi, vrata i prostorije dolaze kao prijedlozi koje zadržavate ili odbacujete jedan po jedan, u jednom koraku poništavanja. Pronalaze se samo zidovi u dva okomita smjera. Pogledajte [Pretvorba skeniranja u zidove](topic:scan-to-walls).
 - **Trag, pera i skica stubišta.** {{ui:Trag}} prikazuje drugu razinu isprekidano ispod tlocrta, {{ui:Pera}} daje zidovima, vratima i prozorima vlastitu debljinu linije u jednom prikazu, a {{ui:Skiciraj stubište}} pretvara liniju hoda u stubište. Otvara se Wavefront OBJ mreža. Pogledajte [Trag razine, pera i stubište iz skice](topic:trace-pens-stairs-obj).

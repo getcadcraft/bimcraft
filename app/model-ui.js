@@ -481,6 +481,8 @@ export function mountModel(host) {
     context: (e, where, key) => onContext(e, where, key),
     /** 0.7.1 → 0.8: the plan's keys of a stair or room the regulations check named by GlobalId ([] when not drawn). */
     problemKeys: (guid) => PR.keys.get(guid) || [],
+    /** Something outside the plan changed the model (the Calculations pane's settings): the plan and what it draws are read again. */
+    edited() { if (S.on && ed()) refresh(); },
     /** 0.14 MW.548: the Phases section's view or its Other phases switch changed: draw the plan again. */
     phaseChanged() { if (MS.pv && S.on && S.data) { buildScene(); api.ask('elevationRedraw'); } },
     // another file: its 3D view first (Draw off); New building turns Draw on again right after

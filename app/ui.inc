@@ -57,7 +57,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
         <i class="bi bi-folder2-open" aria-hidden="true"></i>
         <span class="bc-drop-main"><?= Lang::e('ui.drop.main') ?></span>
         <span class="bc-drop-sub"><?= Lang::e('ui.drop.sub') ?></span>
-        <input type="file" id="bc-file" class="visually-hidden" accept=".ifc,.rvt,.rfa,.rte,.rft,.dwg,.dxf,.step,.stp,.obj,.ifcx,.ifcxml,.sh3d,.stf,.plan,.gbxml,.xml,.gml,.citygml,.qif,.xlsx,.rvm,.stpnc,.xlsx,.rvm,.stpnc,.cityjson,.json,.evo,.l3d,.gldf,.pln,.pla,.tpl,.bpn,.ccbundle,.zip,.las,.laz,.xyz,.pts,.ply,.pcd,.ptx,.e57,.igs,.iges,.fcstd,.sldprt,.f3d,.f3z,.ipt,.iam,.catpart,.prt,.ics,.sat,.sab,.smt,.smb,.ad_prt,.par,.psm,.asm,.pvz,.eprt,.easm,.stpz,.3dxml,.x_t,.x_b,.xmt_txt,.xmt_bin,.db1" data-file>
+        <input type="file" id="bc-file" class="visually-hidden" accept=".ifc,.rvt,.rfa,.rte,.rft,.dwg,.dxf,.step,.stp,.obj,.ifcx,.ifcxml,.ifcjson,.sqlite,.sqlite3,.db,.h5,.hdf5,.ifczip,.sh3d,.stf,.plan,.gbxml,.xml,.gml,.citygml,.qif,.xlsx,.rvm,.stpnc,.xlsx,.rvm,.stpnc,.cityjson,.json,.evo,.l3d,.gldf,.fbx,.pln,.pla,.tpl,.bpn,.ccbundle,.zip,.las,.laz,.xyz,.pts,.ply,.pcd,.ptx,.e57,.igs,.iges,.fcstd,.sldprt,.f3d,.f3z,.ipt,.iam,.catpart,.prt,.ics,.sat,.sab,.smt,.smb,.ad_prt,.par,.psm,.asm,.pvz,.eprt,.easm,.stpz,.3dxml,.x_t,.x_b,.xmt_txt,.xmt_bin,.db1" data-file>
       </label>
       <?php /* IFC5 alpha (IFCX), a lab option (0.9 SU.882): shown only while Settings › BimCraft turns it on; bimcraft.js openIfcx → ifcx-bimcraft.js on cc-ifcx (./ifcx/). */ ?>
       <button type="button" class="btn-line bc-folder-btn" data-ifcx-open hidden title="<?= Lang::e('ifcx.open.title') ?>"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> <?= Lang::e('ifcx.open.button') ?></button>
@@ -146,7 +146,7 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
         <summary class="bc-h"><?= Lang::e('rev.title') ?></summary>
         <div data-revisions></div>
       </details>
-      <input type="file" class="visually-hidden" accept=".ifc" multiple tabindex="-1" aria-hidden="true" data-model-input>
+      <input type="file" class="visually-hidden" accept=".ifc,.fbx" multiple tabindex="-1" aria-hidden="true" data-model-input>
     </section>
     <?php /* Linked models (0.6 DF.21, bim-draw): links-ui.js fills the list; each link is written into the model you edit. */ ?>
     <section class="bc-sec" data-links-sec hidden>
@@ -358,6 +358,8 @@ $__rvtPreview = $__rvtVer !== '' ? "/assets/vendor/$__rvtLib/$__rvtVer/rvt.js" :
               <button type="button" role="menuitem" data-mod-run="array" data-input-twin="modify.array"><?= Lang::e('model.tool.array') ?></button>
               <button type="button" role="menuitem" data-mod-run="align" data-input-twin="modify.align"><?= Lang::e('model.tool.align') ?></button>
               <button type="button" role="menuitem" data-mod-run="distribute" data-input-twin="modify.distribute"><?= Lang::e('model.tool.distribute') ?></button>
+              <hr>
+              <button type="button" role="menuitem" data-mod-run="replace" data-input-twin="modify.replace"><?= Lang::e('input.cmd.modify.replace') ?></button>
               <hr>
               <button type="button" role="menuitem" data-mod-run="trim" data-input-twin="modify.trim"><?= Lang::e('model.tool.trim') ?></button>
               <button type="button" role="menuitem" data-mod-run="offset" data-input-twin="wall.offset"><?= Lang::e('walls.tool.offset') ?></button>

@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Mita",
   "dp.o.cadcraft.units.in": "Inchi",
   "dp.o.cadcraft.units.ft": "Futi",
+  "dp.o.cadcraft.units.usft": "futi za US survey",
   "dp.p.cadcraft.length.format": "Muundo wa urefu",
   "dp.o.cadcraft.length.format.decimal": "Desimali",
   "dp.o.cadcraft.length.format.architectural": "Usanifu",

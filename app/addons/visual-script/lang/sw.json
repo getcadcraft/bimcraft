@@ -114,5 +114,15 @@
   "choice.window": "dirisha",
   "choice.concrete": "zege",
   "choice.wood": "mbao",
+  "tool": "Zana",
+  "tool.find": "Tafuta zana",
+  "tool.close": "Funga",
+  "tool.none": "Hakuna zana inayolingana.",
+  "tool.nomodel": "Fungua au anzisha modeli kwanza.",
+  "tool.required": "inahitajika",
+  "tool.unknown": "Zana isiyojulikana: {name}",
+  "err.json": "{port}: si JSON halali.",
+  "port.made": "imetengenezwa",
+  "port.result": "matokeo",
   "port.levels": "viwango"
 }

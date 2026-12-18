@@ -114,5 +114,15 @@
   "choice.window": "ජනේලය",
   "choice.concrete": "කොන්ක්‍රීට්",
   "choice.wood": "දැව",
+  "tool": "මෙවලම",
+  "tool.find": "මෙවලමක් සොයන්න",
+  "tool.close": "වසන්න",
+  "tool.none": "ගැලපෙන මෙවලමක් නැත.",
+  "tool.nomodel": "පළමුව මොඩලයක් විවෘත කරන්න හෝ ආරම්භ කරන්න.",
+  "tool.required": "අවශ්‍යයි",
+  "tool.unknown": "නොදන්නා මෙවලම: {name}",
+  "err.json": "{port}: වලංගු JSON නොවේ.",
+  "port.made": "සාදන ලදී",
+  "port.result": "ප්‍රතිඵලය",
   "port.levels": "මට්ටම්"
 }

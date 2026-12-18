@@ -95,7 +95,7 @@ Onyesho la kuchungulia ni familia iliyoandikwa kama IFC, kwa msimbo uleule unaoi
 
 {{ui:Save the family}} inakagua familia, kisha inachora tena kila ukubwa wake na kutengeneza upya kila kipengele chake, kama hatua moja unayoweza kutendua. Ikiwa ukubwa hauwezi kuchorwa pamoja na mabadiliko (kwa mfano mwili ungekosa upana kwenye ukubwa huo), hakuna kinachohifadhiwa na mhariri unasema ni ukubwa upi.
 
-Ikiwa mtu mwingine alihifadhi familia hiyo hiyo wakati mhariri wako uko wazi (katika kikao cha Live TeamWork, au dirisha lingine), {{ui:Save the family}} inakataa na kusema hivyo badala ya kubadilisha mabadiliko yao kwa yako. Funga mhariri, fungua familia tena ili uone mabadiliko yao, kisha fanya yako tena.
+Ikiwa mtu mwingine alihifadhi familia hiyo hiyo wakati mhariri wako uko wazi (katika kikao cha TeamWork, au dirisha lingine), {{ui:Save the family}} inakataa na kusema hivyo badala ya kubadilisha mabadiliko yao kwa yako. Funga mhariri, fungua familia tena ili uone mabadiliko yao, kisha fanya yako tena.
 
 :::note
 Jiometri imehifadhiwa kama miili imara ya IFC yenyewe: kutoa, kuzungusha, diski zilizopitishwa, na matokeo ya Boolean. Hakuna kinachogeuzwa kuwa orodha ya pembetatu, kwa hiyo faili zinabaki ndogo na programu nyingine zinaweza kusoma maumbo kama maumbo. Wasifu wenye upinde unahifadhiwa na upinde kwenye IFC4; IFC2X3 haina sehemu za upinde kwenye wasifu, kwa hiyo huko upinde huhifadhiwa kama vipande vifupi vilivyonyooka.

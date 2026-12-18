@@ -24,7 +24,7 @@
 import { el } from './ui-util.js';
 import { PadDetector } from './wheel-pad.js';   // D7.56: a trackpad's two-finger swipe pans
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, fmtArea } from './model-units.js';
+import { fmtLen, parseLen, parseTyped, fmtArea } from './model-units.js';
 import { inv4, mul4, apply4, val } from './ifc-util.js';
 import { fromViewer, toViewer } from './ifc-place.js';
 import * as P from './workplane/plane.js';
@@ -574,7 +574,19 @@ export function mountWorkPlane(modelUi) {
   A = modelUi.extend({
     tools: TOOLS,
     hint: (name) => 'wp.hint.' + (name === 'workplane' ? 'workplane' : name === 'refplane' ? 'ref' : name === 'modeltext' ? 'text' : 'line'),
-    typed: () => false,
+    // A typed point for Model Line, on the plan: "x,y", "@dx,dy", "length<angle" (the same forms the wall tools take).
+    typed(name, text) {
+      if (name !== 'modelline' || R.lineKind === 'arc' || upright()) return false;
+      const v = parseTyped(text, A.S.units), last = R.pts.length ? R.ptsPlan[R.ptsPlan.length - 1] : null;
+      const q = !v ? null : v.kind === 'abs' ? [v.x, v.y] : !last ? null : v.kind === 'rel' ? [last[0] + v.dx, last[1] + v.dy]
+        : v.kind === 'polar' ? [last[0] + v.len * Math.cos(v.angle * Math.PI / 180), last[1] + v.len * Math.sin(v.angle * Math.PI / 180)] : null;
+      const uv = q && planToPlane(q);
+      if (!uv) { say(A.t('model.err.typed'), true); return false; }
+      R.pts.push(uv); (R.ptsPlan ||= []).push(q);
+      if (R.lineKind === 'line' && R.pts.length === 2) finishLine(false);
+      hintNow(); A.drawOverlay();
+      return true;
+    },
     classes: /^Ifc(Annotation|BuildingElementProxy)$/,
     move(p, e) { if (!mine()) return; R.hover = A.S.tool === 'workplane' ? p : at(p, e); },
     click(p, e) {

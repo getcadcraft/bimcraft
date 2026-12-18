@@ -1363,7 +1363,7 @@ export function mountViewsBim(modelUi, o = {}) {
       stage.append(ov);
       marks.afterDraw();   // MW.318
       symBack.hidden = D.symbolLegend?.x === undefined;
-      const said = [...(sheet.overflow || []).map((o) => t(o.calc ? 'sheet.calc.overflow' : 'sheet.own.overflow', { name: o.name, n: o.n })), ...(sheet.unfilled?.length ? [t('sheet.own.unfilled', { fields: sheet.unfilled.map((f) => '{' + f + '}').join(' ') })] : [])];
+      const said = [...(sheet.overflow || []).map((o) => t(o.calc ? 'sheet.calc.overflow' : 'sheet.own.overflow', { name: o.name, n: o.n })), ...(sheet.unfilled?.length ? [t('sheet.own.unfilled', { fields: sheet.unfilled.map((f) => '{' + f + '}').join(' ') })] : []), ...(sheet.uncut || []).map((name) => t('model.sh.3d.uncut', { name }))];
       fitNote.hidden = !said.length;
       fitNote.replaceChildren(...said.map((x) => el('span', { className: 'bc-input-err' }, x)));
       if (refocus && sel >= 0) ov.querySelector(`[data-sh-view="${sel}"]`)?.focus();

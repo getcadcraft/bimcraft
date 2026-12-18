@@ -119,7 +119,7 @@ See on see, mis muutus BimCraftis 0.8 (2026-11-01) ja 0.8.1 (2026-11-02) võrrel
 
 **Joonista ja muuda**
 
-- **Liiguta, joonda ja jaota.** Rea {{ui:Versioon}} all; {{key:Shift+M}} käivitab Liiguta (tavaline {{key:M}} on endiselt Mõõda). Liiguta kopeerib sammudes koos klahviga {{key:C}}, iga samm on üks tagasivõtmine ning see liigub Live TeamWork seansis. Vt [Liiguta, kopeeri, joonda ja jaota](topic:move-align-distribute).
+- **Liiguta, joonda ja jaota.** Rea {{ui:Versioon}} all; {{key:Shift+M}} käivitab Liiguta (tavaline {{key:M}} on endiselt Mõõda). Liiguta kopeerib sammudes koos klahviga {{key:C}}, iga samm on üks tagasivõtmine ning see liigub TeamWork seansis. Vt [Liiguta, kopeeri, joonda ja jaota](topic:move-align-distribute).
 - **Pildid plaani all.** {{ui:Versioon}} › {{ui:Pilt}} paigutab PNG-, JPEG- või WebP-pildi tasandi plaani alla või vertikaalsele tasandile. Mõõtkava määratakse kahe punktiga ning saad pilti liigutada, pöörata, hääbuda ja lukustada. MarkupCraftis kopeeritud ala kleebitakse sisse oma lehe mõõtkavas. Vt [Aseta pilt plaani alla](topic:pictures-as-backgrounds).
 - **Seinad skaneeringust.** Kui skaneering on avatud, tulevad seinad, uksed ja ruumid ettepanekutena, mida hoiad või lükkad tagasi ükshaaval, üheks tagasivõtmise sammuks. Leitakse ainult kahes risti asetseva suunas olevad seinad. Vt [Muuda skaneering seinteks](topic:scan-to-walls).
 - **Trace, pliiatsid ja visandtrepp.** {{ui:Jälgi}} näitab teist tasandit katkendjoonena plaani all, {{ui:Pliiatsid}} annab seintele, ustele ja akendele oma joonepaksuse ühes vaates ning {{ui:Visandda trepp}} muudab kõndimisjoone trepiks. Avaneb Wavefront OBJ võrk. Vt [Jälgi tasandit, pliiatseid ja trepit visandist](topic:trace-pens-stairs-obj).

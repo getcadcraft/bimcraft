@@ -14,7 +14,7 @@ keywords: add-on, addon, api, developer, developer mode, unsigned, signed, sdk, 
 
 ## Use the API, not the app's modules
 
-Everything below is on the `api` object your add-on's `activate(api)` gets. Ask for the version you need in `addon.json` (`"api": "1.6"` for the calls marked 1.6; the analysis calls are 1.7). Importing BimCraft's own modules (a `host:` import or a path into the app) is not part of the API: those modules change from version to version.
+Everything below is on the `api` object your add-on's `activate(api)` gets. Ask for the version you need in `addon.json` (`"api": "1.6"` for the calls marked 1.6; the analysis calls are 1.7; `app` is 1.8). Importing BimCraft's own modules (a `host:` import or a path into the app) is not part of the API: those modules change from version to version.
 
 | Area | Calls | Since |
 |---|---|---|
@@ -27,6 +27,8 @@ Everything below is on the `api` object your add-on's `activate(api)` gets. Ask 
 | Electrical devices | `elec.kinds()`, `elec.devices()`, `elec.placeDevices([{ storey, kind, at, wall, height, angle, circuit, load, tag }])`, `elec.changeDevice(guid, changes)`, `elec.removeDevices([guid])` | 1.6 |
 | Structural analysis | `analysis.read()` (the analysis settings and the steel members the analysis reads, with their axis ends in world mm), `analysis.provideLoads(owner, cases)` (node loads as cases; a case with the same id is replaced, nothing else is touched; one step). Check `typeof api.analysis` | 1.7 |
 | Assistant tools | `tools.add({ name, title, description, group, inputSchema, run })`, `tools.granted()` | 1.6 |
+| Draw tools | `draw.tools()`, `draw.run(name, args)`, `draw.made()`, `draw.remove(guids)`: needs the `draw` permission | 1.1 |
+| Views, sheets, schedules, exports | `app.tools()`, `app.run(name, args)`, `app.made()`, `app.remove(ids)`, `app.saveTarget({ name, mime })`: see Views, sheets and files below | 1.8 |
 | Commands, panels, files, rules, defaults | `commands`, `props.section`, `ui.panelTab`, `files.importer` and `exporter`, `rules.provide`, `defaults.provide`, `problems.source` | 1.0 to 1.5 |
 | Design checks findings | `designChecks.provide({ id, label, check() })`, `changed()`, `open()`: `check()` returns `{ note?, notSeen?, findings: [{ id, level, title, why, figures?, guids?, fix?, basis? }] }`. `basis` is `{ kind: 'clause' \| 'method' \| 'ours', text, doc?, clause? }`: what the finding rests on, in the person's language. Name the document and the clause; do not quote the standard. A finding with no `basis` is shown as "Basis not given". Check `typeof api.designChecks` | 1.6 (`basis`: 0.14, no version change) |
 | A building method in New building | `wizard.provide({ id, name, summary, picture?, start(ctx) })`: needs the manifest permission `wizard`; `start` runs after the building is made and opened (an addition inside 1.6: check `typeof api.wizard`) | 1.6 |
@@ -34,6 +36,17 @@ Everything below is on the `api` object your add-on's `activate(api)` gets. Ask 
 `model.write(label, fn)` is one undo step. BimCraft adds your add-on's name from its manifest (cut to 40 characters) to the step and marks it as an add-on's, so Changes and Undo show it and the filter finds it; an add-on cannot set or change that. The marking is for BimCraft's list only and does not change the API version.
 
 Lengths are millimeters; `x`, `y` and `at` are in the level's plan, heights above the level; `storey` is a level's GlobalId (`model.levels()` lists them). Every call that changes the model is **one step** in {{ui:Changes}}, named after your add-on ("MEP maker: pump"), and makes exactly what the person's own tool makes, so {{key:Mod+Z}} takes it back. A call with a wrong argument throws an error that says what it takes and changes nothing.
+
+## Views, sheets and files
+
+`api.app` (1.8) is the app's commands beside drawing, as tools with a name and a JSON schema. Put `"views"`, `"export"` or both in `permissions`; `tools()` lists only what they allow.
+
+- `"views"`: `plan_view_set`, `sheet_list`, `sheet_add`, `sheet_view_place`, `sheet_field_set`, `sheet_delete`, `schedule_list`, `schedule_read`, `views_list`, `view_picture`, `view_active`, `issue_picture`.
+- `"export"`: `sheets_export_pdf`, `schedule_export`, `usd_export`, `render_still`, `render_queue`, `model_save`, and `saveTarget`.
+
+The picture, render, USD and save tools are the window's own, so they are listed only where the window has them.
+
+`run` checks the arguments against the tool's schema. `sheets_export_pdf` and `schedule_export` do not download: the answer has `files: [{ name, mime, data }]`. `saveTarget` asks the person for a file (call it from a click) and returns `{ name, how, write(data) }`, or null when they cancel; `write` replaces the file's content each time (where the browser has no save dialog it downloads). `made()` lists the sheets your add-on made and `remove(ids)` takes away only those. Each change is one step in {{ui:Changes}} under your add-on's name.
 
 ## Developer mode: try an add-on CadCraft has not signed
 

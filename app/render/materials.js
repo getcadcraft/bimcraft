@@ -88,6 +88,37 @@ export function materialLayers(id, size = 512) {
   return m && typeof m.layers === 'function' ? m.layers(size) : null;
 }
 
+/**
+ * The texture coordinates of a vertex for a material that reads geometry (shading/geo.js): each of its one or two values as
+ * a fraction of its range, not clamped (the sampler clamps, so big faces stay exact). p, n = the vertex and its normal in
+ * the object's own space; m = its placement (column-major 4 × 4) | null. 'world' is the placed point; 'object' the object's own
+ * axes and origin, in metres (moving or turning the object changes nothing). The GLSL twin is in three-mats.js.
+ */
+export function geoUV(geo, p, n, m = null) {
+  const s = m ? [Math.hypot(m[0], m[1], m[2]) || 1, Math.hypot(m[4], m[5], m[6]) || 1, Math.hypot(m[8], m[9], m[10]) || 1] : [1, 1, 1];
+  let wn = n;
+  if (m) {
+    const a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
+    const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C || 1;
+    wn = [(A * n[0] + B * n[1] + C * n[2]) / det, (-(b * i - c * h) * n[0] + (a * i - c * g) * n[1] - (a * h - b * g) * n[2]) / det,
+      ((b * f - c * e) * n[0] - (a * f - c * d) * n[1] + (a * e - b * d) * n[2]) / det];
+  }
+  const out = [0.5, 0.5];
+  for (let k = 0; k < geo.axes.length; k++) {
+    const x = geo.axes[k], world = x.space === 'world';
+    let v;
+    if (x.q === 'p') {
+      const i = x.i;
+      v = !world ? p[i] * s[i] : m ? m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i] : p[i];
+    } else {
+      const q = world ? wn : [n[0] / s[0], n[1] / s[1], n[2] / s[2]], l = Math.hypot(q[0], q[1], q[2]) || 1;
+      v = x.q === 'slope' ? (Math.acos(Math.max(-1, Math.min(1, q[2] / l))) * 180) / Math.PI : q[x.i] / l;
+    }
+    out[k] = (v - x.lo) / (x.hi - x.lo);
+  }
+  return out;
+}
+
 /** u level along the surface, v up it (metres). n need not be unit length. */
 export function planarUV(p, n, up = [0, 0, 1]) {
   const nl = Math.hypot(n[0], n[1], n[2]) || 1, nx = n[0] / nl, ny = n[1] / nl, nz = n[2] / nl;

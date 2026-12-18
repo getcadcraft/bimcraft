@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Evrópsk hita- og kæliálag",
   "eul.tab": "Evrópskt álag",
+  "eul.show.design": "Hönnunarvarmaálag (evrópsk álag)",
   "eul.notice": "Hjálpartæki fyrir hönnuð loftræsti- og kælikerfa, ekki vottorð. Hönnunarhitaálag fylgir aðferð EN 12831-1:2017 og tímaniðurstöður fylgja aðferð EN ISO 52016-1:2017, skrifaðar hér eftir aðferðunum sjálfum. Engin landsbundin viðaukagildi fylgja: gildin merkt „Þú gefur upp“ eru þín að slá inn úr eigin eintaki staðalsins. Athugaðu hverja niðurstöðu áður en þú mælir búnað út frá henni.",
   "eul.method": "Aðferðir: hönnunarhitaálag {heat}; tímabundin hitun og kæling {hourly}; gólf á jörðu {ground} (plata á jörðu).",
   "eul.sec.country": "Land og landsbundin gildi",

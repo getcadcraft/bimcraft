@@ -25,6 +25,7 @@
  *   covered:  Set of 'guid|topic' that a regulations add-on already reports     topics: riser, tread, width
  * }
  */
+import { bearingFindings, cleanBearing } from './beam-bearing.js';
 import { LIVING_START, LIVING_RANGE, LIVING_UNITS } from './living-checks.js';   // 0.13 MW.100: the Living group's limits join ours
 export const DESIGN_START = {
   endRoom: 50,        // mm of wall left between an opening and the end of its wall, or the face of the wall it meets
@@ -348,13 +349,16 @@ export function bedroomChecks(input) {
 export function runDesignChecks(input, limits = {}) {
   const { values: v, from } = cleanLimits(limits);
   const rooms = roomChecks(input, v), beds = bedroomChecks(input);
-  const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...edgeChecks(input, v)];
-  for (const f of findings) f.basis = basisOf(f.kind, from);   // 0.14 MW.595
+  // Beam bearing keeps its own figures, in the model (beam-bearing.js)
+  const seats = input.bearing ? bearingFindings(input.bearing, cleanBearing(input.bearing.raw, input.bearing.imperial)) : { findings: [], free: [], counted: 0 };
+  const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...edgeChecks(input, v), ...seats.findings];
+  for (const f of findings) f.basis = f.basis || basisOf(f.kind, from);   // 0.14 MW.595
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1));
   const shaped = new Set((input.walls || []).filter((w) => w.shaped).map((w) => w.guid));
   return {
     findings,
-    counted: { openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length },
+    freeEnds: seats.free,
+    counted: { beams: seats.counted, openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length },
     skipped: [{ kind: 'shapedwall', n: (input.openings || []).filter((o) => shaped.has(o.wall) && o.kind !== 'gap').length }].filter((x) => x.n),
   };
 }

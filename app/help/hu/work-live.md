@@ -1,13 +1,13 @@
 ---
-title: Egy modell közös szerkesztése a Live TeamWork funkcióval
-summary: Mi változik a BimCraftban, amikor a CadCraft Studióból indított Live TeamWork munkamenetben dolgozik: mindenki szerkesztései ugyanazon az IFC-modellen, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
+title: Egy modell közös szerkesztése a TeamWork funkcióval
+summary: Mi változik a BimCraftban, amikor a CadCraft Studióból indított TeamWork munkamenetben dolgozik: mindenki szerkesztései ugyanazon az IFC-modellen, a saját visszavonás, és csatlakozás böngészőből ugyanazon a hálózaton.
 keywords: live, live teamwork, studio live, együtt, közös munka, munkamenet, live megosztás, csatlakozás, ifc, tulajdonságok, átnevezés, kurzor, mutató, egymás látása, nevek, szín, kijelölés, visszavonás, házigazda
 from: 32061b72
 ---
 
 ## Mit fog megtanulni
 
-Mi történik egy IFC-modellel, amikor többen egyszerre szerkesztik. A CadCraft Studio indítja és csatlakoztatja a Live TeamWork munkamenetet (Megosztás, Csatlakozás); ez az oldal magáról a modellről szól.
+Mi történik egy IFC-modellel, amikor többen egyszerre szerkesztik. A CadCraft Studio indítja és csatlakoztatja a TeamWork munkamenetet (Megosztás, Csatlakozás); ez az oldal magáról a modellről szól.
 
 ## Mindenki egyszerre szerkeszt
 

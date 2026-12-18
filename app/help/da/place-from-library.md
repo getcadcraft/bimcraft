@@ -47,7 +47,7 @@ I {{ui:Tegn}} vælger du emnet i planen. Et kvadratisk greb vises ved dets inds�
 - Tryk {{key:R}} for at dreje det 90°.
 - I **Egenskaber** (også i 3D-visningen) skriver du **X**, **Y** og **Rotation (°)**, eller klikker på **Drej 90°**.
 
-Hver flytning er ét trin i fortryd og synkroniseres i Live TeamWork. Emnet beholder sit emnenummer, sine biblioteksdata og sin højde over etagen. Ikke lavet endnu: at trække det i 3D-visningen.
+Hver flytning er ét trin i fortryd og synkroniseres i TeamWork. Emnet beholder sit emnenummer, sine biblioteksdata og sin højde over etagen. Ikke lavet endnu: at trække det i 3D-visningen.
 
 ## Hvad du bør se
 

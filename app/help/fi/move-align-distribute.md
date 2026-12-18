@@ -24,7 +24,7 @@ Molemmat pisteet voi napsauttaa myös 3D-näkymässä: kun Siirrä on päällä,
 
 Seinä vie mukanaan ovensa ja ikkunansa. Piirretty lattia vie mukanaan aukkonsa. Seinien mukaan seuraavat huoneet, lattiat ja katot päivitetään. Siirretyn seinän kanssa liitoksessa olleet seinät pysyvät paikoillaan.
 
-Jokainen siirto on yksi muutos: yksi {{key:Mod+Z}} kumoaa sen, ja se välittyy kaikille Live TeamWork -istunnossa. Sijoitettua kirjaston kohdetta ei voi kopioida tällä tavalla; käytä {{ui:Muokkaa}} › {{ui:Kopioi}} ja {{ui:Liitä}}.
+Jokainen siirto on yksi muutos: yksi {{key:Mod+Z}} kumoaa sen, ja se välittyy kaikille TeamWork -istunnossa. Sijoitettua kirjaston kohdetta ei voi kopioida tällä tavalla; käytä {{ui:Muokkaa}} › {{ui:Kopioi}} ja {{ui:Liitä}}.
 
 ## Kohdista
 

@@ -114,5 +114,15 @@
   "choice.window": "pencere",
   "choice.concrete": "beton",
   "choice.wood": "ahşap",
+  "tool": "Araç",
+  "tool.find": "Bir araç bul",
+  "tool.close": "Kapat",
+  "tool.none": "Eşleşen araç yok.",
+  "tool.nomodel": "Önce bir model açın veya başlatın.",
+  "tool.required": "gerekli",
+  "tool.unknown": "bilinmeyen araç {name}",
+  "err.json": "{port}: geçerli bir JSON değil.",
+  "port.made": "oluşturuldu",
+  "port.result": "sonuç",
   "port.levels": "seviyeler"
 }

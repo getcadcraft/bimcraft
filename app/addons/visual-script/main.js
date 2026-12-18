@@ -9,9 +9,13 @@
  * The graph is kept in api.storage ("graph") after every change; Export / Import write and read it as a .json file.
  * Editor: drag a node by its title; drag from an output dot to an input dot to wire them (an input's dot clicked unwires
  * it); drag the background to pan, the wheel to zoom; "Expand" lifts the editor over the view.
+ *
+ * 0.3.0 (add-on API 1.8, api.app): View, Sheet, Schedule and Export nodes. A PDF or schedule node asks for its file at the first
+ * Run (a click) and later runs replace what is in it; Replace also takes away the sheets the last run made.
  */
 import { NODE_TYPES, CATEGORIES, exampleGraph } from './nodes.js';
 import * as G from './graph.js';
+import { toolNodeType, findTools, readable, TOOL_CATS } from './tool-nodes.js';
 
 const STYLE = `
 .vs-root { display: flex; flex-direction: column; height: min(70vh, 40rem); min-height: 20rem; font-size: var(--fs-sm, .85rem); color: var(--ink, #222); }
@@ -34,6 +38,10 @@ const STYLE = `
 .vs-cat-math .vs-head { background: color-mix(in srgb, #8e44ad 18%, transparent); }
 .vs-cat-geometry .vs-head { background: color-mix(in srgb, #16a085 18%, transparent); }
 .vs-cat-model .vs-head { background: color-mix(in srgb, #d68910 22%, transparent); }
+.vs-cat-view .vs-head { background: color-mix(in srgb, #c0487a 20%, transparent); }
+.vs-cat-sheet .vs-head { background: color-mix(in srgb, #2e86c1 20%, transparent); }
+.vs-cat-schedule .vs-head { background: color-mix(in srgb, #5d8a2e 20%, transparent); }
+.vs-cat-export .vs-head { background: color-mix(in srgb, #b03a2e 20%, transparent); }
 .vs-cat-output .vs-head { background: color-mix(in srgb, #7f8c8d 22%, transparent); }
 .vs-row { position: relative; display: flex; align-items: center; gap: .3rem; padding: .12rem .55rem; min-height: 1.5rem; }
 .vs-row.vs-out { justify-content: flex-end; }
@@ -49,6 +57,19 @@ const STYLE = `
 .vs-val { padding: .15rem .5rem .25rem; color: var(--ink-2, #666); font-family: ui-monospace, monospace; font-size: .75rem; white-space: pre-wrap; word-break: break-all; border-top: var(--pen-1, 1px) dashed var(--line, #ddd); }
 .vs-val:empty { display: none; }
 .vs-err .vs-val { color: var(--layer-red, #c33); }
+.vs-node.vs-tool { max-width: 18rem; }
+.vs-node.vs-unknown { border-style: dashed; }
+.vs-tool .vs-row label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.vs-tool .vs-row input[type=number], .vs-tool .vs-row input[type=text], .vs-tool .vs-row select { flex: none; }
+.vs-req { color: var(--layer-red, #c33); }
+.vs-find { position: absolute; left: .5rem; right: .5rem; top: .5rem; max-height: calc(100% - 1rem); display: flex; flex-direction: column; gap: .3rem; padding: .4rem; z-index: 5; cursor: default;
+  background: var(--sheet, #fff); border: var(--pen-1, 1px) solid var(--ink-2, #666); border-radius: var(--radius, 4px); box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.25); }
+.vs-find-head { display: flex; gap: .3rem; }
+.vs-find-head input { flex: 1; min-width: 0; }
+.vs-find-list { overflow: auto; min-height: 0; }
+.vs-find-list button { display: block; width: 100%; text-align: left; border: 0; border-bottom: var(--pen-1, 1px) solid var(--line, #ddd); background: none; color: inherit; font: inherit; padding: .25rem .3rem; cursor: pointer; }
+.vs-find-list button:hover, .vs-find-list button:focus, .vs-find-list button.vs-first { background: var(--sheet-2, #f0f0f0); }
+.vs-find-list small { display: block; color: var(--ink-2, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-status { padding: .25rem .45rem; border-top: var(--pen-1, 1px) solid var(--line, #ccc); color: var(--ink-2, #555); min-height: 1.6rem; }
 `;
 
@@ -72,11 +93,43 @@ export function activate(api) {
   const tOr = (k, fallback) => { const s = api.t(k); return s === k ? fallback : s; };
   const nodeName = (type) => tOr('node.' + type, type);
   const portName = (key) => tOr('port.' + key, key);
-  const errText = (msg) => tOr('err.' + msg, msg);
+  const errText = (msg) => (msg.startsWith('json:') ? T('err.json', { port: readable(msg.slice(5)) }) : tOr('err.' + msg, msg));
+
+  /** A node type for every Draw tool and every api.app tool (tool-nodes.js), added the first time the list can be had. → the definitions or null. */
+  let toolDefs = null;
+  const loadTools = () => {
+    if (!toolDefs) {
+      try {
+        // api.app (1.8) wins over a Draw tool of the same name: its files come back to be saved
+        let app = [];
+        try { app = api.app ? api.app.tools().map((d) => ({ ...d, app: true })) : []; } catch (e) { api.log('no app tools', e); }
+        const mine = new Set(app.map((d) => d.name));
+        const defs = [...api.draw.tools().filter((d) => !mine.has(d.name)), ...app];
+        for (const d of defs) { const t = toolNodeType(d); types.set(t.type, t); }
+        toolDefs = defs;
+      } catch (e) { return null; }
+    }
+    return toolDefs;
+  };
+  loadTools();
+  const defOf = (n) => G.defOf(graph, n, types);
+  const titleOf = (def) => (def.unknown ? T('tool.unknown', { name: def.unknown }) : def.tool ? def.title : nodeName(def.type));
+
+  /** Bootstrap tooltips on the tool nodes' title and ports (the app's page has Bootstrap; without it the label is read only). */
+  let tips = [];
+  const tip = (node, text) => {
+    if (!text) return node;
+    node.setAttribute('data-bs-title', text);
+    node.setAttribute('aria-description', text);
+    try { if (window.bootstrap?.Tooltip) tips.push(new window.bootstrap.Tooltip(node, { trigger: 'hover focus', container: 'body' })); } catch (e) { /* no tooltips */ }
+    return node;
+  };
+  const dropTips = () => { for (const t of tips) { try { t.dispose(); } catch (e) { /* gone */ } } tips = []; };
+  api.onDeactivate(dropTips);
 
   let graph = G.cleanGraph(api.storage.get('graph'), types);
   if (!graph.nodes.length && !api.storage.get('graph')) graph = G.cleanGraph(exampleGraph(), types);
-  const S = { out: new Map(), errors: new Map(), last: [], running: false, again: false, auto: !!api.storage.get('auto'), replace: api.storage.get('replace') !== false, big: false, view: { x: 10, y: 10, s: 1 }, timer: 0 };
+  const S = { out: new Map(), errors: new Map(), last: [], sheets: [], targets: new Map(), saved: [], running: false, again: false, auto: !!api.storage.get('auto'), replace: api.storage.get('replace') !== false, big: false, view: { x: 10, y: 10, s: 1 }, timer: 0 };
   let E = null;   // the editor on screen: { root, canvas, world, svg, status, nodes: Map(id → element), run }
   const save = () => api.storage.set('graph', graph);
 
@@ -94,28 +147,79 @@ export function activate(api) {
 
   // ------------------------------------------------------------------ running
   const say = (text) => { if (E) E.status.textContent = text; };
-  async function run() {
+  // ------------------------------------------------------------------ files (Export and Schedule nodes)
+  const FILE_TOOLS = { [G.TOOL_PREFIX + 'sheets_export_pdf']: () => ({ name: 'sheets.pdf', mime: 'application/pdf' }),
+    [G.TOOL_PREFIX + 'schedule_export']: (n) => {
+      const f = n.v.format || 'xlsx';
+      return { name: String(n.v.source || n.v.id || 'schedule') + (f === 'csv' ? '.csv' : f === 'sheets' ? '.tsv' : '.xlsx'), mime: f === 'csv' ? 'text/csv' : f === 'sheets' ? 'text/tab-separated-values' : 'application/octet-stream' };
+    } };
+  const targetKey = (n) => n.id + ' ' + FILE_TOOLS[n.type](n).name + ' ' + (n.v.name || '');   // another schedule, format or name: ask again
+  /** Ask for the files this run will write and has none for. Called before anything else, while the click still counts. */
+  async function askTargets() {
+    if (!api.app?.saveTarget) return;
+    for (const n of graph.nodes) {
+      if (!FILE_TOOLS[n.type] || S.targets.has(targetKey(n))) continue;
+      const spec = FILE_TOOLS[n.type](n), typed = typeof n.v.name === 'string' && n.v.name.trim();
+      try {
+        const t = await api.app.saveTarget(typed ? { ...spec, name: typed.replace(/\.pdf$/i, '') + '.pdf' } : spec);
+        if (t) S.targets.set(targetKey(n), t);
+      } catch (e) { api.log('no file', e); }
+    }
+  }
+  /** One api.app call of a node: an export runs only from a click; what it wrote goes into the node's file. */
+  const appCall = (manual) => async function (name, args) {
+    const node = graph.nodes.find((n) => n.id === this.node), writes = node && FILE_TOOLS[node.type];
+    const out = api.app.tools().find((d) => d.name === name);
+    if (out?.group === 'export' || out?.group === 'save') {
+      if (writes ? !S.targets.has(targetKey(node)) : !manual) throw new Error(manual ? 'cancelled' : 'manual');
+    }
+    const r = await api.app.run(name, args);
+    if (!r?.files) return r;
+    const { files, ...answer } = r;
+    for (const [k, f] of files.entries()) {
+      let t = k || !writes ? null : S.targets.get(targetKey(node));
+      if (S.saved.some((x) => x.target === t)) t = null;   // a second file from the same node: a file of its own
+      if (!t) t = await api.app.saveTarget({ name: f.name, mime: f.mime });
+      if (!t) throw new Error('cancelled');
+      await t.write(f.data);
+      S.saved.push({ target: t, file: t.name, how: t.how });
+    }
+    return answer;
+  };
+
+  async function run(manual = false) {
     if (S.running) { S.again = true; return; }
     if (!api.model.current()) { say(T('status.nomodel')); return; }
     S.running = true;
     if (E) E.run.disabled = true;
     say(T('status.running'));
     try {
+      loadTools();
+      S.saved = [];
+      if (manual) await askTargets();
+      if (S.replace && S.sheets.length) {
+        try { await api.app.remove(S.sheets); } catch (e) { api.log('remove failed', e); }
+        S.sheets = [];
+      }
       if (S.replace && S.last.length) {
         try { await api.draw.remove(S.last); } catch (e) { api.log('remove failed', e); }
         S.last = [];
       }
-      const before = new Set(api.draw.made());
+      const before = new Set(api.draw.made()), had = new Set(api.app?.made() || []);
       S.out = new Map(); S.errors = new Map();
-      const r = await G.runGraph(graph, types, { draw: (name, args) => api.draw.run(name, args) }, { onNode: (id, out, err) => { if (err) S.errors.set(id, err); else S.out.set(id, out); paintNode(id); } });
+      const r = await G.runGraph(graph, types, { draw: (name, args) => api.draw.run(name, args), made: () => api.draw.made(), app: appCall(manual) }, { onNode: (id, out, err) => { if (err) S.errors.set(id, err); else S.out.set(id, out); paintNode(id); } });
       S.last = api.draw.made().filter((g) => !before.has(g));
-      say(r.errors.size ? T('status.errors', { n: r.errors.size }) : T('status.done', { n: r.order.length, made: S.last.length }));
+      S.sheets = (api.app?.made() || []).filter((id) => !had.has(id));
+      const missing = new Set(graph.nodes.map((n) => defOf(n)?.unknown).filter(Boolean));
+      const said = r.errors.size ? T('status.errors', { n: r.errors.size }) : T('status.done', { n: r.order.length, made: S.last.length });
+      const files = S.saved.map((f) => T(f.how === 'written' ? 'status.saved' : 'status.downloaded', { file: f.file }));
+      say([said, ...files, ...[...missing].map((name) => T('tool.unknown', { name }))].join(' · '));
     } catch (e) {
       say(errText(String(e?.message || e)));
     } finally {
       S.running = false;
       if (E) E.run.disabled = false;
-      if (S.again) { S.again = false; run(); }
+      if (S.again) { S.again = false; run(); }   // not from a click: no new file is asked for
     }
   }
   const changed = () => {
@@ -136,27 +240,38 @@ export function activate(api) {
       const parts = v.slice(0, 6).map((x) => short(x, depth + 1));
       return '[' + parts.join(', ') + (v.length > 6 ? ', … (' + v.length + ')' : '') + ']';
     }
-    return '{…}';
+    if (depth) return '{…}';
+    const json = JSON.stringify(v);
+    return json.length > 300 ? json.slice(0, 298) + '…' : json;
   };
   function paintNode(id) {
     const box = E?.nodes.get(id);
     if (!box) return;
-    const err = S.errors.get(id), out = S.out.get(id), def = types.get(graph.nodes.find((n) => n.id === id)?.type);
+    const node = graph.nodes.find((n) => n.id === id);
+    const err = S.errors.get(id), out = S.out.get(id), def = node && defOf(node);
     box.classList.toggle('vs-err', !!err);
     const val = box.querySelector('.vs-val');
-    if (err) val.textContent = errText(err);
+    if (def?.unknown) val.textContent = T('tool.unknown', { name: def.unknown });
+    else if (err) val.textContent = errText(err);
     else if (out && def) val.textContent = def.outputs.map((o) => (def.outputs.length > 1 ? portName(o.key) + ': ' : '') + short(out[o.key])).join('\n');
     else val.textContent = '';
   }
 
   // ------------------------------------------------------------------ the editor
   function render(pane) {
-    const runBtn = el('button', { type: 'button', class: 'vs-run btn-plot btn-xs-cc', text: '▶ ' + T('run'), onclick: () => run() });
-    const add = el('select', { class: 'field-cc', 'aria-label': T('add'), onchange: () => { if (add.value) addNode(add.value); add.value = ''; } }, el('option', { value: '', text: '+ ' + T('add') }));
+    const runBtn = el('button', { type: 'button', class: 'vs-run btn-plot btn-xs-cc', text: '▶ ' + T('run'), onclick: () => run(true) });
+    const add = el('select', { class: 'field-cc', 'aria-label': T('add'), onchange: () => { if (add.value === '@tool') openFinder(); else if (add.value) addNode(add.value); add.value = ''; } }, el('option', { value: '', text: '+ ' + T('add') }),
+      el('option', { value: '@tool', text: T('tool') + '…' }));
     for (const c of CATEGORIES) {
       const g = el('optgroup', { label: T('cat.' + c) });
       for (const t of NODE_TYPES.filter((x) => x.cat === c)) g.append(el('option', { value: t.type, text: nodeName(t.type) }));
       add.append(g);
+    }
+    loadTools();
+    for (const c of TOOL_CATS) {
+      const g = el('optgroup', { label: T('cat.' + c) });
+      for (const t of [...types.values()].filter((x) => x.tool && x.cat === c).sort((a, b) => a.title.localeCompare(b.title))) g.append(el('option', { value: t.type, text: t.title }));
+      if (g.children.length) add.append(g);
     }
     const auto = el('input', { type: 'checkbox', checked: S.auto, onchange: () => { S.auto = auto.checked; api.storage.set('auto', S.auto); if (S.auto) run(); } });
     const replace = el('input', { type: 'checkbox', checked: S.replace, onchange: () => { S.replace = replace.checked; api.storage.set('replace', S.replace); } });
@@ -182,19 +297,48 @@ export function activate(api) {
     const status = el('div', { class: 'vs-status', 'aria-live': 'polite', text: T('status.hint') });
     const root = el('div', { class: 'vs-root' + (S.big ? ' vs-big' : '') }, bar, canvas, status);
     pane.append(root);
-    E = { root, canvas, world, svg, status, run: runBtn, nodes: new Map() };
+    E = { root, canvas, world, svg, status, run: runBtn, nodes: new Map(), find: null };
     api.onDeactivate(() => root.remove());
     panZoom(canvas);
     drawAll();
   }
 
-  function setGraph(g) { graph = g; S.out = new Map(); S.errors = new Map(); save(); drawAll(); }
+  function setGraph(g) { graph = g; S.targets.clear(); S.out = new Map(); S.errors = new Map(); save(); drawAll(); }
   function exportGraph() {
     const blob = new Blob([JSON.stringify(graph, null, 2)], { type: 'application/json' });
     const a = el('a', { href: URL.createObjectURL(blob), download: 'visual-script.json' });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
+  /** Add › Tool: a search box over the Draw tools (name and description); Enter adds the first. */
+  function openFinder() {
+    closeFinder();
+    const list = el('div', { class: 'vs-find-list' });
+    const input = el('input', { type: 'text', class: 'field-cc vs-find-q', placeholder: T('tool.find'), 'aria-label': T('tool.find') });
+    const box = el('div', { class: 'vs-find' }, el('div', { class: 'vs-find-head' }, input, el('button', { type: 'button', class: 'btn-line btn-xs-cc', text: '×', 'aria-label': T('tool.close'), onclick: closeFinder })), list);
+    for (const k of ['pointerdown', 'wheel']) box.addEventListener(k, (e) => e.stopPropagation());
+    E.canvas.append(box);
+    E.find = box;
+    const defs = api.model.current() ? loadTools() : null;
+    let found = [];
+    const pick = (d) => { closeFinder(); addNode(G.TOOL_PREFIX + d.name); };
+    const fill = () => {
+      if (!defs) { list.replaceChildren(el('div', { class: 'vs-find-none', text: T('tool.nomodel') })); return; }
+      found = findTools(defs, input.value);
+      list.replaceChildren(...found.map((d, k) => el('button', { type: 'button', class: k ? '' : 'vs-first', 'data-tool': d.name, onclick: () => pick(d) },
+        el('b', { text: d.title || readable(d.name) }), el('small', { text: d.description || d.name }))));
+      if (!found.length) list.append(el('div', { class: 'vs-find-none', text: T('tool.none') }));
+    };
+    input.addEventListener('input', fill);
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && found.length) { e.preventDefault(); pick(found[0]); } else if (e.key === 'Escape') closeFinder();
+    });
+    fill();
+    input.focus();
+  }
+  function closeFinder() { E?.find?.remove(); if (E) E.find = null; }
+
   function addNode(type) {
     const def = types.get(type);
     if (!def) return;
@@ -208,6 +352,8 @@ export function activate(api) {
   const view = () => { E.world.style.transform = `translate(${S.view.x}px, ${S.view.y}px) scale(${S.view.s})`; };
   function drawAll() {
     if (!E) return;
+    loadTools();
+    dropTips();
     for (const b of E.nodes.values()) b.remove();
     E.nodes.clear();
     for (const n of graph.nodes) { const b = nodeBox(n); E.world.append(b); E.nodes.set(n.id, b); paintNode(n.id); }
@@ -216,10 +362,10 @@ export function activate(api) {
   }
 
   function nodeBox(n) {
-    const def = types.get(n.type);
-    const box = el('div', { class: 'vs-node vs-cat-' + def.cat, 'data-id': n.id });
+    const def = defOf(n);
+    const box = el('div', { class: 'vs-node vs-cat-' + def.cat + (def.tool || def.unknown ? ' vs-tool' : '') + (def.unknown ? ' vs-unknown' : ''), 'data-id': n.id, 'data-type': n.type });
     box.style.left = n.x + 'px'; box.style.top = n.y + 'px';
-    const head = el('div', { class: 'vs-head' }, el('span', { text: nodeName(n.type), title: n.type }),
+    const head = el('div', { class: 'vs-head' }, def.tool ? tip(el('span', { text: titleOf(def), tabIndex: 0 }), def.hint) : el('span', { text: titleOf(def), title: n.type }),
       el('button', { type: 'button', text: '×', title: T('delete'), 'aria-label': T('delete'), onclick: () => { G.removeNode(graph, n.id); changed(); drawAll(); } }));
     dragNode(head, n, box);
     box.append(head);
@@ -231,8 +377,12 @@ export function activate(api) {
         port.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (wired) { G.disconnect(graph, n.id, inp.key); changed(); drawAll(); } });
         row.append(port);
       }
-      row.append(el('label', { text: portName(inp.key) }));
-      if (!wired) row.append(editor(n, inp));
+      const label = el('label', { text: inp.label || portName(inp.key) });
+      if (inp.required) label.append(el('span', { class: 'vs-req', text: ' *', 'aria-label': T('tool.required') }));
+      if (def.tool) { row.dataset.port = inp.key; tip(label, inp.hint); }
+      row.append(label);
+      if (!wired && inp.order) row.append(el('span', { class: 'vs-hint', text: T('wire.me') }));
+      else if (!wired) row.append(def.unknown ? el('span', { class: 'vs-hint', text: short(n.v[inp.key]) }) : def.tool ? toolEditor(n, inp) : editor(n, inp));
       box.append(row);
     }
     for (const o of def.outputs) {
@@ -282,6 +432,33 @@ export function activate(api) {
       return x;
     }
     return el('span', { class: 'vs-hint', text: Array.isArray(cur) && cur.length ? short(cur) : T('wire.me') });
+  }
+
+  /** The control for an unwired input of a tool node: left empty it is not sent to the tool. */
+  function toolEditor(n, inp) {
+    if (inp.kind === 'point' || inp.kind === 'points') return el('span', { class: 'vs-hint', text: T('wire.me') });
+    const has = Object.prototype.hasOwnProperty.call(n.v, inp.key), cur = has ? n.v[inp.key] : inp.default;
+    const set = (v) => { if (v === undefined || v === '') delete n.v[inp.key]; else n.v[inp.key] = v; changed(); };
+    let x;
+    if (inp.kind === 'bool') {
+      x = el('input', { type: 'checkbox', checked: cur === true });
+      x.indeterminate = cur === undefined;
+      x.addEventListener('change', () => set(x.checked));
+    } else if (inp.kind === 'choice') {
+      x = el('select', { class: 'field-cc' }, el('option', { value: '', text: '—' }));
+      inp.options.forEach((c, k) => x.append(el('option', { value: String(k), text: tOr('choice.' + c, String(c)), selected: c === cur })));
+      x.addEventListener('change', () => set(x.value === '' ? undefined : inp.options[Number(x.value)]));
+    } else if (inp.kind === 'number') {
+      x = el('input', { type: 'number', class: 'field-cc', step: 'any', value: cur ?? '' });
+      x.addEventListener('change', () => set(x.value !== '' && Number.isFinite(Number(x.value)) ? Number(x.value) : undefined));
+    } else {
+      const json = inp.kind === 'json';
+      x = el('input', { type: 'text', class: 'field-cc', value: cur === undefined ? '' : typeof cur === 'string' ? cur : JSON.stringify(cur), placeholder: json ? 'JSON' : inp.key === 'level' ? T('level.default') : '' });
+      x.addEventListener('change', () => set(x.value.slice(0, 20000)));
+    }
+    x.setAttribute('aria-label', inp.label);
+    x.addEventListener('pointerdown', (e) => e.stopPropagation());
+    return x;
   }
 
   // ------------------------------------------------------------------ pointer work
@@ -337,7 +514,7 @@ export function activate(api) {
 
   function panZoom(canvas) {
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || e.target.closest('.vs-node')) return;
+      if (e.button !== 0 || e.target.closest('.vs-node, .vs-find')) return;
       const x0 = e.clientX, y0 = e.clientY, vx = S.view.x, vy = S.view.y;
       canvas.classList.add('vs-panning');
       const move = (m) => { S.view.x = vx + m.clientX - x0; S.view.y = vy + m.clientY - y0; view(); };
@@ -356,6 +533,6 @@ export function activate(api) {
   }
 
   api.ui.panelTab({ id: 'graph', title: T('tab'), render: (pane) => { E = null; render(pane); } });
-  api.commands.add('run', () => run(), { label: T('run') });
+  api.commands.add('run', () => run(true), { label: T('run') });
   return () => { E = null; };
 }

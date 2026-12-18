@@ -114,5 +114,15 @@
   "choice.window": "Fenster",
   "choice.concrete": "Beton",
   "choice.wood": "Holz",
+  "tool": "Werkzeug",
+  "tool.find": "Werkzeug suchen",
+  "tool.close": "Schließen",
+  "tool.none": "Kein Werkzeug passt.",
+  "tool.nomodel": "Öffnen oder starten Sie zuerst ein Modell.",
+  "tool.required": "erforderlich",
+  "tool.unknown": "unbekanntes Werkzeug {name}",
+  "err.json": "{port}: ist kein gültiges JSON.",
+  "port.made": "erstellt",
+  "port.result": "Ergebnis",
   "port.levels": "Geschosse"
 }

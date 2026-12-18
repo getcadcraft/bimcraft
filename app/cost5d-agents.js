@@ -17,6 +17,8 @@ import { ModelWriter } from './model-write.js';
 import { matchTasks, parseDay, dayText } from './ifc-4d.js';
 import { readElements } from './carbon-calc.js';
 import { costPlan } from './cost5d-ifc.js';
+import { readFamilies } from './family-ops.js';
+import { familyElements, familyTotals } from './family-cost.js';
 import { cleanCurrency, DEFAULT_CURRENCY, calcCost5d, readCostSettings, setCostSettings, valueAt, priceCsv, cleanPriceRow, UNITS, PROFILES } from './cost5d.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
@@ -41,7 +43,7 @@ export function cost5dTools(env) {
   return [
     {
       name: 'cost5d_check', group: 'read', untrusted: true, title: 'Cost the 4D schedule',
-      description: 'Prices every element of the open model from the price table (material and labor per unit, waste), adds the cost to each task of the 4D schedule (an element in several tasks is split evenly), adds the lines priced by time (a rate times how long their tasks run), and returns cost by stage, work package and task, by month, the cash-flow curve and, for a date, planned vs built. Prices are the person\'s own: with no price table the result is empty. An estimate, not a bid.',
+      description: 'Prices every element of the open model from the price table (material and labor per unit, waste), adds the cost to each task of the 4D schedule (an element in several tasks is split evenly), adds the lines priced by time (a rate times how long their tasks run), and returns cost by stage, work package and task, by family (count, cost, elements without a price), by month, the cash-flow curve and, for a date, planned vs built. Prices are the person\'s own: with no price table the result is empty. An estimate, not a bid.',
       inputSchema: obj({ per: { type: 'string', enum: ['day', 'week', 'month'], description: 'Curve period; default week.' }, profile: { type: 'string', enum: [...PROFILES], description: 'How a task\'s cost spreads over its days; default the saved one (even).' }, date: { type: 'string', description: 'A date YYYY-MM-DD for planned vs built.', maxLength: 10 }, limit: { type: 'integer', minimum: 1, maximum: 1000, default: LIMIT, description: 'Most rows per list.' } }),
       run: (a) => {
         if (typeof env.index !== 'function' || typeof env.tasks !== 'function') throw new ToolError('unsupported', 'This build has no 4D schedule to cost.', { next: ['Open the 4D schedule in BimCraft, load tasks, and call again.'] });
@@ -50,10 +52,16 @@ export function cost5dTools(env) {
         const tasks = env.tasks() || [];
         if (!tasks.length) throw new ToolError('not_found', 'The 4D schedule has no tasks.', { next: ['Load a schedule in the 4D tab, then call again.'] });
         const ix = env.index(), matched = matchTasks(ix, tasks), profile = a.profile || set.profile, lim = a.limit ?? LIMIT;
-        const r = calcCost5d(readElements(W()), set.rows, matched, { keyBase: ix.keyBase || 0, profile, per: a.per || 'week', time: set.time, fixed: set.fixed });
+        const w = W(), items = readElements(w);
+        const r = calcCost5d(items, set.rows, matched, { keyBase: ix.keyBase || 0, profile, per: a.per || 'week', time: set.time, fixed: set.fixed });
         let at;
         if (a.date) { const d = parseDay(a.date); if (d === null) throw new ToolError('invalid_argument', 'The date must be YYYY-MM-DD.', { next: ['Use a form like 2026-11-02.'] }); at = { date: a.date, ...valueAt([...r.tasks, ...r.timeLines.filter((l) => l.days.length)], d, { profile }) }; }
-        return { total: r.grand, scheduled: r.scheduled, unscheduled: r.unscheduled, profile, groups: r.groups.slice(0, lim).map((g) => ({ kind: g.kind, name: g.name, from: dayText(g.start), to: dayText(g.finish), cost: g.cost })),
+        let families = [];   // MW.1004: the same prices, added up per family (a model that cannot be read by family still gets the rest)
+        try {
+          const fams = readFamilies(w), ft = familyTotals(familyElements(fams), r.lines, { items, priced: set.rows.length > 0 });
+          families = fams.filter((f) => ft.byFamily[f.key]).slice(0, lim).map((f) => { const x = ft.byFamily[f.key]; return { name: f.name, count: x.count, cost: x.cost, unpriced: x.unpriced }; });
+        } catch (e) { families = []; }
+        return { families, total: r.grand, scheduled: r.scheduled, unscheduled: r.unscheduled, profile, groups: r.groups.slice(0, lim).map((g) => ({ kind: g.kind, name: g.name, from: dayText(g.start), to: dayText(g.finish), cost: g.cost })),
           tasks: r.tasks.slice(0, lim).map((t) => ({ name: t.name, stage: t.stage, package: t.package, from: dayText(t.start), to: dayText(t.finish), cost: t.cost })),
           timeLines: r.timeLines.slice(0, lim).map((l) => ({ name: l.name, rate: l.rate, per: l.per, from: l.start === null ? null : dayText(l.start), to: l.finish === null ? null : dayText(l.finish), duration: l.duration, cost: l.cost })),
           months: r.months.slice(0, 1000),

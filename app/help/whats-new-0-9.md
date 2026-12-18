@@ -120,7 +120,7 @@ This is what changed in BimCraft 0.8 (2026-11-01) and 0.8.1 (2026-11-02), compar
 
 **Draw and edit**
 
-- **Move, Align and Distribute.** Under {{ui:Build}}; {{key:Shift+M}} starts Move (plain {{key:M}} is still Measure). Move copies as you go with {{key:C}}, each step is one undo, and it travels in a Live TeamWork session. See [Move, copy, align and distribute](topic:move-align-distribute).
+- **Move, Align and Distribute.** Under {{ui:Build}}; {{key:Shift+M}} starts Move (plain {{key:M}} is still Measure). Move copies as you go with {{key:C}}, each step is one undo, and it travels in a TeamWork session. See [Move, copy, align and distribute](topic:move-align-distribute).
 - **Pictures under the plan.** {{ui:Build}} › {{ui:Picture}} places a PNG, JPEG or WebP under a level's plan or on a vertical plane. Set the scale by two points, and move, turn, fade and lock it. An area copied in MarkupCraft pastes in at its sheet's scale. See [Put a picture under the plan](topic:pictures-as-backgrounds).
 - **Walls from a scan.** With a scan open, walls, doors and rooms come as proposals you keep or reject one by one, in one undo step. Only walls in two perpendicular directions are found. See [Turn a scan into walls](topic:scan-to-walls).
 - **Trace, pens and sketch stair.** {{ui:Trace}} shows another level dashed under the plan, {{ui:Pens}} gives walls, doors and windows their own line weight in one view, and {{ui:Sketch stair}} turns a walking line into a stair. A Wavefront OBJ mesh opens. See [Trace a level, pens and a stair from a sketch](topic:trace-pens-stairs-obj).
@@ -147,7 +147,7 @@ This is what changed in BimCraft 0.8 (2026-11-01) and 0.8.1 (2026-11-02), compar
 - **Connect your AI.** Your own assistant can drive BimCraft through Studio's connection and answer questions about the model, such as which rooms are under a given area. Studio has no AI of its own. See [Let an AI assistant work with your model](topic:assistants).
 - **Toolbar rows.** {{ui:Settings}} › {{ui:General}} › {{ui:Toolbar rows}} offers Wrap, 2 rows or 1 row; Wrap stays the default.
 - **Input devices.** Trackpad, pen, 3D mouse, controller and MIDI settings are shared by all apps.
-- **Problems and Live.** The warnings panel and Live sessions work as before, with the new checks above feeding Problems.
+- **Problems and Live.** The warnings panel and TeamWork sessions work as before, with the new checks above feeding Problems.
 - **Languages.** 54 languages, ten of them new. Those other than English are machine drafts not yet read by a native speaker; help topics are mostly English.
 
 ### Fixed in 0.8.1

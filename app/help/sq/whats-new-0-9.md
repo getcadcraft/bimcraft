@@ -119,7 +119,7 @@ Kjo është ajo që ndryshoi në BimCraft 0.8 (2026-11-01) dhe 0.8.1 (2026-11-02
 
 **Vizato dhe redakto**
 
-- **Zhvendos, Rreshto dhe Shpërndaj.** Nën {{ui:Ndërtimi}}; {{key:Shift+M}} nis Zhvendosjen (thjesht {{key:M}} mbetet Mas). Zhvendosja kopjon ndërsa vazhdon me {{key:C}}, çdo hap është një zhbërje, dhe udhëton në një sesion Live TeamWork. Shih [Zhvendos, kopjo, rreshto dhe shpërndaj](topic:move-align-distribute).
+- **Zhvendos, Rreshto dhe Shpërndaj.** Nën {{ui:Ndërtimi}}; {{key:Shift+M}} nis Zhvendosjen (thjesht {{key:M}} mbetet Mas). Zhvendosja kopjon ndërsa vazhdon me {{key:C}}, çdo hap është një zhbërje, dhe udhëton në një sesion TeamWork. Shih [Zhvendos, kopjo, rreshto dhe shpërndaj](topic:move-align-distribute).
 - **Foto nën planimetri.** {{ui:Ndërtimi}} › {{ui:Foto}} vendos një PNG, JPEG ose WebP nën planimetrinë e një niveli ose në një plan vertikal. Vendos shkallën me dy pika, dhe zhvendos, rrotullo, zbeh dhe kyç. Një zonë e kopjuar në MarkupCraft ngjitet me shkallën e fletës së saj. Shih [Vendos një foto nën planimetri](topic:pictures-as-backgrounds).
 - **Mure nga një skanim.** Me një skanim të hapur, muret, dyert dhe dhomat vijnë si propozime që mban ose refuzon një nga një, në një hap zhbërjeje. Gjenden vetëm muret në dy drejtime pingule. Shih [Kthe një skanim në mure](topic:scan-to-walls).
 - **Gjurmo, penat dhe skicoj shkallën.** {{ui:Gjurmo}} shfaq një nivel tjetër me viza të ndërprera nën planimetri, {{ui:Pena}} i jep mureve, dyerve dhe dritareve peshën e vet të vijës në një pamje, dhe {{ui:Skicoj shkallën}} e kthen një vijë ecjeje në shkallë. Hapet një rrjetë Wavefront OBJ. Shih [Gjurmo një nivel, penat dhe një shkallë nga një skicë](topic:trace-pens-stairs-obj).

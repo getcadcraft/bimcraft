@@ -114,5 +114,15 @@
   "choice.window": "சன்னல்",
   "choice.concrete": "கான்கிரீட்",
   "choice.wood": "மரம்",
+  "tool": "கருவி",
+  "tool.find": "ஒரு கருவியைக் கண்டறி",
+  "tool.close": "மூடு",
+  "tool.none": "பொருந்தும் கருவி இல்லை.",
+  "tool.nomodel": "முதலில் ஒரு மாதிரியைத் திறக்கவும் அல்லது உருவாக்கவும்.",
+  "tool.required": "தேவை",
+  "tool.unknown": "அறியப்படாத கருவி: {name}",
+  "err.json": "{port}: இது சரியான JSON அல்ல.",
+  "port.made": "உருவாக்கப்பட்டது",
+  "port.result": "முடிவு",
   "port.levels": "மட்டங்கள்"
 }

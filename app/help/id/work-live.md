@@ -1,13 +1,13 @@
 ---
-title: Mengerjakan satu model bersama dengan Live TeamWork
-summary: Yang berubah di BimCraft saat Anda berada dalam sesi Live TeamWork dari CadCraft Studio: suntingan semua orang pada model IFC yang sama, urungkan milik Anda sendiri, dan bergabung dari peramban di jaringan yang sama.
+title: Mengerjakan satu model bersama dengan TeamWork
+summary: Yang berubah di BimCraft saat Anda berada dalam sesi TeamWork dari CadCraft Studio: suntingan semua orang pada model IFC yang sama, urungkan milik Anda sendiri, dan bergabung dari peramban di jaringan yang sama.
 keywords: live, live teamwork, studio live, bersama, berkolaborasi, sesi, bagikan live, gabung, ifc, properti, ganti nama, kursor, penunjuk, saling melihat, nama, warna, pilihan, urungkan, host
 from: 32061b72
 ---
 
 ## Yang akan Anda pelajari
 
-Apa yang terjadi pada model IFC saat beberapa orang menyuntingnya pada waktu yang sama. CadCraft Studio memulai dan bergabung ke sesi Live TeamWork (Bagikan, Gabung); halaman ini membahas model itu sendiri.
+Apa yang terjadi pada model IFC saat beberapa orang menyuntingnya pada waktu yang sama. CadCraft Studio memulai dan bergabung ke sesi TeamWork (Bagikan, Gabung); halaman ini membahas model itu sendiri.
 
 ## Semua orang menyunting sekaligus
 

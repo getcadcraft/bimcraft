@@ -23,7 +23,7 @@
  *   ductCutList(runs, layouts, pieceMm) → rows · ductCutListOf(w, pieceMm) · csvOf(rows)
  */
 import { steelWeightKgM, pipeSize } from './tables.js';
-import { readRuns, planLayout, sectionOf, runVertices } from '../mep-model.js';
+import { readRuns, planLayout, sectionOf, runVertices, doubleKey } from '../mep-model.js';
 
 export const SPOOL_PSET = 'CadCraft_Spool';
 export const SPOOL_DEFAULT_MAX = 6000;
@@ -154,11 +154,11 @@ export function spoolSheet(r, sec, parts, spools, id) {
   const endOf = (part, e) => (part.kind === 'bend' ? (e ? part.p1 : part.p0) : part.kind === 'tee' ? (e ? [part.at[0] + part.d[0] * part.m, part.at[1] + part.d[1] * part.m, part.at[2] + part.d[2] * part.m] : sub(part.at, part.d.map((x) => x * part.m))) : (e ? part.b : part.a));
   for (const { part } of mine) {
     if (part.kind === 'segment') { cuts.push({ n: ++n, length: dist(part.a, part.b), a: part.a, b: part.b }); lines.push({ kind: 'pipe', pts: [part.a, part.b], n }); continue; }
-    const key = part.kind === 'bend' ? 'bend:' + Math.round(part.th * 180 / Math.PI) : part.kind === 'tee' ? 'tee:' + part.branchSec?.label : part.kind === 'reducer' ? 'reducer:' + part.from.label + '×' + part.to.label : 'valve:' + part.valve.kind;   // i18n-ignore: keys
-    const f = fittings.get(key) || { kind: part.kind, angle: part.kind === 'bend' ? Math.round(part.th * 180 / Math.PI) : null, size: part.kind === 'tee' ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label, valve: part.valve?.kind || null, qty: 0, generic: part.kind !== 'bend' };
+    const key = part.kind === 'bend' ? 'bend:' + Math.round(part.th * 180 / Math.PI) : part.double ? 'tee2:' + part.branchSec.label + ':' + part.branchSec2.label + ':' + (part.form || '') : part.kind === 'tee' ? 'tee:' + part.branchSec?.label : part.kind === 'reducer' ? 'reducer:' + part.from.label + '×' + part.to.label : 'valve:' + part.valve.kind;   // i18n-ignore: keys
+    const f = fittings.get(key) || { kind: part.kind, angle: part.kind === 'bend' ? Math.round(part.th * 180 / Math.PI) : null, size: part.double ? sec.label + ' × ' + part.branchSec.label + ' × ' + part.branchSec2.label : part.kind === 'tee' ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label, valve: part.valve?.kind || null, ...(part.double ? { word: doubleKey(part.form, r.system) } : {}), qty: 0, generic: part.kind !== 'bend' };
     f.qty++; fittings.set(key, f);
     if (part.kind === 'bend') { const pts = []; for (let k = 0; k <= 8; k++) { const a = part.th * k / 8, c = Math.cos(a), s = Math.sin(a); pts.push([0, 1, 2].map((j) => part.center[j] + (-part.n[j] * c + part.d1[j] * s) * part.R)); } lines.push({ kind: 'bend', pts }); }
-    else if (part.kind === 'tee') { const a = endOf(part, 0), b = endOf(part, 1); lines.push({ kind: 'tee', pts: [a, b] }, { kind: 'branch', pts: [part.at, [part.at[0] + part.bd[0] * part.mb, part.at[1] + part.bd[1] * part.mb, part.at[2] + part.bd[2] * part.mb]] }); }
+    else if (part.kind === 'tee') { const a = endOf(part, 0), b = endOf(part, 1); lines.push({ kind: 'tee', pts: [a, b] }, { kind: 'branch', pts: [part.at, [part.at[0] + part.bd[0] * part.mb, part.at[1] + part.bd[1] * part.mb, part.at[2] + part.bd[2] * part.mb]] }); if (part.double) lines.push({ kind: 'branch', pts: [part.at2, [0, 1, 2].map((j) => part.at2[j] + part.bd2[j] * part.mb2)] }); }
     else lines.push({ kind: part.kind, pts: [part.a, part.b] });
   }
   // welds: the joints between this spool's parts (shop), its ends against the run's other spools (field)
@@ -174,7 +174,7 @@ export function spoolSheet(r, sec, parts, spools, id) {
   const pipeLen = cuts.reduce((s, c) => s + c.length, 0);
   const kgm = p ? steelWeightKgM(p.od * 25.4, p.wall * 25.4) : null;
   const bom = [{ item: 'pipe', size: sec.label, sch: r.cls, qty: pipeLen, unit: 'mm', kg: kgm ? kgm * pipeLen / 1000 : null }];
-  for (const f of fittings.values()) bom.push({ item: f.kind, size: f.size, angle: f.angle, valve: f.valve, qty: f.qty, unit: 'ea', kg: null, generic: f.generic });
+  for (const f of fittings.values()) bom.push({ item: f.kind, ...(f.word ? { word: f.word } : {}), size: f.size, angle: f.angle, valve: f.valve, qty: f.qty, unit: 'ea', kg: null, generic: f.generic });
   return { id, run: r.guid, system: r.system, size: r.size, sizeLabel: sec.label, sch: r.cls, od: sec.od, wall: sec.wall, index: sp.index, length: sp.length, s0: sp.s0, s1: sp.s1, cuts, fittings: [...fittings.values()], welds, bom, lines };
 }
 

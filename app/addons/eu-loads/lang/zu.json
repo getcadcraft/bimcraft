@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Imithwalo yokushisa nokupholisa yaseYurophu",
   "eul.tab": "Imithwalo yaseYurophu",
+  "eul.show.design": "Umthwalo wokushisa wokuklama (imithwalo yaseYurophu)",
   "eul.notice": "Isisiza somklami we-HVAC, hhayi isitifiketi. Umthwalo wokushisa wokuklamaulandela indlela ye-EN 12831-1:2017, nemiphumela yamahora ilandela indlela ye-EN ISO 52016-1:2017, ibhalwe lapha ngokusuka ezindleleni ngqo. Akukho nani lesinamathiselo sezwe elithunyelwe: amanani amaka ngokthi \"Wena uyawanikeza\" ngawakho okufanele uwathayiple kwikopi yakho yalesi sitandade. Hlola yonke imiphumela ngaphambi kokuthi ukhethe izinto zokwenza ngayo.",
   "eul.method": "Izindlela: umthwalo wokushisa wokuklama {heat}; ukushisa nokupholisa ngamahora {hourly}; amaphansi asemhlabeni {ground} (islabhu emhlabeni).",
   "eul.sec.country": "Izwe namanani ezwe",

@@ -68,7 +68,9 @@ export function mountLiveTextures({ viewer, paints, settings, onTooBig = () => {
       last = { meshes: 0, triangles: 0, materials: [] };
       if (!shown || viewer.colorMap || !viewer.layers?.size) { viewer.render(); return; }   // colour by property shows its own colours
       if (viewer.look && viewer.look !== 'shaded') { viewer.render(); return; }   // 0.15 MW.353: a look (Clay, Toon, Hidden line, Sketch, Line and wash, Watercolor) draws its own surfaces: no pictures on them
-      const sc = bimScene(viewer, settings(), null, paints());
+      const painted = paints();
+      if (![...(painted?.values() || [])].some((e) => e?.paint?.size)) { viewer.render(); return; }   // MW.962: nothing painted: no need for the triangles (copies stay copies)
+      const sc = bimScene(viewer, settings(), null, painted);
       try {
         const mats = new Set();
         let tris = 0;

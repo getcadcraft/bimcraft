@@ -114,5 +114,15 @@
   "choice.window": "ventana",
   "choice.concrete": "hormigón",
   "choice.wood": "madera",
+  "tool": "Herramienta",
+  "tool.find": "Buscar una herramienta",
+  "tool.close": "Cerrar",
+  "tool.none": "Ndaipóri herramienta oñekorrespondeva.",
+  "tool.nomodel": "Emboka térã emoñepyrũ modelo ñepyrũ.",
+  "tool.required": "obligatorio",
+  "tool.unknown": "herramienta desconocida: {name}",
+  "err.json": "{port}: no es JSON válido.",
+  "port.made": "hecho",
+  "port.result": "resultado",
   "port.levels": "niveles"
 }

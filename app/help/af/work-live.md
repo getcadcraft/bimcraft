@@ -1,13 +1,13 @@
 ---
-title: Werk op een model saam met Live TeamWork
-summary: Wat in BimCraft verander terwyl jy in 'n Live TeamWork-sessie vanaf CadCraft Studio is: almal se wysigings aan dieselfde IFC-model, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
+title: Werk op een model saam met TeamWork
+summary: Wat in BimCraft verander terwyl jy in 'n TeamWork-sessie vanaf CadCraft Studio is: almal se wysigings aan dieselfde IFC-model, jou eie ontdoen, en aansluiting vanaf 'n blaaier op dieselfde netwerk.
 keywords: live, live teamwork, studio live, saam, samewerk, sessie, deel live, sluit aan, ifc, eienskappe, hernoem, kursor, wyser, sien mekaar, name, kleur, seleksie, ontdoen, gasheer
 from: 32061b72
 ---
 
 ## Wat jy sal leer
 
-Wat gebeur met 'n IFC-model terwyl verskeie mense dit tegelyk wysig. CadCraft Studio begin en sluit aan by die Live TeamWork-sessie (Deel, Sluit aan); hierdie bladsy gaan oor die model self.
+Wat gebeur met 'n IFC-model terwyl verskeie mense dit tegelyk wysig. CadCraft Studio begin en sluit aan by die TeamWork-sessie (Deel, Sluit aan); hierdie bladsy gaan oor die model self.
 
 ## Almal wysig gelyktydig
 

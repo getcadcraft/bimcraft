@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Μέτρα",
   "dp.o.cadcraft.units.in": "Ίντσες",
   "dp.o.cadcraft.units.ft": "Πόδια",
+  "dp.o.cadcraft.units.usft": "πόδια τοπογραφίας ΗΠΑ",
   "dp.p.cadcraft.length.format": "Μορφή μήκους",
   "dp.o.cadcraft.length.format.decimal": "Δεκαδική",
   "dp.o.cadcraft.length.format.architectural": "Αρχιτεκτονική",

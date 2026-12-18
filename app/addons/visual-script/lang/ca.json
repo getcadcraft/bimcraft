@@ -114,5 +114,15 @@
   "choice.window": "finestra",
   "choice.concrete": "formigó",
   "choice.wood": "fusta",
+  "tool": "Eina",
+  "tool.find": "Cerca una eina",
+  "tool.close": "Tanca",
+  "tool.none": "Cap eina no coincideix.",
+  "tool.nomodel": "Obriu o inicieu primer un model.",
+  "tool.required": "obligatori",
+  "tool.unknown": "eina desconeguda {name}",
+  "err.json": "{port}: això no és JSON vàlid.",
+  "port.made": "fet",
+  "port.result": "resultat",
   "port.levels": "nivells"
 }

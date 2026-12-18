@@ -97,8 +97,10 @@ export function mountLibraryDrop(ctx) {
     if (!keepBundle) ST.bundleUi?.clear();   // 0.6 DF.12 (b): another file ends the bundle (its own layout DWGs keep it)
     if (ST.addons?.importerFor(file.name)) { await ST.addons.openFromAddon(file); return; }   // 0.5 AO.7: an add-on reads it into IFC
     if (isCloudFile(file.name)) { await openCloud(file); return; }   // 0.5 SG.1 / 0.6 PF (cloud-types.js; a cloud under another name: see the last branch)
-    if (await keepEdits()) return;
     const ext = (file.name.split('.').pop() || '').toLowerCase();
+    // An FBX file opened while a building is open goes beside it as a reference model (federation-ui.js): nothing is closed.
+    if (ext === 'fbx' && ST.mode === 'ifc' && ctx.models.length) { await ctx.addModel(file); return; }
+    if (await keepEdits()) return;
     if (ext === 'db1') throw Object.assign(new Error(t('tekla.err.folder')), { userFacing: true });   // 0.14 CVT.2: the whole folder is the model
     status(t('open.reading', { file: file.name, size: bytes(file.size) }));
     await frame();
@@ -122,6 +124,8 @@ export function mountLibraryDrop(ctx) {
       await openObj(file, path);   // 0.8 SU.1055 (session bim-08): a Wavefront OBJ, opened as mesh elements of a small IFC
     } else if (ext === 'pln' && startsWith(head, '"[2.')) {
       await openIndustry(file, path, 'planogram');   // 0.14 CVT.3 wave 2: a retail planogram text file that carries the .pln extension (an Archicad project starts with ROF FDB)
+    } else if (ext === 'json' && !industryKind(file.name) && /"ifcJSON"/i.test(await file.slice(0, 65536).text())) {
+      await openIndustry(file, path, 'ifcjson');   // IFC as JSON; any other .json goes on as before
     } else if (industryKind(file.name)) {
       await openIndustry(file, path);   // 0.14 CVT.3 lane D: ifcXML and the other building / civil formats, as a small IFC (industry-open.js)
     } else if (ext === 'ifc' || startsWith(head, 'ISO-10303-21')) {
@@ -132,12 +136,22 @@ export function mountLibraryDrop(ctx) {
       // 0.6 DF.12 (a): "ROF FDB " at offset 0 = an Archicad project for certain; the extension without it = renamed?
       throw Object.assign(new Error(t(archicadVerdict(file.name, head) === 'project' ? 'open.pln.project' : 'open.pln.renamed', { name: file.name })), { userFacing: true });
     } else if (ext === 'ifczip') {
-      throw new Error(t('open.unsupported', { ext: '.' + ext }));
+      await openIfcZip(file, path);
     } else if (cloudSignature(head)) {
       await openCloud(file);   // a LAS / LAZ, E57 or RCS point cloud with another extension
     } else {
       throw new Error(t('open.unknown', { name: file.name }));
     }
+  }
+  /** A zipped IFC: the first .ifc or .ifcxml inside opens as usual. The document keeps the zip's name, so Save as IFC writes "<name>.ifc". */
+  async function openIfcZip(file, path) {
+    const { unpackIfcZip } = await import('./ifc-pack.js');
+    let u;
+    try { u = await unpackIfcZip(new Uint8Array(await file.arrayBuffer())); } catch (e) { if (!e.code) throw e; throw Object.assign(new Error(t(e.code, { name: file.name })), { userFacing: true }); }
+    const inner = new File([u.data], u.name);
+    if (/\.ifcxml$/i.test(u.name)) { await openIndustry(inner, path); return; }
+    const data = await ifcWithUnits(u.data, inner);
+    if (data) await ctx.openIfc(data, inner, path, { transfer: true, shownAs: file.name });
   }
   /** A part CAD file (0.14 CVT.1): the conversion engine gives it as STEP, which openStep below takes; then the report of what was lost. */
   async function openByEngine(file, path) {

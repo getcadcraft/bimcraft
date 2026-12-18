@@ -3,7 +3,7 @@ title: Let an AI assistant work with your model
 summary: Turn on assistants in Settings so an assistant or script can find elements, read their properties, isolate them in the view and draw walls, doors, windows, floors, levels, grids, columns, beams, footings, stairs, roofs, foundations, curtain walls, ramps, railings, pipes, ducts and equipment. Off until you turn it on.
 section: tasks
 order: 60
-keywords: ai, assistant, mcp, script, automation, bimcraftControl, scripting bridge, console, columns, stairs, roofs, foundations, curtain walls, ramps, railings, pipes, ducts, equipment, rooms, studio, find elements, isolate, properties, permissions, disconnect, activity, draw walls, add doors, add windows, levels, grids, floors, undo, redo, recent steps, trim, extend, align walls, building regulations check, save, command line, cli, headless, use with ai assistants
+keywords: ai, assistant, mcp, script, automation, bimcraftControl, scripting bridge, console, columns, stairs, roofs, foundations, curtain walls, ramps, railings, pipes, ducts, equipment, rooms, studio, find elements, isolate, properties, permissions, disconnect, activity, draw walls, add doors, add windows, levels, grids, floors, undo, redo, recent steps, trim, extend, align walls, building regulations check, save, command line, cli, headless, use with ai assistants, kept suggestions, drafts, reopen, closed the app, come back later
 ---
 
 ## What you will learn
@@ -64,6 +64,7 @@ This tool belongs to the add-on, so you allow it once for each version: switch *
 Tick **Read** and **Suggest changes**, and leave **Change the view and draw** unticked (in the lab). An assistant can then propose changes, and the model and **Changes** stay as they are until you accept.
 
 - What is waiting is listed in the **Suggestions** panel (the button in the top bar).
+- What you have not decided in a saved file is kept in this browser and offered again when you open the file: **Bring back** or **Discard**. See [Suggestions you have not decided are kept](topic:check-assistant-suggestions#suggestions-you-have-not-decided-are-kept).
 - In the 3D view, elements it would add are drawn see-through in green, elements it would change are tinted ochre and elements it would remove are tinted red. These drafts are not part of the model: a click goes through them to the element behind, and they are not saved or exported.
 - A change of name or property shows the element, the property, the old value and the new value under its line. A change made to a filter of many elements, rather than a list of them, shows the first 50.
 - Levels and grid lines have nothing solid to draw, so they are listed only.
@@ -85,6 +86,19 @@ Ask in plain words, for example "isolate the external walls on Level 1", "which 
 ## Without a window: scripts and the command line
 
 The same drawing tools work on IFC files in folders you name, with no window open: CadCraft's MCP server and command line can start a new building or open an IFC file, describe it, add walls, doors, windows, floors, levels, grids, columns, beams, footings, piles, stairs, roofs, foundations, curtain walls, ramps, railings, pipe and duct runs and equipment, undo and save it as a new `.ifc` file. Each tool takes the same arguments in the window and without one; the only extra is `doc`, the model it works on. Four more tools suit scripts: `ifc_batch` runs up to 200 edit steps as one (all or nothing: one undo takes the whole batch back, and a refused step undoes the rest and names the step); `ifc_describe` lists the levels and every wall with its doors and windows; `ifc_render_png` writes a flat-shaded checking picture of the model (no materials, textures or shadows) without a window; `usd_export` writes `.usda`, `.usdc` or `.usdz`. On the command line, `cadcraft bim script.json --from model.ifc -o out.ifc` runs a script of steps, and `--usd`, `--png` and `--plan` write a USD file, a picture or a plan from the same run. A dry run (in the lab) tries a whole batch and changes nothing: add `--dry-run` on the command line, or `"dry_run": true` to `ifc_batch`. It lists what would be made, changed and removed (kind, name, GlobalId and step) and every warning or refusal by step, and writes no file. Parts that the tools would draw again with the same values but a new GlobalId, such as the planes of a roof after a new wall, are listed apart as drawn again. The first change to a file can redraw derived roofs and floors, and the list shows that too. A step that would save or export is refused and listed. The command line ends with exit code 1 when a step is refused. GlobalIds of made elements are only for that list: a real run makes new ones. A numbered set of plan sheets, one page per level in one PDF (in the lab), comes from `cadcraft plot model.ifc sheets.pdf --all-levels` (or `--plan sheets.pdf --all-levels` on `cadcraft bim`), or from `ifc_plan_plot` with `levels` set to `all` or a list of level names. `--levels "Level 1,Level 2"` picks levels, `--skip-empty` leaves out levels with no walls and numbers the rest, and `--prefix` and `--start` set the sheet numbers (they begin at A-101). Each page has the plan of its level and a title strip with the level, the project, the sheet number and "n of N", the date and the scale. Several levels go only to a PDF; for SVG, DXF or a picture plot one level with `--level`. The answer names the sheets and any level it left out You decide which folders it may use and whether it may change or save anything. Redo, the list of recent steps and the building regulations check need the window.
+
+To ask a model questions or make one change from a terminal, without a script file (in the lab):
+
+- **Find elements:** `cadcraft query house.ifc --class IfcWall --level "Level 1" --where Pset_WallCommon.IsExternal=true --show Tag`
+  lists one element per line (line id, GlobalId, class, name, level, then the columns you named, separated by tabs) and ends with "n of total".
+  `--name` matches part of a name. `--where` takes `Set.Property=value`, `Property=value` or `Property~text`; give it more than once and all must match.
+  The first 100 are listed; `--limit`, `--offset` and `--all` page through the rest. `--csv walls.csv` writes a spreadsheet file (all matches unless you give `--limit`),
+  `--json` gives the same as data, and several `.ifc` files can be named at once.
+- **Read one element:** `cadcraft props house.ifc 3bb6Xoydz179JpRYcr31QX` prints its attributes, property sets and quantities, and the sets of its type,
+  marked "(from the type)". A line id works too: `cadcraft props house.ifc 110`, or `'#110'` in quotes. Put a GlobalId that contains `$` in single quotes.
+- **Change one thing:** `cadcraft bim --step element_set guid=3bb6Xoydz179JpRYcr31QX attribute=Name value="Garden wall" --from house.ifc -o new.ifc`
+  runs one edit tool with `name=value` arguments: numbers and `true` / `false` are read as such, the rest as text, and `--args '{...}'` gives nested values and wins.
+  The file you read is left as it is (unless you name it after `-o` with `--overwrite`). `--dry-run` shows what would change and writes nothing.
 
 ## From a script in the page: `window.bimcraftControl`
 
@@ -202,6 +216,26 @@ for await (const piece of stream.body) {               // stays open: pieces arr
 ```
 
 Change notices come from BimCraft's tools (an assistant's edit) and from the undo steps you make by hand. The stream needs Studio 0.14 or later.
+
+## For programmers: pictures of the window and pressing controls (in the lab)
+
+An assistant or a script can also work BimCraft's own window, as you would with a mouse and keyboard. This has its own switch in Settings, under Assistants: **Press buttons and take pictures of the window**. It is off until you tick it, and it is as strong as sitting at the keyboard: a pressed button or a typed command can edit, save and export, whatever the other boxes say. While it is off, each of these calls is refused and the answer says how to switch it on. No call can reach the Assistants switches themselves.
+
+The calls go the same way as every other tool (`tools/call`, or `tools.call` on the control channel):
+
+| Tool | What it does |
+|---|---|
+| `ui_list` | The app's commands and the controls on screen, each with an id, its kind, its label and its state. `filter` narrows the list. |
+| `ui_run` | Starts a command by name: `{"command": "line"}`. |
+| `ui_type` | Answers what the running command asks, for example `{"text": "0,0"}`. With an `id` it fills that box. Enter is pressed unless `enter` is `false`. |
+| `ui_press` | Clicks a control: `{"id": "..."}` with an id from `ui_list`. |
+| `ui_screenshot` | A PNG of the whole window (`"window"`), the drawing or model view (`"view"`), or one panel or control by its id. The browser does not ask to share the screen. |
+
+The picture is drawn from the page itself, so a few things can differ from what is on your screen: pictures from other web sites and some decorations may be missing.
+
+Each of these calls is listed in {{ui:Activity}} with the others. A project rule that narrows what assistants may do also takes this permission away. In the lab: the switch reaches BimCraft in CadCraft Studio with a later Studio build, and Studio run with no display cannot be started with this permission.
+
+Model Line: run `line`, then type `10,10` and `30,20` (on the plan, in the units the model is shown in).
 
 ## See also
 

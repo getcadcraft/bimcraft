@@ -46,7 +46,7 @@ In {{ui:Tekenen}} kiest u het item in de plattegrond. Een vierkante greep versch
 - Druk op {{key:R}} om het 90° te draaien.
 - In **Eigenschappen** (ook in de 3D-weergave) typt u **X**, **Y** en **Rotatie (°)**, of klikt u op **90° draaien**.
 
-Elke verplaatsing is één stap van ongedaan maken en reist mee in Live TeamWork. Het item behoudt zijn itemnummer, zijn bibliotheekgegevens en zijn hoogte boven het niveau. Nog niet beschikbaar: slepen in de 3D-weergave.
+Elke verplaatsing is één stap van ongedaan maken en reist mee in TeamWork. Het item behoudt zijn itemnummer, zijn bibliotheekgegevens en zijn hoogte boven het niveau. Nog niet beschikbaar: slepen in de 3D-weergave.
 
 ## Wat u zou moeten zien
 

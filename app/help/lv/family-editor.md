@@ -95,7 +95,7 @@ Priekšskatījums ir ģimene, rakstīta kā IFC ar to pašu kodu, kas to saglab�
 
 {{ui:Save the family}} pārbauda ģimeni, tad pārzīmē katru tās izmēru un atjauno katru tās elementu kā vienu soli, ko var atsaukt. Ja izmēru nevar uzzīmēt ar izmaiņu (piemēram, cietajam ķermenim izmērā nebūtu platuma), nekas netiek saglabāts, un redaktors norāda, kurš izmērs.
 
-Ja kāds cits saglabāja to pašu ģimeni, kamēr jūsu redaktors bija atvērts (Live TeamWork sesijā vai citā logā), {{ui:Save the family}} atsakās un to saka, nevis aizstāj viņa izmaiņu ar jūsu. Aizveriet redaktoru, atveriet ģimeni atkal, lai redzētu viņa izmaiņu, un veiciet savu atkal.
+Ja kāds cits saglabāja to pašu ģimeni, kamēr jūsu redaktors bija atvērts (TeamWork sesijā vai citā logā), {{ui:Save the family}} atsakās un to saka, nevis aizstāj viņa izmaiņu ar jūsu. Aizveriet redaktoru, atveriet ģimeni atkal, lai redzētu viņa izmaiņu, un veiciet savu atkal.
 
 :::note
 Ģeometrija tiek saglabāta kā IFC pašu cietie ķermeņi: ekstrūzijas, rotācijas, izliektie diski un bulas operāciju rezultāti. Nekas netiek pārvērsts trijstūru sarakstā, tāpēc faili paliek mazi, un citas programmas var nolasīt formas kā formas. Profili ar lokiem tiek saglabāti ar lokiem IFC4; IFC2X3 profilā nav loka segmentu, tāpēc tur lokus saglabā kā īsus taisnus gabalus.

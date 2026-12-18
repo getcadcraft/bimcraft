@@ -113,5 +113,15 @@
   "choice.window": "jendela",
   "choice.concrete": "beton",
   "choice.wood": "kayu",
+  "tool": "Alat",
+  "tool.find": "Cari alat",
+  "tool.close": "Tutup",
+  "tool.none": "Tidak ada alat yang cocok.",
+  "tool.nomodel": "Buka atau mulai model terlebih dahulu.",
+  "tool.required": "wajib",
+  "tool.unknown": "alat tidak dikenal {name}",
+  "err.json": "{port}: bukan JSON yang valid.",
+  "port.made": "dibuat",
+  "port.result": "hasil",
   "port.levels": "level"
 }

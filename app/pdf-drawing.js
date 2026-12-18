@@ -44,6 +44,7 @@ export function drawingFromPage(page, { maxSegs = LIMIT_SEGS, flat = CURVE_STEPS
     L.segs.push(r3(ax), r3(Y(ay)), r3(bx), r3(Y(by_)));
   };
   for (const sh of page.shapes || []) {
+    if (sh.shade) continue;   // a shaded area has no drawn line
     for (const sub of sh.subs) {
       let px = 0, py = 0, sx = 0, sy = 0;
       for (const o of sub.ops) {

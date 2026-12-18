@@ -24,7 +24,7 @@ Maaari ring i-click sa 3D view ang parehong punto: kapag naka-on ang Ilipat, sin
 
 Kasama ng pader na inilipat ang mga pinto at bintana nito. Kasama ng iginuhit na sahig ang mga opening nito. Ina-update ang mga kuwarto, sahig at kisame na sumusunod sa mga pader. Nananatili sa puwesto nila ang mga pader na nakadugtong sa inilipat na pader.
 
-Ang bawat galaw ay isang pagbabago: isang {{key:Mod+Z}} ang nag-i-undo nito, at dumadaloy ito sa lahat sa isang Live TeamWork session. Hindi maaaring kopyahin nang ganito ang nailagay na library item; gamitin ang {{ui:Edit}} › {{ui:Kopyahin}} at {{ui:I-paste}}.
+Ang bawat galaw ay isang pagbabago: isang {{key:Mod+Z}} ang nag-i-undo nito, at dumadaloy ito sa lahat sa isang TeamWork session. Hindi maaaring kopyahin nang ganito ang nailagay na library item; gamitin ang {{ui:Edit}} › {{ui:Kopyahin}} at {{ui:I-paste}}.
 
 ## Align
 

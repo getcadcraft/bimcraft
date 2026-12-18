@@ -28,6 +28,8 @@ import { fillTagFields } from './anno-symbols.js';   // MW.748
 const TAG_SAMPLE = { Mark: 'D1', Type: 'Single', Width: '900', Height: '2100', Size: '900 \u00d7 2100' };   // i18n-ignore: sample element data for the preview
 import { readFamily, evaluateFamily, inputParams, fullValues, arcPoints, STYLES, CONTEXT_NAMES, PARAM_KINDS, isWordKind, CONNECTOR_DOMAINS, CONNECTOR_DIRS } from './family-model.js';
 import { valueControl, readControl } from './family-values-ui.js';
+import { ensureBuilt } from './family-script-run.js';   // MW.968: families from a script
+import { STARTER_SCRIPT, STARTER_SCRIPT_PY } from './family-script.js';
 import { symbolPanel, partsPanel, hotspotsPanel, solidExtras } from './family-editor-more.js';
 import { typesPanel, planesPanel, planePick, tableOf, tableChanges, renameColumn } from './family-editor-types.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel } from './mep-model.js';
@@ -88,6 +90,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
     symSel: recipe.symbol?.parts?.[0]?.id || null, partSel: recipe.parts?.[0]?.id || null, hotSel: recipe.hotspots?.[0]?.id || null, detail,
   };
   delete E.fam.starter;
+  if (E.fam.script) { E.tab = 'script'; E.handles = 'off'; }   // MW.968
   const head = isPaperCategory(E.fam.category);   // MW.698, MW.748: a head is a 2D symbol in paper mm: no solids, no 3D preview
   if (head) E.tab = 'symbol';
   if (E.fam.kind === 'window') E.sill = 900;   // family-ifc.js previews a window at a 900 mm sill
@@ -122,7 +125,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
   const undoB = btn({ 'data-fe-undo': '', title: t('fam.ed.undo') }, '', () => undo(), 'bi-arrow-counterclockwise');
   const redoB = btn({ 'data-fe-redo': '', title: t('fam.ed.redo') }, '', () => redo(), 'bi-arrow-clockwise');
   undoB.setAttribute('aria-label', t('fam.ed.undo')); redoB.setAttribute('aria-label', t('fam.ed.redo'));
-  const tabKeys = head ? ['params', 'symbol'] : ['params', 'types', 'planes', 'solids', 'booleans', ...(E.fam.host === 'wall' ? [] : ['symbol', 'connectors']), 'parts', 'hotspots'];
+  const tabKeys = head ? ['params', 'symbol'] : ['params', 'types', 'planes', 'solids', 'booleans', ...(E.fam.host === 'wall' ? [] : ['symbol', 'connectors']), 'parts', 'hotspots', ...(E.fam.host === 'wall' ? [] : ['script'])];
   const tabs = el('div', { className: 'bc-fe-tabs', role: 'tablist' }, ...tabKeys.map((k) => {
     const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-fe-tab': k, 'aria-selected': k === E.tab ? 'true' : 'false' }, t('fam.ed.tab.' + k));
     b.addEventListener('click', () => { E.tab = k; render(); drawHandles(); });
@@ -191,7 +194,42 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
   }
   function undo() { const s = E.undo.pop(); if (!s) return; E.redo.push({ fam: E.fam, values: E.values, sizes: E.sizes }); E.fam = s.fam; E.values = s.values; if (s.sizes) E.sizes = s.sizes; if (!E.fam.solids.some((x) => x.id === E.sel)) E.sel = E.fam.solids[0]?.id || null; say(''); render(); schedule(); }
   function redo() { const s = E.redo.pop(); if (!s) return; E.undo.push({ fam: E.fam, values: E.values, sizes: E.sizes }); E.fam = s.fam; E.values = s.values; if (s.sizes) E.sizes = s.sizes; say(''); render(); schedule(); }
-  function save() {
+  // ---------------------------------------------------------------------------------------------- MW.968: the Script tab
+  /** The script in the box run at the current values: the family takes it only when it builds (a refusal changes nothing). */
+  async function runScript(text, lang = E.fam.script?.lang || 'lua') {
+    if (E.running) return false;
+    const cand = readFamily({ ...E.fam, script: { lang, text }, sizes: undefined });
+    if (!cand.ok) { say(msg(cand.errors[0])); return false; }
+    E.running = true; E.output = t('fam.ed.script.running'); say(''); render();
+    let r, values;
+    try {
+      values = fullValues(cand.family, E.values);
+      r = await ensureBuilt(cand.family, values);
+      if (r.ok) { const d = await ensureBuilt(cand.family, {}); if (!d.ok) r = d; }   // the defaults too: a new size starts from them
+    } finally { E.running = false; }
+    if (!dlg.isConnected) return false;
+    if (!r.ok) { E.output = ''; say(msg(r.error)); render(); return false; }
+    E.output = (r.output ? r.output + '\n' : '') + t('fam.ed.script.built', { n: r.built.solids.length + (r.built.parts?.length || 0) });
+    E.draft = null; E.handles = 'off';
+    return change({ ok: true, fam: cand.family }, { values });
+  }
+  function scriptPanel() {
+    const note = el('p', { className: 'bc-muted' }, t('fam.ed.script.note'));
+    if (!E.fam.script) return [note, el('p', { className: 'bc-fe-row' }, btn({ 'data-fe-scriptstart': '' }, t('fam.ed.script.start'), () => runScript(STARTER_SCRIPT, 'lua'), 'bi-code-slash'),
+      btn({ 'data-fe-scriptstartpy': '' }, t('fam.ed.script.startpy'), () => runScript(STARTER_SCRIPT_PY, 'python'), 'bi-code-slash')),
+      el('pre', { 'data-fe-scriptout': '' }, E.output || '')];
+    const box = el('textarea', { className: 'bc-input', rows: 18, spellcheck: false, 'data-fe-script': '', 'aria-label': t('fam.ed.tab.script'), style: 'width:100%;font-family:var(--mono,monospace);white-space:pre;tab-size:2' });
+    box.value = E.draft ?? E.fam.script.text;
+    box.addEventListener('input', () => { E.draft = box.value; E.dirty = true; });
+    return [note, box, el('p', { className: 'bc-fe-row' }, btn({ 'data-fe-scriptrun': '' }, t('fam.ed.script.run'), () => runScript(box.value), 'bi-play', true)),
+      el('pre', { 'data-fe-scriptout': '', style: 'white-space:pre-wrap;max-height:8rem;overflow:auto' }, E.output || '')];
+  }
+  async function save() {
+    if (E.fam.script) {   // MW.968: what is in the box is run, and every size is built, before anything is written
+      if (E.running) return;
+      if (E.draft !== null && E.draft !== undefined && E.draft !== E.fam.script.text && !(await runScript(E.draft))) return;
+      for (const z of [{ values: {} }, ...E.sizes]) { const b = await ensureBuilt(E.fam, z.values); if (!b.ok) { say(msg(b.error)); return; } }
+    }
     const r = readFamily(E.fam);
     if (!r.ok) { say(msg(r.errors[0])); return; }
     const why = onSave(E.fam, tableChanges(E));
@@ -213,9 +251,11 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
   function renderNow() {
     const a = document.activeElement, key = a && dlg.contains(a) ? [...a.attributes].filter((x) => x.name.startsWith('data-fe-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : '';
     nameIn.value = E.fam.name;
+    if (E.fam.script) E.handles = 'off';   // MW.968: a script's handles are dragged on placed elements (the preview would need a run per move)
+    handleSel.value = E.handles; handleSel.disabled = !!E.fam.script;
     undoB.disabled = !E.undo.length; redoB.disabled = !E.redo.length;
-    for (const b of tabs.children) b.setAttribute('aria-selected', b.dataset.feTab === E.tab ? 'true' : 'false');
-    panel.replaceChildren(...(E.tab === 'params' ? paramsPanel() : E.tab === 'types' ? typesPanel(more()) : E.tab === 'planes' ? planesPanel(more()) : E.tab === 'solids' ? solidsPanel() : E.tab === 'symbol' ? symbolPanel(more()) : E.tab === 'parts' ? partsPanel(more()) : E.tab === 'hotspots' ? hotspotsPanel(more()) : E.tab === 'connectors' ? connPanel() : boolPanel()));
+    for (const b of tabs.children) { b.setAttribute('aria-selected', b.dataset.feTab === E.tab ? 'true' : 'false'); b.hidden = !!E.fam.script && !['script', 'types'].includes(b.dataset.feTab); }   // MW.968: a script makes the rest
+    panel.replaceChildren(...(E.tab === 'script' ? scriptPanel() : E.tab === 'params' ? paramsPanel() : E.tab === 'types' ? typesPanel(more()) : E.tab === 'planes' ? planesPanel(more()) : E.tab === 'solids' ? solidsPanel() : E.tab === 'symbol' ? symbolPanel(more()) : E.tab === 'parts' ? partsPanel(more()) : E.tab === 'hotspots' ? hotspotsPanel(more()) : E.tab === 'connectors' ? connPanel() : boolPanel()));
     pvBox.replaceChildren(...previewInputs());
     drawSketchBox();
     if (key) { const n = dlg.querySelector(key); if (n && n !== a) n.focus(); }
@@ -437,6 +477,7 @@ export function openFamilyEditor({ root, t, units, recipe, values, starter = fal
     const seq = ++E.seq;
     const r0 = readFamily(E.fam);
     if (!r0.ok) { say(msg(r0.errors[0])); return; }
+    if (E.fam.script) for (const at of [{}, E.values]) { const b = await ensureBuilt(E.fam, at); if (seq !== E.seq) return; if (!b.ok) { say(msg(b.error)); return; } }   // MW.968
     const e0 = ev();
     if (!e0.ok) { say(msg(e0.error)); return; }
     if (stateEl()) stateEl().textContent = t('fam.ed.drawing');

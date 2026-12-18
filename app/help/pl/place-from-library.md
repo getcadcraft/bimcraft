@@ -47,7 +47,7 @@ W {{ui:Rysuj}} wybierz element na planie. Pokazuje się kwadratowy uchwyt w punk
 - Naciśnij {{key:R}}, aby obrócić o 90°.
 - We **Właściwościach** (także w widoku 3D) wpisz **X**, **Y** i **Obrót (°)** albo kliknij **Obróć o 90°**.
 
-Każde przesunięcie to jeden krok cofnięcia i jest przekazywane w Live TeamWork. Element zachowuje swój numer pozycji, dane z biblioteki i wysokość nad poziomem. Jeszcze nie zbudowano: przeciągania go w widoku 3D.
+Każde przesunięcie to jeden krok cofnięcia i jest przekazywane w TeamWork. Element zachowuje swój numer pozycji, dane z biblioteki i wysokość nad poziomem. Jeszcze nie zbudowano: przeciągania go w widoku 3D.
 
 ## Co powinieneś zobaczyć
 

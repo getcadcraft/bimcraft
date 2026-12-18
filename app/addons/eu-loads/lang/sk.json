@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Európske tepelné a chladiace záťaže",
   "eul.tab": "Európske záťaže",
+  "eul.show.design": "Návrhové tepelné zaťaženie (európske zaťaženia)",
   "eul.notice": "Pomôcka pre projektanta vzduchotechniky, nie certifikát. Návrhová tepelná záťaž postupuje podľa metódy EN 12831-1:2017 a hodinové výsledky podľa metódy EN ISO 52016-1:2017, tu spísané podľa samotných metód. Žiadna hodnota z národnej prílohy nie je dodaná: hodnoty označené \"You supply\" zadáte vy zo svojej kópie normy. Pred dimenzovaním zariadenia skontrolujte každý výsledok.",
   "eul.method": "Metódy: návrhová tepelná záťaž {heat}; hodinové vykurovanie a chladenie {hourly}; podlahy na zemine {ground} (doska na zemine).",
   "eul.sec.country": "Krajina a národné hodnoty",

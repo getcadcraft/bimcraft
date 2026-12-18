@@ -114,5 +114,15 @@
   "choice.window": "खिडकी",
   "choice.concrete": "काँक्रीट",
   "choice.wood": "लाकूड",
+  "tool": "साधन",
+  "tool.find": "साधन शोधा",
+  "tool.close": "बंद करा",
+  "tool.none": "कोणतेही साधन जुळत नाही.",
+  "tool.nomodel": "आधी मॉडेल उघडा किंवा सुरू करा.",
+  "tool.required": "आवश्यक",
+  "tool.unknown": "अज्ञात साधन: {name}",
+  "err.json": "{port}: हे वैध JSON नाही.",
+  "port.made": "तयार केले",
+  "port.result": "परिणाम",
   "port.levels": "लेव्हल"
 }

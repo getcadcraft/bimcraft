@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "م",
   "dp.o.cadcraft.units.in": "بوصات",
   "dp.o.cadcraft.units.ft": "أقدام",
+  "dp.o.cadcraft.units.usft": "أقدام المسح الأمريكي",
   "dp.p.cadcraft.length.format": "تنسيق الطول",
   "dp.o.cadcraft.length.format.decimal": "عشري",
   "dp.o.cadcraft.length.format.architectural": "معماري",

@@ -113,5 +113,15 @@
   "choice.window": "窓",
   "choice.concrete": "コンクリート",
   "choice.wood": "木材",
+  "tool": "ツール",
+  "tool.find": "ツールを検索",
+  "tool.close": "閉じる",
+  "tool.none": "一致するツールはありません。",
+  "tool.nomodel": "先にモデルを開くか、新規作成してください。",
+  "tool.required": "必須",
+  "tool.unknown": "不明なツール{name}",
+  "err.json": "{port}は有効なJSONではありません。",
+  "port.made": "作成済み",
+  "port.result": "結果",
   "port.levels": "レベル"
 }

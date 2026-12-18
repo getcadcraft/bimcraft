@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "מטרים",
   "dp.o.cadcraft.units.in": "אינץ'",
   "dp.o.cadcraft.units.ft": "רגל",
+  "dp.o.cadcraft.units.usft": "רגל מדידה אמריקאית",
   "dp.p.cadcraft.length.format": "תבנית אורך",
   "dp.o.cadcraft.length.format.decimal": "עשרוני",
   "dp.o.cadcraft.length.format.architectural": "אדריכלי",

@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Sarcini termice de încălzire și răcire europene",
   "eul.tab": "Sarcini europene",
+  "eul.show.design": "Sarcină termică de proiectare (sarcini europene)",
   "eul.notice": "Instrument de ajutor pentru proiectantul HVAC, nu un certificat. Sarcina termică de calcul urmează metoda din EN 12831-1:2017, iar rezultatele orare urmează metoda din EN ISO 52016-1:2017, scrise aici după metodele în sine. Nu este livrată nicio valoare din anexa națională: valorile marcate „Furnizați” se introduc din exemplarul propriu al standardului. Verificați fiecare rezultat înainte de a dimensiona echipamentele pe baza lui.",
   "eul.method": "Metode: sarcina termică de calcul {heat}; încălzire și răcire orară {hourly}; pardoseli pe sol {ground} (placă pe sol).",
   "eul.sec.country": "Țara și valorile naționale",

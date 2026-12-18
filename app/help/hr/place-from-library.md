@@ -47,7 +47,7 @@ U {{ui:Crtanje}} odaberite stavku u tlocrtu. Kvadratna ručka pojavljuje se na n
 - Pritisnite {{key:R}} da je okrenete za 90°.
 - U **Svojstvima** (također u 3D prikazu) upišite **X**, **Y** i **Rotacija (°)**, ili kliknite **Zakreni 90°**.
 
-Svaki pomak je jedan korak poništavanja i putuje u Live TeamWork. Stavka zadržava svoj broj stavke, podatke iz knjižnice i svoju visinu iznad razine. Još nije izrađeno: povlačenje u 3D prikazu.
+Svaki pomak je jedan korak poništavanja i putuje u TeamWork. Stavka zadržava svoj broj stavke, podatke iz knjižnice i svoju visinu iznad razine. Još nije izrađeno: povlačenje u 3D prikazu.
 
 ## Što biste trebali vidjeti
 

@@ -114,5 +114,15 @@
   "choice.window": "тиреза",
   "choice.concrete": "бетон",
   "choice.wood": "чӯб",
+  "tool": "Асбоб",
+  "tool.find": "Асбобро ёфтан",
+  "tool.close": "Пӯшидан",
+  "tool.none": "Ягон абзор мувофиқ нест.",
+  "tool.nomodel": "Аввал модел кушоед ё оғоз кунед.",
+  "tool.required": "лозим",
+  "tool.unknown": "Асбоби номаълум: {name}",
+  "err.json": "{port}: ин JSON-и дуруст нест.",
+  "port.made": "сохташуда",
+  "port.result": "натиҷа",
   "port.levels": "сатҳҳо"
 }

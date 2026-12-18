@@ -340,6 +340,7 @@ export function mountModify(modelUi) {
     if (name === 'pin') return pinPicked(true);
     if (name === 'unpin') return pinPicked(false);
     if (name === 'unpinall') return unpinEverything();
+    if (name === 'replace') return window.bimcraftReplace?.open() ?? false;   // FX.1326: Replace… (replace-ui.js)
     if (toggle && toggle.getAttribute('aria-pressed') !== 'true') { toggle.click(); await new Promise((r) => requestAnimationFrame(r)); }
     const tool = { move: 'move', copy: 'move', rotate: 'rotate', scale: 'scale', mirror: 'mirror', array: 'array', align: 'align', distribute: 'distribute', trim: 'trim', offset: 'woffset', split: 'wsplit' }[name];
     if (!tool) return false;

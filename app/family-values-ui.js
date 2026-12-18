@@ -24,6 +24,11 @@ export function valueControl({ p, value, L, units, parseLen, t, materials = [], 
     c.addEventListener('change', () => onChange(c.checked ? 1 : 0, c));
     return c;
   }
+  if (p.choices) {   // MW.968: a script's choice input
+    const s = el('select', { className: 'select-cc', ...attrs }, ...p.choices.map((c) => el('option', { value: c, selected: c === value }, c)));
+    s.addEventListener('change', () => onChange(s.value, s));
+    return s;
+  }
   if (k === 'material') {
     const opts = [['', t('fam.val.nomaterial')], ...materials];   // MW.687: an entry's third item, when there, copies a favourite material in
     if (value && !opts.some(([id]) => id === value)) opts.push([value, value]);   // an id the project library no longer holds stays visible

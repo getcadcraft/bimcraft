@@ -106,8 +106,22 @@ export function readElements(w, o) {
   while (!s.done) s = steps.next();
   return s.value;
 }
+/** readElements in slices (the page gets its thread back between them); `only` limits it to those express ids. null when `alive()` says stop. */
+export async function readElementsAsync(w, { sliceMs = 12, alive = () => true, geometry = true, only = null } = {}) {
+  const steps = elementSteps(w, { geometry, only });
+  let t0 = performance.now(), s = steps.next();
+  while (!s.done) {
+    if (performance.now() - t0 >= sliceMs) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (!alive()) return null;
+      t0 = performance.now();
+    }
+    s = steps.next();
+  }
+  return alive() ? s.value : null;
+}
 /** readElements one element at a time (carbonTotalAsync gives the page its thread back between them). */
-function* elementSteps(w, { geometry = true } = {}) {
+function* elementSteps(w, { geometry = true, only = null } = {}) {
   const api = w.api, mid = w.mid;
   const matOf = new Map(), typeOf = new Map(), storeyOf = new Map(), parents = new Set(), storeyName = new Map();
   for (const rid of tryIds(api, mid, 'IFCRELASSOCIATESMATERIAL')) { const r = get(w, rid); const d = hid(r?.RelatingMaterial); if (d) for (const h of r.RelatedObjects || []) matOf.set(h.value, d); }
@@ -117,6 +131,7 @@ function* elementSteps(w, { geometry = true } = {}) {
   for (const id of tryIds(api, mid, 'IFCBUILDINGSTOREY')) storeyName.set(id, String(val(get(w, id)?.Name) || ''));
   const out = [];
   for (const id of tryIds(api, mid, 'IFCELEMENT', true)) {
+    if (only && !only.has(id)) continue;   // MW.1004: the families' totals read their own elements only
     yield;
     const l = get(w, id);
     if (!l) continue;

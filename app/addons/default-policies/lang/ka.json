@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "მეტრები",
   "dp.o.cadcraft.units.in": "ინჩები",
   "dp.o.cadcraft.units.ft": "ფუტები",
+  "dp.o.cadcraft.units.usft": "აშშ-ის საგეგმო ფუტები",
   "dp.p.cadcraft.length.format": "სიგრძის ფორმატი",
   "dp.o.cadcraft.length.format.decimal": "ათობითი",
   "dp.o.cadcraft.length.format.architectural": "არქიტექტურული",

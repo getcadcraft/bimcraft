@@ -67,7 +67,7 @@ Ambas son axudas de deseño por métodos publicados, non cálculos de cumpriment
 ### Asistentes e complementos
 
 - **Máis para asistentes de IA.** Un asistente pode agora renomear elementos e fixar valores de propiedades, mover e eliminar elementos, cambiar muros, portas e xanelas, exportar USD, e render unha imaxe ou executar a cola de render; cada cambio é un paso de desfacer. Vexa [Deixe que un asistente de IA traballe co seu modelo](topic:assistants).
-- **Os complementos poden construír no modelo.** A API de complementos 1.1 permite que un complemento faga un cambio no modelo como un só paso de desfacer (viaxa en Live TeamWork), lea o modelo, e lea traxectos, portos, equipamento e tramos de tubaxe e conduto.
+- **Os complementos poden construír no modelo.** A API de complementos 1.1 permite que un complemento faga un cambio no modelo como un só paso de desfacer (viaxa en TeamWork), lea o modelo, e lea traxectos, portos, equipamento e tramos de tubaxe e conduto.
 - **O complemento Plant** (desactivado ata que o active en {{ui:Configuración}} › {{ui:Xeral}} › {{ui:Complementos}}): especificacións de tubaxe comprobadas contra os traxectos, debuxos isométricos dun traxecto en SVG e DXF cunha lista de materiais, equipamento de proceso xenérico con boquillas colocado no modelo, un enrutador entre dous portos, e unha comprobación de disposición de planta. Unha axuda de debuxo, non unha aprobación de enxeñaría; os seus textos están só en inglés.
 
 ## Cambiado
@@ -79,7 +79,7 @@ Ambas son axudas de deseño por métodos publicados, non cálculos de cumpriment
 ## Corrixido
 
 - Refacer despois dun paso que creou un tamaño de familia novo fallaba («sen tamaño»). Agora cada paso fai de novo os mesmos GlobalId de IFC ao refacer, así que refacer funciona para as familias e para todos os outros cambios.
-- Cando dúas persoas gardaron a mesma familia (nunha sesión de Live TeamWork ou en dúas xanelas), o segundo gardado substituía en silencio o cambio do primeiro. Agora rexéitase e indica como ver o cambio da outra persoa e volver facer o seu.
+- Cando dúas persoas gardaron a mesma familia (nunha sesión de TeamWork ou en dúas xanelas), o segundo gardado substituía en silencio o cambio do primeiro. Agora rexéitase e indica como ver o cambio da outra persoa e volver facer o seu.
 - Un modelo en pés de topografía dos EUA líase como 0,3048 m por pé en lugar de 0,3048006096 m, o que desplazaba no mapa todos os IFC xeorreferenciados en pés dos EUA.
 - O editor de familias: ao pechalo xa non se perde o foco do teclado na páxina, o seu Gardar queda visible nun teléfono, e os seus campos xa non fan que un teléfono amplíe.
 

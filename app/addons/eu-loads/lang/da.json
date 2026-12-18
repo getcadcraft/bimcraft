@@ -4,6 +4,7 @@
   "@note": "Draft translation, not yet reviewed by a native speaker",
   "eul.name": "Europæiske varme- og kølelaster",
   "eul.tab": "Europæiske laster",
+  "eul.show.design": "Dimensionerende varmebelastning (europæiske laster)",
   "eul.notice": "Et designhjælpemiddel til VVS-projekteringen, ikke et certifikat. Dimensionerende varmetab følger metoden i EN 12831-1:2017, og de timevise resultater følger metoden i EN ISO 52016-1:2017, skrevet her ud fra selve metoderne. Der leveres ingen værdi fra nationale bilag: værdierne markeret »Du angiver« skal du selv indtaste fra din egen kopi af standarden. Kontrollér alle resultater, før du dimensionerer udstyr ud fra dem.",
   "eul.method": "Metoder: dimensionerende varmetab {heat}; timevis opvarmning og køling {hourly}; gulve på terræn {ground} (plade på terræn).",
   "eul.sec.country": "Land og nationale værdier",

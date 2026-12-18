@@ -47,7 +47,7 @@ Di {{ui:Draw}}, pilih item di denah. Pegangan persegi muncul di titik sisipnya d
 - Tekan {{key:R}} untuk memutar 90°.
 - Di **Properti** (juga di tampilan 3D), ketik **X**, **Y**, dan **Rotasi (°)**, atau klik **Putar 90°**.
 
-Setiap pemindahan adalah satu langkah urung dan ikut dalam Live TeamWork. Item mempertahankan nomor item, data pustakanya, dan ketinggiannya di atas level. Belum dibuat: menyeretnya di tampilan 3D.
+Setiap pemindahan adalah satu langkah urung dan ikut dalam TeamWork. Item mempertahankan nomor item, data pustakanya, dan ketinggiannya di atas level. Belum dibuat: menyeretnya di tampilan 3D.
 
 ## Yang sebaiknya Anda lihat
 

@@ -114,5 +114,15 @@
   "choice.window": "కిటికీ",
   "choice.concrete": "కాంక్రీట్",
   "choice.wood": "కలప",
+  "tool": "టూల్",
+  "tool.find": "సాధనాన్ని వెతకండి",
+  "tool.close": "మూసివేయి",
+  "tool.none": "ఏ సాధనమూ సరిపోలలేదు.",
+  "tool.nomodel": "ముందుగా మోడల్‌ను తెరువు లేదా ప్రారంభించు.",
+  "tool.required": "అవసరం",
+  "tool.unknown": "తెలియని టూల్: {name}",
+  "err.json": "{port}: ఇది చెల్లుబాటు అయ్యే JSON కాదు.",
+  "port.made": "తయారు చేయబడింది",
+  "port.result": "ఫలితం",
   "port.levels": "లెవెల్స్"
 }

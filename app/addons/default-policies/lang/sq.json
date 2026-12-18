@@ -122,6 +122,7 @@
   "dp.o.cadcraft.units.m": "Metra",
   "dp.o.cadcraft.units.in": "Inç",
   "dp.o.cadcraft.units.ft": "Këmbë",
+  "dp.o.cadcraft.units.usft": "këmbë topografike të SHBA-së",
   "dp.p.cadcraft.length.format": "Formati i gjatësisë",
   "dp.o.cadcraft.length.format.decimal": "Dhjetore",
   "dp.o.cadcraft.length.format.architectural": "Arkitekturore",

@@ -1,5 +1,5 @@
 ---
-title: Ein Modell gemeinsam mit Live TeamWork bearbeiten
+title: Ein Modell gemeinsam mit TeamWork bearbeiten
 summary: Was sich in BimCraft ändert, während Sie in einer Live-TeamWork-Sitzung aus CadCraft Studio sind: Änderungen aller Beteiligten am selben IFC-Modell, Ihr eigenes Rückgängig und der Beitritt über einen Browser im selben Netzwerk.
 keywords: live, live teamwork, studio live, gemeinsam, zusammenarbeiten, Sitzung, live teilen, beitreten, ifc, eigenschaften, umbenennen, Cursor, Zeiger, einander sehen, Namen, Farbe, Auswahl, rückgängig, Host
 from: 32061b72

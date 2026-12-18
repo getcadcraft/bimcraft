@@ -25,6 +25,21 @@ export function rclickIds({ onObject, wall = false, allPinned = false, where = '
   return [...extra, ...ids].filter((id) => KNOWN.has(id));   // extra: MW.266 Change to door / window / opening, first
 }
 
+/**
+ * FX.1326: the menu as GROUPS (a separator line between them): the context groups the registry gave (rclick-context.js collect: Replace,
+ * Change to ..., the old extras), then Modify, Edit, Pin; on empty space the context groups, then Paste ... Fit. Ids the registry lacks drop out.
+ */
+export function rclickGroups({ onObject, wall = false, allPinned = false, where = 'plan', context = [] } = {}) {
+  const keep = (ids) => ids.filter((id) => KNOWN.has(id));
+  const groups = context.map((g) => ({ name: g.name, ids: keep(g.ids) }));
+  if (onObject) {
+    groups.push({ name: 'modify', ids: keep(['modify.move', 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : [])]) });
+    groups.push({ name: 'edit', ids: keep(['edit.delete', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels']) });
+    groups.push({ name: 'pin', ids: keep([allPinned ? 'modify.unpin' : 'modify.pin']) });
+  } else groups.push({ name: 'clipboard', ids: keep(['edit.paste', 'edit.paste-in-place', 'edit.select-all', where === '3d' ? 'view.fit' : 'view.planfit']) });
+  return groups.filter((g) => g.ids.length);
+}
+
 /** The menu label of a command: its own registry label (lang key input.cmd.<id>). */
 export const rclickLabel = (id) => t(KNOWN.get(id)?.label || 'input.cmd.' + id);
 
@@ -37,11 +52,13 @@ function pointAnchor(x, y) {
 let open = null;
 export function closeRclickMenu() { if (open) { open.close(); open = null; } }
 
-export function openRclickMenu({ x, y, ids, run, label, kind }) {
+export function openRclickMenu({ x, y, ids, groups, run, label, kind }) {
   closeRclickMenu();
   const menu = window.ccWindows?.menu;
+  if (groups) ids = groups.flatMap((g) => g.ids || g);   // FX.1326: groups of ids, a separator between them
   if (typeof menu !== 'function' || !ids.length) return null;
-  const items = ids.map((id) => [rclickLabel(id), KNOWN.get(id)?.icon || 'bi-dot', () => run(id)]);
+  const item = (id) => [rclickLabel(id), KNOWN.get(id)?.icon || 'bi-dot', () => run(id)];
+  const items = groups ? groups.map((g) => (g.ids || g).map(item)).flatMap((g, i) => (i ? [null, ...g] : g)) : ids.map(item);
   const m = menu(pointAnchor(x, y), label, items);
   if (!m) return null;
   m.ul.dataset.bcRclick = kind || '';

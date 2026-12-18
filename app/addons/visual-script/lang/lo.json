@@ -113,5 +113,15 @@
   "choice.window": "ປ່ອງຢ້ຽມ",
   "choice.concrete": "ຄອນກຣີດ",
   "choice.wood": "ໄມ້",
+  "tool": "ເຄື່ອງມື",
+  "tool.find": "ຊອກຫາເຄື່ອງມື",
+  "tool.close": "ປິດ",
+  "tool.none": "ບໍ່ພົບເຄື່ອງມືທີ່ກົງກັນ.",
+  "tool.nomodel": "ເປີດ ຫຼື ສ້າງໂມເດວກ່ອນ.",
+  "tool.required": "ຈຳເປັນ",
+  "tool.unknown": "ບໍ່ຮູ້ຈັກເຄື່ອງມື {name}",
+  "err.json": "{port}: ບໍ່ແມ່ນ JSON ທີ່ຖືກຕ້ອງ.",
+  "port.made": "ສ້າງແລ້ວ",
+  "port.result": "ຜົນໄດ້ຮັບ",
   "port.levels": "ລະດັບ"
 }
