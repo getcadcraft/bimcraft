@@ -118,11 +118,18 @@ export async function sceneGlb(scene, { settings = null, lamps = [], site = null
     } else {
       const L = lookFor(look, settings, scene.defaultColor || '#e6e3dc', scene.looks ? scene.looks[look] : null);
       const m = { name: names.colour ? names.colour(L.color, L.look) : L.color, pbrMetallicRoughness: { baseColorFactor: [...hexLinear(L.color), 1], metallicFactor: L.metal, roughnessFactor: L.rough }, doubleSided: true };
+      if (L.glow) glowing(m, L.glow, L.color);
       if (L.glass > 0) glassy(m, L.glass, L.color);
       entry = { index: pushMat(m), uvScale: null };
     }
     mats.set(look, entry);
     return entry;
+  }
+  /** MW.1127: a glowing look: the emissive colour and KHR_materials_emissive_strength (cd/m² ÷ 100, so the default 1,500 is 15). */
+  function glowing(m, nits, color) {
+    m.emissiveFactor = hexLinear(color).map((v) => round(v, 4));
+    m.extensions = { ...(m.extensions || {}), KHR_materials_emissive_strength: { emissiveStrength: round(nits / 100, 3) } };
+    used.add('KHR_materials_emissive_strength');
   }
   function glassy(m, glass, color) {
     m.alphaMode = 'BLEND';

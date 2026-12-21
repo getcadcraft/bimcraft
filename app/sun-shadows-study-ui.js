@@ -2,14 +2,15 @@
 /**
  * sun-shadows-study-ui.js (MW.320; MW.760 video, elevations and sections): the Shadow study dialog. "Through a day" (from, to, step) or
  * "Through the year" (one time, the 21st of each month), written as numbered PNG pictures of the view in a zip, each labeled with its date and
- * time, as one WebM video (two frames a second), or as one new sheet with the frames as small views in a grid. The arithmetic is
+ * time, as one WebM video (two frames a second), as one looping GIF (two a second, at most 900 px wide), or as one new sheet with the frames as small views in a grid. The arithmetic is
  * sun-shadows-study.js; each frame's shadow is the view's own (a plan: A.sunShadowAt; an elevation or section: view.sunAt).
  *   openSunStudy(A, { key, views, keepNow })
  */
 import { sunTime, sunView } from './sun-shadows-state.js';
-import { dayFrames, yearFrames, frameName, sheetGrid, sunFrameText, MAX_FRAMES } from './sun-shadows-study.js';
+import { dayFrames, yearFrames, frameName, sheetGrid, gifSize, GIF_DELAY_MS, sunFrameText, MAX_FRAMES } from './sun-shadows-study.js';
 import { clockText } from './sun-shadows.js';
 import { turnPt } from './plan-turn.js';
+import { gifPalette, gifEncoder } from './gif-write.js';
 import { zipStored } from './render/webm.js';
 import { createVideoSink, videoSupport } from './render/video.js';
 import { saveSheet, readSheets } from './views-model.js';
@@ -30,7 +31,7 @@ export function openSunStudy(A, { key, views, keepNow }) {
   const to = el('input', { type: 'time', value: '18:00', 'data-study-to': '' });
   const step = el('input', { type: 'number', min: '15', max: '720', step: '15', value: '120', 'data-study-step': '' });
   const at = el('input', { type: 'time', value: hhmm(now.minutes), 'data-study-at': '' });
-  const out = select('data-study-out', [['zip', t('zip')], ['video', t('video')], ['sheet', t('sheet')]]);
+  const out = select('data-study-out', [['zip', t('zip')], ['video', t('video')], ['gif', t('gif')], ['sheet', t('sheet')]]);
   const dayBox = el('div', {}, field(t('from'), from), field(t('to'), to), field(t('step'), step));
   const yearBox = el('div', {}, field(t('at'), at), el('p', { className: 'bc-muted' }, t('year.note')));
   const note = el('p', { className: 'bc-muted', role: 'status', 'data-study-note': '' });
@@ -133,7 +134,7 @@ export function openSunStudy(A, { key, views, keepNow }) {
     const p = await prepare(frames);
     if (!p) return null;
     if (how === 'sheet') return sheet(frames, p.box, p.level, p.entry);
-    try { return how === 'video' ? await video(frames, p) : await pictures(frames, p); } finally { p.done(); }
+    try { return how === 'video' ? await video(frames, p) : how === 'gif' ? await gif(frames, p) : await pictures(frames, p); } finally { p.done(); }
   }
   async function pictures(frames, p) {
     const files = [];
@@ -164,6 +165,21 @@ export function openSunStudy(A, { key, views, keepNow }) {
       A.host.download(baseName() + ' - ' + t('file') + '.' + ext, new Uint8Array(await blob.arrayBuffer()), mime);
       return t('done.video', { n: frames.length });
     } finally { if (!ok) sink.abort?.(); }
+  }
+  /** One looping GIF, two frames a second: one palette from the first, middle and last frames, then each frame in turn (never all in memory). */
+  async function gif(frames, p) {
+    const first = p.draw(0), size = gifSize(first.width, first.height), small = el('canvas', { width: size.w, height: size.h }), g = small.getContext('2d', { willReadFrequently: true });
+    const rgba = (c) => { g.fillStyle = '#fff'; g.fillRect(0, 0, size.w, size.h); g.drawImage(c, 0, 0, size.w, size.h); return g.getImageData(0, 0, size.w, size.h).data; };
+    const mid = Math.floor((frames.length - 1) / 2), last = frames.length - 1;
+    const palette = gifPalette([...new Set([0, mid, last])].map((i) => rgba(i ? p.draw(i) : first)));
+    const enc = gifEncoder({ w: size.w, h: size.h, palette, delayMs: GIF_DELAY_MS, loop: 0 });
+    for (let i = 0; i < frames.length; i++) {
+      note.textContent = t('working', { i: i + 1, n: frames.length }); await tick();
+      if (stop) return null;
+      enc.add(rgba(i ? p.draw(i) : first));
+    }
+    A.host.download(baseName() + ' - ' + t('file') + '.gif', enc.finish(), 'image/gif');   // i18n-ignore: a file name
+    return t('done.gif', { n: frames.length });
   }
   function sheet(frames, box, level, entry) {
     const ed = A.ed(), lv = (A.S.data?.levels || []).find((l) => l.id === level), have = readSheets(new ModelWriter(ed.W, ed.api, ed.mid));

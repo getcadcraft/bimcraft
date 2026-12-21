@@ -83,6 +83,7 @@ export const LOOKS = {
   chrome: { rough: 0.04, metal: 1, glass: 0 },
   glass: { rough: 0.04, metal: 0, glass: 0.82 },
   frosted: { rough: 0.45, metal: 0, glass: 0.55 },
+  glow: { rough: 0.6, metal: 0, glass: 0, glow: 1 },   // MW.1127: the surface is a light (brightness per colour in settings.glow)
 };
 export const LOOK_KEYS = Object.keys(LOOKS);
 
@@ -110,6 +111,16 @@ export function parseDispersion(v) {
   return a >= ABBE_MIN && a <= ABBE_MAX ? { kind: 'own', abbe: a, ior: null } : null;
 }
 
+/** MW.1127: a glowing colour's brightness in cd/m² (nits): 10 … 100,000, default 1,500; three named steps for the window. */
+export const GLOW_MIN = 10, GLOW_MAX = 100000, GLOW_DEFAULT = 1500;
+export const GLOW_STEPS = Object.freeze({ soft: 300, bright: 1500, very_bright: 10000 });
+/** A brightness value (number or numeric string) → whole nits within the range, or null. */
+export function parseGlow(v) {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) return null;
+  return Math.round(Math.min(GLOW_MAX, Math.max(GLOW_MIN, n)));
+}
+
 /** Fast = the raster render (render-core.js); High quality = path traced (render-pt.js, RC.11 (c)), with a time limit. */
 export const MODES = ['fast', 'hq'];
 export const MINUTES = [0, 1, 5, 15, 60];   // 0 = no limit
@@ -119,13 +130,19 @@ export const DEFAULTS = Object.freeze({
   engine: '',         // 0.8 RE.1 (engines.js): the engine's id; '' = the built-in the mode names (fast | pt)
   engineOpts: {},     // engine id → that engine's own settings (typed fields, cleaned by the engine's list when it is drawn)
   size: 'view2', quality: 'good', sky: 'clear', exposure: 0, edges: false, ground: true,
+  scans: true,        // MW.1190: the shown point-cloud scans appear in the picture as dots (nothing happens without the add-on or a shown scan)
+  dotSize: 0,         // the dots' size in millimetres; 0 = automatic (closes the gaps at the scan's own spacing)
   sun: null,          // null = the model's own sun (its place, date and time); else {month, day, hour} for this render
   looks: {},          // '#rrggbb' | 'default' → a LOOK_KEYS name
+  glow: {},           // MW.1127: '#rrggbb' | 'default' → brightness in cd/m² (10 … 100000) for a colour whose look is 'glow'
   disp: {},           // MW.521: '#rrggbb' | 'default' → 'glass' | 'crystal' | 'diamond' | 'own:<Abbe number>' (absent = none); only a look that lets light through
   turbidity: 3,       // 0.7 RN.3: the physical sky's haze, 2 (very clear) … 10 (hazy)
   envRotation: 0,     // the sky picture turned about up, degrees
   envExposure: 0,     // the sky picture's brightness, stops
   hdriName: '',       // the sky picture's file name (the picture itself is kept for the session, not in settings)
+  horizonName: '',    // MW.1090: the horizon picture's file name (kept for the session, as the sky picture)
+  horizonTurn: 0,     // where the horizon picture starts around the model, degrees 0 … 360
+  horizonTop: 10,     // how high the horizon picture reaches, degrees 2 … 45
   ies: {},            // lamp name → {file, text}: an IES (LM-63) light profile for the lamps of that name
   // 0.7 RN.4, the physical camera (pt-camera.js; the path tracer on the graphics card, except exposure which every engine uses)
   exposureMode: 'slider',   // 'slider' (the Brightness slider only) | 'camera' (f-stop, shutter and ISO set it, + the slider)
@@ -224,13 +241,19 @@ export function cleanSettings(obj) {
     exposure: Math.round(num(o.exposure, -3, 3, 0) * 10) / 10,
     edges: o.edges === true,
     ground: o.ground !== false,
+    scans: o.scans !== false,
+    dotSize: Number.isFinite(Number(o.dotSize)) && Number(o.dotSize) > 0 ? Math.min(1000, Math.max(0.5, Math.round(Number(o.dotSize) * 10) / 10)) : 0,
     sun: null,
     looks: {},
+    glow: {},
     disp: {},
     turbidity: Math.round(num(o.turbidity, 2, 10, DEFAULTS.turbidity) * 2) / 2,
     envRotation: Math.round(num(o.envRotation, -180, 180, 0)),
     envExposure: Math.round(num(o.envExposure, -5, 5, 0) * 2) / 2,
     hdriName: typeof o.hdriName === 'string' ? o.hdriName.replace(/[\u0000-\u001f]/g, '').slice(0, 120) : '',
+    horizonName: typeof o.horizonName === 'string' ? o.horizonName.replace(/[\u0000-\u001f]/g, '').slice(0, 120) : '',
+    horizonTurn: ((Math.round(num(o.horizonTurn, -3600, 3600, 0)) % 360) + 360) % 360,
+    horizonTop: Math.round(num(o.horizonTop, 2, 45, DEFAULTS.horizonTop)),
     ies: {},
     exposureMode: o.exposureMode === 'camera' ? 'camera' : 'slider',
     fstop: nearest(o.fstop, CAM_FSTOPS, DEFAULTS.fstop),
@@ -288,6 +311,15 @@ export function cleanSettings(obj) {
       const key = k === 'default' ? k : colorKey(k), d = parseDispersion(v);
       if (!key || !d) continue;
       s.disp[key] = d.kind === 'own' ? 'own:' + Math.round(d.abbe * 10) / 10 : d.kind;
+      if (++n >= 512) break;
+    }
+  }
+  if (o.glow && typeof o.glow === 'object' && !Array.isArray(o.glow)) {
+    let n = 0;
+    for (const [k, v] of Object.entries(o.glow)) {
+      const key = k === 'default' ? k : colorKey(k), g = parseGlow(v);
+      if (!key || g === null) continue;
+      s.glow[key] = g;
       if (++n >= 512) break;
     }
   }
@@ -357,6 +389,7 @@ export function lookFor(key, settings, fallbackColor = '#e6e3dc', ownLook = null
   const L = LOOKS[look] || LOOKS.matte;
   const out = { color: colorKey(key) || colorKey(fallbackColor) || '#e6e3dc', rough: L.rough, metal: L.metal, glass: L.glass, look };
   const d = L.glass > 0 && settings && settings.disp ? parseDispersion(settings.disp[key]) : null;
+  if (L.glow) { const g = settings && settings.glow ? parseGlow(settings.glow[key]) : null; out.glow = g === null ? GLOW_DEFAULT : g; }   // MW.1127
   if (d) { out.dispersion = { abbe: d.abbe }; if (d.ior) out.ior = d.ior; }   // MW.521: ior only when the preset sets it
   return out;
 }

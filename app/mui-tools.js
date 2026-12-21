@@ -25,6 +25,8 @@ import { snapshotModel, changeDerived, placeFloor, placeCeiling, placeRoof } fro
 import { FLOOR_KINDS } from './model-slabs.js';
 import { formatEdges, parseEdges, ROOF_DEFAULTS, presetEdges, roofGeometry, edgeKinds } from './res-roof.js';
 import { loopAt, labelPoint } from './model-rooms.js';
+import { memberProfiles } from './struct-types.js';   // MW.1054: the project's drawn profiles for a roof from a profile
+import { sectionOfProfile } from './res-roofcurved.js';
 import { inPoly } from './model-plan.js';
 import { libraryFrame } from './ifc-place.js';
 
@@ -292,7 +294,18 @@ export function mountMuiTools(ctx) {
     const shp = bind('[data-model-rfshape]', (e) => { rf.shape = e.value; fillSlabOpts(); });
     const rfNum = (sel, key, kind) => { const x = bind(sel, (e) => { if (kind === 'deg') { const d = parsePitch(e.value); if (d > 1 && d < 89.5) rf[key] = d; else host.status(t('model.err.pitch'), true); e.value = fmtPitch(rf[key], S.units); } else len(e, key, rf, 50); }); if (x && document.activeElement !== x) x.value = kind === 'deg' ? fmtPitch(rf[key], S.units) : fmtLen(rf[key], S.units); };
     rfNum('[data-model-rfrise]', 'rise'); rfNum('[data-model-rflower]', 'lower', 'deg'); rfNum('[data-model-rfupper]', 'upper', 'deg'); rfNum('[data-model-rfbreak]', 'brk');
-    if (shp) { shp.value = rf.shape || ''; for (const g of root.querySelectorAll('[data-rfshape-for]')) g.hidden = g.dataset.rfshapeFor !== rf.shape; const pe = root.querySelector('[data-model-rfends]'); if (pe) pe.disabled = rf.shape === 'barrel'; }
+    if (shp) { shp.value = rf.shape || ''; for (const g of root.querySelectorAll('[data-rfshape-for]')) g.hidden = g.dataset.rfshapeFor !== rf.shape; const pe = root.querySelector('[data-model-rfends]'); if (pe) pe.disabled = rf.shape === 'barrel' || rf.shape === 'profile'; }
+    // MW.1054: the picker of the project's profiles, Flip, and the line that says what to do when there is none
+    const prList = (() => { try { return ed() && ed().mid != null ? memberProfiles(new ModelWriter(ed().W, ed().api, ed().mid)) : []; } catch (e) { return []; } })();
+    const rpf = bind('[data-model-rfprofile]', (e) => { rf.profile = e.value; });
+    if (rpf) {
+      if (!rf.profile || !prList.some((p) => p.id === rf.profile)) rf.profile = prList[0]?.id || '';
+      const key = prList.map((p) => p.id + p.name).join('|');
+      if (rpf.dataset.n !== key) { rpf.dataset.n = key; rpf.replaceChildren(...prList.map((p) => el('option', { value: p.id }, p.name))); }
+      rpf.value = rf.profile;
+      const note = root.querySelector('[data-model-rfprofnote]'); if (note) note.textContent = prList.length ? '' : t('res.rf.profile.none');
+    }
+    const rfl = bind('[data-model-rfflip]', (e) => { rf.flip = e.checked; }); if (rfl) rfl.checked = !!rf.flip;
     const fa = bind('[data-model-rffascia]', (e) => { rf.fascia = e.checked; editSelectedRoof({ fascia: e.checked ? ROOF_DEFAULTS.fascia : 0, soffit: e.checked }); });
     if (fa) fa.checked = rf.fascia;
     if (ce.height === null && ctx.level()) ce.height = Math.max(2000, (ctx.levelAbove() ? ctx.levelAbove().elevation - ctx.level().elevation : ctx.level().height) - 304.8);
@@ -310,7 +323,12 @@ export function mountMuiTools(ctx) {
     const m = presetEdges(poly, ctx.wallsOn(storey), ends, at);
     return m ? formatEdges(m) : null;
   }
-  const shapeOf = (rf) => (rf.shape === 'barrel' ? { kind: 'barrel', rise: rf.rise } : rf.shape === 'mansard' ? { kind: 'mansard', lower: rf.lower, upper: rf.upper, brk: rf.brk } : null);
+  const profileShape = (rf) => {   // MW.1054: the line of the chosen profile (null = none: the roof tool then refuses with a message)
+    let p = null; try { p = ed() && ed().mid != null ? memberProfiles(new ModelWriter(ed().W, ed().api, ed().mid)).find((x) => x.id === rf.profile) : null; } catch (e) { p = null; }
+    const r = p ? sectionOfProfile(p.loops[0]) : { error: 'res.err.profilegone' };
+    return { kind: 'profile', profile: rf.profile || '', flip: !!rf.flip, ...(r.error ? {} : { section: r.section, width: r.width }) };
+  };
+  const shapeOf = (rf) => (rf.shape === 'profile' ? profileShape(rf) : rf.shape === 'barrel' ? { kind: 'barrel', rise: rf.rise } : rf.shape === 'mansard' ? { kind: 'mansard', lower: rf.lower, upper: rf.upper, brk: rf.brk } : null);
   const roofOpts = (rf) => ({ thickness: ROOF_DEFAULTS.thickness, fascia: rf.fascia && !rf.shape ? ROOF_DEFAULTS.fascia : 0, soffit: !!rf.fascia && !rf.shape });
   /** What the Floor, Ceiling or Roof tool would cover at p: the room or the building outline round it. */
   function hoverSlab(p, tool) {

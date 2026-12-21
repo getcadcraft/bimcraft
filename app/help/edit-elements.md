@@ -3,7 +3,7 @@ title: Delete, cut, copy and paste building elements
 summary: Pick walls, doors, furniture or anything else in an IFC model; delete them, cut them, or copy and paste them where you click, in place, or on another storey.
 section: tasks
 order: 156
-keywords: match properties, match type, same as, brush, copy settings, same type, delete, remove, erase, cut, copy, paste, duplicate, move, select all, pick all, building element, wall, door, window, stair, opening, undo
+keywords: edit bar, mini toolbar, floating toolbar, selection bar, context toolbar, match properties, match type, same as, brush, copy settings, same type, delete, remove, erase, cut, copy, paste, duplicate, move, select all, pick all, building element, wall, door, window, stair, opening, undo
 ---
 
 ## What you'll do
@@ -21,6 +21,15 @@ Change what is in an IFC model: take out elements you do not want, copy a wall o
 4. To paste, press {{key:Mod+V}} or click {{ui:Paste}}. A see-through box the size of what you copied follows the pointer on the storey chosen in the placing bar. Press {{key:R}} to turn it 90°, then click where it goes. Each click places another copy; press {{key:Esc}} to stop.
 5. Or press {{key:Mod+Shift+V}} ({{ui:More}}, {{ui:Paste in place}}): after a cut the elements go back exactly where they were; after a copy the copy goes right beside the originals.
 6. Click {{ui:Save as IFC}} to download the edited model.
+
+## The edit bar beside the selection
+
+Click a wall, a door, a chair or anything else in the plan or in the 3D view and a small bar appears next to it. It shows the tools you would otherwise look for in the toolbar: for a door or a window the {{ui:Change to}} choices first, then Move, Copy, Rotate, Mirror, Split (a wall) and Delete. {{ui:More…}} at its end opens the whole right-click menu. A button does what the same toolbar button does.
+
+- The bar sits above the picked element, or below it when there is no room above; it follows when you pan or zoom, and it is gone when the element scrolls out of view.
+- It is not there while a tool runs, while you draw or drag, while a menu or a dialog is open, or when nothing is picked. Typed sizes on the element stay as they are.
+- From the keyboard press {{key:Alt+B}} to move focus to the first button, use the arrow keys to move along the bar, {{key:Enter}} to run a button and {{key:Esc}} to go back to the view. You can change the key under Keys.
+- To turn it off, clear {{ui:Show the edit bar beside the selection}} in Settings. The choice is kept on this computer.
 
 ## Right-click for the same tools
 
@@ -50,6 +59,7 @@ A pinned door, window, floor, column or beam is not changed: a click or window t
 
 ## What goes with an element
 
+- **Stairs, ramps, railings and roofs** copy and paste into the same model or another one; see [Copy and paste](topic:copy-paste#insert-from-a-model-file).
 - **Parts:** a stair takes its flights, a curtain wall its panels, anything made of parts takes them all.
 - **Openings:** a wall takes the openings cut in it. Deleting a door or window also takes the opening it filled, so the wall closes, as it does in an authoring program. Deleting a wall drawn in BimCraft also deletes its doors and windows and re-joins the walls left. Deleting a wall from a file made elsewhere leaves its doors and windows where they were.
 - **Data:** a copy has the same type, materials, property sets and quantities as the original, and a new GlobalId. Changing a value on the copy later leaves the original alone.

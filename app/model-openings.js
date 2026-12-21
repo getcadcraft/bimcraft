@@ -75,6 +75,7 @@ const FRAME = 1.5 * IN, LEAF = 1.75 * IN, WFRAME = 2 * IN, WDEPTH = 4.5 * IN, GL
 // ---------------------------------------------------------------------------------------------------------------- reading
 /** MW.272: a sill is above the level, a wall's height above its base: on a raised wall (a course) the top is measured from the base. */
 const raised = (host) => Math.max(0, host.baseOffset || 0);
+const keynoteKey = (w, id) => { const k = w.readPset(id, 'CadCraft_Keynote')?.Key; return k ? String(k) : ''; };
 export function readOpenings(w, storey = null, walls = readWalls(w)) {
   const R = w.hostIndex(), out = [];
   const byId = new Map(walls.map((x) => [x.id, x]));
@@ -101,6 +102,7 @@ export function readOpenings(w, storey = null, walls = readWalls(w)) {
         project: cls === 'IFCWINDOW' && !library ? readProject(w, id) : null,   // 0.14 MW.153: it stands out as a box, bay or bow, else null
         detail: library ? null : readDetail(w, id),   // 0.14 MW.221: the settings of its kind and its glazing bars, else null
         style: library ? null : readStyleId(w, id),   // 0.14 MW.563: the id of its style, else null
+        ...(keynoteKey(w, id) ? { keynote: keynoteKey(w, id) } : {}),   // MW.1093: the keynote picked from the project's table
       });
     }
   }
@@ -152,13 +154,14 @@ function shadeItems(w, op, host) {
 }
 
 /** 0.14 MW.153: the projecting settings a window carries (CadCraft_ProjectingWindow, lengths in the file's unit), as stored, or null. */
-const PROJECT_LEN = { out: 'Out', seat: 'Seat', seatIn: 'SeatIn', head: 'Head', over: 'Overhang', frame: 'Frame', glass: 'Glass' };
+const PROJECT_LEN = { out: 'Out', seat: 'Seat', seatIn: 'SeatIn', head: 'Head', over: 'Overhang', frame: 'Frame', glass: 'Glass', sill: 'SillThickness', sillOut: 'SillPast' };   // MW.1140: the last two only when the sill board is there (an older build ignores them)
 function readProject(w, id) {
   const ps = w.readPset(id, PROJECT_PSET);
   if (!ps || !ps.Kind) return null;
   const raw = { kind: String(ps.Kind) };
   if (ps.Angle !== undefined && ps.Angle !== null) raw.angle = Number(ps.Angle);
   if (ps.Panes !== undefined && ps.Panes !== null) raw.panes = Number(ps.Panes);
+  if (typeof ps.Style === 'string' && ps.Style) raw.style = ps.Style;   // MW.1140: the saved projecting style it follows
   for (const [k, n] of Object.entries(PROJECT_LEN)) if (ps[n] !== undefined && ps[n] !== null) raw[k] = Math.round(Number(ps[n]) * w.unitMm * 1e6) / 1e6;
   return raw;
 }
@@ -166,22 +169,38 @@ function writeProject(w, id, p) {
   dropOwnPset(w, id, PROJECT_PSET);
   if (!p) return;
   const rows = [['Kind', 'IFCLABEL', p.kind]];
-  for (const [k, n] of Object.entries(PROJECT_LEN)) if (p[k] !== undefined) rows.push([n, 'IFCLENGTHMEASURE', round(w.u(p[k]))]);
+  for (const [k, n] of Object.entries(PROJECT_LEN)) if (p[k] !== undefined && (!(k === 'sill' || k === 'sillOut') || p.sill > 0)) rows.push([n, 'IFCLENGTHMEASURE', round(w.u(p[k]))]);
   if (p.angle !== undefined) rows.push(['Angle', 'IFCREAL', p.angle]);
   if (p.panes !== undefined) rows.push(['Panes', 'IFCINTEGER', p.panes]);
+  if (p.style) rows.push(['Style', 'IFCLABEL', p.style]);
   w.upsertPset(id, PROJECT_PSET, rows);
 }
 /** The projecting window's solids, styled as a window's frame and glass (the boards as the frame). */
+/**
+ * FX.1108: a projecting window in a CURVED wall. How far the wall's outer and inner faces lie out of the straight line square to the wall at
+ * the window's middle (the opening's own x axis), at x along the window: + toward the outside. The same circle as wallGeom.at; NaN where the
+ * curve is too tight for the window's width. null for a straight wall.
+ */
+export function curveShifts(host, op) {
+  const k = host.bulge ? wallGeom(host).arc : null;
+  if (!k) return null;
+  const s = op.face === 'right' ? -1 : 1, W = op.width;
+  const mk = (off) => { const rho = k.R - off * k.sg; return (x) => { const dx = x - W / 2; return Math.abs(dx) < rho * 0.98 ? s * k.sg * (rho - Math.sqrt(rho * rho - dx * dx)) : NaN; }; };
+  return { faceShift: mk(s * host.t / 2), innerShift: mk(-s * host.t / 2) };
+}
+/** The wall as projecting-window.js reads it: its thickness and, in a curved wall, where the faces lie. */
+const projWall = (host, op) => ({ t: host.t, ...(curveShifts(host, op) || {}) });
 function projectItems(w, op, host) {
   const style = (k) => w.surfaceStyle(tr(STYLES[k].name), STYLES[k].rgb, STYLES[k].tr);
   const frame = style('frame'), glass = style('glass');
   const s = op.face === 'right' ? -1 : 1, inner = -s * host.t / 2;
-  return projectSolids(op.project, op, host).map((q) => {
+  return projectSolids(op.project, op, projWall(host, op)).map((q) => {
     let { pts, z0, z1 } = q;
     if (q.part === 'seat') {   // 1 mm above the wall's own sill face and inside its inner face, so the two surfaces do not flicker
       z0 += 1; z1 += 1;
       pts = pts.map(([x, y]) => [x, Math.abs(y - inner) < 0.01 ? y + s : y]);
     }
+    if (q.part === 'sill') pts = pts.map(([x, y]) => [x, Math.abs(y - s * host.t / 2) < 0.01 ? y - s : y]);   // MW.1140: its back 1 mm into the wall's outer face, no flicker
     const it = w.extrude(w.profile(pts), z0, z1 - z0);
     w.styleItem(it, q.tag === 'glass' ? glass : frame);
     return it;
@@ -452,9 +471,9 @@ function writeOpening(w, { id, opening }, op, host) {
   const cut = openingCut(host, op, PROUD);   // a curved wall: jambs along the radius
   w.setShape(opening, [w.rep('body', 'Body', 'SweptSolid', [cut ? w.extrude(w.profile(cut), 0, op.height) : w.box(0, fit.y0 - PROUD, 0, op.width, fit.y1 + PROUD, op.height)])]);
   // 0.14 MW.153: a projecting window follows its width: when a change leaves too little room it is cut to what fits, and said so.
-  // In a curved wall the settings are kept but the window is drawn flat.
+  // FX.1108: in a curved wall its front stays flat and its posts, seat and head reach back to the curved face.
   if (op.kind === 'window' && !op.library && op.project) {
-    const fit = fitProject(op.project, op);
+    const fit = fitProject(op.project, op, projWall(host, op));
     if (fit.cut) advise('opening', [[fit.project ? 'projcut' : 'projgone', { v: fit.project ? Math.round(fit.project.out) : 0 }]], op.guid ? { id: op.guid, label: 'Window' } : null);   // i18n-ignore: IFC name
     op.project = fit.project;
   }
@@ -465,7 +484,7 @@ function writeOpening(w, { id, opening }, op, host) {
   else {
     const ev = evaluateFamily(fam, { ...(op.values || {}), ...(op.instance || {}), Width: op.width, Height: op.height }, { wallThickness: t, face: op.face === 'right' ? -1 : 1, ...evalCtx(w) });
     if (!ev.ok) throw Object.assign(new Error(ev.error.key), { key: ev.error.key, fill: ev.error.fill });
-    const projecting = op.kind === 'window' && !!op.project && !host.bulge;   // 0.14 MW.153: the projecting solids stand in for the flat parts
+    const projecting = op.kind === 'window' && !!op.project;   // 0.14 MW.153: the projecting solids stand in for the flat parts
     // 0.14 MW.221: the kinds boxes cannot say (louvres, a drum, garage sections) have their own body, unless the family was edited here
     const special = !projecting && fam.key === type.key && !(fam.revision > 1) ? kindSolids(type, op, t, op.detail) : null;
     const body = projecting ? { type: 'SweptSolid', items: projectItems(w, op, host) } : special ? { type: 'SweptSolid', items: solidItems(w, special) } : bodyItems(w, ev);
@@ -619,10 +638,9 @@ export function updateOpening(w, guid, ch = {}) {
   if (op.sill - (op.kind === 'door' ? 0 : raised(host)) + op.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
   op.offset = off;
   if (ch.project && op.project) {   // 0.14 MW.153: figures asked for are refused, never changed behind the user's back
-    if (host.bulge) throw Object.assign(new Error('model.err.proj.curved'), { key: 'model.err.proj.curved' });
-    const no = projectRefusal(op.project, op);
-    if (no) throw Object.assign(new Error('model.err.proj'), { key: 'model.err.proj' });
-    op.project = fitProject(op.project, op).project;
+    const no = projectRefusal(op.project, op, projWall(host, op));
+    if (no) { const key = no.why === 'curve' ? 'model.err.proj.clear' : 'model.err.proj'; throw Object.assign(new Error(key), { key, ...(no.why === 'curve' ? { fill: { v: Math.round(no.need || 150) } } : {}) }); }
+    op.project = fitProject(op.project, op, projWall(host, op)).project;
   }
   const olp = w.api.GetLine(w.mid, cur.openingId, false).ObjectPlacement.value;
   const hf = hostFrame(host, off, op.width);
@@ -769,12 +787,20 @@ export function openingSymbol(op, wall) {
       const ext = P(x0, face + s * (type.leaves === 2 ? (W - 2 * f) / 2 : W - 2 * f)), ext2 = P(x1, face + s * (type.leaves === 2 ? (W - 2 * f) / 2 : W - 2 * f));
       out.poly = [P(x0, -s * t / 2), P(x1, -s * t / 2), ext2, ext];
     }
-  } else if (op.project && !wall.bulge && projectPlan(op.project, op, wall).outline.length) {
+  } else if (op.project && projectPlan(op.project, op, projWall(wall, op)).outline.length) {
     // 0.14 MW.153: a projecting window: the frame's outer line, a glass line a side, and the seat's edge where it comes into the room
-    const plan = projectPlan(op.project, op, wall), line = ([a, b]) => seg(P(x0 + a[0], a[1]), P(x0 + b[0], b[1]));
-    out.lines.push(...plan.outline.map(line));
+    // FX.1108: in a curved wall its flat front is drawn flat: the points are in the opening's own straight axes (square to the wall at its middle)
+    const plan = projectPlan(op.project, op, projWall(wall, op));
+    let Q = P, Qx = x0;
+    if (wall.bulge) {
+      const g = wallGeom(wall), sc = x0 + W / 2, Mm = g.at(sc, 0), T = g.tan(sc);
+      Q = (a, b) => [Mm[0] + T[0] * (a - W / 2) - T[1] * b, Mm[1] + T[1] * (a - W / 2) + T[0] * b]; Qx = 0;
+    }
+    const line = ([a, b]) => seg(Q(Qx + a[0], a[1]), Q(Qx + b[0], b[1]));
+    out.lines.push(...plan.outline.map(line), ...plan.legs.map(line));
     out.thin.push(...plan.glass.map(line), ...plan.seat.map(line));
-    out.poly = [P(x0, -s * t / 2), P(x1, -s * t / 2), P(x1, s * t / 2), ...plan.outline.map(([, b]) => b).slice(0, -1).reverse().map(([a, b]) => P(x0 + a, b)), P(x0, s * t / 2)];
+    out.lines.push(...(plan.sill || []).map(line));   // MW.1140: the sill board's outer line outside the frame line
+    out.poly = wall.bulge ? [P(x0, -s * t / 2), P(x1, -s * t / 2), P(x1, s * t / 2), ...plan.outline.map(([, b]) => b).slice(0, -1).reverse().map(([a, b]) => Q(a, b)), P(x0, s * t / 2)] : [P(x0, -s * t / 2), P(x1, -s * t / 2), P(x1, s * t / 2), ...plan.outline.map(([, b]) => b).slice(0, -1).reverse().map(([a, b]) => P(x0 + a, b)), P(x0, s * t / 2)];
   } else {
     // a window: the frame line on its face, the glass line in the middle (two for sashes that pass), the sill on the other face
     const d = Math.min(WDEPTH, t), yf = s > 0 ? t / 2 - d : -t / 2, yb = yf + d, gy = (yf + yb) / 2;

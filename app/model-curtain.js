@@ -21,6 +21,9 @@
  *              from the frame's origin), SpacingU / SpacingV (0 = lines set one by one), Border, MullionWidth, MullionDepth,
  *              PanelThickness, Panels, Mullions, MullionLength.
  *
+ *   MW.1027: three more settings in the set, written only when chosen (or once had): MullionMaterial, FrameMaterial (border and head
+ *   pieces; absent = as the mullions), PanelMaterial: a project material's name. Absent = aluminum mullions and frame, glass panes.
+ *   readCurtains gives them as c.materials { mullion, frame, panel } ('' = default). A name the project lacks is kept as it is.
  *   CURTAIN_DEFAULTS, MULLION_PROFILES [{ key, width, depth }]
  *   wallCurtain({ a, b, z, height }) → { frame, outline }      the frame and rectangle of a system drawn from a to b (model mm)
  *   readCurtains(w) → [{ id, guid, storey, source, host, frame, outline, linesU, linesV, spacingU, spacingV, border, mullion,
@@ -38,23 +41,50 @@ import { t as tr } from './i18n.js';
 import { fromPlane, linePlane, polyArea, frame as makeFrame } from './workplane/plane.js';
 import { layoutCurtain, cleanLines, linesAtSpacing, addLine, moveLine, removeLine, setMullions, linesText, parseLines } from './curtain/layout.js';
 import { frameRows, frameFrom, localOf } from './model-workplane.js';
+import { readMaterials } from './project-materials.js';   // MW.1027: the project's materials (name, color) for the three pieces' settings
+import { curveOf, facetLayout, MAX_BULGE } from './curtain-arc.js';   // FX.1112: a system along an arc
 import { cutCurtain, topLine } from './curtain-roof-cut.js';   // MW.494: a system's top cut by a roof
 
 export const CURTAIN_PSET = 'CadCraft_CurtainSystem';
 export const MULLION_PROFILES = [{ key: '50x150', width: 50, depth: 150 }, { key: '65x150', width: 65, depth: 150 }, { key: '50x100', width: 50, depth: 100 }, { key: '80x200', width: 80, depth: 200 }];
+/** MW.1027: the three material settings (the project's material names; '' = the default: aluminum mullions, frame as mullions, glass panes). */
+export const MATERIAL_KEYS = [['mullion', 'MullionMaterial'], ['frame', 'FrameMaterial'], ['panel', 'PanelMaterial']];
+const noMats = () => ({ mullion: '', frame: '', panel: '' });
+const cleanMats = (m) => { const o = noMats(); for (const [k] of MATERIAL_KEYS) o[k] = typeof m?.[k] === 'string' ? m[k].trim().slice(0, 100) : ''; return o; };
+const hexRgb = (h) => (/^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) / 255 * 1000) / 1000) : null);
 export const CURTAIN_DEFAULTS = { spacingU: 1500, spacingV: 0, border: true, mullions: true, mullion: { width: 50, depth: 150 }, panel: { thickness: 25 }, height: 3000 };
 /** MW.494: wall-shape.js hands in the roof reader a wall's attach uses (a Node run without it writes the square system). */
 let ROOF = null;
 export function setCurtainRoofHooks(h) { ROOF = h && typeof h.under === 'function' ? h : null; }
+const val2 = (v) => (v === undefined || v === null || v === '-' ? '' : String(v));
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
-export function wallCurtain({ a, b, z = 0, height }) {
+/**
+ * FX.1112: `bulge` (the wall's: tan of a quarter of the angle it turns; + bows to the right of a → b) draws the system along an arc from a
+ * to b. Its frame is the chord's; its outline is the UNROLLED rectangle, as wide as the arc is long.
+ */
+export function wallCurtain({ a, b, z = 0, height, bulge = 0 }) {
   const F = linePlane(a, b, z);
   if (!F) return null;
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  return { frame: F, outline: [[0, 0], [L, 0], [L, height], [0, height]] };
+  const C = Math.hypot(b[0] - a[0], b[1] - a[1]), bg = Math.abs(bulge) > 1e-9 ? Math.max(-MAX_BULGE, Math.min(MAX_BULGE, bulge)) : 0;
+  const L = bg ? 4 * Math.atan(Math.abs(bg)) * (C / 2 / Math.sin(2 * Math.atan(Math.abs(bg)))) : C;
+  return { frame: F, outline: [[0, 0], [L, 0], [L, height], [0, height]], ...(bg ? { bulge: bg } : {}) };
+}
+/** A rectangle outline (axis-aligned, from u 0): the only shape an arc system can have. */
+const isRect = (o) => o.length === 4 && o.every((p) => p.every(Number.isFinite)) && new Set(o.map((p) => Math.round(p[0] * 1000))).size === 2 && new Set(o.map((p) => Math.round(p[1] * 1000))).size === 2;
+/** The layout of a system as it is made: the grid's, and for an arc system its flat bays (curtain-arc.js). */
+function layoutOf(c, strict = false) {
+  const L = layoutCurtain(c);
+  if (L.error || !(Math.abs(Number(c.bulge) || 0) > 1e-9)) return L;
+  if (Math.abs(c.bulge) > MAX_BULGE + 1e-9) { if (strict) refuse('model.err.cw.bulge'); return L; }
+  if (!isRect(c.outline) || c.source === 'face') { if (strict) refuse('model.err.cw.curvedshape'); return L; }
+  if (strict && c.attachTop) refuse('model.err.cw.curvedattach');
+  const F = facetLayout(L, c.bulge);
+  return { ...L, panels: F.panels, mullions: F.mullions, totals: F.totals, curved: true };
 }
 
+/** A vector given as parts along the frame's x, n and y (the arc layout's) → the level's own axes. */
+const plane3 = (Lc, F, [cx, cn, cv]) => Lc.D([F.x[0] * cx + F.n[0] * cn + F.y[0] * cv, F.x[1] * cx + F.n[1] * cn + F.y[1] * cv, F.x[2] * cx + F.n[2] * cn + F.y[2] * cv]);
 function kids(w, id) {
   for (const rid of ids(w.api, w.mid, 'IFCRELAGGREGATES')) { const r = w.api.GetLine(w.mid, rid, false); if (r.RelatingObject?.value === id) return (r.RelatedObjects || []).map((h) => h.value); }
   return [];
@@ -77,12 +107,14 @@ export function readCurtains(w) {
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, source: ps.Source === 'face' ? 'face' : 'line', host: ps.Host && ps.Host !== '-' ? String(ps.Host) : '',
       frame: F, outline, linesU: parseLines(ps.GridU), linesV: parseLines(ps.GridV), spacingU: mm(ps.SpacingU), spacingV: mm(ps.SpacingV), border: ps.Border === true || String(ps.Border) === 'true',
       mullion: { width: mm(ps.MullionWidth), depth: mm(ps.MullionDepth) }, panel: { thickness: mm(ps.PanelThickness) },
+      materials: cleanMats({ mullion: val2(ps.MullionMaterial), frame: val2(ps.FrameMaterial), panel: val2(ps.PanelMaterial) }), hadMat: MATERIAL_KEYS.some(([, k]) => ps[k] !== undefined),
+      bulge: Number(ps.Bulge) || 0,
       attachTop: ps.AttachTop && ps.AttachTop !== '-' ? String(ps.AttachTop) : '', hadAttach: ps.AttachTop !== undefined, cutKey: ps.CutKey ? String(ps.CutKey) : '',
       parts, plates: parts.filter((p) => plates.has(p)), members: parts.filter((p) => !plates.has(p)),
     };
-    const L0 = layoutCurtain(c);
+    const L0 = layoutOf(c);
     c.totals = L0.totals;
-    if (c.attachTop && c.source === 'line' && ROOF) {   // MW.494: the counts, areas and lengths of the pieces the roof leaves
+    if (c.attachTop && c.source === 'line' && ROOF && !L0.curved) {   // MW.494: the counts, areas and lengths of the pieces the roof leaves
       try { const top = roofTop(w, c, L0), cl = top && cutLayout(L0, top); if (cl) { c.totals = { ...cl.totals, area: cl.totals.net }; c.cut = { top, heads: cl.cut.heads.length, headLength: cl.cut.totals.headLength, dropped: cl.cut.dropped }; } } catch (e) { if (!e.key) throw e; }
     }
     out.push(c);
@@ -133,39 +165,55 @@ export function regenCurtainRoofs(w) {
 
 /** The system's parts again (panes and mullion pieces), its sets and quantities. */
 function writeCurtain(w, c) {
-  let L = layoutCurtain(c);
+  let L = layoutOf(c, true);
   if (L.error) refuse('model.err.cw.outline');
-  const top = roofTop(w, c, L);
+  const top = L.curved ? null : roofTop(w, c, L);
   if (top) L = cutLayout(L, top);
   if (!L.panels.length && !L.mullions.length) refuse('model.err.cw.none');
   const old = kids(w, c.id);
   if (old.length) w.dropProduct(old);
   const st = w.api.GetLine(w.mid, c.storey, false), lp = st.ObjectPlacement.value, F = c.frame, Lc = localOf(w, c.storey);
   const n = Lc.D(F.n), x = Lc.D(F.x), y = Lc.D(F.y);
-  const glass = w.material(tr('curtain.mat.glass')), alu = w.material(tr('curtain.mat.aluminium'));
+  const mats = cleanMats(c.materials), aluName = tr('curtain.mat.aluminium'), glassName = tr('curtain.mat.glass');
+  let lib = [];
+  try { lib = readMaterials(w); } catch (e) { lib = []; }   // a damaged library: the pieces keep the names, the gray
+  /** MW.1027: a piece's material and style: '' = the default (same names as before); a name = that project material, its color, else gray. */
+  const spec = (name, dflt, solidDefault) => {
+    if (!name || name === dflt.name) return dflt;
+    const m = lib.find((x) => x.name === name) || lib.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    const rgb = hexRgb(m?.color) || [0.56, 0.58, 0.6];
+    return { name, mat: w.material(name), style: w.surfaceStyle(name + ' (CadCraft curtain system)', rgb, solidDefault && m?.fill === 'none' ? 0.6 : 0) };   // i18n-ignore: style name kept in the IFC
+  };
+  const glassMat = w.material(glassName), aluMat = w.material(aluName);   // the order the file has always had: glass, aluminum, their styles
   const glassStyle = w.surfaceStyle('Glass (CadCraft curtain system)', [0.62, 0.8, 0.9], 0.6), aluStyle = w.surfaceStyle('Aluminum (CadCraft curtain system)', [0.56, 0.58, 0.6], 0);   // i18n-ignore: style names kept in the IFC
+  const aluD = { name: aluName, mat: aluMat, style: aluStyle }, glassD = { name: glassName, mat: glassMat, style: glassStyle };
+  const inner = spec(mats.mullion, aluD, false), frame = mats.frame ? spec(mats.frame, aluD, false) : inner, pane = spec(mats.panel, glassD, true);
   const T = c.panel.thickness, MW = c.mullion.width, MD = c.mullion.depth;
   const made = [];
   for (const p of L.panels) {
     const name = w.L(tr('curtain.panel'));
     const id = w.make('IFCPLATE', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['CURTAIN_PANEL'] : []));
-    const solid = w.extrudeAt(w.profile(p.glass), w.axisFrame(Lc.P(fromPlane(F, 0, 0, -T / 2)), n, x), T);
-    w.styleItem(solid, glassStyle);
+    // an arc system: a flat plate in its bay's plane (X along the chord, N toward n); its normal and its along-vector from the bay
+    const solid = L.curved
+      ? w.extrudeAt(w.profile(p.poly), w.axisFrame(Lc.P(fromPlane(F, p.origin[0] - p.z[0] * T / 2, 0, p.origin[1] - p.z[1] * T / 2)), plane3(Lc, F, [p.z[0], p.z[1], 0]), plane3(Lc, F, [p.x[0], p.x[1], 0])), T)
+      : w.extrudeAt(w.profile(p.glass), w.axisFrame(Lc.P(fromPlane(F, 0, 0, -T / 2)), n, x), T);
+    w.styleItem(solid, pane.style);
     w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
-    w.associateMaterial(id, glass);
+    w.associateMaterial(id, pane.mat);
     w.upsertQto(id, 'Qto_PlateBaseQuantities', [['Width', 'length', T], ['Perimeter', 'length', p.perimeter], ['GrossArea', 'area', p.gross], ['NetArea', 'area', p.net], ['NetVolume', 'volume', p.net * T]]);
     made.push(id);
   }
   for (const m of L.mullions) {
     const name = w.L(tr('curtain.mullion'));
     const id = w.make('IFCMEMBER', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['MULLION'] : []));
-    const du = (m.b[0] - m.a[0]) / m.length, dv = (m.b[1] - m.a[1]) / m.length;
-    const along = [x[0] * du + y[0] * dv, x[1] * du + y[1] * dv, x[2] * du + y[2] * dv], across = [-x[0] * dv + y[0] * du, -x[1] * dv + y[1] * du, -x[2] * dv + y[2] * du];
+    const du = m.along ? 0 : (m.b[0] - m.a[0]) / m.length, dv = m.along ? 0 : (m.b[1] - m.a[1]) / m.length;
+    const along = m.along ? plane3(Lc, F, m.along) : [x[0] * du + y[0] * dv, x[1] * du + y[1] * dv, x[2] * du + y[2] * dv], across = m.along ? plane3(Lc, F, m.across) : [-x[0] * dv + y[0] * du, -x[1] * dv + y[1] * du, -x[2] * dv + y[2] * du];
     const prof = w.make('IFCRECTANGLEPROFILEDEF', 'AREA', null, w.H(w.make('IFCAXIS2PLACEMENT2D', w.H(w.point2(0, 0)), null)), round(w.u(MW)), round(w.u(MD)));
-    const solid = w.extrudeAt(prof, w.axisFrame(Lc.P(fromPlane(F, m.a[0], m.a[1], 0)), along, across), m.length);
-    w.styleItem(solid, aluStyle);
+    const solid = w.extrudeAt(prof, w.axisFrame(Lc.P(m.along ? fromPlane(F, m.a[0], m.a[2], m.a[1]) : fromPlane(F, m.a[0], m.a[1], 0)), along, across), m.length);
+    const piece = m.kind === 'border' || m.kind === 'head' ? frame : inner;
+    w.styleItem(solid, piece.style);
     w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
-    w.associateMaterial(id, alu);
+    w.associateMaterial(id, piece.mat);
     w.upsertPset(id, 'Pset_MemberCommon', [['Span', 'IFCPOSITIVELENGTHMEASURE', round(w.u(m.length))], ['IsExternal', 'IFCBOOLEAN', true]]);
     w.upsertQto(id, 'Qto_MemberBaseQuantities', [['Length', 'length', m.length], ['CrossSectionArea', 'area', MW * MD], ['NetVolume', 'volume', MW * MD * m.length]]);
     made.push(id);
@@ -177,14 +225,16 @@ function writeCurtain(w, c) {
   w.upsertPset(c.id, CURTAIN_PSET, [['Source', 'IFCLABEL', c.source === 'face' ? 'face' : 'line'], ['Host', 'IFCLABEL', c.host || '-'], ...frameRows(w, F),
     ['Outline', 'IFCTEXT', JSON.stringify(L.outline.map((p) => [round(p[0], 3), round(p[1], 3)]))], ['GridU', 'IFCTEXT', linesText(L.linesU) || '-'], ['GridV', 'IFCTEXT', linesText(L.linesV) || '-'],
     Lm('SpacingU', c.spacingU), Lm('SpacingV', c.spacingV), ['Border', 'IFCBOOLEAN', !!c.border], Lm('MullionWidth', MW), Lm('MullionDepth', MD), Lm('PanelThickness', T),
+    ...(Math.abs(c.bulge || 0) > 1e-9 ? [['Bulge', 'IFCREAL', round(c.bulge, 9)]] : []),
     ['Panels', 'IFCINTEGER', tt.panels], ['Mullions', 'IFCINTEGER', tt.mullions], Lm('MullionLength', tt.mullionLength),
+    ...(MATERIAL_KEYS.some(([k]) => mats[k]) || c.hadMat ? MATERIAL_KEYS.map(([k, name]) => [name, 'IFCLABEL', mats[k] || '-']) : []),
     ...(c.attachTop || c.hadAttach ? [['AttachTop', 'IFCLABEL', c.attachTop || '-'], ['CutKey', 'IFCTEXT', keyOf(top) || '-']] : [])]);
   return L;
 }
 
 /** A spec made whole: the grid from its spacings when no lines were given. */
 function whole(spec) {
-  const s = { ...CURTAIN_DEFAULTS, ...spec, mullion: { ...CURTAIN_DEFAULTS.mullion, ...(spec.mullion || {}) }, panel: { ...CURTAIN_DEFAULTS.panel, ...(spec.panel || {}) } };
+  const s = { ...CURTAIN_DEFAULTS, ...spec, mullion: { ...CURTAIN_DEFAULTS.mullion, ...(spec.mullion || {}) }, panel: { ...CURTAIN_DEFAULTS.panel, ...(spec.panel || {}) }, materials: cleanMats(spec.materials) };
   s.outline = (spec.outline || []).map((p) => [Number(p[0]), Number(p[1])]);
   if (s.outline.length >= 3 && polyArea(s.outline) < 0) s.outline.reverse();
   const us = s.outline.map((p) => p[0]), vs = s.outline.map((p) => p[1]);
@@ -192,6 +242,7 @@ function whole(spec) {
   s.linesU = spec.linesU ? cleanLines(spec.linesU, Math.min(...us), Math.max(...us)) : linesAtSpacing(Math.min(...us), Math.max(...us), s.spacingU, on);
   s.linesV = spec.linesV ? cleanLines(spec.linesV, Math.min(...vs), Math.max(...vs)) : linesAtSpacing(Math.min(...vs), Math.max(...vs), s.spacingV, on);
   if (!on && spec.border === undefined) s.border = false;
+  s.bulge = Number(spec.bulge) || 0;
   return s;
 }
 /** MW.271: a system made again, or a new one beside `like`, inside a running writer (line-elements.js). */
@@ -216,7 +267,7 @@ export function placeCurtain(spec) {
     const id = w.make('IFCCURTAINWALL', g, w.ownerHistory(), w.L(tr('curtain.system')), null, null, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['NOTDEFINED'] : []));
     w.noteGuid(g, id);
     w.contain(id, storey);
-    writeCurtain(w, { ...s, id, storey, frame: F });
+    writeCurtain(w, { ...s, id, storey, frame: F, bulge: s.bulge });
     return { id, ids: [id], made: new Map([[g, id]]), guid: g };
   });
 }
@@ -238,10 +289,20 @@ const find = (w, guid) => { const c = readCurtains(w).find((x) => x.guid === gui
 export function changeCurtain(guid, ch) {
   const c0 = { ...ch };
   return op((w) => {
-    const c = find(w, guid), n = { ...c, ...c0, mullion: { ...c.mullion, ...(c0.mullion || {}) }, panel: { ...c.panel, ...(c0.panel || {}) } };
+    const c = find(w, guid), n = { ...c, ...c0, mullion: { ...c.mullion, ...(c0.mullion || {}) }, panel: { ...c.panel, ...(c0.panel || {}) }, materials: { ...c.materials, ...(c0.materials || {}) } };
     if (c0.frame) n.frame = makeFrame(c0.frame.o, c0.frame.n, c0.frame.x);
     writeCurtain(w, n);
     return { id: c.id, ids: [c.id] };
+  });
+}
+/** MW.1027: the material settings of several systems at once, ONE undo step (`mats` { mullion?, frame?, panel? }, '' = the default). */
+export function curtainMaterials(guids, mats) {
+  const list = [...guids], m = { ...mats };
+  return op((w) => {
+    const all = readCurtains(w), mine = list.map((x) => all.find((c) => c.guid === x)).filter(Boolean);
+    if (!mine.length) refuse('model.err.cw.gone');
+    for (const c of mine) writeCurtain(w, { ...c, materials: { ...c.materials, ...m }, hadMat: true });
+    return { id: mine[0].id, ids: mine.map((c) => c.id) };
   });
 }
 export function moveCurtain(guid, d) {

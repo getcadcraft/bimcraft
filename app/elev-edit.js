@@ -126,7 +126,7 @@ export function kindItems(F, snap) {
     const eave = wl.elevation + (r.plate > 0 ? r.plate : tall) - F.base;
     // MW.367: a barrel's crown is its rise; a mansard's top is the break plus its upper run (a pick box, like the gable guess)
     const half = (sp[1] - sp[0]) / 2, sh = r.shape;
-    const rise = sh && sh.kind === 'barrel' ? sh.rise + (r.thickness || 0) : sh && sh.kind === 'mansard' ? sh.brk + Math.max(0, half - sh.brk / Math.tan(sh.lower * Math.PI / 180)) * Math.tan(sh.upper * Math.PI / 180) : Math.tan(Math.min(80, Math.max(1, r.pitch || 20)) * Math.PI / 180) * half;   // to the ridge, taking the roof as a gable across the view (a pick box)
+    const rise = sh && (sh.kind === 'barrel' || sh.kind === 'profile') ? sh.rise + (r.thickness || 0) : sh && sh.kind === 'mansard' ? sh.brk + Math.max(0, half - sh.brk / Math.tan(sh.lower * Math.PI / 180)) * Math.tan(sh.upper * Math.PI / 180) : Math.tan(Math.min(80, Math.max(1, r.pitch || 20)) * Math.PI / 180) * half;   // to the ridge, taking the roof as a gable across the view (a pick box)
     out.slabs.push({ guid: r.guid, kind: 'roof', storey: wl.id, x0: sp[0], x1: sp[1], y0: eave, y1: eave + Math.max(rise, r.thickness || 100), eave: eave + F.base, level: wl.guid });
   }
   for (const b of snap.beams || []) {
@@ -136,7 +136,8 @@ export function kindItems(F, snap) {
     if (L < 1 || !seen([(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2], b.width || 0)) continue;
     const u = [(b.b[0] - b.a[0]) / L, (b.b[1] - b.a[1]) / L], xa = dot(b.a, F.right), xb = dot(b.b, F.right), pad = (b.width || 0) / 2 * Math.abs(dot(u, F.dir));
     const top = l.elevation + b.top - F.base, depth = b.depth > 0 ? b.depth : 300;
-    out.beams.push({ guid: b.guid, x0: Math.min(xa, xb) - pad, x1: Math.max(xa, xb) + pad, y0: top - depth, y1: top, xa, xb, inPlane: !b.bulge && Math.abs(dot(u, F.dir)) <= SIN10 });
+    const rise = b.endRise || 0;   // MW.1083: a sloped beam's box spans both ends
+    out.beams.push({ guid: b.guid, x0: Math.min(xa, xb) - pad, x1: Math.max(xa, xb) + pad, y0: top - depth + Math.min(0, rise), y1: top + Math.max(0, rise), xa, xb, inPlane: !b.bulge && Math.abs(dot(u, F.dir)) <= SIN10 });
   }
   for (const c of snap.columns || []) {
     const l = lv(c.storey);

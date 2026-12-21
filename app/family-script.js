@@ -9,6 +9,7 @@
  *   -- input shelves = 3 in 0..20 integer          (kinds: length (default), angle, number, integer, yesno; lengths in mm)
  *   -- input style = "open" of open, closed        (a choice)        -- input finish = "" material        (a project material)
  *   -- handle width at (width, 0, height / 2) along x      (the place is expressions of the inputs; along: x | y | z)
+ *   -- connector supply pipe chw_supply at (0, depth / 2, 150) toward -x size 20 in "Supply"   (a pipe or duct connection; in | out, in by default)
  *
  * Running it (family-script-run.js, in the scripting add-on's sealed worker) yields plain solids, booleans and sub-components,
  * the same as a family made by hand. A build is kept by its stamp (script + input values): in memory, and in the recipe's `builds`,
@@ -25,6 +26,9 @@ const NUM = '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?';
 const CHOICE_RE = /^(?:--|#)\s*input\s+([A-Za-z_]\w*)\s*=\s*"([^"\\]{0,60})"\s*(?:of\s+(.+?)|(material))\s*$/;
 const INPUT_RE = new RegExp('^(?:--|#)\\s*input\\s+([A-Za-z_]\\w*)\\s*=\\s*(' + NUM + '|true|false)(?:\\s+in\\s+(' + NUM + ')\\s*\\.\\.\\s*(' + NUM + '))?(?:\\s+([a-z]+))?\\s*$');
 const HANDLE_RE = /^(?:--|#)\s*handle\s+([A-Za-z_]\w*)\s+at\s*\((.*)\)\s*along\s*\(?\s*([xyz]|1\s*,\s*0\s*,\s*0|0\s*,\s*1\s*,\s*0|0\s*,\s*0\s*,\s*1)\s*\)?\s*$/;
+// connector <id> <pipe|duct> <system> at (<x>, <y>, <z>) toward <+x|-x|+y|-y|+z|-z> size <expr> [in|out] ["Name"]   (the tail is cut apart in code: no nested quantifiers)
+const CONNECTOR_RE = /^(?:--|#)\s*connector\s+([a-z][a-z0-9_-]{0,23})\s+(pipe|duct)\s+([a-z][a-z0-9_-]{0,23})\s+at\s*\(([^()]*(?:\([^()]*\)[^()]*){0,6})\)\s*toward\s+([+-][xyz])\s+size\s+(.{1,400})$/;
+const MAX_CONNECTORS = 24;
 const LUA_WORDS = new Set(['and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'goto', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while',
   // Python's words
   'as', 'assert', 'async', 'await', 'class', 'continue', 'def', 'del', 'except', 'finally', 'from', 'global', 'import', 'is', 'lambda', 'nonlocal', 'pass', 'raise', 'try', 'with', 'yield', 'None', 'True', 'False', 'json', 'range', 'len',
@@ -46,7 +50,7 @@ function splitTop(text) {
 
 /** → { ok, inputs: [{ key, kind, value, min?, max? }], handles: [{ input, at: [x, y, z], axis }] } | { ok: false, line, code, name } */
 export function parseDeclared(text) {
-  const inputs = [], handles = [];
+  const inputs = [], handles = [], connectors = [], conLines = [];
   const lines = String(text ?? '').split(/\r?\n/);
   const bad = (i, code, name = '') => ({ ok: false, line: i + 1, code, name: String(name).slice(0, 40) });
   for (let i = 0; i < lines.length; i++) {
@@ -84,6 +88,21 @@ export function parseDeclared(text) {
       const axis = /^[xyz]$/.test(m[3]) ? m[3] : 'xyz'[m[3].replace(/\s/g, '').split(',').indexOf('1')];
       handles.push({ input: m[1], at, axis, line: i + 1 });
       if (handles.length > 20) return bad(i, 'toomany');
+    } else if (/^(?:--|#)\s*connector\b/.test(s)) {
+      const m = s.match(CONNECTOR_RE);
+      if (!m) return bad(i, 'connector');
+      let tail = m[6].trim(), name = '';
+      const nm = tail.match(/\s*"([^"\\]{0,60})"\s*$/);
+      if (nm) { name = nm[1].trim(); tail = tail.slice(0, nm.index).trim(); }
+      let flow = 'in';
+      const fm = tail.match(/\s+(in|out)$/);
+      if (fm) { flow = fm[1]; tail = tail.slice(0, fm.index).trim(); }
+      const at = splitTop(m[4]);
+      if (at.length !== 3 || at.some((x) => !x || x.length > 300 || !parse(x).ok) || !tail || tail.length > 300 || !parse(tail).ok) return bad(i, 'connector', m[1]);
+      if (connectors.some((c) => c.id === m[1])) return bad(i, 'name', m[1]);
+      connectors.push({ id: m[1], domain: m[2], system: m[3], x: at[0], y: at[1], z: at[2], dir: m[5], size: tail, flow, ...(name ? { name } : {}) });
+      conLines.push(i + 1);
+      if (connectors.length > MAX_CONNECTORS) return bad(i, 'toomany');
     }
   }
   const numeric = inputs.filter((p) => p.kind !== 'text' && p.kind !== 'material').map((q) => q.key);
@@ -92,7 +111,11 @@ export function parseDeclared(text) {
     if (!p || p.kind === 'yesno' || !numeric.includes(p.key)) return bad(h.line - 1, 'handleinput', h.input);
     for (const x of h.at) if (!parse(x, numeric).ok) return bad(h.line - 1, 'handle', h.input);
   }
-  return { ok: true, inputs, handles };
+  for (let k = 0; k < connectors.length; k++) {
+    const c = connectors[k];
+    for (const x of [c.x, c.y, c.z, c.size]) if (!parse(x, numeric).ok) return bad(conLines[k] - 1, 'connector', c.id);
+  }
+  return { ok: true, inputs, handles, connectors };
 }
 
 /** A value held inside its declared range (whole for an integer). */

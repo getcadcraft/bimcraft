@@ -41,6 +41,19 @@ export const BEAM_DEFAULTS = { shape: 'rect', width: 300, depth: 500, section: '
  *  volume are along the centre arc; column cuts are not made on a curved beam. Errors: struct.err.beam.arc (turns more than 270°),
  *  struct.err.beam.radius (radius under half the section width). */
 export const beamArcPoints = (a, b, bulge) => { const k = arcOf(a, b, bulge); if (!k) return [a, b]; const step = Math.min(4 * Math.PI / 180, 2 * Math.acos(Math.max(0, 1 - 0.5 / k.R))); return [a, ...arcPoints(a, b, bulge, Math.max(step, 1e-4)), b]; };
+/** MW.1083: a beam with one end higher than the other carries CadCraft_Beam.EndRise (mm, + = end B higher; 0 or absent = level). The
+ *  body is ONE extrusion of the section from the top at A to the top at B, square to the beam (ends are square cuts, not plumb). top
+ *  stays the top at A; topB = top + endRise; trueLen = the length along the slope (Length, volume, weight use it; Span stays the plan
+ *  length; Pset_BeamCommon.Slope is the angle in the file's angle unit). Errors: struct.err.beam.slope (over 45 degrees),
+ *  struct.err.beam.slopearc (a rise on a curved beam). No column cut-backs on a sloped beam. An older build reads the beam level. */
+export const BEAM_SLOPE_MAX = 45;
+export const beamTrueLen = (len, rise) => Math.hypot(len, rise || 0);
+const angleK = (w) => {
+  if (w._angleK !== undefined) return w._angleK;
+  let k = 1;
+  try { for (const id of ids(w.api, w.mid, 'IFCCONVERSIONBASEDUNIT')) { const u = w.api.GetLine(w.mid, id, false); if (String(val(u.UnitType)) === 'PLANEANGLEUNIT' && /deg/i.test(String(val(u.Name)))) k = 180 / Math.PI; } } catch (e) { /* radians */ }
+  return (w._angleK = k);
+};
 export const CUTS_PSET = 'CadCraft_BeamCuts';
 const END = (v) => (v === 'on' || v === 'off' ? v : '');
 const isTrue = (v) => v === true || /^(\.?T\.?|true)$/i.test(String(v ?? ''));
@@ -105,6 +118,10 @@ export function readBeams(w, storey = null) {
     b.pieces = cut.length ? cut : [[0, b.len]];
     b.netLen = b.pieces.reduce((s, p) => s + p[1], 0);
     b.top = topOf(levels, b);
+    b.endRise = U('EndRise');   // MW.1083
+    b.topB = b.top + b.endRise;
+    b.trueLen = beamTrueLen(b.len, b.endRise);
+    if (b.endRise) { b.pieces = [[0, b.len]]; b.netLen = b.trueLen; }
     out.push(b);
   }
   return out;
@@ -119,6 +136,11 @@ function writeBeam(w, b) {
   const len = arcLength(b.a, b.b, bulge);
   if (!(len >= 100)) refuse('struct.err.beam.short');
   if (arc && arc.R < spec.width / 2) refuse('struct.err.beam.radius');
+  const rise = Number(b.endRise) || 0;
+  if (!Number.isFinite(rise)) refuse('struct.err.beam.slope');
+  if (rise && arc) refuse('struct.err.beam.slopearc');
+  if (rise && Math.abs(Math.atan2(rise, len)) * 180 / Math.PI > BEAM_SLOPE_MAX + 1e-9) refuse('struct.err.beam.slope');
+  const tlen = beamTrueLen(len, rise);
   const top = topOf(readLevels(w), b);
   const ang = Math.atan2(b.b[1] - b.a[1], b.b[0] - b.a[0]) * 180 / Math.PI;
   const st = w.api.GetLine(w.mid, b.storey, false);
@@ -132,27 +154,29 @@ function writeBeam(w, b) {
     w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, b.a[0], b.a[1], 0, ang);
   }
   // the section stands in a frame whose Z runs along the beam: the profile's X is across it, its Y is up
-  const pieces = arc ? [[0, len]] : piecesFor(w, b, top, readBeamCuts(w), readColumns(w), readLevels(w));   // MW.271: the solid stops at column faces
-  const net = pieces.reduce((s, p) => s + p[1], 0);
+  const pieces = arc || rise ? [[0, len]] : piecesFor(w, b, top, readBeamCuts(w), readColumns(w), readLevels(w));   // MW.271: the solid stops at column faces
+  const net = rise ? tlen : pieces.reduce((s, p) => s + p[1], 0);
   const c0 = Math.cos(ang * Math.PI / 180), s0 = Math.sin(ang * Math.PI / 180);
   const loc = (p) => { const dx = p[0] - b.a[0], dy = p[1] - b.a[1]; return [dx * c0 + dy * s0, -dx * s0 + dy * c0]; };   // into the beam's own axes
   const way = arc ? beamArcPoints(b.a, b.b, bulge).map(loc) : [[0, 0], [len, 0]];
   const prof = profileDef(w, spec);
   const body = arc
     ? way.slice(1).map((q, i) => { const p = way[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return w.extrudeAt(prof, w.axisFrame([p[0], p[1], top - spec.depth / 2], [(q[0] - p[0]) / l, (q[1] - p[1]) / l, 0], [-(q[1] - p[1]) / l, (q[0] - p[0]) / l, 0]), l); })
+    : rise ? [w.extrudeAt(profileDef(w, spec), w.axisFrame([tlen === 0 ? 0 : (rise / tlen) * spec.depth / 2, 0, top - (len / tlen) * spec.depth / 2], [len / tlen, 0, rise / tlen], [0, 1, 0]), tlen)]
     : pieces.map(([from, l]) => w.extrudeAt(profileDef(w, spec), w.axisFrame([from, 0, top - spec.depth / 2], [1, 0, 0], [0, 1, 0]), l));
   w.setShape(id, [
     w.rep('body', 'Body', 'SweptSolid', body),
-    w.rep('axis', 'Axis', 'Curve3D', [w.polyline3(way.map((p) => [p[0], p[1], top]))]),
+    w.rep('axis', 'Axis', 'Curve3D', [w.polyline3(way.map((p, i) => [p[0], p[1], top + (rise && i ? rise : 0)]))]),
   ]);
   setTyping(w, id, { cls: 'IFCBEAMTYPE', predefined: 'BEAM', name: spec.name, spec, material: spec.material, cardinal: 8 });
-  w.upsertPset(id, 'Pset_BeamCommon', [['Reference', 'IFCIDENTIFIER', spec.name], ['Span', 'IFCPOSITIVELENGTHMEASURE', round(w.u(len))], ['Slope', 'IFCPLANEANGLEMEASURE', 0],
+  w.upsertPset(id, 'Pset_BeamCommon', [['Reference', 'IFCIDENTIFIER', spec.name], ['Span', 'IFCPOSITIVELENGTHMEASURE', round(w.u(len))], ['Slope', 'IFCPLANEANGLEMEASURE', rise ? round(Math.atan2(rise, len) * angleK(w), 9) : 0],
     ['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
   w.upsertQto(id, 'Qto_BeamBaseQuantities', [['Length', 'length', net], ['CrossSectionArea', 'area', spec.area], ['NetVolume', 'volume', spec.area * net]]);
   if (spec.mass > 0) setWeight(w, id, 'Qto_BeamBaseQuantities', spec.mass * net / 1000);
   const U = (mm) => round(w.u(mm));
   w.upsertPset(id, BEAM_PSET, [
     ['Shape', 'IFCLABEL', spec.shape], ...(spec.profile ? [['ProfileId', 'IFCLABEL', spec.profileId], ['ProfileKey', 'IFCTEXT', profileKey(spec.profile)]] : []), ['Width', 'IFCLENGTHMEASURE', U(spec.width)], ['Depth', 'IFCLENGTHMEASURE', U(spec.depth)], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
+    ...(rise || w.readPset(id, BEAM_PSET)?.EndRise ? [['EndRise', 'IFCLENGTHMEASURE', U(rise)]] : []),
     ...(bulge || w.readPset(id, BEAM_PSET)?.Bulge ? [['Bulge', 'IFCREAL', round(bulge, 9)]] : []),
     ['AX', 'IFCLENGTHMEASURE', U(b.a[0])], ['AY', 'IFCLENGTHMEASURE', U(b.a[1])], ['BX', 'IFCLENGTHMEASURE', U(b.b[0])], ['BY', 'IFCLENGTHMEASURE', U(b.b[1])],
     ...(END(b.cutA) || w.readPset(id, BEAM_PSET)?.CutA ? [['CutA', 'IFCLABEL', END(b.cutA)]] : []), ...(END(b.cutB) || w.readPset(id, BEAM_PSET)?.CutB ? [['CutB', 'IFCLABEL', END(b.cutB)]] : []),
@@ -234,7 +258,7 @@ export function syncBeamCuts(w) {
   if (!beams.length) return 0;
   const cuts = readBeamCuts(w), columns = readColumns(w), levels = readLevels(w);
   for (const b of beams) {
-    if (b.bulge) continue;   // MW.419: a curved beam is not cut at columns
+    if (b.bulge || b.endRise) continue;   // MW.1083 sloped, MW.419: a curved beam is not cut at columns
     const want = piecesFor(w, b, b.top, cuts, columns, levels);
     const same = want.length === b.pieces.length && want.every((p, i) => Math.abs(p[0] - b.pieces[i][0]) < 0.5 && Math.abs(p[1] - b.pieces[i][1]) < 0.5);
     if (!same) { writeBeam(w, b); n++; }

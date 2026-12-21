@@ -32,11 +32,13 @@ Design checks never reports elements that overlap or get in each other's way, an
 ## What it looks at
 
 - **Doors and windows** in walls drawn with the Wall tool: one that reaches past the end of its wall or into a corner, one taller than its wall, and one that leaves less wall beside it or over it than your figure.
-- **Rooms**: a space closed by walls with no door, full-height gap, room separator, stair or ramp leading into it. A space smaller than your smallest room is not counted.
+- **Rooms**: a space closed by walls with no door, full-height gap, room separator, stair or ramp leading into it. A space smaller than your smallest room is not counted. A counted room under **{{ui:Smallest room to live in}}** gets a look finding, see [A room smaller than the area you type](topic:design-checks#a-room-smaller-than-the-area-you-type).
 - **Stairs and ramps**: width, riser, tread and slope against your figures, and the clear height over every step and along every ramp, measured to the floors and ceilings above. A stairwell or other opening in a floor counts as open.
+- **A level no stair reaches**: in a building with more than one level that holds a floor you drew or a room, a level above the lowest one where no stair or ramp starts or ends. A level with no floor and no room is not asked for a stair.
 - **Raised and sunk floor edges**: an edge of a floor you drew where the drop is more than your figure, with no wall, half wall or guard railing of your guard height, and no stair or ramp arriving there. A handrail is not a guard.
 - **Ground along outside walls**: where the site's finished ground meets each outside wall. See the next heading.
 - **Beam bearing**: how far each end of a beam sits on its wall, column or girder. See [Beam bearing](topic:design-checks#beam-bearing).
+- **Door clearance**: a pipe or duct run, a piece of equipment, a family element that is not furniture, or a column that stands in a door's swing or on the clear space in front of it. See [Door clearance](topic:design-checks#door-clearance).
 
 Add-ons can add their own findings under their own heading. The Dome generator lists its dome findings there.
 
@@ -116,6 +118,30 @@ Click {{ui:Show}} on a finding to select its pieces and draw what was measured o
 
 **Not built or not tried:** a fix made by itself; reach and counter heights; several homes in one building told apart; rooms joined over a stair; very large models; furniture from another program that has no family of ours (it is found only if it is in the furniture category).
 
+## Door clearance
+
+This group looks at every door and everything that might stand in its way: pipe and duct runs, pieces of equipment, family elements that are not furniture, and columns.
+
+- **The swing** is the area the plan symbol of a hinged door sweeps, on the side the door opens to, outside the wall. Something in it is a finding to **act on**: the door cannot open its full way. A pipe inside the wall's own thickness is not in the swing.
+- **The landing** is a clear space as wide as the door and {{ui:Clear landing in front of a door}} deep (900 mm to start), from the face of the wall on each side of the door. Something on a landing, outside the swing, is a finding to **look at**. Type 0 to switch the landing part off; the swing is still checked.
+- **How far it reaches in** is the smaller side of the overlap of the thing and the area, in plan. A touch of less than 10 mm is not a finding. Each door and thing give one finding; the swing wins over the landing.
+- **Height:** a thing counts only when it is not wholly above the head of the door and not wholly under the floor. A pipe routed over the door passes; the finding goes when you raise it and check again.
+- **Sliding, pocket, barn and garage doors** have no swing, so only the landing counts, on both sides. So does a door whose swing side is not known (a door of another program's file, or in a curved wall): each landing is then at least as deep as the door is wide.
+- **Show** selects the door and the thing and tints the area on the plan.
+- **Furniture** is left to the Fit check: a chair in a door's swing is listed there, not here.
+- **The figure is ours.** The landing depth is a starting figure, not from a standard; type your own.
+
+**Linked models:** a door in a linked model is read too, and a finding on it names the linked model. With the link unloaded its findings are not listed.
+
+## A room smaller than the area you type
+
+A room closed by walls whose area is under {{ui:Smallest room to live in}} gets a **look** finding in the group {{ui:Rooms}}, such as "Bedroom 2 is smaller than 6.5 m²", with the room's area. Click it to select the room and its walls. The figure starts at 6.5 m² (or the same area in ft² when the model is in feet and inches); it is a starting figure of ours, not from a standard, and the finding says whether it rests on ours or on yours.
+
+- Type a figure over it to change it: a bigger one finds more rooms, 5 clears the finding for a 5.2 m² room. Type **0** to switch the finding off. A figure outside 0 to 100 m² is refused with the range shown.
+- The figure is kept in this browser with the other limits. Rooms smaller than {{ui:Smallest space counted as a room}} are not rooms here and get no finding.
+- A room named like a bath, WC, toilet, closet, wardrobe, store, storage, pantry, hall, corridor, landing, utility, laundry, garage or plant (also the Spanish and French words for them) is left out at any size. The name is read as you typed it. A room with no name is checked.
+- When an assistant plans a batch of changes, the card of planned changes counts this finding with the others under Design checks, as one it would add or clear.
+
 ## The limits are starting figures
 
 Every limit is a starting figure of ours, **not from a standard**. Type your own over it in the units you work in; leave a box empty to go back to the starting figure. They are kept in this browser (the [Beam bearing](topic:design-checks#beam-bearing) figures are kept in the model). This is not a code check, a structural check or an approval. With a building regulations add-on on, its results are in {{ui:Problems}}, and a stair figure it already reports is not listed again here.
@@ -128,6 +154,7 @@ Each group has a {{ui:What this does not see}} line. Read it. In short:
 - Headroom is measured only to flat floors and ceilings. Beams overhead, ducts, roofs, other stairs and sloped surfaces overhead are not seen.
 - Only the edges of floors you drew are looked at. The edges of room floors, stairwells and other holes, roofs and the ground outside are not. A raised floor with nothing drawn beside it is measured to its own level.
 - A wall with a shaped, slanted or attached top is not judged for the height over its openings.
+- Door clearance sees the swing as drawn in the plan symbol, in plan only: the leaf in 3D, door hardware, trim and the insulation of a duct beyond what is typed are not seen, and a door in a curved wall has no swing read (both landings are used instead).
 
 "Nothing listed" means none of these checks found anything. It does not mean the design is complete or safe.
 

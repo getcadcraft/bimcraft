@@ -17,7 +17,7 @@ keywords: glb, gltf, gl transmission format, export, rendering, render, visualiz
 ## What the file carries
 
 - **Geometry** of every element the 3D view shows, in meters, with Y up (glTF's own axes). One object per storey and material, named "Level 1 — Brick, red", so you can pick a material in the rendering program and swap it for its own.
-- **Materials:** each color with the look you chose for it in [Render](topic:render) (matte, satin, glossy, metal, glass…), and each painted library material with its color, roughness and **texture** (its picture is in the file, scaled to its real size: a brick is a brick's size). Glass is see-through.
+- **Materials:** each color with the look you chose for it in [Render](topic:render) (matte, satin, glossy, metal, glass, glowing…; a glowing color is written with an emissive color and an emissive strength of its brightness in cd/m² ÷ 100, using the open KHR_materials_emissive_strength extension), and each painted library material with its color, roughness and **texture** (its picture is in the file, scaled to its real size: a brick is a brick's size). Glass is see-through.
 - **Lamps:** every light fixture that is switched on in Render › Lamps, as a point or spot light with its brightness (lumens turned into candela), color and beam angle.
 - **Where the site is:** the site's latitude and longitude are written in the file for reference. Rendering programs have their own sun: type the place in there.
 

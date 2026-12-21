@@ -17,14 +17,14 @@
  * every pipeline's bind group lists exactly what its stage reads (≤ 8 storage buffers; uniforms carry the header, the
  * blue-noise mask and the albedo tables; the lights are the `ldat` storage buffer, RN.3). Binding numbers are global (BIND), so the host builds bind groups from one table.
  */
-import { DIMS, RR_START, MIN_ALPHA, R2_A, GOLD_A, LIGHT, MAT_FLAG, LIGHT_SCALE, LIGHT_FLOATS, HW, IES_THETA, IES_PHI, PORTAL_FLOATS, GROUND_OBJ, ELEMENT_COUNT, MAT_VEC4, MAPPING, TEXPROJ_DIM0 } from './pt-spec.js';
+import { DIMS, RR_START, MIN_ALPHA, R2_A, GOLD_A, LIGHT, MAT_FLAG, LIGHT_SCALE, LIGHT_FLOATS, HW, IES_THETA, IES_PHI, PORTAL_FLOATS, GROUND_OBJ, ELEMENT_COUNT, MAT_VEC4, MAPPING, TEXPROJ_DIM0, HDR_FLAG, VCOL_FLOATS } from './pt-spec.js';
 import { TABLE_LAYOUT, TABLE_FLOATS, N_SPEC, N_COND, N_FUZZ } from './pt-tables.js';
 import { LAMBDA_NM } from './pt-ggx.js';
 import { VOL } from './pt-volume.js';
 import { CAUS } from './pt-caustic.js';
 
 export const WG = 64;
-export const PATH_BYTES = 128;    // 8 × vec4
+export const PATH_BYTES = 144;    // 9 × vec4 (MW.1145: the ninth is the painted-color tint of the surface the intersect stage found)
 export const SHADOW_BYTES = 96;   // 6 × vec4
 
 export const BIND = Object.freeze({
@@ -79,12 +79,12 @@ const DECL = {
 const STRUCTS = `
 // a path in a queue: origin + pixel, direction + MIS pdf of the last BSDF sample, throughput + flags (depth | delta 256),
 // the last non-delta vertex, and the surface the intersect stage found: (t, material bits | NONE = missed, u, v),
-// the geometric and shading normals in world space
+// the geometric and shading normals in world space; tint.xyz = the painted corner color (AP1) at the hit, white without paint (MW.1145)
 // RN.6: pp.w = the distance traveled from the camera; cat = (the first bounce's category ratio rgb, bits: bounces so far 0–7 |
 // category 8–10 | guides recorded 11); ns.w = the hit's object (bits: instance index | 0x80000000, else the triangle's e1.w).
 // A shadow ray carries its light group and where its light goes in the render elements: c.w bits = group 0–7 | direct split 8 |
 // indirect element slot 9–12; e0..e2 = the diffuse / specular / transmission parts (direct), or e0 = the category's (indirect)
-struct Path { o: vec4f, d: vec4f, beta: vec4f, pp: vec4f, hit: vec4f, ng: vec4f, ns: vec4f, cat: vec4f }
+struct Path { o: vec4f, d: vec4f, beta: vec4f, pp: vec4f, hit: vec4f, ng: vec4f, ns: vec4f, cat: vec4f, tint: vec4f }
 struct Shadow { o: vec4f, d: vec4f, c: vec4f, e0: vec4f, e1: vec4f, e2: vec4f }
 struct Pass { x0: u32, y0: u32, tw: u32, th: u32, s: u32, w: u32, h: u32, pad: u32 }
 // RN.7: a light-path vertex that connects to the camera: a = (point, flags: front 1 | channel << 1), b = (geometric normal, material),
@@ -1502,7 +1502,7 @@ fn mediaTransmit(o: vec3f, d: vec3f, len: f32, px: u32, py: u32, s: u32, depth: 
 const SURFACE = `
 // the surface a hit is on: world normals (instance rows R: n = Rᵀ n_object), uv, the material (an instance may override it), the
 // light this triangle is (bits; 0xffffffff = none, RN.3), the object (instance index | 0x80000000, else the triangle's e1.w)
-struct Surf { ng: vec3f, ns: vec3f, uv: vec2f, mat: u32, light: u32, obj: u32 }
+struct Surf { ng: vec3f, ns: vec3f, uv: vec2f, mat: u32, light: u32, obj: u32, tint: vec3f }
 // MT.1 (RENDER-SPEC § 6.6, pt-ref.js texSurface line for line): box / triplanar mapping and the normal map, in the mesh's own space
 struct TexS { uv: vec2f, ns: vec3f }
 fn upAxis() -> u32 {
@@ -1606,11 +1606,18 @@ fn surfaceAt(h: THit, pathIx: u32, s: u32, k: u32) -> Surf {
   let uv = vec2f(b0 * A0.w + h.u * A1.w + h.v * A2.w, b0 * A3.x + h.u * A3.y + h.v * A3.z);
   let mi = instMat(tri, h.inst);
   let mo = mi * ${MAT_VEC4}u;
+  // MW.1145 (pt-ref.js surface line for line): the painted corner colors close ldat; header word 7 bit 3 says so, its >> 4 is where
+  var tint = vec3f(1.0);
+  let hf7 = hw(7u);
+  if ((hf7 & ${HDR_FLAG.VCOL}u) != 0u) {
+    let V = (hf7 >> 4u) + tri * ${VCOL_FLOATS}u;
+    tint = b0 * vec3f(LD[V], LD[V + 1u], LD[V + 2u]) + h.u * vec3f(LD[V + 4u], LD[V + 5u], LD[V + 6u]) + h.v * vec3f(LD[V + 8u], LD[V + 9u], LD[V + 10u]);
+  }
   if (u32(MAT[mo + 16u].z) != ${MAPPING.UV}u || (u32(MAT[mo + 3u].w) & ${MAT_FLAG.NORMAL_TEX}u) != 0u) {
     let ts = texSurface(tri, h.u, h.v, h.inst, mi, ng, ns, uv, pathIx, s, k);
-    return Surf(ng, ts.ns, ts.uv, mi, bitcast<u32>(A3.w), obj);
+    return Surf(ng, ts.ns, ts.uv, mi, bitcast<u32>(A3.w), obj, tint);
   }
-  return Surf(ng, ns, uv, mi, bitcast<u32>(A3.w), obj);
+  return Surf(ng, ns, uv, mi, bitcast<u32>(A3.w), obj, tint);
 }
 `;
 
@@ -1623,7 +1630,7 @@ fn toAp1(tx: vec4f) -> vec3f {
   let lin = vec3f(srgbToLinear(tx.x), srgbToLinear(tx.y), srgbToLinear(tx.z));
   return vec3f(dot(vec3f(0.6130973, 0.3395229, 0.0473793), lin), dot(vec3f(0.0701942, 0.9163556, 0.0134526), lin), dot(vec3f(0.0206156, 0.1095698, 0.8698151), lin));
 }
-fn matAt(mi: u32, uv: vec2f) -> Mat {
+fn matAt(mi: u32, uv: vec2f, tint: vec3f) -> Mat {
   var p = matParams(mi);
   let mo = mi * ${MAT_VEC4}u;
   let m4 = MAT[mo + 4u];
@@ -1644,6 +1651,7 @@ fn matAt(mi: u32, uv: vec2f) -> Mat {
     if ((mflags & ${MAT_FLAG.OPACITY_TEX}u) != 0u) { p.opacity = clamp(td.w, 0.0, 1.0); }
   }
   if ((mflags & ${MAT_FLAG.EMIT_TEX}u) != 0u) { p.emis = toAp1(texBase(r16.y, tuv)) * MAT[mo + 5u].w; }
+  p.base = p.base * tint;   // MW.1145: the painted color multiplies the base color (after the texture, before lighting)
   return p;
 }
 // MW.633: a baked occlusion map (the data layer's alpha) scales the light from the sky only (pt-ref.js aoAt)
@@ -1795,7 +1803,7 @@ const BODY = {
     if (ACT[pix] == 0u) { return; }
     qi = atomicAdd(&CNT[0], 1u);
   }
-  ROUT[qi] = Path(vec4f(o, bitcast<f32>(pix)), vec4f(d, 0.0), vec4f(1.0, 1.0, 1.0, bitcast<f32>(256u)), vec4f(o, 0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(1.0, 1.0, 1.0, 0.0));
+  ROUT[qi] = Path(vec4f(o, bitcast<f32>(pix)), vec4f(d, 0.0), vec4f(1.0, 1.0, 1.0, bitcast<f32>(256u)), vec4f(o, 0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(1.0, 1.0, 1.0, 0.0), vec4f(0.0));
   ACC[pix].w += 1.0;
 }`,
   argsB: `
@@ -1834,6 +1842,7 @@ const BODY = {
   RIN[g.x].hit = vec4f(h.t, bitcast<f32>(S.mat), S.uv.x, S.uv.y);
   RIN[g.x].ng = vec4f(S.ng, bitcast<f32>(S.light));   // the light this triangle is (bits; 0xffffffff = none), RN.3
   RIN[g.x].ns = vec4f(S.ns, bitcast<f32>(S.obj));
+  RIN[g.x].tint = vec4f(S.tint, 1.0);
 }`,
   shade: `
 fn pushShadow(o: vec3f, d: vec3f, tmax: f32, c: vec3f, pix: u32, bits: u32, e0: vec3f, e1: vec3f, e2: vec3f) {
@@ -1949,7 +1958,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
     let kM = atomicAdd(&CNT[1u - par], 1u);
     let nfM = (depth + 1u) | (chan << 9u);
     let cbM = min(scat + 1u, 255u) | (catM << 8u) | select(0u, 2048u, recorded) | (cbits & 12288u);
-    ROUT[kM] = Path(vec4f(xp, bitcast<f32>(pix)), vec4f(ndM, hgPhase(cT, gM)), vec4f(betaN, bitcast<f32>(nfM)), vec4f(xp, travelledM), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratioM, bitcast<f32>(cbM)));
+    ROUT[kM] = Path(vec4f(xp, bitcast<f32>(pix)), vec4f(ndM, hgPhase(cT, gM)), vec4f(betaN, bitcast<f32>(nfM)), vec4f(xp, travelledM), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratioM, bitcast<f32>(cbM)), vec4f(0.0));
     return;
   }
   if (!got) {
@@ -1977,7 +1986,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   let ns = P.ns.xyz;
   let uv = P.hit.zw;
   let mi = bitcast<u32>(P.hit.y);
-  var p = matAt(mi, uv);
+  var p = matAt(mi, uv, P.tint.xyz);
   let aoK = matAo(mi, uv);
   let front = dot(ng, rd) < 0.0;
   let eps = 1e-4 * max(1.0, max(abs(sp.x), max(abs(sp.y), abs(sp.z))));
@@ -1987,7 +1996,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   if (p.opacity < 1.0 && smp(px, py, s, dim + ${DIMS.OPACITY}u) >= p.opacity) {
     let gs0 = select(-1.0, 1.0, dot(ng, rd) >= 0.0);
     let k0 = atomicAdd(&CNT[1u - par], 1u);
-    ROUT[k0] = Path(vec4f(sp + ng * eps * gs0, bitcast<f32>(pix)), P.d, vec4f(beta, bitcast<f32>((depth + 1u) | (flags & 0xffffff00u))), vec4f(P.pp.xyz, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), P.cat);
+    ROUT[k0] = Path(vec4f(sp + ng * eps * gs0, bitcast<f32>(pix)), P.d, vec4f(beta, bitcast<f32>((depth + 1u) | (flags & 0xffffff00u))), vec4f(P.pp.xyz, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), P.cat, vec4f(0.0));
     return;
   }
   // emission (camera and BSDF rays; the emitter's front, or both sides of a thin sheet)
@@ -2107,7 +2116,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   if (!straight) { if (bs.delta) { if (!sawND2) { spec2 = true; } } else { sawND2 = true; } }
   let aoDef = select(u32(round((1.0 - aoK) * 255.0)), (cbits >> 16u) & 255u, straight);
   let cb = min(scat, 255u) | (catv << 8u) | select(0u, 2048u, recorded) | select(0u, 4096u, sawND2) | select(0u, 8192u, spec2) | (aoDef << 16u);
-  ROUT[k] = Path(vec4f(sp + ng * eps * gs, bitcast<f32>(pix)), vec4f(nd, npdf), vec4f(beta, bitcast<f32>(nf)), vec4f(npp, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratio, bitcast<f32>(cb)));
+  ROUT[k] = Path(vec4f(sp + ng * eps * gs, bitcast<f32>(pix)), vec4f(nd, npdf), vec4f(beta, bitcast<f32>(nf)), vec4f(npp, traveled), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(ratio, bitcast<f32>(cb)), vec4f(0.0));
 }`,
   shadow: `
 @compute @workgroup_size(${WG}) fn main(@builtin(global_invocation_id) g: vec3u) {
@@ -2168,7 +2177,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   if (!any(beta > vec3f(0.0))) { return; }
   let e0 = 1e-4 * max(1.0, max(abs(E.pos.x), max(abs(E.pos.y), abs(E.pos.z))));
   let qi = atomicAdd(&CNT[0], 1u);
-  ROUT[qi] = Path(vec4f(E.pos + E.n * e0, bitcast<f32>(k)), vec4f(E.dir, 0.0), vec4f(beta, bitcast<f32>(1u)), vec4f(0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
+  ROUT[qi] = Path(vec4f(E.pos + E.n * e0, bitcast<f32>(k)), vec4f(E.dir, 0.0), vec4f(beta, bitcast<f32>(1u)), vec4f(0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
 }`,
   lshade: `
 // one vertex of every light path in the queue (pt-ref.js lightPath, the loop body); flags = vertex v (bits 0–7) | specular bounces so far
@@ -2194,7 +2203,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   let maxB = u32(H[13].w);
   let sp = ro + rd * q.hit.x;
   let ng = q.ng.xyz;
-  let p = matAt(bitcast<u32>(q.hit.y), q.hit.zw);
+  let p = matAt(bitcast<u32>(q.hit.y), q.hit.zw, q.tint.xyz);
   let front = dot(ng, rd) < 0.0;
   let eps = 1e-4 * max(1.0, max(abs(sp.x), max(abs(sp.y), abs(sp.z))));
   if (!front && !p.thin && p.beer) { beta = beta * exp(-p.extinct * q.hit.x); }
@@ -2202,7 +2211,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
     if (v + 1u > maxB) { return; }
     let gs0 = select(-1.0, 1.0, dot(ng, rd) >= 0.0);
     let kc = atomicAdd(&CNT[1u - par], 1u);
-    ROUT[kc] = Path(vec4f(sp + ng * eps * gs0, q.o.w), q.d, vec4f(beta, bitcast<f32>((v + 1u) | (spec << 8u) | (chan << 16u))), vec4f(0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
+    ROUT[kc] = Path(vec4f(sp + ng * eps * gs0, q.o.w), q.d, vec4f(beta, bitcast<f32>((v + 1u) | (spec << 8u) | (chan << 16u))), vec4f(0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
     return;
   }
   if (chan == 0u && p.cauchyB > 0.0 && p.trans > 0.0 && !p.thin) {
@@ -2241,7 +2250,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   if (!any(beta > vec3f(0.0))) { return; }
   let gs2 = select(-1.0, 1.0, dot(ng, nd) >= 0.0);
   let kn = atomicAdd(&CNT[1u - par], 1u);
-  ROUT[kn] = Path(vec4f(sp + ng * eps * gs2, q.o.w), vec4f(nd, 0.0), vec4f(beta, bitcast<f32>((v + 1u) | (spec2 << 8u) | (chan << 16u))), vec4f(0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
+  ROUT[kn] = Path(vec4f(sp + ng * eps * gs2, q.o.w), vec4f(nd, 0.0), vec4f(beta, bitcast<f32>((v + 1u) | (spec2 << 8u) | (chan << 16u))), vec4f(0.0), vec4f(INF, bitcast<f32>(NONE), 0.0, 0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0));
 }`,
   cconn: `
 // the queued camera connections (pt-ref.js lightPath, the connect block): the BSDF toward the camera, the segment's visibility, the splat
@@ -2259,7 +2268,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
   let front = (fl & 1u) != 0u;
   let chan = fl >> 1u;
   let ng = q.b.xyz;
-  let p = matAt(bitcast<u32>(q.b.w), vec2f(q.c.w, q.d.w));
+  let p = matAt(bitcast<u32>(q.b.w), vec2f(q.c.w, q.d.w), vec3f(1.0));   // MW.1145: a kept caustic connection reads the surface untinted
   var nrm = q.c.xyz;
   let rd = q.d.xyz;
   if (dot(nrm, rd) > 0.0) { nrm = -nrm; }

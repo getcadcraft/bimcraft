@@ -116,6 +116,9 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
   const drawnWith = h('select', {}, h('option', { value: 'auto', text: t('rt.quality.auto') }),
     ...BACKENDS.map((b) => h('option', { value: b, text: t('rt.backend.' + b), disabled: !has[b], title: has[b] ? '' : t('rt.backend.absent') })));
   drawnWith.value = readPref();
+  // an app may ask for its plainest start (BimCraft's safe graphics): WebGL 2 whatever is stored (the stored choice is left as it is), lowest quality first. Off for every app that does not pass it.
+  const safe = adapter.safeGraphics === true;
+  if (safe) quality.value = QUALITY[0];
   const popBtn = win ? null : h('button', { type: 'button', text: t('rt.window'), title: t('rt.window.tip') });
   const scatterBtn = adapter.scatter ? h('button', { type: 'button', text: t('rt.scatter'), title: t('rt.scatter.title') }) : null;
   scatterBtn?.setAttribute('aria-pressed', 'false');
@@ -189,7 +192,7 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     sayNote('');
     message(t('rt.starting'));
     const opts = { quality: quality.value || null, pool };
-    const pick = cleanBackendPref(drawnWith.value);
+    const pick = safe ? 'webgl2' : cleanBackendPref(drawnWith.value);
     const chosen = chooseBackend(facts, { override: backendFromQuery(globalThis.location?.search), pick });
     const other = chosen.backend === 'webgpu' ? 'webgl2' : 'webgpu';
     let made = null;
@@ -207,7 +210,8 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     if (view.closed || mine !== turn) { made.dispose(); return; }
     rt = made;
     const got = rt.info.backend, names = { asked: t('rt.backend.' + pick), got: t('rt.backend.' + got) };
-    if (chosen.reason === 'pick-unavailable') sayNote(t('rt.backend.unavailable', names));
+    if (safe && got === 'webgl2') sayNote(t('rt.safe.note'));
+    else if (chosen.reason === 'pick-unavailable') sayNote(t('rt.backend.unavailable', names));
     else if (chosen.reason === 'pick' && got !== pick) sayNote(t('rt.backend.fell', names));
     else if (chosen.reason === 'pick' && got === 'webgpu' && facts.gpu?.fallback) sayNote(t('rt.backend.slow'));
     view.rt = rt;

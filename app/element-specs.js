@@ -17,9 +17,13 @@
 import { settleFor, afterOpeningsFor } from './model-ops.js';
 import { addWall, readWalls, regenWalls, wallShapeHooks } from './model-walls.js';
 import { addOpening, updateOpening, readOpenings, addNiche } from './model-openings.js';
-import { readDerived, addFloor, addCeiling, updateDerived, holdSurface } from './model-slabs.js';
+import { readDerived, addFloor, addCeiling, addRoof, updateDerived, holdSurface } from './model-slabs.js';
 import { copyColumn } from './model-columns.js';
 import { writeBeamIn } from './model-beams.js';
+import { writeStairNew } from './res-stair.js';
+import { writeRampIn, RAMP_DEFAULTS } from './model-ramps.js';
+import { placeRailingIn } from './res-railing.js';
+
 import { writeHalf } from './half-walls.js';
 import { levelUp } from './match-props.js';
 import { val } from './ifc-util.js';
@@ -28,6 +32,8 @@ const FITS = new Set(['model.err.nofit', 'model.err.tootall', 'model.err.small',
 const ROOMLESS = new Set(['model.err.noroom', 'model.err.nobuilding2']);
 /** A column or beam the target model cannot make (a drawn profile or a section it does not have, a size it refuses). */
 const UNMAKEABLE = /^(struct\.err\.|model\.err\.col\.)/;
+/** A stair, ramp, railing or roof the target cannot make (a size it refuses, a shape it lacks): named, not thrown (MW.1064). */
+const REFUSED = /\.err\./;
 
 /** How many levels above its own an element's top follows (0: it keeps its own height). */
 export function levelsUp(levels, e) {
@@ -65,8 +71,8 @@ export function wallAtSamePlace(o, host, walls) {
 }
 
 export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = () => false, shift = [0, 0], tolerant = false, replaces = null } = {}) {
-  const s = { walls: [], hosted: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], loose: [], wallOpenings: [], ...specs };
-  const n = { walls: 0, openings: 0, columns: 0, beams: 0, floors: 0, ceilings: 0, niches: 0 };
+  const s = { walls: [], hosted: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], loose: [], wallOpenings: [], stairs: [], ramps: [], railings: [], roofs: [], ...specs };
+  const n = { walls: 0, openings: 0, columns: 0, beams: 0, floors: 0, ceilings: 0, niches: 0, stairs: 0, ramps: 0, railings: 0, roofs: 0 };
   const map = new Map(), runs = new Map(), changed = new Set();
   const [dx, dy] = shift;
   const at = (p) => [p[0] + dx, p[1] + dy];
@@ -174,13 +180,56 @@ export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = 
     if (Object.keys(own).length) updateDerived(w, r.guid, own);
     n.ceilings++;
   }
-  // each wall's profile, slant and wall openings go with it, as Copy level does
+  // each wall's profile, slant and wall openings go with it, as Copy level does (before the roofs: they read the settled walls)
   const hooks = wallShapeHooks();
   if (hooks?.copy && map.size) {
     const D2 = readDerived(w), wo = s.wallOpenings, touched = [];
     const attach = (g) => { const hit = copied.get(g); return hit && [...D2.floors, ...D2.ceilings].some((x) => x.guid === hit) ? hit : ''; };
     for (const x of s.walls) if (map.has(x.guid) && (x.shape || wo.some((o) => o.wallGuid === x.guid)) && hooks.copy(w, x, map.get(x.guid), { guidFor: () => val(w.guid()), attach, openings: wo })) touched.push(map.get(x.guid));
     if (touched.length) regenWalls(w, lv.id, touched);
+  }
+  // stairs, ramps, railings and roofs (MW.1064): each from its own settings through the kind's own maker; a stair writes its railings itself
+  /** Make one of the four: one the target refuses is named with `why`, never thrown (a tolerant run). */
+  const maker = (kind, make) => {
+    try { make(); return true; } catch (e) {
+      if (!tolerant || !(REFUSED.test(e.key || '') || ROOMLESS.has(e.key))) throw e;
+      skipped(kind, '', 0, 0, ROOMLESS.has(e.key) ? 'nowalls' : 'refused');
+      return false;
+    }
+  };
+  /** The top a stair or ramp follows here: the level `up` above, else its own height (counted in out.kept). */
+  const follow = (x) => {
+    const nt = levelUp(levels, lv.id, x.up || 0);
+    if (x.up && !nt) out.kept++;
+    return nt;
+  };
+  for (const x of s.stairs) {
+    if (skip(x)) continue;
+    const nt = follow(x), g = val(w.guid());
+    const { lv: _l, up, guid: _g, height, ...rest } = x;
+    void _l; void _g;
+    // top follows the level above; with none there it rises its own height (no well is cut)
+    const top = nt ? { top: 'level', topLevel: nt.guid } : up ? { top: 'rise', rise: height, topLevel: '' } : { topLevel: '' };
+    if (maker('stair', () => { const r = writeStairNew(w, { ...rest, level: lv.guid, guid: g, start: at(x.start), ...(x.through ? { through: at(x.through) } : {}), ...(x.end ? { end: at(x.end) } : {}), ...top }); out.note(g, r.id, x.guid); })) n.stairs++;
+  }
+  for (const x of s.ramps) {
+    if (skip(x)) continue;
+    const nt = follow(x), g = val(w.guid());
+    const { lv: _l, up: _u, guid: _g, storey: _s, parts: _p, id: _i, ...rest } = x;
+    void _l; void _u; void _g; void _s; void _p; void _i;
+    if (maker('ramp', () => { const r = writeRampIn(w, { ...RAMP_DEFAULTS, ...rest, storey: lv.guid, guid: g, start: at(x.start), topLevel: nt ? nt.guid : '', rise: nt ? x.rise : x.rise || x.riseUsed }); out.note(g, r.id, x.guid); })) n.ramps++;
+  }
+  for (const x of s.railings) {
+    if (skip(x)) continue;
+    const g = val(w.guid());
+    if (maker('railing', () => { const r = placeRailingIn(w, { height: x.height, base: x.base, kind: x.kind, profileId: x.profileId, spec: x.spec, points: x.points.map(at), level: lv.guid, guid: g }); out.note(g, r.id, x.guid); })) n.railings++;
+  }
+  for (const x of s.roofs) {
+    if (skip(x)) continue;
+    // a roof reads the walls under it: they come in this paste or already stand there
+    if (!map.size && !readWalls(w, lv.id).length) { skipped('roof', '', 0, 0, 'nowalls'); continue; }
+    const g = val(w.guid());
+    if (maker('roof', () => { const r = addRoof(w, { storey: lv.id, seed: at(x.seed), pitch: x.pitch, overhang: x.overhang, gables: x.gables, thickness: x.thickness, edges: x.edges, rake: x.rake, plate: x.plate, fascia: x.fascia, soffit: x.soffit, typeKey: x.typeKey, shape: x.shape, gutters: x.gutters, glazing: x.glazing, guid: g }); out.note(r.guid, r.id, x.guid); })) n.roofs++;
   }
   return n;
 }

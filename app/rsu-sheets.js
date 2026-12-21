@@ -12,6 +12,7 @@ import { readColumns } from './model-columns.js';
 import { readLimits, floodLines } from './model-site-limits.js';   // MW.577
 import { elevationMarkerOf, sectionDir, changeSectionLine, sectionTitle, PAPERS, buildSet, setPdf, sheetSvg } from './res-sheets.js';
 import { el } from './ui-util.js';
+import { readIssues } from './issue-set.js';   // MW.1029
 import { isMetric } from './model-units.js';
 import { projectName, schedNameKey } from './schedule-data.js';
 import { readProjectInfo, infoMap } from './project-info.js';   // 0.13 MW.83: the project's information words for title blocks
@@ -51,7 +52,8 @@ import { askCadFormat } from './cad-export-ui.js';
 import { projectSetups } from './export-setups-ui.js';   // MW.658
 import { frameFor } from './export-setups.js';   // MW.707
 import { handContext, handForView } from './hand-views.js';   // MW.69
-import { cadFile, setCad, CAD_FORMATS } from './plan-cad.js';
+import { cadFile, setCad, sheetAsCad, CAD_FORMATS } from './plan-cad.js';
+import { zipStored } from './render/webm.js';   // MW.1144: sheets as laid out, one file each
 import { labelPapers } from './paper-labels.js';
 import { levelsWithShapes, framingLevels, planMatrix } from './imported-host.js';   // #1993: every level with something on it; framing plans
 import { planCut } from './model-plan.js';
@@ -188,7 +190,7 @@ export function mountRsuSheets(mc) {
   // the right-click menu (Add a jog, Remove jogs) on a section line: the commands' buttons are off the screen, run by the input registry
   let jogAt = null, jogGuid = null;
   const jogBar = el('span', { className: 'visually-hidden', 'data-sec-jogs': '' }, ...['add', 'remove'].map((k) => {
-    const b = el('button', { type: 'button', tabIndex: -1, 'data-sec-jog': k }, t('input.cmd.section.' + k + 'jog'));
+    const b = el('button', { type: 'button', tabIndex: -1, 'data-sec-jog': k }, t('input.cmd.section.' + k + (k === 'add' ? 'jog' : 'jogs')));
     b.addEventListener('click', () => { const sl = R.secs.find((x) => x.guid === jogGuid); if (sl) jogDo(sl, k, k === 'add' ? { at: jogAt } : {}); });
     return b;
   }));
@@ -346,7 +348,8 @@ export function mountRsuSheets(mc) {
     let done = 0;
     yield { done, total };
     for (const lv of planLevels) {
-      const planScene = Object.assign(mc.A.sceneFor(lv.id), { lookKey: 'plan:' + lv.guid });   // MW.63: lookKey = the view whose look it shows
+      const planScene = Object.assign(mc.A.sceneFor(lv.id), { lookKey: 'plan:' + lv.guid });
+      { const mo = window.bimcraftMaps?.sheetOverlays?.(lv.guid); if (mo) planScene.overlays = mo; }   // 0.16 MW.1125: the map under this level's plan (made by prepareSheets)   // MW.63: lookKey = the view whose look it shows
       input.plans.push({ ref: lv.guid, title: t('res.sh.plan', { level: lv.name }), scene: planScene, sunScene: (at) => ({ ...planScene, sunShadow: mc.A.sunShadowAt(lv.id, { when: at }) }) });   // MW.320: sunScene = the same plan at another sun time
       yield { done: ++done, total };
       // 0.6 DC.117: its reflected ceiling plan, drawn only when a sheet shows it
@@ -430,7 +433,7 @@ export function mountRsuSheets(mc) {
       return sunOn(displayed(structured(withLinks(view, view.lookKey, Mg, { dir, box: projectedBox(settings) }), view.lookKey), settings), { key: 'elevation:' + side, M: Mg, dir, skip: opt(settings).skip, sig: sunSig(settings) });
       };
       const own = settingsOf('elevation:' + side);
-      input.elevations.push({ ref: side, title: t('res.sh.elev.' + side), view: make(own), viewFor: (phase, pale) => make({ ...own, phase, pale }) });
+      input.elevations.push({ ref: side, title: t('res.sh.elev.' + side), view: make(own), viewFor: (phase, pale) => make({ ...own, phase, pale }) , uncropped: () => make({ ...own, crop: null, box: null, miss: false }) });   // MW.1043: the open view's Crop shows the whole drawing; never given to sheets
       yield { done: ++done, total };
     }
     for (const sl of R.secs) {
@@ -454,7 +457,7 @@ export function mountRsuSheets(mc) {
       return sunOn(displayed(structured(sl.points ? view : withLinks(view, view.lookKey, M, { dir, cut: { o }, far: sl.depth, box: projectedBox(settings) }), view.lookKey), settings), { key: 'section:' + sl.guid, M, dir, skip: opt(settings).skip, sig: sunSig(settings), line: { o, depth: sl.depth, jog: sl.points ? sl : null } });
       };
       const own = settingsOf('section:' + sl.guid);
-      input.sections.push({ ref: sl.guid, title: sectionTitle(sl), view: make(own), viewFor: (phase, pale) => make({ ...own, phase, pale }) });
+      input.sections.push({ ref: sl.guid, title: sectionTitle(sl), view: make(own), viewFor: (phase, pale) => make({ ...own, phase, pale }) , uncropped: () => make({ ...own, crop: null, box: null, miss: false }) });   // MW.1043
       yield { done: ++done, total };
     }
     // 0.9 D8.12-A: duplicated elevations and sections — the same drawing; an own copy with its own detail, scale and crop
@@ -516,6 +519,7 @@ export function mountRsuSheets(mc) {
         const c = ctx(), loop = loopAt(c.loops.rooms, sp.seed);
         const v = loop ? interiorView(c.els, { poly: loop.poly, name }, side, { height }) : { bounds: null };
         if (loop) v.notes = noted(v, { kind: 'interior', openings: facts.filter((o) => o.storey === lv.id).map((o) => { const dz = lv.elevation - g.elevation; return { ...o, z0: o.z0 - dz, z1: o.z1 - dz }; }), niches: nicheFacts((mc.A.S.data.niches || []).filter((n) => n.storey === lv.id), mc.A.S.data.walls || [], wallGeom), items: c.its });
+        if (loop) v.hand = handForView(hands, 'plan:' + lv.guid);   // MW.1143: a room's elevations are drawn as its level's plan is (ruled when the plan is)
         return (this._view = v);
       } });
     }
@@ -557,6 +561,7 @@ export function mountRsuSheets(mc) {
       const calc = () => { try { const c = window.ccCalc?.calcs; if (!c) return null; const eng = c.clone(); eng.load(null, { quiet: true }); return eng; } catch (x) { return null; } };
       return calcRows(text, docSource({ ixs: calcIx, defs, units: projectUnits(ifc.api, model.modelID), unitMm: w.unitMm || 1, calc }));
     };
+    try { input.issues = readIssues(w).issues; } catch (e) { input.issues = []; }   // MW.1029: the title block's revision rows read the recorded issues
     return input;
   }
   let shs = null;
@@ -593,8 +598,25 @@ export function mountRsuSheets(mc) {
       // SU.1994: every plan, elevation and section of the set in one DWG or DXF, at true size (plan-cad.js setCad), the views made a step at a time (#1995)
       dlg.querySelector('[data-res-shcad]')?.addEventListener('click', async () => {
         const setups = projectSetups(mc.A);   // MW.658
-        const fmt = await askCadFormat(mc.A.root, { setups, title: t('cad.set.ask'), note: t('cad.set.note', { unit: t(isMetric(mc.A.units()) ? 'cad.unit.mm' : 'cad.unit.in') }) + (window.bimcraftPens?.anyHand?.() ? ' ' + t('cad.hand') : '') });   // MW.69
+        const layout = { chosen: 'true' };   // MW.1144: or each sheet as laid out, at paper size
+        const fmt = await askCadFormat(mc.A.root, { setups, layout, unit: t(isMetric(mc.A.units()) ? 'cad.unit.mm' : 'cad.unit.in'), title: t('cad.set.ask'), note: t('cad.set.note', { unit: t(isMetric(mc.A.units()) ? 'cad.unit.mm' : 'cad.unit.in') }) + (window.bimcraftPens?.anyHand?.() ? ' ' + t('cad.hand') : '') });   // MW.69
         if (!fmt) return;
+        if (layout.chosen === 'paper') {   // MW.1144: the sheets as they are laid out: a file each (a zip for more than one)
+          try {
+            if (!R.sheets?.length) return;
+            const setup = setups.chosen, base = String(mc.A.host.fileName?.() || 'model').replace(/\.ifc$/i, ''), ext = CAD_FORMATS[fmt].ext, c = {};
+            const files = R.sheets.map((s) => {
+              const f = cadFile(sheetAsCad(s, { units: mc.A.units(), setup }), fmt, setup);
+              for (const [k, n] of Object.entries(f.report.counts)) if (k === 'pictures' || k === 'svg-title' || k === 'crop') c[k] = (c[k] || 0) + n;
+              return { name: (s.number + ' - ' + s.title).replace(/[\\/:*?"<>|]+/g, '-') + '.' + ext, data: f.bytes, mime: f.mime };   // i18n-ignore: a file name
+            });
+            if (files.length === 1) mc.A.host.download(base + ' \u2014 ' + files[0].name, files[0].data, files[0].mime);
+            else mc.A.host.download(base + ' \u2014 ' + t('res.sh.set') + '.zip', zipStored(files.map((f) => ({ name: f.name, data: f.data }))), 'application/zip');   // i18n-ignore: a file name
+            const left = [c.pictures && t('cad.left.pictures', { n: c.pictures }), c['svg-title'] && t('cad.left.svgtitle', { n: c['svg-title'] }), c.crop && t('cad.left.crop')].filter(Boolean);
+            mc.A.host.status(t('cad.sheets.done', { n: files.length, format: CAD_FORMATS[fmt].label }) + (left.length ? ' ' + t('cad.left', { what: left.join(', ') }) : ''));
+          } catch (e) { console.error(e); mc.A.host.status(t('cad.failed', { msg: e.message }), true); }
+          return;
+        }
         try {
           const steps = setInputSteps();
           let r;
@@ -638,6 +660,7 @@ export function mountRsuSheets(mc) {
         try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }
         if (!alive()) return;
         if (!mc.A.S.data && mc.A.ed()) { try { mc.A.prepareWorkspace(); } catch (e) { console.error(e); } }   // #1995: Draw off: the model's data as Print and the exports read it
+        try { await window.bimcraftMaps?.prepareSheets?.(); } catch (e) { console.error(e); }   // 0.16 MW.1125: the map under each level's plan, all tiles in
         let failed = null, made = null;
         // #1995: a view at a time, saying how far it is (a 3,400-wall model held the page 18 to 28 s in one task)
         try { made = await makeSetAsync(paperNow(), { alive, own: own(), progress: (p) => { const li = list.querySelector('[data-res-shprogress]'); if (li) li.textContent = t('res.sh.making.n', { done: p.done, total: p.total }); } }); }
@@ -661,6 +684,7 @@ export function mountRsuSheets(mc) {
   if (typeof window !== 'undefined') window.bimcraftSheets = { async make() {
     try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }
     if (!mc.A.S.data && mc.A.ed()) { try { mc.A.prepareWorkspace(); } catch (e) { console.error(e); } }
+    try { await window.bimcraftMaps?.prepareSheets?.(); } catch (e) { console.error(e); }   // 0.16 MW.1125: the map under each level's plan, all tiles in
     const sheets = await makeSetAsync(paperNow(), {});
     if (!sheets || !sheets.length) return null;
     const base = String(mc.A.host.fileName?.() || 'model').replace(/\.ifc$/i, '');

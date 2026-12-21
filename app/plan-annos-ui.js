@@ -303,7 +303,7 @@ export function mountPlanAnnos(modelUi) {
   }
   // ---------------------------------------------------------------------------------------------------------- MW.85: marks on doors, windows and walls
   /** The choices for a mark's words; the two material ones are for walls only. */
-  const srcChoices = (wall, of = null) => of && SERVICE_OF.includes(of) ? SERVICE_SRC[of].map((v) => [v, t('mark.src.' + v)]) : [['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ...(wall ? [['core', t('mark.src.core')], ['layers', t('mark.src.layers')]] : [])];
+  const srcChoices = (wall, of = null) => of && SERVICE_OF.includes(of) ? SERVICE_SRC[of].map((v) => [v, t('mark.src.' + v)]) : [['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ...(wall ? [['core', t('mark.src.core')], ['layers', t('mark.src.layers')]] : []), ['keynote', t('mark.src.keynote')]];
   const marksHere = () => items.filter((d) => d.kind === 'mark' && !d.issue && d.view === view());
   const taggedBy = (guid) => marksHere().find((m) => refGuid(m.ref) === guid) || null;
   const markRec = (of, guid, extra = {}) => ({ kind: 'mark', ...base(), of, ref: markRef(of, guid), ...extra });
@@ -344,7 +344,7 @@ export function mountPlanAnnos(modelUi) {
   }
   const newMarkSpec = (e) => {
     const r = ratio();
-    return markRec(e.of, e.guid, { src: e.of === 'wall' ? markSrcOf(opt.markSrc) : SERVICE_OF.includes(e.of) ? srcFor(e.of, opt.markSrc === 'type' ? 'type' : SERVICE_SRC[e.of][0]) : opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape === 'auto' ? defaultShape(e.of) : opt.markShape, offset: defaultOffset(e.frame, r), leader: opt.markLeader });
+    return markRec(e.of, e.guid, { src: e.of === 'wall' ? markSrcOf(opt.markSrc) : SERVICE_OF.includes(e.of) ? srcFor(e.of, opt.markSrc === 'type' || opt.markSrc === 'keynote' ? opt.markSrc : SERVICE_SRC[e.of][0]) : opt.markSrc === 'type' || opt.markSrc === 'keynote' ? opt.markSrc : 'mark', shape: opt.markShape === 'auto' ? defaultShape(e.of) : opt.markShape, offset: defaultOffset(e.frame, r), leader: opt.markLeader });
   };
   function tagClick(p) {
     const e = elementAt(p);
@@ -420,7 +420,7 @@ export function mountPlanAnnos(modelUi) {
   const allKinds = () => ALL_KINDS.filter((k) => opt['all' + k[0].toUpperCase() + k.slice(1)]);
   const allPlan = () => {
     if (!level()) return { specs: [], counts: {}, skipped: {} };
-    const ctx = ctxFor(A.S.level), P = markAllPlan({ ctx, storey: A.S.level, tags: marksHere(), kinds: allKinds(), wallSrc: opt.allWallSrc, src: opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape, leader: opt.markLeader, view: view(), level: level().guid, ratio: ratio(), minRun: opt.allMinRun, scope: opt.allScope, selected: selGuids() });
+    const ctx = ctxFor(A.S.level), P = markAllPlan({ ctx, storey: A.S.level, tags: marksHere(), kinds: allKinds(), wallSrc: opt.allWallSrc, src: opt.allWallSrc === 'keynote' || opt.markSrc === 'keynote' ? 'keynote' : opt.markSrc === 'type' ? 'type' : 'mark', shape: opt.markShape, leader: opt.markLeader, view: view(), level: level().guid, ratio: ratio(), minRun: opt.allMinRun, scope: opt.allScope, selected: selGuids() });
     // the clash nudge of the like tool: a tag that meets another tag or a wall takes the nearest free place
     const list = P.specs.map((sp, k) => ({ key: String(k), spec: sp })), fixed = marksHere().map((m) => ({ ...specOf(m), storey: A.S.level }));
     const r = list.length ? markNudge(list, fixed, ctx, A.S.level, ratio(), activeTurn()) : { list: [] };
@@ -430,7 +430,8 @@ export function mountPlanAnnos(modelUi) {
   const allWords = (P) => {
     const n = ALL_KINDS.filter((k) => P.counts[k] > 0 || (k in P.counts && !Object.values(P.counts).some((v) => v > 0))).map((k) => t('all.n.' + k, { n: P.counts[k] }));
     const sk = ALL_KINDS.reduce((a, k) => a + (P.skipped[k] || 0), 0);
-    return n.join(', ') + (sk ? ' ' + t('all.skipped', { n: sk, len: L(opt.allMinRun) }) : '');
+    const nk = ALL_KINDS.reduce((a, k) => a + (P.noKeynote?.[k] || 0), 0);   // MW.1093: with Keynote chosen, elements that have none are left out and counted
+    return n.join(', ') + (sk ? ' ' + t('all.skipped', { n: sk, len: L(opt.allMinRun) }) : '') + (nk ? ' ' + t('all.nokey', { n: nk }) : '');
   };
   let allEl = null;
   function allInfo() {
@@ -789,7 +790,7 @@ export function mountPlanAnnos(modelUi) {
       ascope.setAttribute('data-all-scope', ''); ascope.setAttribute('aria-label', t('all.scope'));
       const amin = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, value: L(opt.allMinRun), 'data-all-minrun': '', 'aria-label': t('all.minrun') });
       amin.addEventListener('change', () => { const mm = parseLen(amin.value, A.units()); if (Number.isFinite(mm) && mm >= 0) { opt.allMinRun = mm; keepAll(); } amin.value = L(opt.allMinRun); allInfo(); });
-      const wsrc = select([['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ['core', t('mark.src.core')], ['layers', t('mark.src.layers')]], opt.allWallSrc, (v) => { opt.allWallSrc = v; allInfo(); });
+      const wsrc = select([['mark', t('mark.src.mark')], ['type', t('mark.src.type')], ['core', t('mark.src.core')], ['layers', t('mark.src.layers')], ['keynote', t('mark.src.keynote')]], opt.allWallSrc, (v) => { opt.allWallSrc = v; allInfo(); });
       wsrc.setAttribute('data-all-wallsrc', ''); wsrc.setAttribute('aria-label', t('all.wallsrc'));
       allEl = el('span', { 'data-all-info': '', 'aria-live': 'polite' }, '');
       const go = el('button', { type: 'button', className: 'btn-plot btn-xs-cc', 'data-all-ok': '' }, t('all.ok')); go.addEventListener('click', allApply);

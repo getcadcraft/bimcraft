@@ -160,7 +160,7 @@ export function readFamily(obj) {
     const labels = new Map((Array.isArray(obj.params) ? obj.params : []).filter(isObj).map((p) => [p.key, p.label]));
     obj = { ...obj, params: declared.inputs.map((p) => ({ key: p.key, kind: p.kind, value: p.value, ...(labels.get(p.key) ? { label: labels.get(p.key) } : {}) })),
       hotspots: declared.handles.map((h, i) => ({ id: 'h' + (i + 1), kind: 'point', axis: h.axis, drives: h.input, at: h.at })),
-      solids: [], booleans: [], parts: [], planes: [], connectors: [], symbol: undefined, script: s };
+      solids: [], booleans: [], parts: [], planes: [], connectors: declared.connectors || [], symbol: undefined, script: s };
   }
   const f = { format: FAMILY_FORMAT, version: 1 };
   if (Number.isInteger(obj.revision) && obj.revision >= 0 && obj.revision < 1e9) f.revision = obj.revision;   // 0.7 BIM-FAM-SOLID: which save an editor opened (saveFamily refuses a stale one)

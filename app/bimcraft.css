@@ -246,6 +246,10 @@
 
 /* ---- Stage ---- */
 .bc-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--sheet); }
+/* MW.1077: the edit bar beside the selection (selbar-ui.js) */
+.bc-selbar { position: absolute; z-index: 6; display: flex; gap: 2px; padding: 3px; background: var(--sheet); border: var(--pen-1, 1px) solid var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.bc-selbar[hidden] { display: none; }
+.bc-selbar .bc-selbar-b { min-width: 2rem; }
 .bc-canvas { position: absolute; inset: 0; }
 .bc-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 
@@ -921,6 +925,12 @@ html:not(.cc-compact) .bc-modelbar > .bc-modelbar-row:not(.bc-mb-groups) { paddi
 /* outside the phone layout (one sideways row) the groups wrap rather than running out of a narrow pane into the 3D view
    (0.6 DC.101) */
 html:not(.cc-compact) .bc-mb-tools, html:not(.cc-compact) .bc-mb-layout, html:not(.cc-compact) .bc-mb-right { flex-wrap: wrap; }
+/* 0.16: the layout buttons stay on one line in a layout's view bar, narrow enough to fit a 1440 px window (View sets shows its icon; the name is its tooltip) */
+.ws-view-controls .bc-mb-layout { flex-wrap: nowrap !important; gap: 0; flex: 0 0 auto; }
+.ws-view-controls .bc-mb-layout .bc-mb-select { max-width: 5.75rem; }
+.ws-view-controls .bc-mb-layout [data-viewsets-open] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ws-view-controls .bc-mb-layout button.bc-tool { padding-inline: 4px !important; }
+.ws-view-controls:has(.bc-mb-layout) { gap: .3125rem; }
 .bc-modelbar .bc-num { width: 5.5rem; }
 .bc-modelbar .bc-sub { font-size: .75rem; color: var(--ink-2); }
 .bc-levels { list-style: none; margin: 0 0 .5rem; padding: 0; }
@@ -1012,6 +1022,10 @@ html.cc-compact .bc-modelbar .bc-tool > span:not(.visually-hidden) { position: a
 html.cc-compact .bc-modelbar .bc-mb-layout .bc-tool, html.cc-compact .bc-modelbar .bc-tool:not(:has(.bi)) { font-size: .75rem; }
 html.cc-compact .bc-modelbar .bc-tool { min-height: 2.5rem; min-width: 2.5rem; justify-content: center; }
 html.cc-compact .bc-modelbar .bc-mb-select { max-width: 9rem; }
+/* FX.1163: Annotations only and Structure (MW.77, MW.314) stay in the Draw bar's one sideways line on a phone: no wrap, the toolbar's .75rem text, a narrower list */
+html:is(.cc-compact, .cc-sheets) .bc-modelbar .bc-ao { flex: 0 0 auto; flex-wrap: nowrap; margin-inline-start: .25rem; }
+html:is(.cc-compact, .cc-sheets) .bc-modelbar .bc-ao .bc-muted { font-size: .75rem; white-space: nowrap; }
+html:is(.cc-compact, .cc-sheets) .bc-modelbar .bc-ao select { min-width: 0; max-width: 8rem; font-size: .75rem; }
 /* its named groups (closing 0.7 part 2 § A) stay in that one line: no group names, the rows never wrap */
 html.cc-compact .bc-modelbar .bc-tool-group { display: flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; padding-block: .1rem; }
 html.cc-compact .bc-modelbar .bc-tool-label { display: none; }
@@ -1283,6 +1297,8 @@ dialog.bc-recover-float { position: fixed; inset: auto 1rem 1rem auto; margin: 0
 .bc-chip { display: inline-block; padding: 0 .4rem; border: var(--pen-1) solid var(--line); background: var(--sheet-2); color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; white-space: nowrap; }
 .bc-chip-new { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .bc-chip-approved { font-style: italic; }
+.bc-chip-soft { border-style: dashed; }
+.bc-chip-touch { border-style: dotted; border-color: var(--ink-2); }
 .bc-chip-group { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
 .bc-clash-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .bc-clash-groups li { padding: .3rem; border: var(--pen-1) solid var(--grid); display: grid; gap: .25rem; }
@@ -1520,6 +1536,10 @@ mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transpar
 .bc-ft-table tr.is-picked td, .bc-ft-table tr.is-picked th { background: rgba(0, 120, 215, .16); }
 .bc-ft-table td.is-range { outline: 2px solid var(--accent, #0a64c8); outline-offset: -2px; }
 .bc-ft-table td:focus { outline: 2px solid var(--accent, #0a64c8); outline-offset: -2px; }
+.bc-ft-replace { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .3rem 0; }
+.bc-ft-replace[hidden] { display: none; }
+.bc-ft-replace label { display: inline-flex; align-items: center; gap: .25rem; margin: 0; }
+.bc-ft-replace .bc-input { width: auto; }
 .bc-ft-chooser { max-height: 14rem; overflow: auto; border: var(--pen-1) solid var(--line); padding: .3rem; }
 .bc-ft-cols { list-style: none; margin: .3rem 0 0; padding: 0; columns: 3 14rem; }
 
@@ -1552,6 +1572,8 @@ mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transpar
 .bc-looks { position: absolute; top: auto; left: auto; right: .5rem; bottom: 11.6rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 22rem; justify-content: flex-end; padding: 4px 8px; font-size: 0.8rem; background: var(--sheet, #fff); border: 1px solid var(--line, #c9d1d9); border-radius: 6px; }
 .bc-looks .bc-looks-l { display: inline-flex; gap: 4px; align-items: center; margin: 0; font-size: 0.8rem; }
 .bc-looks select { font-size: 0.8rem; padding: 2px 4px; width: auto; }
+.bc-looks .bc-looks-safe { flex-basis: 100%; margin: 0; text-align: right; font-size: 0.75rem; color: var(--muted, #57606a); }
+.bc-looks .bc-looks-safe[hidden] { display: none; }
 .bc-looks .bc-looks-sun { flex-basis: 100%; text-align: right; font-size: 0.75rem; color: var(--muted, #57606a); }
 .bc-looks input[type=date] { font-size: 0.8rem; padding: 1px 4px; width: auto; }
 .bc-looks input[type=range] { width: 90px; }
@@ -1590,6 +1612,12 @@ mark.bc-psearch-mark { background: color-mix(in srgb, var(--layer) 28%, transpar
 .bc-batchplan-legend li { display: flex; align-items: center; gap: .35rem; }
 .bc-batchplan-swatch { display: inline-block; width: .85rem; height: .85rem; border: 1px solid var(--ink); }
 .bc-batchplan-say.is-bad, .bc-batchplan-refused h4 { color: var(--layer-red); }
+.bc-batchplan-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.bc-batchplan-head { font-weight: 600; }
+.bc-batchplan-head + .bc-batchplan-say.is-bad::before { content: "\26A0  "; }
+.bc-batchplan-go { text-align: start; white-space: normal; margin: .1rem 0; }
+.bc-batchplan h5 { font-size: var(--fs-sm); margin: .35rem 0 .15rem; }
+.bc-batchplan-differs h4 { color: var(--layer-red); }
 .bc-batchplan-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 /* MW.626: the Brush in the 3D view choice on the 3D view itself (rsu-terrain-brush.js) */
 .bc-br3d-chip { position: absolute; left: .6rem; top: .6rem; z-index: 6; }

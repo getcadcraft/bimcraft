@@ -47,7 +47,7 @@ export const lineOf = (e) => ({ a: e.a, b: e.b, half: (e.t || 0) / 2 });
 
 /** An upright rectangle drawn along a line: its u and v range, else null. */
 function uprightCurtain(c) {
-  if (c.source !== 'line' || Math.abs(c.frame.y[2]) < 0.999 || c.outline.length !== 4) return null;
+  if (c.source !== 'line' || c.bulge || Math.abs(c.frame.y[2]) < 0.999 || c.outline.length !== 4) return null;   // FX.1112: an arc system has no straight line to trim or stretch
   const us = c.outline.map((p) => p[0]), vs = c.outline.map((p) => p[1]);
   const r = { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) };
   return c.outline.every((p) => (Math.abs(p[0] - r.u0) < 0.5 || Math.abs(p[0] - r.u1) < 0.5) && (Math.abs(p[1] - r.v0) < 0.5 || Math.abs(p[1] - r.v1) < 0.5)) ? r : null;

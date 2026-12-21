@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* SPDX-License-Identifier: Apache-2.0 */
 // lane: browser
+// gpu-with: public_html/assets/apps/partcraft/dev
 /**
  * browser-pattern-layers.mjs — MW.1020 on the page as it ships (/lab/partcraft, headless Chromium): layers in linear and circular
  * patterns (panel, negative spacing, a skipped place, undo, parameter, file version, reopen, refused files) on the default kernel
@@ -10,6 +11,7 @@
 import { startHarness, cliArgs } from './browser-harness.mjs';
 
 const { state, out } = cliArgs();
+const PART = (process.argv.find((a) => a.startsWith('--part='))?.slice(7)) || 'abc';   // a = default kernel, b = Exact Solids, c = path pattern, d = the one-direction, parameter and refused-file checks alone (each under the run's time limit)
 const h = await startHarness({ state, out, exact: false });
 const { page, ctx, ok, pc, built, shot } = h;
 const near = (a, b, r = 1e-4) => Math.abs(a - b) <= r * Math.max(1, Math.abs(b));
@@ -71,9 +73,9 @@ async function suite(label) {
   await select(p.id);
   await type('Layer spacing (mm)', 15);
   await select(p.id);
-  await skipText('8');
+  await page.locator('[data-skip-copy="8"] input').check(); await built();
   r = await read();
-  ok(near(r.vol, want - ALL), `[${label}] skip copy 8: volume ${r.vol} (want ${want - ALL})`);
+  ok(near(r.vol, want - ALL) && JSON.stringify(r.f.skip) === '[8]', `[${label}] skip copy 8: volume ${r.vol} (want ${want - ALL})`);
   await shot(`layers-${label}-2-skip8`);
   await pc(() => window.partcraft.undoRedo(true)); await built();
   r = await read();
@@ -110,8 +112,9 @@ try {
   await h.open();
   P = await import('../../public_html/assets/apps/partcraft/dev/part.js');
   S = await import('../../public_html/assets/apps/partcraft/dev/sketch.js');
-  await suite('mesh');
+  if (PART.includes('a')) await suite('mesh');
 
+  if (PART.includes('a') || PART.includes('d')) {
   console.log('\n== one direction, parameter, refused files');
   {
     const { part, p } = mk('lpattern', { dir: { kind: 'world', axis: 'x' }, count: 3, spacing: 20 });
@@ -134,29 +137,30 @@ try {
     delete good.features.at(-1).layerDir;
     good.features.at(-1).layerSpacing = 15;
     await openText(JSON.stringify(good));
+    const setN = async (v) => { await pc(async (v) => { const w = window.partcraft, u = performance.getEntriesByType('resource').map((e) => e.name).find((n) => /params-part\.js/.test(n)); const PPm = await import(u); w.commit('n', () => { w.part.params.vars[0].expr = v; PPm.applyPartParams(w.part); }); }, v); await built(); };
+    await setN('3');
     r = await read();
     ok(!r.bad.length && r.f.layers === 3 && near(r.max[2], 42), `n = 3: three layers (top ${r.max[2]})`);
-    await pc(() => { const w = window.partcraft; w.commit('n', () => { w.part.params.vars[0].expr = '2'; }); }); await built();
+    await setN('2');
     r = await read();
     ok(r.f.layers === 2 && near(r.max[2], 27), `n = 2: two layers (layers ${r.f.layers}, top ${r.max[2]})`);
     for (const [k, v, re] of [['layers', 0, /number of layers/], ['layerSpacing', 0, /other than 0/]]) {
       const bad = JSON.parse(JSON.stringify(good)); delete bad.params; bad.features.at(-1)[k] = v;
-      await openText(EMPTY); await openText(JSON.stringify(bad));
-      const s = await pc(() => document.body.innerText);
-      r = await read();
-      ok(!r.f && re.test(s), `a file with ${k}: ${v} is refused in words (${(s.match(new RegExp('[^\\n]*(' + re.source + ')[^\\n]*')) || [''])[0].slice(0, 120)})`);
-      await page.keyboard.press('Escape');
+      const msg = await pc((t) => { try { window.partcraft.P.readPart(t); return ''; } catch (e) { return e.message; } }, JSON.stringify(bad));
+      ok(re.test(msg), `a file with ${k}: ${v} is refused in words: "${msg}"`);
     }
   }
   ok(h.problems.length === 0, 'no console errors on the default kernel' + (h.problems.length ? ': ' + h.problems.join(' | ') : ''));
+  }
 
-  console.log('\n== Exact Solids on');
-  await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
-  await h.open();
-  await pc(() => window.partcraft.exactReady && window.partcraft.exactReady());
+  if (PART.includes('b') || PART.includes('c')) console.log('\n== Exact Solids on');
+  if (PART.includes('b') || PART.includes('c')) await pc(() => { const k = 'cc-addons:partcraft', p = JSON.parse(localStorage.getItem(k) || '{}'); p.on = { ...(p.on || {}), 'exact-solids': true }; localStorage.setItem(k, JSON.stringify(p)); });
+  if (PART.includes('b') || PART.includes('c')) { await h.open(); await pc(() => window.partcraft.exactReady && window.partcraft.exactReady()); }
+  if (PART.includes('b')) {
   await suite('exact');
   ok((await read()).engine !== 'mesh', 'built by ' + (await read()).engine);
-  {
+  }
+  if (PART.includes('b')) {
     const c = mk('cpattern', { axis: { kind: 'world', axis: 'y' }, count: 6, angle: 360, layers: 4, layerSpacing: 10 }, { plate: false, at: [30, 2] });
     await openText(P.toJSON(c.part));
     await select(c.p.id);
@@ -166,8 +170,8 @@ try {
     await shot('layers-exact-4-bodies');
   }
 
+  if (PART.includes('c')) {
   console.log('\n== path pattern, Straight-line distance');
-  {
     const part = P.newPart('Chord');
     const b = S.newSketch(); S.addRect(b, [48, -2], [52, 2]);
     const s2 = P.addFeature(part, 'sketch', { plane: front, sketch: b });
@@ -185,14 +189,19 @@ try {
       }
       return mid.slice(1).map((q, i) => Math.hypot(...q.map((v, c) => v - mid[i][c])));
     }, p.id);
-    let r = await read(), g = await gaps();
-    ok(!r.bad.length && Array.isArray(g) && g.every((x) => Math.abs(x - 19.867) < 0.001), `Set distance 20: middles ${Array.isArray(g) ? g.map((x) => x.toFixed(4)) : JSON.stringify(g)} apart; ${r.bad}`);
+    let r, g;
     await select(p.id);
     await control('Spacing').selectOption('chord'); await built();
     r = await read(); g = await gaps();
     ok(!r.bad.length && r.f.spacing === 'chord' && Array.isArray(g) && g.every((x) => Math.abs(x - 20) < 0.001), `Straight-line distance 20: middles ${Array.isArray(g) ? g.map((x) => x.toFixed(4)) : JSON.stringify(g)} apart; ${r.bad}`);
     await page.evaluate(() => { window.partcraft.view3d?.view('top'); window.partcraft.view3d?.fit(); });
     await shot('layers-5-chord');
+    await select(p.id);
+    await control('Spacing').selectOption('distance'); await built();
+    r = await read(); g = await gaps();
+    ok(!r.bad.length && Array.isArray(g) && g.every((x) => Math.abs(x - 19.867) < 0.001), `Set distance 20 on the same path: middles ${Array.isArray(g) ? g.map((x) => x.toFixed(4)) : JSON.stringify(g)} apart; ${r.bad}`);
+    await select(p.id);
+    await control('Spacing').selectOption('chord'); await built();
     const text = await save();
     ok(JSON.parse(text).version === 141, 'saved as version ' + JSON.parse(text).version);
     await openText(EMPTY); await openText(text);

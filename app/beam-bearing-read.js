@@ -75,7 +75,8 @@ export function readBearingInput(w, walls = null) {
     try { name = String(val(w.api.GetLine(w.mid, b.id, false).Name) || ''); } catch (e) { /* no name */ }
     if (!name || name === 'Beam') name = b.typeName;
     const last = b.pieces[b.pieces.length - 1];
-    beams.push({ guid: b.guid, name: name + ' (' + levelName(b.storey) + ')', levelName: levelName(b.storey), storey: b.storey, material: b.material, path, z0: top - depth, z1: top,
+    beams.push({ guid: b.guid, name: name + ' (' + levelName(b.storey) + ')', levelName: levelName(b.storey), storey: b.storey, material: b.material, path, z0: top - depth + Math.min(0, b.endRise || 0), z1: top + Math.max(0, b.endRise || 0),
+      ...(b.endRise ? { endZ: { a: { z0: top - depth, z1: top }, b: { z0: top + b.endRise - depth, z1: top + b.endRise } } } : {}),   // MW.1083: the two end heights
       ...(b.bulge ? {} : { cutFrom: b.pieces[0][0], cutTo: last[0] + last[1] }) });
     for (let i = 0; i + 1 < path.length; i++) supports.push({ guid: b.guid, kind: 'beam', storey: b.storey, poly: band([path[i], path[i + 1]], width / 2), a: path[i], b: path[i + 1], z0: top - depth, z1: top });
   }

@@ -48,12 +48,13 @@ export function checkTools(app) {
   return [
     {
       name: 'clash_check', group: 'read', title: 'Check for clashes', untrusted: true,
-      description: 'Runs BimCraft\'s Clash check on the open model with the Clash panel\'s options (set A, set B, tolerance, skip parts joined at a port): elements whose surfaces cross. Returns the count, a summary by pair of classes and the clashes deepest first (both elements with GlobalId, name, class, storey, a point in millimeters, depth). Changes nothing and leaves the panel alone. Big sets are capped and time-limited: the result says truncated and what to narrow. clashes_list reads the last panel run; this runs one.',
+      description: 'Runs BimCraft\'s Clash check on the open model with the Clash panel\'s options (set A, set B, tolerance, skip parts joined at a port, list faces that only touch): elements whose surfaces cross. Returns the count, a summary by pair of classes and the clashes deepest first (both elements with GlobalId, name, class, storey, a point in millimeters, depth). Changes nothing and leaves the panel alone. Big sets are capped and time-limited: the result says truncated and what to narrow. clashes_list reads the last panel run; this runs one.',
       inputSchema: obj({
-        a: { type: 'string', minLength: 1, maxLength: 200, default: 'all', description: 'Set A, as the Clash panel names its sets: all (default), pick (what the person selected), cls:IfcWall (every element of an IFC class), set:<name> (a saved search set), or a ready-made set such as the pipes and ducts. An unknown value is refused with the list of values this model offers.' },
+        a: { type: 'string', minLength: 1, maxLength: 200, default: 'all', description: 'Set A, as the Clash panel names its sets: all (default), pick (what the person selected), cls:IfcWall (every element of an IFC class), own (the open model, no link), own:parts (its placed parts: not rooms, openings or the walls, slabs, roofs, coverings, beams, columns, doors, windows and the like), links (every loaded link), link:<id> (one link), links:cover (roofs, slabs, coverings of the loaded links), set:<name> (a saved search set), or a ready-made set such as the pipes and ducts. An unknown value is refused with the list of values this model offers.' },
         b: { type: 'string', minLength: 1, maxLength: 200, default: 'all', description: 'Set B, same values as a (default all). A against the same set checks it against itself; an element is never checked against itself.' },
         toleranceMm: { type: 'number', minimum: 0, maximum: 1000, default: 10, description: 'Elements must overlap by more than this, in millimeters, on every axis (default 10, the panel\'s 0.01 m). A larger tolerance drops shallow overlaps such as walls meeting at a corner.' },
         skipJoined: { type: 'boolean', default: true, description: 'Leave out parts joined at a port (a fitting and its pipe meet there by design). The panel\'s box "skip joined parts", on by default.' },
+        touching: { type: 'boolean', default: false, description: 'Also list pairs whose flat faces only touch (within 1 millimeter), as warnings with kind "touch" and depth 0. The panel\'s box "List faces that only touch", off by default.' },
         maxElements: { type: 'integer', minimum: 10, maximum: 20000, default: 5000, description: 'The most elements to take from each set (default 5000). A bigger set is cut to its first elements and the result says truncated; narrow the set instead (a class, a storey\'s set, pick).' },
         maxSeconds: { type: 'number', minimum: 1, maximum: 120, default: 15, description: 'Time budget in seconds for finding the crossings (default 15). When it runs out, what was found so far is returned with stopped: "time".' },
         ...PAGE,
@@ -65,7 +66,7 @@ export function checkTools(app) {
         truncated: { type: 'boolean', description: 'true when the result is not the whole answer: a set was cut to maxElements or the time budget ran out.' },
         stopped: { type: ['string', 'null'], description: 'time, cancelled or null.' },
         byPair: { type: 'array', maxItems: 50, items: obj({ pair: { type: 'string' }, count: { type: 'integer' }, deepestMm: { type: 'number' } }) },
-        clashes: { type: 'array', maxItems: LIMIT, items: obj({ a: PART, b: PART, storey: { type: ['string', 'null'] }, pair: { type: 'string' }, pointMm: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, depthMm: { type: 'number' } }) },
+        clashes: { type: 'array', maxItems: LIMIT, items: obj({ a: PART, b: PART, storey: { type: ['string', 'null'] }, pair: { type: 'string' }, pointMm: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, depthMm: { type: 'number' }, kind: { type: 'string', enum: ['hard', 'touch'] } }) },
         ms: { type: 'number' }, how: { type: 'string' }, notes: { type: 'array', items: { type: 'string' } },
       }),
       run: (args, ctx) => {
@@ -75,6 +76,7 @@ export function checkTools(app) {
         const src = H.sources();
         const find = (v) => {
           const hit = src.find((o) => o.value === v);
+          if (!hit && /^(link:|links|own)/.test(String(v))) throw bad('The set "' + clip(v, 80) + '" is not available: the linked model is not loaded.', ['Use one of: ' + src.slice(0, 40).map((o) => o.value).join(', ') + '.']);   // MW.1122: no fallback
           if (!hit) throw bad('No set "' + clip(v, 80) + '" in this model.', ['Use one of: ' + src.slice(0, 40).map((o) => o.value).join(', ') + (src.length > 40 ? ', …' : '') + '.']);
           return hit;
         };
@@ -93,7 +95,7 @@ export function checkTools(app) {
         const { A, B, skip } = prepareClash({ batches: inp.batches, matrixOf: inp.matrixOf, ka, kb, models: inp.models || [], joined: args.skipJoined });
         let stopped = null;
         const res = clashes(A, B, {
-          tolerance: tolM, skip,
+          tolerance: tolM, skip, touch: args.touching === true,
           shouldStop: () => { if (ctx?.signal?.aborted) { stopped = 'cancelled'; return true; } if (Date.now() - t0 > budget) { stopped = 'time'; return true; } return false; },
           onProgress: (done, total) => ctx?.progress?.(done, total),
         });
@@ -104,7 +106,7 @@ export function checkTools(app) {
           const ea = info(ix, c.a), eb = info(ix, c.b), pair = pairName(ea.class, eb.class);
           const p = pairs.get(pair) || { pair, count: 0, deepestMm: 0 };
           p.count++; p.deepestMm = Math.max(p.deepestMm, c.depth * 1000); pairs.set(pair, p);
-          return { a: { id: ea.id, guid: ea.guid, name: ea.name, class: ea.class }, b: { id: eb.id, guid: eb.guid, name: eb.name, class: eb.class }, storey: ea.storey ?? eb.storey ?? null, pair, pointMm: mmOf(c.point), depthMm: r1(c.depth * 1000) };
+          return { a: { id: ea.id, guid: ea.guid, name: ea.name, class: ea.class }, b: { id: eb.id, guid: eb.guid, name: eb.name, class: eb.class }, storey: ea.storey ?? eb.storey ?? null, pair, pointMm: mmOf(c.point), depthMm: r1(c.depth * 1000), kind: c.touch ? 'touch' : 'hard' };
         });
         const offset = args.offset ?? 0, limit = args.limit ?? 50, page = rows.slice(offset, offset + limit);
         return {
@@ -113,7 +115,7 @@ export function checkTools(app) {
           toleranceMm: args.toleranceMm ?? 10, skipJoined: args.skipJoined !== false, truncated, stopped,
           byPair: [...pairs.values()].sort((x, y) => y.count - x.count || (x.pair < y.pair ? -1 : 1)).slice(0, 50).map((p) => ({ ...p, deepestMm: r1(p.deepestMm) })),
           clashes: page, ms: Date.now() - t0,
-          how: 'Hard clashes by the Clash panel\'s own check: two elements, one from each set, whose boxes overlap by more than the tolerance on every axis and whose surfaces cross (touching faces and an element wholly inside another are not found). Depth is the smallest overlap of the two boxes. Points are in millimeters in the model\'s world. There is no separate clearance mode in the Clash panel.',
+          how: 'Hard clashes by the Clash panel\'s own check: two elements, one from each set, whose boxes overlap by more than the tolerance on every axis and whose surfaces cross (kind "hard"). Faces that only touch are listed only with touching: true (kind "touch", depth 0); an element wholly inside another is not found. Depth is the smallest overlap of the two boxes. Points are in millimeters in the model\'s world. Clearance distances are checked by the Clash panel\'s rule sets, not by this tool.',
           notes,
         };
       },

@@ -52,7 +52,7 @@ const refuse = (reason) => { throw new Refuse(reason); };
 
 // ----------------------------------------------------------------------------------------------------- reading a shape
 /** An IfcAxis2Placement3D (or 2D) as a column-major matrix in mm; none = the identity. */
-function frame(w, h) {
+export function frame(w, h) {
   const a = get(w, h);
   if (!a) return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const o = nums(get(w, a.Location)?.Coordinates).map((v) => v * w.unitMm);
@@ -82,7 +82,7 @@ function profilePoints(w, h) {
   return pts;
 }
 /** The shape representations of a product: [{ id, line, ident, type }]. */
-function reps(w, line) {
+export function reps(w, line) {
   const shape = get(w, line?.Representation);
   return (shape?.Representations || []).map((h) => { const l = get(w, h); return { id: h.value, line: l, ident: String(val(l?.RepresentationIdentifier) || ''), type: String(val(l?.RepresentationType) || '') }; });
 }
@@ -445,7 +445,7 @@ export function fixedWallsOn(w, storeyGuid) {
 
 // -------------------------------------------------------------------------------------------------------- writing
 /** A placement moved under `parent`, staying at `M` (its world matrix, mm). */
-function hang(w, lp, parent, M) {
+export function hang(w, lp, parent, M) {
   const R = mul4(inv4(world(w, parent)), M);
   const axis = w.axisFrame([R[12], R[13], R[14]], [R[8], R[9], R[10]], [R[0], R[1], R[2]]);
   const l = w.touch(lp);
@@ -456,7 +456,7 @@ function hang(w, lp, parent, M) {
  * Take a product's shape off it without deleting what others may use: its own representations go when no other shape holds
  * them (a presentation layer lets go of them first); the geometry lines stay. → the styles its body item had, and the layers.
  */
-function release(w, id, itemId, shared, chain = [itemId]) {
+export function release(w, id, itemId, shared, chain = [itemId]) {
   const styles = chain.flatMap((i) => w.styledOf(i)).map((s) => w.api.GetLine(w.mid, s, false)?.Styles).filter(Boolean);
   const line = w.api.GetLine(w.mid, id, false), shapeId = line.Representation?.value, layers = new Map();
   if (shapeId) {
@@ -480,7 +480,7 @@ function release(w, id, itemId, shared, chain = [itemId]) {
   return { styles, layers };
 }
 /** The new representations take the old body's colour and layer. */
-function dress(w, id, was) {
+export function dress(w, id, was) {
   const now = reps(w, w.api.GetLine(w.mid, id, false));
   const body = now.find((r) => r.ident === 'Body');
   if (body && was.styles.length) w.make('IFCSTYLEDITEM', w.H(body.line.Items[0].value), was.styles[0], null);
@@ -490,7 +490,7 @@ function dress(w, id, was) {
     const a = w.touch(lid); a.AssignedItems = [...(a.AssignedItems || []), w.H(r.id)]; w.write(a);
   }
 }
-function sharing(w) {
+export function sharing(w) {
   const shapes = new Map(), rep = new Map(), add = (m, k) => m.set(k, (m.get(k) || 0) + 1);
   for (const id of ids(w.api, w.mid, 'IFCPRODUCT', true)) { const s = w.api.GetLine(w.mid, id, false)?.Representation?.value; if (s) add(shapes, s); }
   for (const s of shapes.keys()) for (const h of w.api.GetLine(w.mid, s, false)?.Representations || []) add(rep, h.value);
@@ -498,7 +498,7 @@ function sharing(w) {
   return { shapes, reps: rep };
 }
 /** A set this wall shares with others becomes its own copy (with its own lines), so editing the wall leaves theirs alone. */
-function unshare(w, id, name) {
+export function unshare(w, id, name) {
   const d = w.defNamed(id, name);
   if (!d) return;
   const rel = w.api.GetLine(w.mid, d.rel, false);
@@ -576,9 +576,12 @@ function writeWall(w, c, placements, shared) {
   dress(w, c.id, was);
 }
 
-export function adoptWalls(guids) {
-  return op((w) => {
+export function adoptWalls(guids) { return op((w) => adoptWallsIn(w, guids)); }
+/** The body of adoptWalls inside a running op (floor-adopt.js adoptBoth runs it with the floors in one step). */
+export function adoptWallsIn(w, guids, { allowNone = false } = {}) {
+  {
     const { convert, refused } = adoptPlan(w, guids);
+    if (!convert.length && allowNone) return { ids: [], converted: [], refused };
     if (!convert.length) throw Object.assign(new Error('model.err.adopt.none'), { key: 'model.err.adopt.none' });
     const placements = new Map();
     for (const lp of ids(w.api, w.mid, 'IFCLOCALPLACEMENT')) {
@@ -590,7 +593,7 @@ export function adoptWalls(guids) {
     const all = readWalls(w);
     for (const st of new Set(convert.map((c) => c.storey))) syncJoins(w, all.filter((x) => x.storey === st));
     return { id: convert[0].id, ids: convert.map((c) => c.id), converted: convert.map((c) => c.guid), refused };
-  });
+  }
 }
 
 /** A converted wall made `mm` thick: a type of its own recipe with the thickest layer changed (the others keep theirs). */

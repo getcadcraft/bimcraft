@@ -184,7 +184,7 @@ export function diffElements(before, after, touched = []) {
 }
 
 /** The line ids the changes recorded since `start` wrote (one step's changes). */
-function touchedSince(ed, start) {
+export function touchedSince(ed, start) {
   const out = new Set();
   const walk = (c) => {
     if (c.children) c.children.forEach(walk);
@@ -194,6 +194,50 @@ function touchedSince(ed, start) {
   };
   ed.changes.slice(start).forEach(walk);
   return out;
+}
+
+/**
+ * MW.1124: a batch that really ran, compared: the model before against the model after (snapshotElements, read from the model, not from what the steps
+ * answered), and, when it came from a preview, against what the dry run said it would do.
+ *   verifyApplied({ before, after, touched, planned, limit }) → { made, changed, removed, remade, as_planned, differs: [{ id, name, what }], more, lists }
+ * planned = the dry run's { made, changed, removed, remade } (lists of rows with kind, name, guid). A made element has a new GlobalId in a real run, so
+ * made and remade are compared by kind and count; changed and removed by GlobalId. A list the dry run cut short (more rows than it listed) is compared by count only.
+ * as_planned is null without a plan. In memory only: nothing is written.
+ */
+export function verifyApplied({ before, after, touched = [], planned = null, limit = LIST_LIMIT }) {
+  const d = diffElements(before, after, touched);
+  const differs = [];
+  const row = (x, what) => ({ id: x.guid, name: x.name || x.kind, kind: x.kind, what });
+  if (planned) {
+    for (const k of ['changed', 'removed']) {
+      const want = planned[k] || [], got = d[k];
+      const listed = !planned.counts || want.length >= (planned.counts[k] ?? want.length);
+      if (listed) {
+        const have = new Set(got.map((x) => x.guid)), meant = new Set(want.map((x) => x.guid));
+        for (const x of want) if (!have.has(x.guid)) differs.push(row(x, k === 'changed' ? 'planned-unchanged' : 'planned-kept'));
+        for (const x of got) if (!meant.has(x.guid)) differs.push(row(x, k === 'changed' ? 'changed-unplanned' : 'removed-unplanned'));
+      } else if (got.length !== (planned.counts[k] ?? got.length)) differs.push({ id: null, name: k, kind: '', what: 'count-' + k });
+    }
+    for (const k of ['made', 'remade']) {
+      const want = planned[k] || [], got = d[k];
+      const n = planned.counts?.[k] ?? want.length;
+      if (want.length >= n) {
+        const byKind = (rows) => { const m = new Map(); for (const x of rows) m.set(x.kind, [...(m.get(x.kind) || []), x]); return m; };
+        const w = byKind(want), g = byKind(got);
+        for (const kind of new Set([...w.keys(), ...g.keys()])) {
+          const a = w.get(kind) || [], b = g.get(kind) || [];
+          if (b.length > a.length) for (const x of b.slice(a.length)) differs.push(row(x, k + '-unplanned'));
+          else if (a.length > b.length) for (const x of a.slice(b.length)) differs.push(row(x, k + '-missing'));
+        }
+      } else if (got.length !== n) differs.push({ id: null, name: k, kind: '', what: 'count-' + k });
+    }
+  }
+  const counts = { made: d.made.length, changed: d.changed.length, removed: d.removed.length, remade: d.remade.length };
+  return {
+    ...counts, as_planned: planned ? differs.length === 0 : null,
+    differs: differs.slice(0, limit), ...(differs.length > limit ? { more: differs.length - limit } : {}),
+    lists: { made: d.made.slice(0, limit), changed: d.changed.slice(0, limit), removed: d.removed.slice(0, limit) },
+  };
 }
 
 const NOTICES = ['warnings', 'warning', 'skipped', 'unplaced', 'notPlaced', 'refused', 'note', 'notes'];

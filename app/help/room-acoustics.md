@@ -3,7 +3,7 @@ title: Check a room's reverberation and listen to it
 summary: Reverberation time by octave band for each room (Sabine and Eyring) from its size and finishes, a target of your own, and a voice, a clap or music played through a computed impulse response of the room.
 section: tasks
 order: 61
-keywords: acoustics, ray tracing, traced, room shape, l-shaped room, c80, d50, edt, reverberation, reverb time, rt60, sabine, eyring, absorption, echo, sound, listen, impulse response, speech, classroom, office, carpet, ceiling tile, noise
+keywords: acoustic panel schedule, mounting, air gap, absorber, baffle, ceiling panel, test report, acoustics, ray tracing, traced, room shape, l-shaped room, c80, d50, edt, reverberation, reverb time, rt60, sabine, eyring, absorption, echo, sound, listen, impulse response, speech, classroom, office, carpet, ceiling tile, noise
 ---
 
 The {{ui:Room acoustics}} section of the left panel works out how long sound lingers in each room. It reads each room's floor area, height, walls, doors and windows from the open IFC model. Nothing in the model is changed.
@@ -41,6 +41,18 @@ Tracing is a design aid; results are predictions, not measurements. It is not va
 ## Uneven absorption and room modes
 
 Under {{ui:Uneven absorption (box room)}}, type the room as a box and pick its floor, ceiling and wall finishes. The table adds Fitzroy and Arau-Puchades to Sabine and Eyring: they treat the three pairs of opposite surfaces separately, so a carpeted room with a hard ceiling is not read too short. When the pairs differ a lot, a note says which to trust. Below the table, **Room modes** lists the lowest standing waves of the box and the frequency under which the room has separate modes instead of an even sound field. These are predictions for a box room, a design aid and not a measurement.
+
+## Acoustic panels and how they are mounted
+
+An absorption figure holds only for the way the panel was mounted when it was measured: a panel rated over a 200 mm air gap absorbs much less glued straight onto the wall. So each panel here keeps how it was rated and how it will be mounted, side by side.
+
+Open {{ui:Acoustic panels}} under a room's finishes and choose {{ui:Add panel}}. Type a name, say whether it is on a wall, on the ceiling or free-standing or hung, and its area in your display unit. Then give the six absorption figures (octave bands 125 Hz to 4 kHz) from the data sheet or test report, or pick a finish from the list to use its figures. Set the {{ui:Rated mounting}} (straight on the surface, over an air gap, hung, or not stated, with the distance in millimeters or inches for a gap or hung) and the {{ui:Built mounting}} the same way, and write the document or report the figures come from in {{ui:Source of the figures}}. {{ui:Edit}} and {{ui:Remove}} are on each row. A panel with no figures and no finish stays in the list and adds nothing to the room.
+
+A panel adds its absorption (area times the figure, band by band) to the room. It does not take area away from the finish under it, so a large panel on a wall slightly overcounts. The figures are not corrected for another mounting: if the two mountings differ the panel is still counted with the figures you typed, and the check tells you so.
+
+The {{ui:Check}} column reads Same, Differs or Not stated, as a word with a sign and never by color alone. Two gaps or two hanging distances count as the same when they are within 10 % or 5 mm of each other. The check compares what you typed; the app does not read or verify a test report. Each panel that differs is listed in Problems with its room and name, and one line counts the panels whose mounting is not stated.
+
+Below the room table the {{ui:Panel schedule}} lists the panels of the whole building by level and room, with the six figures' mean for 250 Hz to 2 kHz (rounded to 0.05). {{ui:Save schedule (CSV)}} saves it as a file named after the model (`-acoustic-panels.csv`); a cell that would start like a formula is saved with a leading apostrophe. Panels are kept on this computer with the finishes, not in the model file.
 
 ## Units
 

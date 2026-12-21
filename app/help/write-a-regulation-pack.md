@@ -33,6 +33,18 @@ A rule BimCraft knows keeps its own operator and unit; a pack that writes anothe
 - `access.threshold.max`: a door's threshold height. A sill over 600 mm is read as a door on an upper floor and is not checked.
 - `access.ramp.gradient.max`: the steepest ramp gradient in percent. 1 in 12 is 8.33.
 
+## Figures a new railing or ramp starts from
+
+A pack that carries these rules also sets where a new Railing or Ramp starts. Nothing placed changes; only the next one you draw.
+
+- `guard.height.min` (mm): a new guard starts at this height. With several packs ticked, the highest wins.
+- `guard.opening.max` (mm): the largest sphere that may pass through a guard. A new guard's baluster gap is the built-in gap or this figure, whichever is smaller. The figure is the same number as the gap only for upright balusters; it says nothing about other infills.
+- `access.ramp.gradient.max` (percent): a new wheelchair ramp starts at this gradient; the slope field shows it as 1 in 12 for 8.33 percent and 1 in 20 for 5 percent. With several packs ticked, the flattest wins.
+- `access.ramp.landing.min` (mm): the least landing length. The longest wins.
+- `access.ramp.width.min` (mm): the least ramp width. The widest wins.
+
+A figure the pack does not carry is simply left at the built-in start.
+
 The other rule ids (stairs, guards, rooms, egress, electrical, foundations, framing, energy) are listed with their units in the pack guide on the site and in `lib/regs.js` of the add-on.
 
 ## Steps

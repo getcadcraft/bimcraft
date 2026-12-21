@@ -21,6 +21,7 @@ import { val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { SKY, autoSun } from './daylight-bim-sky-ui.js';
 import { scaleBy } from './scale-color.js';
+import { hvacFlowSection } from './hvac-flow-ui.js';   // FX.1354
 
 const KEY = 'bimcraft.energy';
 const LIM = { ti: [5, 35], te: [-50, 25], tg: [-10, 25], ach: [0, 20], dd: [0, 15000], teSummer: [10, 55], tiCool: [15, 35], perPerson: [0, 500], wPerson: [0, 300], wLights: [0, 50], wEquip: [0, 200] };
@@ -327,6 +328,7 @@ export function energySection(host, ctx) {
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-envelope': '', onclick: () => showEnvelope('') }, t('env.btn.open')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-roomloads': '', onclick: () => showRoomLoads() }, t('rl.btn.open'))));   // MW.326; MW.617
     out.append(showSection(host));   // MW.350
+    { const hv = hvacFlowSection(host, ctx, ENERGY); if (hv) out.append(hv); }   // FX.1354: zones, heating system, Modelica
     const r = ENERGY.rooms.find((x) => x.id === ENERGY.room);
     if (r) out.append(roomDetail(r, host, ctx, recompute));
     out.append(lambdaBlock(ctx, recompute));

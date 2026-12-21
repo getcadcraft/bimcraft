@@ -32,7 +32,15 @@ import { scheduleStandard } from './defaults-hook.js';
 import { cleanLayout, withStandard, applyLayout, toSheet, elementsSheet, LIMITS } from './tables/table.js';
 import { cleanFormulas, withFormulas, describeError, MAX_FORMULAS } from './tables/formula.js';   // MW.203
 import { typeValueReader } from './type-values.js';   // MW.809: values a library type works out
+import { withClassGroup, CLS_PREFIX } from './classify-schedule.js';   // MW.1147
 export { MAX_FORMULAS };
+/** The table and layout for a layout that groups by a classification system: the code column added and rows split, subtotals on unless the layout says otherwise. */
+export function classGrouped(table, layout, t) {
+  const id = String(layout.groupBy).slice(CLS_PREFIX.length);
+  const tb = withClassGroup(table, id, { none: t ? t('sched.cls.none') : 'No code' });
+  if (!tb) { const { groupBy, ...rest } = layout; return { table, layout: rest }; }
+  return { table: tb, layout: { ...layout, ...(layout.totals ? {} : { totals: 'groups' }) } };
+}
 
 export const SETUPS_PSET = 'CadCraft_Schedules';
 export const SETUPS_FORMAT = 'cadcraft-schedules 1';
@@ -60,7 +68,7 @@ const SPEC = {
   // MW.152 floor falls: floor, level, drains, fall, thickness at the drains, thickest, area, volume
   floorfalls: [C('floor', 'text', null, 'type'), C('level', 'text', null, 'level'), C('drains'), C('fall'), C('atdrain', 'length', 0, null, false), C('thickest', 'length', 1, null, false), C('area', 'area', 2), C('volume', 'volume', 3)],
   beamlengths: [C('order', 'length', 0, null, false), C('count', 'count', 1), C('length', 'length', 2)],
-  walltakeoff: [C('type', 'text', null, 'type'), C('unit'), C('mortar'), C('count', 'count', 0), C('length', 'length', 1), C('net', 'area', 2), C('rate'), C('amount'), C('per'), C('units'), C('mortarvolume')],
+  walltakeoff: [C('type', 'text', null, 'type'), C('unit'), C('mortar'), C('count', 'count', 0), C('length', 'length', 1), C('net', 'area', 2), C('rate'), C('amount'), C('per'), C('units'), C('mortarvolume'), C('lintels', 'count', 6), C('lintellength', 'length', 7)],
 };
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'col';
 const listOf = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
@@ -86,7 +94,9 @@ export function describeSchedule(key, sc, snap = null) {
     const j = cols.findIndex((c) => c.id === 'deductions');
     cellIds = ids.map((list) => { const set = new Set(list); const ops = snap.openings.filter((o) => set.has(o.wall)).map((o) => o.id); const row = cols.map(() => null); if (j >= 0 && ops.length) row[j] = ops; return row; });
   }
-  return { key, title: sc.title || '', head: sc.head, cols: cols.map(({ num, ...c }) => ({ ...c, ...(c.role ? {} : { role: undefined }) })), rows: sc.rows, vals, ids, cellIds, total: sc.total || null, note: sc.note || '' };
+  const out = { key, title: sc.title || '', head: sc.head, cols: cols.map(({ num, ...c }) => ({ ...c, ...(c.role ? {} : { role: undefined }) })), rows: sc.rows, vals, ids, cellIds, total: sc.total || null, note: sc.note || '' };
+  if (sc.cls) Object.defineProperty(out, 'cls', { value: sc.cls, enumerable: true, configurable: true, writable: true });   // MW.1147: what "group by classification system" needs (classify-schedule.js)
+  return out;
 }
 
 /** The office standard for schedule layouts (BK.149): the Default Policies add-on's four policies, read in one place for every app (defaults-hook.js). */
@@ -245,6 +255,12 @@ export function convertOf(units) {
   return out;
 }
 export function layOut(table, layout, { units, t, project = '', standard = officeStandard(), info = {} } = {}) {
+  // MW.1147: a set-up or a panel that groups by a classification system ('cls:<system id>'): the table gets that system's code column and its split rows here
+  // (when the caller has not done it already); a system the project no longer has falls back to the layout without that grouping, as "as set"
+  if (typeof layout?.groupBy === 'string' && layout.groupBy.startsWith(CLS_PREFIX)) {
+    const g = classGrouped(table, layout, t);
+    table = g.table; layout = g.layout;
+  }
   const s = withStandard(layout || {}, standard, table);
   const laid = applyLayout(table, s.layout, { fmt: fmtOf(units), words: { total: t('model.sch.total'), subtotal: t('sched.subtotal'), none: t('sched.novalue') }, vars: { ...Object.fromEntries(Object.entries(info).map(([k, v]) => ['@' + k, v])), schedule: table.title, project } });
   return { laid, from: s.from, layout: s.layout };

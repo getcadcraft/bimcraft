@@ -267,7 +267,7 @@ export function readSheets(w) {
       // 0.9 SU.1123: the sheet's title block (sheet-formats.js: 'strip', 'side' or a model's own 'titleblock-<n>') and its field words
       titleBlock: /^(strip|side|titleblock-\d+)$/.test(String(s.titleBlock || '')) ? s.titleBlock : '',
       fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 52), String(v ?? '').slice(0, 120)]).filter(([k, v]) => (/^[a-z0-9-]+$/.test(k) || /^@[a-z0-9]+\.[a-z0-9]+$/.test(k)) && v)),
-      legend: (Array.isArray(s.legend) ? s.legend : []).slice(0, 60).map((e, i) => ({ n: i + 1, kind: e.kind === 'classification' ? 'classification' : 'layer', key: String(e.key || '').slice(0, 80), text: String(e.text || e.key || '').slice(0, 160), count: Math.max(0, Math.round(fin(e.count, 0))) })).filter((e) => e.key), notes: cleanSheetNotes(s.notes), ...sheetExtras(s) });   // 0.10 BK.157: standard notes from a regulation pack
+      legend: (Array.isArray(s.legend) ? s.legend : []).slice(0, 60).map((e, i) => ({ n: e.kind === 'keynote' ? String(e.key || '').slice(0, 40) : i + 1, kind: e.kind === 'classification' || e.kind === 'keynote' ? e.kind : 'layer', key: String(e.key || '').slice(0, 80), text: String(e.text || e.key || '').slice(0, 160), count: Math.max(0, Math.round(fin(e.count, 0))) })).filter((e) => e.key), notes: cleanSheetNotes(s.notes), ...sheetExtras(s) });   // 0.10 BK.157: standard notes from a regulation pack
   }
   return sheetOrder(out.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }) || a.id.localeCompare(b.id)), cleanSheetOrder(json(ps?.[ORDER_ROW])));   // MW.269
 }

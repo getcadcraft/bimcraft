@@ -504,6 +504,8 @@ export function readWalls(w, storey = null) {
     if (om?.Set) wall.opt = [String(om.Set), String(om.Option || '')];
     const sm = w.readPset(id, 'CadCraft_WallStack');   // MW.823: a step of a stacked wall (wall-stack-model.js)
     if (sm?.Stack) wall.stackMark = { id: String(sm.Stack), type: String(sm.Type || ''), k: Number(sm.Step) || 0, n: Number(sm.Steps) || 0 };
+    const kn = w.readPset(id, 'CadCraft_Keynote');   // MW.1093: the keynote picked from the project's keynote table
+    if (kn?.Key) wall.keynote = String(kn.Key);
     out.push(wall);
   }
   // MW.823: only a whole stack is one (a step missing: plain walls). The step rides on joinOff, so every caller of wallOutlines joins step to step

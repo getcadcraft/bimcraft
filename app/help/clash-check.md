@@ -3,7 +3,7 @@ title: Check for clashes
 summary: Find where elements of one set run into elements of another — ducts through beams, walls into slabs — in one model or across several, with a tolerance, and turn a clash into an issue.
 section: tasks
 order: 30
-keywords: clash, clash detection, clash check, hard clash, interference, collision, coordination, overlap, tolerance, mep, structure
+keywords: clash, clash detection, clash check, hard clash, interference, collision, coordination, overlap, tolerance, touching, contact, touch, warning, severity, mep, structure
 ---
 
 ## What you'll do
@@ -17,9 +17,23 @@ Find the places where two sets of elements run into each other, for example ever
 3. In {{ui:Check}} and {{ui:Against}}, choose two sets: the elements you picked, a class (over every open model), a saved search set (see [Find elements by class, name or property](topic:find)), or everything.
 4. Set how much overlap to ignore, in meters. 0.01 ignores elements that only just meet.
 5. Leave {{ui:Leave out parts joined at a port}} ticked to skip a fitting and the pipe or duct it connects: they meet at their common port by design. Untick it to check those pairs too.
-6. Click {{ui:Run}}. The check runs in the background; {{ui:Cancel}} stops it.
-7. Click a result to see it: the two elements are picked and shown, everything else see-through, and the view zooms to them.
-8. Click {{ui:Make an issue of it}} under a result to write it up in the {{ui:Issues}} tab. See [Issues and BCF files](topic:issues-bcf).
+6. If you also want the pairs that only rest against each other, tick {{ui:List faces that only touch (warnings)}}: see Faces that only touch below.
+7. Click {{ui:Run}}. The check runs in the background; {{ui:Cancel}} stops it.
+8. Click a result to see it: the two elements are picked and shown, everything else see-through, and the view zooms to them.
+9. Click {{ui:Make an issue of it}} under a result to write it up in the {{ui:Issues}} tab. See [Issues and BCF files](topic:issues-bcf).
+
+## Your model against a linked model
+
+When a link is loaded (see [Link another model](topic:linked-models)), the lists in {{ui:Check}} and {{ui:Against}} also tell the open model from the link:
+
+- {{ui:This model}}: every element of the open model, rooms left out.
+- {{ui:Parts of this model}}: its placed parts: equipment, pipes, ducts, fittings, furniture, lights. A part is anything that is not a room, an opening, a site, building or storey, or the building's own fabric: walls, slabs, roofs, coverings, beams, columns, members, plates, footings, piles, stairs, ramps, railings, curtain walls, doors and windows.
+- {{ui:Linked models}}: every element of every loaded link. {{ui:Link: <file name>}}: every element of one link; two links with the same file name are two entries.
+- {{ui:Linked roofs, slabs and coverings}}: the roofs, slabs and ceiling or floor coverings of the loaded links.
+
+Choose {{ui:Parts of this model}} against {{ui:Linked roofs, slabs and coverings}}, or click {{ui:Parts × linked roofs, slabs and coverings}}, which sets both and runs the check with the tolerance in the box. A pipe that stands in a linked slab is listed; the same pipe against the model's own slab is not, because the model's own slabs are not in the second set. {{ui:Class: Slab}} still means the slabs of every model, links included.
+
+A link hidden with its eye is still loaded and still in these sets, as it is in {{ui:Everything}}. When the link is not loaded, its sets leave the lists. A saved rule set that names one of them does not run: it says that the linked model is not loaded, and no other set is used in its place.
 
 ## Use a rule set
 
@@ -28,11 +42,22 @@ A rule set keeps a whole set-up under a name, so a team can run the same check e
 1. In {{ui:Clash check}}, open {{ui:Rule sets}} and click {{ui:New rule set}}.
 2. Give it a name. Add pairs: each pair checks the first category against the second ({{ui:Add a pair}}). A category is one of the choices the form lists: a class, a saved search set, the structure sets, everything.
 3. Set the tolerance and, if you want clearance (soft) clashes, {{ui:Keep clear by}}: parts that come closer than this distance without touching are listed too, marked {{ui:Clearance}}. 0 checks overlaps only.
-4. Under {{ui:Ignore}}, choose what to leave out: parts joined at a port, parts of the same system, a part and the element that hosts it (a door and its wall), and overlaps up to a size you type, which is for things that only touch.
+4. Under {{ui:Ignore}}, choose what to leave out: parts joined at a port, parts of the same system, a part and the element that hosts it (a door and its wall), and overlaps up to a size you type, which is for things that only just run into each other. To list faces that only touch as warnings, tick {{ui:List faces that only touch (warnings)}}; a rule set saved before this box existed leaves them out.
 5. Click {{ui:Save rule set}}. It is saved with the file. Choose it in {{ui:Rule set}} and click {{ui:Run}}: the form's own choices are replaced by the rule set's.
 6. {{ui:Copy}} makes a second set to change; {{ui:Export}} writes one set (or {{ui:Export all}}) to a small JSON file; {{ui:Import}} reads such a file into this model. A name already used gets a number added.
 
 The clearance check measures from the corners of each part to the faces of the other, both ways. It is exact for ordinary meshes; two long edges passing each other with no corner near can be missed when they are only just inside the distance.
+
+## Faces that only touch
+
+A duct lying flat on a beam, or two slabs side by side, do not run into each other. They are not clashes and are not listed unless you ask.
+
+- Tick {{ui:List faces that only touch (warnings)}} (off by default), or tick it in a rule set. Such pairs are listed after the overlaps and the clearance results, with a {{ui:Touch}} mark and no depth, and counted on their own as warnings. The overlaps stay as they are.
+- A touch is two flat faces lying in one plane, within 1 mm, that share an area. Parts that meet only along an edge or at a corner are not listed, nor are curved surfaces that meet along a line, such as two round pipes side by side.
+- The same ignore rules apply: parts joined at a port, parts of the same system, and a part and the element that hosts it. {{ui:Overlaps up to (m)}} is about overlaps and leaves touches alone.
+- A building has many faces that rest on each other (walls on slabs, stacked layers), so check two chosen sets rather than everything.
+- In BCF the topic reads touching. A touch that later turns into an overlap counts as {{ui:Still active}}, and an approval you gave the touch does not carry over to the overlap.
+- {{ui:Propose fixes}} leaves touches out: there is nothing to move.
 
 ## Compare with the last run
 
@@ -68,12 +93,12 @@ Several clashes with one cause can be handled as one group. A group has a name, 
 ## What you should see
 
 - The clashes listed with both elements' names (and their files, when several models are open) and how deep they overlap, the deepest first.
-- Faces that only touch, such as a wall standing on a slab or a door in its opening, are not clashes.
+- Faces that only touch, such as a wall standing on a slab, are not clashes, and are not listed unless you tick the box for them.
 
 ## Good to know
 
 - This is a basic hard-clash check: elements whose surfaces cross. An element hidden wholly inside another (a pipe buried in a wall) is not found yet.
-- Each run is saved in the IFC file and is compared with the last saved one: see Compare with the last run below. Nothing else in the model changes.
+- Each run is saved in the IFC file and is compared with the last saved one: see Compare with the last run above. Nothing else in the model changes.
 - The depth is how far the two elements' bounds overlap at the least: a guide, not an exact measurement.
 
 ## Next

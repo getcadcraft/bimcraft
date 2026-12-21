@@ -12,6 +12,8 @@
  *                 click; two parallel lines give the middle line
  *       circle    (MW.606) click the centre, then click the rim or type the radius [data-gd-radius] and press Enter: a circle guide (plan only; the Wall tool snaps to
  *                 its rim, centre and crossings). Edit: the square moves it, the circle on the rim sets the radius.
+ *       arc       (MW.1092) click the start, a point the arc passes through, then the end: an arc guide (plan only; the Wall tool snaps to its start, middle, end, center, rim
+ *                 and where it crosses a line or a circle). Edit: round grips on the start, middle and end reshape it, the square moves it.
  *       remove    click a guide to delete it
  *     Scope [data-gd-scope]  level (this level, the default) | model (shows on every level, at the same X and Y)
  *     Snap to guides [data-gd-snap] · Show guides [data-gd-show] · Hide in this view [data-gd-hide] (the guides of this level only; the file keeps it) · Delete guides on this level [data-gd-dellevel] · Delete all guides [data-gd-delall] (each asks, with the count)
@@ -26,12 +28,12 @@ import { askFirst } from './delete-guard-ui.js';
 import { el } from './ui-util.js';
 
 const TOOLS = ['guide'];
-const WAYS = ['two', 'level', 'upright', 'angle', 'parallel', 'bisector', 'circle', 'edit', 'remove'];
+const WAYS = ['two', 'level', 'upright', 'angle', 'parallel', 'bisector', 'circle', 'arc', 'edit', 'remove'];
 const SPAN = 5e5;   // mm each way for what is drawn: endless as far as the screen goes
 
 export function mountGuides(modelUi) {
   let A = null;
-  const R = { list: [], style: { ...G.DEFAULT_STYLE }, sel: null, drag: null, way: 'two', scope: 'level', angle: 45, dist: 1200, snap: true, show: true, hidden: [], radius: null, b1: null, pend: null, ref: null, last: null, side: 1, at: null };
+  const R = { list: [], style: { ...G.DEFAULT_STYLE }, sel: null, drag: null, way: 'two', scope: 'level', angle: 45, dist: 1200, snap: true, show: true, hidden: [], radius: null, b1: null, pend: null, apts: [], ref: null, last: null, side: 1, at: null };
   const t = (k, v) => A.t('guides.' + k, v);
   const L = (mm) => fmtLen(mm, A.units());
   const say = (k, v, err = false) => A.host.status(t(k, v), err);
@@ -64,14 +66,22 @@ export function mountGuides(modelUi) {
     R.last = null; R.pend = null; R.sel = one.id;
     return true;
   };
-  const sameG = (a, b) => (G.isCircle(a) ? G.isCircle(b) && a.c[0] === b.c[0] && a.c[1] === b.c[1] && a.r === b.r : !G.isCircle(b) && a.p[0] === b.p[0] && a.p[1] === b.p[1] && a.d[0] === b.d[0] && a.d[1] === b.d[1]);
+  const addArc = (a) => {
+    const lv = level();
+    if (!lv || !a) return false;
+    const one = { id: G.newId(), scope: R.scope, level: R.scope === 'level' ? lv.guid : '', arc: { c: a.c, r: a.r, a0: a.a0, a1: a.a1 } };
+    save([...R.list, one], 'tool', 'drew');
+    R.last = null; R.pend = null; R.apts = []; R.sel = one.id;
+    return true;
+  };
+  const sameG = (a, b) => (G.isArc(a) ? G.isArc(b) && a.arc.c[0] === b.arc.c[0] && a.arc.c[1] === b.arc.c[1] && a.arc.r === b.arc.r && a.arc.a0 === b.arc.a0 && a.arc.a1 === b.arc.a1 : G.isArc(b) ? false : G.isCircle(a) ? G.isCircle(b) && a.c[0] === b.c[0] && a.c[1] === b.c[1] && a.r === b.r : !G.isCircle(b) && a.p[0] === b.p[0] && a.p[1] === b.p[1] && a.d[0] === b.d[0] && a.d[1] === b.d[1]);
   let inCtx = false;
   const gridHere = () => { if (inCtx) return []; inCtx = true; try { return A.snapCtx().lines || []; } catch (e) { return []; } finally { inCtx = false; } };
 
   /** The wall (its center line or a face) or the guide a click is on: a line for Parallel. */
   function refAt(p) {
     const tol = A.pv().pxToMm(8);
-    const gd = G.nearest(p, here().filter((g) => !G.isCircle(g)), level()?.guid, tol);
+    const gd = G.nearest(p, here().filter((g) => G.isLine(g)), level()?.guid, tol);
     let best = gd ? { line: { p: gd.guide.p, d: gd.guide.d, id: gd.guide.id }, d: gd.d } : null;
     for (const w of [...A.wallsHere(), ...gridHere().map((l) => ({ a: l.a, b: l.b, t: 0 }))]) {
       const Lw = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
@@ -112,6 +122,15 @@ export function mountGuides(modelUi) {
       addCircle(R.pend, r); hintNow();
       return;
     }
+    if (way === 'arc') {
+      const q = point(p, e);
+      if (R.apts.length && Math.hypot(q[0] - R.apts[R.apts.length - 1][0], q[1] - R.apts[R.apts.length - 1][1]) < 1) { say('err.same', null, true); return; }
+      if (R.apts.length < 2) { R.apts.push(q); hintNow(); return; }
+      const a = G.arcThrough(R.apts[0], R.apts[1], q);
+      if (!a) { say('err.online', null, true); return; }   // the third click is asked again
+      addArc(a); hintNow();
+      return;
+    }
     if (way === 'two') {
       const q = point(p, e);
       if (!R.pend) { R.pend = q; hintNow(); return; }
@@ -138,6 +157,11 @@ export function mountGuides(modelUi) {
   }
   /** The guide as it will be with the drag so far: the point grip carries it, the turn grip turns it, the line itself slides it across. */
   function dragged(d, g) {
+    if (G.isArc(g)) {
+      if (['start', 'mid', 'end'].includes(d.kind)) { const a = G.arcBy(g, d.kind, d.now); return a ? { ...g, arc: { c: a.c, r: a.r, a0: a.a0, a1: a.a1 } } : g; }
+      if (d.kind === 'at') return G.moved(g, d.now[0] - g.arc.c[0], d.now[1] - g.arc.c[1]);
+      return G.moved(g, d.now[0] - d.from[0], d.now[1] - d.from[1]);
+    }
     if (G.isCircle(g)) {
       if (d.kind === 'turn') return G.radiusTo(g, d.now);
       if (d.kind === 'at') return { ...g, c: [d.now[0], d.now[1]] };
@@ -152,7 +176,11 @@ export function mountGuides(modelUi) {
   function toolDown(p) {
     if (!editing() || !level()) return false;
     const tol = A.pv().pxToMm(9), cur = R.sel ? R.list.find((g) => g.id === R.sel) : null;
-    if (cur && G.shown(cur, level().guid)) {
+    if (cur && G.isArc(cur) && G.shown(cur, level().guid)) {
+      const e3 = G.arcPoints(cur);
+      for (const k of ['start', 'mid', 'end']) if (Math.hypot(p[0] - e3[k][0], p[1] - e3[k][1]) <= tol) { R.drag = { id: cur.id, kind: k, from: p, now: null, g0: cur }; return true; }
+      if (Math.hypot(p[0] - cur.arc.c[0], p[1] - cur.arc.c[1]) <= tol) { R.drag = { id: cur.id, kind: 'at', from: p, now: null, g0: cur }; return true; }
+    } else if (cur && G.shown(cur, level().guid)) {
       const gr = G.gripsOf(cur, A.pv().pxToMm(60));
       if (Math.hypot(p[0] - gr.at[0], p[1] - gr.at[1]) <= tol) { R.drag = { id: cur.id, kind: 'at', from: p, now: null, g0: cur }; return true; }
       if (Math.hypot(p[0] - gr.turn[0], p[1] - gr.turn[1]) <= tol) { R.drag = { id: cur.id, kind: 'turn', from: p, now: null, g0: cur }; return true; }
@@ -177,8 +205,8 @@ export function mountGuides(modelUi) {
     if (!g) return;
     const n = dragged(d, g);
     if (sameG(n, g)) { A.drawOverlay(); return; }
-    save(R.list.map((x) => (x.id === g.id ? n : x)), 'tool', d.kind === 'turn' && !G.isCircle(g) ? 'rotated' : 'moved');
-    say(d.kind === 'turn' ? (G.isCircle(g) ? 'radiusset' : 'turned') : 'movedmsg');
+    save(R.list.map((x) => (x.id === g.id ? n : x)), 'tool', d.kind === 'turn' && !G.isCircle(g) && !G.isArc(g) ? 'rotated' : 'moved');
+    say(G.isArc(g) ? (['start', 'mid', 'end'].includes(d.kind) ? 'arcset' : 'movedmsg') : d.kind === 'turn' ? (G.isCircle(g) ? 'radiusset' : 'turned') : 'movedmsg');
   }
   function key(e) {
     if (!editing() || !R.sel || !['Delete', 'Backspace'].includes(e.key) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || '')) return false;
@@ -205,6 +233,7 @@ export function mountGuides(modelUi) {
     if (R.way === 'parallel') return R.ref ? 'hint.parallel2' : 'hint.parallel';
     if (R.way === 'bisector') return R.b1 ? 'hint.bisector2' : 'hint.bisector';
     if (R.way === 'circle') return R.pend ? 'hint.circle2' : 'hint.circle';
+    if (R.way === 'arc') return R.apts.length > 1 ? 'hint.arc3' : R.apts.length ? 'hint.arc2' : 'hint.arc';
     return 'hint.' + R.way;
   }
   function hintNow() { const h = A.root.querySelector('[data-model-hint]'); if (h && TOOLS.includes(tool())) h.textContent = t(hintKey()); }
@@ -214,6 +243,12 @@ export function mountGuides(modelUi) {
     if (visible()) {
       const segs = (o.guideSegs ||= []), dash = G.DASH[R.style.dash] || [];
       for (const g of here()) {
+        if (G.isArc(g)) {
+          const d = R.drag && R.drag.id === g.id && R.drag.now ? dragged(R.drag, g) : g, on = TOOLS.includes(tool()) && R.way === 'edit' && R.sel === g.id, pl = G.arcPolyline(d);
+          for (let i = 0; i < pl.length - 1; i++) segs.push({ s: [pl[i][0], pl[i][1], pl[i + 1][0], pl[i + 1][1]], color: on ? null : R.style.color, dash, w: on ? 2 : 1 });
+          if (on) { const e3 = G.arcPoints(d); (o.grips ||= []).push({ p: d.arc.c, kind: 'end' }, { p: e3.start, kind: 'mid' }, { p: e3.mid, kind: 'mid' }, { p: e3.end, kind: 'mid' }); }
+          continue;
+        }
         if (G.isCircle(g)) {
           const d = R.drag && R.drag.id === g.id && R.drag.now ? dragged(R.drag, g) : g, on = TOOLS.includes(tool()) && R.way === 'edit' && R.sel === g.id, pl = G.circlePolyline(d, 180);
           for (let i = 0; i < 180; i++) segs.push({ s: [pl[i][0], pl[i][1], pl[i + 1][0], pl[i + 1][1]], color: on ? null : R.style.color, dash, w: on ? 2 : 1 });
@@ -227,6 +262,13 @@ export function mountGuides(modelUi) {
     }
     if (!TOOLS.includes(tool()) || !R.at) return;
     const p = R.at;
+    if (R.way === 'arc' && R.apts.length) {
+      for (const q of R.apts) o.points.push(q);
+      const a = R.apts.length > 1 ? G.arcThrough(R.apts[0], R.apts[1], p) : null;
+      if (a) { const pl = G.arcPolyline(a); for (let i = 0; i < pl.length - 1; i++) o.dashed.push([pl[i][0], pl[i][1], pl[i + 1][0], pl[i + 1][1]]); o.hud = { p, text: L(a.r) }; }
+      else { const b = R.apts[R.apts.length - 1]; o.dashed.push([b[0], b[1], p[0], p[1]]); o.hud = { p, text: L(Math.hypot(p[0] - b[0], p[1] - b[1])) }; }
+      return;
+    }
     if (R.way === 'circle' && R.pend) {
       const r = Number.isFinite(R.radius) && R.radius > 0 && radiusF.dataset.typed === '1' ? R.radius : Math.hypot(p[0] - R.pend[0], p[1] - R.pend[1]), pl = G.circlePolyline({ c: R.pend, r: Math.max(r, 1) }, 120);
       o.points.push(R.pend);
@@ -249,17 +291,17 @@ export function mountGuides(modelUi) {
   A = modelUi.extend({
     tools: TOOLS,
     hint: () => 'guides.' + hintKey(),
-    move(p, e) { R.at = ['two', 'level', 'upright', 'angle', 'circle'].includes(R.way) ? point(p, e) : p; },
+    move(p, e) { R.at = ['two', 'level', 'upright', 'angle', 'circle', 'arc'].includes(R.way) ? point(p, e) : p; },
     click,
     toolDown, drag, up, key,
     snapCtx(ctx) {
       if (inCtx || !(R.snap && visible())) return;
       const list = R.drag?.id ? R.list.filter((g) => g.id !== R.drag.id) : R.list, lv = level()?.guid;
       ctx.guideLines = G.snapLines(list, lv);
-      const rings = list.filter((g) => G.isCircle(g) && G.shown(g, lv));
-      if (!rings.length) return;
+      const rings = list.filter((g) => G.isCircle(g) && G.shown(g, lv)), arcs = list.filter((g) => G.isArc(g) && G.shown(g, lv)).map((g) => g.arc);
+      if (!rings.length && !arcs.length) return;
       // exact points: a circle's centre, and where it crosses a straight guide, a wall (centre line and faces), a grid line or another circle
-      const pts = (ctx.points ||= []), lines = list.filter((g) => !G.isCircle(g) && G.shown(g, lv)).map((g) => ({ p: g.p, d: g.d, inf: true }));
+      const pts = (ctx.points ||= []), lines = list.filter((g) => G.isLine(g) && G.shown(g, lv)).map((g) => ({ p: g.p, d: g.d, inf: true }));
       for (const w of A.wallsHere()) { const Lw = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if (!Lw) continue; const u = [(w.b[0] - w.a[0]) / Lw, (w.b[1] - w.a[1]) / Lw]; for (const off of w.t > 0 ? [0, w.t / 2, -w.t / 2] : [0]) lines.push({ p: [w.a[0] - u[1] * off, w.a[1] + u[0] * off], d: u, len: Lw }); }
       for (const l of gridHere()) { const Lg = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); if (Lg) lines.push({ p: l.a, d: [(l.b[0] - l.a[0]) / Lg, (l.b[1] - l.a[1]) / Lg], len: Lg }); }
       rings.forEach((c, i) => {
@@ -267,9 +309,16 @@ export function mountGuides(modelUi) {
         for (const l of lines) for (const q of G.crossCircle(c, l)) { const s = (q[0] - l.p[0]) * l.d[0] + (q[1] - l.p[1]) * l.d[1]; if (l.inf || (s >= -1e-6 && s <= l.len + 1e-6)) pts.push(q); }
         for (const c2 of rings.slice(i + 1)) pts.push(...G.crossCircle(c, c2));
       });
+      arcs.forEach((a, i) => {   // MW.1092: an arc's center, start, middle and end, and where it crosses a line, a circle or another arc (inside the sweep only)
+        const e3 = G.arcPoints(a);
+        pts.push([a.c[0], a.c[1]], e3.start, e3.mid, e3.end);
+        for (const l of lines) for (const q of G.crossArc(a, l)) { const s = (q[0] - l.p[0]) * l.d[0] + (q[1] - l.p[1]) * l.d[1]; if (l.inf || (s >= -1e-6 && s <= l.len + 1e-6)) pts.push(q); }
+        for (const c of rings) pts.push(...G.crossArc(a, c));
+        for (const a2 of arcs.slice(i + 1)) pts.push(...G.crossArc(a, a2));
+      });
     },
-    escape() { if (!TOOLS.includes(tool()) || !(R.pend || R.ref || R.b1)) return false; R.pend = null; R.b1 = null; R.ref = null; R.last = null; hintNow(); return true; },
-    toolChanged(name) { R.pend = null; R.b1 = null; R.ref = null; R.last = null; R.at = null; R.drag = null; if (!TOOLS.includes(name)) R.sel = null; if (TOOLS.includes(name)) hintNow(); },
+    escape() { if (!TOOLS.includes(tool()) || !(R.pend || R.ref || R.b1 || R.apts.length)) return false; R.apts = []; R.pend = null; R.b1 = null; R.ref = null; R.last = null; hintNow(); return true; },
+    toolChanged(name) { R.apts = []; R.pend = null; R.b1 = null; R.ref = null; R.last = null; R.at = null; R.drag = null; if (!TOOLS.includes(name)) R.sel = null; if (TOOLS.includes(name)) hintNow(); },
     refresh() { read(); if (R.last && !R.list.some((g) => g.id === R.last.id)) R.last = null; sync(); try { window.dispatchEvent(new CustomEvent('bimcraft-guides')); } catch (e) { /* none */ } },
     overlay,
   });
@@ -279,7 +328,7 @@ export function mountGuides(modelUi) {
   const field = (label, control) => el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), control);
   const sel = (attr, label, options, onSet) => {
     const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': label }, ...options.map(([v, l]) => el('option', { value: v }, l)));
-    s.addEventListener('change', () => { onSet(s.value); R.pend = null; R.b1 = null; R.ref = null; R.last = null; hintNow(); sync(); A.drawOverlay(); });
+    s.addEventListener('change', () => { onSet(s.value); R.pend = null; R.apts = []; R.b1 = null; R.ref = null; R.last = null; hintNow(); sync(); A.drawOverlay(); });
     return s;
   };
   const wayLabels = () => WAYS.map((w) => [w, t('way.' + w)]);

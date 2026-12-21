@@ -106,12 +106,13 @@ export function beamSeats(beams, supports) {
   for (const beam of beams || []) {
     const E = endsOf(beam);
     if (!E) continue;
-    const near = (supports || []).filter((s) => s.guid !== beam.guid && carriesAt(s, beam));
     const rows = E.ends.map(({ end, point, out: u }) => {
+      const hb = beam.endZ?.[end] ? { ...beam, ...beam.endZ[end] } : beam;   // MW.1083: a sloped beam sits at its own height at each end
+      const near = (supports || []).filter((s) => s.guid !== beam.guid && carriesAt(s, hb));
       const d = [-u[0], -u[1]];   // s runs from the end inward
       let best = null, ahead = false, inward = false;
       for (const s of supports || []) {   // a wall or column that stops short of the underside, at this end
-        if (s.kind === 'beam' || s.z1 >= beam.z0 - HEIGHT_TOL || s.z1 < beam.z0 - UNDER) continue;
+        if (s.kind === 'beam' || s.z1 >= hb.z0 - HEIGHT_TOL || s.z1 < hb.z0 - UNDER) continue;
         if (insideStretches(point, d, s.poly).some(([s0, s1]) => s0 <= TOUCH && s1 >= -AHEAD)) ahead = true;
       }
       for (const s of near) {

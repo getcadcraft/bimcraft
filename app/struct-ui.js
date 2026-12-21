@@ -45,7 +45,7 @@ export function mountStructure(modelUi) {
   const R = {
     beams: [], foots: [], piles: [], cols: [],
     a: null, end: null, hover: null,   // MW.419: `end` = the arc beam's second click (its end) while the third (a point on the arc) is awaited
-    beam: { shape: 'line', kind: 'concrete', width: BEAM_DEFAULTS.width, depth: BEAM_DEFAULTS.depth, section: BEAM_DEFAULTS.section, top: 'level', height: BEAM_DEFAULTS.height, topOffset: 0 },
+    beam: { shape: 'line', kind: 'concrete', width: BEAM_DEFAULTS.width, depth: BEAM_DEFAULTS.depth, section: BEAM_DEFAULTS.section, top: 'level', height: BEAM_DEFAULTS.height, topOffset: 0, endRise: 0 },
     ft: { ...FOOTING_DEFAULTS, lower: true },
   };
   let A = null;
@@ -68,7 +68,14 @@ export function mountStructure(modelUi) {
   const beamSpec = () => {
     const b = R.beam, above = A.levelAbove(), toLevel = b.top !== 'fixed' && above;
     return { shape: b.kind === 'steel' ? 'steel' : b.kind === 'profile' ? 'profile' : 'rect', profileId: b.kind === 'profile' ? b.profileId : undefined, width: b.width, depth: b.depth, section: b.section, material: b.kind === 'steel' ? 'steel' : b.kind === 'profile' ? 'concrete' : b.kind,
-      topLevel: toLevel ? above.guid : '', topOffset: toLevel ? b.topOffset : 0, height: b.height };
+      topLevel: toLevel ? above.guid : '', topOffset: toLevel ? b.topOffset : 0, height: b.height, endRise: b.shape === 'arc' ? 0 : (b.endRise || 0) };   // MW.1083
+  };
+  /** MW.1083: a small arrow at the middle of a sloped beam, pointing to its higher end (plan lines). */
+  const riseArrow = (b) => {
+    const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) || 1, up = b.endRise > 0 ? 1 : -1;
+    const d = [(b.b[0] - b.a[0]) / len * up, (b.b[1] - b.a[1]) / len * up], n = [-d[1], d[0]], m = [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2];
+    const L = Math.min(500, len / 4), h = L / 3, tip = [m[0] + d[0] * L / 2, m[1] + d[1] * L / 2], tail = [m[0] - d[0] * L / 2, m[1] - d[1] * L / 2];
+    return [[tail[0], tail[1], tip[0], tip[1]], [tip[0], tip[1], tip[0] - d[0] * h + n[0] * h / 2, tip[1] - d[1] * h + n[1] * h / 2], [tip[0], tip[1], tip[0] - d[0] * h - n[0] * h / 2, tip[1] - d[1] * h - n[1] * h / 2]];
   };
   /** The beam's rectangle on the plan. */
   const beamPoly = (a, b, width) => {
@@ -105,9 +112,9 @@ export function mountStructure(modelUi) {
     if (kind && !kind.dataset.bound) {
       kind.dataset.bound = '1';
       kind.addEventListener('change', () => { R.beam.kind = kind.value; bindRows(); A.drawOverlay(); });
-      q('[data-beam-shape]')?.addEventListener('change', (e) => { R.beam.shape = e.target.value === 'arc' ? 'arc' : 'line'; R.a = null; R.end = null; hintNow(); A.drawOverlay(); });
+      q('[data-beam-shape]')?.addEventListener('change', (e) => { R.beam.shape = e.target.value === 'arc' ? 'arc' : 'line'; R.a = null; R.end = null; hintNow(); bindRows(); A.drawOverlay(); });
       const len = (sel, obj, key, min, any = false) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && (any || mm >= min)) obj[key] = mm; else A.host.status(t('model.err.length'), true); i.value = L(obj[key]); if (obj === R.ft && (key === 'pileDia' || key === 'pileSpacing')) capAuto(); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); };
-      len('[data-beam-width]', R.beam, 'width', 10); len('[data-beam-depth]', R.beam, 'depth', 10); len('[data-beam-height]', R.beam, 'height', 0, true); len('[data-beam-offset]', R.beam, 'topOffset', 0, true);
+      len('[data-beam-width]', R.beam, 'width', 10); len('[data-beam-depth]', R.beam, 'depth', 10); len('[data-beam-height]', R.beam, 'height', 0, true); len('[data-beam-offset]', R.beam, 'topOffset', 0, true); len('[data-beam-rise]', R.beam, 'endRise', 0, true);
       q('[data-beam-family]')?.addEventListener('change', (e) => { R.beam.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
       q('[data-beam-section]')?.addEventListener('change', (e) => { R.beam.section = e.target.value; A.drawOverlay(); });
       q('[data-beam-top]')?.addEventListener('change', (e) => { R.beam.top = e.target.value; bindRows(); });
@@ -137,7 +144,7 @@ export function mountStructure(modelUi) {
     }
     const bsh = q('[data-beam-shape]'); if (bsh) bsh.value = b.shape;
     fillFamilies(q('[data-beam-family]'), familyOf(b.section)); fillSizes(q('[data-beam-section]'), familyOf(b.section), sectionRecord(b.section)?.name);
-    set('[data-beam-width]', L(b.width)); set('[data-beam-depth]', L(b.depth)); set('[data-beam-height]', L(b.height)); set('[data-beam-offset]', L(b.topOffset));
+    set('[data-beam-width]', L(b.width)); set('[data-beam-depth]', L(b.depth)); set('[data-beam-height]', L(b.height)); set('[data-beam-offset]', L(b.topOffset)); set('[data-beam-rise]', L(b.endRise || 0)); show('[data-beam-rise]', b.shape !== 'arc');
     show('[data-beam-width]', !steel && !drawn); show('[data-beam-depth]', !steel && !drawn); show('[data-beam-family]', steel); show('[data-beam-section]', steel);
     const bt = q('[data-beam-top]'); if (bt) bt.value = b.top;
     show('[data-beam-height]', b.top === 'fixed'); show('[data-beam-offset]', b.top !== 'fixed');
@@ -241,7 +248,7 @@ export function mountStructure(modelUi) {
         }
         for (const [from, l] of b.pieces) {
           const p = at(from), q = at(from + l), poly = beamPoly(p, q, b.width);
-          scene.symbols.push({ key: k + b.id, dashed: pp(poly), thin: [[p[0], p[1], q[0], q[1]]], poly, roof: A.S.tool !== 'beam' });
+          scene.symbols.push({ key: k + b.id, dashed: pp(poly), thin: [[p[0], p[1], q[0], q[1]], ...(b.endRise ? riseArrow(b) : [])], poly, roof: A.S.tool !== 'beam' });
         }
       }
       if (A.S.kind === 'rcp') return;
@@ -318,6 +325,13 @@ export function mountStructure(modelUi) {
             if (!(mm >= b0.chord / 2)) { A.host.status(t('struct.err.beam.radius'), true); return; }
             run({ bulge: Math.sign(b0.bulge) * Math.tan(Math.asin(Math.min(1, b0.chord / (2 * mm))) / 2) });
           }, { min: 10 }));
+        }
+        if (!bs.some((b) => b.bulge)) {   // MW.1083: one end higher than the other (not on a curved beam)
+          kit.field(t('struct.beam.rise'), kit.lenInput(mixed(bs, (b) => b.endRise || 0), 'data-mp-beamrise', (mm) => run({ endRise: mm }), { any: true }));
+          if (one && b0.endRise) {
+            const deg = Math.atan2(Math.abs(b0.endRise), b0.len) * 180 / Math.PI, n = b0.len / Math.abs(b0.endRise);
+            kit.rows.push(el('dt', {}, t('struct.beam.slope')), el('dd', { 'data-mp-beamslope': '' }, t('struct.beam.slope.value', { deg: (Math.round(deg * 10) / 10).toFixed(1), n: (Math.round(n * 10) / 10).toString() })));
+          }
         }
         const sameTop = same(bs, (b) => !!b.topLevel);
         const aboveOf = (b) => { const i = A.S.data.levels.findIndex((l) => l.id === b.storey); return A.S.data.levels[i + 1] || null; };

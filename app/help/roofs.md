@@ -3,7 +3,7 @@ title: Roofs: a pitch for each wall, gables, sheds, barrel, mansard, glazed and 
 summary: Set each wall under a roof to pitched, gable end or none, use the hip, gable and shed presets, lift the roof with the plate height, add fascia and soffit, and draw single roof planes where the automatic roof doesn't fit.
 section: tasks
 order: 20
-keywords: gutter, gutters, downpipe, rainwater, eave overhang, glazing on roof planes, barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer
+keywords: gutter, gutters, downpipe, rainwater, eave overhang, glazing on roof planes, barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer, overhang per wall, eave per side, different overhangs
 ---
 
 ## What you'll do
@@ -29,6 +29,14 @@ Pick the roof (on the level above the walls, click inside its outline) and look 
 - **None (stops flush)**: the roof stops at that wall with no overhang and no gable wall, for a roof against a taller wall.
 
 The **Ends** list at the top sets every wall at once; **Set per wall** shows when the walls no longer match a preset.
+
+### An overhang of its own for one wall
+
+The last box of a row is the overhang of that wall. While it is empty it shows, greyed, what the wall takes from the roof: the **Overhang**, or at a gable end the **Gable overhang**. Type a length (0 to 3000 mm, in your units, for example `900` or `2'`) and press {{key:Enter}} to give that wall its own: its eave, fascia, soffit and gutter move out to it and the other walls stay as they are.
+
+- A typed overhang stays when you change the roof's **Overhang**, even if the two are equal. Clear the box to take the roof's again.
+- It also stays when you change the wall's pitch or kind, or pick from **Ends**. A wall set to **None (stops flush)** has no box and no overhang; set it back and the typed value returns.
+- A mansard roof has one overhang for all its walls, so the box is not shown. A barrel roof has no list of walls.
 
 ## Change a roof you already put on
 
@@ -99,6 +107,23 @@ Two slopes on every side: a steep lower slope and a shallower upper one.
 3. Point inside the building and click.
 
 The upper pitch must be shallower than the lower one, and the break must sit below the height where the lower slopes would meet. The outline must have no notches. The **Overhang** pushes each pitched wall's eave out and the lower slope runs on down past the wall line; a gable or flush wall gets none. Make one side a gable under **Each wall** in **Properties**: that side gets a gable wall up to the profile and no slope. The **Ends** presets work too (gables on the short sides, for example).
+
+## A roof from a profile
+
+A roof whose section is a line you draw, pushed along the building. Use it for a shallow S, a shed with a hump, a flat top with sloping sides: any shape that rises from one wall to the other without turning back.
+
+1. Draw the profile first: a closed shape in the Profile view (see [Profiles and sweeps](topic:profiles-and-sweeps)). The roof uses its **upper line**: from the leftmost point to the rightmost point, the chain that runs over the top. Arcs are cut into short chords, and holes are ignored.
+2. Click {{ui:Roof}}. In the options row set **Shape** to **From a profile**, choose the profile, and click inside the walls. With no profile in the project the list says so; draw one first.
+
+The line is stretched across the span between the two walls it springs from (its width as drawn does not matter, and Properties shows the width it was drawn at); its heights are kept as drawn. The lower of its two ends sits on the wall plate, so the other end may be higher: the two long walls then end at different heights under the roof, and the end walls are filled up to the line. The roof lies above the line by the thickness, and it is one piece, so its **Area** is the length of the line times the length of the building.
+
+- **Arch springs from** chooses which pair of walls the line spans (long or short sides).
+- **Flip** turns the line left to right, so the high side changes walls.
+- **Overhang** is the same on every side: at each eave the line goes on along its last segment's slope (a segment steeper than 80 degrees gives no run-out), and the two ends grow by the overhang. A wall of its own overhang does not apply to this roof.
+
+When you change the profile in the Profile view, every roof made from it is made again in the same undo step. If you delete the profile, the roof stays as it was last made and Properties says the profile is gone. A profile point can be at most 2 m from the profile's origin, so the line can rise at most 2 m.
+
+What is not there: only a building outline that is a rectangle (anything else is refused), a line that folds back is refused, no glazing bars, and rafters and dormers are not worked out on this roof, as on a barrel roof. In an IFC file it is a roof slab of type Freeform; its profile, flip and line are kept with it, so it opens again tied to its profile.
 
 ## Glazed roof: panes between bars
 

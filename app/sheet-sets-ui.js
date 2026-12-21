@@ -10,9 +10,10 @@
 import { el } from './ui-util.js';
 import * as SS from './sheet-sets.js';
 import { setPdf, sheetSvg, PAPERS } from './res-sheets.js';
+import { prepareSheetLogos } from './logo-image.js';
 import { printSheets } from './print-style.js';
 import { zipStored } from './render/webm.js';
-import { cadFile, setCad, CAD_FORMATS } from './plan-cad.js';
+import { cadFile, setCad, sheetAsCad, CAD_FORMATS } from './plan-cad.js';
 import { frameFor } from './export-setups.js';   // MW.707
 import { readSheets } from './views-model.js';
 import { readIssues } from './issue-set.js';
@@ -24,12 +25,12 @@ const tick = () => new Promise((ok) => setTimeout(ok, 0));
 export function mountSheetSets(ctx) {
   const { dlg, t, R, host } = ctx;
   const body = dlg.querySelector('.bc-sheets-body'), view = dlg.querySelector('[data-res-shview]');
-  const S = { sets: [], receipts: [], pick: SS.ALL_ID, all: { out: 'pdf-one', cad: 'dxf', naming: '', setup: '' }, on: false, busy: false, lastIds: [], msg: '', err: false };
+  const S = { sets: [], receipts: [], pick: SS.ALL_ID, all: { out: 'pdf-one', cad: 'dxf', layout: '', naming: '', setup: '' }, on: false, busy: false, lastIds: [], msg: '', err: false };
   const root = el('section', { className: 'bc-shs', 'data-shs': '', hidden: true, 'aria-labelledby': 'bc-shs-h' });
   body.append(root);
   const plural = (n) => t(n === 1 ? 'shs.page.one' : 'shs.page.n', { n });
   const current = () => S.sets.find((s) => s.id === S.pick) || null;   // null: All sheets
-  const opts = () => { const c = current(); return c ? { out: c.out, cad: c.cad || 'dxf', naming: c.naming || '', setup: c.setup || '' } : S.all; };
+  const opts = () => { const c = current(); return c ? { out: c.out, cad: c.cad || 'dxf', layout: c.layout || '', naming: c.naming || '', setup: c.setup || '' } : S.all; };
   const listed = () => R.sheets || [];
   const setName = (s) => (s ? s.name : t('shs.all'));
   const save = (label) => ctx.commit(SS.saveSetsOp(S.sets), label || t('shs.undo.sets'));
@@ -69,6 +70,8 @@ export function mountSheetSets(ctx) {
     };
     const outSel = el('select', { className: 'bc-mb-select field-cc', 'data-shs-out': '', 'aria-label': t('shs.out') }, ...SS.OUTS.map((k) => el('option', { value: k, selected: o.out === k }, t('shs.out.' + k))));
     const cadSel = el('select', { className: 'bc-mb-select field-cc', 'data-shs-cad': '', 'aria-label': t('shs.cad') }, ...Object.entries(CAD_FORMATS).map(([k, f]) => el('option', { value: k, selected: o.cad === k }, f.label)));
+    const laySel = el('select', { className: 'bc-mb-select field-cc', 'data-shs-layout': '', 'aria-label': t('cad.layout') },   // MW.1144
+      el('option', { value: '', selected: o.layout !== 'paper' }, t('cad.layout.true')), el('option', { value: 'paper', selected: o.layout === 'paper' }, t('cad.layout.paper')));
     const known = o.out === 'cad-each' ? ctx.setups?.() || [] : [];   // MW.707: the project's export setups, and a named one that has gone
     const setupSel = el('select', { className: 'bc-mb-select field-cc', 'data-shs-setup': '', 'aria-label': t('cadset.pick') }, el('option', { value: '' }, t('cadset.default')),
       ...[...known.map((s) => s.name), ...(o.setup && !known.some((s) => s.name === o.setup) ? [o.setup] : [])].map((n) => el('option', { value: n, selected: o.setup === n }, n)));
@@ -76,6 +79,7 @@ export function mountSheetSets(ctx) {
     const change = (ch) => { if (cur) { S.sets = SS.changeSet(S.sets, cur.id, ch); save(); } else Object.assign(S.all, ch); };
     outSel.addEventListener('change', () => { change({ out: outSel.value }); render(); });
     cadSel.addEventListener('change', () => change({ cad: cadSel.value }));
+    laySel.addEventListener('change', () => { change({ layout: laySel.value }); render(); });
     setupSel.addEventListener('change', () => change({ setup: setupSel.value }));
     naming.addEventListener('change', () => change({ naming: naming.value.trim() }));
 
@@ -114,7 +118,7 @@ export function mountSheetSets(ctx) {
     const adv = SS.advice(sheets, { issued, empty: (s) => (s.refs ? !s.refs.length : !(s.views || []).length) });
     const byKey = new Map(sheets.map((s) => [SS.sheetKey(s), s]));
     const advice = el('ul', { className: 'bc-shs-advice', 'data-shs-advice': '' }, ...(adv.length
-      ? adv.map((a) => el('li', { 'data-shs-advice-kind': a.kind }, t('shs.advice.' + a.kind, { sheet: byKey.get(a.sheet)?.number || a.sheet })))
+      ? adv.map((a) => el('li', { 'data-shs-advice-kind': a.kind }, t('shs.advice.' + a.kind, { sheet: byKey.get(a.sheet)?.number || a.sheet, a: a.views?.[0]?.title || '', b: a.views?.[1]?.title || '', cut: (a.cut || []).join(', ') })))
       : [el('li', { className: 'bc-sub', 'data-shs-advice-none': '' }, t('shs.ready'))]));
 
     // the preview: the pages side by side, small
@@ -149,10 +153,11 @@ export function mountSheetSets(ctx) {
       el('div', { className: 'bc-shs-bar' },
         el('label', {}, el('span', {}, t('shs.out')), ' ', outSel),
         o.out === 'cad-each' ? el('label', {}, el('span', {}, t('shs.cad')), ' ', cadSel) : null,
+        o.out === 'cad-each' ? el('label', {}, el('span', {}, t('cad.layout')), ' ', laySel) : null,
         o.out === 'cad-each' ? el('label', {}, el('span', {}, t('cadset.pick')), ' ', setupSel) : null,
         o.out !== 'pdf-one' ? el('label', {}, el('span', {}, t('shs.naming')), ' ', naming) : null,
         bt(t('shs.publish'), 'data-shs-publish', () => publish(), 'btn-plot btn-sm-cc', S.busy || !sheets.length)),
-      el('p', { className: 'bc-sub', 'data-shs-outnote': '' }, t(o.out === 'cad-each' ? 'shs.cad.note' : o.out === 'pdf-each' ? 'shs.each.note' : 'shs.one.note')),
+      el('p', { className: 'bc-sub', 'data-shs-outnote': '' }, t(o.out === 'cad-each' ? (o.layout === 'paper' ? 'shs.cad.note.paper' : 'shs.cad.note') : o.out === 'pdf-each' ? 'shs.each.note' : 'shs.one.note')),
       el('h4', {}, t('shs.advice')), advice,
       el('h4', {}, t('shs.preview') + ' (' + plural(sheets.length) + ')'),
       sheets.length > PREVIEW_MAX ? el('p', { className: 'bc-sub' }, t('shs.preview.more', { n: PREVIEW_MAX, total: sheets.length })) : null,
@@ -161,23 +166,40 @@ export function mountSheetSets(ctx) {
   }
 
   // ------------------------------------------------------------------------------------------------ publish
+  /** MW.1144: the sentence after a publish of sheets as laid out: pictures, own title block designs and the crop that were left out. */
+  const leftSaid = (c) => {
+    const what = c ? [c.pictures && t('cad.left.pictures', { n: c.pictures }), c['svg-title'] && t('cad.left.svgtitle', { n: c['svg-title'] }), c.crop && t('cad.left.crop')].filter(Boolean) : [];
+    return what.length ? ' ' + t('cad.left', { what: what.join(', ') }) : '';
+  };
   /** Write the set's files: → { name, data, mime, files: receipt files }. `progress(done, total)` after each file. */
   async function write(cur, sheets, o, progress) {
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, ''), setN = setName(cur), date = today();
     const sheetOf = (s) => ({ sheet: SS.sheetKey(s), revision: String(s.revision || '') });
     const names = (ext) => SS.fileNames(sheets.map((s) => ({ number: s.number, title: s.title, revision: s.revision })), { pattern: o.naming || SS.DEFAULT_NAMING, set: setN, date, ext });
     const zipName = SS.cleanName(base + ' - ' + setN) + '.zip';
+    await prepareSheetLogos(sheets);   // title block logos as PDF pictures
     if (o.out === 'pdf-one') {
       const data = setPdf(printSheets(sheets), { paper: ctx.paperNow(), title: base, outline: true }), name = SS.cleanName(base + ' - ' + setN) + '.pdf';
       return { name, data, mime: 'application/pdf', files: [{ name, sheet: '', revision: '', pages: sheets.length, bytes: data.length, print: SS.bytePrint(data), of: sheets.map(sheetOf) }], skipped: [] };
     }
     const files = [], zip = [], skipped = [];
+    const left = {};   // MW.1144: what a sheet as laid out leaves out, summed over the files
     let unmoved = false;   // MW.707: shared coordinates asked for, and the model has nothing to shift by
     if (o.out === 'pdf-each') {
       const nm = names('pdf');
       for (let i = 0; i < sheets.length; i++) {
         const s = sheets[i], data = setPdf(printSheets([s]), { paper: s.paper && PAPERS[s.paper] ? s.paper : ctx.paperNow(), title: s.number + ' ' + s.title, outline: true });
         zip.push({ name: nm[i], data }); files.push({ name: nm[i], ...sheetOf(s), pages: 1, bytes: data.length, print: SS.bytePrint(data) });
+        progress(i + 1, sheets.length); await tick();
+      }
+    } else if (o.layout === 'paper') {   // MW.1144: each sheet as laid out, at paper size
+      const nm = names(CAD_FORMATS[o.cad]?.ext || 'dxf');
+      const setup = o.setup ? (ctx.setups?.() || []).find((s) => s.name === o.setup) : null;
+      if (o.setup && !setup) throw new Error(t('shs.nosetup', { name: o.setup }));
+      for (let i = 0; i < sheets.length; i++) {
+        const f = cadFile(sheetAsCad(sheets[i], { units: ctx.units(), setup }), o.cad, setup);
+        for (const [k, n] of Object.entries(f.report.counts)) if (k === 'pictures' || k === 'svg-title' || k === 'crop' || k === 'inches') left[k] = (left[k] || 0) + n;
+        zip.push({ name: nm[i], data: f.bytes }); files.push({ name: nm[i], ...sheetOf(sheets[i]), pages: 1, bytes: f.bytes.length, print: SS.bytePrint(f.bytes) });
         progress(i + 1, sheets.length); await tick();
       }
     } else {
@@ -199,7 +221,7 @@ export function mountSheetSets(ctx) {
       }
     }
     if (!zip.length) throw new Error(t('shs.nocad'));
-    return { name: zipName, data: zipStored(zip), mime: 'application/zip', files, skipped, unmoved };
+    return { name: zipName, data: zipStored(zip), mime: 'application/zip', files, skipped, unmoved, left };
   }
   /** "Record an issue" from a publish: the Issues panel opens with the set's sheets ticked. */
   function recordIssue() {
@@ -222,7 +244,7 @@ export function mountSheetSets(ctx) {
       S.lastIds = sheets.map((x) => x.id).filter(Boolean);
       ctx.commit(SS.saveReceiptsOp(S.receipts), t('shs.undo.receipt'));
       S.busy = false;
-      say(t('shs.published', { set: setName(cur), files: out.files.length, pages: plural(SS.pagesOf(r)) }) + (out.skipped.length ? ' ' + t('shs.skipped', { n: out.skipped.length, names: out.skipped.join(', ') }) : '') + (out.unmoved ? ' ' + t('cadset.coords.none') : ''));
+      say(t('shs.published', { set: setName(cur), files: out.files.length, pages: plural(SS.pagesOf(r)) }) + (out.skipped.length ? ' ' + t('shs.skipped', { n: out.skipped.length, names: out.skipped.join(', ') }) : '') + (out.unmoved ? ' ' + t('cadset.coords.none') : '') + leftSaid(out.left));
       host.status(S.msg);
     } catch (e) {
       console.error(e); S.busy = false; say(t('shs.failed', { why: e.message || e }), true); host.status(S.msg, true);

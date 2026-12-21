@@ -11,6 +11,7 @@
  *   envTables(map) → {marginal: Float32Array (h+1), conditional: Float32Array (h·(w+1)), total}   CDFs ∝ luminance · sin θ
  *   envDir(i, j, fx, fy, w, h, up, rotation) / envPixel(dir, w, h, up, rotation) → the map's direction ↔ pixel mapping
  *   sampleEnv(map, T, u, v, up, rotation, out) → pdf (solid angle) and out = direction;  envPdf(map, T, dir, up, rotation)
+ *   horizonBand(map, img, {up, turn, top, level}) → a NEW map with a picture laid over the sky from the horizon up to `top` degrees
  *   lookupEnv(map, dir, up, rotation, out) → AP1 rgb of the pixel the direction falls in (the same pixel the CDFs describe)
  *
  * Map convention: θ from `up` (0 = zenith), φ around it from basis(up).e1 toward e2, plus `rotation` (radians); pixel (i, j) =
@@ -21,7 +22,7 @@
  * printed four-decimal matrices), Appendix A.1 (relative optical mass after Kasten, Rayleigh and Ångström aerosol transmittance,
  * β = 0.04608 T − 0.04586, α = 1.3); CIE xyY → XYZ; the sRGB (IEC 61966-2-1) XYZ → linear RGB matrix. Formulas only.
  */
-import { REC709_TO_AP1, mul3 } from './pt-spec.js';
+import { REC709_TO_AP1, mul3, srgbToLinear } from './pt-spec.js';
 
 const PERZ = {
   Y: [[0.1787, -1.4630], [-0.3554, 0.4275], [-0.0227, 5.3251], [0.1206, -2.5771], [-0.0670, 0.3703]],
@@ -144,6 +145,61 @@ export function equirectForThree(img, w, h, up, rotation = 0, maxW = 1024) {
       out[o] = n ? r / n : 0; out[o + 1] = n ? g / n : 0; out[o + 2] = n ? b / n : 0; out[o + 3] = 1;
     }
   }
+  return out;
+}
+
+/**
+ * A horizon picture (MW.1090): `img` {width, height, data RGBA 8-bit, sRGB, as a canvas gives it} laid over a COPY of `map`, from
+ * the horizon (elevation 0, the picture's bottom row) up to `top` degrees (its top row); across, it wraps once around the map, its
+ * left edge at map angle `turn` degrees (positive turns toward the same side as the sky picture's Turn; the map's own angle, so a
+ * caller with a rotated map passes turn − rotation). Each map dot in the band takes the picture's color averaged over the dot's
+ * area (premultiplied by alpha, in linear light, so a wide picture does not shimmer), mixed over the sky by that alpha. Rows below
+ * the horizon and above `top` are not touched. A picture with no transparent dot at all fades out over its top degree.
+ *
+ * Level rule (`level` = null → computed): level = (mean luminance of the sky's dots in the band before the picture is laid, weighted
+ * by solid angle) ÷ (the picture's mean linear luminance over the same dots, weighted by their opacity: transparent dots do not
+ * count), so an opaque band's mean equals the sky's there; a given number multiplies the picture's own linear values instead.
+ * Night and dusk skies are dim, so they darken the band without a special case.
+ */
+export function horizonBand(map, img, { up = [0, 0, 1], turn = 0, top = 10, level = null } = {}) {
+  const { w, h } = map, rgb = new Float32Array(map.rgb), out = { w, h, rgb };
+  top = Math.min(90, Math.max(0.5, Number(top) || 10));
+  const W = img.width | 0, H = img.height | 0;
+  if (!(W > 0 && H > 0) || !img.data || img.data.length < W * H * 4) return out;
+  const lin = new Float32Array(256);
+  for (let k = 0; k < 256; k++) lin[k] = srgbToLinear(k / 255);
+  let anyClear = false;
+  for (let o = 3; o < W * H * 4; o += 4) if (img.data[o] < 255) { anyClear = true; break; }
+  const dEl = 180 / h, turn01 = ((((turn || 0) % 360) + 360) % 360) / 360;
+  const rows = [];
+  for (let j = 0; j < h; j++) {
+    const el = 90 - (j + 0.5) * dEl;
+    if (el <= 0) break;
+    if (el - dEl / 2 >= top) continue;
+    rows.push([j, el, Math.max(0, el - dEl / 2), Math.min(top, el + dEl / 2)]);
+  }
+  // pass 1: each band dot's picture color (linear Rec.709, straight) and opacity
+  const cells = [];
+  let skyL = 0, skyWt = 0, picL = 0, picA = 0;
+  for (const [j, el, e0, e1] of rows) {
+    const y0 = (1 - e1 / top) * H, y1 = (1 - e0 / top) * H, ya = Math.min(H - 1, Math.floor(y0)), yb = Math.min(H, Math.max(ya + 1, Math.ceil(y1)));
+    const fade = anyClear ? 1 : Math.min(1, Math.max(0, (top - el) / Math.min(1, top)));
+    const st = Math.sin(Math.PI * (j + 0.5) / h);
+    for (let i = 0; i < w; i++) {
+      const u0 = (((i / w - turn01) % 1) + 1) % 1, xa = Math.min(W - 1, Math.floor(u0 * W)), xb = Math.max(xa + 1, Math.ceil((u0 + 1 / w) * W - 1e-9));
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+        const o = (y * W + (x % W)) * 4, al = img.data[o + 3] / 255;
+        r += lin[img.data[o]] * al; g += lin[img.data[o + 1]] * al; b += lin[img.data[o + 2]] * al; a += al; n++;
+      }
+      const o = (j * w + i) * 4, cl = a > 0 ? mul3(REC709_TO_AP1, [r / a, g / a, b / a]) : [0, 0, 0], al = (a / n) * fade;
+      cells.push([o, cl, al]);
+      skyL += lumA(rgb[o], rgb[o + 1], rgb[o + 2]) * st; skyWt += st;
+      picL += lumA(cl[0], cl[1], cl[2]) * al * st; picA += al * st;
+    }
+  }
+  const lv = level == null ? (picL > 0 && skyWt > 0 ? (skyL / skyWt) / (picL / picA) : 1) : level;
+  for (const [o, cl, al] of cells) for (let k = 0; k < 3; k++) rgb[o + k] = rgb[o + k] * (1 - al) + cl[k] * lv * al;
   return out;
 }
 

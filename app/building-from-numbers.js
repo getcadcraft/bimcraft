@@ -82,8 +82,9 @@ function pitchedRoof(w, top, seed, { roof, pitch, overhang }) {
   }
   if (roof === 'mansard') shape = { kind: 'mansard', lower: 70, upper: Math.min(45, pitch), brk: Math.min(2400, top.height) };
   if (roof === 'barrel') {
-    if (!rect) refuse('res.err.barrelrect');
-    const side = (i) => Math.hypot(P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]);
+    // FX.1113: any outline: the arch over the smallest rectangle round it, cut to the outline
+    const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]);
+    const side = rect ? (i) => Math.hypot(P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]) : (i) => (i ? Math.max(...ys) - Math.min(...ys) : Math.max(...xs) - Math.min(...xs));
     shape = { kind: 'barrel', rise: Math.round(Math.min(side(0), side(1)) / 4), springs: 'long' };
   }
   return addRoof(w, { storey: top.id, seed, pitch, overhang, edges, shape, host: top.id }).id;

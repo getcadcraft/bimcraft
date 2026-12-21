@@ -143,7 +143,7 @@ export function mountOpeningChange(modelUi) {
     run,
     rclick(e, where) {
       picked = null;
-      const o = where === 'plan' ? holeAt(e) : null;
+      const o = where === 'plan' && e ? holeAt(e) : null;   // MW.1077: the edit bar asks with no pointer event
       if (o) { picked = o.guid; return ['opening.todoor', 'opening.towindow']; }
       // FX.1326: what every picked element can become: doors → window, windows → door, either → opening; a mixed pick only what all share
       const els = elements(), n = A.selectedKeys().length;

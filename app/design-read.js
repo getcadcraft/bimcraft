@@ -17,7 +17,12 @@ import { readBearingInput } from './beam-bearing-read.js';
 import { getDisplayUnits } from './model-units.js';
 import { readWalls, wallType } from './model-walls.js';
 import { arcPoints } from './model-arcs.js';
-import { readOpenings } from './model-openings.js';
+import { readOpenings, openingSymbol } from './model-openings.js';
+import { openingType, handKind } from './opening-types.js';
+import { readRuns, runVertices, sectionOf } from './mep-model.js';   // 0.16 MW.1041: what may stand in a door's swing
+import { readEquipment, buildEquipment } from './mep/equipment.js';
+import { readFamilyElements } from './family-ops.js';
+import { readColumns } from './model-columns.js';
 import { readWallOpenings, readShape } from './wall-shape.js';
 import { storeyLoops, readDerived } from './model-slabs.js';
 import { readStairs, stairHeight, stairLayout, SPIRAL_LIMITS } from './res-stair.js';
@@ -27,6 +32,8 @@ import { readDrawnFloors } from './model-floors.js';
 import { readRailings } from './res-railing.js';
 import { separatorLines } from './room-bounds.js';
 import { segDist, ringDist, inPoly, wallPoint } from './design-checks.js';
+import { PIECES } from './furnish.js';
+import { linkDoors } from './link-source.js';   // 0.16 MW.1041
 import { placedFurniture, roomOpenings } from './furnish-model.js';   // 0.13 MW.100: the furniture and doors the fit check reads, read the same way
 
 const safe = (fn, dflt) => { try { return fn(); } catch (e) { console.error(e); return dflt; } };
@@ -102,6 +109,40 @@ function aggregates(w) {
 const nameOf = (w, id) => { const l = w.api.GetLine(w.mid, id, false); return String(val(l?.Name) || ''); };
 const guidOfId = (w, id) => String(val(w.api.GetLine(w.mid, id, false)?.GlobalId) || '');
 
+/** A box (plan mm), turned `deg` degrees about its middle → its four corners. */
+const boxPoly = (x, y, bw, bd, deg = 0) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [[-bw / 2, -bd / 2], [bw / 2, -bd / 2], [bw / 2, bd / 2], [-bw / 2, bd / 2]].map(([p, q]) => [x + p * c - q * s, y + p * s + q * c]); };
+const SIZE = (e, k, d) => { const v = Number(e.instance?.[k] ?? e.values?.[k]); return v > 0 ? v : d; };
+/** The things that can stand in a door's swing, each { guid, kind, name, storey, poly, z0, z1 } (plan mm of its level, z above the level). */
+export function readThings(w, t = (k) => k) {
+  const out = [];
+  const word = (k) => t('dc.thing.' + k);
+  for (const r of safe(() => readRuns(w), [])) safe(() => {
+    const sec = sectionOf(r);
+    if (!sec || !r.storey) return;
+    const V = runVertices(r), ins = r.insulation || 0, wd = (sec.round ? sec.od || sec.w : sec.w) + 2 * ins, hh = (sec.round ? sec.od || sec.w : sec.h) + 2 * ins;
+    for (let i = 1; i < V.length; i++) {
+      const p = V[i - 1], q = V[i], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+      const z0 = Math.min(p[2], q[2]) - hh / 2, z1 = Math.max(p[2], q[2]) + hh / 2;
+      const poly = L < 1 ? boxPoly(p[0], p[1], wd, wd) : (() => { const nx = -dy / L * wd / 2, ny = dx / L * wd / 2; return [[p[0] + nx, p[1] + ny], [q[0] + nx, q[1] + ny], [q[0] - nx, q[1] - ny], [p[0] - nx, p[1] - ny]]; })();
+      out.push({ guid: r.guid, kind: r.kind === 'duct' ? 'duct' : 'pipe', name: word(r.kind === 'duct' ? 'duct' : 'pipe'), storey: r.storey, poly, z0, z1 });
+    }
+  }, null);
+  for (const e of safe(() => readEquipment(w), [])) safe(() => {
+    if (!e.storey) return;
+    const b = buildEquipment(e.kind, e.values).built;
+    out.push({ guid: e.guid, kind: 'equipment', name: word('equipment'), storey: e.storey, poly: boxPoly(e.x, e.y, b.w, b.d, e.rot), z0: e.z, z1: e.z + b.h });
+  }, null);
+  for (const e of safe(() => readFamilyElements(w), [])) safe(() => {
+    if (!e.storey || PIECES[e.family] || e.category === 'furniture') return;   // furniture stays with the Fit check
+    out.push({ guid: e.guid, kind: 'element', name: word('element'), storey: e.storey, poly: boxPoly(e.x, e.y, SIZE(e, 'Width', 600), SIZE(e, 'Depth', 600), e.rot), z0: e.z, z1: e.z + SIZE(e, 'Height', 800) });
+  }, null);
+  for (const c of safe(() => readColumns(w), [])) safe(() => {
+    if (!c.storey || !(c.width > 0)) return;
+    out.push({ guid: c.guid, kind: 'column', name: word('column'), storey: c.storey, poly: boxPoly(c.at[0], c.at[1], c.width, c.shape === 'round' ? c.width : (c.depth || c.width), c.angle || 0), z0: c.baseOffset || 0, z1: (c.baseOffset || 0) + (c.h || 3000) });
+  }, null);
+  return out;
+}
+
 export function readDesignInput(ed, { t = (k) => k } = {}) {
   const w = new ModelWriter(ed.W, ed.api, ed.mid);
   const levels = safe(() => readLevels(w), []), lvById = new Map(levels.map((l) => [l.id, l]));
@@ -123,11 +164,25 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
   const wallBy = new Map(walls.map((x) => [x.guid, x]));
   // doors, windows and plain gaps on BimCraft walls
   const openings = [];
-  for (const o of safe(() => readOpenings(w, null, walls), [])) {
+  const read = safe(() => readOpenings(w, null, walls), []);
+  for (const o of read) {
     const wl = wallBy.get(o.wallGuid);
     if (!wl) continue;
     openings.push({ guid: o.guid, kind: o.kind, wall: o.wallGuid, offset: o.offset, width: o.width, height: o.height, sillAbs: o.sill, top: o.sill - wl.baseOffset + o.height,
       name: (o.kind === 'door' ? t('dc.word.door') : t('dc.word.window')) + (o.mark ? ' ' + o.mark : '') + ' (' + levelName(o.storey) + ')' });
+  }
+  // 0.16 MW.1041: doors for Door clearance: the two jambs, the wall's thickness and the swing area of the plan symbol (null where the door has none)
+  const doors = [];
+  for (const o of read) {
+    if (o.kind !== 'door') continue;
+    safe(() => {
+      const wl = wallBy.get(o.wallGuid);
+      if (!wl) return;
+      const type = openingType(o.typeKey), hinged = !type || !!(type.leaves || type.sidelites || type.bifold || type.pivot || type.revolving) && !type.slide && !type.pocket && !type.barn && !type.garage;
+      const swing = hinged && !wl.bulge ? openingSymbol(o, wl).poly : null;
+      const a = wallPoint(wl, o.offset), b = wallPoint(wl, o.offset + o.width);
+      doors.push({ guid: o.guid, name: t('dc.word.door') + (o.mark ? ' ' + o.mark : '') + ' (' + levelName(o.storey) + ')', storey: o.storey, a, b, t: wl.t, height: o.sill + o.height, swing, sides: swing ? 'known' : 'both', kind: handKind(type) || 'none' });
+    }, null);
   }
   for (const o of safe(() => readWallOpenings(w, walls), [])) {
     const wl = wallBy.get(o.wallGuid);
@@ -144,8 +199,22 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
       if (!lp || !stLp) return;
       const M = w.relMatrix(stLp, lp), width = Number(val(line.OverallWidth) || 0) * w.unitMm;
       doorPoints.push({ guid: g, storey: st, points: [[M[12], M[13]], [M[12] + M[0] * width / 2, M[13] + M[1] * width / 2]] });
+      const hgt = Number(val(line.OverallHeight) || 0) * w.unitMm || 2100;
+      if (width > 0) doors.push({ guid: g, name: t('dc.word.door') + (String(val(line.Name) || '') ? ' ' + val(line.Name) : '') + ' (' + levelName(st) + ')', storey: st, a: [M[12], M[13]], b: [M[12] + M[0] * width, M[13] + M[1] * width], t: 100, height: hgt, swing: null, sides: 'both' });
     }, null);
   }
+  // 0.16 MW.1041: the doors of loaded linked models, on the open model's level whose floor they stand on (their swing side is not read)
+  safe(() => {
+    const lows = levels.map((l) => ({ l, z: toWorld(l.id, [0, 0])[2] })).sort((p, q) => q.z - p.z);
+    for (const d of linkDoors('links')) {
+      const lv = lows.find((x) => x.z <= d.a[2] + 50);
+      if (!lv) continue;
+      const Mi = inv4(worlds.get(lv.l.id) || (worlds.set(lv.l.id, w.storeyWorld(lv.l.id)), worlds.get(lv.l.id))), la = apply4(Mi, d.a[0], d.a[1], d.a[2]), lb = apply4(Mi, d.b[0], d.b[1], d.b[2]);
+      doors.push({ guid: d.guid, name: t('dc.door.inlink', { name: (t('dc.word.door') + (d.name ? ' ' + d.name : '')) + ' (' + lv.l.name + ')', model: d.linkName }), storey: lv.l.id, a: [la[0], la[1]], b: [lb[0], lb[1]], t: 100, height: d.height + (d.a[2] - lv.z), swing: null, sides: 'both', link: d.linkName });
+    }
+  }, null);
+  // 0.16 MW.1041: what may stand in a door's swing, read once per call (not per door): runs, equipment, family elements that are not furniture, columns
+  const things = safe(() => readThings(w, t), []);
   // floors and ceilings, from their shapes
   const parts = aggregates(w), R = safe(() => w.hostIndex(), { voids: new Map() });
   const drawn = new Map(safe(() => readDrawnFloors(w), []).map((f) => [f.id, f]));
@@ -161,7 +230,7 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
     const voids = (R.voids.get(id) || []).flatMap((o) => prismsOf(w, o).map((p) => p.poly));
     const st = so.get(id), g = guidOfId(w, id);
     const label = (nameOf(w, id) || (kind === 'ceiling' ? t('dc.word.ceiling') : t('dc.word.floor'))) + (levelName(st) ? ' (' + levelName(st) + ')' : '');
-    for (const p of prisms) slabs.push({ guid: g, id, partOf: whole, name: label, kind, poly: p.poly, holes: [...p.holes, ...voids], z0: p.z0, z1: p.z1, edge: !!d && (d.use === 'floor' || d.use === 'landing'), level: lvById.get(st)?.elevation ?? 0 });
+    for (const p of prisms) slabs.push({ guid: g, id, partOf: whole, name: label, kind, poly: p.poly, holes: [...p.holes, ...voids], z0: p.z0, z1: p.z1, edge: !!d && (d.use === 'floor' || d.use === 'landing'), level: lvById.get(st)?.elevation ?? 0, storey: st });
   }, null);
   for (const id of list(w, 'IFCSLAB')) {
     if (safe(() => String(w.api.GetLine(w.mid, id, false).PredefinedType?.value || ''), '') === 'ROOF') continue;
@@ -259,5 +328,5 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
   }
   const bearing = safe(() => readBearingInput(w, walls), { beams: [], supports: [], raw: {} });
   bearing.imperial = ['ftin', 'ft', 'in'].includes(getDisplayUnits());
-  return { bearing, levels, walls: wallList, openings, doorPoints, rooms, pieces, stairs, ramps, slabs, guards, solids, covered: new Set() };
+  return { bearing, levels: levels.map((l) => ({ ...l, storey: l.id, elev: l.elevation, building: buildingOfStorey(l.id) })), walls: wallList, openings, doorPoints, doors, things, rooms, pieces, stairs, ramps, slabs, guards, solids, covered: new Set() };
 }

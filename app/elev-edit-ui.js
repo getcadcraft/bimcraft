@@ -105,7 +105,8 @@ export function mountElevEdit(modelUi) {
     const [kind, ref] = [R.key.slice(0, R.key.indexOf(':')), R.key.slice(R.key.indexOf(':') + 1)];
     const found = ((kind === 'elevation' ? input.elevations : input.sections) || []).find((x) => x.ref === ref);
     const ph = A.ask('phaseScreen');   // MW.548: the Phases section's view, else the elevation's or section's own
-    return (ph && found?.viewFor ? found.viewFor(ph.view, ph.pale) : found?.view) || null;
+    const raw = plugins.some((p) => { try { return p.uncropped?.(R.key); } catch (e) { return false; } });   // MW.1043: Crop is on: the whole drawing, never given to the sheets
+    return (ph && found?.viewFor ? found.viewFor(ph.view, ph.pale) : raw && found?.uncropped ? found.uncropped() : found?.view) || null;
   }
   /** MW.69: this view's Line style and Strength in its bar. */
   function syncHand() {

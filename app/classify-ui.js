@@ -24,7 +24,7 @@ import { classificationIndex, codesOf, readProjectClassification, effectiveCodes
 import { setClassification, setProjectClassification, acceptProposals, declineProposals, changeProposal } from './classify-ops.js';
 import { openProposals, proposalKey } from './classify-propose.js';
 import { anyByGuid } from './classify-model.js';
-import { addClassificationColumns } from './classify-schedule.js';
+import { addClassificationColumns, offerClassGroups } from './classify-schedule.js';
 
 const STORE = 'bimcraft.classify.packs';
 const DATA = new URL('./classify/data/', import.meta.url);
@@ -288,7 +288,9 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
       const w = W();
       if (!w) return;
       let rec; try { rec = readProjectClassification(w); } catch (e) { return; }
-      if (!rec.schedules || !rec.systems.length) return;
+      if (!rec.systems.length) return;
+      offerClassGroups(all, { systems: rec.systems.map((s) => ({ id: s, name: sysName(s) })), codes: (sys) => effectiveCodes(w, sys) });   // MW.1147: "group by classification system", whatever the project setting says
+      if (!rec.schedules) return;
       addClassificationColumns(all, { systems: rec.systems, codes: (sys) => effectiveCodes(w, sys), label: sysName, varies: T('varies') });
     },
     openClassification: () => openProject(),

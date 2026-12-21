@@ -204,7 +204,7 @@ export function createMapLayers(host) {
   function paint(ctx, T, opts = {}) {
     const V = { T, w: opts.w, h: opts.h, dpr: opts.dpr || 1, ox: opts.ox || 0, oy: opts.oy || 0, zoom: Math.hypot(T[0], T[1]) };
     const list = maps();
-    if (mode === 'drape') wantedDrape = new Set(); else wanted = new Set();
+    if (mode === 'drape') { if (!opts.keep) wantedDrape = new Set(); } else wanted = new Set();   // MW.1125: keep = a second drape picture in the same round adds its tiles to the first's
     const shown = [];
     if (list.length) {
       const vb = viewBox(V);
@@ -303,7 +303,7 @@ export function createMapLayers(host) {
   // ---------------------------------------------------------------- the drape (a picture of a box, for a 3D ground)
   let drapeCanvas = null;
   const drape = {
-    render(box, maxPx = 2048, { canvas = null } = {}) {
+    render(box, maxPx = 2048, { canvas = null, keep = false } = {}) {
       const list = maps().filter((m) => m.visible && !(B.isInternet(m) && !internetOn()) && conv(m));
       if (!list.length || !box) return null;
       const w = Math.max(box.maxX - box.minX, 1e-9), h = Math.max(box.maxY - box.minY, 1e-9), k = maxPx / Math.max(w, h);
@@ -316,7 +316,7 @@ export function createMapLayers(host) {
       const T = [k, 0, 0, -k, -box.minX * k, box.maxY * k];
       mode = 'drape';
       let shown = [];
-      try { shown = paint(ctx, T, { w: W, h: H, dpr: 1 }); } finally { mode = 'plan'; }
+      try { shown = paint(ctx, T, { w: W, h: H, dpr: 1, keep }); } finally { mode = 'plan'; }
       return { canvas: cv, layers: list.length, attribution: [...new Set(shown)].join('; ') };
     },
     pending() {

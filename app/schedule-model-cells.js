@@ -133,6 +133,11 @@ export function withModelColumns(all, ed, { t, fmtLen, unit = '' }) {
     const next = { ...sc, head, rows, colSpecs: specs, ...(note ? { note } : {}) };
     if (sc.total) next.total = k === 'doors' || k === 'windows' ? sc.total : pad(sc.total);
     if (sc.csvHead) { const tail = sc.csvRows.slice(sc.rows.length + (sc.total ? 1 : 0)); next.csvHead = head; next.csvRows = [...rows, ...(sc.total ? [pad(sc.total)] : []), ...tail.map(pad)]; }
+    // MW.1147: the walls row worked out again for some of its walls (model-schedule.js `part`) keeps working: its Material cell is read from those walls
+    if (typeof sc.part === 'function' && k === 'walls') {
+      const matAt = head.length - 1;
+      Object.defineProperty(next, 'part', { enumerable: false, configurable: true, writable: true, value: (i, ids) => { const p = sc.part(i, ids); const cells2 = p.cells.slice(); cells2[matAt] = one(ids.map((id) => cells.get(guidOf.get(id))).filter(Boolean).map((c) => c.mat.text), t); return { ...p, cells: cells2 }; } });
+    }
     all[k] = next;
   }
   return all;

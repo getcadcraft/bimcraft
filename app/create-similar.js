@@ -73,6 +73,7 @@ function beam(e) {
   else { s.width = num(e.width); s.depth = num(e.depth); taken.push('width', 'depth'); }
   if (e.topLevel) { s.top = 'level'; s.topOffset = num(e.topOffset) || 0; taken.push('top'); }
   else { s.top = 'fixed'; s.height = num(e.height) || 3000; taken.push('height'); }
+  s.endRise = num(e.endRise) || 0; if (s.endRise) taken.push('slope');   // MW.1083
   return { tool: 'beam', settings: s, taken, kept };
 }
 const TABLE = { wall, door: opening, window: opening, floor, column, beam };

@@ -18,6 +18,8 @@
  *   bcWheel2d  the mouse wheel in 2D views: auto (a trackpad swipe pans) / zoom (always zoom at the pointer; m-2739)   default auto
  *   bcPlanDrag  with Select, a left drag on empty plan: pan / window or crossing pick (m-1711)   default pan
  *   bcSpelling  Check spelling as I type: the browser's underlines in boxes for words (MW.404; spelling.js, localStorage bimcraft.spelling)   default on
+ *   bcSelbar  Show the edit bar beside the selection (MW.1077; selbar.js, localStorage bimcraft.selbar)   default on
+ *   bcSafeGraphics  start with safe graphics (MW.1058; its own key bimcraft.safeGraphics, takes effect on the next load)   default off
  *   bcIfcx    IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882)   default off
  *   bcIdsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; off: only a reference, the text stays in this browser)
  *   bcAuthor  your name on BCF issues (localStorage bimcraft.author; 0.5 SI.9): signed in, [data-bc-author-account] says
@@ -156,6 +158,8 @@
   <legend><?= Lang::e('set.spell.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="bcSpelling" aria-describedby="bc-set-spell-hint"> <?= Lang::e('set.spell') ?></label>
   <p class="shell-hint-text" id="bc-set-spell-hint"><?= Lang::e('set.spell.hint') ?></p>
+  <label class="shell-check"><input type="checkbox" name="bcSelbar" aria-describedby="bc-set-selbar-hint"> <?= Lang::e('set.selbar') ?></label>
+  <p class="shell-hint-text" id="bc-set-selbar-hint"><?= Lang::e('set.selbar.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="views" data-sec-group-label="<?= Lang::e('set.group.views') ?>" class="shell-set">
   <legend><?= Lang::e('set.view') ?></legend>
@@ -189,6 +193,12 @@
     <span class="bc-set-margin"><input type="number" id="bc-set-box-margin" class="bc-input" name="bcBoxMargin" min="0" max="5000" step="50" inputmode="numeric"> <?= Lang::e('set.box.mm') ?></span>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.box.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="views" class="shell-set" data-bc-safegfx-settings>
+  <legend title="<?= Lang::e('safegfx.set.keys') ?>"><?= Lang::e('safegfx.set.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcSafeGraphics"> <?= Lang::e('safegfx.set.label') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('safegfx.set.hint') ?></p>
+  <p class="shell-hint-text" data-safe-reload role="status" hidden><?= Lang::e('safegfx.set.reload') ?></p>
 </fieldset>
 <fieldset data-sec-group="views" class="shell-set">
   <legend><?= Lang::e('set.panelfocus.legend') ?></legend>
@@ -234,6 +244,8 @@
     <label><input type="radio" name="bcEdges" value="off"> <i class="bi bi-square" aria-hidden="true"></i> <?= Lang::e('set.edges.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.edges.hint') ?></p>
+  <label class="shell-check"><input type="checkbox" name="bcOfferAdopt"> <?= Lang::e('adopt.offer.setting') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('adopt.offer.setting.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="files" class="shell-set">
   <legend><?= Lang::e('set.dwgstart') ?></legend>
@@ -247,6 +259,11 @@
   <legend><?= Lang::e('xrev.set.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="bcExportReview"> <?= Lang::e('xrev.setting') ?></label>
   <p class="shell-hint-text"><?= Lang::e('xrev.setting.hint') ?></p>
+</fieldset>
+<fieldset data-sec-group="files" class="shell-set" data-bc-save-room-settings>
+  <legend><?= Lang::e('save.rooms.set.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcSaveRoomCheck"> <?= Lang::e('save.rooms.set') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('save.rooms.set.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="files" class="shell-set" data-bc-ids-settings>
   <legend><?= Lang::e('ids.set.legend') ?></legend>
@@ -276,6 +293,7 @@
   <legend><?= Lang::e('set.assist.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="bcAssist"> <?= Lang::e('set.assist.on') ?></label>
   <p class="shell-hint-text"><?= Lang::e('set.assist.hint') ?></p>
+  <p class="shell-hint-text shell-assist-status" data-assist-status role="status"></p>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistRead"> <?= Lang::e('set.assist.read') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistSuggest"> <?= Lang::e('set.assist.suggest') ?></label>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistEdit"> <?= Lang::e('set.assist.edit') ?></label>

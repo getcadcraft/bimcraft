@@ -909,6 +909,7 @@ export class LibraryPanel {
       [t('lib.row.classification'), (it.classification || []).map((c) => c.system + ' ' + c.code).join('; ')],
       [t('lib.row.buildup'), it.type ? t('lib.buildup', { element: it.type.element, mm: it.type.thickness, n: it.type.layers }) : ''],
       [t('lib.row.kitversion'), it.kit ? t('lib.kit.versionline', { version: it.kit.version }) : '']];
+    const techLabels = new Set(['body', 'ports', 'connectors', 'stretch', 'placing', 'lod', 'contentnotes'].map((k) => t('lib.row.' + k)));
     const url = svgUrl(L.previewSvg(shown));
     const withdrawn = m.withdrawn || e.withdrawn;
     let variantPick = null;
@@ -928,18 +929,29 @@ export class LibraryPanel {
       mode === 'ifc' && !withdrawn && !NOT_PLACED.includes(kind) ? this.placeSplit(put, m) : null,
       mode === 'ifc' && swapT && !withdrawn ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => this.host.swap({ item: put, meta: m }) },
         el('i', { className: 'bi bi-arrow-left-right', 'aria-hidden': 'true' }), ' ' + t('lib.swap', { name: swapT.name })) : null,
-      mode !== 'ifc' && !NOT_PLACED.includes(kind) ? el('span', { className: 'bc-muted' }, t('lib.needs_ifc')) : null,
       // PO.1: an item read from a file here can be kept in My objects (private, the account's own); one of My objects can be taken out
       !this.host.localOnly && m0.library === 'file' && e.local ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-keep': '', disabled: e.kept ? true : null, title: t('lib.mine.keep.title'),
         onClick: (ev) => this.keepMine([e], ev.currentTarget) }, el('i', { className: 'bi bi-lock', 'aria-hidden': 'true' }), ' ' + t(e.kept ? 'lib.mine.kept' : 'lib.mine.keep')) : null,
       e.mine ? el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-lib-unkeep': '', onClick: () => this.removeMine(e) }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }), ' ' + t('lib.mine.remove')) : null);
     const filing = e.mine && this.token ? this.filingForm(e) : null;   // 0.12 SU.1978
+    // FX.1324: no model open: say what to do in plain words, with the two ways to get one (the item stays here, so it is placed in the first model opened)
+    const docClick = (sel) => this.box.ownerDocument.querySelector(sel)?.click();
+    const needsModel = mode !== 'ifc' && !NOT_PLACED.includes(kind) && !withdrawn
+      ? el('div', { className: 'bc-lib-needs', 'data-lib-needs-model': '', role: 'status' },
+        el('p', { className: 'bc-h' }, t('lib.ready.title')), el('p', {}, t('lib.ready.body')),
+        el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-needs-new': '', onClick: () => docClick('.bc-left [data-new]') }, t('lib.ready.new')), ' ',
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-needs-open': '', onClick: () => docClick('[data-file]') }, t('lib.ready.open')))) : null;
+    // FX.1324: the technical rows (3D body, ports, connectors, stretching, how it is placed, LOD, content notes) sit under Advanced
+    const techRows = rows.filter(([k, v]) => v && techLabels.has(k));
+    const advanced = connSection || techRows.length
+      ? el('details', { className: 'bc-lib-advanced', 'data-lib-advanced': '' }, el('summary', {}, t('lib.advanced')),
+        el('dl', { className: 'bc-dl' }, techRows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))])), connSection) : null;
     return el('div', { className: 'bc-lib-detail' }, back,
       el('p', { className: 'bc-prop-name', 'data-lib-name': '' }, loc.name),
       loc.translated && loc.name !== it.name ? el('p', { className: 'bc-muted', 'data-lib-original': '' }, t('lib.detail.original', { name: it.name })) : null,
+      needsModel,
       variantPick,
       sizesForm,
-      connSection,
       mode === 'ifc' && swapT && !withdrawn && !NOT_PLACED.includes(kind) ? this.swapCheckBlock(swapT, put) : null,   // 0.12 SU.1813
       withdrawn ? el('p', { className: 'bc-input-err', role: 'alert' }, m.version?.withdrawn_reason ? t('lib.withdrawn.reason', { reason: m.version.withdrawn_reason }) : t('lib.withdrawn.default')) : null,
       actions,
@@ -947,7 +959,8 @@ export class LibraryPanel {
       bigprev,
       e.picture ? el('figure', { className: 'bc-lib-picture', 'data-lib-picture': '' }, el('img', { src: e.picture, alt: t('lib.picture.alt', { name: loc.name }), loading: 'lazy', style: 'max-width:100%;height:auto' }), el('figcaption', { className: 'bc-muted' }, t('lib.picture.caption'))) : null,
       loc.description ? el('p', { className: 'bc-lib-desc', 'data-lib-desc': '' }, loc.description) : null,
-      el('dl', { className: 'bc-dl' }, rows.filter(([, v]) => v).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))])),
+      el('dl', { className: 'bc-dl', 'data-lib-facts': '' }, rows.filter(([k, v]) => v && !techLabels.has(k)).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))])),
+      advanced,
       el('div', { className: 'bc-lib-license' },
         el('p', { className: 'bc-h' }, t('lib.license.heading')),
         lic ? el('p', {}, el('span', { className: 'bc-pill' }, licenseLabel(lic.id)), ' ', lic.attribution || lic.holder || '') : el('p', { className: 'bc-muted' }, t('lib.license.fromfile')),

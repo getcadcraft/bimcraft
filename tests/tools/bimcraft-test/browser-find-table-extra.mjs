@@ -249,13 +249,20 @@ async function replaceSection() {
   await T.newPlan();
   await page.evaluate(async (M) => {
     const O = await import(M + 'model-ops.js');
-    const api = window.bimcraftRes.api, lv = window.bimcraftPlan.state.data.levels;
+    const api = window.bimcraftRes.api;
+    const S = await import(M + 'model-site.js');
+    if (O.snapshotModel(window.bimcraftLive.editor).levels.length < 2) await api.commit(S.addLevels({ elevations: [3000], height: 3000 }));
+    const lv = O.snapshotModel(window.bimcraftLive.editor).levels;
     for (const [n, l] of [[14, lv[0].guid], [2, lv[1].guid]]) {
-      const P = [[0, 0], [32000, 0], [32000, 8000], [0, 8000]];
-      await api.commit(O.drawWalls({ storey: l, segs: P.map((p, i) => ({ a: p, b: P[(i + 1) % 4] })), typeKey: 'ext-2x6', height: 3000, extSide: 'right' }));
+      const dy = n === 2 ? 20000 : 0;
+      const P = [[0, dy], [32000, dy], [32000, dy + 8000], [0, dy + 8000]];
+      const nBefore = O.snapshotModel(window.bimcraftLive.editor).walls.length;
+      let cerr = '', cr; try { cr = await api.commit(O.drawWalls({ storey: l, segs: P.map((p, i) => ({ a: p, b: P[(i + 1) % 4] })), typeKey: 'ext-2x6', height: 3000, extSide: 'right' })); } catch (x) { cerr = String(x?.message || x); }
+      await new Promise((r) => setTimeout(r, 2500));   // the commit is queued: let the model finish updating before reading it
       const e = window.bimcraftLive.editor, snap = O.snapshotModel(e);
-      const south = snap.walls.filter((w) => w.a[1] === 0 && w.b[1] === 0).pop();
-      for (let i = 0; i < n; i++) await api.commit(O.placeOpening({ wall: south.guid, typeKey: 'door-single', offset: 1000 + i * 2100, face: 'left' }));
+      const south = snap.walls.slice(nBefore).filter((w) => Math.abs(w.a[1] - dy) < 1 && Math.abs(w.b[1] - dy) < 1).pop();
+      if (!south) throw new Error('no south wall: ' + JSON.stringify({ cerr, status: document.querySelector('[data-status]')?.textContent, cr: JSON.stringify(cr)?.slice(0, 300), lv: lv.map((x) => x.guid), l, nBefore, n: snap.walls.length, w: snap.walls.slice(-4).map((w) => ({ a: w.a, b: w.b, s: w.storey })) }));
+      for (let i = 0; i < n; i++) { await api.commit(O.placeOpening({ wall: south.guid, typeKey: 'door-single', offset: 1000 + i * 2100, face: 'left' })); await new Promise((r) => setTimeout(r, 250)); }
     }
   }, M);
   await T.settled(); await page.waitForTimeout(1500);
@@ -292,7 +299,7 @@ async function replaceSection() {
     return cnt();
   };
   const disabled = () => page.locator('[data-ftr-all]').isDisabled();
-  const all = async () => { await page.evaluate(() => { document.querySelector('[data-ftb-line]').textContent = ''; }); await page.click('[data-ftr-all]'); await page.waitForFunction(() => /changed/.test(document.querySelector('[data-ftb-line]')?.textContent || ''), null, { timeout: 60000 }); await T.settled(); await page.waitForTimeout(900); };
+  const all = async () => { await page.evaluate(() => { document.querySelector('[data-ftb-line]').textContent = ''; }); await page.click('[data-ftr-all]'); await page.waitForFunction(() => /changed/.test(document.querySelector('[data-ftb-line]')?.textContent || ''), null, { timeout: 60000 }); await page.waitForTimeout(1800); };
   const act = async (a) => { await page.click(`[data-act="${a}"]`); await page.waitForTimeout(1200); await T.settled(); await page.waitForTimeout(500); };
 
   console.log('== 7. keyboard: the button by Tab, Enter does not replace, Esc closes');

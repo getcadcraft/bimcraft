@@ -110,6 +110,6 @@ The **Low-voltage calculation** add-on keeps the project's distribution systems 
 3. Choose a system for the supply and for each board.
 4. Give each load a kind, then open **Building demand** (there is also a command of that name). It shows connected load, factor, clause and demand for each kind, for each board and for the building, and saves them as a CSV.
 
-The United States demand factors are from the 2017 edition of the National Electrical Code. The United Kingdom pack holds none: every load counts in full unless you type your own factor. One supply is taken, and a transformer between two systems is not calculated. This is an aid for an engineer to check, not an approval. In the lab.
+The United States demand factors are from the 2017 edition of the National Electrical Code. For a house, choose the type of building Dwelling unit, optional method, type the floor area and the number of small-appliance and laundry circuits, and the loads are pooled: the first 10 000 VA in full, the rest at 40 %, and only the larger of heating and cooling counts. The United Kingdom pack holds none: every load counts in full unless you type your own factor. One supply is taken, and a transformer between two systems is not calculated. This is an aid for an engineer to check, not an approval. In the lab.
 
 Each panel and its circuits also show as a tree in the Systems browser: see [Systems browser](topic:systems-browser).

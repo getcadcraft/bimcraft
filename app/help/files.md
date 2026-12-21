@@ -3,7 +3,7 @@ title: Files BimCraft opens and saves
 summary: Every format BimCraft opens, what it keeps, what it saves, where saved files go, and what changes between browsers and when you are offline.
 section: start
 order: 30
-keywords: formats, open, save, export, download, ifc, ifcopenshell, validator, valid ifc, tag, predefined type, rvt, rfa, rte, rft, dwg, dxf, step, stp, csv, upload, privacy, file size
+keywords: formats, open, save, export, download, ifc, ifcopenshell, validator, valid ifc, tag, predefined type, rvt, rfa, rte, rft, dwg, dxf, step, stp, csv, upload, privacy, file size, IFC units, feet, millimeters, export unit, unenclosed room, room outside
 ---
 
 BimCraft reads files on your computer, in the browser tab. **Nothing is uploaded** to CadCraft or anyone else. When you save, BimCraft hands the browser a new file to download; it never writes over a file you opened.
@@ -23,6 +23,7 @@ BimCraft reads files on your computer, in the browser tab. **Nothing is uploaded
 | STEP | `.step` `.stp` | A part, a piece of equipment or a supplier's model (AP203, AP214, AP242) in 3D: each solid becomes one element (a building element proxy) of a small IFC model on one storey, read as triangles at its true size, an assembly with every part where the file places it. It works like any IFC from there: properties, sections, measure, save as IFC. Colors and the assembly tree are not read. |
 | Part CAD files | `.igs` `.iges` `.fcstd` `.sldprt` `.f3d` `.f3z` `.ipt` `.iam` `.CATPart` `.prt` `.sat` `.sab` `.smt` `.smb` `.ad_prt` `.ics` `.par` `.psm` `.asm` `.pvz` `.eprt` `.easm` | Lab build: a part or a piece of equipment from a mechanical CAD program, read in your browser by the conversion engine and opened the same way as STEP. While a file is read, a panel over the drawing says that the reader for its type is being set up, shows the step now running and the time so far, and has **Cancel**. It can take a while, longer the first time for a format, when the reader downloads. A report then says what was not carried. Creo and Solid Edge both use `.asm` for assemblies: the first bytes of the file decide which reader gets it. Some of these readers have been tried on one or two files. Solid Edge, Creo View and eDrawings have only been tried on small test files made for testing, none saved by those programs; the one Solid Edge file had no faces and showed nothing. |
 | Point clouds | `.las` `.laz` `.e57` `.ply` `.pcd` `.ptx` `.pts` `.xyz` | The scan in the 3D view, beside a model or on its own: see [Show a point cloud beside the model](topic:point-clouds). |
+| Gaussian splat captures | `.splat` `.spz` `.ksplat` `.ply` (splat layout) | Drawn as true splats beside the model with the Point clouds add-on: see [Show a point cloud beside the model](topic:point-clouds). |
 | Project bundle | `.ccbundle.zip` | The model with its views, layouts and property groups: see [Open a project bundle](topic:open-project-bundle). |
 | A folder | any | A report of every model, drawing and project bundle in it. Any IFC, model, drawing or bundle in the report opens with a click. |
 
@@ -41,7 +42,7 @@ BimCraft decides what a file is by looking at its first bytes as well as its nam
 
 | You click | You get | Where |
 |---|---|---|
-| {{ui:Save as IFC}} | A new IFC file with your edits, named "*original name* (edited).ifc" | Your browser's downloads folder |
+| {{ui:Save as IFC}} | A new IFC file with your edits, named "*original name* (edited).ifc", in the [IFC version](topic:files#the-ifc-version) and [length unit](topic:files#the-length-unit-of-the-saved-file) chosen beside the button | Your browser's downloads folder |
 | {{ui:Save a copy as…}} › {{ui:Zipped IFC (.ifczip)}} (lab build) | A zip holding one `.ifc` of the same name, with every change | Your browser's downloads folder |
 | {{ui:Save a copy as…}} › {{ui:IFC XML (.ifcxml)}} (lab build) | The model written as XML, with every change | Your browser's downloads folder |
 | {{ui:Save a copy as…}} › {{ui:IFC as JSON (.json)}} (lab build) | The model written as JSON, with every change | Your browser's downloads folder |
@@ -91,6 +92,29 @@ An IFC2x3 file can be saved as IFC2x3, IFC4 or IFC 4.3: BimCraft moves it up one
 IFC 4.3 files from CivilCraft open as they are. Their alignments (road and rail centerlines with their stationing) are drawn as lines in the 3D view and listed, with the start station, length, whether they have a vertical profile and cant, under {{ui:Quantity totals}} › {{ui:Infrastructure (IFC 4.3)}}. BimCraft keeps every alignment line exactly as it was when you save: drawing and editing alignments is done in CivilCraft.
 
 Other things are saved where they are made, each in its own topic: {{ui:USD}} ([Export the model as USD](topic:usd)), {{ui:Collada}} (.dae and the Google Earth .kmz: [Export the model as Collada or for Google Earth](topic:collada)), {{ui:FBX}} ([Export the model as FBX](topic:fbx)), {{ui:OBJ}} and {{ui:STL}} (below), the .glb {{ui:For rendering}}, rendered pictures, sheets and plans as PDF, plans, elevations and sections as DWG or DXF ([Save a plan, elevation or section as DWG or DXF](topic:save-dwg-dxf)), schedules and lists as CSV, BCF issues, the COBie spreadsheet, family files, and registered scans as LAS or E57. BimCraft does not save project files, and it never changes the files you opened.
+
+### The length unit of the saved file
+
+Beside {{ui:Save as IFC}}, next to the IFC version, a list called {{ui:Length unit}} says which unit the saved file states its lengths in. It starts at {{ui:As the file}}, with the model's own unit beside it (a new building is in millimeters). You can choose millimeters, centimeters, meters, inches or feet.
+
+- Only the saved file changes. The open model keeps its own unit, and you can go on editing it.
+- Every length is rewritten: coordinates, profile sizes, depths, and lengths in properties and quantities. A file saved in feet opens at the same size: a 6 m wall reads 19.685 in the file.
+- Areas and volumes keep the units the file states for them, and so does a property that names its own unit. A map conversion keeps its own map units.
+- The IFC inside a project bundle is written in the same unit.
+- Your pick is remembered in this browser. Choosing another unit than the file last written offers {{ui:Save as IFC}} even when nothing else changed.
+- A file that states no length unit cannot be changed: BimCraft says so and writes nothing. Choose {{ui:As the file}}.
+
+To change the unit of a file you already have, without opening it, use [IFC fix-ups](topic:ifc-fix-ups). Assistants and scripts can give a `unit` (`mm`, `cm`, `m`, `in`, `ft`) with `model_save` and `ifc_save` for that one save.
+
+### What Save as IFC warns about
+
+Before it writes, {{ui:Save as IFC}} looks for rooms and areas that are not enclosed and lists them with their level:
+
+- **not enclosed**: an [area](topic:areas-and-area-boundaries) whose boundary has a gap.
+- **outside every wall**: a room from another program that stands outside the walls of its level.
+- **walls do not close around it**: a room from another program that stands among the walls, but in no closed ring of them.
+
+Press {{ui:Save anyway}} to write the file as it is, {{ui:Show}} to stop and select the listed items with a zoom to the first, or {{ui:Cancel}} to write nothing. The list shows 12 items and says how many more there are. Rooms you draw in BimCraft are never listed: a room goes away when its walls stop closing round it. Walls of any program are read from their shapes; a level with no walls gives no warning. In a very large file the first 2,000 rooms are checked. To turn the question off, clear {{ui:Warn before saving about rooms and areas that are not enclosed}} in Settings. Assistants and scripts are never asked: the save returns the same list as warnings.
 
 ## Export as OBJ or STL
 

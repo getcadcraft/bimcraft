@@ -31,7 +31,7 @@ import { outlineArea, finishFaces, addMeasures } from './quantities/rules.js';
 import { rateAmount, unitText, mortarText, rateText, amountText } from './quantities/typedata.js';
 import { deductionsOf } from './slab-openings.js';   // 0.10 (bk-tools-a-10): what shafts and vertical openings take out of a floor or a ceiling
 import { junctionCuts } from './quantities/junctions.js';
-import { masonryOf } from './quantities/masonry.js';
+import { masonryOf, lintelsOf, LINTEL_BEARING } from './quantities/masonry.js';
 import { isDefault, methodRule, methodRuleText, methodLine, methodMasonry, methodMasonryText, revealsOf, QUANTITIES } from './quantities/methods.js';
 import { MM } from './quantity-method.js';
 
@@ -134,15 +134,18 @@ export function wallTypeAmounts(snap, { sideOf = null, countBy = 'reported', mea
   const { walls, openings } = keep(snap, countBy);
   const by = new Map();
   for (const w of walls) {
-    if (!by.has(w.typeKey)) by.set(w.typeKey, { key: w.typeKey, name: nameOf(w), data: typeOf(w)?.takeoff || null, layers: typeOf(w)?.layers || [], n: 0, length: 0, sides: [] });
+    if (!by.has(w.typeKey)) by.set(w.typeKey, { key: w.typeKey, name: nameOf(w), data: typeOf(w)?.takeoff || null, layers: typeOf(w)?.layers || [], n: 0, length: 0, sides: [], lintelOpenings: [] });
     const g = by.get(w.typeKey);
     g.n++; g.length += w.len; g.sides.push(wallSideOf(w, openings, sideOf, measure));
+    // the openings that need a lintel: doors and windows of the wall, and its wall openings (a round one gets none; one with its own lintel uses it)
+    if (g.data?.unit) g.lintelOpenings.push(...openings.filter((o) => o.wall === w.id).map((o) => ({ id: o.id, width: o.width })), ...(w.holes || []).map((h) => ({ id: h.id, width: h.width, lintel: h.lintel || null, round: h.kind === 'circle' })));
   }
   return [...by.values()].map((g) => {
     const m = addMeasures(g.sides);
     // BK.42: bricks or blocks and mortar from the unit size and joint, on the NET area of the wall face (quantities/masonry.js)
     const masonry = g.data ? masonryOf({ data: g.data, layers: g.layers, netArea: m.net, waste: measure?.masonry?.wastePct != null ? { pct: measure.masonry.wastePct } : null, allowance: measure?.masonry?.allowancePct || 0 }) : null;
-    return { key: g.key, name: g.name, data: g.data, n: g.n, length: g.length, gross: m.gross, deductions: m.deductions, net: m.net, masonry,
+    const lintels = masonry ? lintelsOf(g.lintelOpenings, { bearing: measure?.masonry?.lintelBearing ?? LINTEL_BEARING }) : null;
+    return { key: g.key, name: g.name, data: g.data, n: g.n, length: g.length, gross: m.gross, deductions: m.deductions, net: m.net, masonry, lintels,
       amount: g.data?.rate ? rateAmount(g.data.rate, { netArea: m.net, length: g.length, count: g.n, units: masonry?.unitsOrder || 0, mortar: masonry?.mortar || 0 }) : null };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -213,17 +216,18 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const MS = (r) => (r.masonry ? [per(r.masonry), whole(r.masonry.unitsOrder) + (r.masonry.wastePct > 0 ? ' ' + t('qty.ms.withwaste', { pct: String(Math.round(r.masonry.wastePct * 100) / 100) }) : ''), r.masonry.mortar === null ? '' : fmtVol(r.masonry.mortar)] : ['', '', '']);
   const anyMs = ta.filter((r) => r.masonry);
   const curs = [...new Set(ta.filter((r) => r.amount !== null).map((r) => r.data.rate.currency))];
+  const anyLintel = ta.some((r) => r.lintels && r.lintels.count > 0);   // two more columns, only when a wall type with unit data has an opening to span
   const takeoffSch = {
     title: t('qty.sch.walltakeoff'),
-    head: [t('model.wall.type'), t('qty.to.unit'), t('qty.to.mortar'), t('model.sch.count.h'), H(t('model.prop.length')), N, t('qty.to.rate'), t('qty.to.amount'), t(metric ? 'qty.ms.perm2' : 'qty.ms.perft2'), t('qty.ms.units'), t('qty.ms.mortar')],
-    rows: ta.map((r) => [r.name, unitText(r.data, lenU), mortarText(r.data, lenU), String(r.n), fmtLen(r.length), fmtArea(r.net), rateText(r.data?.rate), r.amount === null ? '' : amountText(r.amount, r.data.rate.currency), ...MS(r)]),
-    nums: ta.map((r) => [r.n, r.length, r.net, r.amount, r.masonry ? r.masonry.unitsOrder : null, r.masonry ? r.masonry.mortar : null]),
+    head: [t('model.wall.type'), t('qty.to.unit'), t('qty.to.mortar'), t('model.sch.count.h'), H(t('model.prop.length')), N, t('qty.to.rate'), t('qty.to.amount'), t(metric ? 'qty.ms.perm2' : 'qty.ms.perft2'), t('qty.ms.units'), t('qty.ms.mortar'), ...(anyLintel ? [t('qty.ms.lintels'), H(t('qty.ms.lintellength'))] : [])],
+    rows: ta.map((r) => [r.name, unitText(r.data, lenU), mortarText(r.data, lenU), String(r.n), fmtLen(r.length), fmtArea(r.net), rateText(r.data?.rate), r.amount === null ? '' : amountText(r.amount, r.data.rate.currency), ...MS(r), ...(anyLintel ? [r.lintels ? String(r.lintels.count) : '', r.lintels ? fmtLen(r.lintels.length) : ''] : [])]),
+    nums: ta.map((r) => [r.n, r.length, r.net, r.amount, r.masonry ? r.masonry.unitsOrder : null, r.masonry ? r.masonry.mortar : null, r.lintels ? r.lintels.count : null, r.lintels ? r.lintels.length : null]),
     masonry: ta.map((r) => r.masonry),
     keys: ta.map((r) => r.key),
     total: [TOTAL, '', '', String(ta.reduce((s, r) => s + r.n, 0)), fmtLen(ta.reduce((s, r) => s + r.length, 0)), fmtArea(ta.reduce((s, r) => s + r.net, 0)), '',
       curs.length === 1 ? amountText(Math.round(ta.reduce((s, r) => s + (r.amount || 0), 0) * 100) / 100, curs[0]) : (curs.length > 1 ? t('qty.to.mixed') : ''),
-      '', anyMs.length ? whole(anyMs.reduce((s, r) => s + r.masonry.unitsOrder, 0)) : '', anyMs.some((r) => r.masonry.mortar !== null) ? fmtVol(anyMs.reduce((s, r) => s + (r.masonry.mortar || 0), 0)) : ''],
-    note: t('qty.to.note') + ' ' + t('qty.ms.note') + (anyMs.some((r) => r.masonry.assumedLeaves) ? ' ' + t('qty.ms.assumed') : '') + ' ' + (measure ? measure.masonryNote : t('qty.m.masonry.count')) + ' ' + noteOf('wall.side'), rule: 'wall.side',
+      '', anyMs.length ? whole(anyMs.reduce((s, r) => s + r.masonry.unitsOrder, 0)) : '', anyMs.some((r) => r.masonry.mortar !== null) ? fmtVol(anyMs.reduce((s, r) => s + (r.masonry.mortar || 0), 0)) : '', ...(anyLintel ? [String(ta.reduce((s, r) => s + (r.lintels?.count || 0), 0)), fmtLen(ta.reduce((s, r) => s + (r.lintels?.length || 0), 0))] : [])],
+    note: t('qty.to.note') + ' ' + t('qty.ms.note') + (anyMs.some((r) => r.masonry.assumedLeaves) ? ' ' + t('qty.ms.assumed') : '') + (anyLintel ? ' ' + t('qty.ms.lintelnote', { bearing: fmtLen(measure?.masonry?.lintelBearing ?? LINTEL_BEARING) }) : '') + ' ' + (measure ? measure.masonryNote : t('qty.m.masonry.count')) + ' ' + noteOf('wall.side'), rule: 'wall.side',
   };
   // ---- MW.55 stretch ceilings: one row a ceiling (stretch-read.js stretchTakeoff); the rules are in stretch-ceiling.js
   const st = stretch.filter((x) => x.lay).sort((a, b) => levelIx(a.c.storey) - levelIx(b.c.storey) || a.c.id - b.c.id);

@@ -72,6 +72,7 @@ import { mountCreateSimilar } from './create-similar-ui.js';   // MW.45: Create 
 import { mountMatchProps } from './match-props-ui.js';   // MW.244: Match properties
 import { mountCopyToLevels } from './copy-to-levels-ui.js';   // MW.244: Copy to levels
 import { mountElementPaste } from './element-paste-ui.js';   // MW.813: copy drawn elements into this or another model
+import { mountInsertModel } from './insert-model-ui.js';   // MW.1064
 import { makeTracker } from './bim-track.js';   // 0.12 (suggestion #1976): object snap tracking on the plan
 const lodTag = (type) => (isLod(type?.lod) ? ' [' + lodLabel(type.lod) + ']' : '');
 
@@ -265,6 +266,8 @@ export function mountModel(host) {
     const pdfOpts = { title: api.ask('viewTitle') || t(S.kind === 'rcp' ? 'model.print.rcpof' : 'model.print.titleof', { level: lv?.name || '' }), lines: [base, ...(dv ? [] : [t('model.print.cut', { h: fmtLen(viewRange().cut, S.units) })]), when], units: S.units, paper: isMetric(S.units) ? 'a4' : 'letter', scale: viewRange().scale || null };
     // 0.8 D8.8 (round 3): this level's pictures go under the drawing as image objects, brought down to 200 dpi on the sheet (picture-ui.js)
     let images = [], picFail = false;
+    // 0.16 MW.1125: the map under the plan, made fine enough for this print with all its tiles, and its credit as a line in the title strip (never a map without it)
+    try { if (!sc.annoOnly && !sc.draftingView && window.bimcraftMaps?.forPrint) { const mp = await window.bimcraftMaps.forPrint(S.level, sheetFor(sc, pdfOpts).sc[0]); if (mp?.credit) pdfOpts.lines = [...pdfOpts.lines, mp.credit]; } } catch (e) { console.error(e); }
     try { if (!sc.annoOnly && !sc.draftingView && window.bimcraftPicture?.pdfImages) images = await window.bimcraftPicture.pdfImages(S.level, sheetFor(sc, pdfOpts).sc[0]); } catch (e) { picFail = true; }
     // 0.9 D8.12-B: a model that prints through a pen table prints the plan as a sheet through it (pens-ui.js printPlan)
     const own = sc.annoOnly === 'fade' ? null : api.ask('printPlan', sc, pdfOpts);   // MW.77: a pen table would ink the grey model again
@@ -409,6 +412,7 @@ export function mountModel(host) {
   mountMatchProps({ MS, S, ui, root, exts, ed, kb, host, setTool, commit, readPicked, selectedKeys });   // MW.244
   mountCopyToLevels({ MS, S, exts, root, host, commit, picked, selectedKeys, show: (on) => show(on) });   // MW.244
   mountElementPaste({ MS, S, exts, root, host, ed, commit, picked, passesEdit, selectedKeys, show: (on) => show(on) });   // MW.813
+  mountInsertModel({ MS, S, root, host, show: (on) => show(on) });   // MW.1064
 
   setTool('select');
   /** What an extension (extend()) may use. */
@@ -528,6 +532,13 @@ export function mountModel(host) {
     viewMode,
     /** Bring the plan up (from 3D alone: Split, or the plan alone on a small stage) and show `level` in it. True when it is showing. */
     ensurePlan(levelId) { if (!S.on) show(true); if (!S.on) return false; if (levelId !== undefined && levelId !== null && levelId !== S.level && S.data?.levels.some((l) => l.id === levelId)) api.goLevel(levelId); return true; },
+    /** MW.1008: bring the plan up on a level with p (plan mm) in the middle, 8 m across (an item with no shape to zoom to). */
+    centerPlan(levelId, p) {
+      if (!this.ensurePlan(levelId)) return false;
+      const go = (n) => { if (!MS.pv) return; MS.pv.resize(); if (!MS.pv.w && n < 20) { setTimeout(() => go(n + 1), 100); return; } MS.pv.fit({ x0: p[0] - 4000, y0: p[1] - 4000, x1: p[0] + 4000, y1: p[1] + 4000 }); MS.pv.userMoved = true; };   // the pane may not have its size yet: wait for it
+      requestAnimationFrame(() => go(0)); setTimeout(() => go(20), 400); setTimeout(() => go(20), 800);   // and again once the level and layout changes have settled
+      return true;
+    },
     /** Bring the 3D view up: the plan alone goes to Split; Split and 3D stay. */
     ensure3d() { if (!S.on || S.layout !== 'plan') return false; S.layout = 'split'; applyLayout(); return true; },
     setPlaceHook(h) { S.placeHook = h || null; if (MS.pv && S.on) drawOverlay(); },
@@ -556,6 +567,7 @@ export function mountModel(host) {
     /** The Edit menu on the tools' own elements: Delete re-joins the walls left; Copy / Cut / Duplicate are not built for
      *  them yet. Copy and Paste of drawn elements are drawnPicked / pasteDrawn below (MW.813). → true when handled here. */
     drawnPicked: () => MS.drawnPicked(),
+    insertModel: () => MS.insertModel(),   // MW.1064
     pasteDrawn: (clip, how, sameModel) => MS.pasteDrawn(clip, how, sameModel),
     edit(name) {
       if (name === 'copy-levels') { MS.copyToLevels(); return true; }   // MW.244

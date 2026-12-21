@@ -13,18 +13,33 @@
  * Geometry: mep/pipes-3d.js (bin/test-bimcraft.mjs --pipes3d).
  */
 import { rayZ, rayLineParam, rayHeight, landPoints, riserPoints, preview, moveVertex, slideDir, slideLeg, releaseEnds, pickNearest, nearestOnPolyline } from './pipes-3d.js';
-import { changeRun } from '../mep-model.js';
+import { changeRun, placeRun } from '../mep-model.js';
 import { snapPoint } from '../model-tools.js';
 import { planConnect } from './connect-ports.js';
 import { specOfMaterial } from './pipe-specs.js';
 import { obstaclesFrom, toPlanOf } from './autoroute.js';
 import { ModelWriter } from '../model-write.js';
+import { mountAlternatives } from './route-alternatives-ui.js';
+import { mountFittings } from './fittings-ui.js';   // FX.1357: fittings catalogue and parallel runs
+import { parallelRun } from './parallel-run.js';   // FX.1357: route alternatives as previews
 
 const R10 = (x) => Math.round(x * 10) / 10;
 
 export function mountPipes3d(K) {
   const { A, R, t } = K;
   const P = { vert: false, res: null, ev: null, lastClick: null, tag: null, on: false, drawn: false, conn: false, a: null, plan: null };
+  const ALT = mountAlternatives({ doc: A.root.ownerDocument, t, L: (mm) => K.L(mm), view: () => view(), level: () => E(), onPick: (alt) => { if (P.plan && alt) { P.plan.points = alt.points.map((q) => q.slice()); P.plan.bends = alt.bends; P.plan.length = alt.length; host().status(t('mep.alt.found', { n: P.alts?.length || 1 })); overlay({ plan: P.plan }); } } });
+  // FX.1357: the Fittings panel (catalogue of valid fittings; a parallel run of the picked run)
+  const FIT = mountFittings({ doc: A.root.ownerDocument, t, L: (mm) => K.L(mm), opts: () => K.opts(), picked: () => pickedRun(),
+    onParallel: ({ spacing, side, dz }) => {
+      const r = pickedRun();
+      if (!r || r.kind !== 'pipe') return t('mep.par.none');
+      const pts = parallelRun(r.points, { spacing, side, dz });
+      let err = null; const H = host(), st = H.status;
+      H.status = (m, bad) => { if (bad) err = m; return st.call(H, m, bad); };   // a refusal of the layout check (a leg too short for its fittings) comes back to the panel
+      try { K.commit(placeRun({ storey: (A.S.data?.levels || []).find((l) => l.guid === r.storey || l.id === r.storey)?.guid || r.storey, kind: 'pipe', system: r.system, mat: r.mat, cls: r.cls, size: r.size, slope: r.slope, points: pts, ends: [null, null], insulation: r.insulation || 0 }), { label: t('mep.run.pipe'), verb: t('model.verb.drew') }); } finally { H.status = st; }
+      return err;
+    } });
   let G = null;           // the picked run's grips: { run, D, off, list, drag }
   let vHeld = false;      // V is down (a drag's height mode)
   const E = () => K.elevOf(A.S.level);
@@ -190,7 +205,7 @@ export function mountPipes3d(K) {
     return why ? { mode: 'refused', p: res.p, text: why, tagName: res.words } : res;
   }
   function setConnect(on) {
-    P.conn = !!on; P.a = null; P.plan = null;
+    P.conn = !!on; P.a = null; P.plan = null; P.alts = null; ALT.hide();
     for (const b of document.querySelectorAll('[data-mep-conn]')) b.setAttribute('aria-pressed', P.conn ? 'true' : 'false');
     if (on) { R.pts = []; R.ends = [null, null]; P.vert = false; syncButton(); }
     host().status(t(on ? 'mep.p3.conn.on' : 'mep.p3.conn.off'));
@@ -204,6 +219,16 @@ export function mountPipes3d(K) {
       return obstaclesFrom(model.batches, model.classOf, toPlan, { skip: (id) => skipIds.has(id) });
     } catch { return []; }
   }
+  /** The other runs of the level as boxes (a leg and the half of its outside size), the soft obstacles the clash-free route keeps off. */
+  function serviceBoxes(storey) {
+    const out = [];
+    for (const r of R.runs) {
+      if (!r.verts || r.verts.length < 2 || (storey && r.storey && r.storey !== storey)) continue;
+      const h = (r.sec?.od || r.sec?.w || 60) / 2;
+      for (let i = 1; i < r.verts.length; i++) { const a = r.verts[i - 1], b = r.verts[i]; out.push({ min: [Math.min(a[0], b[0]) - h, Math.min(a[1], b[1]) - h, Math.min(a[2], b[2]) - h], max: [Math.max(a[0], b[0]) + h, Math.max(a[1], b[1]) + h, Math.max(a[2], b[2]) + h] }); }
+    }
+    return out;
+  }
   function connectClick(res) {
     if (res.mode === 'refused') { host().status(t('mep.fit.refused', { why: res.text }), true); return; }
     if (res.mode === 'none') { host().status(t('mep.p3.conn.pick'), true); return; }
@@ -212,16 +237,19 @@ export function mountPipes3d(K) {
     if (!P.a) { P.a = { eq: sp.eq, port: sp.port }; host().status(t('mep.p3.conn.second', { name: sp.port.name })); overlay({ res }); return; }
     const ed = A.ed(), w = new ModelWriter(ed.W, ed.api, ed.mid);
     const skip = new Set([P.a.eq.id, sp.eq.id]);
-    const plan = planConnect(w, { a: { eq: P.a.eq.guid, port: P.a.port.name }, b: { eq: sp.eq.guid, port: sp.port.name }, obstacles: obstaclesFor(w, sp.eq.storey, skip), insulation: K.kindNow() === 'pipe' ? specOfMaterial(P.a.port.mat || R.pipe.mat)?.insulation || 0 : 0, floor: 0, ceiling: A.level()?.height > 0 ? A.level().height : undefined });
+    const plan = planConnect(w, { a: { eq: P.a.eq.guid, port: P.a.port.name }, b: { eq: sp.eq.guid, port: sp.port.name }, obstacles: obstaclesFor(w, sp.eq.storey, skip), insulation: K.kindNow() === 'pipe' ? specOfMaterial(P.a.port.mat || R.pipe.mat)?.insulation || 0 : 0, floor: 0, ceiling: A.level()?.height > 0 ? A.level().height : undefined, alternatives: true, services: serviceBoxes(sp.eq.storey) });
     if (!plan.ok && plan.error === 'mep.fit') { host().status(t('mep.fit.refused', { why: K.whyNot(plan.b, plan.a) }), true); P.a = null; overlay({}); return; }
     if (!plan.ok) { host().status(t('mep.p3.conn.fail', { why: t(/^mep\./.test(plan.error) ? plan.error : 'mep.ar.why.' + plan.error) }), true); P.a = null; overlay({}); return; }
     P.plan = { ...plan, portA: P.a.port, portB: sp.port };
     host().status(t('mep.p3.conn.found', { bends: plan.bends, len: K.L(plan.length) }));
     overlay({ plan: P.plan });
+    P.alts = plan.alts?.ok && plan.alts.alternatives.length > 1 ? plan.alts.alternatives : null;   // FX.1357: more than one valid route: previews and a list to switch
+    if (P.alts) ALT.show(P.alts, plan.size || 60);
   }
   function acceptConnect() {
     const pl = P.plan;
     if (!pl) return false;
+    P.alts = null; ALT.hide();
     K.takeFromPort(pl.portA);
     R.pts = pl.points.map((q) => q.slice()); R.ends = pl.ends.slice();
     P.plan = null; P.a = null;
@@ -245,9 +273,11 @@ export function mountPipes3d(K) {
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('click', (e) => {
-      const b = e.target?.closest?.('[data-mep-vert], [data-mep-conn]');
-      if (!b || !mine()) return;
-      if (b.hasAttribute('data-mep-conn')) setConnect(!P.conn); else setVertical(!P.vert);
+      const b = e.target?.closest?.('[data-mep-fit]');
+      if (b) { FIT.toggle(); for (const x of document.querySelectorAll('[data-mep-fit]')) x.setAttribute('aria-pressed', FIT.on() ? 'true' : 'false'); return; }
+      const b2 = e.target?.closest?.('[data-mep-vert], [data-mep-conn]');
+      if (!b2 || !mine()) return;
+      if (b2.hasAttribute('data-mep-conn')) setConnect(!P.conn); else setVertical(!P.vert);
     });
   }
 
@@ -348,6 +378,10 @@ export function mountPipes3d(K) {
   // The ribbon layouts switch model-ui's letter keys off (the layout's own command line takes them): V and C reach this tool through its own listener there
   const keyApi = (e) => {
     if (!mine()) return false;
+    if (P.plan && P.alts && ALT.on()) {   // FX.1357: 1 to 5 or Tab switches the route that Enter will draw
+      if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) return ALT.pick(Number(e.key) - 1) || true;
+      if (e.key === 'Tab') return ALT.step(e.shiftKey ? -1 : 1) || true;
+    }
     if (P.plan && e.key === 'Enter') return acceptConnect();
     if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey && !R.pts.length) { setConnect(!P.conn); return true; }
     if ((e.key === 'v' || e.key === 'V') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (P.conn) return true; setVertical(!P.vert); return true; }
@@ -355,8 +389,8 @@ export function mountPipes3d(K) {
   };
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', (e) => {
-      if (!A.S.on || !A.root.classList.contains('ws-active') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.shiftKey) return;
-      if (!['v', 'V', 'c', 'C'].includes(e.key)) return;
+      if (!A.S.on || (!A.root.classList.contains('ws-active') && !P.alts) || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.shiftKey) return;
+      if (!['v', 'V', 'c', 'C'].includes(e.key) && !(P.alts && (/^[1-9]$/.test(e.key) || e.key === 'Tab'))) return;
       const tg = e.target;
       if (tg?.closest?.('input, textarea, select, [contenteditable="true"], dialog, [data-help-panel], [data-app-settings]') || document.querySelector('dialog[open]')) return;
       if (keyApi(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -366,6 +400,7 @@ export function mountPipes3d(K) {
     state: P,
     /** the tool changed: take or give back the 3D pointer */
     toolChanged(name) {
+      if (name !== 'pipe') { FIT.hide(); for (const x of document.querySelectorAll('[data-mep-fit]')) x.setAttribute('aria-pressed', 'false'); }
       if (P.conn) setConnect(false);
       P.vert = false; syncButton(); P.res = null;
       const on = name === 'pipe' || name === 'duct';
@@ -378,9 +413,9 @@ export function mountPipes3d(K) {
       if (!on) clearDraw();
     },
     refresh() { bindButton(); if (mine() && !R.pts.length) replane(); syncGrips(); },
-    picked() { syncGrips(); },
+    picked() { syncGrips(); FIT.refresh(); },
     key(e) { return keyApi(e); },
-    escape() { const had = !!(P.plan || P.a); P.plan = null; P.a = null; P.vert = false; syncButton(); reset(); if (had) host().status(t('mep.p3.conn.refused')); return had; },
+    escape() { const had = !!(P.plan || P.a); P.plan = null; P.a = null; P.alts = null; ALT.hide(); P.vert = false; syncButton(); reset(); if (had) host().status(t('mep.p3.conn.refused')); return had; },
     redraw() { replane(); if (mine() && P.ev) in3d.move(null, P.ev); },
     // test hooks
     resolve, cands, gripList: () => G?.list || null, dragTo: (i, ray, e) => { if (G) { G.drag = { i }; dragTo(i, ray, e); } }, endDrag,

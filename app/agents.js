@@ -63,8 +63,11 @@
  *   window, when the page hands `render`; the headless package carries render-tools.js without the renderer it loads on use)
  */
 import { getHost, toolResult, peekUndo, ToolError, checkSchema } from './host.js';
-import { dryRunBatch, resolveRefs } from './batch-run.js';   // MW.681: ifc_batch and its dry run
-import { mountBatchPreview } from './batch-preview.js';   // MW.768: ifc_batch preview: shown to the person, made only by their Apply
+import { dryRunBatch, resolveRefs, snapshotElements, verifyApplied, touchedSince } from './batch-run.js';   // MW.681: ifc_batch and its dry run; MW.1124: the comparison after a real run
+import { mountBatchPreview, designProbe, designAnswer } from './batch-preview.js';   // MW.768: ifc_batch preview: shown to the person, made only by their Apply
+import { runDesignChecks, readTypedLimits, roomAreaText } from './design-checks.js';
+import { getDisplayUnits as areaUnits } from './model-units.js';   // 0.16: the Design checks the plan card lists
+import { readDesignInput } from './design-read.js';
 import { suggestGhosts } from './suggest-ghosts.js';   // MW.778: what a Suggest-only assistant proposes, drawn before the person accepts
 import { renderTools } from './render-tools.js';
 import { sheetTools } from './sheet-tools.js';   // MW.969: plan views and your own sheets
@@ -95,6 +98,7 @@ import { phaseOp, phaseGuids, PHASES } from './phases.js';   // 0.8 EG.59 (bim_P
 import { furnishPlan, furnishOp } from './furnish-model.js';   // 0.8 EG.60 (bim_PART_2)
 import { KINDS as FURNISH_KINDS } from './furnish.js';
 import { energyTools } from './energy-agents.js';   // 0.8 EG.13 (energy_PART_2's mount line 2, mounted by bim-sim_PART_2)
+import { hvacTools } from './hvac-agents.js';   // 0.16 FX.1354
 import { carbonTools } from './carbon-agents.js';
 import { cost5dTools } from './cost5d-agents.js';
 import { pvTools } from './pv-agents.js';
@@ -461,7 +465,7 @@ export function modelTools(env) {
     ...circuitTools(env),   // FX.480: electrical circuits as objects
     ...linkTools(env),   // FX.481: what the loaded linked models give
     ...mepTools(env),   // mep_PART_2: pipe, duct, cable and lighting calculations (EG.1–EG.4)
-    ...energyTools(env), ...carbonTools(env), ...cost5dTools(env), ...pvTools(env),   // energy_PART_2: EnergyPlus, carbon, 5D cost and solar tools (EG.13–EG.17)
+    ...energyTools(env), ...hvacTools(env), ...carbonTools(env), ...cost5dTools(env), ...pvTools(env),   // energy_PART_2: EnergyPlus, carbon, 5D cost and solar tools (EG.13–EG.17)
     ...simTools(env),   // bim-sim_PART_2: people_run, escape_check, acoustics_check (EG.48, EG.49)
     ...lineTools(env),   // 0.15 MW.603: trim, extend and align for every element drawn along a line (line-agents.js)
     ...placeTools({ ...env, levelRef }),   // 0.12 #1981: columns, stairs, roofs, roof planes, foundations, curtain walls, ramps, railings, pipe / duct runs, equipment, rooms (place-agents.js)
@@ -882,7 +886,9 @@ export function installAgents(modelUi, app) {
         app.download(new Blob([bytes], { type: r.type }), r.base + '.' + fmt, r.type);
         return { format: fmt, bytes: bytes.length, report: r.report, downloaded: r.base + '.' + fmt };
       } },
-    { name: 'model_save', group: 'save', title: 'Save the model', description: 'BimCraft\'s own Save as IFC: a new file with every change (desktop: the save dialog; browser: a download). The original file is never changed.', run: async () => ({ saved: await app.save(), ...info() }) },
+    { name: 'model_save', group: 'save', title: 'Save the model', description: 'BimCraft\'s own Save as IFC: a new file with every change (desktop: the save dialog; browser: a download). The original file is never changed. unit writes this one file in another length unit; rooms or areas that are not enclosed are returned as warnings.',
+      inputSchema: obj({ unit: { description: 'Length unit of the saved file, for this save only (without it: the person\'s own pick).', type: 'string', enum: ['mm', 'cm', 'm', 'in', 'ft'] } }),
+      run: async (a) => { const o = { tool: true, unit: a?.unit }; const saved = await app.save(o); return { saved, warnings: o.warnings || [], ...info() }; } },
   ];
   // after an edit outside the Draw module (element_set): the Changes list, Save as IFC and the Properties panel follow it, as a person's edit does
   // (2026-12-02 FX: re-selecting alone left Save off and the list empty). app.edited = the page's afterEdit; without it (headless core) a re-select.
@@ -900,16 +906,34 @@ export function installAgents(modelUi, app) {
   function batchTool() {
     const names = edits.filter((t) => t.group === 'edit').map((t) => t.name);
     const groupOf = (name) => [...edits, ...live].find((t) => t.name === name)?.group || (/^(render_(still|queue)|usd_export)$/.test(name) ? 'export' : name === 'ifc_save' ? 'save' : null);
+    // 0.16: the Design checks (runDesignChecks only) read from the copy of the model; the typed limits, else the starting figures. Add-on cover is not known on the copy.
+    const checks = (api, mid) => {
+      const input = readDesignInput({ W: ed().W, api, mid }, { t });
+      const shape = ['walls', 'openings', 'rooms', 'stairs', 'ramps', 'slabs'].map((k) => ((input[k] || []).length ? 1 : 0)).join('');
+      return { findings: runDesignChecks(input, readTypedLimits()).findings, shape };
+    };
+    const titleOf = (f) => t('dc.f.' + f.kind + '.title', f.kind === 'roomsmall' ? { ...f.vars, min: roomAreaText(f.vars.min, ['ftin', 'ft', 'in'].includes(areaUnits())) } : f.vars || {});   // 0.16 MW.1153
+    const checkKey = () => { const e = ed(); return e ? [e.mid, e.api.file?.(e.mid)?.version, e.changes.length, JSON.stringify(readTypedLimits())].join('/') : ''; };
     const dry = async (a, inspect) => {
       await idle();
       const e = ed();
       if (!e) throw new Error('No IFC model is open in BimCraft.');
       return dryRunBatch(e, { steps: a.steps, makeTools: modelTools, env: reads, groupOf, check: checkSchema, limit: a.limit, inspect });
     };
-    const real = async (a) => {
+    // 0.16: dry_run answers carry what the plan would do to the Design checks too
+    const dryDesign = async (a) => {
+      const probe = designProbe(checks, titleOf, checkKey());
+      const r = await dry(a, { before: probe.before, after: probe.after });
+      r.design = designAnswer(probe.get());
+      return r;
+    };
+    const real = async (a, planned = null) => {
       await idle();
       const e = ed();
       if (!e) throw new Error('No IFC model is open in BimCraft.');
+      let was = null, t0 = Date.now();
+      try { was = snapshotElements(e.api, e.mid); } catch (err) { was = null; }   // MW.1124: the model as it is, read before the first step
+      const tSnap = Date.now() - t0;
       const tools = new Map(edits.filter((t) => t.group === 'edit').map((t) => [t.name, t]));
       const start = e.changes.length, redo = e.undone.slice(), results = [];
       for (let i = 0; i < a.steps.length; i++) {
@@ -930,12 +954,22 @@ export function installAgents(modelUi, app) {
       await settle();
       const added = e.changes.length - start, label = 'Assistant: ' + (a.label || 'batch of ' + a.steps.length + ' step' + (a.steps.length > 1 ? 's' : ''));
       if (added) { const step = e.group(start, label); step.label = label; step.by = { kind: 'assistant', name: 'Assistant' }; refresh(); }
-      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps: added ? 1 : 0, undo: added ? label : null };
+      // MW.1124: the model after, compared with the model before and, from a preview, with the plan. In memory; nothing is written and the model is not changed.
+      let verified;
+      if (was) {
+        try {
+          const t1 = Date.now();
+          verified = verifyApplied({ before: was, after: snapshotElements(e.api, e.mid), touched: [touchedSince(e, start)], planned });
+          console.info('[batch verify] snapshot before ' + tSnap + ' ms, after + compare ' + (Date.now() - t1) + ' ms');
+        } catch (err) { verified = undefined; }
+      }
+      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps: added ? 1 : 0, undo: added ? label : null, ...(verified ? { verified } : {}) };
     };
     // MW.768: the plan is kept and shown; only the card's Apply button (no tool) runs it through real(). Window only.
     const planner = app.three ? mountBatchPreview({
       editor: ed, unitMm: () => writer(ed()).unitMm, three: app.three, keyOf, root: A.root,
-      need3d: () => modelUi.need3d?.(), status: (text) => A.host.status?.(text), apply: real,
+      checks, titleOf, checkKey, need3d: () => modelUi.need3d?.(), status: (text) => A.host.status?.(text), apply: (x) => real(x, x.planned || null),
+      select: (keys) => { app.select?.(keys); },
     }) : null;
     const propose = async (a) => {
       if (!planner) throw new ToolError('unsupported', 'This window has no 3D view to show a preview in: use dry_run: true.');
@@ -945,10 +979,10 @@ export function installAgents(modelUi, app) {
     };
     return {
       name: 'ifc_batch', group: 'edit', title: 'Many edits in one call',
-      description: 'Run several of the BimCraft edit tools in one call, all or nothing: if a step is refused, the steps before it are undone, and the error names the step; the whole batch is one undo step. A later step can use an earlier result: "$1.walls.0" (the first wall GlobalId of step 1; steps count from 1). dry_run: true runs the steps on a copy of the model and changes nothing (no undo step): the answer lists what would be made, changed and removed (kind, name, GlobalId, step), under remade what the tools would draw again unchanged but with a new GlobalId, and every warning or refusal by step; a step that would save or export is refused and listed. preview: true does the same dry run, then shows the plan to the person in the window (changes highlighted in the 3D view, a card with counts and wall quantities, Apply and Discard) and returns at once: only their Apply makes it, as one undo step, and it is refused if the model has changed since.',
+      description: 'Run several of the BimCraft edit tools in one call, all or nothing: if a step is refused, the steps before it are undone, and the error names the step; the whole batch is one undo step. A later step can use an earlier result: "$1.walls.0" (the first wall GlobalId of step 1; steps count from 1). dry_run: true runs the steps on a copy of the model and changes nothing (no undo step): the answer lists what would be made, changed and removed (kind, name, GlobalId, step), under remade what the tools would draw again unchanged but with a new GlobalId, and every warning or refusal by step; a step that would save or export is refused and listed. preview: true does the same dry run, then shows the plan to the person in the window (changes highlighted in the 3D view, a card with counts and wall quantities, Apply and Discard) and returns at once: only their Apply makes it, as one undo step, and it is refused if the model has changed since. A batch that ran (directly, or from the person\'s Apply) is compared in memory with the model as it was before: the answer carries verified: { made, changed, removed, remade, as_planned (null for a direct run), differs: [{ id, name, what }], more }; nothing is saved by the comparison. A batch that was refused has no verified.',
       inputSchema: obj({ steps: { type: 'array', minItems: 1, maxItems: 200, items: obj({ tool: { type: 'string', maxLength: 64, description: 'An edit tool: ' + names.join(', ') + '.' }, args: { type: 'object' } }, ['tool']) }, label: { type: 'string', maxLength: 100, description: 'The undo step\'s name (default: "batch of N steps").' }, dry_run: { type: 'boolean', description: 'true = change nothing; list what the batch would make, change and remove, with warnings and refusals by step.' }, limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'dry_run: how many entries of each list to return (default 100; counts gives the totals).' }, preview: { type: 'boolean', description: 'true = change nothing; show the plan to the person, who alone can apply it.' } }, ['steps']),
       preview: (a) => dry(a),
-      run: (a) => (a.preview ? propose(a) : a.dry_run ? dry(a) : real(a)),
+      run: (a) => (a.preview ? propose(a) : a.dry_run ? dryDesign(a) : real(a)),
     };
   }
   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): "show me every 2-hour wall", "rooms under 70 sq ft", "what's above this ceiling". `app.ask` brings the model, the

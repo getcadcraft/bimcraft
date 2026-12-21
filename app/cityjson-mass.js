@@ -9,6 +9,7 @@
  *   cityjsonToModel(text, { title }) → { text (IFC4), masses: n, facts, issues: [{ key, n }] }
  * No DOM: tools/bimcraft-test/cityjson-mass-test.mjs runs it in Node.
  */
+import { cityRows } from './cityjson-classes.js';
 import { cityjsonParse, cityjsonFrame, cityjsonToSolids } from './cityjson-read.js';
 import { solidsToIfc } from './step-ifc.js';
 import { ifcGuid, stepString } from './new-model.js';
@@ -102,7 +103,7 @@ export function cityjsonBuildings(d) {
 }
 
 const real = (n) => { const s = String(Math.round(n * 1e6) / 1e6); return /[.eE]/.test(s) ? s : s + '.'; };
-const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);   // names of masses
 
 /** The masses appended to a small IFC4 text that already has a site and a Body context. */
 function addMasses(base, masses) {
@@ -131,8 +132,7 @@ function addMasses(base, masses) {
     pset(id, 'CadCraft_SiteMass', [single('MassId', 'IFCLABEL', S('c' + (i + 1))), single('Floors', 'IFCINTEGER', m.floors), single('FloorHeight', 'IFCLENGTHMEASURE', real(m.floorHeight)), single('Height', 'IFCLENGTHMEASURE', real(m.height)),
       single('FootprintArea', 'IFCAREAMEASURE', real(Math.round(m.footprint * 100) / 100)), single('GrossFloorArea', 'IFCAREAMEASURE', real(Math.round(m.footprint * m.floors * 100) / 100)), single('Neighbor', 'IFCLABEL', S('yes')),
       single('HeightFrom', 'IFCLABEL', S(m.heightFrom)), single('Source', 'IFCLABEL', S('CityJSON')), ...(m.roof ? [single('RoofKind', 'IFCLABEL', S(m.roof)), single('RoofPitch', 'IFCREAL', real(m.pitch))] : [])]);
-    const rows = [['id', m.id], ...Object.entries(m.attrs)].slice(0, 60).filter(([, v]) => v !== null && v !== undefined && v !== '')
-      .map(([k, v]) => single(clean(k, 100), 'IFCLABEL', S(clean(typeof v === 'object' ? JSON.stringify(v) : v, 250))));
+    const rows = cityRows(m.id, m.attrs).map(([k, v]) => single(k, 'IFCLABEL', S(v)));
     pset(id, 'CadCraft_CityModel', rows);
   });
   add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${g()},$,$,$,(${made.join(',')}),#${site})`);
@@ -140,14 +140,18 @@ function addMasses(base, masses) {
   return base.slice(0, end) + lines.join('\n') + '\n' + base.slice(end);
 }
 
-export function cityjsonToModel(text, { title = 'CityJSON' } = {}) {
+export function cityjsonToModel(text, { title = 'CityJSON', buildings = 'masses' } = {}) {
   const d = cityjsonParse(text);
-  const B = cityjsonBuildings(d);
-  const r = cityjsonToSolids(d, { skip: B.taken });
-  let out = solidsToIfc(r.solids, { title, tag: 'CityJSON', note: 'CityJSON', from: 'CityJSON' });
+  const B = buildings === 'surfaces' ? { masses: [], taken: new Set(), issues: new Map() } : cityjsonBuildings(d);   // MW.1063: Keep the surfaces = no masses
+  const r = cityjsonToSolids(d, { skip: B.taken, classes: {} });
+  let out = solidsToIfc(r.solids, { title, tag: 'CityJSON', note: 'CityJSON', from: 'CityJSON', groups: r.groups });
   out = out.replace(/^#\d+=IFCRELCONTAINEDINSPATIALSTRUCTURE\([^\n]*\$,\$,\(\),#\d+\);\n/m, '');   // no meshes left
   if (B.masses.length) out = addMasses(out, B.masses);
-  const issues = new Map(r.issues.map((i) => [i.key, i.n]));
-  for (const [k, n] of B.issues) issues.set(k, (issues.get(k) || 0) + n);
-  return { text: out, masses: B.masses.length, facts: { ...r.facts, objects: r.facts.objects + B.masses.length }, issues: [...issues].map(([key, n]) => ({ key, n })) };
+  const issues = new Map(r.issues.map((i) => [i.key, i]));
+  for (const [k, n] of B.issues) issues.set(k, { key: k, n: (issues.get(k)?.n || 0) + n });
+  const classes = { ...(r.facts.classes || {}) };
+  if (B.masses.length) classes.IFCBUILDINGELEMENTPROXY = (classes.IFCBUILDINGELEMENTPROXY || 0) + B.masses.length;
+  const names = { IFCCIVILELEMENT: 'IfcCivilElement', IFCGEOGRAPHICELEMENT: 'IfcGeographicElement', IFCFURNISHINGELEMENT: 'IfcFurnishingElement', IFCBUILDINGELEMENTPROXY: 'IfcBuildingElementProxy', IFCWALL: 'IfcWall', IFCROOF: 'IfcRoof', IFCSLAB: 'IfcSlab' };
+  const counts = Object.entries(classes).map(([k, v]) => v + ' ' + (names[k] || k)).join(', ');
+  return { text: out, masses: B.masses.length, facts: { ...r.facts, objects: r.facts.objects + B.masses.length, counts }, issues: [...issues.values()] };
 }

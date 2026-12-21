@@ -38,7 +38,7 @@ Open an elevation or a section and tick **Sun shadows** on its view bar. Each vi
 With Sun shadows on, press **Shadow study…**.
 
 1. Choose **Through a day** (date, From, To and the step in minutes) or **Through the year** (one time of day, on the 21st of each month).
-2. Choose the output. **Numbered pictures in a zip** saves one PNG picture of the view for each time, labeled with its date and time. **One video file** saves a WebM video with one frame for each time, two a second. **One new sheet of small views** adds a sheet with the views in a grid, each titled with its date and time, and opens it.
+2. Choose the output. **Numbered pictures in a zip** saves one PNG picture of the view for each time, labeled with its date and time. **One video file** saves a WebM video with one frame for each time, two a second. **One looping GIF** saves one picture file that loops for ever, two frames a second, at most 900 pixels wide and 256 colors, for places that cannot play a video; choose the video for full size. **One new sheet of small views** adds a sheet with the views in a grid, each titled with its date and time, and opens it.
 3. Press **Make the study**. **Cancel** stops a long run and writes nothing.
 
 The study is of the view you are on: a plan, an elevation or a section. If your browser cannot make a video, it says so and you can save the pictures.

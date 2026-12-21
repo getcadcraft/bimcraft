@@ -100,8 +100,8 @@ export function mountQueue({ el, t, box, o, getSettings }) {
       }
       const scene = o.scene(s);
       try {
-        const [{ imagePixels }, { hdriFor, volumeFor }] = await Promise.all([import('./render-pt.js'), import('./session.js')]);
-        scene.imagePixels = await imagePixels(scene); scene.hdri = hdriFor(s); scene.volumeData = volumeFor(s);
+        const [{ imagePixels }, { hdriFor, horizonFor, volumeFor }] = await Promise.all([import('./render-pt.js'), import('./session.js')]);
+        scene.imagePixels = await imagePixels(scene); scene.hdri = hdriFor(s); scene.horizon = horizonFor(s); scene.volumeData = volumeFor(s);
         const name = (o.fileBase ? o.fileBase() : '') + ' — ' + new Date().toLocaleTimeString();
         await q.addStill({ name, scene, settings: s, w, h });
       } finally { scene.dispose?.(); }
@@ -125,8 +125,8 @@ export function mountQueue({ el, t, box, o, getSettings }) {
         return;
       }
       try {
-        const [{ imagePixels }, { hdriFor, volumeFor }] = await Promise.all([import('./render-pt.js'), import('./session.js')]);
-        scene.imagePixels = await imagePixels(scene); scene.hdri = hdriFor(s); scene.volumeData = volumeFor(s);
+        const [{ imagePixels }, { hdriFor, horizonFor, volumeFor }] = await Promise.all([import('./render-pt.js'), import('./session.js')]);
+        scene.imagePixels = await imagePixels(scene); scene.hdri = hdriFor(s); scene.horizon = horizonFor(s); scene.volumeData = volumeFor(s);
         const name = (o.fileBase ? o.fileBase() : '') + ' — ' + new Date().toLocaleTimeString();
         await q.addFrames({ name, scene, settings: s, w, h, length: o.length(), fps, format, motionBlur, liveKey: o.fileBase ? o.fileBase() : '' });
       } finally { scene.dispose?.(); }

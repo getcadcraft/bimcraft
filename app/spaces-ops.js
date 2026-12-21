@@ -14,11 +14,13 @@
  *   groupOp({ name, members }) · renameGroupOp · ungroupOp([guid…]) · addToGroupOp · placeInstanceOp({ group, dx, dy }) · removeGroupsOp
  */
 import { op, settleFor } from './model-ops.js';
-import { val } from './ifc-util.js';
+import { val, ids as ifcIds } from './ifc-util.js';
 import { syncDerived, updateDerived } from './model-slabs.js';
-import { readBounds, addBound, changeBound, addArea, changeArea, readAreas, addTag, changeTag, readTags, targetsOf } from './room-bounds.js';
+import { AREA_PSET, readBounds, addBound, changeBound, addArea, changeArea, readAreas, addTag, changeTag, readTags, targetsOf } from './room-bounds.js';
 import { addShaft, changeShaft, removeShafts } from './slab-openings.js';
 import { addCutter, changeCutter, removeCutters } from './cutters-model.js';
+import { saveSchemeRow, deleteSchemeRow, setUseColorRow, setFillRow, schemeOf, readyUseAreas } from './area-schemes.js';   // MW.1024
+import { USE_PSET } from './load-takedown-read.js';
 import { makeGroup, renameGroup, ungroup, addToGroup, placeInstance, removeGroups } from './model-groups.js';
 
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -45,7 +47,12 @@ export function removeBounds(guids) {
   });
 }
 export function nameRoom(guid, ch) {
-  return op((w) => { updateDerived(w, guid, ch); const id = w.byGuid(guid); return { id, ids: id ? [id] : [] }; });
+  return op((w) => {
+    if (ch.name !== undefined || ch.number !== undefined) updateDerived(w, guid, ch);
+    const id = w.byGuid(guid);
+    if (id && ch.use !== undefined) w.upsertPset(id, USE_PSET, [['OccupancyType', 'IFCLABEL', String(ch.use).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60)]]);   // MW.1024: the use the load takedown reads
+    return { id, ids: id ? [id] : [] };
+  });
 }
 
 export function placeArea(spec) {
@@ -114,3 +121,35 @@ export function placeInstanceOp(spec) {
 export function removeGroupsOp(guids) {
   return op((w) => { const storeys = removeGroups(w, guids); settleFor(w, storeys); return { id: null, ids: [] }; });
 }
+
+// ------------------------------------------------------------------------------------------------ MW.1024: area schemes and color fill
+const projectDone = (w) => { const id = ifcIds(w.api, w.mid, 'IFCPROJECT')[0]; return { id, ids: [id] }; };
+/**
+ * Save a scheme and carry the change to its areas: the name to their ObjectType, a category's name or code to AreaType /
+ * AreaCategory (spec.categories[i].was = the code it had). One undo step.
+ */
+export function saveSchemeOp(spec) {
+  const s = JSON.parse(JSON.stringify(spec));
+  return op((w) => {
+    const id = saveSchemeRow(w, s), now = schemeOf(w, id), was = new Map((s.categories || []).filter((c) => c.was).map((c) => [c.was, c.code]));
+    s.id = id;   // a redo makes the same id
+    for (const a of readAreas(w).filter((x) => x.scheme === id)) {
+      if (!now.ready) { const l = w.touch(a.id); l.ObjectType = w.L(now.name); w.write(l); }
+      const code = was.get(a.category) || a.category;
+      const cat = now.categories.find((c) => c.code === code);
+      if (cat) w.upsertPset(a.id, AREA_PSET, [['AreaCategory', 'IFCLABEL', cat.code], ['AreaType', 'IFCLABEL', cat.name]]);
+    }
+    return { ...projectDone(w), scheme: id };
+  });
+}
+/** The ready list Use areas, added as a scheme of the project's own. */
+export function addReadySchemeOp() { return saveSchemeOp(readyUseAreas()); }
+export function deleteSchemeOp(id) {
+  return op((w) => {
+    if (readAreas(w).some((a) => a.scheme === id) || readBounds(w).some((b) => b.kind === 'area' && b.scheme === id)) refuse('spaces.scheme.err.used');
+    deleteSchemeRow(w, id);
+    return projectDone(w);
+  });
+}
+export function useColorOp(use, color) { return op((w) => { setUseColorRow(w, use, color); return projectDone(w); }); }
+export function colorFillOp(storey, choice) { return op((w) => { const id = storeyId(w, storey); setFillRow(w, id, choice); return { id, ids: [id] }; }); }

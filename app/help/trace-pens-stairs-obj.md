@@ -40,7 +40,7 @@ The waver is sized in millimeters on paper, and a line is drawn the same way on 
 
 A callout follows the view it was drawn from until you choose a style for it; choose Ruled to keep it ruled. A view template can set the line style of the plans that use it. A takeoff sheet for TakeoffCraft is always ruled.
 
-**Written ruled:** DWG and DXF carry the true geometry, and the export window says so. A plan drawn from the file alone by an assistant or the command line (PDF or SVG) is ruled too. The 3D view and room (interior) elevations do not change.
+**Written ruled:** DWG and DXF carry the true geometry, and the export window says so. A plan drawn from the file alone by an assistant or the command line follows the plan's line style in its PDF and SVG, with the same waver as the sheet. A room's (interior) elevations on a sheet are drawn in the style of the plan of their level, and are ruled when that plan is ruled. The 3D view does not change.
 
 ## A stair from a sketch
 

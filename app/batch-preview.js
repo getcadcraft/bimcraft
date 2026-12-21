@@ -13,6 +13,7 @@
 import { t } from './i18n.js';
 import { ids } from './ifc-util.js';
 import { fmtLength, fmtArea } from './measure.js';
+import { diffFindings } from './design-diff.js';   // 0.16
 
 const KINDS = ['made', 'changed', 'removed'];
 const TOKEN = { made: '--layer-green', changed: '--layer-ochre', removed: '--layer-red' };
@@ -84,8 +85,40 @@ export function meshesOfView(viewer, keys, out) {
   }
 }
 
+const SHOWN = 12;
+let lastBefore = null;   // { key, r, ms }: the Design checks read of the model before a plan, kept when a read was slow and the model has not changed
+
+/**
+ * 0.16: the Design checks read of the copy before and after the steps (call before / after from the dry run's hooks, while the copy is open).
+ *   checks(api, mid) → { findings, shape } | throws; titleOf(finding) → English title; key = the model's state (same key = same model).
+ *   get() → null (the checks could not be run) | { added: [finding], titles: [string], cleared: n, kept: n, unread: bool }
+ */
+export function designProbe(checks, titleOf, key = '') {
+  let b = null, a = null;
+  const read = (api, mid) => { try { const t0 = Date.now(), r = checks(api, mid); return r ? { r, ms: Date.now() - t0 } : null; } catch (e) { return null; } };
+  return {
+    before(api, mid) {
+      if (key && lastBefore && lastBefore.key === key && lastBefore.ms > 2000) { b = { r: lastBefore.r, ms: 0 }; return; }
+      b = read(api, mid);
+      if (key && b) lastBefore = { key, r: b.r, ms: b.ms };
+    },
+    after(api, mid) { a = read(api, mid); if (a && b) console.info('[design checks] read before ' + b.ms + ' ms, after ' + a.ms + ' ms'); },
+    findings: () => (b ? b.r.findings : null),   // MW.1124: the findings read before the plan (the receipt sets the real model's findings against them)
+    get() {
+      if (!b || !a) return null;
+      const d = diffFindings(b.r.findings, a.r.findings), unread = [...String(b.r.shape)].some((c, i) => c === '1' && String(a.r.shape)[i] === '0');   // a list that held elements and now reads empty: not a clearing
+      return { added: d.added, titles: d.added.map((f) => { try { return titleOf(f); } catch (e) { return f.kind; } }), cleared: unread ? 0 : d.cleared.length, kept: d.kept.length, unread };
+    },
+  };
+}
+/** The part of a plan's answer for the assistant: { added: [{ kind, title, guids, storey }], cleared, kept, unread? }. */
+export function designAnswer(d) {
+  if (!d) return { failed: true, note: 'The Design checks could not be run for this plan.' };   // i18n-ignore: read by the assistant
+  return { added: d.added.slice(0, 50).map((f, i) => ({ kind: f.kind, title: d.titles[i], guids: f.guids, storey: f.storey })), cleared: d.cleared, kept: d.kept, ...(d.unread ? { unread: true } : {}) };
+}
+
 export function mountBatchPreview(host) {
-  let pending = null, overlay = null, card = null, watch = 0;
+  let pending = null, overlay = null, card = null, watch = 0, receipt = null;   // receipt: { e } while the card shows what Apply did (MW.1124)
 
   const colorOf = (kind) => getComputedStyle(host.root).getPropertyValue(TOKEN[kind]).trim() || { made: '#17703A', changed: '#8A6200', removed: '#B3122E' }[kind];
 
@@ -131,7 +164,7 @@ export function mountBatchPreview(host) {
   }
 
   function close() {
-    pending = null;
+    pending = null; receipt = null;
     clearInterval(watch);
     unpaint();
     card?.remove();
@@ -141,10 +174,30 @@ export function mountBatchPreview(host) {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const reason = (x) => { const d = x.why ?? x.detail; return Array.isArray(d) ? d.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join('; ') : typeof d === 'string' ? d : JSON.stringify(d); };
 
+  /** 0.16: the Design checks the plan would add or clear (a note only: Apply stays as it was). */
+  function designBlock(d) {
+    const box = el('div', 'bc-batchplan-design');
+    box.dataset.batchDesign = '';
+    box.append(el('h4', '', t('batchplan.design.head')));
+    if (!d) { box.append(el('p', 'bc-batchplan-note', t('batchplan.design.failed'))); return box; }
+    box.append(el('p', '', d.added.length ? t('batchplan.design.added', { n: d.added.length }) : t('batchplan.design.none')));
+    if (d.added.length) {
+      const ul = el('ul');
+      d.titles.slice(0, SHOWN).forEach((x) => ul.append(el('li', '', x)));
+      if (d.added.length > SHOWN) ul.append(el('li', '', t('batchplan.design.more', { n: d.added.length - SHOWN })));
+      box.append(ul);
+    }
+    box.append(el('p', '', d.unread ? t('batchplan.design.unread') : t('batchplan.design.cleared', { n: d.cleared })));
+    if (d.kept) box.append(el('p', '', t('batchplan.design.kept', { n: d.kept })));
+    box.append(el('p', 'bc-batchplan-note', t('batchplan.design.note')));
+    return box;
+  }
+
   function show(plan) {
     card?.remove();
     card = el('section', 'bc-batchplan');
     card.dataset.batchPlan = '';
+    card.batchPlan = plan;   // test hook: the plan the card shows
     card.setAttribute('aria-label', t('batchplan.title'));
     card.append(el('h3', '', t('batchplan.title')));
     if (plan.label) card.append(el('p', 'bc-batchplan-label', plan.label));
@@ -175,6 +228,7 @@ export function mountBatchPreview(host) {
     };
     list(plan.refused, 'refused');
     list(plan.warnings, 'warnings');
+    card.append(designBlock(plan.design));
     const say = el('p', 'bc-batchplan-say', t(plan.refused.length ? 'batchplan.blocked' : 'batchplan.wait'));
     say.setAttribute('role', 'status');
     const row = el('div', 'bc-batchplan-buttons');
@@ -192,9 +246,9 @@ export function mountBatchPreview(host) {
       apply.disabled = discard.disabled = true;
       unpaint();
       try {
-        await host.apply({ steps: plan.steps, label: plan.label });
-        if (pending === plan) close();
-        host.status(t('batchplan.applied'));
+        const answer = await host.apply({ steps: plan.steps, label: plan.label, planned: plan.planned });
+        if (pending === plan) showReceipt(plan, answer);   // MW.1124: the card stays and tells what was compared and checked
+        else host.status(t('batchplan.applied'));
       } catch (err) {
         fail(t('batchplan.failed', { why: String(err?.message || err) }));
       }
@@ -208,6 +262,104 @@ export function mountBatchPreview(host) {
     card.scrollIntoView({ block: 'nearest' });
   }
 
+  /** MW.1124: after a successful Apply the card's body is the receipt: the comparison, then the Design checks findings the plan did not have before. */
+  function showReceipt(plan, answer) {
+    const e = plan.at.e, v = answer?.verified || null;
+    pending = null; receipt = { e };
+    unpaint();
+    const c = card;
+    c.replaceChildren();
+    delete c.dataset.batchPlan; c.dataset.batchReceipt = '';
+    c.setAttribute('aria-label', t('batchplan.receipt.title'));
+    c.append(el('h3', '', t('batchplan.receipt.title')));
+    if (plan.label) c.append(el('p', 'bc-batchplan-label', plan.label));
+    const say = el('p', 'bc-batchplan-say');
+    say.setAttribute('role', 'status'); say.dataset.receiptSay = '';
+    const names = new Map();
+    const focus = (guids) => {
+      const keys = [...new Set(guids.map((g) => host.keyOf(g)).filter(Boolean))];
+      if (!keys.length) { host.status(t('batchplan.receipt.gone'), true); return; }
+      host.select?.(keys);
+      host.three()?.viewer.frameKeys(keys);
+      host.status(t('batchplan.receipt.shown', { n: keys.length }));
+    };
+    const line = (parent, text, guids) => {
+      const li = el('li');
+      if (guids.some((g) => g && host.keyOf(g))) {
+        const b = el('button', 'btn-line btn-sm-cc bc-batchplan-go', text);
+        b.type = 'button'; b.dataset.receiptGo = guids.join(' ');
+        b.addEventListener('click', () => focus(guids));
+        li.append(b);
+      } else li.append(text);
+      parent.append(li);
+    };
+    if (!v) {
+      say.textContent = t('batchplan.applied');
+      c.append(say);
+    } else {
+      for (const k of ['made', 'changed', 'removed']) for (const x of v.lists[k]) names.set(x.guid, x.name || x.kind);
+      const counts = { made: v.made, changed: v.changed, removed: v.removed };
+      const head = t(v.as_planned === false ? 'batchplan.receipt.differs' : 'batchplan.receipt.asplanned', counts);
+      // the heading above says the counts to the eye; the status line says them to a screen reader too (the same words, out of sight) and then what was done
+      const sr = el('span', 'bc-batchplan-sr', head + ' ');
+      say.append(sr, t('batchplan.applied'));
+      say.classList.toggle('is-bad', v.as_planned === false);
+      c.append(say);
+      const h = el('p', 'bc-batchplan-head', head); h.dataset.receiptHead = v.as_planned === false ? 'differs' : 'asplanned';
+      c.insertBefore(h, say);
+      if (v.differs.length) {
+        const box = el('div', 'bc-batchplan-differs'); box.dataset.receiptDiffers = '';
+        box.append(el('h4', '', t('batchplan.receipt.differs.head', { n: v.differs.length + (v.more || 0) })));
+        const ul = el('ul');
+        for (const x of v.differs.slice(0, SHOWN * 2)) line(ul, t('batchplan.what.' + x.what, { name: x.name }), x.id ? [x.id] : []);
+        if (v.differs.length > SHOWN * 2 || v.more) ul.append(el('li', '', t('batchplan.design.more', { n: v.differs.length - SHOWN * 2 + (v.more || 0) })));
+        box.append(ul);
+        c.append(box);
+      }
+    }
+    // the Design checks, read of the model as it is now, against the read made before the plan
+    const box = el('div', 'bc-batchplan-design'); box.dataset.receiptDesign = '';
+    box.append(el('h4', '', t('batchplan.receipt.design.head')));
+    let found = null;
+    try {
+      const was = plan.beforeFindings, now = host.checks && was ? host.checks(e.api, e.mid) : null;
+      if (now) {
+        const touched = new Set(v ? [...v.lists.made, ...v.lists.changed].map((x) => x.guid) : []);
+        found = diffFindings(was, now.findings).added.filter((f) => (f.guids || []).some((g) => touched.has(g)));
+      }
+    } catch (err) { found = null; }
+    if (!found) box.append(el('p', 'bc-batchplan-note', t('batchplan.receipt.design.failed')));
+    else if (!found.length) box.append(el('p', '', t('batchplan.receipt.design.none')));
+    else {
+      const groups = new Map();
+      for (const f of found) { let title; try { title = host.titleOf ? host.titleOf(f) : f.kind; } catch (err) { title = f.kind; } if (!groups.has(title)) groups.set(title, []); groups.get(title).push(f); }
+      let left = SHOWN * 4;
+      for (const [title, list] of groups) {
+        if (left <= 0) break;
+        const g = el('div', 'bc-batchplan-group'); g.dataset.receiptGroup = title;
+        g.append(el('h5', '', title + ' (' + list.length + ')'));
+        const ul = el('ul');
+        for (const f of list.slice(0, left)) {
+          const g0 = (f.guids || []).find((x) => names.has(x));
+          line(ul, names.get(g0) || f.storey || f.id, f.guids || []);
+          left--;
+        }
+        g.append(ul); box.append(g);
+      }
+      const hidden = found.length - (SHOWN * 4 - Math.max(left, 0));
+      if (hidden > 0) box.append(el('p', '', t('batchplan.design.more', { n: hidden })));
+    }
+    box.append(el('p', 'bc-batchplan-note', t('batchplan.receipt.note')));
+    c.append(box);
+    const row = el('div', 'bc-batchplan-buttons');
+    const closeBtn = el('button', 'btn-line btn-sm-cc', t('batchplan.receipt.close'));
+    closeBtn.type = 'button'; closeBtn.dataset.receiptClose = '';
+    closeBtn.addEventListener('click', () => close());
+    row.append(closeBtn);
+    c.append(row);
+    host.status(say.textContent);
+  }
+
   const stamp = (e) => ({ e, n: e.changes.length, top: e.changes[e.changes.length - 1]?.serial || 0, v: e.api.file?.(e.mid)?.version });
   const unchanged = (plan) => { const e = host.editor(); if (e !== plan.at.e) return false; const s = stamp(e); return s.n === plan.at.n && s.top === plan.at.top && s.v === plan.at.v; };
 
@@ -218,10 +370,12 @@ export function mountBatchPreview(host) {
     const three = host.three(), unit = host.unitMm();
     const got = { meshes: { made: [], changed: [], removed: [] }, walls: null, diff: null };
     let before = new Map();
+    const probe = host.checks ? designProbe(host.checks, host.titleOf || ((f) => f.kind), host.checkKey?.()) : null;
     const result = await dry({
-      before: (api, mid) => { before = wallQuantities(api, mid, unit); },
+      before: (api, mid) => { before = wallQuantities(api, mid, unit); probe?.before(api, mid); },
       after: (api, mid, d) => {
         got.diff = d;
+        probe?.after(api, mid);
         const after = wallQuantities(api, mid, unit);
         got.walls = { made: wallTotals(d.made, after), removed: wallTotals(d.removed, before) };
         if (!three) return;
@@ -238,11 +392,12 @@ export function mountBatchPreview(host) {
       }
     }
     close();
-    const plan = pending = { steps, label, at: stamp(e), counts: result.counts, refused: result.refused, warnings: result.warnings, walls: got.walls, meshes: got.meshes };
+    const plan = pending = { planned: { counts: result.counts, made: got.diff.made, changed: got.diff.changed, removed: got.diff.removed, remade: got.diff.remade }, beforeFindings: probe ? probe.findings() : null, steps, label, at: stamp(e), counts: result.counts, refused: result.refused, warnings: result.warnings, walls: got.walls, meshes: got.meshes, design: probe ? probe.get() : null };
+    result.design = designAnswer(plan.design);
     show(plan);
     await paint(plan);
     // another file opened: the plan and its overlay belong to the model that is gone
-    watch = setInterval(() => { if (pending && host.editor() !== pending.at.e) close(); }, 500);
+    watch = setInterval(() => { const o = pending?.at.e || receipt?.e; if (o && host.editor() !== o) close(); }, 500);
     return result;
   }
 

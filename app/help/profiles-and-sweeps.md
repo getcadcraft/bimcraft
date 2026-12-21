@@ -33,6 +33,16 @@ Draw the outline of a trim, for example a skirting board 15 by 100, once. Then r
 
 The starting profiles (plain skirting, rounded skirting, cove cornice, flat coping, half-round gutter) are our own drawings. Change a copy of one; a starter itself stays.
 
+## Precast shapes
+
+Next to **From a model line**, **Precast shape…** opens a small form in place. Pick the kind: **Double tee**, **Single tee**, **Hollow-core plank**, **Inverted tee beam**, **Ledger beam** or **I girder**. Type each size (the form follows your units), watch the picture and the section area under it, and change the name if you like (it starts as, for example, "Double tee 2400 x 600"). **Add** puts the profile in the project as one step in Undo and selects it; **Cancel** closes the form. A shape that cannot be made shows the reason in words and keeps **Add** off, for example stems wider than their spacing, cores closer than 25 mm to each other or to a face, a ledge as deep as the beam, or a unit wider than 4 m.
+
+The shape hangs from its top (the top face is at y = 0) and is centered on the middle line. The hollow-core cores are real holes in the profile, so a section line through such a beam shows them open, and the area and the volume are those of the concrete only. The side key of a plank is a small groove along each side edge; type 0 for none.
+
+The made profile is an ordinary profile: edit it in the Profile view, use it as a **Drawn profile** in the Beam and Column tools, and its section area and volume come out in the beam and column schedules.
+
+The sizes you see when the form opens are starting values to type over, not a maker's or a standard's table, and there is no list of named sizes. There are no strands or reinforcement in these shapes.
+
 ## A ceiling cove with a light strip
 
 At the top of the panel, **Ceiling cove with a light strip** makes a lit cove in one step. It is our own profile, a trough with a lip, swept round a room or along the walls you picked, a **Drop below the ceiling** under the top of the wall (at least 170 mm, so the lip stays below the ceiling), with mitred corners.

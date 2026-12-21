@@ -10,7 +10,9 @@
  */
 import { SKIES } from './looks.js';
 
-export const SESSION = { hdri: null, lut: null, volume: null };
+export const SESSION = { hdri: null, lut: null, volume: null, horizon: null };   // horizon = {name, img {width, height, data RGBA}} (MW.1090)
 export const hdriFor = (s) => (s && SKIES[s.sky]?.hdri && SESSION.hdri ? SESSION.hdri.img : null);
 export const lutFor = (s) => (s && s.post && s.post.lutName && SESSION.lut && SESSION.lut.name === s.post.lutName ? SESSION.lut.lut : null);
 export const volumeFor = (s) => (s && s.volume && s.volume.on && s.volume.kind === 'file' && SESSION.volume ? SESSION.volume.vol : null);
+/** The horizon picture with the settings' turn and height when the settings name the one in the session, else null. */
+export const horizonFor = (s) => (s && s.horizonName && SESSION.horizon && SESSION.horizon.name === s.horizonName && SKIES[s.sky] && (SKIES[s.sky].physical || SKIES[s.sky].hdri) ? { img: SESSION.horizon.img, turn: s.horizonTurn || 0, top: s.horizonTop || 10 } : null);

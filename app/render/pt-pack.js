@@ -8,7 +8,7 @@
  *   packed = {header: ArrayBuffer (64 words), tris, attrs, nodes (§ 6.3 v2 records: nodes then instances), mats, lights:
  *             Float32Array, textures: Uint8Array (layers × 512 × 512 × 4), counts {tris, nodes, instances, mats, lights,
  *             textures}, keys [material keys by index], maxBounces, bounds {c, R}, flags, twoLevel}
- *   bakeTriangles(items, planes, ids) → {n, pos (9n), nor (9n), uv (6n), look: [key per triangle], obj: [object id per triangle]}
+ *   bakeTriangles(items, planes, ids) → {n, pos (9n), nor (9n), uv (6n), look: [key per triangle], obj: [object id per triangle], col? (9n, painted corner colors)}
  *                                                     world space, section cuts made (ids[i] = items[i]'s object id; default i)
  *   recordFrom(openpbrParams, tex?) → Float32Array(80)  the § 6.4 record from OpenPBR names (OPENPBR_DEFAULTS), finishRecord'ed;
  *                                                     tex = {layer, scale, rough, data?, normal?, metal?, opacity?, emit?, mapping?,
@@ -28,13 +28,13 @@
  * material) when nothing is cut, else one level; triangles and their shading attributes in its slot order.
  */
 import { MAT_FLOATS, LIGHT_FLOATS, TRI_FLOATS, ATTR_FLOATS, HEADER_WORDS, MAGIC, SPEC_VERSION, TEX_SIZE, LIGHT, MAT_FLAG,
-  HDR_FLAG, SUN_HALF_ANGLE_DEG, MAX_LAMPS, hexToAp1, rgbToAp1, srgbToLinear, HW, IES_THETA, IES_PHI, PORTAL_FLOATS, MAX_PORTALS,
+  HDR_FLAG, VCOL_FLOATS, SUN_HALF_ANGLE_DEG, MAX_LAMPS, hexToAp1, rgbToAp1, srgbToLinear, HW, IES_THETA, IES_PHI, PORTAL_FLOATS, MAX_PORTALS,
   MAX_TRI_LIGHTS, LIGHT_SCALE, MIN_ALPHA, MAX_GROUPS, ELEMENT_COUNT, GUIDE_COUNT, GROUND_OBJ, MAPPING } from './pt-spec.js';
 import { modulatedEta, frDielectric } from './pt-ggx.js';
 import { buildLightTree } from './pt-lighttree.js';
 import { fogSigma, packVolumes, placeBox, cloudGrid, plumeGrid } from './pt-volume.js';
 import { causticBlock } from './pt-caustic.js';
-import { preetham, sunTransmittance, bakeEnvMap, envFromImage, envTables } from './pt-sky.js';
+import { preetham, sunTransmittance, bakeEnvMap, envFromImage, envTables, horizonBand } from './pt-sky.js';
 import { readIes, profileGrid } from './pt-ies.js';
 import { buildScene, packV2, sceneFromV2, sceneHit } from '../compute/bvh-scene.js';
 import { CURVE } from '../compute/bvh-core.js';
@@ -65,6 +65,9 @@ export function bakeKey(it) {
 export function bakeTriangles(items, planes = [], ids = null) {
   planes = planes || [];
   const P = new Grow(), N = new Grow(), U = new Grow(), look = [], obj = [];
+  // MW.1145: painted corner colors ('paintcolor', linear Rec.709), only when some item has them: one white triple for a corner without
+  const hasC = items.some((it) => it && !it.lines && it.geometry && it.geometry.getAttribute && it.geometry.getAttribute('paintcolor')), C = hasC ? new Grow() : null;
+  const pc = new Float64Array((3 + planes.length * 2) * 3), qc = new Float64Array((3 + planes.length * 2) * 3);
   // a clipped polygon has at most 3 + planes vertices: fixed scratch, reused
   const cap = 3 + planes.length * 2, pp = new Float64Array(cap * 3), pn = new Float64Array(cap * 3), pu = new Float64Array(cap * 2);
   const qp = new Float64Array(cap * 3), qn = new Float64Array(cap * 3), qu = new Float64Array(cap * 2);
@@ -73,7 +76,7 @@ export function bakeTriangles(items, planes = [], ids = null) {
     if (!it || it.lines || !it.geometry) continue;
     const oid = ids ? ids[ii] : ii;
     const g = it.geometry, pa = g.getAttribute('position'), na = g.getAttribute('normal');
-    const key = bakeKey(it);
+    const key = bakeKey(it), ca = hasC ? g.getAttribute('paintcolor') : null;
     const ua = key.includes('|bk:') ? g.getAttribute('uv1') || g.getAttribute('uv') : g.getAttribute('uv');   // MW.633: a baked item's one UV set is the baked one
     if (!pa) continue;
     const m = it.matrix || null;
@@ -102,23 +105,25 @@ export function bakeTriangles(items, planes = [], ids = null) {
         const l = Math.hypot(nx, ny, nz);
         pn[k * 3] = l ? nx / l : 0; pn[k * 3 + 1] = l ? ny / l : 0; pn[k * 3 + 2] = l ? nz / l : 0;
         pu[k * 2] = ua ? ua.getX(vi) : 0; pu[k * 2 + 1] = ua ? ua.getY(vi) : 0;
+        if (hasC) { pc[k * 3] = ca ? ca.getX(vi) : 1; pc[k * 3 + 1] = ca ? ca.getY(vi) : 1; pc[k * 3 + 2] = ca ? ca.getZ(vi) : 1; }
         if (geo) { const t = geoUV(geo, [x, y, z], na ? [na.getX(vi), na.getY(vi), na.getZ(vi)] : [0, 0, 1], m); pu[k * 2] = t[0]; pu[k * 2 + 1] = t[1]; }
       }
       // section cuts (Sutherland–Hodgman against each plane)
-      let src = [pp, pn, pu], dst = [qp, qn, qu];
+      let src = [pp, pn, pu, pc], dst = [qp, qn, qu, qc];
       for (const pl of planes) {
         if (nv < 3) break;
-        const [sp, sn, su] = src, [dp, dn, du] = dst;
+        const [sp, sn, su, sc] = src, [dp, dn, du, dc] = dst;
         let out = 0;
         for (let i = 0; i < nv; i++) {
           const j = (i + 1) % nv;
           const di = pl.n[0] * sp[i * 3] + pl.n[1] * sp[i * 3 + 1] + pl.n[2] * sp[i * 3 + 2] - pl.d;
           const dj = pl.n[0] * sp[j * 3] + pl.n[1] * sp[j * 3 + 1] + pl.n[2] * sp[j * 3 + 2] - pl.d;
-          if (di <= 0) { for (let k = 0; k < 3; k++) { dp[out * 3 + k] = sp[i * 3 + k]; dn[out * 3 + k] = sn[i * 3 + k]; } du[out * 2] = su[i * 2]; du[out * 2 + 1] = su[i * 2 + 1]; out++; }
+          if (di <= 0) { for (let k = 0; k < 3; k++) { dp[out * 3 + k] = sp[i * 3 + k]; dn[out * 3 + k] = sn[i * 3 + k]; } du[out * 2] = su[i * 2]; du[out * 2 + 1] = su[i * 2 + 1]; if (hasC) for (let k = 0; k < 3; k++) dc[out * 3 + k] = sc[i * 3 + k]; out++; }
           if ((di <= 0) !== (dj <= 0)) {
             const f = di / (di - dj);
             for (let k = 0; k < 3; k++) { dp[out * 3 + k] = sp[i * 3 + k] + (sp[j * 3 + k] - sp[i * 3 + k]) * f; dn[out * 3 + k] = sn[i * 3 + k] + (sn[j * 3 + k] - sn[i * 3 + k]) * f; }
             du[out * 2] = su[i * 2] + (su[j * 2] - su[i * 2]) * f; du[out * 2 + 1] = su[i * 2 + 1] + (su[j * 2 + 1] - su[i * 2 + 1]) * f;
+            if (hasC) for (let k = 0; k < 3; k++) dc[out * 3 + k] = sc[i * 3 + k] + (sc[j * 3 + k] - sc[i * 3 + k]) * f;
             out++;
           }
         }
@@ -126,14 +131,14 @@ export function bakeTriangles(items, planes = [], ids = null) {
         const tmp = src; src = dst; dst = tmp;
       }
       if (nv < 3) continue;
-      const [sp, sn, su] = src;
+      const [sp, sn, su, sc] = src;
       for (let i = 1; i + 1 < nv; i++) {
-        for (const k of [0, i, i + 1]) { P.push3(sp[k * 3], sp[k * 3 + 1], sp[k * 3 + 2]); N.push3(sn[k * 3], sn[k * 3 + 1], sn[k * 3 + 2]); U.push2(su[k * 2], su[k * 2 + 1]); }
+        for (const k of [0, i, i + 1]) { P.push3(sp[k * 3], sp[k * 3 + 1], sp[k * 3 + 2]); N.push3(sn[k * 3], sn[k * 3 + 1], sn[k * 3 + 2]); U.push2(su[k * 2], su[k * 2 + 1]); if (hasC) C.push3(sc[k * 3], sc[k * 3 + 1], sc[k * 3 + 2]); }
         look.push(key); obj.push(oid);
       }
     }
   }
-  return { n: look.length, pos: P.done(), nor: N.done(), uv: U.done(), look, obj };
+  return { n: look.length, pos: P.done(), nor: N.done(), uv: U.done(), look, obj, ...(hasC ? { col: C.done() } : {}) };
 }
 
 /**
@@ -241,6 +246,10 @@ export function materialRecord(key, settings, scene, tex = null) {
   } else {
     const L = lookFor(key, settings, scene.defaultColor, scene.looks && scene.looks[key]);
     color = L.color; rough = L.rough; metal = L.metal; glass = L.glass;
+    if (L.glow) {   // MW.1127: a glowing colour: matte base + emission in its own colour; nits as the lamps' scale (emissionOf → LIGHT_SCALE), so it joins the `glow` light group
+      const c2 = hexToAp1(color);
+      return recordFrom({ base_color: c2, specular_roughness: rough, base_metalness: 0, emission_color: c2, emission_luminance: L.glow }, tex);
+    }
     if (L.dispersion) {   // MW.521: a solid (a thin sheet shows no colour) that splits light by its Abbe number
       const c1 = hexToAp1(color);
       return recordFrom({ base_color: c1, specular_roughness: rough, specular_ior: L.ior || 1.5, base_metalness: 0, transmission_weight: glass, transmission_color: c1, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: L.dispersion.abbe, geometry_thin_walled: false }, tex);
@@ -350,8 +359,22 @@ export function buildLights({ env, sun = null, lamps = [], tris = [], ies = [], 
   return { ldat, words, count: n, env: envIdx, sun: sunIdx, triBase, nBounded, tree, off, groups };
 }
 
+/** A map doubled k times each way by repeating dots (so a small sky picture can carry a band at the finer size). */
+function upscaleMap(m, k) {
+  const w = m.w * k, h = m.h * k, rgb = new Float32Array(w * h * 4);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4, q = (Math.floor(j / k) * m.w + Math.floor(i / k)) * 4; rgb[o] = m.rgb[q]; rgb[o + 1] = m.rgb[q + 1]; rgb[o + 2] = m.rgb[q + 2]; rgb[o + 3] = 1; }
+  return { w, h, rgb };
+}
 /** The app's sky, sun, lamps and their options (looks.js SKIES / NIGHT; physical sky, HDRI, IES profiles) → buildLights parts. */
-export function appLightParts(scene, settings, R, { hdri = null } = {}) {
+// MW.1090: the finished map with a horizon picture laid, kept by (sky settings, pictures, turn, top) so a camera move does not bake again
+const HMAP = { key: '', map: null, bakes: 0 };
+const IDS = new WeakMap();
+let idN = 0;
+const pid = (o) => { if (!o) return 0; if (!IDS.has(o)) IDS.set(o, ++idN); return IDS.get(o); };
+export const horizonBakes = () => HMAP.bakes;
+/** The sky kinds a horizon picture goes with (the gradient skies are drawn by the kernels, not from a map). */
+export const horizonSky = (key) => !!(SKIES[key] && (SKIES[key].physical || SKIES[key].hdri));
+export function appLightParts(scene, settings, R, { hdri = null, horizon = null } = {}) {
   const s = settings || {};
   const skyKey = SKIES[s.sky] ? s.sky : 'clear', sky0 = SKIES[skyKey];
   const up = basis(scene.up || [0, 0, 1]).up;
@@ -364,14 +387,30 @@ export function appLightParts(scene, settings, R, { hdri = null } = {}) {
   if (!night && sky0.physical) {
     // Preetham's sky in the scene's daylight scale (sun 3.2 ⇔ ~100 klux: 1 kcd/m² → 0.032), the sun through the atmosphere
     const T = s.turbidity || 3, sd = scene.sun || [0, 0, 1], P = preetham(sd, up, T);
-    env.map = bakeEnvMap((d) => rgbToAp1(P.radiance(d)).map((x) => x * 0.032), 256, 128, up, 0);
+    const hz = horizon && horizon.img ? horizon : null, key = hz ? [skyKey, T, sd.join(','), up.join(','), pid(hz.img), hz.turn, hz.top].join('|') : '';
+    if (hz && HMAP.key === key) env.map = HMAP.map;
+    else {
+      env.map = bakeEnvMap((d) => rgbToAp1(P.radiance(d)).map((x) => x * 0.032), hz ? 2048 : 256, hz ? 1024 : 128, up, 0);
+      if (hz) { env.map = horizonBand(env.map, hz.img, { up, turn: hz.turn || 0, top: hz.top || 10 }); HMAP.key = key; HMAP.map = env.map; HMAP.bakes++; }
+    }
     env.rotation = 0;
     if (sun) {
       const cs = (sd[0] * up[0] + sd[1] * up[1] + sd[2] * up[2]) / (Math.hypot(sd[0], sd[1], sd[2]) || 1), tau = sunTransmittance(cs, T), ref = sunTransmittance(1, 3)[1];
       sun = { dir: sd, E: rgbToAp1(tau.map((x) => (x / ref) * SKIES.clear.sun)) };
     }
   } else if (sky0.hdri) {
-    if (hdri) { env.map = envFromImage(hdri, 2048); sun = null; }   // an HDRI carries its own sun
+    if (hdri) {   // an HDRI carries its own sun
+      const hz = horizon && horizon.img ? horizon : null, key = hz ? [skyKey, pid(hdri), s.envRotation || 0, pid(hz.img), hz.turn, hz.top].join('|') : '';
+      if (hz && HMAP.key === key) env.map = HMAP.map;
+      else {
+        env.map = envFromImage(hdri, 2048);
+        if (hz) {   // the picture is turned with the world, the map with the sky picture's own turn
+          if (env.map.w < 2048) { const k = Math.ceil(2048 / env.map.w); env.map = upscaleMap(env.map, k); }
+          env.map = horizonBand(env.map, hz.img, { up, turn: (hz.turn || 0) - (env.rotation * 180) / Math.PI, top: hz.top || 10 }); HMAP.key = key; HMAP.map = env.map; HMAP.bakes++;
+        }
+      }
+      sun = null;
+    }
     else notes.push('no_hdri');
   }
   // IES profiles by lamp name (settings.ies: {name: {file, text}})
@@ -399,6 +438,9 @@ function libLayer(id) {
   return { px: out, size: m.tex.size || [1, 1] };
 }
 
+/** MW.1145: a mesh's painted-color rows widened to n triangles; the added ones white (the ground, fur). */
+function whiteRows(src, n) { const o = new Float32Array(n * VCOL_FLOATS).fill(1); o.set(src); return o; }
+
 /** One mesh's § 6.2 records (12 floats) and shading attributes (16 floats) from baked triangles; mat(i) → material index. */
 function meshRecords(baked, mat) {
   const n = baked.n, tris = new Float32Array(n * TRI_FLOATS), attrs = new Float32Array(n * ATTR_FLOATS), tu = new Uint32Array(tris.buffer);
@@ -419,7 +461,16 @@ function meshRecords(baked, mat) {
       attrs[a + 12 + k] = UV[i * 6 + k * 2 + 1];
     }
   }
-  return { tris, attrs, n };
+  // MW.1145: the painted corner colors in AP1, three vec4 a triangle (only a mesh that has them carries `vcol`)
+  let vcol = null;
+  if (baked.col) {
+    vcol = new Float32Array(n * VCOL_FLOATS);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
+      const c = rgbToAp1([baked.col[i * 9 + k * 3], baked.col[i * 9 + k * 3 + 1], baked.col[i * 9 + k * 3 + 2]]);
+      vcol[i * VCOL_FLOATS + k * 4] = Math.max(0, c[0]); vcol[i * VCOL_FLOATS + k * 4 + 1] = Math.max(0, c[1]); vcol[i * VCOL_FLOATS + k * 4 + 2] = Math.max(0, c[2]); vcol[i * VCOL_FLOATS + k * 4 + 3] = 1;
+    }
+  }
+  return { tris, attrs, n, ...(vcol ? { vcol } : {}) };
 }
 
 /**
@@ -528,7 +579,7 @@ export function volumeParts(settings, { up, c, R, groundAt = 0, volumeData = nul
   return fog || grids.length ? { fog, grids } : null;
 }
 
-export function packScene(scene, settings, { w, h, images = null, instancing = true, hdri = null, camera1 = null, volumeData = null } = {}) {
+export function packScene(scene, settings, { w, h, images = null, instancing = true, hdri = null, horizon = null, camera1 = null, volumeData = null } = {}) {
   const up = basis(scene.up || [0, 0, 1]).up, bb = scene.bounds;
   const c = bb ? [0, 1, 2].map((k) => (bb.min[k] + bb.max[k]) / 2) : [0, 0, 0];
   const R = bb ? Math.max(Math.hypot(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]) / 2, 0.5) : 5;
@@ -631,16 +682,16 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
     if (groundMesh) {   // the ground joins the one mesh
       const t = new Float32Array((mesh.n + 2) * TRI_FLOATS), a = new Float32Array((mesh.n + 2) * ATTR_FLOATS);
       t.set(mesh.tris); t.set(groundMesh.tris, mesh.n * TRI_FLOATS); a.set(mesh.attrs); a.set(groundMesh.attrs, mesh.n * ATTR_FLOATS);
-      meshes = [{ tris: t, attrs: a, n: mesh.n + 2 }];
+      meshes = [{ tris: t, attrs: a, n: mesh.n + 2, ...(mesh.vcol ? { vcol: whiteRows(mesh.vcol, mesh.n + 2) } : {}) }];
     } else meshes = [mesh];
     if (furItems.length) {
       const f = furRecords(), m = meshes[0], t = new Float32Array((m.n + f.n) * TRI_FLOATS), a = new Float32Array((m.n + f.n) * ATTR_FLOATS);
       t.set(m.tris.subarray(0, m.n * TRI_FLOATS)); t.set(f.tris, m.n * TRI_FLOATS); a.set(m.attrs.subarray(0, m.n * ATTR_FLOATS));
-      meshes = [{ tris: t, attrs: a, n: m.n + f.n }];
+      meshes = [{ tris: t, attrs: a, n: m.n + f.n, ...(m.vcol ? { vcol: whiteRows(m.vcol, m.n + f.n) } : {}) }];
     }
     instances = null;
   }
-  const parts = appLightParts(scene, settings, R, { hdri });
+  const parts = appLightParts(scene, settings, R, { hdri, horizon });
   // RN.4: two-point perspective levels the camera (a normal projection only); camera1 = the camera at the shutter's close
   const s0 = settings || {};
   let camera = scene.camera(w / h);
@@ -660,7 +711,7 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
  */
 export function assemble({ up, c, R, meshes, instances, matRecs, texLayers = [], lightParts, night = false, camera, camera1 = null, camSettings = null, w, h, keys = [], triLights: useTriLights = true, volParts = null }) {
   const nTriAll = meshes.reduce((s0, m) => s0 + m.n, 0);
-  let bvh, tris, attrs, slotMesh = null;
+  let bvh, tris, attrs, slotMesh = null, slotVcol = null;
   if (!nTriAll) {
     bvh = { records: new Uint32Array(16), nodeCount: 1, instCount: 0 };   // an empty node: no children
     tris = new Float32Array(TRI_FLOATS); attrs = new Float32Array(ATTR_FLOATS);
@@ -675,6 +726,14 @@ export function assemble({ up, c, R, meshes, instances, matRecs, texLayers = [],
     for (let s0 = 0; s0 < sc.triCount; s0++) {
       const src = meshes[sc.triMesh[s0]].attrs, p = sc.triIndex[s0] * ATTR_FLOATS;
       attrs.set(src.subarray(p, p + ATTR_FLOATS), s0 * ATTR_FLOATS);
+    }
+    // MW.1145: the painted corner colors in the same slot order; a slot of a mesh without them reads white
+    if (meshes.some((m) => m.vcol)) {
+      slotVcol = new Float32Array(Math.max(1, sc.triCount) * VCOL_FLOATS).fill(1);
+      for (let s0 = 0; s0 < sc.triCount; s0++) {
+        const v = meshes[sc.triMesh[s0]].vcol;
+        if (v) slotVcol.set(v.subarray(sc.triIndex[s0] * VCOL_FLOATS, (sc.triIndex[s0] + 1) * VCOL_FLOATS), s0 * VCOL_FLOATS);
+      }
     }
   }
   const nTri = tris.length / TRI_FLOATS;
@@ -719,7 +778,7 @@ export function assemble({ up, c, R, meshes, instances, matRecs, texLayers = [],
   // header (§ 6.1)
   const header = new ArrayBuffer(HEADER_WORDS * 4), hu = new Uint32Array(header), hf = new Float32Array(header);
   hu[0] = MAGIC; hu[1] = SPEC_VERSION; hu[2] = nTriAll ? nTri : 0; hu[3] = bvh.nodeCount; hu[4] = matRecs.length; hu[5] = L.count; hu[6] = texLayers.length;
-  hu[7] = (hasT ? HDR_FLAG.TRANSMISSION : 0) | (texLayers.length ? HDR_FLAG.TEXTURES : 0) | (night ? HDR_FLAG.NIGHT : 0);
+  hu[7] = (slotVcol ? HDR_FLAG.VCOL : 0) | (hasT ? HDR_FLAG.TRANSMISSION : 0) | (texLayers.length ? HDR_FLAG.TEXTURES : 0) | (night ? HDR_FLAG.NIGHT : 0);
   hf.set([up[0], up[1], up[2]], 8); hf.set([c[0], c[1], c[2], R], 12);
   hf.set(camera.world, 16);
   hf.set(invert4(farPlane(camera.proj, R * 200)), 32);
@@ -754,6 +813,12 @@ export function assemble({ up, c, R, meshes, instances, matRecs, texLayers = [],
   if (blk) {
     const V = Math.max(4, Math.ceil(ldat.length / 4) * 4), merged = new Float32Array(V + blk.length);
     merged.set(ldat); merged.set(blk, V); ldat = merged; hu[HW.VOL_OFF] = V;
+  }
+  // MW.1145: the painted-color block closes ldat; header word 7 >> 4 is where it starts
+  if (slotVcol) {
+    const V = Math.ceil(ldat.length / 4) * 4, merged = new Float32Array(V + nTri * VCOL_FLOATS);
+    merged.set(ldat); merged.set(slotVcol.subarray(0, nTri * VCOL_FLOATS), V); ldat = merged;
+    hu[7] = (hu[7] & 15) | (V << 4);
   }
   return {
     header, tris, attrs, nodes, mats, ldat, textures,

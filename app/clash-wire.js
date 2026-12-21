@@ -12,6 +12,7 @@ export function mountClashWire(ctx) {
   ST.clashA = 'pick';
   ST.clashB = 'all';
   ST.clashTol = '0.01';
+  ST.clashTouch = false;   // list faces that only touch, as warnings
   ST.clashRes = null;
   ST.clashRun = null;
   ST.clashAt = -1;

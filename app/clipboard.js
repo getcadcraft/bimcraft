@@ -101,6 +101,8 @@ export function elementsClip(list, ctx = {}) {
 // ---------------------------------------------------------------------------------------------------- drawn elements (MW.813)
 export const DRAWN_MAX = Object.freeze({ elements: 5000, levels: 500, families: 100, styles: 200, types: 500, materials: 2000, text: 4000, list: 500, keys: 80, depth: 8, mm: 1e7 });
 const DRAWN_LISTS = ['walls', 'hosted', 'loose', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'wallOpenings'];
+const STAIR_KINDS = ['straight', 'l', 'u', 'winder', 'spiral', 'curved'];   // as res-stair.js: this file stays light
+const DRAWN_NEW = ['stairs', 'ramps', 'railings', 'roofs'];   // MW.1064: a clip from before them has none (they stay empty); an older build ignores them
 
 export function drawnClip(data, ctx = {}) {
   return {
@@ -112,7 +114,7 @@ export function drawnClip(data, ctx = {}) {
 }
 /** How many elements a drawn clip holds (wall openings and niches are parts of their wall: not counted). */
 export function drawnCount(d) {
-  return ['walls', 'hosted', 'loose', 'columns', 'beams', 'floors', 'ceilings'].reduce((s, k) => s + (d?.[k]?.length || 0), 0);
+  return ['walls', 'hosted', 'loose', 'columns', 'beams', 'floors', 'ceilings', 'stairs', 'ramps', 'railings', 'roofs'].reduce((s, k) => s + (d?.[k]?.length || 0), 0);
 }
 
 /** Plain JSON only: finite numbers, held strings, held lists and objects, no prototype names. Anything else → undefined. */
@@ -157,6 +159,10 @@ const DRAWN_ROW = {
   beams: (x) => txt(x.guid) && point(x.a) && point(x.b) && txt(x.shape) && mm(x.width) && mm(x.depth) && mm(x.topOffset) && mm(x.height) && mm(x.top) && upOk(x) && (x.bulge === undefined || mm(x.bulge)),
   floors: (x) => txt(x.guid) && point(x.seed) && mm(x.thickness) && mm(x.offset) && obj0(x.frame),
   ceilings: (x) => txt(x.guid) && point(x.seed) && mm(x.height) && mm(x.thickness) && (x.points === null || x.points === undefined || (Array.isArray(x.points) && x.points.every(point))),
+  stairs: (x) => txt(x.guid) && STAIR_KINDS.includes(x.kind) && point(x.start) && mm(x.angle) && size(x.width) && size(x.riserMax) && size(x.tread) && mm(x.height) && mm(x.fixedHeight) && mm(x.rise) && upOk(x) && (x.through === null || x.through === undefined || point(x.through)) && (x.end === null || x.end === undefined || point(x.end)) && (x.top === 'level' || x.top === 'rise'),
+  ramps: (x) => txt(x.guid) && point(x.start) && mm(x.angle) && size(x.width) && mm(x.rise) && upOk(x) && mm(x.length) && mm(x.thickness) && (x.shape === 'straight' || x.shape === 'curved') && obj0(x.own),
+  railings: (x) => txt(x.guid) && Array.isArray(x.points) && x.points.length >= 2 && x.points.length <= 500 && x.points.every(point) && size(x.height) && mm(x.base) && (x.kind === 'guard' || x.kind === 'handrail') && obj0(x.spec),
+  roofs: (x) => txt(x.guid) && point(x.seed) && mm(x.pitch) && mm(x.overhang) && mm(x.thickness) && Array.isArray(x.gables) && x.gables.length <= 500 && x.gables.every((g) => Number.isInteger(g)) && (typeof x.edges === 'string') && mm(x.plate) && mm(x.fascia) && obj0(x.shape) && obj0(x.gutters) && obj0(x.glazing),
   wallOpenings: (x) => txt(x.guid) && txt(x.wallGuid) && mm(x.offset) && size(x.width) && size(x.height) && mm(x.sill) && obj0(x.head) && obj0(x.reveal) && obj0(x.lintel),
 };
 
@@ -165,14 +171,14 @@ export function validateDrawn(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   const levels = d.levels;
   if (!Array.isArray(levels) || !levels.length || levels.length > DRAWN_MAX.levels) return null;
-  const out = { levels: [], walls: [], hosted: [], loose: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], wallOpenings: [], pack: null, families: [], styles: [] };
+  const out = { levels: [], walls: [], hosted: [], loose: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], wallOpenings: [], stairs: [], ramps: [], railings: [], roofs: [], pack: null, families: [], styles: [] };
   for (const l of levels) {
     if (!l || typeof l !== 'object' || !txt(l.name) || !mm(l.elevation) || !Number.isInteger(l.step) || l.step < 0 || l.step >= DRAWN_MAX.levels) return null;
     out.levels.push({ name: l.name, elevation: l.elevation, step: l.step });
   }
   let total = 0;
-  for (const key of DRAWN_LISTS) {
-    const list = d[key];
+  for (const key of [...DRAWN_LISTS, ...DRAWN_NEW]) {
+    const list = DRAWN_NEW.includes(key) && (d[key] === undefined || d[key] === null) ? [] : d[key];
     if (!Array.isArray(list)) return null;
     total += list.length;
     if (total > DRAWN_MAX.elements) return null;

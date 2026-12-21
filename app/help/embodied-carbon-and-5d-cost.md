@@ -3,7 +3,7 @@ title: Embodied carbon and costs on the schedule
 summary: Add up the embodied carbon of the model from an open, editable factor table, and spread prices over the 4D schedule into a cost and cash-flow curve. Both start from values you type or import.
 section: tasks
 order: 39
-keywords: cost versions, baseline, compare cost plans, embodied carbon, carbon, co2, kgco2e, emissions, factor table, epd, 5d, cost, cash flow, s curve, schedule cost, prices, takeoff prices, time-related cost, preliminaries, site cabins, crane, supervision, month table, ifc cost schedule, work schedule, price list, xlsx price list, spreadsheet prices, waste, waste factor, chapter, estimate by chapter, column guess
+keywords: classification sums, cost by code, uniclass, omniclass, resources, labor, material resource, cost versions, baseline, compare cost plans, embodied carbon, carbon, co2, kgco2e, emissions, factor table, epd, 5d, cost, cash flow, s curve, schedule cost, prices, takeoff prices, time-related cost, preliminaries, site cabins, crane, supervision, month table, ifc cost schedule, work schedule, price list, xlsx price list, spreadsheet prices, waste, waste factor, chapter, estimate by chapter, column guess
 ---
 
 ## Embodied carbon
@@ -57,13 +57,19 @@ You need an open model and no prices.
 
 Under the curve, **By month** lists each month with its cost, the running total, and how much of it is model lines and how much time lines. Cost that is priced but in no task has no date: it is a last row of its own, so the running total ends at the plan's total. **Export costs (CSV)** has the same rows.
 
+## By classification code
+
+When the project uses a classification system (switch one on in **Project classification**), the estimate also has a heading **By classification code**. Each element takes its own code, else its type's code, else the project default; the cost of every priced line goes under that code, and the codes sit under their parent levels (for Uniclass, Ss_25_10 is under Ss_25 under Ss). Elements with no code, and the costs that run with time, are under **No code**. The subtotals and No code add up to the By price total to the cent. With several systems in use, a list picks which one is shown; each adds up to the same total. With no system in use there is one line saying so and nothing else changes.
+
+**Export estimate (XLSX)** gains one more sheet per system in use, with the same columns, and the estimate sheet gets one column per system at the right end: the code of the line when every element of that price shares one, or "varies" when they differ. The CSV gets the same columns. Cost the schedule again after you change a code.
+
 ## The cost plan and schedule in IFC
 
 At the foot of the section, **Export IFC** writes a copy of the model as IFC4 or IFC 4.3; the open model is not changed. Tick **Cost plan and schedule** (off until you tick it) and the copy also carries a cost schedule, with one cost item for each price line and time line tied to its elements or tasks, and a work schedule with your tasks, their dates and their elements. It carries your price table and time lines too, so anyone you send it to can read your rates.
 
 Opening a file that has a work schedule brings its tasks into the **4D schedule** without a CSV. When the file also has your price table, the prices and time lines come back as they were. A file with a cost schedule but no price table gives its cost items as fixed amounts, since the unit prices behind them cannot be recovered; importing prices replaces them. Models in IFC2x3 cannot carry the plan.
 
-Cost schedules made by other programs have not been tried. Resources on cost lines are not built.
+Each price-table cost item also carries a **material resource** (the material rate with waste, per unit) and a **labor resource** (the labor rate per unit), each with the item's quantity, so that material plus labor add up to the item's amount. A price with no labor rate has no labor resource; time lines and fixed amounts have none. Opening the file again reads the plan as before: resources are not counted as elements. Cost schedules made by other programs have not been tried.
 
 ## Versions, baseline and Compare
 

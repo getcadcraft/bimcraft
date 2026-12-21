@@ -27,6 +27,7 @@ import { loopAt, labelPoint, ceilingLoop } from './model-rooms.js';   // 0.12 DO
 import { addWall, updateWall, deleteWalls, regenWalls, readWalls, wallLevelsPassed, regenAttached, wallShapeHooks, moveAdoptedOpenings } from './model-walls.js';
 import { siteOf } from './daylight-bim-sky.js';   // 0.13 MW.113: the project's place, for a window's sunshade
 import { readStyles, writeStyles, cleanStyle, cleanName, freeName } from './opening-styles.js';   // 0.14 MW.563
+import { readPStyles, writePStyles, cleanPStyle, applyPStyle, updatePStyle, freePName, newPStyleId } from './projecting-styles.js';   // 0.16 MW.1140: named styles for projecting windows
 import { addOpening, updateOpening, deleteOpenings, readOpenings, regenOpenings, adoptLibraryOpenings, addNiche, updateNiche, deleteNiches, readNiches } from './model-openings.js';
 import { syncDerived, readDerived, storeyLoops, addFloor, addCeiling, addRoof, updateDerived, deleteDerived, holdSurface } from './model-slabs.js';
 import { wallPath } from './model-tools.js';
@@ -668,5 +669,79 @@ export function importOpeningStyles(styles, onUsed = 'both') {
     writeStyles(w, list);
     for (const x of list) if (usersOf(w, x.id).length && changed) restyle(w, x.id);
     return { id: null, ids: [] };
+  });
+}
+
+// ---------------------------------------------------------------------------------------- 0.16 MW.1140: styles for projecting windows
+const pErr = (key) => Object.assign(new Error(key), { key });
+const pWindows = (w) => readOpenings(w, null, readWalls(w)).filter((o) => o.kind === 'window' && !o.library);
+const pNameFree = (list, name, except = '') => { if (!name) throw pErr('pstyle.err.name'); if (list.some((x) => x.id !== except && x.name.toLowerCase() === name.toLowerCase())) throw pErr('pstyle.err.used'); };
+/** One window's project changed on its own (its style id set or cleared), its wall redrawn. */
+const pSet = (w, o, project, hosts) => { for (const h of updateOpening(w, o.guid, { project }).walls) hosts.add(h); };
+/** Make a style of one projecting window's figures and put the window on it. */
+export function saveProjectingStyle(guid, name) {
+  return op((w) => {
+    const list = readPStyles(w), cur = pWindows(w).find((x) => x.guid === guid);
+    if (!cur || !cur.project) throw pErr('pstyle.err.none');
+    const nm = cleanName(name); pNameFree(list, nm);
+    const st = cleanPStyle({ id: newPStyleId(list), name: nm, figures: cur.project });
+    if (!st) throw pErr('pstyle.err.none');
+    writePStyles(w, [...list, st]);
+    const hosts = new Set(); pSet(w, cur, { ...cur.project, style: st.id }, hosts); afterOpenings(w, [...hosts]);
+    const id = w.byGuid(guid);
+    return { id, ids: [id], style: st.id };
+  });
+}
+/** Put a style on a window: its figures fitted to the window (cut figures named in `cut`). */
+export function applyProjectingStyle(guid, styleId) {
+  return op((w) => {
+    const st = readPStyles(w).find((x) => x.id === styleId), cur = pWindows(w).find((x) => x.guid === guid);
+    if (!st || !cur) throw pErr('pstyle.err.none');
+    const r = applyPStyle(st, cur, null);
+    if (!r.project) throw pErr('model.err.proj');
+    const hosts = new Set(); pSet(w, cur, r.project, hosts); afterOpenings(w, [...hosts]);
+    const id = w.byGuid(guid);
+    return { id, ids: [id], cut: r.cut };
+  });
+}
+/** The style takes the figures of one window; with `also`, every other window that follows it takes them too (one that they do not fit is left as it was and named in `left`). */
+export function updateProjectingStyle(styleId, guid, also) {
+  return op((w) => {
+    const list = readPStyles(w), st = list.find((x) => x.id === styleId), cur = pWindows(w).find((x) => x.guid === guid);
+    if (!st || !cur || !cur.project) throw pErr('pstyle.err.none');
+    const next = updatePStyle(st, cur.project);
+    writePStyles(w, list.map((x) => (x.id === st.id ? next : x)));
+    const hosts = new Set(), left = [], done = [];
+    pSet(w, cur, { ...cur.project, style: st.id }, hosts);
+    if (also) for (const o of pWindows(w).filter((x) => x.guid !== guid && x.project?.style === st.id)) {
+      const r = applyPStyle(next, o, null);
+      if (!r.project || r.cut.length) { left.push(o.name || o.mark || o.guid); continue; }
+      pSet(w, o, r.project, hosts); done.push(o.guid);
+    }
+    afterOpenings(w, [...hosts]);
+    const ids = [guid, ...done].map((g) => w.byGuid(g)).filter(Boolean);
+    return { id: ids[0] ?? null, ids, left, count: done.length };
+  });
+}
+export function renameProjectingStyle(styleId, name) {
+  return op((w) => {
+    const list = readPStyles(w), st = list.find((x) => x.id === styleId);
+    if (!st) throw pErr('pstyle.err.none');
+    const nm = cleanName(name); pNameFree(list, nm, st.id);
+    writePStyles(w, list.map((x) => (x.id === st.id ? { ...x, name: nm } : x)));
+    return { id: null, ids: [] };
+  });
+}
+/** Delete a style; its windows keep their own figures and follow nothing. */
+export function deleteProjectingStyle(styleId) {
+  return op((w) => {
+    const list = readPStyles(w);
+    if (!list.some((x) => x.id === styleId)) throw pErr('pstyle.err.none');
+    const hosts = new Set(), users = pWindows(w).filter((o) => o.project?.style === styleId);
+    for (const o of users) pSet(w, o, { ...o.project, style: '' }, hosts);
+    writePStyles(w, list.filter((x) => x.id !== styleId));
+    afterOpenings(w, [...hosts]);
+    const ids = users.map((o) => w.byGuid(o.guid)).filter(Boolean);
+    return { id: ids[0] ?? null, ids };
   });
 }

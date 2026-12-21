@@ -9,7 +9,7 @@ import { copyToLevels } from './copy-to-levels.js';
 import { openingType, openingTypeName } from './model-openings.js';
 import { fmtLen } from './model-units.js';
 
-const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings'];
+const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'runs'];
 
 export function mountCopyToLevels(ctx) {
   const { MS, S, root, host, commit, picked, selectedKeys, show, exts } = ctx;
@@ -18,7 +18,7 @@ export function mountCopyToLevels(ctx) {
   /** The picked things, sorted for copy-to-levels.js. */
   function read() {
     const p = picked(), keys = selectedKeys();
-    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [] };
+    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [], runs: [] };
     let left = Math.max(0, keys.length - p.count);
     for (const d of p.derived) {
       if (d.kind === 'floor') spec.floors.push(d.guid);
@@ -28,13 +28,15 @@ export function mountCopyToLevels(ctx) {
     for (const q of p.ext) {
       if (q.it.kind === 'column') spec.columns.push(q.it.guid);
       else if (q.it.kind === 'beam') spec.beams.push(q.it.guid);
+      else if (q.it.kind === 'mep') spec.runs.push(q.it.guid);
       else left++;
     }
-    const n = spec.walls.length + spec.openings.length + spec.columns.length + spec.beams.length + spec.floors.length + spec.ceilings.length;
+    const n = spec.walls.length + spec.openings.length + spec.columns.length + spec.beams.length + spec.floors.length + spec.ceilings.length + spec.runs.length;
     return { spec, n, left, picks: keys.length };
   }
 
   const skipLine = (x) => {
+    if (x.why === 'layout') return t('copylv.skip.layout', { level: x.level, reason: x.reason ? t(x.reason.key, x.reason.fill || {}) : '' });
     const size = x.width ? ' ' + fmtLen(x.width, S.units) + ' × ' + fmtLen(x.height, S.units) : '';
     const type = x.kind === 'door' || x.kind === 'window' ? openingTypeName(openingType(x.typeKey) || { key: x.typeKey }) : t('copylv.kind.' + x.kind);
     return t('copylv.skip.' + x.why, { what: type + size, level: x.level });
@@ -65,7 +67,7 @@ export function mountCopyToLevels(ctx) {
     const own = new Set();
     const byGuid = new Map([...S.data.walls, ...S.data.openings, ...(S.data.derived?.floors || []), ...(S.data.derived?.ceilings || [])].map((x) => [x.guid, x.storey]));
     for (const g of [...r.spec.walls, ...r.spec.openings, ...r.spec.floors, ...r.spec.ceilings]) if (byGuid.has(g)) own.add(byGuid.get(g));
-    for (const q of picked().ext) { const e = q.x.similarSource?.(q.it); if (e) own.add(e.storey); }
+    for (const q of picked().ext) { if (q.it.kind === 'mep' && q.it.storey != null) own.add(q.it.storey); const e = q.x.similarSource?.(q.it); if (e) own.add(e.storey); }
     if (!own.size) own.add(S.level);
     const at = levels.map((l, i) => (own.has(l.id) ? i : -1)).filter((i) => i >= 0);
     const lo = Math.min(...at), hi = Math.max(...at);
@@ -95,6 +97,7 @@ export function mountCopyToLevels(ctx) {
           ...boxes.slice().reverse().map((b) => el('label', { className: 'bc-check' }, b.box, el('span', {}, b.l.name)))),
         note,
         el('p', { className: 'bc-muted' }, t('copylv.rules')),
+        r.spec.runs.length ? el('p', { className: 'bc-muted', 'data-ctl-runs-note': '' }, t('copylv.runs.note')) : null,
         el('p', { className: 'bc-lib-actions' }, ok, el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'cancel' }, t('model.gp.cancel')))));
     dlg.addEventListener('change', sync);
     dlg.querySelector('form').addEventListener('submit', (e) => {

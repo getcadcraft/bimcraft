@@ -73,6 +73,7 @@ export function openpbrFor(key, settings, scene) {
   } else {
     const L = lookFor(key, settings, scene && scene.defaultColor, scene && scene.looks && scene.looks[key]);
     p = { base_color: hexToLinear(L.color), specular_roughness: L.rough, base_metalness: L.metal };
+    if (L.glow) Object.assign(p, { emission_luminance: L.glow, emission_color: hexToLinear(L.color) });   // MW.1127
     if (L.glass) Object.assign(p, { transmission_weight: L.glass, transmission_color: hexToLinear(L.color), geometry_thin_walled: true });
     if (L.glass && L.dispersion) Object.assign(p, { geometry_thin_walled: false, specular_ior: L.ior || 1.5, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: L.dispersion.abbe });   // MW.521
   }

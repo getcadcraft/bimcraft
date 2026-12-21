@@ -111,7 +111,7 @@ export function readTakedownInput(W, api, mid) {
     const l = level.get(b.storey);
     if (!l) continue;
     const spec = safe(() => memberSpec(b, w), null);
-    const z1 = l.elevation + b.top, depth = spec?.depth || b.depth || 0;
+    const z1 = l.elevation + Math.max(b.top, b.topB ?? b.top), depth = spec?.depth || b.depth || 0;
     const self = !spec ? 0 : (spec.mass || spec.area / 1e6 * (RHO[b.material] || RHO.concrete)) * (b.netLen / 1000) * G / 1000;
     if (b.bulge) curved++;
     add('beam', b.id, b.guid, b.storey, { a: b.a, b: b.b, z0: z1 - depth, z1, size: spec?.width || b.width || 0, self });

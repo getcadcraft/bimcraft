@@ -35,6 +35,12 @@
  *   A circle guide { id, scope: 'level' | 'model', level, c: [x, y], r } (no p, no d, so an older build's cleaner drops just these rows); scope 'view' (+ view key) is a circle of one section or elevation, c = [x, z].
  *   isCircle(g) · circleOf(c, r) · crossCircle(circle, other) → [point] (other a line { p, d } or a circle) · onCircle(circle, p) → the rim point nearest p
  *   radiusTo(circle, toward) → circle (the radius from the centre to `toward`) · circlePolyline(circle) → [[x, y]] the rim as a closed polyline for snapping
+ *
+ * MW.1092: arc guides, an arc through three points. { id, scope: 'level' | 'model' | 'view', level | view, arc: { c, r, a0, a1 } }: NO top-level c (an older build that knows
+ *   circles only reads `c`; with no p and no d an older cleaner drops the row, never draws a whole circle). Angles in radians, counter-clockwise from a0 in [0, 2π) to
+ *   a1 = a0 + sweep (0 < sweep <= 2π, so a1 may pass 2π). In a view c = [x, z], z up in the file's mm.
+ *   isArc(g) · arcThrough(a, m, b) → { c, r, a0, a1 } | null · arcPoints(g) → { start, mid, end } · inArc(g, p) · crossArc(g, other) (a line, a circle or an arc)
+ *   onArc(g, p) · arcPolyline(g) (open) · arcBy(g, 'start' | 'mid' | 'end', to) → the arc through its three points with one moved
  *   cleanHidden(raw) → [key]   the views whose guides are hidden: 'level:<GlobalId>', 'elevation:N', 'section:<GlobalId>'; kept beside the list in the same file
  */
 export const MAX = 500;
@@ -52,6 +58,7 @@ export function cleanGuides(raw) {
   if (!Array.isArray(list)) return [];
   const out = [], seen = new Set();
   for (const x of list.slice(0, MAX)) {
+    if (x && typeof x === 'object' && x.arc !== undefined && x.c === undefined) { const ar = cleanArc(x, seen); if (ar) out.push(ar); continue; }
     if (x && typeof x === 'object' && x.c !== undefined) { const ci = cleanCircle(x, seen); if (ci) out.push(ci); continue; }
     if (!x || typeof x !== 'object' || !pt(x.p) || !pt(x.d)) continue;
     const d = norm([Number(x.d[0]), Number(x.d[1])]);
@@ -96,6 +103,26 @@ function cleanCircle(x, seen) {
   seen.add(id);
   return { id, scope, level, c, r };
 }
+const TAU = 2 * Math.PI;
+const a0of = (a) => ((a % TAU) + TAU) % TAU;
+function cleanArc(x, seen) {
+  const a = x.arc;
+  if (!a || typeof a !== 'object' || !pt(a.c)) return null;
+  const c = [Number(a.c[0]), Number(a.c[1])], r = Number(a.r), s0 = Number(a.a0), s1 = Number(a.a1), sweep = s1 - s0;
+  if (!(r > 0) || r > 1e9 || Math.abs(c[0]) > 1e9 || Math.abs(c[1]) > 1e9 || !fin(s0) || !fin(s1) || !(sweep > 1e-9) || sweep > TAU + 1e-9 || Math.abs(s0) > 1e6) return null;
+  const k = a0of(s0), one = { c, r, a0: k, a1: k + Math.min(sweep, TAU) };
+  let id = String(x.id == null ? '' : x.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
+  if (!id || seen.has(id)) id = newId();
+  seen.add(id);
+  if (x.scope === 'view') {
+    const v = String(x.view == null ? '' : x.view);
+    if (!VIEW_RE.test(v)) return null;
+    return { id, scope: 'view', level: '', view: v, arc: one };
+  }
+  const scope = x.scope === 'model' ? 'model' : 'level', level = scope === 'level' ? String(x.level == null ? '' : x.level).slice(0, 80) : '';
+  if (scope === 'level' && !level) return null;
+  return { id, scope, level, arc: one };
+}
 const HIDE_RE = /^(level|elevation|section):[A-Za-z0-9_$.-]{1,80}$/;
 export function cleanHidden(raw) {
   let l = raw;
@@ -103,6 +130,76 @@ export function cleanHidden(raw) {
   return Array.isArray(l) ? [...new Set(l.filter((k) => typeof k === 'string' && HIDE_RE.test(k)))].slice(0, 2000) : [];
 }
 export const isCircle = (g) => !!g && Array.isArray(g.c);
+export const isArc = (g) => !!g && !!g.arc && typeof g.arc === 'object' && Array.isArray(g.arc.c);
+/** The arc data of a saved row ({ arc }), a view row ({ arc: true, c, r, a0, a1 }) or the data itself; null for anything else. */
+const arcOf = (g) => (!g ? null : isArc(g) ? g.arc : Array.isArray(g.c) && fin(g.a0) && fin(g.a1) ? g : null);
+export const isLine = (g) => !!g && !isCircle(g) && !arcOf(g);
+const ptAt = (A, a) => [A.c[0] + A.r * Math.cos(a), A.c[1] + A.r * Math.sin(a)];
+/** The arc from a through m to b (a point on it between), counter-clockwise from a0 to a1; null when two points coincide or the three are on one line. */
+export function arcThrough(a, m, b) {
+  if (!pt(a) || !pt(m) || !pt(b)) return null;
+  const A = [Number(a[0]), Number(a[1])], M = [Number(m[0]), Number(m[1])], B = [Number(b[0]), Number(b[1])];
+  const ab = Math.hypot(B[0] - A[0], B[1] - A[1]), am = Math.hypot(M[0] - A[0], M[1] - A[1]), mb = Math.hypot(B[0] - M[0], B[1] - M[1]), big = Math.max(ab, am, mb);
+  if (!(big > 0) || Math.min(ab, am, mb) < 1e-9 * big || Math.min(ab, am, mb) < 1e-6) return null;
+  const cr = (M[0] - A[0]) * (B[1] - A[1]) - (M[1] - A[1]) * (B[0] - A[0]);   // twice the area
+  if (Math.abs(cr) / 2 < 1e-6 * big * big) return null;
+  const d = 2 * (A[0] * (M[1] - B[1]) + M[0] * (B[1] - A[1]) + B[0] * (A[1] - M[1]));
+  const a2 = A[0] * A[0] + A[1] * A[1], m2 = M[0] * M[0] + M[1] * M[1], b2 = B[0] * B[0] + B[1] * B[1];
+  const c = [(a2 * (M[1] - B[1]) + m2 * (B[1] - A[1]) + b2 * (A[1] - M[1])) / d, (a2 * (B[0] - M[0]) + m2 * (A[0] - B[0]) + b2 * (M[0] - A[0])) / d];
+  const r = Math.hypot(A[0] - c[0], A[1] - c[1]);
+  if (!(r > 0) || !fin(r) || !fin(c[0]) || !fin(c[1])) return null;
+  const ccw = (M[0] - A[0]) * (B[1] - M[1]) - (M[1] - A[1]) * (B[0] - M[0]) > 0;   // the clicks went counter-clockwise: a is the start
+  const s = ccw ? A : B, e = ccw ? B : A, k = a0of(Math.atan2(s[1] - c[1], s[0] - c[0]));
+  let sw = a0of(Math.atan2(e[1] - c[1], e[0] - c[0]) - k);
+  if (sw < 1e-9) sw = TAU;
+  return { c, r, a0: k, a1: k + sw };
+}
+export function arcPoints(g) {
+  const A = arcOf(g);
+  return A ? { start: ptAt(A, A.a0), mid: ptAt(A, (A.a0 + A.a1) / 2), end: ptAt(A, A.a1) } : null;
+}
+/** Is the direction from the center to p inside the sweep (across the zero direction too)? */
+export function inArc(g, p) {
+  const A = arcOf(g);
+  if (!A) return false;
+  const sw = A.a1 - A.a0;
+  if (sw >= TAU - 1e-9) return true;
+  const dx = p[0] - A.c[0], dy = p[1] - A.c[1];
+  if (Math.hypot(dx, dy) < 1e-12) return false;
+  const t = a0of(Math.atan2(dy, dx) - A.a0);
+  return t <= sw + 1e-9 || t >= TAU - 1e-9;
+}
+/** Where a line, a circle or another arc meets the arc: the circle's crossings kept inside the sweep(s). */
+export function crossArc(g, o) {
+  const A = arcOf(g);
+  if (!A) return [];
+  const oa = arcOf(o);
+  const other = oa ? { c: oa.c, r: oa.r } : o;
+  return crossCircle({ c: A.c, r: A.r }, other).filter((q) => inArc(A, q) && (!oa || inArc(oa, q)));
+}
+/** The rim point nearest p when inside the sweep, else the nearer end. */
+export function onArc(g, p) {
+  const A = arcOf(g);
+  if (!A) return null;
+  if (inArc(A, p)) return onCircle({ c: A.c, r: A.r }, p);
+  const e = arcPoints(A);
+  return Math.hypot(p[0] - e.start[0], p[1] - e.start[1]) <= Math.hypot(p[0] - e.end[0], p[1] - e.end[1]) ? e.start : e.end;
+}
+/** The arc as an OPEN polyline, a segment at least every 2 degrees. */
+export function arcPolyline(g, perDeg = 2) {
+  const A = arcOf(g);
+  if (!A) return [];
+  const n = Math.max(2, Math.ceil((A.a1 - A.a0) * 180 / Math.PI / Math.min(2, perDeg)) + 0), out = [];
+  for (let i = 0; i <= n; i++) out.push(ptAt(A, A.a0 + (A.a1 - A.a0) * i / n));
+  return out;
+}
+/** The arc through its three points with one of them ('start' | 'mid' | 'end') moved to `to`; null when that is no arc. */
+export function arcBy(g, which, to) {
+  const e = arcPoints(g);
+  if (!e || !['start', 'mid', 'end'].includes(which) || !pt(to)) return null;
+  const q = { ...e, [which]: [Number(to[0]), Number(to[1])] };
+  return arcThrough(q.start, q.mid, q.end);
+}
 export const circleOf = (c, r) => (pt(c) && Number(r) > 0 && fin(Number(r)) ? { c: [Number(c[0]), Number(c[1])], r: Number(r) } : null);
 /** The points where a circle meets a line { p, d } or another circle (none, one when they touch, two). */
 export function crossCircle(ci, o) {
@@ -182,6 +279,7 @@ export const side = (g, p) => { const c = g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p
 export const foot = (g, p) => { const s = (p[0] - g.p[0]) * g.d[0] + (p[1] - g.p[1]) * g.d[1]; return [g.p[0] + g.d[0] * s, g.p[1] + g.d[1] * s]; };
 
 export function clip(g, rect) {
+  if (isArc(g)) return Math.max(rect[0], rect[2]) < g.arc.c[0] - g.arc.r || Math.min(rect[0], rect[2]) > g.arc.c[0] + g.arc.r || Math.max(rect[1], rect[3]) < g.arc.c[1] - g.arc.r || Math.min(rect[1], rect[3]) > g.arc.c[1] + g.arc.r ? null : g;
   if (isCircle(g)) return Math.max(rect[0], rect[2]) < g.c[0] - g.r || Math.min(rect[0], rect[2]) > g.c[0] + g.r || Math.max(rect[1], rect[3]) < g.c[1] - g.r || Math.min(rect[1], rect[3]) > g.c[1] + g.r ? null : g;
   const [x0, y0, x1, y1] = [Math.min(rect[0], rect[2]), Math.min(rect[1], rect[3]), Math.max(rect[0], rect[2]), Math.max(rect[1], rect[3])];
   let t0 = -Infinity, t1 = Infinity;
@@ -197,13 +295,14 @@ export function clip(g, rect) {
 export const shown = (g, levelGuid) => g.scope === 'model' || (g.scope === 'level' && g.level === levelGuid);
 export function snapLines(guides, levelGuid, span = SPAN) {
   const rings = guides.filter((g) => isCircle(g) && shown(g, levelGuid)).flatMap((g) => { const pl = circlePolyline(g); return pl.slice(1).map((b, i) => ({ a: pl[i], b, guide: g.id })); });
-  return rings.concat(guides.filter((g) => !isCircle(g) && shown(g, levelGuid)).map((g) => ({ a: [g.p[0] - g.d[0] * span, g.p[1] - g.d[1] * span], b: [g.p[0] + g.d[0] * span, g.p[1] + g.d[1] * span], guide: g.id })));
+  const arcs = guides.filter((g) => isArc(g) && shown(g, levelGuid)).flatMap((g) => { const pl = arcPolyline(g); return pl.slice(1).map((b, i) => ({ a: pl[i], b, guide: g.id })); });
+  return rings.concat(arcs, guides.filter((g) => isLine(g) && shown(g, levelGuid)).map((g) => ({ a: [g.p[0] - g.d[0] * span, g.p[1] - g.d[1] * span], b: [g.p[0] + g.d[0] * span, g.p[1] + g.d[1] * span], guide: g.id })));
 }
 export function nearest(p, guides, levelGuid, tol) {
   let best = null;
   for (const g of guides) {
     if (!shown(g, levelGuid)) continue;
-    const d = isCircle(g) ? Math.abs(Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) - g.r) : Math.abs(g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p[0] - g.p[0]));
+    const d = isArc(g) ? Math.hypot(p[0] - onArc(g, p)[0], p[1] - onArc(g, p)[1]) : isCircle(g) ? Math.abs(Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) - g.r) : Math.abs(g.d[0] * (p[1] - g.p[1]) - g.d[1] * (p[0] - g.p[0]));
     if (d <= tol && (!best || d < best.d)) best = { guide: g, d };
   }
   return best;
@@ -214,13 +313,16 @@ export function cross(a, b) {
   const t = ((b.p[0] - a.p[0]) * b.d[1] - (b.p[1] - a.p[1]) * b.d[0]) / den;
   return [a.p[0] + a.d[0] * t, a.p[1] + a.d[1] * t];
 }
-export const moved = (g, dx, dy) => (isCircle(g) ? { ...g, c: [g.c[0] + dx, g.c[1] + dy] } : { ...g, p: [g.p[0] + dx, g.p[1] + dy] });
+export const moved = (g, dx, dy) => (isArc(g) ? { ...g, arc: { ...g.arc, c: [g.arc.c[0] + dx, g.arc.c[1] + dy] } } : isCircle(g) ? { ...g, c: [g.c[0] + dx, g.c[1] + dy] } : { ...g, p: [g.p[0] + dx, g.p[1] + dy] });
 export function turned(g, about, deg) {
+  if (isArc(g)) { const k = deg * Math.PI / 180, c = Math.cos(k), s = Math.sin(k), v = [g.arc.c[0] - about[0], g.arc.c[1] - about[1]]; return { ...g, arc: { ...g.arc, c: [about[0] + v[0] * c - v[1] * s, about[1] + v[0] * s + v[1] * c], a0: g.arc.a0 + k, a1: g.arc.a1 + k } }; }
+  if (isCircle(g)) return g;
   const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), r = (v) => [v[0] * c - v[1] * s, v[0] * s + v[1] * c];
   const q = r([g.p[0] - about[0], g.p[1] - about[1]]);
   return { ...g, p: [about[0] + q[0], about[1] + q[1]], d: norm(r(g.d)) };
 }
 export function offsetCopy(g, distance, sd = 1) {
+  if (isArc(g) || isCircle(g)) return null;   // an arc or a circle has no parallel line: refused
   const o = parallel(g, distance, sd);
   return o ? { ...g, id: newId(), p: o.p, d: o.d } : null;
 }
@@ -241,7 +343,7 @@ export function cleanStyle(raw) {
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** A model guide of the plan in a view whose line is { o, right } (frameOf): an upright line at the x where it crosses that line. */
 export function modelInView(g, F) {
-  if (g.scope !== 'model' || isCircle(g) || !F?.o || !F.right) return null;
+  if (g.scope !== 'model' || !isLine(g) || !F?.o || !F.right) return null;
   const q = cross(g, { p: F.o, d: F.right });
   if (!q) return null;
   return { p: [q[0] * F.right[0] + q[1] * F.right[1], 0], d: [0, 1] };
@@ -250,8 +352,8 @@ export function modelInView(g, F) {
 export function viewGuides(list, key, F) {
   const out = [];
   for (const g of list) {
-    if (g.scope === 'view' && g.view === key) out.push(isCircle(g) ? { id: g.id, c: g.c, r: g.r, own: true, circle: true, g } : { id: g.id, p: g.p, d: g.d, own: true, g });
-    else if (g.scope === 'model' && F) { const m = modelInView(g, F); if (m) out.push({ id: g.id, p: m.p, d: m.d, own: false, g }); }
+    if (g.scope === 'view' && g.view === key) out.push(isArc(g) ? { id: g.id, arc: true, c: g.arc.c, r: g.arc.r, a0: g.arc.a0, a1: g.arc.a1, own: true, g } : isCircle(g) ? { id: g.id, c: g.c, r: g.r, own: true, circle: true, g } : { id: g.id, p: g.p, d: g.d, own: true, g });
+    else if (g.scope === 'model' && F && isLine(g)) { const m = modelInView(g, F); if (m) out.push({ id: g.id, p: m.p, d: m.d, own: false, g }); }
   }
   return out;
 }
@@ -292,8 +394,9 @@ export function snap2d(p, lines, tol) {
   return best ? { p: best.p, kind: 'on', ids: best.ids } : null;
 }
 /** A view's snap with circle guides (MW.606): crossings (line x line, line x circle, circle x circle) and centers first, then a line, then the rim. rings = [{ c, r }]. */
-export function snapView(p, lines, rings, tol) {
-  if (!rings || !rings.length) return snap2d(p, lines, tol);
+export function snapView(p, lines, rings, tol, arcs = []) {
+  if ((!rings || !rings.length) && !arcs.length) return snap2d(p, lines, tol);
+  rings = rings || [];
   let best = null;
   const take = (q, kind) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= tol && (!best || d < best.d)) best = { p: q, kind, d }; };
   for (let i = 0; i < rings.length; i++) {
@@ -301,12 +404,20 @@ export function snapView(p, lines, rings, tol) {
     for (const l of lines) for (const q of crossCircle(rings[i], l)) take(q, 'int');
     for (let j = i + 1; j < rings.length; j++) for (const q of crossCircle(rings[i], rings[j])) take(q, 'int');
   }
+  for (let i = 0; i < arcs.length; i++) {
+    const e = arcPoints(arcs[i]);
+    take(arcs[i].c, 'center'); take(e.start, 'end'); take(e.end, 'end'); take(e.mid, 'mid');
+    for (const l of lines) for (const q of crossArc(arcs[i], l)) take(q, 'int');
+    for (const c of rings) for (const q of crossArc(arcs[i], c)) take(q, 'int');
+    for (let j = i + 1; j < arcs.length; j++) for (const q of crossArc(arcs[i], arcs[j])) take(q, 'int');
+  }
   const ln = snap2d(p, lines, tol);
   if (ln && ln.kind === 'int') return { p: ln.p, kind: 'int', ids: ln.ids };
   if (best) return { p: best.p, kind: best.kind, ids: [] };
   if (ln) return ln;
   let rim = null;
   for (const c of rings) { const d = Math.abs(Math.hypot(p[0] - c.c[0], p[1] - c.c[1]) - c.r); if (d <= tol && (!rim || d < rim.d)) rim = { p: onCircle(c, p), d }; }
+  for (const a of arcs) { const q = onArc(a, p), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= tol && (!rim || d < rim.d)) rim = { p: q, d }; }
   return rim ? { p: rim.p, kind: 'on', ids: [] } : null;
 }
 export function targetsOf(lines) {
@@ -316,7 +427,7 @@ export function targetsOf(lines) {
 }
 
 // ---- grips
-export const gripsOf = (g, reach) => (isCircle(g) ? { at: [g.c[0], g.c[1]], turn: [g.c[0] + g.r, g.c[1]] } : { at: [g.p[0], g.p[1]], turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach] });
+export const gripsOf = (g, reach) => (isArc(g) ? { at: [g.arc.c[0], g.arc.c[1]], turn: arcPoints(g).mid } : isCircle(g) ? { at: [g.c[0], g.c[1]], turn: [g.c[0] + g.r, g.c[1]] } : { at: [g.p[0], g.p[1]], turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach] });
 /** The guide turned about its point to point at `toward`; with snapDeg the angle goes to a multiple of it when within 2 degrees. */
 export function turnedTo(g, toward, snapDeg = 0) {
   const dx = toward[0] - g.p[0], dy = toward[1] - g.p[1];

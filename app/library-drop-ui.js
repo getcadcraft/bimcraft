@@ -178,18 +178,35 @@ export function mountLibraryDrop(ctx) {
     dlg.showModal();
   }
 
+  let cityBuildings = 'masses';   // MW.1063: the choice stays for the session (the status line offers the other way after a city model with buildings opens)
+
   /** A building / civil / plant format (0.14 CVT.3): industry-open.js reads it into IFC text, which opens like any IFC. */
   async function openIndustry(file, path, kind = null) {
     status(t('industry.reading', { name: file.name }));
     await frame();
     const M = await import('./industry-open.js');
     let r;
-    try { r = await M.readIndustry(file, kind); }
+    const isCity = (kind || industryKind(file.name)) === 'cityjson', opts = isCity ? { buildings: cityBuildings } : {};
+    try { r = await M.readIndustry(file, kind, opts); }
     catch (err) { throw Object.assign(new Error(t('industry.failed', { name: file.name, why: err && err.code ? t(err.code, err.vars) : String(err && err.message || err) })), { userFacing: true }); }
     if (r.text) await ctx.openIfc(new TextEncoder().encode(r.text), new File([r.text], r.name + '.ifc', { type: 'application/x-step' }), path);   // i18n-ignore: a file name
     if (r.listing) showListing(r.listing, file.name);
     const notes = r.notes.map((n) => t(n.key, n.vars));
-    status(t(r.facts.key, r.facts.vars) + (notes.length ? ' ' + t('industry.notes', { notes: notes.join(' ') }) : ''), false, true);
+    const hasBuildings = isCity && /"Building(Part)?"/.test(await file.slice(0, 50e6).text());
+    status(t(r.facts.key, r.facts.vars) + (notes.length ? ' ' + t('industry.notes', { notes: notes.join(' ') }) : ''), false, !hasBuildings);
+    if (hasBuildings) {   // MW.1063: Buildings: as masses (to develop) or keep the surfaces; the other way is one press, and the choice is remembered for the session
+      const other = cityBuildings === 'masses' ? 'surfaces' : 'masses';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn-line btn-xs-cc'; b.setAttribute('data-city-buildings', other); b.textContent = t('industry.cityjson.choice.' + other);
+      b.title = t('industry.cityjson.choice.note');
+      b.addEventListener('click', async () => {
+        const dirty = ST.editor?.changes?.length;
+        if (dirty && !window.confirm(t('industry.cityjson.choice.confirm'))) return;
+        cityBuildings = other;
+        try { await openIndustry(file, path, kind); } catch (err) { status(err.message || String(err), true); }
+      });
+      ui.status.append(' ', t('industry.cityjson.choice.label'), ' ', b);
+    }
   }
 
   const fromFolder = (path) => !!(ST.folder && path !== null && path !== undefined);

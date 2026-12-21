@@ -17,6 +17,7 @@ import { ModelWriter } from './model-write.js';
 import { snapshotModel } from './model-ops.js';
 import { readSite, siteToPlan, placeBuilding } from './model-site.js';
 import { readConstraints, siteFindings, siteProblems } from './model-site-constraints.js';
+import { readPlot, plotMeasures, plotProblems } from './model-site-plot.js';
 import { siteOf as placeOf } from './daylight-bim-sky.js';
 import { t } from './i18n.js';
 
@@ -37,6 +38,15 @@ export function siteTools({ env, E }) {
     const probs = siteProblems(w, { t, levelName: lv });
     const fs = siteFindings(w, null, all);
     return probs.map((p, i) => ({ wall: fs[i]?.wall ?? p.about?.[0]?.id ?? null, line: fs[i]?.kind || null, name: p.about?.[1]?.label || fs[i]?.name || null, text: p.text }));
+  };
+  /** MW.1047: the typed plot limits, the model's own figures for them and the warnings (nothing is written). */
+  const plotOut = (w) => {
+    try {
+      const l = readPlot(w), m = plotMeasures(w);
+      return { limits: { max_height_mm: l.maxHeight, height_from_level: l.heightFrom || null, max_coverage_percent: l.maxCoverage, max_floor_area_ratio: l.maxRatio, reference: l.reference || null },
+        measures: { site_area_m2: m.siteArea_m2 === null ? null : r2(m.siteArea_m2), height_mm: m.height ? r1(m.height.value) : null, height_from: m.height?.from || null, covered_m2: m.covered_m2 === null ? null : r2(m.covered_m2), coverage_percent: m.coverage === null ? null : r1(m.coverage), floor_m2: m.floor_m2 === null ? null : r2(m.floor_m2), floor_area_ratio: m.ratio === null ? null : r2(m.ratio), notes: m.notes },
+        problems: plotProblems(w, { t }).map((p) => p.text) };
+    } catch (e) { return null; }
   };
   const placeOut = (w, site, level) => ({ at: site.building ? site.building.at.map(r1) : null, angle_deg: site.building ? r2(site.building.angle) : null, level: level?.name });
   return [
@@ -68,6 +78,7 @@ export function siteTools({ env, E }) {
           place: sky ? { lat: sky.lat, lon: sky.lon, height_m: r2(sky.elevation) } : null,
           levels: levels.map((l) => ({ name: l.name, elevation_mm: r1(l.elevation) })),
           warnings,
+          plot: plotOut(w),
         };
       },
     },

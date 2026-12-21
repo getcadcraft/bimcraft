@@ -18,17 +18,20 @@
  */
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
-import { PURCHASE_FIELDS, cleanPurchase, purchaseList } from './purchase.js';
+import { PURCHASE_FIELDS, ORDER_FIELDS, cleanPurchase, purchaseList, parseLeadDays, addDays } from './purchase.js';
 import { setPurchaseOp, purchaseEntries, readPurchaseOf } from './purchase-model.js';
 import { familyById } from './mep/oem-families.js';
 import { saveFamily } from './mep/pipe-specs-model.js';
 
-const FIELD_ATTR = { supplier: 'supplier', partNo: 'partno', price: 'price', currency: 'currency', leadDays: 'lead', link: 'link', quoted: 'quoted', note: 'note' };
+const FIELD_ATTR = { supplier: 'supplier', partNo: 'partno', price: 'price', currency: 'currency', leadDays: 'lead', link: 'link', quoted: 'quoted', note: 'note', orderNo: 'orderno', ordered: 'ordered', due: 'due', received: 'received' };
+const SHOWS = ['all', 'toorder', 'onorder', 'late', 'received'];
+const localDate = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const KEY = 'bimcraft.purchase';
 
 export function mountPurchase({ modelUi, t, status }) {
   let A = null;
   const R = { list: [], sched: null };
+  let show = 'all';
   let last = { container: null, ids: [] }, userOpen = null;
   let remembered = {};
   try { remembered = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { remembered = {}; }
@@ -40,7 +43,7 @@ export function mountPurchase({ modelUi, t, status }) {
     if (!w) return [];
     try { return purchaseEntries(w).map((e) => (e.kind === 'generic' ? { ...e, name: t('purchase.generic', { kind: valveName(e.valveKind), size: e.size }) } : e)); } catch (e) { console.error(e); return []; }
   }
-  function list() { return purchaseList(entries(), { t }); }
+  function list() { return purchaseList(entries(), { t, today: localDate(), show }); }
 
   /** What one picked element is, for the Purchase block: { kind: 'element' | 'family', guid, purchase, family?, same: [guids of the same object] }. */
   function what(w, id) {
@@ -60,14 +63,23 @@ export function mountPurchase({ modelUi, t, status }) {
   function form(cur, attrPrefix = 'data-purchase-') {
     const f = {};
     const rows = [];
+    const orderRows = [];
     for (const k of Object.keys(PURCHASE_FIELDS)) {
-      const type = k === 'quoted' ? 'date' : k === 'link' ? 'url' : 'text';
+      const isOrder = ORDER_FIELDS.includes(k);
+      const type = k === 'quoted' || k === 'ordered' || k === 'due' || k === 'received' ? 'date' : k === 'link' ? 'url' : 'text';
       const ph = k === 'currency' ? (remembered.currency || 'USD') : k === 'leadDays' ? t('purchase.lead.hint') : k === 'price' ? '0.00' : k === 'link' ? 'https://' : '';
       const i = el('input', { type, className: 'bc-input', value: cur?.[k] || (k === 'currency' && !cur ? remembered.currency || '' : ''), [attrPrefix + FIELD_ATTR[k]]: '', 'aria-label': t('purchase.f.' + FIELD_ATTR[k]), ...(ph ? { placeholder: ph } : {}), size: k === 'currency' ? 4 : k === 'price' || k === 'leadDays' ? 8 : 16 });
       f[k] = i;
-      rows.push(el('dt', {}, t('purchase.f.' + FIELD_ATTR[k])), el('dd', {}, i));
+      (isOrder ? orderRows : rows).push(el('dt', {}, t('purchase.f.' + FIELD_ATTR[k])), el('dd', {}, i));
     }
-    return { f, rows, read: () => Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value])) };
+    // the due date fills itself from the order date and the lead time, while it is empty
+    const fillDue = () => {
+      if (!f.ordered.value || f.due.value || !/^\d{4}-\d{2}-\d{2}$/.test(f.ordered.value)) return;
+      const n = parseLeadDays(f.leadDays.value);
+      if (n !== null && f.leadDays.value.trim()) f.due.value = addDays(f.ordered.value, n);
+    };
+    f.ordered.addEventListener('input', fillDue); f.ordered.addEventListener('change', fillDue);
+    return { f, rows, orderRows, fillDue, read: () => Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value])) };
   }
 
   function decorate(container, ids) {
@@ -81,11 +93,13 @@ export function mountPurchase({ modelUi, t, status }) {
     const fam = ws.length === 1 && ws[0].kind === 'family' ? ws[0].family : null;
     if (ws.some((x) => x.kind === 'family') && !fam) return;
     const cur = ws.length === 1 ? ws[0].purchase : (ws.every((x) => JSON.stringify(x.purchase) === JSON.stringify(ws[0].purchase)) ? ws[0].purchase : null);
-    const { rows, read } = form(cur);
+    const { rows, orderRows, read, fillDue } = form(cur);
     const same = !fam && ws.length === 1 ? ws[0].same : [];
     const all = same.length ? el('input', { type: 'checkbox', 'data-purchase-all': '', checked: true }) : null;
     const err = el('p', { className: 'bc-input-err', role: 'alert', hidden: true, 'data-purchase-err': '' });
     const save = (raw) => {
+      if (fam) raw = Object.fromEntries(Object.entries(raw).filter(([k]) => !ORDER_FIELDS.includes(k)));
+      else if (Object.keys(raw).length) { fillDue(); raw = read(); }
       const c = cleanPurchase(raw);
       if (c.errors.length) { err.textContent = c.errors.map((e) => t(e.key)).join(' '); err.hidden = false; return; }
       err.hidden = true;
@@ -94,8 +108,9 @@ export function mountPurchase({ modelUi, t, status }) {
       const onError = (e, text) => { why = e.key ? t(e.key) : text || e.message; };
       if (fam) A.commit(saveFamily({ ...fam, purchase: c.purchase }), { label: t('purchase.title'), verb: t('model.verb.changed'), select: A.selectedKeys(), onError });
       else {
-        const guids = [...ws.map((x) => x.guid).filter(Boolean), ...(all?.checked ? same : [])];
-        A.commit(setPurchaseOp(guids, raw), { label: t('purchase.title'), verb: t('model.verb.changed'), select: A.selectedKeys(), onError });
+        const own = ws.map((x) => x.guid).filter(Boolean), others = all?.checked ? same : [];
+        const guids = [...own, ...others];
+        A.commit(setPurchaseOp(guids, raw, others), { label: t('purchase.title'), verb: t('model.verb.changed'), select: A.selectedKeys(), onError });
         if (!why) status(t(Object.keys(c.purchase).length ? 'purchase.saved' : 'purchase.cleared', { n: guids.length }));
       }
       if (why) status(why, true);
@@ -106,7 +121,8 @@ export function mountPurchase({ modelUi, t, status }) {
       el('summary', {}, t('purchase.title') + (cur?.price ? ': ' + (cur.currency ? cur.currency + ' ' : '') + cur.price : '')),
       fam ? el('p', { className: 'bc-sub', 'data-purchase-family': fam.id }, t('purchase.family', { name: fam.name })) : null,
       el('dl', { className: 'bc-dl' }, ...rows,
-        all ? el('dt', {}, '') : null, all ? el('dd', {}, el('label', {}, all, ' ' + t('purchase.all', { n: same.length + 1 }))) : null,
+        ...(fam ? [] : [el('dt', { className: 'bc-sub', 'data-purchase-order': '' }, t('purchase.order.head')), el('dd', {}), ...orderRows]),
+        all ? el('dt', {}, '') : null, all ? el('dd', {}, el('label', {}, all, ' ' + t('purchase.all', { n: same.length + 1 })), el('br'), el('small', { className: 'bc-muted', 'data-purchase-order-note': '' }, t('purchase.order.note'))) : null,
         el('dt', {}, ''), el('dd', { className: 'bc-lib-actions' }, btn('data-purchase-save', t('purchase.save'), () => save(read()), 'btn-plot'), cur ? btn('data-purchase-clear', t('purchase.clear'), () => save({})) : null)),
       err,
       el('p', { className: 'bc-muted' }, t('purchase.about')));
@@ -129,6 +145,25 @@ export function mountPurchase({ modelUi, t, status }) {
       if (last.container?.isConnected && last.container.querySelector('[data-purchase]')) decorate(last.container, last.ids);
     },
     schedules() { try { return W() && entries().length ? { purchase: schedule() } : {}; } catch (e) { console.error(e); return {}; } },
+    scheduleRendered(kind, sc, box) {
+      box?.parentNode?.querySelectorAll('[data-purchase-filter], [data-purchase-totals]').forEach((n) => n.remove());
+      if (kind !== 'purchase' || !box || !R.sched) { if (kind === 'purchase') console.warn('purchase: no schedule to decorate', !!box, !!R.sched); return; }
+      const L = R.sched;
+      const sel = el('select', { className: 'bc-input', 'data-purchase-show': '', 'aria-label': t('purchase.show.label') }, ...SHOWS.map((v) => el('option', { value: v, selected: v === show }, t('purchase.show.' + v))));
+      sel.addEventListener('change', () => { show = sel.value; A.refresh(); });
+      // outside the table's box: the office layouts redraw the box's children after this runs
+      const host = box.parentNode;
+      host.querySelectorAll('[data-purchase-filter], [data-purchase-totals]').forEach((n) => n.remove());
+      box.before(el('p', { 'data-purchase-filter': '' }, el('label', {}, t('purchase.show.label') + ' ', sel)));
+      const money = (m) => Object.keys(m).filter((c) => m[c]).map((c) => (c ? c + ' ' : '') + m[c].toFixed(2)).join(' + ') || '0';
+      box.after(el('p', { 'data-purchase-totals': '' }, t('purchase.totals.state', { toorder: money(L.status.toorder), onorder: money(L.status.onorder), received: money(L.status.received) }) + ' ',
+        el('span', { 'data-purchase-late': String(L.late), className: L.late ? 'bc-late' : '' }, t('purchase.late.n', { n: L.late }))));
+      // after the layouts drew the table: a late line carries a class (and the word Late in its Status cell)
+      setTimeout(() => {
+        const trs = [...box.querySelectorAll('tbody tr')];
+        if (trs.length === L.lines.length) trs.forEach((tr, i) => { if (L.lines[i].late) { tr.classList.add('bc-late'); tr.setAttribute('data-late', ''); tr.style.fontWeight = '600'; } });
+      }, 0);
+    },
     scheduleKeys(kind, i) { return kind === 'purchase' && R.sched?.ids?.[i] ? R.sched.ids[i].map((id) => A.kb() + id) : []; },
   });
   const api = {

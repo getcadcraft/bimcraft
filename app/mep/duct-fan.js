@@ -134,6 +134,35 @@ export function workingPoint(fan, design) {
     design: { qLps: design.qLps, pPa: design.pPa }, chart: { fan: fanLine, system: sys, point: m.status === 'ok' ? [m.q, m.p] : null, top } };
 }
 
+/**
+ * compareFans(list, design) → several typed fans read against the SAME duct system, side by side (each row is workingPoint's answer for that fan).
+ *   list: [{ name, points, shutoffPa, effPct }…]   design: { qLps, pPa }
+ *   → { rows: [{ name, ok, key?, status, q, p, pct, short, leftOfPeak, shaftW, sfp }], best, chart: { fans: [{ name, points }…], system, top } }
+ *   best: the index of the row that meets the system, is not left of its peak and reaches the design airflow with the least to spare; -1 when none does.
+ */
+export function compareFans(list, design) {
+  const fans = Array.isArray(list) ? list.slice(0, 6) : [];
+  const wps = fans.map((f) => workingPoint(f, design));
+  const rows = wps.map((w, i) => {
+    const name = String(fans[i]?.name ?? '');
+    if (!w.ok) return { name, ok: false, key: w.key, status: 'error', q: null, p: null, pct: null, short: false, leftOfPeak: false, shaftW: null, sfp: null };
+    return { name, ok: true, status: w.status, q: w.q, p: w.p, pct: w.pct, short: w.status === 'ok' && w.pct < 100 - 1e-9, leftOfPeak: w.leftOfPeak, shaftW: w.shaftW, sfp: w.sfp };
+  });
+  let best = -1;
+  rows.forEach((r, i) => { if (r.ok && r.status === 'ok' && !r.leftOfPeak && r.pct >= 100 - 1e-9 && (best < 0 || r.pct < rows[best].pct)) best = i; });
+  const good = wps.filter((w) => w.ok);
+  const top = good.length ? Math.max(...good.map((w) => w.chart.top)) : 0;
+  const lines = wps.map((w, i) => {
+    if (!w.ok) return { name: rows[i].name, points: [] };
+    const pts = [];
+    for (let j = 0; j <= 60; j++) { const q = top * j / 60; if (q >= w.curve.qMin - 1e-9 && q <= w.curve.qMax + 1e-9) pts.push([q, w.curve.p(q)]); }
+    return { name: rows[i].name, points: pts };
+  });
+  let system = [];
+  if (good.length) { const k = good[0].k; for (let j = 0; j <= 60; j++) { const q = top * j / 60; system.push([q, k * q * q]); } }
+  return { rows, best, design: good[0]?.design ?? null, chart: { fans: lines, system, top } };
+}
+
 // ---------------------------------------------------------------------------------------------------- the balancing table
 const RMIN = 1e-12;
 const cond = (R) => (R === Infinity ? 0 : 1 / Math.sqrt(Math.max(R, RMIN)));

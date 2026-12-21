@@ -128,7 +128,6 @@ export function developMass({ guid, typeKey = 'ext-2x6', roof = false }) {
     // MW.966: a roof only when asked, of the kind the mass states (a city model's), else flat (change it in Properties). A kind this footprint cannot take falls back.
     let kind = roof ? m.roofKind || 'flat' : '';
     if (kind === 'gable' && m.pts.length !== 4 && !gableEnds(m.pts).length) kind = 'hip';
-    if (kind === 'barrel' && m.pts.length !== 4) kind = 'flat';
     const made = buildShellIn(w, { levels, pts: m.pts, topHeight: m.floorHeight, wallType: typeKey, roof: kind, pitch: m.pitch || 30, overhang: m.roofKind ? 300 : 0 });
     const { walls, floors, roofs } = made;
     if (m.attrs) w.upsertPset(m.building, CITY_PSET, Object.entries(m.attrs).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, 'IFCLABEL', String(v)]));

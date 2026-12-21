@@ -34,6 +34,7 @@ export function cleanSet(s) {
   if (!s || typeof s !== 'object' || !s.id) return null;
   const out = { id: str(s.id, 40), name: str(s.name, LIMITS.name).trim() || 'Set', sheets: [...new Set((Array.isArray(s.sheets) ? s.sheets : []).map((x) => str(x, 64)).filter(Boolean))].slice(0, LIMITS.sheetsPerSet), out: OUTS.includes(s.out) ? s.out : 'pdf-one' };
   if (s.cad) out.cad = str(s.cad, 20);
+  if (s.layout === 'paper') out.layout = 'paper';   // MW.1144: CAD files as each sheet is laid out; none = true size, as every older set
   if (s.setup) out.setup = str(s.setup, 60);   // MW.707: the export setup a CAD publish uses, by name
   if (s.naming) out.naming = str(s.naming, 120);
   return out;
@@ -125,6 +126,17 @@ export function receiptsForIssue(receipts, issue) {
 export function fileNames(sheets, { pattern = DEFAULT_NAMING, set = '', date = '', ext = 'pdf' } = {}) {
   return uniqueNames(sheets.map((s) => fileName(pattern, { number: s.number, title: s.title, revision: s.revision || '', set, date }) + '.' + ext));
 }
+const TOL = 1;   // mm: boxes that share or pass by no more than this are fine
+/** The first two views whose boxes share more than 1 mm in both directions, or null. */
+export function overlapping(views) {
+  for (let a = 0; a < views.length; a++) for (let b = a + 1; b < views.length; b++) {
+    const p = views[a].box, q = views[b].box;
+    if (Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > TOL && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > TOL) return [views[a], views[b]];
+  }
+  return null;
+}
+/** A view box passes the drawing area [x0, y0, x1, y1] by more than 1 mm. */
+export const offArea = (box, area) => area[0] - box[0] > TOL || area[1] - box[1] > TOL || box[2] - area[2] > TOL || box[3] - area[3] > TOL;
 /** What is not ready, as advice: an empty sheet (no items beyond its frame is judged by the caller as `empty`), a placed view that is gone, no revision when the set has issued sheets. */
 export function advice(sheets, { issued = false, gone = () => false, empty = () => false } = {}) {
   const out = [];
@@ -132,6 +144,13 @@ export function advice(sheets, { issued = false, gone = () => false, empty = () 
     if (empty(s)) out.push({ kind: 'empty', sheet: sheetKey(s) });
     if (s.missing?.length) out.push({ kind: 'gone', sheet: sheetKey(s) });   // composeSheet: placed views whose view is no longer there
     else for (const v of s.views || []) if (gone(v, s)) { out.push({ kind: 'gone', sheet: sheetKey(s), view: v.ref }); break; }
+  }
+  for (const s of sheets) {   // MW.1029: views that overlap or leave the drawing area, and title block words that did not fit (a view's title sits under its box and may touch)
+    const vs = (s.views || []).filter((v) => Array.isArray(v.box) && v.box.length === 4 && v.box.every(Number.isFinite)), ar = Array.isArray(s.area) && s.area.length === 4 && s.area.every(Number.isFinite) ? s.area : null;
+    const lap = overlapping(vs);
+    if (lap) out.push({ kind: 'overlap', sheet: sheetKey(s), views: lap.map((v) => ({ i: v.i, ref: v.ref, title: v.title || v.ref })) });
+    if (ar && vs.some((v) => offArea(v.box, ar))) out.push({ kind: 'offpage', sheet: sheetKey(s), views: vs.filter((v) => offArea(v.box, ar)).map((v) => ({ i: v.i, ref: v.ref, title: v.title || v.ref })) });
+    if (s.titleCut?.length) out.push({ kind: 'titlefit', sheet: sheetKey(s), cut: [...s.titleCut] });
   }
   if (issued) for (const s of sheets) if (!String(s.revision || s.fields?.revision || '').trim()) out.push({ kind: 'norev', sheet: sheetKey(s) });
   return out;

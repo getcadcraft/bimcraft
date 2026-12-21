@@ -11,7 +11,7 @@ import { openingType, openingTypeName } from './model-openings.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen } from './model-units.js';
 
-const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings'];
+const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'stairs', 'ramps', 'railings', 'roofs'];
 
 export function mountElementPaste(ctx) {
   const { MS, S, root, host, ed, commit, picked, passesEdit, selectedKeys, show, exts } = ctx;
@@ -23,16 +23,20 @@ export function mountElementPaste(ctx) {
     if (!ed()) return null;
     const p = picked(), keys = selectedKeys();
     if (!p.count || passesEdit(p)) return null;   // only placed library items: bimcraft.js copies those
-    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [] };
+    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [], stairs: [], ramps: [], railings: [], roofs: [] };
     let left = Math.max(0, keys.length - p.count);
     for (const d of p.derived) {
       if (d.kind === 'floor') spec.floors.push(d.guid);
       else if (d.kind === 'ceiling') spec.ceilings.push(d.guid);
+      else if (d.kind === 'roof') spec.roofs.push(d.guid);   // MW.1064
       else if (d.kind !== 'room') left++;
     }
     for (const q of p.ext) {
       if (q.it.kind === 'column') spec.columns.push(q.it.guid);
       else if (q.it.kind === 'beam') spec.beams.push(q.it.guid);
+      else if (q.it.kind === 'stair') spec.stairs.push(q.it.guid);   // MW.1064
+      else if (q.it.kind === 'ramp') spec.ramps.push(q.it.guid);
+      else if (q.it.kind === 'railing') spec.railings.push(q.it.guid);
       else left++;
     }
     const data = collectDrawn(new ModelWriter(ed().W, ed().api, ed().mid), spec);
@@ -62,13 +66,13 @@ export function mountElementPaste(ctx) {
   }
   const bad = (r) => r.skipped.length > 0 || r.above.length > 0 || r.library > 0 || r.kept.length > 0;
 
-  function run(clip, spec, sameModel) {
+  function run(clip, spec, sameModel, extra = '') {
     let go;
     try { go = pasteDrawn(clip.data, { ...spec, sameModel }); } catch (e) { say(t('model.err.failed', { why: e.message || e }), true); return false; }
     let told = false;
     commit((editor) => {
       const res = go(editor);
-      if (!told) { told = true; last = report(res); lastBad = bad(res); queueMicrotask(() => say(last, lastBad)); }
+      if (!told) { told = true; last = report(res) + (extra ? ' ' + extra : ''); lastBad = bad(res) || !!extra; queueMicrotask(() => say(last, lastBad)); }
       return res;
     }, { label: t('drawnclip.label', { n: clip.count }), verb: t('drawnclip.verb'), onError: (err, why) => say(err.report ? report(err.report) : why, true) });
     return true;
@@ -81,22 +85,30 @@ export function mountElementPaste(ctx) {
     return false;
   }
 
+  /** The chooser of levels of this model, shared by Paste to levels and Insert from a model file: { node, boxes, chosen() }. */
+  MS.levelChooser = (onChange) => {
+    const boxes = S.data.levels.map((l) => ({ l, box: el('input', { type: 'checkbox', value: l.guid, 'data-paste-level': l.name }) }));
+    const node = el('div', { className: 'bc-ctl-list', role: 'group', 'aria-label': t('copylv.levels') },
+      ...boxes.slice().reverse().map((b) => el('label', { className: 'bc-check' }, b.box, el('span', {}, b.l.name))));
+    node.addEventListener('change', () => onChange?.());
+    return { node, boxes, chosen: () => boxes.filter((b) => b.box.checked).map((b) => b.l.guid) };
+  };
+  MS.drawnReport = (r) => report(r);
+  MS.drawnRun = (clip, spec, sameModel, extra) => (ready() ? run(clip, spec, sameModel, extra) : false);
+
   function levelsDialog(clip, sameModel) {
-    const levels = S.data.levels;
-    const boxes = levels.map((l) => ({ l, box: el('input', { type: 'checkbox', value: l.guid, 'data-paste-level': l.name }) }));
     const ok = el('button', { type: 'submit', className: 'btn-plot btn-sm-cc', value: 'ok', 'data-paste-ok': '', disabled: true }, t('drawnclip.dialog.ok'));
+    const chooser = MS.levelChooser(() => { ok.disabled = !chooser.chosen().length; });
     const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-paste-h', 'data-paste-dialog': '' },
       el('form', { method: 'dialog' },
         el('h2', { className: 'bc-h', id: 'bc-paste-h' }, t('drawnclip.dialog.title')),
         el('p', {}, clip.file ? t('drawnclip.dialog.what', { n: clip.count, file: clip.file }) : t('drawnclip.dialog.what.nofile', { n: clip.count })),
-        el('div', { className: 'bc-ctl-list', role: 'group', 'aria-label': t('copylv.levels') },
-          ...boxes.slice().reverse().map((b) => el('label', { className: 'bc-check' }, b.box, el('span', {}, b.l.name)))),
+        chooser.node,
         el('p', { className: 'bc-muted' }, t('drawnclip.dialog.rules')),
         el('p', { className: 'bc-lib-actions' }, ok, el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'cancel' }, t('model.gp.cancel')))));
-    dlg.addEventListener('change', () => { ok.disabled = !boxes.some((b) => b.box.checked); });
     dlg.querySelector('form').addEventListener('submit', (e) => {
       if (e.submitter?.value !== 'ok') return;
-      run(clip, { mode: 'levels', levels: boxes.filter((b) => b.box.checked).map((b) => b.l.guid) }, sameModel);
+      run(clip, { mode: 'levels', levels: chooser.chosen() }, sameModel);
     });
     dlg.addEventListener('close', () => dlg.remove());
     root.append(dlg);

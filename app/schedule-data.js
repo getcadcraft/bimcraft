@@ -24,13 +24,14 @@ import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFa
 import { readMethodSetting } from './quantity-method.js';
 import { readMaterials } from './project-materials.js';
 import { readProjectClassification, effectiveCodes } from './classify-model.js';
-import { addClassificationColumns } from './classify-schedule.js';
+import { systemById } from './classify/classify.js';   // MW.1147: a system's name for the Group by list
+import { addClassificationColumns, offerClassGroups, CLS_PREFIX } from './classify-schedule.js';
 import { readFinishes, finishSchedules } from './finishes-model.js';
 import { revealLength } from './opening-heads.js';   // MW.266
 import { readCurtains, curtainSchedule } from './curtains-model.js';   // 0.13 MW.54
 import { readWallFinishes, finishRows as wallFinishRows, finishSchedules as wallFinishSchedules } from './finishes/wall-finishes.js';   // 0.10 BK.130
 import { layerInputs, layerQuantities, layerSchedule } from './layer-quantities.js';
-import { describeSchedule, withProps, formulaColumns, layOut, flat, officeStandard, fmtVol } from './schedule-layouts.js';
+import { describeSchedule, withProps, formulaColumns, layOut, classGrouped, flat, officeStandard, fmtVol } from './schedule-layouts.js';
 
 export const FINISH_KEYS = ['roomfinishes', 'wallfinishes', 'zonefinishes', 'finishtotals', 'finishmaterials', 'wallpaper', 'curtains'];   // wallpaper (0.13 MW.53): only when a finish is sold in rolls; curtains (0.13 MW.54): only when a window has a curtain or blind
 /** 0.11 BK.130 (bim-core-11): the wall-face finish schedules (only present when the file has wall finishes). */
@@ -116,6 +117,7 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
   try { withModelColumns(all, ed, { t, fmtLen: opts.fmtLen, unit: opts.unit }); } catch (e) { console.error(e); }
   try {
     const rec = readProjectClassification(w);
+    if (rec.systems.length) offerClassGroups(all, { systems: rec.systems.map((s) => ({ id: s, name: systemById(s)?.name || s })), codes: (sys) => effectiveCodes(w, sys) });   // MW.1147
     if (rec.schedules && rec.systems.length) addClassificationColumns(all, { systems: rec.systems, codes: (sys) => effectiveCodes(w, sys), label: (s) => s, varies: t('classify.varies') });
   } catch (e) { /* no classification in this file */ }
   return { all, snap, w, loopsFor };
@@ -142,7 +144,9 @@ const withFormulaIds = (columns, table, from) => [...columns, ...table.cols.slic
 export function fillSetup(all, setup, { w, units, t, project = '', standard = officeStandard() }) {
   const src = all[setup.source];
   if (!src || !src.table) return null;
-  const p = withProps({ ...src.table, title: setup.name }, setup.props, w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } });
+  const base0 = { ...src.table, title: setup.name };
+  const split = typeof setup.layout?.groupBy === 'string' && setup.layout.groupBy.startsWith(CLS_PREFIX) ? classGrouped(base0, setup.layout, t).table : base0;   // MW.1147: rows split by code before the property columns are read
+  const p = withProps(split, setup.props, w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } });
   const f = formulaColumns(p.table, setup.formulas, { units, t });   // MW.203
   const layout = setup.layout?.columns && setup.formulas?.length ? { ...setup.layout, columns: withFormulaIds(setup.layout.columns, f.table, p.table.cols.length) } : setup.layout;
   const r = layOut(f.table, layout, { units, t, project, standard });

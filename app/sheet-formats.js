@@ -51,6 +51,15 @@ function cleanSvgBlock(o, name) {
   if (!p.ok) return { ok: false, error: 'model.err.sf.svg' };
   return { ok: true, value: { name, place: 'svg', size: 0, fields: p.fields, svg } };
 }
+export const LOGO_MAX_CHARS = 200_000, LOGO_MAX_PX = 4000;
+/** A title block's logo: a PNG or JPEG data URL of at most 200 000 characters with pixel sizes 1 to 4000. → { ok: true, value } | { ok: false, error } (never an SVG, never another kind of address). */
+export function cleanLogo(l) {
+  const image = typeof l?.image === 'string' ? l.image : '', w = Number(l?.w), h = Number(l?.h);
+  if (image.length > LOGO_MAX_CHARS) return { ok: false, error: 'model.err.sf.logosize' };
+  if (!/^data:image\/(?:png|jpeg);base64,(?:iVBORw0KGgo|\/9j\/)[A-Za-z0-9+/]*={0,2}$/.test(image)) return { ok: false, error: 'model.err.sf.logo' };
+  if (!(Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1 && w <= LOGO_MAX_PX && h <= LOGO_MAX_PX)) return { ok: false, error: 'model.err.sf.logo' };
+  return { ok: true, value: { image, w, h } };
+}
 export function cleanTitleBlock(o) {
   if (o?.place === 'svg') { const nm = clean(o?.name); return nm ? cleanSvgBlock(o, nm) : { ok: false, error: 'model.err.sf.name' }; }
   const name = clean(o?.name), place = o?.place === 'right' ? 'right' : 'bottom', size = num(o?.size ?? (place === 'right' ? 70 : 18));
@@ -63,7 +72,11 @@ export function cleanTitleBlock(o) {
     seen.add(key);
     fields.push({ key, label: clean(f?.label, 40), size: f?.size === 'large' ? 'large' : 'normal' });
   }
-  return { ok: true, value: { name, place, size, fields } };
+  const value = { name, place, size, fields };
+  let logoError = '';
+  if (o?.logo !== undefined && o?.logo !== null) { const lg = cleanLogo(o.logo); if (lg.ok) value.logo = lg.value; else logoError = lg.error; }   // absent = as before; a bad one is dropped
+  if (place === 'right' && o?.revisions !== undefined) { const r = Math.round(Number(o.revisions)); if (r >= 1 && r <= 10) value.revisions = r; }
+  return { ok: true, value, ...(logoError ? { logoError } : {}) };
 }
 export function readFormats(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, FORMATS_PSET), formats = [...BUILTIN_FORMATS], titleBlocks = [...BUILTIN_TITLEBLOCKS];
@@ -93,6 +106,7 @@ export function saveFormat(spec) {
     const kind = S.kind === 'titleblock' ? 'titleblock' : 'format';
     const r = kind === 'format' ? cleanFormat(S) : cleanTitleBlock(S);
     if (!r.ok) refuse(r.error);
+    if (r.logoError && kind === 'titleblock') refuse(r.logoError);
     const have = readFormats(w)[kind === 'format' ? 'formats' : 'titleBlocks'];
     if (fixed && !have.some((x) => x.id === fixed && !x.builtin)) refuse('model.err.sf.gone');
     if (have.some((x) => x.name === r.value.name && x.id !== fixed && !x.builtin)) refuse('model.err.sf.name');
@@ -114,7 +128,7 @@ export function libraryText({ formats = [], titleBlocks = [] }) {
   return JSON.stringify({ format: LIB, version: 1, formats: formats.filter((f) => !f.builtin).map(strip), titleBlocks: titleBlocks.filter((f) => !f.builtin).map(strip) }, null, 1) + '\n';
 }
 export function readLibrary(text) {
-  const o = json(String(text || '').slice(0, 1_000_000));
+  const o = json(String(text || '').slice(0, 12_000_000));
   if (!o || o.format !== LIB) return { ok: false, error: 'format' };
   if (o.version !== 1) return { ok: false, error: 'version' };
   const formats = (Array.isArray(o.formats) ? o.formats : []).slice(0, 200).map(cleanFormat).filter((r) => r.ok).map((r) => r.value);

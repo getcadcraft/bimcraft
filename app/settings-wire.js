@@ -22,6 +22,8 @@ export function mountSettingsWire(ctx) {
     if (v.dwgStart === '3d' || v.dwgStart === '2d') settings.dwgStart = v.dwgStart;
     if (typeof v.idsEmbed === 'boolean') settings.idsEmbed = v.idsEmbed;
     if (typeof v.exportReview === 'boolean') settings.exportReview = v.exportReview;
+    if (typeof v.saveRoomCheck === 'boolean') settings.saveRoomCheck = v.saveRoomCheck;   // MW.1008
+    if (typeof v.offerAdopt === 'boolean') settings.offerAdopt = v.offerAdopt;   // MW.1097
     if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
     if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
     if (v.planDrag === 'pan' || v.planDrag === 'select') settings.planDrag = v.planDrag;   // m-1711

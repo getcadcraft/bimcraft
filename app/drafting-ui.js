@@ -69,6 +69,7 @@ export function mountDrafting(modelUi, views) {
   function bindRow() {
     const pat = $('[data-dr-pattern]'), sc = $('[data-dr-scale]'), room = $('[data-dr-room]');
     if (pat && !pat.dataset.bound) { pat.dataset.bound = '1'; pat.addEventListener('change', () => { D.pattern = pat.value; if (sc) sc.value = String(patternScale()); }); }
+    if (pat) D.lib = library();   // FX.1189 (3): a pattern made elsewhere (Project materials, an import) is in the list the moment the tool is picked, not after the view is switched
     if (pat) {   // MW.658: the project's own patterns after the built-in ones (their names are people's words: text only)
       for (const o of [...pat.options]) if (isPatKey(o.value)) o.remove();
       for (const p of D.lib) { const o = document.createElement('option'); o.value = patKey(p.name); o.textContent = p.name; pat.append(o); }

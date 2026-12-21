@@ -1,9 +1,9 @@
 ---
 title: Copy, paste and duplicate library items
-summary: Copy a placed library item and paste it where you click, in place beside the original, or into another model; copy drawn walls, doors and floors into another model or to several levels; undo and redo.
+summary: Copy a placed library item and paste it where you click, in place beside the original, or into another model; copy drawn walls, doors, floors, stairs and roofs into another model or to several levels, or insert them from a model file; undo and redo.
 section: tasks
 order: 155
-keywords: paste into another model, paste to levels, copy walls, copy between models, another project, copy to levels, copy to floors, repeat floors, typical floor, storeys, copy, paste, duplicate, clipboard, paste in place, cut, delete, select all, undo, redo, edit menu, more, library item, placement, repeat, array
+keywords: insert from a model file, insert model, bring in levels, copy stairs, copy roof, paste into another model, paste to levels, copy walls, copy between models, another project, copy to levels, copy to floors, repeat floors, typical floor, storeys, copy, paste, duplicate, clipboard, paste in place, cut, delete, select all, undo, redo, edit menu, more, library item, placement, repeat, array
 ---
 
 ## What you'll do
@@ -37,7 +37,7 @@ The commands are in the toolbar above the model: {{ui:Undo}}, {{ui:Redo}}, {{ui:
 
 Put a finished layout on several floors in one step. This is in the lab build (0.14).
 
-1. In the plan, pick the walls, doors, windows, columns, beams, floors or ceilings drawn in BimCraft ({{key:Mod}}+click adds to the pick).
+1. In the plan, pick the walls, doors, windows, columns, beams, floors, ceilings or pipe and duct runs drawn in BimCraft ({{key:Mod}}+click adds to the pick). Runs are in the lab build (0.16).
 2. Choose {{ui:Copy to levels}} from {{ui:More}} or the right-click menu. In the PRO-cad1 Ribbon it is also on the {{ui:Modify}} tab, under the arrow beside {{ui:Copy}}.
 3. Tick the levels, or press {{ui:All above}} or {{ui:All below}}.
 4. Press {{ui:Copy}}.
@@ -46,15 +46,18 @@ Put a finished layout on several floors in one step. This is in the lab build (0
 - A top that goes to the level above does the same on the new level. Where there is no level above, it keeps the height it had.
 - A wall takes its doors, windows and niches with it. A door or window picked without its wall goes into the wall at the same place on the other level; if there is none, it is skipped and named.
 - A floor or ceiling needs the room, or the building outline, on that level.
-- Rooms, tags and dimensions are not copied: new rooms appear inside closed walls. Roofs, stairs and library items are not copied either.
+- Rooms, tags and dimensions are not copied: new rooms appear inside closed walls. Library items are not copied either. Stairs, ramps, railings and roofs are: see [Insert from a model file](topic:copy-paste#insert-from-a-model-file).
 - To copy everything drawn on one level without picking it, use [Copy this level](topic:draw-walls#levels).
 - Levels that already have walls get the copies added to them; the dialog says which.
+- A pipe or duct run, a cable tray too, goes along with its size, material, system and valves, at the same height above the new level. Its elbows, tees and valve fittings are made again on each level, and the copies join the same system, not a second one of the same name. A riser is copied as drawn, so it can overlap the riser of the level above; that is your choice, and nothing checks it.
+- Equipment, fixtures, instrument tags and line numbers are not copied. A run end that was fixed to equipment stays at the same point as a free end.
+- If the runs cannot be laid out on a level (for example a leg would be too short against a run already there), none of that level's runs is made; the status line names the level and the reason, the other levels and the other kinds are made, and that level is left as it was.
 
 The status line gives the counts for each level, and one {{ui:Undo}} removes all of them. Copies are separate elements: changing the original later does not change them.
 
 ## Walls, doors and floors into another model
 
-Walls, doors, windows, floors, ceilings, columns and beams drawn in BimCraft can be copied into the same model, another model, or BimCraft in another tab of this browser. This is in the lab build (0.15).
+Walls, doors, windows, floors, ceilings, columns, beams, stairs, ramps, railings and roofs drawn in BimCraft can be copied into the same model, another model, or BimCraft in another tab of this browser. This is in the lab build (0.15).
 
 1. In the model you copy from, pick the elements ({{key:Mod}}+click adds to the pick, {{key:Mod+A}} picks everything shown).
 2. Press {{key:Mod+C}} or click {{ui:Copy}}. The status line says how many elements were copied.
@@ -84,7 +87,27 @@ What the status line tells you:
 
 One {{ui:Undo}} removes the whole paste. Saved as IFC and opened again, the pasted walls are still walls you can edit with the wall tool.
 
-Rooms, tags, dimensions, roofs, stairs, railings, ramps and library items are not copied this way: new rooms appear inside closed walls. Elements of a file another program made are not covered, and you cannot paste straight from a file: open it, copy, then open the other model. A door or window placed from the Library is pasted only in the model that holds its Library item; elsewhere the status line says how many were left out. Cut and Duplicate do not work on drawn walls, doors and windows.
+A stair, ramp, railing or roof is made again from its own settings, not copied line by line, so a stair brings its railings and the opening in the floor above as the Stair tool makes them. A stair or ramp that goes to the level above does the same on the level it lands on; where there is no level above it keeps its own height, and the status line says so. A railing that belongs to a stair comes with that stair; a railing drawn on its own is copied by its path. A roof is made over the walls of its level, so those walls must be in the same paste or already stand there: a roof copied alone is skipped and the status line says its walls were not copied. A stair, ramp, railing or roof this model cannot make as it was copied is named and left out; the rest is still pasted.
+
+Rooms, tags, dimensions and library items are not copied this way: new rooms appear inside closed walls. Elements of a file another program made are not covered. To bring elements in from a file without opening it, see the next section. A door or window placed from the Library is pasted only in the model that holds its Library item; elsewhere the status line says how many were left out. Cut and Duplicate do not work on drawn walls, doors and windows.
+
+## Insert from a model file
+
+{{ui:More}}, {{ui:Insert from a model file…}} brings the drawn elements of levels of another IFC file into this model in one step, without opening the file in a second tab.
+
+1. Choose the file (.ifc or .ifczip). The dialog lists its levels with what each holds: walls, doors and windows, floors, ceilings, columns, beams, stairs, ramps, railings and roofs.
+2. Tick the levels to bring in.
+3. Under {{ui:Onto}}, choose {{ui:The levels of the same name}} or {{ui:These levels…}} and tick levels of this model, as in [Paste to levels](topic:copy-paste#walls-doors-and-floors-into-another-model).
+4. Type a shift in X and Y if the elements should not land on the same plan position. A length with a unit can be typed, for example 20 m.
+5. Click {{ui:Insert}}.
+
+- Everything made gets a new id, so you can insert the same file again, for example shifted, and edit one set without changing the other.
+- The status line counts each kind and names what was left out. A stair belongs to the level it starts on: tick only the upper level and the stair that starts below is not brought, and the status line says so.
+- One {{ui:Undo}} removes the whole insert; {{ui:Redo}} brings it back.
+- Rooms are not inserted: they appear again inside the closed walls.
+- A file with no drawn elements, such as a model another program made out of fixed shapes, is refused with a sentence: copy and paste works on drawn elements, and {{ui:Make editable}} turns walls of such a model into walls you can edit.
+- A file over 50 MB, or with more elements than a paste takes, is refused before anything is made.
+- The file is read in memory only; it is not shown and is closed when the insert is done.
 
 ## Library items into another model or another tab
 

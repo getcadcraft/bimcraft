@@ -6,9 +6,17 @@
  *   sunFrame('YYYY-MM-DD|minutes[|x0|y0|x1|y1]') → { date, minutes, box } | null   what a sheet view keeps (box: the extent every frame shares, plan mm)
  *   sunFrameText(frame, box) → that text
  *   frameName(i, frame) → 'shadow-01-2026-06-21-0800.png'
+ *   gifSize(w, h, maxW = 900) → { w, h }   the size of a GIF frame; GIF_DELAY_MS = 500 (two frames a second)
  *   sheetGrid(n, width, height) → { cols, rows }   the grid that gives the largest cells for n frames of a width x height area
  */
 export const MAX_FRAMES = 96;
+export const GIF_DELAY_MS = 500;   // two frames a second
+/** The size of a GIF frame: whole numbers that keep the proportion, no wider than maxW and never larger than the source. */
+export function gifSize(w, h, maxW = 900) {
+  if (!(w >= 1 && h >= 1)) return { w: 1, h: 1 };
+  const k = Math.min(1, maxW / w);
+  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}
 const pad2 = (n) => String(n).padStart(2, '0');
 
 export function dayFrames(date, from, to, step) {

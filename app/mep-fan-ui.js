@@ -55,8 +55,8 @@ export function fanFolds(ctx, r) {
   const q = (lps) => U.show('airflow', lps, imp) + ' ' + U.mark('airflow', imp);
   const pa = (p) => U.show('airpressure', p, imp) + ' ' + U.mark('airpressure', imp);
   const num = (txt) => (String(txt).trim() === '' ? null : Number(txt));
-  const fold = (id, title, body) => {
-    const d = el('details', { 'data-fanpt-fold': id, class: 'mepc-fold', style: 'margin:0.5rem 0' }, el('summary', {}, title), el('div', { style: 'padding:0.25rem 0' }, ...body));
+  const fold = (id, title, body, extra) => {
+    const d = el('details', { 'data-fanpt-fold': id, ...(extra ? { [extra]: true } : {}), class: 'mepc-fold', style: 'margin:0.5rem 0' }, el('summary', {}, title), el('div', { style: 'padding:0.25rem 0' }, ...body));
     if (fx.open[id]) d.open = true;
     d.addEventListener('toggle', () => { fx.open[id] = d.open; });
     return d;
@@ -74,17 +74,24 @@ export function fanFolds(ctx, r) {
 
   // ------------------------------------------------------------------------------------------------ the fan's working point
   const fanBody = [el('p', {}, t('mepfan.fan.intro'))];
+  // the curve box, the shut-off pressure and the efficiency: one function for the system's fan and for each candidate of Compare fans
+  const curveBoxes = (prefix, o) => {
+    const ta = el('textarea', { rows: o.rows || 5, class: 'form-control form-control-sm', 'data-fanpt-field': prefix + '.points', placeholder: imp ? '0, 2.5\n2000, 1.9\n4000, 0.8' : '0, 600\n1000, 450\n2000, 200' }, o.text);
+    ta.addEventListener('change', () => { o.onText(ta.value); fx.dirty = true; });
+    const pts = el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, t('mepfan.fan.points', { q: U.mark('airflow', imp), p: U.mark('airpressure', imp) })), ta);
+    const shut = input(t('mepfan.fan.shutoff', { p: U.mark('airpressure', imp) }), o.shutoffPa ? U.field('airpressure', o.shutoffPa, imp) : '', prefix, 'shutoff');
+    shut.i.addEventListener('change', () => { const v = shut.i.value.trim() === '' ? 0 : U.read('airpressure', shut.i.value, imp); o.onShut(Number.isFinite(v) && v > 0 ? v : 0); fx.dirty = true; });
+    const eff = input(t('mepfan.fan.eff'), o.effPct ? String(o.effPct) : '', prefix, 'eff');
+    eff.i.addEventListener('change', () => { const v = num(eff.i.value); o.onEff(Number.isFinite(v) && v > 0 && v <= 100 ? v : 0); fx.dirty = true; });
+    return { ta, nodes: [pts, shut.node, eff.node] };
+  };
   const text = fx.text ?? fx.draft.fan.points.map((p) => U.field('airflow', p[0], imp) + ', ' + U.field('airpressure', p[1], imp)).join('\n');
-  const ta = el('textarea', { rows: 5, class: 'form-control form-control-sm', 'data-fanpt-field': 'fan.points', placeholder: imp ? '0, 2.5\n2000, 1.9\n4000, 0.8' : '0, 600\n1000, 450\n2000, 200' }, text);
-  ta.addEventListener('change', () => { fx.text = ta.value; fx.dirty = true; });
-  fanBody.push(el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, t('mepfan.fan.points', { q: U.mark('airflow', imp), p: U.mark('airpressure', imp) })), ta));
-  const shut = input(t('mepfan.fan.shutoff', { p: U.mark('airpressure', imp) }), fx.draft.fan.shutoffPa ? U.field('airpressure', fx.draft.fan.shutoffPa, imp) : '', 'fan', 'shutoff');
-  shut.i.addEventListener('change', () => { const v = shut.i.value.trim() === '' ? 0 : U.read('airpressure', shut.i.value, imp); fx.draft.fan.shutoffPa = Number.isFinite(v) && v > 0 ? v : 0; fx.dirty = true; });
-  const eff = input(t('mepfan.fan.eff'), fx.draft.fan.effPct ? String(fx.draft.fan.effPct) : '', 'fan', 'eff');
-  eff.i.addEventListener('change', () => { const v = num(eff.i.value); fx.draft.fan.effPct = Number.isFinite(v) && v > 0 && v <= 100 ? v : 0; fx.dirty = true; });
+  const mainBoxes = curveBoxes('fan', { text, shutoffPa: fx.draft.fan.shutoffPa, effPct: fx.draft.fan.effPct, onText: (v) => { fx.text = v; }, onShut: (v) => { fx.draft.fan.shutoffPa = v; }, onEff: (v) => { fx.draft.fan.effPct = v; } });
+  const ta = mainBoxes.ta;
+  fanBody.push(...mainBoxes.nodes);
   const tdp = input(t('mepfan.fan.termdp', { p: U.mark('airpressure', imp) }), fx.draft.fan.termDpPa ? U.field('airpressure', fx.draft.fan.termDpPa, imp) : '', 'fan', 'termdp');
   tdp.i.addEventListener('change', () => { const v = tdp.i.value.trim() === '' ? 0 : U.read('airpressure', tdp.i.value, imp); fx.draft.fan.termDpPa = Number.isFinite(v) && v > 0 ? v : 0; fx.dirty = true; });
-  fanBody.push(shut.node, eff.node, tdp.node);
+  fanBody.push(tdp.node);
   fanBody.push(save(t('mepfan.fan.go'), async () => {
     const pts = parsePoints(fx.text ?? ta.value, U, imp);
     if (pts.line) { fx.err = { key: 'mepfan.err.line', line: pts.line }; return; }
@@ -175,7 +182,84 @@ export function fanFolds(ctx, r) {
   } else heatBody.push(el('p', { 'data-fanpt-heat': 'none', style: 'opacity:0.85' }, t('mepfan.heat.notemps')));
   heatBody.push(el('p', { style: 'opacity:0.8' }, t('mepfan.heat.note')));
 
-  return el('div', { 'data-fanpt': true }, fold('fan', t('mepfan.fan.title'), fanBody), fold('bal', t('mepfan.bal.title'), balBody), fold('heat', t('mepfan.heat.title'), heatBody));
+  // ------------------------------------------------------------------------------------------------ Compare fans
+  fx.ctext ||= {}; fx.cerr ||= {}; fx.csort ||= null;
+  if (fx.cimp !== imp) { fx.ctext = {}; fx.cerr = {}; fx.cimp = imp; }
+  const cands = fx.draft.candidates, MAXC = 6, cmp = x.compare;
+  const syncCands = () => {                                        // the typed curve boxes → the draft (SI); a line that does not read is kept as an error
+    cands.forEach((c, i) => {
+      if (fx.ctext[i] == null) return;
+      const pts = parsePoints(fx.ctext[i], U, imp);
+      if (pts.line) fx.cerr[i] = pts.line; else { c.points = pts; delete fx.ctext[i]; delete fx.cerr[i]; }
+    });
+  };
+  const rerun = () => { fx.dirty = true; fx.open.cmp = true; if (S.rerun) S.rerun(); };
+  const cmpBody = [el('p', {}, t('mepfan.cmp.intro'))];
+  if (!cands.length) cmpBody.push(el('p', { 'data-fan-cmp-empty': true, style: 'opacity:0.85' }, t('mepfan.cmp.empty')));
+  cands.forEach((c, i) => {
+    const nm = input(t('mepfan.cmp.name'), c.name, 'cmp' + i, 'name');
+    nm.i.addEventListener('change', () => { c.name = nm.i.value.slice(0, 60); fx.dirty = true; });
+    const boxes = curveBoxes('cmp' + i, { rows: 4, text: fx.ctext[i] ?? c.points.map((p) => U.field('airflow', p[0], imp) + ', ' + U.field('airpressure', p[1], imp)).join('\n'),
+      shutoffPa: c.shutoffPa, effPct: c.effPct, onText: (v) => { fx.ctext[i] = v; }, onShut: (v) => { c.shutoffPa = v; }, onEff: (v) => { c.effPct = v; } });
+    cmpBody.push(el('div', { 'data-fan-cand': i, style: 'border:1px solid currentColor;padding:0.25rem 0.5rem;margin:0.5rem 0' }, nm.node, ...boxes.nodes,
+      fx.cerr[i] ? el('p', { 'data-fan-cmp-err': i, style: 'font-weight:600' }, '⚠ ' + t('mepfan.cmp.err.line', { name: c.name || String(i + 1), line: fx.cerr[i] })) : null,
+      button(t('mepfan.cmp.remove'), async () => { syncCands(); cands.splice(i, 1); const nt = {}, ne = {}; for (const k of Object.keys(fx.ctext)) { const n = Number(k); if (n !== i) nt[n > i ? n - 1 : n] = fx.ctext[k]; } for (const k of Object.keys(fx.cerr)) { const n = Number(k); if (n !== i) ne[n > i ? n - 1 : n] = fx.cerr[k]; } fx.ctext = nt; fx.cerr = ne; rerun(); }, { 'data-fan-cmp-remove': i })));
+  });
+  const full = cands.length >= MAXC;
+  const addBtn = button(t('mepfan.cmp.add'), async () => { if (full) return; syncCands(); cands.push({ name: t('mepfan.cmp.default', { n: cands.length + 1 }), points: [], shutoffPa: 0, effPct: 0 }); rerun(); }, { 'data-fan-cmp-add': true });
+  const copyBtn = button(t('mepfan.cmp.copy'), async () => {
+    if (full) return;
+    const fan = fx.draft.fan;
+    if (!fan.points.length && !(fan.shutoffPa > 0)) { fx.cerr.copy = true; return; }
+    delete fx.cerr.copy; syncCands();
+    cands.push({ name: t('mepfan.cmp.sysname'), points: fan.points.map((p) => [p[0], p[1]]), shutoffPa: fan.shutoffPa, effPct: fan.effPct }); rerun();
+  }, { 'data-fan-cmp-copy': true });
+  if (full) for (const b of [addBtn, copyBtn]) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('title', t('mepfan.cmp.full')); b.style.opacity = '0.6'; }
+  cmpBody.push(el('div', { style: 'display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.5rem 0' }, addBtn, copyBtn,
+    button(t('mepfan.cmp.run'), async () => { syncCands(); rerun(); }, { 'data-fan-cmp-run': true }),
+    button(t('mepfan.cmp.save'), async () => { syncCands(); await persist(); fx.open.cmp = true; }, { 'data-fan-cmp-save': true })));
+  if (full) cmpBody.push(el('p', { 'data-fan-cmp-full': true }, t('mepfan.cmp.full')));
+  if (fx.cerr.copy) cmpBody.push(el('p', { 'data-fan-cmp-copynone': true }, '⚠ ' + t('mepfan.cmp.copynone')));
+  if (cmp.rows.length) {
+    const head = t('mepfan.cmp.head', { q: U.mark('airflow', imp), p: U.mark('airpressure', imp), w: FU.mark('power', imp), s: FU.mark('sfp', imp) }).split('|');
+    const cols = ['name', 'q', 'p', 'pct', 'shaftW', 'sfp', null];
+    const remark = (r, i) => {
+      const out = [];
+      if (!r.ok) out.push(t('mepfan.err.' + String(r.key).replace(/^fan\./, '')));
+      else if (r.status === 'short') out.push(t('mepfan.cmp.rem.nomeet'));
+      else if (r.status === 'beyond') out.push(t('mepfan.cmp.rem.beyond'));
+      else { if (r.short) out.push(t('mepfan.cmp.rem.short')); if (r.leftOfPeak) out.push(t('mepfan.cmp.rem.peak')); }
+      if (i === cmp.best) out.push(t('mepfan.cmp.rem.best'));
+      return out.join('; ');
+    };
+    const order = cmp.rows.map((r, i) => i);
+    if (fx.csort) {
+      const k = fx.csort.key, d = fx.csort.dir;
+      const val = (i) => { const r = cmp.rows[i]; if (k === 'name') return String(r.name || '').toLowerCase(); return r.ok && r.status === 'ok' && Number.isFinite(r[k]) ? r[k] : null; };
+      order.sort((a, b) => { const va = val(a), vb = val(b); if (va === null || vb === null) return va === vb ? a - b : (va === null ? 1 : -1); return (va < vb ? -1 : va > vb ? 1 : a - b) * d; });
+    }
+    const okRow = (r) => r.ok && r.status === 'ok';
+    cmpBody.push(el('table', { 'data-fan-cmp-table': true, style: 'width:100%;border-collapse:collapse;margin:0.5rem 0' },
+      el('thead', {}, el('tr', {}, ...head.map((h, n) => el('th', { style: 'text-align:left', 'aria-sort': fx.csort && fx.csort.key === cols[n] ? (fx.csort.dir > 0 ? 'ascending' : 'descending') : undefined },
+        cols[n] ? button(h + (fx.csort && fx.csort.key === cols[n] ? (fx.csort.dir > 0 ? ' ▲' : ' ▼') : ''), async () => { fx.open.cmp = true; fx.csort = fx.csort && fx.csort.key === cols[n] ? (fx.csort.dir > 0 ? { key: cols[n], dir: -1 } : null) : { key: cols[n], dir: 1 }; }, { 'data-fan-cmp-sort': cols[n], title: t('mepfan.cmp.sort', { col: h }) }) : h)), el('th', {}))),
+      el('tbody', {}, ...order.map((i) => { const r = cmp.rows[i];
+        return el('tr', { 'data-fan-cmp-row': i, 'data-fan-cmp-status': r.ok ? r.status : 'error', 'data-fan-cmp-best': i === cmp.best ? 'yes' : undefined, class: i === cmp.best ? 'mepfan-best' : undefined, style: i === cmp.best ? 'font-weight:600' : undefined },
+          el('td', {}, r.name || String(i + 1)), el('td', {}, okRow(r) ? U.show('airflow', r.q, imp) : '—'), el('td', {}, okRow(r) ? U.show('airpressure', r.p, imp) : '—'),
+          el('td', {}, okRow(r) ? String(Math.round(r.pct * 10) / 10) : '—'), el('td', {}, okRow(r) && r.shaftW != null ? FU.show('power', r.shaftW, imp) : '—'), el('td', {}, okRow(r) && r.sfp != null ? FU.show('sfp', r.sfp, imp) : '—'),
+          el('td', { 'data-fan-cmp-remark': true }, remark(r, i)),
+          el('td', {}, r.ok ? button(t('mepfan.cmp.use'), async () => {
+            syncCands(); const c = cands[i];
+            fx.draft.fan = { ...fx.draft.fan, points: c.points.map((p) => [p[0], p[1]]), shutoffPa: c.shutoffPa, effPct: c.effPct };
+            fx.text = null; await persist(); fx.open.fan = true;
+          }, { 'data-fan-cmp-use': i }) : null)); }))));
+    const dq = cmp.design ? q(cmp.design.qLps) : '';
+    if (cmp.best >= 0) cmpBody.push(el('p', { 'data-fan-cmp-bestline': true }, t('mepfan.cmp.bestline', { name: cmp.rows[cmp.best].name || String(cmp.best + 1), pct: Math.round(cmp.rows[cmp.best].pct * 10) / 10, q: dq })));
+    else if (cmp.design) cmpBody.push(el('p', { 'data-fan-cmp-none': true }, t('mepfan.cmp.none', { q: dq })));
+    if (cmp.chart.fans.some((l) => l.points.length)) cmpBody.push(compareChart(el, t, cmp, imp, U));
+    if (cmp.design) cmpBody.push(el('p', { style: 'opacity:0.8' }, t('mepfan.cmp.note', { q: dq, p: pa(cmp.design.pPa) })));
+  }
+
+  return el('div', { 'data-fanpt': true }, fold('fan', t('mepfan.fan.title'), fanBody), fold('cmp', t('mepfan.cmp.title'), cmpBody, 'data-fan-compare'), fold('bal', t('mepfan.bal.title'), balBody), fold('heat', t('mepfan.heat.title'), heatBody));
 }
 
 /** The fan curve and the system curve, with the working point marked: a small SVG, no library. */
@@ -198,6 +282,35 @@ function chart(el, t, f, imp, U) {
   return el('figure', { style: 'margin:0.5rem 0' }, svg);
 }
 
+const DASHES = ['', '9 3', '2 3', '9 3 2 3', '5 2', '1 2'];
+/** Every compared fan's curve (each its own dash pattern, named in the legend) and the duct system's curve: a small SVG, no library. */
+function compareChart(el, t, c, imp, U) {
+  const W = 320, Hh = 188, L = 44, B = 28, T = 20, R = 8, cw = W - L - R, ch = Hh - T - B;
+  const xmax = c.chart.top, ymax = Math.max(1, ...c.chart.fans.flatMap((l) => l.points.map((p) => p[1])), c.design.pPa * 1.2);
+  const X = (q) => L + (q / xmax) * cw, Y = (p) => T + ch - (Math.min(p, ymax) / ymax) * ch;
+  const mk = (tag, a, txt) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(a)) n.setAttribute(k, v); if (txt !== undefined) n.textContent = txt; return n; };
+  const poly = (pts, extra) => mk('polyline', { points: pts.filter((p) => p[1] <= ymax * 1.5).map((p) => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' '), fill: 'none', stroke: 'currentColor', 'stroke-width': '2', ...extra });
+  const svg = mk('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', role: 'img', 'aria-label': t('mepfan.cmp.chart.label'), 'data-fan-cmp-chart': true, style: 'max-width:28rem' });
+  svg.append(mk('line', { x1: L, y1: T, x2: L, y2: T + ch, stroke: 'currentColor', 'stroke-width': '1' }), mk('line', { x1: L, y1: T + ch, x2: L + cw, y2: T + ch, stroke: 'currentColor', 'stroke-width': '1' }));
+  for (let i = 0; i <= 4; i++) {
+    const q = xmax * i / 4, p = ymax * i / 4;
+    svg.append(mk('text', { x: X(q), y: Hh - 14, 'font-size': '9', 'text-anchor': 'middle', fill: 'currentColor' }, U.show('airflow', q, imp)), mk('text', { x: L - 3, y: Y(p) + 3, 'font-size': '9', 'text-anchor': 'end', fill: 'currentColor' }, U.show('airpressure', p, imp)));
+  }
+  svg.append(mk('text', { x: L + cw / 2, y: Hh - 3, 'font-size': '9', 'text-anchor': 'middle', fill: 'currentColor' }, t('mepfan.chart.x', { u: U.mark('airflow', imp) })), mk('text', { x: 2, y: 9, 'font-size': '9', fill: 'currentColor' }, t('mepfan.chart.y', { u: U.mark('airpressure', imp) })));
+  svg.append(poly(c.chart.system, { 'stroke-width': '1', 'stroke-dasharray': '1 3', 'data-fan-cmp-line': 'system' }));
+  const legend = [];
+  c.chart.fans.forEach((l, i) => {
+    if (!l.points.length) return;
+    const d = DASHES[i % DASHES.length], name = l.name || String(i + 1);
+    svg.append(poly(l.points, { 'data-fan-cmp-line': 'fan' + i, ...(d ? { 'stroke-dasharray': d } : {}) }));
+    legend.push([name, d]);
+  });
+  legend.push([t('mepfan.chart.sys'), '1 3']);
+  const key = (d) => { const s = mk('svg', { viewBox: '0 0 30 8', width: '30', height: '8', 'aria-hidden': 'true' }); s.append(mk('line', { x1: 0, y1: 4, x2: 30, y2: 4, stroke: 'currentColor', 'stroke-width': '2', ...(d ? { 'stroke-dasharray': d } : {}) })); return s; };
+  const ul = el('ul', { 'data-fan-cmp-legend': true, style: 'list-style:none;padding:0;margin:0.25rem 0;display:flex;gap:0.25rem 1rem;flex-wrap:wrap' }, ...legend.map(([n, d]) => el('li', { style: 'display:flex;gap:0.35rem;align-items:center' }, key(d), el('span', {}, n))));
+  return el('figure', { style: 'margin:0.5rem 0' }, svg, ul);
+}
+
 /** Rows appended to the saved duct report: the three results, in the project's units. */
 export function fanReportRows(r, imp, t, U) {
   const x = r.fanx; if (!x) return [];
@@ -212,6 +325,14 @@ export function fanReportRows(r, imp, t, U) {
     rows.push(t('mepfan.bal.head', { q: U.mark('airflow', imp), p: U.mark('airpressure', imp) }).split('|'));
     for (const row of x.balance.rows) rows.push([row.label, q(row.designLps), p(row.pathPa), p(row.damperPa), q(row.openLps), row.openPct == null ? '' : Math.round(row.openPct)]);
     rows.push([x.balance.fanAssumed ? t('mepfan.bal.assumed', { q: q(x.balance.designTotalLps) + ' ' + U.mark('airflow', imp) }) : t('mepfan.bal.fromfan', { q: q(x.balance.openTotalLps) + ' ' + U.mark('airflow', imp), p: p(x.balance.openPa) + ' ' + U.mark('airpressure', imp), dq: q(x.balance.designTotalLps) + ' ' + U.mark('airflow', imp) })]);
+  }
+  if (x.compare && x.compare.rows.length) {
+    rows.push([], [t('mepfan.cmp.title')], t('mepfan.cmp.head', { q: U.mark('airflow', imp), p: U.mark('airpressure', imp), w: FU.mark('power', imp), s: FU.mark('sfp', imp) }).split('|'));
+    x.compare.rows.forEach((c, i) => {
+      const okr = c.ok && c.status === 'ok';
+      rows.push([c.name, okr ? q(c.q) : '', okr ? p(c.p) : '', okr ? Math.round(c.pct * 10) / 10 : '', okr && c.shaftW != null ? FU.show('power', c.shaftW, imp) : '', okr && c.sfp != null ? FU.show('sfp', c.sfp, imp) : '',
+        !c.ok ? t('mepfan.err.' + String(c.key).replace(/^fan\./, '')) : c.status === 'short' ? t('mepfan.cmp.rem.nomeet') : c.status === 'beyond' ? t('mepfan.cmp.rem.beyond') : [c.short ? t('mepfan.cmp.rem.short') : '', c.leftOfPeak ? t('mepfan.cmp.rem.peak') : '', i === x.compare.best ? t('mepfan.cmp.rem.best') : ''].filter(Boolean).join('; ')]);
+    });
   }
   rows.push([], [t('mepfan.heat.title')]);
   if (x.heat.ok) {

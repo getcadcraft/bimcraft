@@ -185,6 +185,7 @@ export function turnScene(scene) {
   if (scene.labels) out.labels = scene.labels.map((l) => ({ ...l, p: pt(l.p), rot: normDeg((l.rot || 0) + T) }));
   if (scene.cloud?.xy) out.cloud = { ...scene.cloud, xy: flat(scene.cloud.xy) };
   if (scene.north) out.north = pt(scene.north);
+  if (scene.fills) out.fills = scene.fills.map((f) => ({ ...f, poly: pts(f.poly), holes: (f.holes || []).map(pts) }));   // MW.1024: color fill
   if (scene.sunShadow) out.sunShadow = { ...scene.sunShadow, pieces: scene.sunShadow.pieces.map(pts), holes: (scene.sunShadow.holes || []).map(pts) };   // MW.320
   turned.set(scene, out);
   return out;

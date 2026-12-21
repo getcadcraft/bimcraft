@@ -108,6 +108,18 @@ Ducts, pipes, air terminals, fixtures and equipment pieces take marks the same w
 - The words are read from the model each time the plan is drawn, so a resized run or a changed flow changes its mark.
 - {{ui:Tag like this one}} works on all of these: pick a mark you set up (place, leader, shape, text) and the other ducts, pipes, terminals, fixtures or pieces of the same kind follow.
 
+### Keynotes
+
+In the lab. A keynote is a short code from your own keynote file, such as `04 21 13.A1`, given to an element and marked on plans, sections and elevations. No keynote text ships with the app: you bring the file.
+
+1. **Load the file.** Pick any wall, door, window or service. In {{ui:Properties}} the **Keynote** line shows {{ui:Load a keynote file…}}. Choose a text or CSV file with one keynote and its words on a line (a comma, a semicolon or a tab between them, `04 21 13.A1, Face brick, running bond`). The status line says how many lines were loaded. The lines are saved in the model, so they are there again when you open it. {{ui:Load another file…}} replaces them: elements whose keynote is not in the new file keep it, and the status line counts them.
+2. **Give a keynote.** Pick one or more elements and type in the **Keynote** box, a number or words. The list under the box shows the lines that start with what you typed first, then the lines that hold every word you typed. Press {{key:Enter}} or click a line. With several elements picked one choice sets all of them, and one Undo takes it back. An empty box clears the keynote; a box that shows *varies* means the picked elements differ. A keynote that is not in the file is refused.
+3. **Mark it.** Choose {{ui:Tag door, window or wall}} (or {{ui:Mark}} in a section or an elevation) and set **Text from** to **Keynote**. The mark reads the keynote and follows it: change the keynote in Properties and the mark changes without another step. An element with no keynote shows a dash.
+4. **Tag all.** In {{ui:Tag all untagged}} choose **Keynote** for the words: only elements that have a keynote get a mark, and the message says how many were left out for having none.
+5. **List it on the sheet.** In the sheet editor, {{ui:Keynotes}} lists the keynotes marked in the views placed on that sheet, each under its own code with the words from your file, and nothing else. A sheet with no keynote marks keeps the list of classification codes and layers. The list is made when you press the button: press it again after you tag more elements.
+
+Find and Color by property see the keynote as `CadCraft_Keynote.Key`.
+
 ### Tag all untagged in this view
 
 Choose {{ui:Annotate}}, then {{ui:Tag all untagged}}. Tick the kinds to tag: **Doors**, **Windows**, **Walls**, **Ducts**, **Pipes**, **Terminals**, **Fixtures** and **Equipment** (the ticks are remembered). Choose **Scope** (this view, or the selection) and the **Shortest run** (600 mm by default: a duct or pipe whose longest straight piece is shorter is skipped, and the message counts how many). Choose what the walls show (their mark, type name, core material or all layers), the shape and whether to draw leaders. The panel counts how many of each kind would get a mark, and the message after it counts them again, kind by kind. A new mark that would meet another mark or a wall is moved to the nearest free place. {{ui:Tag all untagged}} puts a mark, at the usual place clear of the wall, on every one of those on this level's plan that has none. Elements that already have a mark are left alone, and one Undo takes away all the new ones. To change the marks already there, select one, set it as you want, and use Tag like this one with **Replace marks already there**.

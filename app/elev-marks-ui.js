@@ -169,7 +169,7 @@ export function mountElevMarks(EV) {
   }
   const allKinds = () => VIEW_MARK_OF.filter((k) => T.kinds[k]);
   const allPlan = () => markAll({ seen: T.seen, marks: T.marks, ctx: context(), key: R().key, kinds: allKinds(), shape: T.shape, wallSrc: T.wallSrc, leader: T.leader, ratio: T.ratio, taken: ownTags(allKinds()) });
-  const words = (P) => VIEW_MARK_OF.filter((k) => P.counts[k] > 0).map((k) => a('all.n.' + k, { n: P.counts[k] })).join(', ') + (P.skipped ? ' ' + a('all.skipped', { n: P.skipped, len: K.L(600) }) : '');
+  const words = (P) => VIEW_MARK_OF.filter((k) => P.counts[k] > 0).map((k) => a('all.n.' + k, { n: P.counts[k] })).join(', ') + (P.skipped ? ' ' + a('all.skipped', { n: P.skipped, len: K.L(600) }) : '') + (P.noKeynote ? ' ' + a('all.nokey', { n: P.noKeynote }) : '');
   function allApply() {
     const P = allPlan();
     if (!P.specs.length) { say(allKinds().length ? a('all.nothing') : a('all.none.ticked')); return; }
@@ -184,7 +184,7 @@ export function mountElevMarks(EV) {
   const field = (label, input) => el('label', {}, label, ' ', input);
   const button = (label, attr, on, cls = 'btn-line') => el('button', { type: 'button', className: cls + ' btn-sm-cc', [attr]: '', onClick: on }, label);
   const shapes = (auto) => [...(auto ? [['auto', a('mark.shape.auto')]] : []), ...MARK_SHAPES.map((v) => [v, a('mark.shape.' + v)])];
-  const srcChoices = (of) => (SERVICE_OF.includes(of) ? SERVICE_SRC[of] : ['mark', 'type', ...(of === 'wall' ? ['core', 'layers'] : [])]).map((v) => [v, a('mark.src.' + v)]);
+  const srcChoices = (of) => (SERVICE_OF.includes(of) ? SERVICE_SRC[of] : ['mark', 'type', ...(of === 'wall' ? ['core', 'layers'] : []), 'keynote']).map((v) => [v, a('mark.src.' + v)]);
   /** The row under the bar: built when the tool or the picked mark changes (a field keeps its focus otherwise), its count each time. */
   function fill() {
     if (!T.row) return;
@@ -196,7 +196,7 @@ export function mountElevMarks(EV) {
       T.info = el('span', { 'data-evm-info': '', 'aria-live': 'polite' });
       if (tool === 'vmark') {
         kids.push(field(a('mark.prop.shape'), select(shapes(true), T.shape, (v) => { T.shape = v; }, 'data-evm-shape')),
-          field(a('mark.prop.src'), select([['mark', a('mark.src.mark')], ['type', a('mark.src.type')], ['core', a('mark.src.core')], ['layers', a('mark.src.layers')]], T.src, (v) => { T.src = v; }, 'data-evm-src')),
+          field(a('mark.prop.src'), select([['mark', a('mark.src.mark')], ['type', a('mark.src.type')], ['core', a('mark.src.core')], ['layers', a('mark.src.layers')], ['keynote', a('mark.src.keynote')]], T.src, (v) => { T.src = v; }, 'data-evm-src')),
           check(T.leader, a('mark.prop.leader'), (v) => { T.leader = v; }, 'data-evm-leader'));
       } else if (tool === 'vlike') {
         const redo = (k, v) => { T.like[k] = v; T.over = null; K.draw(); };
@@ -206,7 +206,7 @@ export function mountElevMarks(EV) {
           button(a('like.nudge'), 'data-evm-nudge', likeNudge), button(a('like.ok'), 'data-evm-like-ok', likeApply, 'btn-plot'), T.info);
       } else if (tool === 'vall') {
         kids.push(...VIEW_MARK_OF.map((k) => check(T.kinds[k], a('all.' + KEYS[k]), (v) => { T.kinds[k] = v; K.draw(); }, 'data-evm-all-' + k)),
-          field(a('all.wallsrc'), select([['mark', a('mark.src.mark')], ['type', a('mark.src.type')], ['core', a('mark.src.core')], ['layers', a('mark.src.layers')]], T.wallSrc, (v) => { T.wallSrc = v; K.draw(); }, 'data-evm-wallsrc')),
+          field(a('all.wallsrc'), select([['mark', a('mark.src.mark')], ['type', a('mark.src.type')], ['core', a('mark.src.core')], ['layers', a('mark.src.layers')], ['keynote', a('mark.src.keynote')]], T.wallSrc, (v) => { T.wallSrc = v; K.draw(); }, 'data-evm-wallsrc')),
           field(a('mark.prop.shape'), select(shapes(true), T.shape, (v) => { T.shape = v; K.draw(); }, 'data-evm-shape')),
           check(T.leader, a('mark.prop.leader'), (v) => { T.leader = v; }, 'data-evm-leader'),
           button(a('all.ok'), 'data-evm-all-ok', allApply, 'btn-plot'), T.info);

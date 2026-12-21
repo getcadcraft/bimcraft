@@ -54,7 +54,7 @@ Not done: a link inside a link, and very large links in a section (each section 
 - In your IFC file: an IfcDocumentReference for each link (the file's name), related to the project, and where it goes in the project's property set CadCraft_Links. Opening your model again lists its links as **Not loaded** until you load them.
 
 :::note
-Clash checks, Compare and Find can use a loaded link like any other open model: see [See several IFC models together](topic:several-models).
+Clash checks, Compare and Find can use a loaded link like any other open model: see [See several IFC models together](topic:several-models). In the Clash check, {{ui:Parts of this model}} against {{ui:Linked roofs, slabs and coverings}} checks your own equipment and pipes against the link's roofs, slabs and coverings: see [Check for clashes](topic:clash-check).
 :::
 
 :::tip

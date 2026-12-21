@@ -45,7 +45,7 @@ export function bakeItems(items, planes = []) {
   const inside = (p, pl) => pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d;
   for (const it of items) {
     if (it.lines) { out.push(it); continue; }
-    const g = it.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv');
+    const g = it.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv'), PC = g.getAttribute('paintcolor');   // MW.1145: PC = the painted corner colors
     const M = it.matrix ? new THREE.Matrix4().fromArray(it.matrix) : new THREE.Matrix4(), Nm = new THREE.Matrix3().getNormalMatrix(M);
     const idx = g.index ? g.index.array : null, start = g.drawRange.start || 0;
     const count = Math.min(idx ? idx.length : P.count, g.drawRange.count === Infinity ? Infinity : start + g.drawRange.count) - start;
@@ -55,10 +55,10 @@ export function bakeItems(items, planes = []) {
       v.fromBufferAttribute(P, i).applyMatrix4(M);
       n.fromBufferAttribute(N, i).applyMatrix3(Nm).normalize();
       const uv = geo ? geoUV(geo, [P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], it.matrix || null) : U ? [U.getX(i), U.getY(i)] : null;
-      return { p: v.toArray(), n: n.toArray(), uv };
+      return { p: v.toArray(), n: n.toArray(), uv, c: PC ? [PC.getX(i), PC.getY(i), PC.getZ(i)] : null };
     };
-    const lerp = (a, b, f) => ({ p: a.p.map((x, k) => x + (b.p[k] - x) * f), n: a.n.map((x, k) => x + (b.n[k] - x) * f), uv: a.uv ? a.uv.map((x, k) => x + (b.uv[k] - x) * f) : null });
-    const pos = [], nor = [], uv = [];
+    const lerp = (a, b, f) => ({ p: a.p.map((x, k) => x + (b.p[k] - x) * f), n: a.n.map((x, k) => x + (b.n[k] - x) * f), uv: a.uv ? a.uv.map((x, k) => x + (b.uv[k] - x) * f) : null, c: a.c ? a.c.map((x, k) => x + (b.c[k] - x) * f) : null });
+    const pos = [], nor = [], uv = [], col = [];
     for (let t = start; t + 2 < start + count; t += 3) {
       let poly = [0, 1, 2].map((k) => vert(idx ? idx[t + k] : t + k));
       for (const pl of planes) {
@@ -73,13 +73,14 @@ export function bakeItems(items, planes = []) {
         poly = next;
         if (poly.length < 3) break;
       }
-      for (let i = 1; i + 1 < poly.length; i++) for (const q of [poly[0], poly[i], poly[i + 1]]) { pos.push(...q.p); nor.push(...q.n); uv.push(...(q.uv || [0, 0])); }
+      for (let i = 1; i + 1 < poly.length; i++) for (const q of [poly[0], poly[i], poly[i + 1]]) { pos.push(...q.p); nor.push(...q.n); uv.push(...(q.uv || [0, 0])); if (PC) col.push(...q.c); }
     }
     if (!pos.length) continue;
     const ng = new THREE.BufferGeometry();
     ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     ng.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (PC) ng.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     out.push({ ...it, geometry: ng, matrix: null, _own: true });
   }
   return out;
@@ -101,6 +102,7 @@ function ptMaterial(key, settings, scene, imgTex) {
     }
   }
   const L = lookFor(key, settings, scene.defaultColor, scene.looks && scene.looks[key]);
+  if (L.glow) return new THREE.MeshStandardMaterial({ color: L.color, roughness: L.rough, metalness: 0, emissive: L.color, emissiveIntensity: L.glow * 0.02, side });   // MW.1127
   if (L.glass > 0) return new THREE.MeshPhysicalMaterial({ color: L.color, roughness: L.rough, metalness: 0, transmission: L.glass, ior: 1.5, thickness: 0.01, side });
   return new THREE.MeshStandardMaterial({ color: L.color, roughness: L.rough, metalness: L.metal, side });
 }
@@ -166,12 +168,12 @@ export async function imagePixels(scene) {
 const toBlob = (canvas) => new Promise((res, rej) => canvas.toBlob((bl) => (bl ? res(bl) : rej(new Error('no image'))), 'image/png'));   // i18n-ignore: a media type; never shown
 
 /** RN.1: the WGSL wavefront path tracer (render/pt/). */
-async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, seconds = 0, adapter, hdri = null, camera1 = null, lut = null, volumeData = null }) {
+async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, seconds = 0, adapter, hdri = null, horizon = null, camera1 = null, lut = null, volumeData = null }) {
   const opts = { lut };
   const t0 = performance.now();
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
   const target = QUALITY[settings.quality] || QUALITY.good;
-  const pk = packScene(scene, settings, { w, h, images: await imagePixels(scene), hdri, camera1, volumeData });
+  const pk = packScene(scene, settings, { w, h, images: await imagePixels(scene), hdri, horizon, camera1, volumeData });
   const ev = cameraStops(settings), wb = whiteBalance(settings.whiteBalance);   // RN.4: exposure in stops, white balance
   const tracer = await createGpuTracer(pk, { adapter, mask: blueNoise() });
   if (settings.adaptive && settings.adaptive.on) tracer.setAdaptive(settings.adaptive);   // RN.7: converged pixels get no more samples
@@ -255,8 +257,9 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     const mats = new Map();
     for (const it of bakeItems(scene.items, scene.clip)) {
       if (it.lines) continue;   // edges are a drawing's look: the high-quality picture is a photograph
-      let m = mats.get(it.look || 'default');
-      if (!m) { m = ptMaterial(it.look || 'default', settings, scene, imgTex); mats.set(it.look || 'default', m); disposables.push(m); }
+      const mk = (it.look || 'default') + (it.geometry.getAttribute('color') ? '|vc' : '');
+      let m = mats.get(mk);
+      if (!m) { m = ptMaterial(it.look || 'default', settings, scene, imgTex); if (it.geometry.getAttribute('color')) m.vertexColors = true; mats.set(mk, m); disposables.push(m); }
       const o = new THREE.Mesh(it.geometry, m);
       if (it.matrix) { o.matrixAutoUpdate = false; o.matrix.fromArray(it.matrix); }
       if (it._own) disposables.push(it.geometry);

@@ -6,6 +6,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
+import { safe as safeGfx } from './gfx-safe.js';   // MW.1058
 import { sendHandoff } from './handoff.js';
 import { dms } from './ifc-geo.js';
 import { material as renderMaterial } from './render/materials.js';   // MW.687
@@ -49,6 +50,7 @@ export function mountRenderExport(ctx) {
     return { R, lampModels, site, base, saved, scene, doorScene, camera, setCamera, addScene, modelSun };
   }
   async function openRender() {
+    if (safeGfx().on) { status(t('safegfx.off'), true); return; }   // MW.1058: the path-traced render makes its own graphics contexts
     if (!ST.viewer || ST.mode !== 'ifc' || ST.viewer.box.isEmpty()) { status(t('ui.render.none'), true); return; }
     ST.modelUi?.need3d();   // 0.6 BIM-F5: the picture is of the 3D view
     const [{ openRenderDialog }, H] = await Promise.all([import('./render/render-ui.js'), renderHooks()]);
@@ -88,13 +90,15 @@ export function mountRenderExport(ctx) {
     const place = () => (ent ? ST.viewer.modelMatrix(ent.mi) : null);
     const saved = () => { try { return JSON.parse(localStorage.getItem('bimcraft.render') || 'null') || {}; } catch { return {}; } };
     ST.liveView?.close();
-    ST.liveView = await openLiveView(bimLive({
+    const adapter = bimLive({
       viewer: ST.viewer,
       scene: (st) => ({ ...R.bimScene(ST.viewer, st, R.bimSun(site, st, place()), paints()), lights: R.bimLamps(ST.viewer, lampModels()).filter((L) => L.on) }),
       sun: (st) => R.bimSun(site, st, place()),
       sunBase: () => ({ month: base.month, day: base.day, hour: base.hour }),
       settings: saved,
-    }), { t, parent: root, pool: await pagePool({}), window: win });
+    });
+    adapter.safeGraphics = safeGfx().on;   // MW.1058: WebGL 2 at the lowest quality, the note says why (rt-view.js)
+    ST.liveView = await openLiveView(adapter, { t, parent: root, pool: await pagePool({}), window: win });
   }
 
   // ---- Model for rendering programs (0.6 DC.22, session bim-extra_PART_2): what the 3D view shows as glTF (.glb) — the render

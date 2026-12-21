@@ -198,7 +198,7 @@ export function setupToFile(setup, ctx = {}) {
   return {
     pageSetupName: ctx.pageSetupName ?? setup.name, printer: 'none_device', flags,
     margins: { left: mg.left, bottom: mg.bottom, right: mg.right, top: mg.top },
-    paperWidth: short, paperHeight: long, paperSize: (std ? std.key.toUpperCase().replace(/-/g, '_') : 'User') + '_(' + short.toFixed(2) + '_x_' + long.toFixed(2) + '_MM)',
+    paperWidth: short, paperHeight: long, paperSize: (std ? std.media || std.key.toUpperCase().replace(/-/g, '_') : 'User') + '_(' + short.toFixed(2) + '_x_' + long.toFixed(2) + '_MM)',
     origin: { x: setup.center ? 0 : setup.ox || 0, y: setup.center ? 0 : setup.oy || 0 },
     paperUnits: 1, rotation: setup.orient === 'portrait' ? 0 : 1, plotType: AREA_TYPE[setup.area] ?? 1,
     windowMin: { x: setup.window?.minX ?? 0, y: setup.window?.minY ?? 0 }, windowMax: { x: setup.window?.maxX ?? 0, y: setup.window?.maxY ?? 0 },
@@ -216,7 +216,7 @@ export function setupFromFile(rec, ctx = {}) {
   w *= units; h *= units;
   const rot = num(rec.rotation);
   const landscape = (rot % 2 ? h : w) >= (rot % 2 ? w : h);
-  const std = matchPaper(Math.max(w, h), Math.min(w, h), 'mm');
+  const std = matchPaper(Math.max(w, h), Math.min(w, h), 'mm', /full[\s_]*bleed/i.test(String(rec.paperSize || '')));   // AutoCAD's ISO_full_bleed_A1_(…): the sheet with no margin
   const type = num(rec.plotType);
   const area = type === 1 ? 'extents' : type === 4 ? 'window' : type === 0 ? 'display' : type === 5 ? 'layout' : 'extents';
   const flags = num(rec.flags);

@@ -146,6 +146,7 @@ The figures you can change:
 - **Head** (100 mm, 10 to 400): the thickness of the board over the window, its underside at the window's head.
 - **Overhang** (50 mm, up to 400): how far the head passes the glazed sides.
 - **Frame** (60 mm, 30 to 150): the square frame round each side, with one post shared where two sides meet.
+- **Sill thickness** (0 = none, else 10 to 200 mm) and **Sill past the frame** (30 mm, 0 to 150): a board of its own on the outside, under the frame. It follows the outer line of the box, bay or bow on every side, is as thick as you type, has its top at the sill level and stands the second figure past the frame, also past each jamb along the wall. The seat board inside is as before. On the plan the sill's outer line shows outside the frame line; in 3D and in the elevations it is the board under the window. With a thickness of 0, the starting figure, the window is exactly as it was before. In an imperial project the starting overhang is 1 1/4 inches.
 
 In an imperial project the starting figures are 1 1/2 inches for the seat, 4 inches for the head, 2 inches for the overhang and 2 1/2 inches for the frame.
 
@@ -154,6 +155,17 @@ The part also shows the **Glass area**: for each side, its length and the window
 The window is drawn this way in place of its flat frame and glass, on the plan (outline and a glass line for each side), in 3D and in the elevations. The opening in the wall keeps the window's width and height. It stands out on the side the window's outside is on; **Flip** under Frame side turns it round. A sunshade on the same window stays, measured from the wall. Moving or resizing the window takes the projection with it, and deleting it removes both. Each change is one undo step.
 
 Copying the wall copies its window flat. This is so for a move, mirror or rotation with {{ui:Copy}} on, for an array and for a model group: set **Projecting** again on the copy. Moving, rotating or mirroring the original keeps the projection.
+
+### Styles for projecting windows
+
+A bay you use again can be kept under a name, in the project. In the **Projecting** part, under **Frame**, the **Style** row lists **None** and the names:
+
+- **Save as a style…** asks for a name and keeps this window's figures (kind, how far out, side angle or panes, seat, head, overhang, frame, glass and the sill). The window's own width and height are not part of a style. A name already used is refused.
+- Choose a name in the list and the window takes the style's figures, fitted to its width. When this window is too narrow for the figures, the line at the bottom says which was cut ("out cut from 600 to 200"); when no size fits, the line says why, as the refusals below do, and the window is left as it was. Choose **None** to let the window follow no style; it keeps its figures.
+- **Update the style** makes the style take this window's figures. When other windows follow it you are asked "also the 1 other window that uses it?": Yes changes them all in one undo step; a window the new figures do not fit is named in the status line and left as it was. No changes the style only; the other windows keep their figures and still follow the style.
+- **Rename** and **Delete**. Deleting leaves every window as it looks, with its own figures, and its Style reads **None**.
+
+Each window keeps its own full figures next to the style's name, so the file opens in an older build with the windows drawn as they looked; that build ignores the sill figures and the style names (a window it redraws has no sill). The styles are saved with the project in the IFC file (the property set CadCraft_ProjectingStyles on the project; the figures of each window, with the sill, in its CadCraft_ProjectingWindow set). A flat copy of a projecting window (see above) has no style.
 
 ### Refusals
 
@@ -171,7 +183,7 @@ When a window in the model stands out, the **Windows** schedule has two more col
 
 ### Not built and not tested
 
-Not built: a bay that reaches down to the floor with floor area of its own, a tiled or lead roof over the bay, opening lights in the side panes, saved styles, projecting windows in curved walls and curtain walls, on doors, and on Library windows. Not tested yet: section drawings through the bay and Studio windows. The daylight and heat-load studies still read the flat opening in the wall, and the seat adds no area to a room.
+Not built: a bay that reaches down to the floor with floor area of its own, a tiled or lead roof over the bay, opening lights in the side panes, projecting windows in curved walls and curtain walls, on doors, and on Library windows. Not tested yet: section drawings through the bay and Studio windows. The daylight and heat-load studies still read the flat opening in the wall, and the seat adds no area to a room.
 
 ## Pivot, revolving and louvred doors
 

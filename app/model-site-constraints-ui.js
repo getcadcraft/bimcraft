@@ -22,6 +22,7 @@ import { el } from './ui-util.js';
 import { buildingLine } from './sitelines/sitelines.js';
 import { readLimits } from './model-site-limits.js';
 import { openLimits, limitSymbols } from './model-site-limits-ui.js';
+import { openPlot } from './model-site-plot-ui.js';
 import { modelTotals } from './model-site-totals.js';
 
 const TOOLS = ['bline', 'servitude', 'scmove'];
@@ -97,6 +98,8 @@ export function mountSiteConstraints(modelUi) {
     if (sb && !sb.dataset.bound) { sb.dataset.bound = '1'; sb.addEventListener('click', () => openSetbacks()); }
     const sl = q('[data-sl-open]');   // MW.577: flood records and utility connections
     if (sl && !sl.dataset.bound) { sl.dataset.bound = '1'; sl.addEventListener('click', () => openLimits(A, { W, t })); }
+    const sp = q('[data-sp-open]');   // MW.1047: plot limits
+    if (sp && !sp.dataset.bound) { sp.dataset.bound = '1'; sp.addEventListener('click', () => openPlot(A, { W, t })); }
   }
 
   // ---- Setbacks… ----

@@ -10,7 +10,7 @@
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
-import { runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
+import { LIMITS_KEY, roomAreaText, runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
 import { readDesignInput } from './design-read.js';
 import { cleanBearing, BEARING_FIELDS } from './beam-bearing.js';
 import { setBearingFigures } from './beam-bearing-read.js';
@@ -20,10 +20,10 @@ import { coverageFindings } from './design-coverage.js';   // 0.12 DOME.31
 import { groundWalls } from './ground-walls-ui.js';   // 0.15 MW.688
 import { getDisplayUnits, lenMark, fmtAreaMm2, parseLen } from './model-units.js';
 
-export const LIMITS_KEY = 'bimcraft.designlimits';
+export { LIMITS_KEY };
 export const MARKS_KEY = 'bimcraft.livingmarks';   // 0.13 MW.100: { GlobalId: 'sink' | 'hob' | 'fridge' | 'bed' | 'none' }, kept where the limits are (this browser)
 const MARK_ROLES = ['sink', 'hob', 'fridge', 'bed', 'none'];
-const GROUPS = ['openings', 'rooms', 'stairs', 'edges', 'bearing'];
+const GROUPS = ['openings', 'rooms', 'stairs', 'edges', 'bearing', 'doorclear'];
 /** The stair figures a regulations add-on's problems may already report, by its rule ids. */
 const COVERED = { 'stair.riser.max': 'riser', 'stair.tread.min': 'tread', 'stair.width.min': 'width', 'stair.headroom.min': 'headroom' };
 
@@ -68,7 +68,9 @@ export function mountDesignChecks(ctx) {
 
   // ---- the typed limits
   const unitOf = (k) => DESIGN_UNITS[k] || 'mm';
-  const showValue = (k, v) => (unitOf(k) === 'mm' ? lenMark(v, getDisplayUnits()) : String(v));
+  const SQFT = 10.7639104167;   // ft2 per m2: an imperial model shows area boxes in ft2 and stores m2 (0.16 MW.1153)
+  const areaImp = () => ['ftin', 'ft', 'in'].includes(getDisplayUnits());
+  const showValue = (k, v) => (unitOf(k) === 'mm' ? lenMark(v, getDisplayUnits()) : unitOf(k) === 'm2' && areaImp() ? String(Number((v * SQFT).toPrecision(6))) : String(v));
   function drawLimits() {
     const c = cleanLimits(raw);
     limitBox.replaceChildren(...DESIGN_FIELDS.filter((k) => k !== 'people').map((k) => {   // People is typed in the Living group
@@ -82,7 +84,7 @@ export function mountDesignChecks(ctx) {
         if (s === '') delete raw[k];
         else {
           let v = null;
-          if (unitOf(k) === 'mm') { try { v = parseLen(s, getDisplayUnits()); } catch (e) { v = null; } } else v = Number(s.replace(',', '.').replace(/^1\s*:\s*/, ''));
+          if (unitOf(k) === 'mm') { try { v = parseLen(s, getDisplayUnits()); } catch (e) { v = null; } } else { v = Number(s.replace(',', '.').replace(/^1\s*:\s*/, '')); if (unitOf(k) === 'm2' && areaImp() && Number.isFinite(v)) v = Number((v / SQFT).toPrecision(12)); }
           const next = cleanLimits({ [k]: Number.isFinite(v) ? v : 'x' }), p = next.problems.find((x) => x.field === k);
           if (p) { bad.textContent = t('dc.limits.bad', { lo: showValue(k, p.lo), hi: showValue(k, p.hi) }); input.classList.add('is-invalid'); return; }
           raw[k] = v;
@@ -91,7 +93,7 @@ export function mountDesignChecks(ctx) {
         drawLimits(); render();
         limitBox.querySelector('[data-design-limit="' + k + '"]')?.focus({ preventScroll: true });
       });
-      const label = t('dc.limit.' + String(k).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + (unitOf(k) === 'm2' ? ' (m²)' : '');
+      const label = t('dc.limit.' + String(k).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + (unitOf(k) === 'm2' ? (areaImp() ? ' (ft²)' : ' (m²)') : '');
       return el('label', { className: 'bc-design-limit' }, el('span', {}, label), input, bad);
     }), el('button', { type: 'button', className: 'bc-linkbtn', 'data-design-limits-reset': '', onClick: () => { raw = {}; try { localStorage.removeItem(LIMITS_KEY); } catch (e) { /* */ } resetBearing(); drawLimits(); render(); } }, t('dc.limits.reset')));
   }
@@ -212,6 +214,14 @@ export function mountDesignChecks(ctx) {
       if (f.kind === 'crossed' && !vars.piece) vars.piece = t('dc.liv.apiece');
       if (f.kind === 'walkpiece' && !vars.piece) vars.piece = t('dc.liv.itspiece');
     }
+    if (f.kind === 'roomsmall') {   // 0.16 MW.1153: the limit in the model's area unit; a room with no name is "a room"
+      vars.min = roomAreaText(vars.min || 0, areaImp());   // ft2 for an imperial model, else m2
+      if (!vars.name) vars.name = t('dc.f.roomsmall.noname');
+    }
+    if (f.group === 'doorclear') {   // 0.16 MW.1041
+      vars.what = t('dc.thing.' + vars.what);
+      vars.reach = lenMark(f.figures[0]?.value || 0, getDisplayUnits());
+    }
     if (f.group === 'bearing') {
       if (f.out) vars.side = t('dc.gw.side.' + (Math.abs(f.out[0]) >= Math.abs(f.out[1]) ? (f.out[0] > 0 ? 'right' : 'left') : (f.out[1] > 0 ? 'top' : 'bottom')));
       if (vars.seat !== undefined) vars.seat = lenMark(vars.seat, getDisplayUnits());
@@ -311,7 +321,7 @@ export function mountDesignChecks(ctx) {
       r.bearingRaw = input.bearing?.raw || {};
       drawBearing(r.bearingRaw);
       const shaped = r.skipped.find((x) => x.kind === 'shapedwall')?.n || 0;
-      const nOf = { openings: t('dc.n.openings', { n: r.counted.openings }), rooms: t('dc.n.rooms', { n: r.counted.rooms }), stairs: t('dc.n.stairs', { s: r.counted.stairs, r: r.counted.ramps }), edges: t('dc.n.edges', { n: r.counted.floors }), bearing: t('dc.n.bearing', { n: r.counted.beams }) };
+      const nOf = { openings: t('dc.n.openings', { n: r.counted.openings }), rooms: t('dc.n.rooms', { n: r.counted.rooms }), stairs: t('dc.n.stairs', { s: r.counted.stairs, r: r.counted.ramps }), edges: t('dc.n.edges', { n: r.counted.floors }), bearing: t('dc.n.bearing', { n: r.counted.beams }), doorclear: t('dc.n.doorclear', { d: r.counted.doors, n: r.counted.doorThings }) };
       for (const g of GROUPS) {
         const list = r.findings.filter((f) => f.group === g).map(coreFinding);
         all.push(...list);

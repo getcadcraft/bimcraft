@@ -41,6 +41,20 @@ Every edit goes in through the same writer as {{ui:Properties from spreadsheet}}
 
 Gray cells cannot be typed in: the class, level and type of an element, computed quantities and read-only values, and a material or size that is set somewhere else. Point at one, or click it, to see why. A pinned element's row shows a pin; it cannot be moved or deleted, but its properties are typed in as usual. Found elements of a linked model, or of another open model, are listed with every cell gray and the model's name as the reason: they are shown for reference and never changed here. Search again and the table follows; a deleted element's row goes.
 
+To have every element in the table, click {{ui:Everything in the model}} above the saved sets. It lists every element {{ui:Find}} searches (rooms are not elements). The table holds up to 20,000 elements and draws the first 1,000 rows.
+
+### Replace
+
+{{ui:Replace}} in the table's bar finds and replaces text in the cells. For example, list every door, type `D-` in {{ui:Find}} and `DR-` in {{ui:Replace with}}, and choose {{ui:Mark}}: the line reads "14 cells in 14 elements will change". {{ui:Replace all}} writes them as one step, so one {{ui:Undo}} puts all of them back.
+
+- {{ui:In}} is {{ui:Every text column shown}} or one of them: {{ui:Name}}, {{ui:Mark}}, {{ui:Material}} and properties that hold text. Numbers, yes/no values, the sizes, {{ui:Type}}, {{ui:Level}} and {{ui:Class}} are left out.
+- The text is plain text: characters such as `.`, `*`, `(` or `$` stand for themselves. Every match in a cell is replaced. Spaces at the ends of the result are dropped, as when you type a value.
+- {{ui:Match case}} tells capital and small letters apart. {{ui:Whole cell}} changes only cells that are exactly the text.
+- Every row that passes the filters is replaced in, also rows past the first 1,000 drawn. Filter first to narrow it.
+- Cells that cannot be changed are left as they are and counted with the reason: a pinned element, an element of a linked or another model, a read-only value, a material set in a type's layers, or a result too long for the cell.
+- {{key:Enter}} in a box does not replace; only the button does. {{key:Esc}} closes the row.
+- More than 2,000 cells at once asks you first.
+
 ## Type materials and sizes
 
 The schedules take the same typing: see [Lay out, save and export a schedule](topic:schedule-layouts#materials-and-sizes).

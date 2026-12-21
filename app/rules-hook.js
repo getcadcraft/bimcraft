@@ -11,6 +11,9 @@
  * provider = {
  *   stairStart(kind) → { riserMax, tread } | {}      what a NEW stair of that kind starts from (mm); a spiral stair keeps its own
  *   stairLine(stair, layout, fmt) → string | null    what Properties says about a stair's checks (fmt(value, unit) writes a number)
+ *   railStart() → { height?, gap? } | {}            (0.16 MW.1084) what a NEW guard starts from (mm): the guard height, and the largest opening (the new guard's baluster gap is the built-in gap or this, the smaller); a handrail is not touched
+ *   rampStart() → { slope?, landing?, width? } | {}  what a NEW wheelchair ramp starts from: slope as run per rise (1 in 20 = 20), landing and width in mm; a driveway ramp is not touched
+ *   startTag(which: 'rail' | 'ramp') → string        "From: <pack>" for the tool's options, only when a ticked pack gives one of those figures; '' otherwise
  *   tag() → string                                   the stair options row: where the limits come from
  *   schedule({ snap, loops, stairs, levelName, stairWord, fmtLen }) → { key: 'regs', title, note, head, rows, nums, total, rowInfo? } | null
  *                                                    one more entry in Schedules (the add-on words it; the picker's value is 'regs')

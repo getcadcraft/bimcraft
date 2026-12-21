@@ -29,10 +29,12 @@ import { FLOOR_KINDS, CEILING_PATTERNS } from './model-slabs.js';
 import { STRETCH_DEFAULTS } from './stretch-ceiling.js';   // MW.55
 import { stretchTakeoff } from './stretch-read.js';
 import { ModelWriter } from './model-write.js';
+import { memberProfiles } from './struct-types.js';   // MW.1054
 import { loadBearingOf, setLoadBearing, setTypeDefault, typeDefaults } from './load-bearing.js';   // MW.314
 import { relevelBlock } from './relevel-ui.js';   // MW.619
+import { keynoteBlock } from './keynote-ui.js';   // MW.1093
 import { surfaceBlock } from './surface-pattern-ui.js';   // MW.706
-import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls, roofGeometry } from './res-roof.js';
+import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls, roofGeometry, edgeEntry, keepOverhangs } from './res-roof.js';
 import { mountGutterPicks } from './res-gutters-ui.js';   // 0.15 MW.613
 import { typeGutters } from './res-gutters-set.js';
 import { elementType } from './element-types.js';
@@ -348,8 +350,10 @@ export function mountMuiProps(ctx) {
         const shapeRun = (ch) => run({ shape: ch });
         // FX.1188: a refused change (barrel or glazed on a roof that is not a rectangle, FX.1113) puts the list back to the stored shape
         const shapeBack = (e, why) => { host.status(why, true); shapeSel.value = sh ? sh.kind : ''; };
-        const shapeSel = select([['', t('res.rf.shape.pitched')], ['barrel', t('res.rf.shape.barrel')], ['mansard', t('res.rf.shape.mansard')]], sh ? sh.kind : '', 'data-mp-rfshape', (v) => {
+        const profs = (() => { try { return memberProfiles(new ModelWriter(ed().W, ed().api, ed().mid)); } catch (e) { return []; } })();   // MW.1054
+        const shapeSel = select([['', t('res.rf.shape.pitched')], ['barrel', t('res.rf.shape.barrel')], ['mansard', t('res.rf.shape.mansard')], ['profile', t('res.rf.shape.profile')]], sh ? sh.kind : '', 'data-mp-rfshape', (v) => {
           if (!v) { run({ shape: null }, { onError: shapeBack }); return; }
+          if (v === 'profile') { if (!profs.length) { shapeBack(null, t('res.rf.profile.none')); return; } run({ shape: { kind: 'profile', profile: profs[0].id } }, { onError: shapeBack }); return; }
           run({ shape: { kind: v } }, { onError: shapeBack });
         });
         field(t('res.rf.shape'), shapeSel);
@@ -360,6 +364,18 @@ export function mountMuiProps(ctx) {
           field(t('res.rf.radius.set'), lenInput(NaN, 'data-mp-rfradiusin', (mm) => { if (!(spanMm > 0) || mm < spanMm / 2) { host.status(t('res.err.barrelradius'), true); return; } shapeRun({ rise: mm - Math.sqrt(mm * mm - spanMm * spanMm / 4) }); }, { min: 50 }), el('span', { className: 'bc-sub' }, ' ' + t('res.rf.radius.note')));
           field(t('res.rf.springs'), select([['long', t('res.rf.springs.long')], ['short', t('res.rf.springs.short')]], sh.springs, 'data-mp-rfsprings', (v) => shapeRun({ springs: v })));
           field(t('res.rf.eaveover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
+        }
+        if (sh && sh.kind === 'profile') {   // MW.1054: a roof from a drawn profile
+          try { const wl0 = data.levels.find((l) => l.guid === d.walls), o0 = wl0 && loopAt(loopsOf(ed(), wl0.id).outlines, d.seed); if (o0) { const g0 = roofGeometry(o0.poly, edgeKinds(o0.poly, (data.walls || []).filter((x) => x.storey === wl0.id), d), { thickness: d.thickness, plate: 0 }); if (!g0.error) { rows.push(el('dt', {}, t('res.rp.area')), el('dd', { 'data-mp-rfarea': '' }, fmtArea(g0.area, S.units))); rows.push(el('dt', {}, t('res.rf.arc')), el('dd', { 'data-mp-rfarc': '' }, fmtLen(g0.arcLength, S.units))); } else rows.push(el('dt', {}, t('model.rf.ends')), el('dd', { className: 'bc-err' }, t(g0.error))); } } catch (e) { /* no outline yet */ }
+          field(t('res.rf.profile'), select(profs.map((p) => [p.id, p.name]).concat(profs.some((p) => p.id === sh.profile) ? [] : [[sh.profile, sh.profile || '-']]), sh.profile, 'data-mp-rfprofile', (v) => run({ shape: { profile: v } }, { onError: shapeBack })));
+          rows.push(el('dt', {}, t('res.rf.rise')), el('dd', { 'data-mp-rfprise': '' }, fmtLen(sh.rise, S.units)));
+          rows.push(el('dt', {}, t('res.rf.drawn')), el('dd', { 'data-mp-rfpwide': '', className: sh.gone ? 'bc-err' : '' }, sh.gone ? t('res.rf.profile.gone') : t('res.rf.drawn.v', { w: fmtLen(sh.width, S.units) })));
+          field(t('res.rf.springs'), select([['long', t('res.rf.springs.long')], ['short', t('res.rf.springs.short')]], sh.springs, 'data-mp-rfsprings', (v) => shapeRun({ springs: v })));
+          const fl = el('input', { type: 'checkbox', checked: !!sh.flip, 'data-mp-rfflip': '' });
+          fl.addEventListener('change', () => shapeRun({ flip: fl.checked }));
+          field(t('res.rf.flip'), el('label', {}, fl, ' ' + t('res.rf.flip.on')));
+          field(t('res.rf.eaveover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
+          rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-rfpnote': '' }, t('res.rf.profile.note')));
         }
         if (sh && sh.kind === 'mansard') {
           const num = (val, attr, fn) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', value: fmtPitch(val, S.units), [attr]: '' }); i.addEventListener('change', () => { const deg = parsePitch(i.value); if (deg > 1 && deg < 89.5) fn(deg); else { host.status(t('model.err.pitch'), true); i.value = i.defaultValue; } }); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); return i; };
@@ -404,7 +420,7 @@ export function mountMuiProps(ctx) {
           if (!v) return;
           const m = o ? presetEdges(o.poly, ws, v, v === 'shed' ? shedLow(o.poly, kinds) : null) : null;
           if (!m) { host.status(t('model.err.gable4'), true); renderProps(); return; }
-          run({ edges: formatEdges(m) || ' ', gables: [] });
+          run({ edges: formatEdges(keepOverhangs(m, parseEdges(d.edges))) || ' ', gables: [] });
         }));
         field(t('res.rf.plate'), lenInput(d.plate > 0 ? d.plate : NaN, 'data-mp-rfplate', (mm) => run({ plate: mm }), { allowZero: true }), el('span', { className: 'bc-sub' }, ' ' + t('res.rf.plate.auto')));
         field(t('res.rf.fascia'), lenInput(d.fascia, 'data-mp-rffascia', (mm) => run({ fascia: mm }), { allowZero: true }));
@@ -412,7 +428,7 @@ export function mountMuiProps(ctx) {
         so.addEventListener('change', () => run({ soffit: so.checked }));
         field(t('res.rf.soffit'), el('label', {}, so, ' ' + t('res.rf.soffit.on')));
         // 0.15 MW.613: panes and bars on the planes of a pitched roof (not a barrel: it has its own glazing above)
-        if (!(sh && sh.kind === 'barrel')) {
+        if (!(sh && (sh.kind === 'barrel' || sh.kind === 'profile'))) {
           const gz = d.glazing, zcb = el('input', { type: 'checkbox', checked: !!gz, 'data-mp-rfglz': '' });
           zcb.addEventListener('change', () => run({ glazing: zcb.checked ? { on: true, edges: 'all' } : null }));
           field(t('glz.label'), el('label', {}, zcb, ' ' + t('glz.on')));
@@ -465,26 +481,40 @@ export function mountMuiProps(ctx) {
           }
         }
         field(t('model.prop.thickness'), lenInput(d.thickness, 'data-mp-rfthick', (mm) => run({ thickness: mm }), { min: 10 }));
-        if (o && !(sh && sh.kind === 'barrel')) {
+        if (o && !(sh && (sh.kind === 'barrel' || sh.kind === 'profile'))) {
           // one row per wall under the roof: pitched (its own pitch), gable end, or none (stops flush)
           const guids = edgeWalls(o.poly, ws), map = parseEdges(d.edges);
           const keyAt = (i) => guids[i] || '@' + i;
-          const setEdge = (i, e) => {
+          // every box of a row changes its wall's entry through here, so one never drops what another set
+          const setEdge = (i, patch, box) => {
             const m = new Map(map);
             if (!d.edges && d.gables.length) d.gables.forEach((gi) => m.set(keyAt(gi), { kind: 'gable' }));
+            const e = edgeEntry(m.get(keyAt(i)), kinds[i].kind, patch, d.pitch);
             if (e) m.set(keyAt(i), e); else m.delete(keyAt(i));
-            run({ edges: formatEdges(m) || ' ', gables: [] });
+            run({ edges: formatEdges(m) || ' ', gables: [] }, { coalesce: 'roof:' + d.guid + ':edge:' + box + ':' + i });
           };
           const list = el('ol', { className: 'bc-rf-edges', 'data-mp-rfedges': '' }, ...kinds.map((k, i) => {
             const a = o.poly[i], b = o.poly[(i + 1) % o.poly.length];
-            const kind = select([['pitch', t('res.rf.k.pitch')], ['gable', t('res.rf.k.gable')], ['none', t('res.rf.k.none')]], k.kind, 'data-mp-rfedge', (v) => setEdge(i, v === 'pitch' ? null : { kind: v }));
+            const kind = select([['pitch', t('res.rf.k.pitch')], ['gable', t('res.rf.k.gable')], ['none', t('res.rf.k.none')]], k.kind, 'data-mp-rfedge', (v) => setEdge(i, { kind: v }, 'kind'));
             const ep = el('input', { type: 'text', className: 'bc-input bc-num', value: k.kind === 'pitch' ? fmtPitch(k.pitch, S.units) : '', size: 6, hidden: k.kind !== 'pitch' || !!sh, 'data-mp-rfedgepitch': String(i), 'aria-label': t('model.rf.pitch') });
-            ep.addEventListener('change', () => { const deg = parsePitch(ep.value); if (!(deg > 1 && deg < 80)) { host.status(t('model.err.pitch'), true); ep.value = ep.defaultValue; return; } setEdge(i, Math.abs(deg - d.pitch) < 1e-6 ? null : { kind: 'pitch', pitch: deg }); });
+            ep.addEventListener('change', () => { const deg = parsePitch(ep.value); if (!(deg > 1 && deg < 80)) { host.status(t('model.err.pitch'), true); ep.value = ep.defaultValue; return; } setEdge(i, { kind: 'pitch', pitch: deg }, 'pitch'); });
             ep.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ep.blur(); } });
-            const li = el('li', { 'data-mp-rfedgerow': String(i) }, el('span', { className: 'bc-sub' }, t('res.rf.edge', { len: fmtLen(Math.hypot(b[0] - a[0], b[1] - a[1]), S.units) })), ' ', kind, ' ', ep);
+            // the wall's own overhang: empty = the roof's (at a gable end the gable overhang), shown greyed; a mansard has one for all
+            const typed = map.get(keyAt(i))?.overhang;
+            const eo = el('input', { type: 'text', className: 'bc-input bc-num', value: Number.isFinite(typed) ? L(typed) : '', placeholder: k.kind === 'none' ? '' : L(k.overhang), size: 6, hidden: k.kind === 'none' || !!sh, 'data-mp-rfedgeover': String(i), 'aria-label': t('res.rf.edgeover'), title: t('res.rf.edgeover') });
+            if (Number.isFinite(typed)) eo.placeholder = L(k.kind === 'gable' && Number.isFinite(d.rake) ? d.rake : d.overhang);
+            eo.addEventListener('change', () => {
+              if (!eo.value.trim()) { setEdge(i, { overhang: undefined }, 'over'); return; }
+              const mm = parseLen(eo.value, S.units);
+              if (!(mm >= 0 && mm <= 3000)) { host.status(t('res.rf.err.edgeover', { max: L(3000) }), true); eo.value = eo.defaultValue; return; }
+              setEdge(i, { overhang: mm }, 'over');
+            });
+            eo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); eo.blur(); } if (e.key === 'Escape') { eo.value = eo.defaultValue; eo.blur(); } });
+            const li = el('li', { 'data-mp-rfedgerow': String(i) }, el('span', { className: 'bc-sub' }, t('res.rf.edge', { len: fmtLen(Math.hypot(b[0] - a[0], b[1] - a[1]), S.units) })), ' ', kind, ' ', ep, ' ', eo);
             const hi = (on) => { S.hiEdge = on && wl.id === S.level ? [a[0], a[1], b[0], b[1]] : null; drawOverlay(); };
             li.addEventListener('mouseenter', () => hi(true)); li.addEventListener('mouseleave', () => hi(false));
             kind.addEventListener('focus', () => hi(true)); kind.addEventListener('blur', () => hi(false));
+            eo.addEventListener('focus', () => hi(true)); eo.addEventListener('blur', () => hi(false));
             return li;
           }));
           rows.push(el('dt', { className: 'bc-mp-wide' }, t('res.rf.walls')), el('dd', { className: 'bc-mp-wide' }, list));
@@ -631,6 +661,12 @@ export function mountMuiProps(ctx) {
     try {
       const rb = S.on || MS.pv ? relevelBlock(ctx) : null;
       if (rb) { const at = container.querySelector('[data-model-similar-row], .bc-prop-name, [data-pick-count]'); if (at) at.after(rb); else container.prepend(rb); }
+    } catch (e) { console.error(e); }
+    // MW.1093: Keynote: picked from the project's keynote table (or Load a keynote file…), for anything picked
+    container.querySelector('[data-model-keynote]')?.remove();
+    try {
+      const kb2 = S.on || MS.pv ? keynoteBlock(ctx) : null;
+      if (kb2) { const at = container.querySelector('[data-model-relevel], [data-model-similar-row], .bc-prop-name, [data-pick-count]'); if (at) at.after(kb2); else container.prepend(kb2); }
     } catch (e) { console.error(e); }
     // MW.706: Surface pattern: where a material's pattern sits on the faces of a picked wall, floor or roof
     container.querySelector('[data-model-surface]')?.remove();

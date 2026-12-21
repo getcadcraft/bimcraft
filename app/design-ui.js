@@ -11,9 +11,10 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { snapshotModel } from './model-ops.js';
 import { KINDS } from './furnish.js';
-import { levelRooms, furnishPlan, furnishOp, fitCheckRoom, fitWhatIfSteps } from './furnish-model.js';
+import { levelRooms, furnishPlan, furnishOp, fitCheckRoom, fitWhatIfSteps, placedFurniture } from './furnish-model.js';
 import { PIECES } from './furnish.js';
-import { GENERIC_CLEAR } from './fit-check.js';
+import { GENERIC_CLEAR, pieceRect } from './fit-check.js';
+import { routeInRoom, widestRoute, frontOf } from './walk-route.js';   // 0.16 MW.1126
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { massingOptions, buildOption, civilMass, parseProgram } from './program-mass.js';
@@ -76,7 +77,7 @@ export function mountFitCheck(host) {
   const box = host.root?.querySelector('[data-mw64]');
   if (!box) return null;
   const det = host.root.querySelector('[data-mw64-details]');
-  const S = { level: '', room: '0', walk: '800', res: null, wif: { w: '2000', d: '600', h: '2200', kind: 'fam-wardrobe' }, wifRes: null, clear: null, src: null };
+  const S = { level: '', room: '0', walk: '800', res: null, wif: { w: '2000', d: '600', h: '2200', kind: 'fam-wardrobe' }, wifRes: null, clear: null, src: null, route: { from: 'd:0', to: '', width: null, fromPt: null, toPt: null, res: null, draw: null, sig: '' } };
   const ckey = () => 'bimcraft.fitclear.' + (host.fileName() || 'untitled');
   const loadClear = () => { if (S.clear && S.clearFor === ckey()) return S.clear; let c = {}; try { c = JSON.parse(localStorage.getItem(ckey()) || '{}') || {}; } catch (e) { c = {}; } S.clear = c; S.clearFor = ckey(); return c; };
   const saveClear = () => { try { localStorage.setItem(ckey(), JSON.stringify(S.clear)); } catch (e) { /* private window: this session only */ } };
@@ -91,6 +92,8 @@ export function mountFitCheck(host) {
     const open = det?.open;
     pv.fitZones = open && S.res?.rows ? S.res.rows.filter((r) => r.zone && r.check !== 'way').map((r) => ({ poly: r.zone, ok: r.ok })) : null;
     pv.fitGhost = open && S.wifRes?.place?.rect ? S.wifRes.place.rect : null;
+    pv.fitRoute = open && S.route.draw ? S.route.draw : null;   // 0.16 MW.1126
+    if (!open && pv.pickPoint) pv.pickPoint = null;
     pv.render?.();
   };
   const run = () => {
@@ -160,6 +163,82 @@ export function mountFitCheck(host) {
     out.push(el('p', { className: 'bc-muted', 'data-mw64-noplace': '' }, t('mw64.wif.noplace')));
     return out;
   }
+
+  // ---- 0.16 MW.1126 Walking route: the shortest way on foot between two places, round the furniture (walk-route.js). A drawing and a text only: nothing is
+  // saved, no undo step; it is cleared when the room or a piece changes (checked every second while it is on the plan).
+  const RT = S.route;
+  const rtWidth = () => (num(RT.width ?? S.walk) > 0 ? num(RT.width ?? S.walk) : walk());
+  const rtPoint = (which) => {
+    const v = RT[which], pt = RT[which + 'Pt'];
+    if (v === 'pt') return pt;
+    if (v?.startsWith('d:')) { const d = S.res?.doors?.[Number(v.slice(2))]; return d ? [d.x, d.y] : null; }
+    if (v?.startsWith('p:')) { const p = S.res?.pieces.find((x) => String(x.id) === v.slice(2)); return p ? frontOf(p) : null; }
+    return null;
+  };
+  const rtSig = (res) => JSON.stringify([res?.poly, res?.holes, (res?.pieces || []).map((p) => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.rot), Math.round(p.w), Math.round(p.d)])]);
+  const rtName = (th) => (th === 'wall' ? t('mw1126.wall') : th === 'door' ? t('mw1126.door.word') : pieceName({ id: S.res?.pieces[th]?.id }));
+  const rtClear = () => { RT.res = null; RT.draw = null; draw(); };
+  function rtFind() {
+    run();
+    const res = S.res;
+    RT.res = null; RT.draw = null;
+    const A = rtPoint('from'), B = rtPoint('to');
+    if (!res || !A || !B || (A[0] === B[0] && A[1] === B[1])) { RT.res = { why: 'need' }; draw(); return; }
+    const room = { poly: res.poly, holes: res.holes || [] }, obs = res.pieces.map((p) => pieceRect(p)), width = rtWidth();
+    let r = routeInRoom(room, obs, A, B, { width }), widest = null;
+    if (!r.ok && r.why === 'no-way') { const wd = widestRoute(room, obs, A, B, { max: Math.max(2000, width) }); if (wd.ok) { widest = wd.width; r = wd.route; } }
+    RT.sig = rtSig(res);
+    if (!r.ok) { RT.res = { why: r.why === 'no-way' ? 'none' : r.why, r }; draw(); return; }
+    const nar = r.narrow ? { at: r.narrow.at, label: Q(t('mw1126.mark', { width: mm(r.narrow.width) })) } : null;
+    RT.res = { ok: widest === null, length: r.length, narrow: r.narrow, widest, width, path: r.path };
+    RT.draw = { path: r.path, narrow: nar, ok: widest === null };
+    draw();
+  }
+  const rtText = () => {
+    const a = RT.res;
+    if (!a) return null;
+    if (a.why === 'need') return t('mw1126.need');
+    if (a.why === 'none') return t('mw1126.noway.none');
+    if (a.why === 'start-blocked') return t('mw1126.why.start');
+    if (a.why === 'end-blocked') return t('mw1126.why.end');
+    if (a.why) return Q(t('mw1126.why.limit', { n: 200 }));
+    if (a.widest !== null) return Q(t('mw1126.noway', { width: mm(a.width), widest: mm(a.widest) }));
+    if (!a.narrow) return Q(t('mw1126.ok.open', { length: mm(a.length) }));
+    return Q(t('mw1126.ok', { length: mm(a.length), width: mm(a.narrow.width), a: rtName(a.narrow.a), b: rtName(a.narrow.b) }));
+  };
+  const rtPick = (which) => {
+    const pv = host.plan?.();
+    if (!pv) return;
+    host.status?.(t('mw1126.clickwait', { which: t('mw1126.' + which) }));
+    pv.pickPoint = (pt) => { RT[which + 'Pt'] = pt; RT[which] = 'pt'; render(); };
+  };
+  function rtBlock() {
+    const doors = S.res?.doors || [], pieces = S.res?.pieces || [];
+    const opts = (which) => [...doors.map((d, i) => ['d:' + i, t('mw1126.door', { n: i + 1 })]), ...pieces.map((p) => ['p:' + p.id, Q(t('mw1126.front', { piece: pieceName({ id: p.id }) }))]), ...(RT[which + 'Pt'] ? [['pt', t('mw1126.picked')]] : []), ['click', t('mw1126.click')]];
+    if (!RT.to && (pieces[0] || doors[1])) RT.to = pieces[0] ? 'p:' + pieces[0].id : 'd:1';
+    const mk = (which) => {
+      const ctl = sel({ 'data-mw1126': which }, opts(which), RT[which] || undefined);
+      ctl.addEventListener('change', () => { if (ctl.value === 'click') { rtPick(which); ctl.value = RT[which] || ''; } else { RT[which] = ctl.value; rtClear(); } });
+      return label(t('mw1126.' + which), ctl);
+    };
+    const w = el('input', { className: 'bc-input', value: String(RT.width ?? S.walk), 'data-mw1126': 'width', 'aria-label': t('mw1126.width') });
+    w.addEventListener('input', () => { RT.width = w.value; });
+    const txt = rtText();
+    return [el('p', { className: 'bc-h2' }, t('mw1126.title')), el('p', { className: 'bc-muted' }, t('mw1126.intro')), mk('from'), mk('to'), label(t('mw1126.width'), w),
+      el('div', { className: 'bc-find-row' },
+        el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-mw1126-find': '', disabled: !S.res, onClick: () => { rtFind(); render(); } }, t('mw1126.find')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw1126-clear': '', onClick: () => { rtClear(); render(); } }, t('mw1126.clear'))),
+      ...(txt ? [el('p', { 'data-mw1126-answer': RT.res?.why ? 'no' : RT.res?.ok ? 'yes' : 'widest', 'data-mw1126-length': RT.res?.length ? String(Math.round(RT.res.length)) : '' }, txt), el('p', { className: 'bc-muted' }, t('mw1126.nonet'))] : [])];
+  }
+  setInterval(() => {
+    try {
+      if (!RT.res || !det?.open) return;
+      const ed = host.editor();
+      if (!ed || !S.res) return;
+      const rm = levelRooms(ed, S.level)[Number(S.room)];   // a light read (no checks): the room's outline and the pieces in it
+      if (!rm || rtSig({ poly: rm.poly, holes: rm.holes, pieces: placedFurniture(ed, S.level, rm) }) !== RT.sig) { rtClear(); run(); render(); }
+    } catch (e) { /* the model is busy: look again next second */ }
+  }, 1000);
   function render() {
     const ed = host.editor();
     if (!ed) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('mw64.nomodel'))); draw(); return; }
@@ -199,13 +278,13 @@ export function mountFitCheck(host) {
     const kd = sel({ 'data-mw64-wif': 'kind' }, [['generic', t('mw64.clear.generic')], ...Object.keys(PIECES).filter((k) => PIECES[k].at !== 'free' && PIECES[k].at !== 'tuck').map((k) => [k, t('fam.starter.' + k)])], S.wif.kind);
     kd.addEventListener('change', () => { S.wif.kind = kd.value; });
     rows.push(el('p', { className: 'bc-h2' }, t('mw64.wif.title')), f('w', t('mw64.wif.w')), f('d', t('mw64.wif.d')), f('h', t('mw64.wif.h')), label(t('mw64.wif.kind'), kd),
-      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw64-ask': '', disabled: !rooms.length || !!S.asking, 'aria-busy': S.asking ? 'true' : null, onClick: () => { ask(); } }, t('mw64.wif.go'))), ...answer());
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mw64-ask': '', disabled: !rooms.length || !!S.asking, 'aria-busy': S.asking ? 'true' : null, onClick: () => { ask(); } }, t('mw64.wif.go'))), ...answer(), ...rtBlock());
     box.replaceChildren(...rows);
     draw();
   }
   det?.addEventListener('toggle', () => { if (det.open) { render(); if (S.level && !S.res) { run(); render(); } } else draw(); });
   window.addEventListener('bimcraft-units', () => { try { if (det?.open) render(); } catch (e) { /* no tab yet */ } });
-  return { render, run: () => { run(); render(); }, ask, state: S, editor: () => host.editor() };
+  return { render, run: () => { run(); render(); }, ask, route: rtFind, clearRoute: () => { rtClear(); render(); }, state: S, editor: () => host.editor() };
 }
 
 const SAMPLE = 'Office, 20, 25\nLobby, 1, 100, ground\nMeeting room, 2, 30';

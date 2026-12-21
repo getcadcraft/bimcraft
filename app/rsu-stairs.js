@@ -10,7 +10,7 @@ import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey, BUILT_AS, BUILT_D
 import { libraryTypes, typeFromItem as fenceTypeFromItem } from './fence/index.js';
 import { placeFenceParts, pathPieces, radiusThrough } from './fence-bim.js';
 import { bulgeThrough } from './model-arcs.js';
-import { placeRailing, changeRailing, railingParts, readRailingTypes, specOfRailing } from './res-railing.js';
+import { placeRailing, changeRailing, railingParts, readRailingTypes, specOfRailing, RAIL_DEFAULTS } from './res-railing.js';
 import { cleanSpec, typedRailingParts, planSymbol, railingTypeFromItem, INFILLS, FRAMES, FILLS } from './rail-types.js';   // 0.15 MW.683: railing types
 import { publicTypes, myTypes, localTypes, keepType, libraryToken } from './rail-type-list.js';
 import { placeHalfWall } from './half-walls.js';   // 0.12.1 DOME.21
@@ -214,6 +214,7 @@ export function mountRsuStairs(ctx) {
       ctx.A.host.status(t('res.rt.used', { name: spec.name || t('res.rt.unnamed') }));
     }
     if (s2) fillTypeSelect(s2, R.rail.typeKey, [['#file', t('res.rt.file')]]);
+    if (spec) R.rail.heightFromPack = false; else applyRailPack();   // MW.1084: a type's height is its own; no type = the guard starts from the packs again
     ctx.A.drawOverlay();
   }
   /** A Library item file read in the Railing row: its spec, or null. */
@@ -240,7 +241,7 @@ export function mountRsuStairs(ctx) {
     }
     const fb = R.rail.kind === 'fence' ? Array.from({ length: pts.length - 1 }, (_, i) => (R.rail.bulges || [])[i] || 0) : null, sm = R.rail.kind === 'fence' && R.rail.path === 'curve' && pts.length >= 3;   // MW.377
     R.rail.bulges = null; R.rail.through = null; R.rail.radius = null; R.rail.end = null;
-    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, bulges: fb, smooth: sm, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind, ...(R.rail.type ? { type: R.rail.type } : {}) }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
+    ctx.A.commit(R.rail.kind === 'fence' ? placeFenceParts({ level: levelGuid(), points: pts, height: R.rail.item ? undefined : R.rail.height, style: R.rail.style, terrain: R.rail.terrain, bulges: fb, smooth: sm, item: R.rail.item }) : placeRailing({ level: levelGuid(), points: pts, height: R.rail.height, kind: R.rail.kind, ...(R.rail.type ? { type: R.rail.type } : R.rail.gap > 0 ? { gap: R.rail.gap } : {}) }), { label: t(R.rail.kind === 'fence' ? 'res.rl.fence' : R.rail.kind === 'handrail' ? 'res.rail.handrail' : 'res.rail.guard'), verb: t('model.verb.placed') });
   }
   const fmtRule = (v, unit) => (unit === 'pct' ? (Math.round(v * 10) / 10) + ' %' : L(v));
   /** What the regulations add-on says about this stair's checks, in its words; null without one (the labelled-defaults line is used). */
@@ -248,7 +249,20 @@ export function mountRsuStairs(ctx) {
     return rules()?.stairLine?.(st, Lt, fmtRule) || null;
   }
   /** The stair options row says where the limits come from (the add-on's words; empty without one). */
+  /** MW.1084: a NEW guard starts from the ticked packs' height and largest opening (railStart); a handrail, a typed railing and a value typed this session are left alone, a railing already placed is never touched. */
+  function applyRailPack() {
+    const rl = R.rail, st = rules()?.railStart?.() || {}, guard = rl.kind === 'guard' && !rl.type;
+    if (guard && !rl.typedHeight) {
+      if (st.height > 0) { rl.height = st.height; rl.heightFromPack = true; }
+      else if (rl.heightFromPack) { rl.height = RAIL_DEFAULTS.height; rl.heightFromPack = false; }
+      const rh = ctx.A?.root.querySelector('[data-res-rlheight]'); if (rh && document.activeElement !== rh) rh.value = L(rl.height);
+    }
+    rl.gap = guard && st.gap > 0 ? Math.min(RAIL_DEFAULTS.gap, st.gap) : null;
+    const from = ctx.A?.root.querySelector('[data-res-rail-from]');
+    if (from) { const txt = guard && (st.height > 0 || st.gap > 0) ? rules()?.startTag?.('rail') || '' : ''; from.textContent = txt; from.hidden = !txt; }
+  }
   function regsTag() {
+    applyRailPack();
     const el2 = ctx.A?.root.querySelector('[data-res-rules-tag]');
     if (!el2) return;
     el2.textContent = rules()?.tag?.() || '';

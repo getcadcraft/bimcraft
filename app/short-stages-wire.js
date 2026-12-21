@@ -34,6 +34,7 @@ export function mountShortStagesWire(ctx) {
     if (mbar) { if (typeof ResizeObserver === 'function') new ResizeObserver(fitSoon).observe(mbar); new MutationObserver(fitSoon).observe(mbar, { attributes: true, attributeFilter: ['hidden'] }); }
     fitSoon();
   }
+  try { if (JSON.parse(localStorage.getItem('bimcraft.maps') || '{}')?.planMap === false) ui.toolbar.querySelector('[data-map-plan]')?.setAttribute('aria-checked', 'false'); } catch { /* private window */ }   // 0.16 MW.1125: the saved switch
   ui.toolbar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -44,6 +45,7 @@ export function mountShortStagesWire(ctx) {
     if (b.dataset.toggle === 'spaces') { ST.viewer.setSpacesVisible(!ST.viewer.spacesOn); setPressed('spaces', ST.viewer.spacesOn); }
     if (b.dataset.toggle === 'section') toggleSection();
     if (b.dataset.toggle === 'measure') { if (ST.meas) measureOff(); else measureOn(); }
+    if (b.hasAttribute('data-map-plan')) { guard(async () => { const m = await ensureMaps(); const on = m.setPlanMap(!m.planMap()); b.setAttribute('aria-checked', String(on)); status(t(on ? 'ml.bim.plan.on' : 'ml.bim.plan.off')); }); }   // 0.16 MW.1125
     if (b.hasAttribute('data-map-open')) { visMenu.open = false; guard(async () => (await ensureMaps()).open()); }
     if (b.hasAttribute('data-cloud-open')) { visMenu.open = false; if (ST.pc?.has()) cloudPressed(ST.pc.toggleBar()); else ui.cloudInput.click(); }
     if (b.dataset.toggle === 'walk') { if (ST.walking) walkOff(); else walkOn(); }

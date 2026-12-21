@@ -16,6 +16,7 @@
 import { route } from '../mep-route/route.js';
 import { readEquipment, portsAt, buildEquipment } from './equipment.js';
 import { systemsFit, joinAny as joinAnySetting } from './system-fit.js';
+import { alternatives as routeAlternatives } from './route-alternatives.js';   // FX.1357
 
 const D2R = Math.PI / 180;
 export function equipmentBox(eq) {
@@ -49,7 +50,7 @@ function heightPlanes(box, lo, hi, margin) {
   return out;
 }
 
-export function planConnect(w, { a, b, obstacles = [], od = null, clearance = null, insulation = 0, joinAny = undefined, floor = 0, ceiling = CEILING_DEFAULT, band = HEIGHT_BAND } = {}) {
+export function planConnect(w, { a, b, obstacles = [], od = null, clearance = null, insulation = 0, joinAny = undefined, floor = 0, ceiling = CEILING_DEFAULT, band = HEIGHT_BAND, alternatives = false, services = [], flow = null, idMm = null, nps = null } = {}) {
   const eqs = readEquipment(w);
   const find = (ref, err) => {
     const eq = eqs.find((e) => e.guid === ref?.eq);
@@ -81,7 +82,7 @@ export function planConnect(w, { a, b, obstacles = [], od = null, clearance = nu
       const r = route({ from: { p: A.p.at, out: A.p.axis }, to: { p: B.p.at, out: B.p.axis }, obstacles: [...obstacles, ...own, ...heightPlanes(span, lo, hi, margin)], od: size, clearance: clear, levels: zs });
       if (r.ok && (!best || r.length < best.length)) best = r; else if (!r.ok) last = r;
     }
-    if (best) { const r = best; return { ok: true, points: r.points.map((q) => q.map((v) => Math.round(v * 10) / 10)), ends: [{ eq: A.eq.guid, port: A.p.name }, { eq: B.eq.guid, port: B.p.name }], a: A, b: B, bends: r.bends, length: r.length, within: name, lowest: Math.min(...r.points.map((q) => q[2])), highest: Math.max(...r.points.map((q) => q[2])), clearance: clear }; }
+    if (best) { const r = best; const alts = alternatives ? routeAlternatives({ from: { p: A.p.at, out: A.p.axis }, to: { p: B.p.at, out: B.p.axis }, obstacles: [...obstacles, ...own], services, od: size, clearance: clear, floor, flow, idMm, nps }) : null; return { ok: true, alts, size, points: r.points.map((q) => q.map((v) => Math.round(v * 10) / 10)), ends: [{ eq: A.eq.guid, port: A.p.name }, { eq: B.eq.guid, port: B.p.name }], a: A, b: B, bends: r.bends, length: r.length, within: name, lowest: Math.min(...r.points.map((q) => q[2])), highest: Math.max(...r.points.map((q) => q[2])), clearance: clear }; }
   }
   return { ok: false, error: last?.error || 'no-route' };
 }

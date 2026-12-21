@@ -90,7 +90,7 @@ export function readRailings(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     const points = String(ps.Points || '').split(';').map((q) => q.split(',').map(Number)).filter((q) => q.length === 2 && q.every(Number.isFinite)).map(([x, y]) => [x * w.unitMm, y * w.unitMm]);
-    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', points, height: Number(ps.Height) * w.unitMm, base: Number(ps.Base || 0) * w.unitMm, kind: ps.Kind === 'handrail' ? 'handrail' : 'guard', profileId: String(ps.ProfileId || ''), spec: specFrom(ps.Spec), typeId: typeOf.get(id) ?? null });
+    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', points, height: Number(ps.Height) * w.unitMm, base: Number(ps.Base || 0) * w.unitMm, kind: ps.Kind === 'handrail' ? 'handrail' : 'guard', profileId: String(ps.ProfileId || ''), spec: specFrom(ps.Spec), typeId: typeOf.get(id) ?? null, ...(Number(ps.Gap) > 0 ? { gap: Number(ps.Gap) * w.unitMm } : {}) });
   }
   return out;
 }
@@ -122,13 +122,13 @@ function writeRailing(w, r) {
     counts = tp.counts;
     parts = { ...tp, rails: tp.bars.filter((b) => b.top).map((b) => [b.a, b.b]) };
   } else {
-    parts = railingParts(path, { height: r.height, ...(spec ? { rail: spec.depth } : {}) });
+    parts = railingParts(path, { height: r.height, ...(r.gap > 0 ? { gap: r.gap } : {}), ...(spec ? { rail: spec.depth } : {}) });
     items = railingItems(w, parts, undefined, spec ? profileDef(w, spec) : null);
     const sty = w.surfaceStyle(tr('res.style.rail'), [0.95, 0.95, 0.93], 0);
     for (const it of items) w.styleItem(it, sty);
   }
   w.setShape(r.id, [w.rep('body', 'Body', 'SweptSolid', items)]);
-  w.upsertPset(r.id, RAIL_PSET, [['Points', 'IFCTEXT', r.points.map((p) => round(w.u(p[0]), 3) + ',' + round(w.u(p[1]), 3)).join(';')], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.height))], ['Base', 'IFCLENGTHMEASURE', round(w.u(r.base))], ['Kind', 'IFCLABEL', r.kind], ['ProfileId', 'IFCLABEL', spec ? r.profileId : ''], ['ProfileKey', 'IFCTEXT', spec ? profileKey(spec.profile) : ''], ['Spec', 'IFCTEXT', r.spec ? JSON.stringify(cleanSpec({ ...r.spec, height: r.height })) : '']]);
+  w.upsertPset(r.id, RAIL_PSET, [['Points', 'IFCTEXT', r.points.map((p) => round(w.u(p[0]), 3) + ',' + round(w.u(p[1]), 3)).join(';')], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.height))], ['Base', 'IFCLENGTHMEASURE', round(w.u(r.base))], ['Kind', 'IFCLABEL', r.kind], ['ProfileId', 'IFCLABEL', spec ? r.profileId : ''], ['ProfileKey', 'IFCTEXT', spec ? profileKey(spec.profile) : ''], ['Spec', 'IFCTEXT', r.spec ? JSON.stringify(cleanSpec({ ...r.spec, height: r.height })) : ''], ...(r.gap > 0 && !r.spec ? [['Gap', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.gap))]] : [])]);
   w.upsertPset(r.id, 'CadCraft_RailingQuantities', [['Length', 'IFCLENGTHMEASURE', round(w.u(parts.length))], ['Balusters', 'IFCINTEGER', parts.balusters.length], ['Posts', 'IFCINTEGER', parts.posts.length],
     ['Panels', 'IFCINTEGER', counts?.panels || 0], ['PanelArea', 'IFCAREAMEASURE', round((counts?.panelArea || 0) / 1e6, 4)], ['InfillRails', 'IFCINTEGER', counts?.infillRails || 0], ['Brackets', 'IFCINTEGER', counts?.brackets || 0]]);
   if (spec) {   // MW.624: the rail's own length, section area and volume (the schedule keeps them)
@@ -201,7 +201,7 @@ export function xformRailingIn(w, guid, f, newGuid = null) {
   if (!r) fail('model.err.gone');
   const points = r.points.map((p) => f.pt(p));
   if (!newGuid) { writeRailing(w, { ...r, points }); return { id: r.id, guid }; }
-  const x = placeRailingIn(w, { height: r.height, base: r.base, kind: r.kind, profileId: r.profileId, spec: r.spec, typeId: r.typeId, points, level: r.level, guid: newGuid });
+  const x = placeRailingIn(w, { height: r.height, ...(r.gap > 0 ? { gap: r.gap } : {}), base: r.base, kind: r.kind, profileId: r.profileId, spec: r.spec, typeId: r.typeId, points, level: r.level, guid: newGuid });
   return { id: x.id, guid: newGuid };
 }
 /** Move a railing by (dx, dy) inside a running writer (model-modify.js). */

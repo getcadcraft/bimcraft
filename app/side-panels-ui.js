@@ -77,6 +77,7 @@ export function mountSidePanels(ctx) {
         } }, t('find.save')),
         saveName),
       el('p', { className: 'bc-h' }, t('find.sets')),
+      el('p', {}, el('button', { type: 'button', className: 'bc-linkbtn', 'data-find-everything': '', title: t('findtable.everything.title'), onClick: () => openEverything() }, t('findtable.everything'))),
       sets.length ? el('ul', { className: 'bc-find-sets', 'data-find-sets': '' }, sets.map((x) => el('li', {},
         el('button', { type: 'button', className: 'bc-linkbtn', title: t('find.apply', { name: x.name }), 'data-find-set': x.name, onClick: () => { ctx.findRules = x.rules.map((r) => ({ ...r })); ctx.findMode = x.mode; renderFind(); runFind(); } }, x.name),
         el('button', { type: 'button', className: 'bc-forget btn-icon-cc', 'data-find-set-table': x.name, title: t('findtable.open.set', { name: x.name }), 'aria-label': t('findtable.open.set', { name: x.name }), onClick: () => { ctx.findRules = x.rules.map((r) => ({ ...r })); ctx.findMode = x.mode; renderFind(); runFind(); openTable(x.name); } }, el('i', { className: 'bi bi-table', 'aria-hidden': 'true' })),
@@ -104,7 +105,14 @@ export function mountSidePanels(ctx) {
     afterPick();
     if (keys.length > 1) showMany(); else if (keys.length) showProps(keys[0]); else clearProps();
     status(t('find.found', { n: keys.length }));
-    ctx.findTable?.update(keys);   // MW.610: an open Table follows the search
+    ctx.findTable?.update(keys, () => find(ctx.index(), { rules: ctx.findRules, mode: ctx.findMode }));   // MW.610: an open Table follows the search
+  }
+  /** Every element Find searches, as the Table (it draws and holds what it does for any search). */
+  function openEverything() {
+    const run = () => { const ix = ctx.index(); return Array.from(ix.ids, (id) => ix.keyBase + id); };
+    const keys = run();
+    if (!keys.length) { status(t('findtable.none'), true); return; }
+    ctx.findTable?.open({ keys, run });
   }
   /** MW.610: the found elements as a table you can type in. */
   function openTable(name = '') {

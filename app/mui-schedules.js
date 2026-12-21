@@ -10,6 +10,8 @@ import { t } from './i18n.js';
 import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
 import { rules } from './rules-hook.js';
 import { schedules } from './model-schedule.js';
+import { roomUseSchedule } from './area-schemes.js';   // MW.1024
+import { USE_PSET } from './load-takedown-read.js';
 import { numbersOf } from './element-numbers.js';   // MW.492
 import { readStyle } from './work-style.js';
 import { assemblySchedules } from './assembly-schedule.js';
@@ -86,6 +88,13 @@ export function mountMuiSchedules(mc) {
     try { all.roomloads = roomLoadsFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units), fahrenheit: !isMetric(S.units) }); } catch (e) { console.error(e); }   // 0.15 MW.617: the Room loads schedule
     try { if (ed() && ed().mid != null) Object.assign(all, deliverableSchedules(new ModelWriter(ed().W, ed().api, ed().mid), { t })); } catch (e) { console.error(e); }   // 0.14 MW.339: the deliverables list and matrix, to place on a sheet
     for (const x of exts) x.scheduleColumns?.(all);   // 0.10 BK.94: optional classification columns (classify-ui.js)
+    // MW.1024: the Rooms schedule says each room's use (the one the load takedown reads) and adds the area per use
+    try {
+      if (all.rooms && ed() && ed().mid != null) {
+        const w = new ModelWriter(ed().W, ed().api, ed().mid);
+        all.rooms = roomUseSchedule(all.rooms, (id) => w.readPset(id, USE_PSET)?.OccupancyType, (mm2) => fmtArea(mm2, S.units), { use: t('spaces.f.use'), none: t('spaces.use.none'), sum: (u) => t('spaces.sum.use', { use: u }) });
+      }
+    } catch (e) { console.error(e); }
     return all;
   }
   function renderSchedule() {

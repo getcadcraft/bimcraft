@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startHarness, cliArgs } from './browser-harness.mjs';
-import { makeKit } from './test-ors4-fasten.mjs';
 const { state, out } = cliArgs();
 const h = await startHarness({ state, out, exact: false });
 const { page, ctx, ok, pc, shot } = h;
@@ -18,7 +17,17 @@ const DEV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../pu
 const U = pathToFileURL(DEV).href;   // Windows Node takes file: URLs only
 (await import(U + '/i18n.js')).init({ locale: 'en', strings: JSON.parse(fs.readFileSync(DEV + '/lang/en.json', 'utf8')) });
 const A = await import(U + '/assembly.js'), P = await import(U + '/part.js'), S = await import(U + '/sketch.js'), V = await import(U + '/vec.js'), SP = await import(U + '/stdparts.js');
-const { plate } = await makeKit();
+/** A plate w × d × h on the top plane with a through hole of diameter hd at the middle of its top face (the screw's place). */
+const plate = (name, w, d, h, hd) => {
+  const part = P.newPart(name);
+  const sk = S.newSketch(); S.addRect(sk, [-w / 2, -d / 2], [w / 2, d / 2]);
+  const s1 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'top' }, sketch: sk });
+  const e = P.addFeature(part, 'extrude', { sketch: s1.id, depth: h });
+  const hs = S.newSketch(); S.addPoint(hs, 0, 0);
+  const s2 = P.addFeature(part, 'sketch', { plane: { kind: 'face', feature: e.id, face: 'end' }, sketch: hs });
+  P.addFeature(part, 'hole', { sketch: s2.id, kind: 'simple', d: hd, through: true });
+  return part;
+};
 const box = (name, w) => { const part = P.newPart(name); const sk = S.newSketch(); S.addRect(sk, [0, 0], [w, w]); const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); P.addFeature(part, 'extrude', { sketch: s.id, depth: 5 }); return part; };
 const file = (name, text) => ({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
 const boxFile = (name, w) => file(name + '.partcraft.json', P.toJSON(box(name, w)));
@@ -145,15 +154,18 @@ try {
   await statusIs(/Inserted alpha/);
   ok(await page.textContent('[data-status]') === 'Inserted alpha<1> from alpha.partcraft.json.' && !(await fill()), '2. one plain part: today\'s line: ' + await page.textContent('[data-status]'));
   const snap = A.newAssembly('Snap');
-  A.insertPart(snap, plate('Base', 80, 80, 12, { kind: 'simple', d: 9, through: true }).part);
+  A.insertPart(snap, plate('Base', 80, 80, 12, 9)); A.insertPart(snap, plate('Second', 60, 60, 6, 9), { place: V.translation([110, 0, 0]) });
   await h.open(); await pc(() => window.partcraft.built());
   await pc((t) => window.partcraft.openText(t, 'Snap.partcraft-asm.json'), A.toJSON(snap)); await settled();
   const screw = file('screw.partcraft.json', P.toJSON(SP.makeTemplate('iso4017', 'M8')));
   await give([screw]);
-  await page.waitForFunction(() => window.partcraft.fasten.mode?.kind === 'place', null, { timeout: 20000 });
+  await page.waitForSelector('.pc-dialog button[data-key="place"]', { timeout: 20000 }); await page.click('.pc-dialog button[data-key="place"]');   // a screw has sizes: its question comes first, as before
+  await page.waitForFunction(() => window.partcraft.asm.instances.length === 3, null, { timeout: 20000 }).catch(async (e) => { console.log('  debug0: ' + JSON.stringify(await pc(() => ({ st: document.querySelector('[data-status]')?.textContent, n: window.partcraft.asm.instances.length, name: window.partcraft.asm.name, dlg: document.querySelector('.pc-dialog')?.textContent.slice(0, 200) })))); throw e; });
+  await page.waitForFunction(() => window.partcraft.fasten.mode?.kind === 'place', null, { timeout: 20000 }).catch(async (e) => { console.log('  debug: ' + JSON.stringify(await pc(() => ({ st: document.querySelector('[data-status]')?.textContent, n: window.partcraft.asm.instances.length, mode: window.partcraft.fasten.mode?.kind, props: document.querySelector('[data-props]')?.textContent.slice(0, 200) })))); throw e; });
   ok(true, '2. a part that remembers how it mates: the click-to-place step starts');
   await page.keyboard.press('Escape'); await settled();
   await give([screw, boxFile('gamma', 6)]);
+  await page.waitForSelector('.pc-dialog button[data-key="place"]', { timeout: 20000 }); await page.click('.pc-dialog button[data-key="place"]');
   await statusIs(/2 parts inserted/); await settled();
   ok(!(await fill()) && !(await page.$('[data-fasten-stop]')), '2. the same part among several: no click-to-place step');
 

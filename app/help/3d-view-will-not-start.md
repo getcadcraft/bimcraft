@@ -3,8 +3,32 @@ title: The 3D view will not start (WebGL is off)
 summary: BimCraft draws its 3D view with the browser's 3D graphics, called WebGL. When the browser will not start WebGL, BimCraft cannot draw the model. This page says why that happens and how to turn it on.
 section: trouble
 order: 5
-keywords: webgl, 3d view, will not start, blank, black, error creating webgl context, three, graphics, graphics card, gpu, hardware acceleration, firefox, librewolf, waterfox, tor, mullvad, brave, chrome, edge, safari, privacy, resist fingerprinting, driver, blocklist, remote desktop, virtual machine
+keywords: safe graphics, safe mode, safe-graphics, black view, flicker, broken view, webgl, 3d view, will not start, blank, black, error creating webgl context, three, graphics, graphics card, gpu, hardware acceleration, firefox, librewolf, waterfox, tor, mullvad, brave, chrome, edge, safari, privacy, resist fingerprinting, driver, blocklist, remote desktop, virtual machine
 ---
+
+## Safe graphics
+
+Safe graphics starts BimCraft with the plainest 3D drawing. Use it when the 3D view is black, flickers or looks broken after a graphics driver update, or when the red line below offers {{ui:Start again with safe graphics}}.
+
+With safe graphics on, BimCraft:
+
+- draws with edge smoothing off and the browser's default graphics card choice;
+- draws at the standard screen resolution, one pixel per pixel;
+- never draws shadows, and holds {{ui:Look}} and {{ui:Mood}} at their plainest choice (the Time controls rest);
+- draws the live view with WebGL 2 at its lowest quality, and says so above its status line (your stored {{ui:Drawn with}} choice is kept);
+- computes as a computer with no graphics card would, and turns off the path-traced render and the headset view ("Off while safe graphics is on").
+
+Sections, filled cut faces, picking, hide and isolate, plans, schedules and Save as IFC work as before. The line "Safe graphics is on" shows in the 3D view while it is on.
+
+**Switch it on** in any of three ways:
+
+1. Press {{ui:Start again with safe graphics}} on the red line when the 3D view will not start, or after the 3D view loses its drawing surface twice. BimCraft asks about unsaved changes first, then loads the page again.
+2. Tick {{ui:Start with safe graphics}} in {{ui:Settings}} › {{ui:BimCraft}} (a line says it takes effect when the page is loaded again).
+3. Add `?safe-graphics` to the address (or `?safe-graphics=1`) and load the page.
+
+**Switch it off:** untick {{ui:Start with safe graphics}} and load the page again, or add `?safe-graphics=0` to the address to start one time without it (the setting stays as it is).
+
+Safe graphics does not help when the browser gives no WebGL at all: the rest of this page is for that case. The choice is kept in this browser on this computer, not in the model. It covers BimCraft's own views only, not the other apps or the Studio window.
 
 ## What you see
 

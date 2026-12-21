@@ -47,6 +47,21 @@ It tries places against the walls, longest wall first, as Furnish a room does. I
 
 While it works the button is dimmed so it cannot be pressed twice. If the room is large or full of furniture and the answer takes more than half a second, a small card says it is finding a place.
 
+## Walking route
+
+Under the results, {{ui:Walking route}} finds the shortest way on foot between two places in the room, round the furniture, and tells you how long it is and where it is narrowest.
+
+1. {{ui:From}} and {{ui:To}} list the room's doors, the front of each piece, and {{ui:A point I click on the plan…}}; pick the last one and click the plan once to set that place.
+2. {{ui:Width of the way (mm)}} starts as the width of way above; type the width of the person, the cart or the bed you want to carry past.
+3. Press {{ui:Find route}}. A line is drawn on the plan from the first place to the second, with a diamond at the narrowest place and its width written beside it. The text gives the length and the narrowest place, for example "Narrowest: 0.86 m between Table and Wall".
+4. If no way that wide exists, the text says so and the plan shows the widest way that does, with the pinch marked and the line dashed. {{ui:Clear}} takes the route off the plan.
+
+How it is worked out: the walker is taken as a disc as wide as you typed. The disc's middle stays at least half that width from every wall and every outline of a piece, and the route is the string pulled tight round the corners that stick out. Round a corner the line follows an arc, so the clear width is never less than you asked. The lengths and widths are found from the outlines themselves, not from a grid, and are good to about a millimeter. The width needed is your own number; nothing here checks a code or a standard.
+
+**Narrowest** is the clear gap at the tightest place along the route: the distance to the nearest edge plus the distance to the nearest edge of something else on the other side, so two pieces, or a piece and a wall. A start or end at a door or at the front of a piece is allowed to be close to that door or piece; the short step out of it is counted in the length but not in the narrowest place.
+
+Not counted: door leaves swinging open, stairs, and anything that is not furniture. Pieces that touch each other or a wall count as one block, so a route never slips through a crack. The route is not saved and makes no undo step, and it is cleared when the room or a piece changes. The assistant can ask for the same route with its walking route tool, also between two rooms through a door; there the door's width counts as a narrow place.
+
 ## Problems
 
 Every check that does not pass is listed in Problems as a note. A note never stops you saving.

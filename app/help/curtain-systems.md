@@ -57,9 +57,20 @@ A system drawn like a wall can have its top cut by a sloped roof.
 - The {{ui:Walls attached to a roof}} check also lists a curtain system whose roof no longer covers it.
 - A pane that holds a door is kept whole above the roof line, and the attach lists it as a problem naming the door. Doors in curtain panes are not placed in this build, so this does not arise yet.
 
+## Materials
+
+Pick a system. In Properties, **Mullion material**, **Frame material** and **Pane material** each list the materials of your project. The first choice of each list is the default: **Aluminum (default)** for the inner mullions, **Same as mullions** for the border pieces, **Glass (default)** for the panes.
+
+- Each piece shows its material in Properties and takes the color the project gives that material. With no color known it stays gray.
+- A pane is see-through only with the default glass or a material whose fill is set to none in the project's materials. Any other pane material is drawn solid.
+- The settings stay when you move or add a grid line, change the height, switch mullions on and off, or attach the top to a roof. Copies of the system carry them.
+- Pick several systems and the three lists change them together, as one Undo.
+- A material you painted on one piece by hand is lost when the system is made again, which every change does. Use the three settings instead.
+- A material the project no longer has (deleted, or the file came from elsewhere) is kept on the pieces. The list marks it "not in the project".
+
 ## In the IFC file
 
-An IfcCurtainWall on its level, made up of one IfcPlate (curtain panel) per pane and one IfcMember (mullion) per mullion piece, each with its own shape, material and base quantities.
+An IfcCurtainWall on its level, made up of one IfcPlate (curtain panel) per pane and one IfcMember (mullion) per mullion piece, each with its own shape, material and base quantities. Mullion, frame and pane materials you chose are saved as the system's settings MullionMaterial, FrameMaterial and PanelMaterial, and each piece carries its material. A system with none chosen is written exactly as before.
 
 ## Good to know
 

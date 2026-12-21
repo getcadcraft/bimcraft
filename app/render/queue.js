@@ -78,7 +78,7 @@ export function openQueue({ app = 'cadcraft', store = null } = {}) {
       if (outside && !pkg) throw Object.assign(new Error('no package'), { code: 'no_package' });   // i18n-ignore: caught by the caller
       const j = { id: uid(), kind: 'still', name: String(name || '').slice(0, 120), created: Date.now(), w, h, settings, engine: outside ? engine : '', status: 'waiting', done: 0, total: 1, error: '', live: false };
       if (outside) await S.put(j.id, 'pkg', pkg);
-      else await S.put(j.id, 'pack', packScene(scene, settings, { w, h, images: scene.imagePixels || null, hdri: scene.hdri || null, volumeData: scene.volumeData || null }));
+      else await S.put(j.id, 'pack', packScene(scene, settings, { w, h, images: scene.imagePixels || null, hdri: scene.hdri || null, horizon: scene.horizon || null, volumeData: scene.volumeData || null }));
       await save(j);
       return j;
     },
@@ -100,7 +100,7 @@ export function openQueue({ app = 'cadcraft', store = null } = {}) {
         frames.push({ t, camera: { world: Array.from(cam.world), proj: Array.from(cam.proj) }, camera1: next ? { world: Array.from(next.world), proj: Array.from(next.proj) } : null });
       }
       const j = { id: uid(), kind: 'frames', name: String(name || '').slice(0, 120), created: Date.now(), w, h, settings, status: 'waiting', done: 0, total: n, error: '', live: moves, liveKey: String(liveKey || ''), fps, format, motionBlur: !!motionBlur };
-      if (!moves) await S.put(j.id, 'pack', packScene(scene, { ...settings, caustics: false }, { w, h, images: scene.imagePixels || null, hdri: scene.hdri || null, volumeData: scene.volumeData || null }));
+      if (!moves) await S.put(j.id, 'pack', packScene(scene, { ...settings, caustics: false }, { w, h, images: scene.imagePixels || null, hdri: scene.hdri || null, horizon: scene.horizon || null, volumeData: scene.volumeData || null }));
       await S.put(j.id, 'frames', frames);
       await save(j);
       return j;

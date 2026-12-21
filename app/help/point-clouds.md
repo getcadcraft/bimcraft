@@ -3,7 +3,7 @@ title: Show a point cloud beside the model
 summary: Open a laser scan (LAS, LAZ, E57, PLY, PCD, PTX, PTS or XYZ) in the 3D view on its own or with an IFC model, color it, cut a thin slice through it, measure to its points, and hand it to the drafting app to trace as-built lines.
 section: tasks
 order: 27
-keywords: point cloud, laser scan, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, survey, registration, slice, plan cut, snap, measure, trace, scan to bim, crop box, clip box, clipping, crop point cloud, section box
+keywords: gaussian splat, splat, spz, ksplat, point cloud, laser scan, scan, lidar, las, laz, e57, ply, pcd, ptx, xyz, pts, as-built, as built, survey, registration, slice, plan cut, snap, measure, trace, scan to bim, crop box, clip box, clipping, crop point cloud, section box
 ---
 
 ## What you'll do
@@ -51,6 +51,20 @@ Measure never snaps to a hidden point. A slice and a box together keep what is i
 ## Trace the as-built lines
 
 Click {{ui:Trace in CadCraft}} to hand the cloud to the drafting app in a new tab. It opens there under the drawing, where a plan slice and object snap let you draw the walls over the scan. See the CadCraft topic on point clouds.
+
+## Open a Gaussian splat capture
+
+A Gaussian splat capture (`.splat`, `.spz`, `.ksplat`, or a PLY written in the splat layout) is a scene made of soft colored ellipses, not of dots. With the add-on on, the {{ui:Open a splat capture}} field in the {{ui:Point clouds}} tab draws the capture as true splats: closed colored surfaces that you can orbit. Open a model first, so the 3D view exists.
+
+- It is listed in the {{ui:Point clouds}} tab under {{ui:Gaussian splat captures}} with its count, for example "4,704 splats". {{ui:Hide}} and {{ui:Show}} act on the whole capture, {{ui:Zoom to the cloud}} frames it, and {{ui:Remove}} takes it out.
+- Captures carry no unit. BimCraft asks (meters, feet or US survey feet) when the file does not say. The capture is turned upright and stood on the floor of the open model, over its middle, so it is drawn beside the building; a wall in front of the capture hides it, and the capture in front of a wall covers it by its opacity. Move, turn about the vertical and scale are in the same section, with {{ui:Reset the place}}.
+- {{ui:Show as points}} draws the same capture as plain colored points of the tab's point size. If the view cannot draw splats, the capture opens as points and the tab says why.
+- The section cut and the section box cut a capture: a splat is cut as a whole, by its center.
+- A capture of more than 1,000,000 splats is thinned evenly to that budget (250,000 on a phone) and the tab says "Showing 1,000,000 of 3,000,000 splats". Splats with a zero size, a zero rotation or a value that is not a number are left out and counted.
+- BimCraft keeps the link and the place in this browser (not in the IFC file) and the capture's own file in this browser's storage; if it is gone, the tab says so. {{ui:Remove}} takes the capture out.
+- A capture takes placement, hiding, framing and cuts. Cleaning, classes, surfaces, snapping and the tape work on scans, not on a splat capture.
+- A glass pane or a faded object in front of a capture does not tint it: splats are drawn after the model's transparent parts, so the capture shows on top of such a pane.
+- Not drawn: color that changes with the viewing direction (only the base color is used). Splats are blended in the order of the eye; very close captures can show a little popping while the order is made again.
 
 ## How many points
 

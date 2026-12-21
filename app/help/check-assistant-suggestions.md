@@ -29,6 +29,8 @@ These drafts are not part of the model. A click goes through them to the element
 
 With these ticks the assistant can read the model and propose changes. The model and **Changes** stay as they are until you accept.
 
+To have an assistant that may edit ask only about bigger changes, choose **Balanced** under **How often the assistant asks** in the {{ui:Suggestions}} panel. See [How often the assistant asks](topic:assistants#how-often-the-assistant-asks-just-do-it-balanced-ask-me).
+
 ## 2. Get a first suggestion
 
 Switch to the 3D view first, with **3D** in the view bar under the drawing: that is where the drafts are drawn. Then connect an assistant in CadCraft Studio and ask it, for example, "draw a 6 by 4 meter room on Level 1". To practice without an assistant, choose **New building**, open the browser's console and run this script, which plays the assistant's part:
@@ -78,6 +80,16 @@ If you close the tab, reload the page or open another file while changes wait, B
 - A building that has never been saved keeps none. Save it, and what is suggested after that is kept.
 - A brought-back change is listed, but its draft is not drawn in the 3D view again.
 - If there is too much to keep for one file, the oldest sets are dropped and the panel says how many.
+
+## After you press Apply on a planned batch
+
+When an assistant shows a plan (a card with **Apply** and **Discard**) and you press **Apply**, the card does not vanish. It becomes a receipt:
+
+- A first line says **Applied as planned: 2 made, 1 changed, 0 removed**, or **Differs from the plan** with the same counts of what really happened. BimCraft compared the model with how it was just before, and with the plan. Under **Differs from the plan** each element is listed with the reason: planned but not changed, changed but not in the plan, made or removed that the plan did not say, or a count that is off. Click a line to select that element and zoom to it.
+- Under it, the Design checks are run again on the model. Findings that were not there before the plan, on an element the plan made or changed, are listed grouped by the check's title; click one to select the element and zoom to it. Only BimCraft's core checks run, with your own typed figures.
+- **Close** removes the receipt. A new plan from the assistant also replaces it. **Undo** still takes the whole batch back in one step.
+
+The comparison is made in memory: nothing is saved by it and the model is not changed by the check.
 
 ## Good to know
 

@@ -146,7 +146,7 @@ export function mountTempDims(modelUi) {
     document.body.append(input);
     R.input = input;
     input.focus(); input.select();
-    A.host.status(t('hint'));
+    A.host.status(t(A.units() === 'ftin' ? 'hint.inches' : 'hint'));   // FX.1169: in feet and inches a bare 1050 is 1050 inches (too tall for a wall): say so before the typing
   }
 
   // ---- MW.276: the switch, one button with three boxes (beside the plan's Dimensions button, and in the 3D view's toolbar) ----

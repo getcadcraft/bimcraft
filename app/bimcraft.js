@@ -89,6 +89,7 @@
 import * as WebIFC from './ifc/api.js';   // cc-ifc, our own IFC engine (0.4 I.11; was web-ifc)
 import { t, has } from './i18n.js';
 import { setSpelling } from './spelling.js';   // MW.404
+import { setSelbar } from './selbar.js';   // MW.1077
 import { IfcModel, keyOf, KEY_SPAN } from './ifc-model.js';
 import { IfcEditor } from './ifc-edit.js';
 import { newBuilding, stackLevels, levelsProblem } from './new-model.js';   // 0.5 part 3: File › New building
@@ -283,6 +284,7 @@ import { mountIfcOpen } from './ifc-open-ui.js';
 import { mountSettingsFiles } from './settings-files-ui.js';
 import { mountNewBuilding } from './new-building-ui.js';
 import { mountLibraryDrop } from './library-drop-ui.js';
+import { safe as safeGfx, setStored as setSafeStored, withoutWord } from './gfx-safe.js';   // MW.1058
 import { mountFoldersIfcx } from './folders-ifcx-ui.js';
 import { mountTreeAccess } from './tree-access-ui.js';
 import { mountChecksPanels } from './checks-panels-ui.js';
@@ -450,12 +452,19 @@ function init(root) {
     ui.status.classList.toggle('is-error', !!isError);
     // 2026-11-26 (owner): the "no WebGL" line carries a link to the help topic that explains it (help/3d-view-will-not-start.md). The link opens the
     // help panel; if that is not there it is an ordinary link to the same topic on the site.
-    if (isError && msg && msg === t('view3d.nowebgl')) {
+    if (isError && msg && String(msg).includes(t('view3d.nowebgl'))) {   // MW.1058: also inside "The sample file could not be loaded: …"
       const a = document.createElement('a');
       a.href = '/tutorials/bimcraft/3d-view-will-not-start'; a.target = '_blank'; a.rel = 'noopener'; a.className = 'bc-status-help'; a.setAttribute('data-status-help', '3d-view-will-not-start');
       a.textContent = t('view3d.nowebgl.help');
       a.addEventListener('click', (e) => { const h = window.cadcraftHelp; if (h && typeof h.open === 'function') { e.preventDefault(); h.open('3d-view-will-not-start'); } });
       ui.status.append(' ', a);
+    }
+    // MW.1058: the 3D view would not start (or lost its drawing surface twice): offer the safe start, unless it is already on
+    if (isError && msg && (String(msg).includes(t('view3d.nowebgl')) || msg === t('safegfx.lost')) && !safeGfx().on) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn-line btn-xs-cc bc-status-safe'; b.setAttribute('data-safe-start', ''); b.textContent = t('safegfx.start');
+      b.addEventListener('click', () => guard(startSafeGraphics));
+      ui.status.append(' ', b);
     }
     // MW.315: a pin refused an edit of a height: the message names the element and offers Unpin right there
     if (isError && msg && pinRefused.guid && msg === pinRefused.msg && Date.now() - pinRefused.at < 120000) {
@@ -474,6 +483,16 @@ function init(root) {
     }
     if (msg && !isError && fade) ST.statusTimer = setTimeout(() => { ui.status.textContent = ''; }, 6000);
   }
+  // MW.1058 safe graphics: keep the switch on this computer, then start the page again AFTER the usual unsaved-changes question
+  async function startSafeGraphics() {
+    if (await keepEdits()) return;   // cancelled
+    if (!setSafeStored(true)) { status(t('safegfx.nostore'), true); return; }
+    for (const m of models) { try { m.asDoc?.close(); } catch (e) { /* already gone */ } }
+    ST.leaving = true;
+    status(t('safegfx.restarting'));
+    setTimeout(() => location.replace(withoutWord(location.href)), anyDirty() ? 0 : 400);
+  }
+  ST.offerSafeStart = () => status(t('safegfx.lost'), true);   // the second lost drawing surface (viewer3d.js onContextLost)
   const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   const guard = async (fn) => {
     if (ST.busy) { status(t('busy.wait')); return; }
@@ -497,7 +516,7 @@ function init(root) {
   //   wheel2d   mouse wheel in 2D views: auto (a trackpad swipe pans) / zoom (always zoom at the pointer; m-2739)   default auto
   //   planDrag  with Select, a left drag on empty plan: pan / select (window or crossing pick; m-1711, owner 2026-11-29)   default pan
   //   idsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; a client's IDS may be confidential)   default off
-  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', wheel2d: 'auto', exportReview: true };   // exportReview (MW.329): a model export shows its review before it is downloaded
+  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', wheel2d: 'auto', exportReview: true, saveRoomCheck: true, offerAdopt: true };   // exportReview (MW.329): a model export shows its review before it is downloaded · saveRoomCheck (MW.1008): Save as IFC lists rooms and areas not enclosed first
   const { picks, classOfId, currentClip, whyNot, syncEdit, act, redo, copyText, commitPaste, rememberItem } = mountEditMenu({
     ST, libItems, status, guard, clearProps, showMany,
     get clsMemo() { return clsMemo; },
@@ -566,6 +585,16 @@ function init(root) {
     get unsavedIn() { return unsavedIn; },
     get fileHost() { return fileHost; },
     get IFC_TYPES() { return IFC_TYPES; },
+    get settings() { return settings; },
+    // MW.1008 Show on the save's room warning: the listed spaces are shown, picked and the first one zoomed to
+    showElements: (ids, first) => {
+      const keys = ids.map((id) => id + (ST.model?.keyBase || 0));
+      if (!ST.viewer || !keys.length) return;
+      if (!ST.viewer.spacesOn) { ST.viewer.setSpacesVisible(true); setPressed('spaces', true); }
+      ST.viewer.select(keys); afterPick(); if (keys.length > 1) showMany(); else showProps(keys[0]);
+      ST.viewer.frameKeys([keys[0]]);
+      if (first?.at) ST.modelUi?.centerPlan(first.level, first.at);
+    },
   });
   const { metres, secOnDwg, secView, secUnit, secText, buildingTurn, applyViewTurn, startCutTurn, applySection, placeSectionBar, sectionOff, toggleSection, applyBox, renderShape, setTilt, boxRoundPick, onBoxGrip } = mountSection({
     ST, ui, status, root,
@@ -666,6 +695,8 @@ function init(root) {
         if (v.dwgStart === '3d' || v.dwgStart === '2d') settings.dwgStart = v.dwgStart;
         if (typeof v.idsEmbed === 'boolean') settings.idsEmbed = v.idsEmbed;
         if (typeof v.exportReview === 'boolean') settings.exportReview = v.exportReview;
+        if (typeof v.saveRoomCheck === 'boolean') settings.saveRoomCheck = v.saveRoomCheck;
+        if (typeof v.offerAdopt === 'boolean') settings.offerAdopt = v.offerAdopt;   // MW.1097
         if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
         if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
         if (v.planDrag === 'pan' || v.planDrag === 'select') { settings.planDrag = v.planDrag; setDragSelect(v.planDrag === 'select'); }
@@ -693,9 +724,17 @@ function init(root) {
       else if (t.name === 'bcPlanDrag') { if (t.value !== 'pan' && t.value !== 'select') return; settings.planDrag = t.value; setDragSelect(t.value === 'select'); }   // m-1711
       else if (t.name === 'bcWheel2d') { if (t.value !== 'auto' && t.value !== 'zoom') return; settings.wheel2d = t.value; setWheelAlwaysZoom(t.value === 'zoom'); }   // m-2739
       else if (t.name === 'bcPanelFocus') { settings.panelFocus = t.checked; applyPanelFocus(); }   // 0.9 FX.55: panel sections close each other (panel-focus.js)
+      else if (t.name === 'bcSelbar') setSelbar(t.checked);   // MW.1077: selbar.js keeps it on this computer; the bar hears the change
       else if (t.name === 'bcSpelling') setSpelling(t.checked);   // MW.404: spelling.js keeps it on this computer and updates open boxes
       else if (t.name === 'bcIfcx') { settings.ifcx = t.checked; applyIfcxOption(); }   // 0.9 SU.882: the IFC5 alpha lab option
       else if (t.name === 'bcExportReview') settings.exportReview = t.checked;   // MW.329
+      else if (t.name === 'bcSaveRoomCheck') settings.saveRoomCheck = t.checked;   // MW.1008
+      else if (t.name === 'bcOfferAdopt') settings.offerAdopt = t.checked;   // MW.1097: the line offered when a file from another program opens
+      else if (t.name === 'bcSafeGraphics') {   // MW.1058: kept on this computer; counts when the page is loaded again
+        setSafeStored(t.checked);
+        const hint = settingsDlg.querySelector('[data-safe-reload]'); if (hint) hint.hidden = false;
+        return;
+      }
       else if (t.name === 'bcIdsEmbed') settings.idsEmbed = t.checked;   // 0.7.1 71.25: applies the next time an IDS is loaded
       else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistSuggest' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport' || t.name === 'bcAssistInterface') {
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('[name="' + n + '"]')?.checked;
@@ -1524,6 +1563,11 @@ function init(root) {
     xrBtn?.setAttribute('aria-disabled', String(!yes));
     if (xrBtn) xrBtn.title = yes ? t('ui.vr.title') : t('xr.why.' + ST.xrWhy);
   });
+  if (safeGfx().on) {   // MW.1058: the render and the headset view are refused where their buttons are
+    for (const b of [xrBtn, root.querySelector('[data-render-open]')]) if (b) { b.setAttribute('aria-disabled', 'true'); b.title = t('safegfx.off'); }
+    const xr0 = xrBtn;
+    if (xr0) new MutationObserver(() => { if (xr0.title !== t('safegfx.off')) xr0.title = t('safegfx.off'); if (xr0.getAttribute('aria-disabled') !== 'true') xr0.setAttribute('aria-disabled', 'true'); }).observe(xr0, { attributes: true, attributeFilter: ['title', 'aria-disabled'] });
+  }
   // ---- Paint materials (0.5 RC.7, session render): paint-ui-bim.js + paint-bim.js + the library in render/, imported on
   // first use. Painting writes the active model (one undo step each), then it reloads so the colour shows. ----
   ST.paintUi = null;
@@ -1623,7 +1667,7 @@ function init(root) {
   for (const b of editButtons) b.dataset.titleDefault = b.getAttribute('title') || '';
   const MENU_TITLE = {
     cut: t('edit.cut.title'), copy: t('menu.copy.title'), paste: t('menu.paste.title'),
-    'paste-in-place': t('menu.pasteinplace.title'), duplicate: t('edit.duplicate.title'), 'copy-levels': t('copylv.title.menu'), 'paste-levels': t('drawnclip.title.menu'),
+    'paste-in-place': t('menu.pasteinplace.title'), duplicate: t('edit.duplicate.title'), 'copy-levels': t('copylv.title.menu'), 'paste-levels': t('drawnclip.title.menu'), 'insert-model': t('insertmodel.title.menu'),
     delete: t('edit.delete.title'), 'select-all': t('edit.selectall.title'), 'select-none': t('menu.selectnone.title'),
   };
   const NOT_BUILT = {

@@ -6,7 +6,8 @@
  * A RULE SET is saved by name: which categories are tested against which, the overlap tolerance, the clearance distance, the ignore rules.
  *   { name, note?, pairs: [{ a, b }]   a, b = a category of the Clash panel ('cls:IfcWall', 'all', 'set:Name', …)
  *     tolerance (m), clearance (m, 0 = hard clashes only),
- *     ignore: { sameSystem, sameHost, joined: bool, touching (m: hits that overlap by no more than this are left out) } }
+ *     ignore: { sameSystem, sameHost, joined: bool, touching (m: hits that overlap by no more than this are left out) },
+ *     touching: 'ignore' | 'warn'   warn lists pairs whose faces only touch as results of kind 'touch' }
  *
  *   cleanRuleSet(x) · cleanRuleSets(list) · upsertRuleSet(list, set, { was }) · copyRuleSet(list, name) · removeRuleSet(list, name)
  *   exportRuleSets(list, names?) → JSON text  ·  importRuleSets(text, list, { onClash: 'rename' | 'replace' | 'skip' }) → { list, added, renamed, replaced, skipped, error? }
@@ -18,7 +19,7 @@ import { clashes } from './clash.js';
 
 export const FORMAT = 'cadcraft-clash-rules', VERSION = 1;
 export const LIMITS = { sets: 200, pairs: 60, name: 80, note: 400, file: 2000000, max: 1000 };
-export const DEFAULTS = { tolerance: 0.01, clearance: 0, ignore: { sameSystem: false, sameHost: false, joined: true, touching: 0 } };
+export const DEFAULTS = { tolerance: 0.01, clearance: 0, ignore: { sameSystem: false, sameHost: false, joined: true, touching: 0 }, touching: 'ignore' };
 
 const num = (v, d, lo, hi) => { const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v); return Number.isFinite(n) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, n)) : d; };
 const text = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : '');
@@ -40,7 +41,8 @@ export function cleanRuleSet(x) {
   }
   const ig = x.ignore && typeof x.ignore === 'object' ? x.ignore : {};
   return { name, note: text(x.note, LIMITS.note), pairs, tolerance: num(x.tolerance, DEFAULTS.tolerance, 0, LIMITS.max), clearance: num(x.clearance, DEFAULTS.clearance, 0, LIMITS.max),
-    ignore: { sameSystem: ig.sameSystem === true, sameHost: ig.sameHost === true, joined: ig.joined !== false, touching: num(ig.touching, 0, 0, LIMITS.max) } };
+    ignore: { sameSystem: ig.sameSystem === true, sameHost: ig.sameHost === true, joined: ig.joined !== false, touching: num(ig.touching, 0, 0, LIMITS.max) },
+    touching: x.touching === 'warn' ? 'warn' : 'ignore' };
 }
 export function cleanRuleSets(list) {
   const out = [], names = new Set();
@@ -185,9 +187,10 @@ export async function runRuleSet(rs, env) {
     if (!ka?.length || !kb?.length) { notes.push('empty:' + p.a + '|' + p.b); continue; }
     const { A, B, skip } = env.prepare(ka, kb, ig.joined);
     env.checked?.({ a: p.a, b: p.b, ka, kb, A, B, skip });   // MW.441: what this pair covered, for the run's record
-    const hard = await run(A, B, { tolerance: set.tolerance, skip });
+    const found = await run(A, B, { tolerance: set.tolerance, skip, touch: set.touching === 'warn' });
+    const hard = found.filter((c) => !c.touch), touches = found.filter((c) => c.touch);
     const why = (c) => {
-      if (ig.touching > 0 && c.kind !== 'soft' && c.depth <= ig.touching + 1e-12) return 'touching';
+      if (ig.touching > 0 && c.kind !== 'soft' && c.kind !== 'touch' && c.depth <= ig.touching + 1e-12) return 'touching';
       if (ig.sameSystem) { const s = env.systemOf?.(c.a); if (s && s === env.systemOf?.(c.b)) return 'system'; }
       if (ig.sameHost) { const ha = env.hostOf?.(c.a), hb = env.hostOf?.(c.b); if ((ha != null && (ha === c.b || ha === hb)) || (hb != null && hb === c.a)) return 'host'; }
       return '';
@@ -197,7 +200,9 @@ export async function runRuleSet(rs, env) {
     const kept = hard.filter(keep).map((c) => ({ ...c, kind: 'hard' }));
     kept.forEach(add);
     if (set.clearance > 0) softClashes(A, B, { clearance: set.clearance, skip, hard, shouldStop: env.stop }).filter(keep).forEach(add);
+    touches.map(({ touch, ...c }) => ({ ...c, kind: 'touch' })).filter(keep).forEach(add);   // last: a pair with a small gap is a clearance result first
   }
-  raw.sort((x, y) => (x.kind === y.kind ? y.depth - x.depth : x.kind === 'hard' ? -1 : 1));
+  const rank = { hard: 0, soft: 1, touch: 2 };
+  raw.sort((x, y) => rank[x.kind] - rank[y.kind] || y.depth - x.depth);
   return { raw, notes };
 }

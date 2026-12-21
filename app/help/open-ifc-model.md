@@ -97,11 +97,34 @@ Good to know:
 - Changing the thickness changes the thickest layer and gives the wall a type of its own name with the new thickness.
 - Its doors and windows move with the wall and keep their own shapes. BimCraft's door and window sizes and hinges do not apply to them.
 
+### Floors
+
+A flat floor slab from another program can be made editable the same way. {{ui:Make editable}} in {{ui:Properties}}, on the right-click menu and in the command list works on the walls and floors you picked together, and {{ui:All on this level}} takes both. The floor keeps its place, name, GlobalId, property sets, type, material and level. It becomes a BimCraft floor drawn by outline: {{ui:Properties}} shows its thickness, its corners get grips you can drag, and its holes stay.
+
+A slab is taken when its body is one outline pushed straight up or down, the outline has straight edges only (a rectangle, or a polyline with or without inner outlines), and it lies flat. An opening that goes right through it, and each inner outline, becomes a hole of the floor. The top stays where it was, and the thickness and corners are the file's own. The same shape or not at all: nothing is rounded, simplified or moved.
+
+A floor stays as it is, with its reason listed under {{ui:Walls and floors left as they were}}, when:
+
+- it is not a floor slab (a roof or a landing, for example);
+- it slopes, or an edge of its outline is curved;
+- its body is cut by a solid, is not one extrusion of an outline, or has no body;
+- one of its openings does not go right through it, or is not a plain outline;
+- its outline cannot be kept to within 1 mm, or crosses itself;
+- it is pinned, is made of separate parts, or does not stand on a level.
+
+Only files from our own test have been tried so far, not files of other programs.
+
+### Offered when the file opens
+
+When a file from another program opens, a line near the bottom of the 3D view says how many walls and floors of it can be made editable, with {{ui:Make editable}} and a cross. {{ui:Make editable}} turns them all, on every level, in one step; the walls and floors left as they were are listed with their reasons. One {{ui:Undo}} puts all of them back. The line is shown once for each opened file, never blocks anything, and does not take the keyboard. A file BimCraft saved shows no line, because nothing in it is a fixed shape the tools can take. The count stops at 2,000 elements and then says "2,000 or more".
+
+Turn the line off with {{ui:Offer to make imported walls and floors editable}} in Settings, under {{ui:When a model opens}}. {{ui:Make editable}} in {{ui:Properties}} works either way. The setting only decides whether the line is shown.
+
 ## Large models with repeated elements
 
 This is in the lab build.
 
-When a large model holds many elements of the same shape (the same window placed again and again), BimCraft keeps the shape once and draws it at each place. The model takes less memory and turns faster. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was.
+When a large model holds many elements of the same shape (the same window placed again and again), BimCraft keeps the shape once and draws it at each place. The model opens sooner and takes less memory. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was.
 
 Measuring, walking, {{ui:Color}} by a property, the exploded view and renders need every triangle. The first time you use one, BimCraft builds them, and the model then uses as much memory as before until you open it again. There is no setting.
 

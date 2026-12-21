@@ -145,7 +145,9 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
   }
 
   // ---- shading points: world position, geometric and shading normals (instance rows: n_world = Rᵀ n), uv, material ----
-  const S = { p: [0, 0, 0], ng: [0, 0, 0], ns: [0, 0, 0], uv: [0, 0], mat: 0, light: -1 };
+  const S = { p: [0, 0, 0], ng: [0, 0, 0], ns: [0, 0, 0], uv: [0, 0], mat: 0, light: -1, vc: [1, 1, 1], tint: false };
+  // MW.1145: painted corner colors (AP1, three vec4 a triangle) closing ldat; header word 7 >> 4 is where they start (0 = none)
+  const VC = hu[7] & 8 ? hu[7] >>> 4 : 0, VCD = VC ? pk.ldat : null;
   const toWorldN = (x, y, z, instSlot, out) => {
     if (instSlot >= 0) {
       const k = instSlot * 16;
@@ -170,6 +172,11 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     if (!toWorldN(nx, ny, nz, hr.inst, S.ns)) { S.ns[0] = S.ng[0]; S.ns[1] = S.ng[1]; S.ns[2] = S.ng[2]; }
     S.uv[0] = b0 * attrs[a + 3] + b1 * attrs[a + 7] + b2 * attrs[a + 11];
     S.uv[1] = b0 * attrs[a + 12] + b1 * attrs[a + 13] + b2 * attrs[a + 14];
+    if (VC) {
+      const q = VC + hr.slot * 12;
+      for (let c = 0; c < 3; c++) S.vc[c] = b0 * VCD[q + c] + b1 * VCD[q + 4 + c] + b2 * VCD[q + 8 + c];
+      S.tint = true;
+    }
     S.mat = matOf(hr.slot, hr.inst);
     const mo = S.mat * MAT_FLOATS;
     if (mats[mo + 66] !== MAPPING.UV || (mats[mo + 15] & MAT_FLAG.NORMAL_TEX)) texSurface(o, a, mo, b1, b2, hr.inst, pathIx, s, k);
@@ -254,7 +261,12 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
   const TEXP = MAT_FLAG.BASE_TEX | MAT_FLAG.METAL_TEX | MAT_FLAG.OPACITY_TEX | MAT_FLAG.EMIT_TEX;
   function matAt(s) {
     const o = s.mat * MAT_FLOATS, flags = mats[o + 15];
-    if (!(flags & TEXP)) return P[s.mat];
+    if (!(flags & TEXP)) {
+      if (!s.tint) return P[s.mat];
+      params(mats, o, pT);   // MW.1145: the painted color multiplies the base color (after the texture, before lighting)
+      for (let k = 0; k < 3; k++) pT.base[k] *= s.vc[k];
+      return pT;
+    }
     params(mats, o, pT);
     let u = s.uv[0] * mats[o + 17], v = s.uv[1] * mats[o + 18];
     if (mats[o + 66] === MAPPING.GEO) { u = Math.min(1 - 0.5 / TEX_SIZE, Math.max(0.5 / TEX_SIZE, u)); v = Math.min(1 - 0.5 / TEX_SIZE, Math.max(0.5 / TEX_SIZE, v)); }
@@ -275,6 +287,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
       const r = srgbToLinear(t[0]), g = srgbToLinear(t[1]), b = srgbToLinear(t[2]);
       for (let k = 0; k < 3; k++) pT.emis[k] = (REC709_TO_AP1[k][0] * r + REC709_TO_AP1[k][1] * g + REC709_TO_AP1[k][2] * b) * mats[o + 23];
     }
+    if (s.tint) for (let k = 0; k < 3; k++) pT.base[k] *= s.vc[k];
     return pT;
   }
 

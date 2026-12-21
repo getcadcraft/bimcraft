@@ -23,7 +23,7 @@
  *
  *   readBounds(w, storey?) · separatorLines(w, storey) · addBound(w, spec) · changeBound(w, guid, { a, b }) · boundsByGuid
  *   areaLoops(w, storey, scheme) → loops (model-rooms.js planLoops of the scheme's boundaries on that level)
- *   readAreas(w) · addArea(w, spec) · changeArea(w, guid, { name, number, type }) · SCHEMES
+ *   readAreas(w) · addArea(w, spec) · changeArea(w, guid, { name, number, type, category })   (schemes: area-schemes.js schemesOf)
  *   readTags(w) · addTag(w, spec) · changeTag(w, guid, { offset, paper }) · targetsOf(w) → Map(guid → { kind, storey, at, number, name, area })
  *   syncBounds(w) → { moved, areas, tags, dropped }   after any change: boundaries follow their walls, areas are measured again,
  *                    tags follow their targets, orphans go. Cheap when the file has none of these.
@@ -37,9 +37,9 @@ import { t as tr } from './i18n.js';
 import { roomFormulaText, tagStyle } from './tag-style.js';
 import { roomPropsFor } from './tag-style-store.js';   // MW.564: a room tag line worked out by a formula
 import { fmtArea, getDisplayUnits, lenMark } from './model-units.js';   // FX.352: the tag's text follows the project's display unit, like the plan
+import { schemeOf, clean } from './area-schemes.js';   // MW.1024: schemes of the project's own
 
 export const BOUND_PSET = 'CadCraft_BoundaryLine', AREA_PSET = 'CadCraft_Area', TAG_PSET = 'CadCraft_Tag', ROOM_PSET = 'CadCraft_Room';
-export const SCHEMES = ['gross', 'rentable'];
 export const TAG_PAPER = 2.5;   // mm on paper
 const FACES = ['centre', 'left', 'right'];
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -58,7 +58,7 @@ export function readBounds(w, storey = null) {
     if (!ps) continue;
     const st = so.get(id) ?? null;
     if (storey !== null && st !== storey) continue;
-    out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: st, kind: ps.Kind === 'area' ? 'area' : 'room', scheme: SCHEMES.includes(ps.Scheme) ? ps.Scheme : '',
+    out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: st, kind: ps.Kind === 'area' ? 'area' : 'room', scheme: clean(ps.Scheme, 40),
       a: [num(ps.AX, w), num(ps.AY, w)], b: [num(ps.BX, w), num(ps.BY, w)], wall: ps.Wall || '', face: FACES.includes(ps.Face) ? ps.Face : 'centre' });
   }
   return out;
@@ -82,7 +82,7 @@ export function addBound(w, spec) {
   const name = w.L(tr(kind === 'area' ? 'spaces.areabound' : 'spaces.separator'));
   const id = w.make('IFCVIRTUALELEMENT', g, w.ownerHistory(), name, null, w.L(kind === 'area' ? 'AREABOUNDARY' : 'ROOMSEPARATOR'), w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, ...(is4x3(w) ? ['BOUNDARY'] : []));
   w.contain(id, spec.storey);
-  const scheme = kind === 'area' ? (SCHEMES.includes(spec.scheme) ? spec.scheme : 'gross') : '';
+  const scheme = kind === 'area' ? clean(spec.scheme, 40) || 'gross' : '';   // MW.1024: an id the list does not have is kept, never turned into gross
   w.upsertPset(id, BOUND_PSET, [['Kind', 'IFCLABEL', kind], ...(scheme ? [['Scheme', 'IFCLABEL', scheme]] : []), ...(spec.wall ? [['Wall', 'IFCIDENTIFIER', spec.wall], ['Face', 'IFCLABEL', FACES.includes(spec.face) ? spec.face : 'centre']] : [])]);
   writeBoundShape(w, id, a, b);
   return { id, guid: g };
@@ -127,7 +127,7 @@ export function readAreas(w) {
     if (!ps) continue;
     agg ||= aggParents(w);
     const l = w.api.GetLine(w.mid, id, false), q = qtoOf(w, id, 'Qto_SpaceBaseQuantities');
-    out.push({ id, guid: val(l.GlobalId), storey: agg.get(id) ?? null, scheme: SCHEMES.includes(ps.Scheme) ? ps.Scheme : 'gross', type: ps.AreaType || '', number: val(l.Name) || '', name: val(l.LongName) || '',
+    out.push({ id, guid: val(l.GlobalId), storey: agg.get(id) ?? null, scheme: clean(ps.Scheme, 40) || 'gross', type: ps.AreaType || '', category: clean(ps.AreaCategory, 12), number: val(l.Name) || '', name: val(l.LongName) || '',
       seed: [num(ps.SeedX, w), num(ps.SeedY, w)], enclosed: ps.Enclosed === true || /^(\.?T\.?|true)$/i.test(String(ps.Enclosed ?? '')), area: (q.GrossFloorArea || 0) * 1e6, perimeter: (q.GrossPerimeter || 0) * w.unitMm });
   }
   return out;
@@ -140,7 +140,8 @@ function writeArea(w, id, loop, seed) {
 }
 /** spec: { storey (express id), scheme, seed, name, number, type, guid } → { id, guid, enclosed } */
 export function addArea(w, spec) {
-  const scheme = SCHEMES.includes(spec.scheme) ? spec.scheme : 'gross';
+  const scheme = clean(spec.scheme, 40) || 'gross';
+  const info = schemeOf(w, scheme), cat = info?.categories.find((c) => c.code === spec.category) || null;
   const st = w.api.GetLine(w.mid, spec.storey, false);
   if (!st) refuse('model.err.nolevel');
   const seed = [Number(spec.seed[0]), Number(spec.seed[1])];
@@ -151,12 +152,15 @@ export function addArea(w, spec) {
   const name = String(spec.name || '').trim() || tr('spaces.area.name', { n: have.length + 1 });
   const g = spec.guid || val(w.guid());
   const typ = scheme === 'gross' ? 'GFA' : 'USERDEFINED';
-  const id = w.make('IFCSPACE', g, w.ownerHistory(), w.L(number), null, w.L(scheme === 'gross' ? 'GFA' : 'Rentable'), w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, w.L(name), 'ELEMENT', ...(w.v4 ? [typ, null] : ['NOTDEFINED', null]));
+  const objectType = scheme === 'gross' ? 'GFA' : scheme === 'rentable' ? 'Rentable' : info?.name || scheme;   // MW.1024: an own scheme writes its name, as Rentable does
+  const id = w.make('IFCSPACE', g, w.ownerHistory(), w.L(number), null, w.L(objectType), w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, w.L(name), 'ELEMENT', ...(w.v4 ? [typ, null] : ['NOTDEFINED', null]));
   let rel = null;
   for (const rid of safe(w, 'IFCRELAGGREGATES')) { const r = w.api.GetLine(w.mid, rid, false); if (r.RelatingObject?.value === spec.storey) { rel = rid; break; } }
   if (rel) { const r = w.touch(rel); r.RelatedObjects = [...(r.RelatedObjects || []), w.H(id)]; w.write(r); }
   else w.make('IFCRELAGGREGATES', w.guid(), w.ownerHistory(), null, null, w.H(spec.storey), [w.H(id)]);
-  w.upsertPset(id, AREA_PSET, [['Scheme', 'IFCLABEL', scheme], ['AreaType', 'IFCLABEL', String(spec.type || '').trim() || tr('spaces.area.type.' + scheme)]]);
+  const typed = String(spec.type || '').trim();
+  const areaType = cat ? cat.name : info?.categories.length ? '' : typed || (scheme === 'gross' || scheme === 'rentable' ? tr('spaces.area.type.' + scheme) : info?.name || scheme);
+  w.upsertPset(id, AREA_PSET, [['Scheme', 'IFCLABEL', scheme], ['AreaType', 'IFCLABEL', areaType], ...(cat ? [['AreaCategory', 'IFCLABEL', cat.code]] : [])]);
   writeArea(w, id, loop, seed);
   return { id, guid: g, enclosed: !!loop };
 }
@@ -168,6 +172,10 @@ export function changeArea(w, guid, ch = {}) {
   if (ch.name !== undefined && String(ch.name).trim()) l.LongName = w.L(String(ch.name).trim());
   w.write(l);
   if (ch.type !== undefined && String(ch.type).trim()) w.upsertPset(x.id, AREA_PSET, [['AreaType', 'IFCLABEL', String(ch.type).trim()]]);
+  if (ch.category !== undefined) {   // MW.1024: a category of the scheme's list ('' = none)
+    const c = schemeOf(w, x.scheme)?.categories.find((y) => y.code === ch.category) || null;
+    w.upsertPset(x.id, AREA_PSET, [['AreaCategory', 'IFCLABEL', c ? c.code : ''], ['AreaType', 'IFCLABEL', c ? c.name : '']]);
+  }
   return x;
 }
 

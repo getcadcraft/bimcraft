@@ -101,7 +101,7 @@ export function mountAddonsWire(ctx) {
     ST.coreCommands = createCommands({
       t,
       state: () => ST.workspace?.state() || {
-        document: ST.mode === 'ifc' ? ST.editor : null, busy: ST.busy, dirty: unsavedIn(ST.editor), fromOther: !!ST.ifcName && !/\.ifc$/i.test(ST.ifcName),
+        document: ST.mode === 'ifc' ? ST.editor : null, busy: ST.busy, dirty: unsavedIn(ST.editor), fromOther: (!!ST.ifcName && !/\.ifc$/i.test(ST.ifcName)) || !!ST.saveUnit?.differs(),
         canUndo: !!ST.editor?.changes.length, canRedo: !!ST.editor?.canRedo,
         selection: ST.viewer ? [...ST.viewer.selection] : [], levels: [], view: null,
       },
@@ -125,7 +125,7 @@ export function mountAddonsWire(ctx) {
       },
     });
     const wsCurrent = () => ({ editor: ST.mode === 'ifc' ? ST.editor : null, name: ST.mode === 'dwg' ? ST.dwgOpen?.fileName || '' : ST.ifcName, busy: ST.busy || !!ST.placing, placing: !!ST.placing,
-      dirty: unsavedIn(ST.editor), fromOther: ST.mode === 'ifc' && !!ST.ifcName && !/\.ifc$/i.test(ST.ifcName), canUndo: !!ST.editor?.changes.length, canRedo: !!ST.editor?.canRedo,
+      dirty: unsavedIn(ST.editor), fromOther: ST.mode === 'ifc' && ((!!ST.ifcName && !/\.ifc$/i.test(ST.ifcName)) || !!ST.saveUnit?.differs()), canUndo: !!ST.editor?.changes.length, canRedo: !!ST.editor?.canRedo,
       selection: ST.viewer ? [...ST.viewer.selection] : [], viewer: ST.viewer, mode: ST.mode, pick: wsPick, kindsOf: wsKinds });
     // 0.11 UI.25 (ccState): refs → viewer keys (a key number, 'key:<n>', or an IFC GlobalId as a Problems line has it), and the IFC class words of a selection
     function wsKeys(refs) {

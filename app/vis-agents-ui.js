@@ -6,6 +6,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
+import { assistantStatusText } from './host.js';   // FX.1351: the same status sentence as Settings > Assistants in the other apps
 
 export function mountVisAgents(ctx) {
   const { ST, $, ui, status, boxRoundPick, settings, settingsDlg, fileHost, clearProps } = ctx;
@@ -72,6 +73,8 @@ export function mountVisAgents(ctx) {
       const who = on.length ? on[on.length - 1].client?.name || t('set.assist.activity.someone') : '';
       ban.querySelector('p').textContent = on.length ? t(c.groups.includes('edit') ? 'assist.banner.edit' : c.groups.includes('suggest') ? 'assist.banner.suggest' : 'assist.banner.read', { client: who }) + (c.groups.includes('interface') ? ' ' + t('assist.banner.interface') : '') : '';
     }
+    const stat = settingsDlg?.querySelector('[data-assist-status]');   // FX.1351: what the switch really does now (off, offered to the browser's assistant, connected)
+    if (stat) { stat.textContent = assistantStatusText(c, c.title); stat.setAttribute('data-assist-link', c.enabled ? c.link : 'off'); }
     const list = settingsDlg?.querySelector('[data-bc-assist-log] ol');
     if (list && settingsDlg.open) {
       const rows = c.log.slice(-50).reverse();

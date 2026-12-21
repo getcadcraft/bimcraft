@@ -6,6 +6,8 @@
  */
 import { t, has } from './i18n.js';
 import { spellingOn } from './spelling.js';
+import { selbarOn } from './selbar.js';   // MW.1077
+import { storedOn as storedSafe } from './gfx-safe.js';   // MW.1058
 import { mountViewCube, mountAxisIcon } from './m3d/viewcube.js';
 
 export function mountSettingsFiles(ctx) {
@@ -54,9 +56,13 @@ export function mountSettingsFiles(ctx) {
     f('bcPlanDrag').forEach((i) => { i.checked = i.value === (ctx.settings.planDrag || 'pan'); });   // m-1711
     f('bcWheel2d').forEach((i) => { i.checked = i.value === (ctx.settings.wheel2d || 'auto'); });   // m-2739
     f('bcExportReview').forEach((i) => { i.checked = ctx.settings.exportReview !== false; });   // MW.329
+    f('bcSaveRoomCheck').forEach((i) => { i.checked = ctx.settings.saveRoomCheck !== false; });   // MW.1008
+    f('bcOfferAdopt').forEach((i) => { i.checked = ctx.settings.offerAdopt !== false; });   // MW.1097
     f('bcIdsEmbed').forEach((i) => { i.checked = ctx.settings.idsEmbed; });   // 0.7.1 71.25
     f('bcSpelling').forEach((i) => { i.checked = spellingOn(); });   // MW.404
+    f('bcSelbar').forEach((i) => { i.checked = selbarOn(); });   // MW.1077
     f('bcIfcx').forEach((i) => { i.checked = ctx.settings.ifcx; });   // 0.9 SU.882
+    f('bcSafeGraphics').forEach((i) => { i.checked = storedSafe(); });   // MW.1058
     f('bcPanelFocus').forEach((i) => { i.checked = ctx.settings.panelFocus; });   // 0.9 FX.55
     applyPanelFocus();
     const as = ctx.settings.assistants;

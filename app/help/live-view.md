@@ -43,6 +43,8 @@ The live view can draw with two graphics interfaces (also called graphics engine
 
 Try the other one when the picture looks wrong, the view is slow, or a graphics driver gives trouble. A change restarts the view. The choice is kept in this browser on this computer, not in the model. The line at the bottom always says what is really drawing: if the one you chose will not start, the other is used and a line says so.
 
+With [safe graphics](topic:3d-view-will-not-start) on, the live view is always drawn with WebGL 2 at the lowest quality, and a line above the status says so. Your stored choice is not changed.
+
 An interface the browser does not offer is grayed out and cannot be picked. The choice changes only the live view: the 3D view and [Render a picture](topic:render) stay as they are, and VR chooses for itself.
 
 ## Walk through the model

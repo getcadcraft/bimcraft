@@ -72,3 +72,9 @@ A room separator is an IfcVirtualElement, the entity IFC has for a boundary that
 - Space boundaries for room separators (VIRTUAL), and second-level boundaries (wall faces with the doors and windows cut out, split where the other side changes).
 
 See also [Room and area tags](topic:room-and-area-tags), [Areas and area boundaries](topic:areas-and-area-boundaries).
+
+## Use of a room
+
+Type or choose a {{ui:Use}} (office, kitchen, storage…) in the Room tool's row before you click a room, or in a room's Properties. The list offers the uses already in the project, those the load takedown lists too, and you can type another. The use is written in one undo step to the room's standard occupancy property, the same one the load takedown reads and writes: change it in either place and the other shows it. The ventilation need table also takes its row from a room's use when it has one.
+
+The Rooms schedule gets a {{ui:Use}} column and, after the rooms, a sum of area per use; rooms with no use are listed under "No use set". With no use set on any room the schedule is as before. {{ui:Color fill}} by room use paints rooms alike by their use: see [Areas and area boundaries](topic:areas-and-area-boundaries#color-fill-on-the-plan).

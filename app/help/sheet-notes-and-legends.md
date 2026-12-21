@@ -45,7 +45,7 @@ Click {{ui:Symbol legend}} (3). The sheet lists the door and window symbols of t
 
 ## Make a keynote legend that wraps
 
-1. Click {{ui:Keynotes}} (4). Three numbered lines appear on the sheet and in the box under it.
+1. Click {{ui:Keynotes}} (4). Three numbered lines appear on the sheet and in the box under it. If the views on the sheet hold keynote marks, the lines are those keynotes, each under its own code, instead.
 2. In the box, replace the words after each number with a long note of your own. They wrap inside the legend.
 3. Type **30** in {{ui:Max height}} (5). The legend goes on in more columns.
 4. Press {{ui:Arrange for me}} again, then {{ui:Save the sheet}}. {{ui:Download as PDF}} prints all of it.
@@ -70,7 +70,7 @@ The right side of the printed sheet carries the keynotes, the symbols and the ge
 ## Limits
 
 - Notes and legends go on sheets of your own, not on the sheets of the automatic drawing set.
-- The keynote legend numbers classification codes and layers. A model with neither has nothing to number.
+- Without keynote marks on the sheet, the keynote legend numbers classification codes and layers; a model with neither has nothing to number. With keynote marks, it lists those keynotes under their own codes.
 - Door and window tags are listed from elevations and sections; plans draw the door and window symbols.
 - A calculation block does not break over columns, so a very long one (about forty lines) runs to the foot of the sheet and the lines that do not fit are counted in a message. A sheet saved as DXF does not carry the table yet, and a project in inches has not been checked.
 - A model keeps up to 20 note sets of 8,000 characters, and a block has 1 to 4 columns.

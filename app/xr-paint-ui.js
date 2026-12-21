@@ -7,6 +7,7 @@
 import { cleanSection } from './views-bim.js';   // MW.911
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
+import { safe as safeGfx } from './gfx-safe.js';   // MW.1058
 import { HIDDEN } from './ifc-vis.js';
 import { fmtLength } from './measure.js';
 import { newGuid, toIfcPoint, toIfcDir, fromIfcPoint, fromIfcDir } from './bcf.js';
@@ -99,6 +100,7 @@ export function mountXrPaint(ctx) {
   const xrVersion = () => { if (!ctx.viewer) return -1; let v = 0; for (const L of ctx.viewer.layers.values()) { if (!xrLayers.has(L)) xrLayers.set(L, xrNext++); v = v * 31 + xrLayers.get(L); } return v; };
   async function openVr() {
     if (ctx.xrOn) return;
+    if (safeGfx().on) { status(t('safegfx.off'), true); return; }   // MW.1058
     if (ctx.xrWhy) { status(t('xr.why.' + ctx.xrWhy), true); return; }
     if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty()) { status(t('ui.render.none'), true); return; }
     ctx.modelUi?.need3d();

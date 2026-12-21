@@ -80,6 +80,67 @@ export const MORE = {
       };
     },
   },
+  // MW.1121: a small round AIR VALVE (disc valve) at the ceiling, neck up like the diffuser; IfcAirTerminal DIFFUSER ("Air valve")
+  air_valve: {
+    cls: ['IFCAIRTERMINAL', 'IFCAIRTERMINALTYPE', 'DIFFUSER', 'IFCFLOWTERMINAL', 'IFCAIRTERMINALTYPE', 'DIFFUSER'], category: 'mechanical/equipment', z: 2700, objectType: 'Air valve',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['diameter', 'len', 125], ['neck', 'len', 100], ['system', 'sys:duct', 'exhaust']],
+    build(v) {
+      const D = v.diameter, N = v.neck;
+      if (N + 20 > D) refuse('mep.eq.err.fit');
+      return {
+        w: D, d: D, h: 120,
+        solids: [cyl([0, 0, 0], [0, 0, 12], D / 2), cyl([0, 0, 12], [0, 0, 40], D * 0.35), cyl([0, 0, 40], [0, 0, 120], N / 2)],
+        plan: [circle(0, 0, D / 2), circle(0, 0, D * 0.35)],
+        ports: [duct('neck', v.system, v.system === 'supply' ? 'in' : 'out', 'round', N, N, [0, 0, 120], [0, 0, 1])],
+      };
+    },
+  },
+  // MW.1121: a FILTER GRILLE (a return grille with a filter box behind the face), neck up at the ceiling; IfcAirTerminal GRILLE ("Filter grille")
+  grille_filter: {
+    cls: ['IFCAIRTERMINAL', 'IFCAIRTERMINALTYPE', 'GRILLE', 'IFCFLOWTERMINAL', 'IFCAIRTERMINALTYPE', 'GRILLE'], category: 'mechanical/equipment', z: 2700, objectType: 'Filter grille',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['faceW', 'len', 600], ['faceH', 'len', 600], ['neckW', 'len', 500], ['neckH', 'len', 500], ['filter', 'choice:25,50,100', '50'], ['system', 'sys:duct', 'return']],
+    build(v) {
+      if (v.neckW + 50 > v.faceW || v.neckH + 50 > v.faceH) refuse('mep.eq.err.fit');
+      const f = Number(v.filter), top = 25 + f + 100;
+      return {
+        w: v.faceW, d: v.faceH, h: top,
+        solids: [box(-v.faceW / 2, -v.faceH / 2, 0, v.faceW / 2, v.faceH / 2, 25), box(-v.faceW / 2 + 15, -v.faceH / 2 + 15, 25, v.faceW / 2 - 15, v.faceH / 2 - 15, 25 + f), box(-v.neckW / 2, -v.neckH / 2, 25 + f, v.neckW / 2, v.neckH / 2, top)],
+        plan: [rect(-v.faceW / 2, -v.faceH / 2, v.faceW / 2, v.faceH / 2), rect(-v.neckW / 2, -v.neckH / 2, v.neckW / 2, v.neckH / 2)],
+        ports: [duct('neck', v.system, v.system === 'supply' ? 'in' : 'out', 'rect', v.neckW, v.neckH, [0, 0, top], [0, 0, 1])],
+      };
+    },
+  },
+  // MW.1121: a SIDEWALL REGISTER: UPRIGHT (face in the X-Z plane at y = 0, body back along +Y); the port is at the back, pointing along +Y. Turn it to its wall with the rotation.
+  register_wall: {
+    cls: ['IFCAIRTERMINAL', 'IFCAIRTERMINALTYPE', 'REGISTER', 'IFCFLOWTERMINAL', 'IFCAIRTERMINALTYPE', 'REGISTER'], category: 'mechanical/equipment', z: 2100, objectType: 'Sidewall register',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['faceW', 'len', 350], ['faceH', 'len', 150], ['neckW', 'len', 300], ['neckH', 'len', 100], ['system', 'sys:duct', 'supply']],
+    build(v) {
+      if (v.neckW + 20 > v.faceW || v.neckH + 20 > v.faceH) refuse('mep.eq.err.fit');
+      const L = 150, zc = v.faceH / 2;
+      return {
+        w: v.faceW, d: L, h: v.faceH,
+        solids: [box(-v.faceW / 2, 0, 0, v.faceW / 2, 20, v.faceH), box(-v.neckW / 2, 20, zc - v.neckH / 2, v.neckW / 2, L, zc + v.neckH / 2)],
+        plan: [rect(-v.faceW / 2, 0, v.faceW / 2, L), rect(-v.faceW / 2, 0, v.faceW / 2, 20)],
+        ports: [duct('back', v.system, v.system === 'supply' ? 'in' : 'out', 'rect', v.neckW, v.neckH, [0, L, zc], [0, 1, 0])],
+      };
+    },
+  },
+  // MW.1121: an outside WALL CAP: UPRIGHT; a plate on the wall face (y = 0), a hood sloping out on the -Y side, a round sleeve through the wall along +Y with the port at its end.
+  wall_cap: {
+    cls: ['IFCAIRTERMINAL', 'IFCAIRTERMINALTYPE', 'LOUVRE', 'IFCFLOWTERMINAL', 'IFCAIRTERMINALTYPE', 'USERDEFINED'], category: 'mechanical/equipment', z: 2400, objectType: 'Wall cap',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['diameter', 'len', 100], ['hood', 'len', 150], ['system', 'sys:duct', 'exhaust']],
+    build(v) {
+      const D = v.diameter, P = v.hood;
+      if (D + 20 > P) refuse('mep.eq.err.fit');
+      const L = 300, zc = P / 2;
+      return {
+        w: P, d: L + 90, h: P,
+        solids: [box(-P / 2, 0, 0, P / 2, 10, P), box(-P / 2, -30, P - 10, P / 2, 0, P), box(-P / 2, -60, P - 25, P / 2, -30, P - 15), box(-P / 2, -90, P - 40, P / 2, -60, P - 30), cyl([0, 10, zc], [0, L, zc], D / 2)],
+        plan: [rect(-P / 2, -90, P / 2, 10), circle(0, 150, D / 2)],
+        ports: [duct('sleeve', v.system, 'out', 'round', D, D, [0, L, zc], [0, 1, 0])],
+      };
+    },
+  },
   // sg-2461: a WALL-HUNG gas or oil boiler (combi): the back is the wall face (y = 0), bottom connections point down, the flue goes up. Default 1200 mm above the level.
   boiler_wall: {
     cls: ['IFCBOILER', 'IFCBOILERTYPE', 'WATER', 'IFCENERGYCONVERSIONDEVICE', 'IFCBOILERTYPE', 'WATER'], category: 'mechanical/equipment', z: 1200, objectType: 'Wall-hung boiler',   // i18n-ignore: IFC ObjectType (file content)

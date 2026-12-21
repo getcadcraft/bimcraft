@@ -65,6 +65,7 @@ export function mountClashRecord(ctx) {
     const def = (value) => {
       const d = { value };
       if (value.startsWith('set:')) { const s = readSets().find((x) => x.name === value.slice(4)); if (s) Object.assign(d, { mode: s.mode, rules: s.rules }); }
+      if (/^(link:|links|own)/.test(value)) d.label = run.sources.find((o) => o.value === value)?.label || '';   // MW.1122: the set's label
       if (value.startsWith('host:')) d.label = run.sources.find((o) => o.value === value)?.label || '';
       return d;
     };

@@ -43,6 +43,7 @@ import { readNoteSets, saveNoteSet, deleteNoteSet, readCalcSets, saveCalcSet, de
   readCallouts, saveCallout, deleteCallout, calloutRoot, calloutsInside, parseViewKey, placedViewTarget, sheetsOfView, sheetRefOf } from './views-model.js';
 import { cleanDisplay, setCategory, countElements } from './view-display.js';   // MW.486
 import { mountDrafting } from './drafting-ui.js';
+import { mountViewTiles } from './view-tiles.js';   // MW.643: Tile Views with chosen tiles, view sets
 import { mountDraftingViews, readDraftingViews } from './drafting-views-ui.js';   // MW.236: views with no model in them
 import { isDraftingId, idOfKey } from './drafting-views.js';
 import { readCopies, copyRoot, annotationKey, duplicateView, saveCopy, makeOwn, deleteCopy, projectedKind, canDepend } from './view-copies.js';   // 0.9 D8.12-A
@@ -54,7 +55,7 @@ import { readStyle } from './work-style.js';
 import { printSheets } from './print-style.js';
 import { HAND_KEYS } from './hand-lines.js';   // MW.69: a view template's line style
 import { PHASE_VIEWS, cleanPhaseView } from './phase-scene.js';   // 0.14 MW.548: the phase view of a placed view and of a template
-import { readFormats, registerPapers, paperKey, saveFormat, deleteFormat, readLibrary, importLibrary, libraryText } from './sheet-formats.js';   // 0.9 SU.1123   // 0.9 D8.12-B: through the pen table when the model prints through one   // 0.9 D8.12: which Duplicate is offered first   // 0.6 DC.117 (d): drafting lines and hatch regions in this view
+import { readFormats, registerPapers, paperKey, saveFormat, deleteFormat, readLibrary, importLibrary, libraryText, cleanLogo, LOGO_MAX_CHARS } from './sheet-formats.js';   // 0.9 SU.1123   // 0.9 D8.12-B: through the pen table when the model prints through one   // 0.9 D8.12: which Duplicate is offered first   // 0.6 DC.117 (d): drafting lines and hatch regions in this view
 import { CEILING_PATTERNS } from './model-slabs.js';
 import { viewCrop, storedCrop, pageRect, rectCorners, turnPt, unturnPt, squareTurn, normDeg, northAngle, activeTurn } from './plan-turn.js';   // MW.246: a view turned on the page
 import { setTrueNorth, moveSheetViews, readSheetPositions } from './views-model.js';
@@ -66,6 +67,9 @@ import { bbLayout } from './beam-block.js';   // MW.108
 import { loopAt, labelPoint, ceilingLoop } from './model-rooms.js';
 import { readViews } from './views-bim.js';
 import { buildLegend, legendToText, legendFromText, parseKeynoteFile } from './keynotes.js';
+import { readKeynoteTable, saveKeynoteTableOp, keynotesIn, keynoteByGuid, usedOnSheet, keynoteEntries } from './keynote-table.js';   // MW.1093: keynotes picked from the project's table
+import { readPlanAnnos } from './plan-annos.js';
+import { readViewMarks } from './elev-marks.js';
 import { readIssues } from './issue-set.js';   // MW.318
 import { mountSheetMarks } from './sheet-marks-ui.js';   // MW.318: revision clouds, revision table, key plan, scale bar, north mark
 import { mountNotesPicker, mountOwnNotes, mountCalcBlocks } from './sheet-notes-ui.js';   // 0.10 BK.157: standard notes from a regulation pack
@@ -150,7 +154,7 @@ const CSS = `
 export function mountViewsBim(modelUi, o = {}) {
   if (typeof document !== 'undefined' && !document.getElementById('bc-pb-css')) { const st = document.createElement('style'); st.id = 'bc-pb-css'; st.textContent = CSS; document.head.append(st); }
   const R = { views: new Map(), rcps: new Map(), templates: [], sheets: [], callouts: [], copies: [], folders: [], dviews: [], existing: new Set(), fui: null, open: new Set(['unfiled', 'plans', 'rcp', 'callouts', 'drafting', 'copies', 'missing', 'sheets', 'tpl', 'families']), sec: null, crop: null, under: null, co: null, chip: null };
-  let A = null, DV = null, SB = null;   // DV: drafting-views-ui.js (MW.236), mounted below once A is there; SB: scope-boxes-views.js (MW.656)
+  let A = null, DV = null, SB = null, VT = null;   // DV: drafting-views-ui.js (MW.236), mounted below once A is there; SB: scope-boxes-views.js (MW.656)
   const t = (...a) => A.t(...a);
   const W = () => (A.ed() ? new ModelWriter(A.ed().W, A.ed().api, A.ed().mid) : null);
   const L = (mm) => fmtLen(mm, A.units());
@@ -508,21 +512,21 @@ export function mountViewsBim(modelUi, o = {}) {
     const evKey = () => A.ask('elevationKey') || null;   // FX.612: the elevation or section shown in the plan pane
     const plans = levels.map((l) => {
       const v = R.views.get(l.id);
-      return row({ 'data-pb-plan': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind !== 'rcp' && !evKey() ? 'true' : null }, l.name, () => goPlan(l.id),
+      return row({ 'data-pb-plan': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind !== 'rcp' && !evKey() ? 'true' : null }, l.name, () => { if (!VT?.openRow('plan', l.guid)) goPlan(l.id); },
         v?.template ? el('span', { className: 'bc-pb-tag' }, v.template) : null,
         el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-range': l.guid, title: t('model.pv.open', { level: l.name }), 'aria-label': t('model.pv.open', { level: l.name }), onClick: () => openRange(l.guid) }, icon('bi-sliders'), ' ' + t('model.pv.button')), dupButton('plan:' + l.guid));
     });
     // 0.6 DC.117: every level's reflected ceiling plan
-    const rcps = levels.map((l) => row({ 'data-pb-rcp': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind === 'rcp' && !evKey() ? 'true' : null }, l.name, () => { A.ask('elevationClose'); A.showKind(l.id, 'rcp'); },
+    const rcps = levels.map((l) => row({ 'data-pb-rcp': l.guid, 'aria-current': l.id === A.S.level && A.S.on && A.S.kind === 'rcp' && !evKey() ? 'true' : null }, l.name, () => { if (VT?.openRow('rcp', l.guid)) return; A.ask('elevationClose'); A.showKind(l.id, 'rcp'); },
       el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-rcprange': l.guid, title: t('model.pv.rcpopen', { level: l.name }), 'aria-label': t('model.pv.rcpopen', { level: l.name }), onClick: () => openRange(l.guid, 'rcp') }, icon('bi-sliders'), ' ' + t('model.pv.button')), dupButton('rcp:' + l.guid)));
     const openSet = () => A.root.querySelector('[data-res-sheetsopen]')?.click();
     // 0.13 BV.3: the row opens the elevation for editing; the small button at its end plots it (a new sheet with the view on it) in place of the old edit button
     const plotButton = (key) => el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-plot': key, title: t('model.pb.plot', { name: anyName(key) }), 'aria-label': t('model.pb.plot', { name: anyName(key) }), onClick: () => openSheet(null, { view: key }) }, icon('bi-printer'));
     const graphicButton=(key)=>el('button',{type:'button',className:'bc-pb-ic btn-icon-cc','data-pb-projected':key,title:t('proj.settings'),'aria-label':t('proj.settings'),onClick:()=>openProjected(key)},icon('bi-sliders'));
-    const elevs = ['north', 'east', 'south', 'west'].map((s) => row({ 'data-pb-elev': s, 'aria-current': evKey() === 'elevation:' + s ? 'true' : null }, t('res.sh.elev.' + s), () => A.ask('elevationOpen', 'elevation:' + s),graphicButton('elevation:'+s), dupButton('elevation:' + s), plotButton('elevation:' + s)));
+    const elevs = ['north', 'east', 'south', 'west'].map((s) => row({ 'data-pb-elev': s, 'aria-current': evKey() === 'elevation:' + s ? 'true' : null }, t('res.sh.elev.' + s), () => { if (!VT?.openRow('elevation', 'elevation:' + s)) A.ask('elevationOpen', 'elevation:' + s); },graphicButton('elevation:'+s), dupButton('elevation:' + s), plotButton('elevation:' + s)));
     let secs = [];
     try { const w = W(); secs = w ? readSectionLines(w) : []; } catch (e) { secs = []; }
-    const secRow = (s) => row({ 'data-pb-section': s.guid, 'data-pb-elevmarker': s.kind === 'elevation' ? s.name : null, 'aria-current': evKey() === 'section:' + s.guid ? 'true' : null }, sectionTitle(s), () => A.ask('elevationOpen', 'section:' + s.guid),graphicButton('section:'+s.guid), dupButton('section:' + s.guid), plotButton('section:' + s.guid));
+    const secRow = (s) => row({ 'data-pb-section': s.guid, 'data-pb-elevmarker': s.kind === 'elevation' ? s.name : null, 'aria-current': evKey() === 'section:' + s.guid ? 'true' : null }, sectionTitle(s), () => { if (!VT?.openRow('section', 'section:' + s.guid)) A.ask('elevationOpen', 'section:' + s.guid); },graphicButton('section:'+s.guid), dupButton('section:' + s.guid), plotButton('section:' + s.guid));
     const sections = secs.filter((s) => s.kind !== 'elevation').map(secRow);
     elevs.push(...secs.filter((s) => s.kind === 'elevation').map(secRow));   // 0.10 BT.10: the elevations you placed, after the four sides
     let views3d = [];
@@ -532,7 +536,7 @@ export function mountViewsBim(modelUi, o = {}) {
       el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-3dsettings': v.name, title: t('model.vt.view3d', { name: v.name }), 'aria-label': t('model.vt.view3d', { name: v.name }), onClick: () => KT().open3d(v.name) }, icon('bi-sliders'))));
     const sch = A.schedules?.() || {};
     const schedules = Object.keys(sch).filter((k) => sch[k]?.rows).map((k) => row({ 'data-pb-sched': k }, sch[k].title || t(schedNameKey(k)), () => goSchedule(k)));
-    const sheets = R.sheets.map((s) => row({ 'data-pb-sheet': s.id }, (s.number ? s.number + ' ' : '') + (s.title || t('model.sh.untitled')), () => openSheet(s.id),
+    const sheets = R.sheets.map((s) => row({ 'data-pb-sheet': s.id }, (s.number ? s.number + ' ' : '') + (s.title || t('model.sh.untitled')), () => { if (!VT?.sheetRow(s.id)) openSheet(s.id); },
       s.views.length ? el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-sheetviews': s.id, title: t('model.sh.openviews'), 'aria-label': t('model.sh.openviews'), onClick: () => openPlaced(s) }, icon('bi-box-arrow-up-right')) : null));   // MW.73: Open its views
     const tpls = R.templates.map((x) => row({ 'data-pb-tpl': x.name }, x.name, () => openTemplate(x.name), el('span', { className: 'bc-pb-tag' }, t('model.vt.tag', { kind: t('model.vt.kind.plan'), n: [...R.views.values()].filter((v) => v.template === x.name).length }))));
     for (const x of KT().rows()) tpls.push(row({ 'data-pb-tpl': x.name, 'data-pb-tplkind': x.kind }, x.name, () => KT().edit(x.name), el('span', { className: 'bc-pb-tag' }, t('model.vt.tag', { kind: x.kindName, n: x.users }))));
@@ -1237,9 +1241,11 @@ export function mountViewsBim(modelUi, o = {}) {
       A.host.status(r.off.length ? t('model.sp.off.one', { sheets: num.value || t('model.sh.untitled') }) : t('model.sp.moved', { name: position.name, n: n + 1 }), !!r.off.length);
     }
     // 0.8 EG.56 (decided 2026-10-29): a numbered legend from the model's classifications and layers; a keynote file (the person's own) gives the words; every line stays editable text
-    let notes = null;
+    let table = (() => { try { return readKeynoteTable(W()); } catch (e) { return { rows: [], source: '' }; } })();   // MW.1093: the saved keynote table: its words are there without loading the file again
+    let notes = table.rows.length ? new Map(table.rows.map((r) => [r.key.toLowerCase(), r.text])) : null;
     const legendBox = el('textarea', { className: 'bc-input', 'data-sh-legend': '', rows: 6, hidden: true, 'aria-label': t('model.sh.legend.edit') });
     const legendOn = () => (D.legend || []).length > 0;
+    const legendNote = el('p', { className: 'bc-muted', 'data-sh-legend-note': '', hidden: true }, t('keynote.sheet.note'));   // MW.1093: the list is made when the button is pressed
     const wrapOn = el('input', { type: 'checkbox', 'data-sh-legend-wrap': '' });
     const maxH = el('input', { type: 'text', className: 'bc-input bc-num', 'data-sh-legend-max': '' });
     const fitRow = el('div', { className: 'bc-sh-sel', 'data-sh-legend-fit': '', hidden: true }, el('label', {}, wrapOn, ' ' + t('model.sh.legend.wrap')), field(t('model.sh.legend.max'), maxH), el('span', { className: 'bc-muted' }, t('model.sh.legend.max.hint')));
@@ -1250,10 +1256,13 @@ export function mountViewsBim(modelUi, o = {}) {
       try { v = maxH.value.trim() ? parseLen(maxH.value, units) : 0; } catch (e) { showFit(); return; }
       D.legendFit = { max: v > 0 ? Math.round(Math.max(30, Math.min(2000, v)) * 100) / 100 : 0 }; showFit(); draw();
     });
-    const showLegend = () => { legendBox.hidden = !legendOn(); legendBox.value = legendToText(D.legend || []); showFit(); };
+    const showLegend = () => { legendBox.hidden = !legendOn(); legendNote.hidden = !legendOn(); legendBox.value = legendToText(D.legend || []); showFit(); };
     const makeLegend = () => {
       const src = window.bimcraftLegendSource?.() || A.ask('legendSource') || [];   // the window hook is for tests (a model with classifications is hard to build by clicks)
-      const lg = buildLegend(src, { notes });
+      // MW.1093: keynote marks in the views placed on this sheet: the legend lists those keys under their own keys; none: classifications and layers as before
+      let used = [];
+      try { const w = W(); used = usedOnSheet({ sheet: { views: D.views || [] }, planMarks: readPlanAnnos(w), viewMarks: readViewMarks(w), keyOf: ((m) => (g) => m.get(g))(keynoteByGuid(w)), rows: table.rows }); } catch (e) { console.error(e); }
+      const lg = used.length ? buildLegend(keynoteEntries(used, table.rows), { notes }) : buildLegend(src, { notes });
       if (!lg.length) { A.host.status(t('model.sh.legend.none'), true); return; }
       if (!legendOn()) D.legendFit = { max: 0 };   // MW.222: a new legend wraps; one saved before stays as it was until ticked
       D.legend = lg; D.legendTitle = t('model.sh.legend.title'); showLegend(); draw();
@@ -1267,7 +1276,11 @@ export function mountViewsBim(modelUi, o = {}) {
       const f = keyFile.files[0]; if (!f) return;
       const r = parseKeynoteFile(await f.text());
       if (!r.rows) { A.host.status(t('model.sh.legend.badfile'), true); return; }
-      notes = r.notes; makeLegend(); A.host.status(t('model.sh.legend.file', { n: r.rows, bad: r.bad }));
+      notes = r.notes; table = { rows: r.list, source: f.name };
+      const why = runIn(saveKeynoteTableOp(r, f.name), { label: t('keynote.what', { name: f.name }), verb: t('model.verb.changed') });   // MW.1093: saved in the model, as the note sets beside are
+      if (why) A.host.status(why, true);
+      let lost = 0; try { const have = new Set(r.list.map((x) => x.key.toLowerCase())); for (const [k, n] of keynotesIn(W())) if (!have.has(k.toLowerCase())) lost += n; } catch (e) { lost = 0; }
+      makeLegend(); A.host.status(t('model.sh.legend.file', { n: r.rows, bad: r.bad }) + (lost ? ' ' + t('keynote.lost', { n: lost }) : ''), false);
     });
     const keyFileBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sh-keyfilebtn': '', title: t('model.sh.legend.file.tip') }, icon('bi-file-earmark-text'), ' ' + t('model.sh.legend.fileb'));
     keyFileBtn.addEventListener('click', () => keyFile.click());
@@ -1528,7 +1541,7 @@ export function mountViewsBim(modelUi, o = {}) {
     buttons.push(btn('cancel', t('model.sh.close')));
     const dlg = dialog({ 'data-sh-dialog': '' }, have ? t('model.sh.edit') : t('model.sh.new'),
       [el('div', { className: 'bc-sh-head' }, field(t('model.sh.number'), num), field(t('model.sh.titlef'), title), field(t('res.sh.paper'), paper), field(t('sh.orient'), orient), field(t('sf.tb'), tbSel), formatsBtn, arrange, spSave, spApply, keynotesBtn, keyFileBtn, notesPick.button, ownPick.button, calcPick.button, symBtn, symBack, ...marks.buttons, keyFile), fieldsBox,
-        el('div', { className: 'bc-sh-body' }, src, el('div', {}, stage, selBar, fitNote, legendBox, fitRow, notesPick.panel, ownPick.panel, calcPick.panel, marks.panel)), el('p', { className: 'bc-muted' }, t('model.sh.note'))],
+        el('div', { className: 'bc-sh-body' }, src, el('div', {}, stage, selBar, fitNote, legendBox, legendNote, fitRow, notesPick.panel, ownPick.panel, calcPick.panel, marks.panel)), el('p', { className: 'bc-muted' }, t('model.sh.note'))],
       buttons,
       (what, e) => {
         if (what === 'cancel' || !what) return null;
@@ -1571,9 +1584,46 @@ export function mountViewsBim(modelUi, o = {}) {
     const draw = () => {
       FM = readFormats(W());
       const own = [...FM.formats.filter((f) => !f.builtin).map((f) => ({ ...f, kind: 'format', text: f.name + ' — ' + L(f.w) + ' × ' + L(f.h) })), ...FM.titleBlocks.filter((b) => !b.builtin).map((b) => ({ ...b, kind: 'titleblock', text: b.name + ' — ' + t('sf.place.' + b.place) + ', ' + t('sf.nfields', { n: b.fields.length }) }))];   // i18n-ignore: "w × h"
-      list.replaceChildren(...(own.length ? own.map((x) => el('li', { 'data-sf-item': x.id }, el('span', {}, x.text), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-delete': x.id, onClick: () => { const why = runIn(deleteFormat(x.id), { label: x.name, verb: t('model.verb.deleted') }); if (why) err.textContent = why; else draw(); } }, t('model.co.delete')))) : [el('li', { className: 'bc-muted' }, t('sf.none'))]));
+      list.replaceChildren(...(own.length ? own.map((x) => el('li', { 'data-sf-item': x.id }, el('span', {}, x.text), ...tbControls(x), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-delete': x.id, onClick: () => { const why = runIn(deleteFormat(x.id), { label: x.name, verb: t('model.verb.deleted') }); if (why) err.textContent = why; else draw(); } }, t('model.co.delete')))) : [el('li', { className: 'bc-muted' }, t('sf.none'))]));
     };
     const err = el('p', { className: 'bc-input-err', role: 'alert' });
+    // MW.1029: a logo (PNG or JPEG, kept as a picture address in the title block) and revision rows for a column; a file over the limit is refused, never scaled here
+    const logoKb = Math.floor((LOGO_MAX_CHARS - 30) * 3 / 4 / 1024);
+    const readLogo = (f) => new Promise((ok) => {
+      if (!f) { ok(null); return; }
+      if (!/^image\/(png|jpeg)$/.test(f.type)) { ok({ error: t('sf.logo.kind') }); return; }
+      if (f.size > LOGO_MAX_CHARS) { ok({ error: t('sf.logo.big', { kb: logoKb }) }); return; }
+      const fr = new FileReader();
+      fr.onerror = () => ok({ error: t('sf.logo.kind') });
+      fr.onload = () => {
+        const href = String(fr.result), im = new Image();
+        if (href.length > LOGO_MAX_CHARS) { ok({ error: t('sf.logo.big', { kb: logoKb }) }); return; }
+        im.onerror = () => ok({ error: t('sf.logo.kind') });
+        im.onload = () => { const lg = cleanLogo({ image: href, w: im.naturalWidth, h: im.naturalHeight }); ok(lg.ok ? { logo: lg.value } : { error: lg.error === 'model.err.sf.logosize' ? t('sf.logo.big', { kb: logoKb }) : t('sf.logo.kind') }); };
+        im.src = href;
+      };
+      fr.readAsDataURL(f);
+    });
+    const logoPreview = (logo) => (logo ? el('img', { src: logo.image, alt: t('sf.logo'), className: 'bc-sf-logo', height: 24, 'data-sf-logo-img': '' }) : null);
+    const tbControls = (x) => {   // the controls of an own title block in the list: logo, remove, revision rows (a column only)
+      if (x.kind !== 'titleblock' || x.place === 'svg') return [];
+      const keep = (extra) => runIn(saveFormat({ kind: 'titleblock', id: x.id, name: x.name, place: x.place, size: x.size, fields: x.fields, logo: x.logo, revisions: x.revisions, ...extra }), { label: x.name, verb: t('model.verb.changed') });
+      const pick = el('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, 'data-sf-logofile': x.id });
+      pick.addEventListener('change', async () => {
+        const r = await readLogo(pick.files[0]); pick.value = '';
+        if (!r) return;
+        if (r.error) { err.textContent = r.error; return; }
+        const why = keep({ logo: r.logo }); err.textContent = why || ''; if (!why) draw();
+      });
+      const out = [' ', logoPreview(x.logo), ' ', el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-logo': x.id, onClick: () => pick.click() }, t('sf.logo.choose')), pick];
+      if (x.logo) out.push(' ', el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-logo-remove': x.id, onClick: () => { const why = keep({ logo: null }); err.textContent = why || ''; if (!why) draw(); } }, t('sf.logo.remove')));
+      if (x.place === 'right') {
+        const rows = el('input', { type: 'number', min: 0, max: 10, step: 1, className: 'bc-input bc-num', value: String(x.revisions || 0), 'data-sf-revrows': x.id, 'aria-label': t('sf.revrows') });
+        rows.addEventListener('change', () => { const n = Math.max(0, Math.min(10, Math.round(Number(rows.value) || 0))); const why = keep({ revisions: n }); err.textContent = why || ''; if (!why) draw(); });
+        out.push(' ', el('label', {}, t('sf.revrows') + ' ', rows));
+      }
+      return out;
+    };
     const fname = el('input', { type: 'text', className: 'bc-input', 'data-sf-fname': '', maxLength: 60, placeholder: t('sf.fname.ph') });
     const fw = el('input', { type: 'text', className: 'bc-input bc-num', 'data-sf-fw': '', value: L(841) }), fh = el('input', { type: 'text', className: 'bc-input bc-num', 'data-sf-fh': '', value: L(594) }), fm = el('input', { type: 'text', className: 'bc-input bc-num', 'data-sf-fmargin': '', value: L(10) });
     const addF = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-addformat': '' }, t('sf.addformat'));
@@ -1582,11 +1632,17 @@ export function mountViewsBim(modelUi, o = {}) {
     const tplace = el('select', { className: 'select-cc', 'data-sf-tplace': '' }, el('option', { value: 'right' }, t('sf.place.right')), el('option', { value: 'bottom' }, t('sf.place.bottom')));
     const tsize = el('input', { type: 'text', className: 'bc-input bc-num', 'data-sf-tsize': '', value: L(70) });
     const tfields = el('textarea', { className: 'bc-input', rows: 4, 'data-sf-tfields': '', placeholder: t('sf.tfields.ph') });
+    const staged = { logo: null }, stagedBox = el('span', { className: 'bc-sf-staged', 'data-sf-staged': '' });
+    const showStaged = () => { stagedBox.replaceChildren(...(staged.logo ? [logoPreview(staged.logo), ' ', el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-newlogo-remove': '', onClick: () => { staged.logo = null; showStaged(); } }, t('sf.logo.remove'))] : [])); };
+    const newLogoFile = el('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, 'data-sf-newlogofile': '' });
+    newLogoFile.addEventListener('change', async () => { const r = await readLogo(newLogoFile.files[0]); newLogoFile.value = ''; if (!r) return; if (r.error) { err.textContent = r.error; return; } err.textContent = ''; staged.logo = r.logo; showStaged(); });
+    const newLogoBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-newlogo': '', onClick: () => newLogoFile.click() }, t('sf.logo.choose'));
+    const trows = el('input', { type: 'number', min: 0, max: 10, step: 1, className: 'bc-input bc-num', value: '0', 'data-sf-trevrows': '' });
     const addT = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-addtb': '' }, t('sf.addtb'));
     addT.addEventListener('click', () => {
       const fields = tfields.value.split(/\n/).map((x) => x.trim()).filter(Boolean).map((x) => ({ key: x.replace(/\*$/, ''), label: x.replace(/\*$/, ''), size: /\*$/.test(x) ? 'large' : 'normal' }));
-      const why = runIn(saveFormat({ kind: 'titleblock', name: tname.value, place: tplace.value, size: parseLen(tsize.value, u), fields }), { label: tname.value.trim(), verb: t('model.verb.made') });
-      err.textContent = why || ''; if (!why) { tname.value = ''; tfields.value = ''; draw(); }
+      const why = runIn(saveFormat({ kind: 'titleblock', name: tname.value, place: tplace.value, size: parseLen(tsize.value, u), fields, ...(staged.logo ? { logo: staged.logo } : {}), ...(tplace.value === 'right' && Number(trows.value) > 0 ? { revisions: Math.round(Number(trows.value)) } : {}) }), { label: tname.value.trim(), verb: t('model.verb.made') });
+      err.textContent = why || ''; if (!why) { tname.value = ''; tfields.value = ''; staged.logo = null; trows.value = '0'; showStaged(); draw(); }
     });
     // 0.9 D8.17: a title block of your own: an SVG from a drawing program (its {{words}} become the fields) or one drawn here
     const svgFile = el('input', { type: 'file', accept: '.svg,image/svg+xml', hidden: true, 'data-sf-svgfile': '' });
@@ -1614,7 +1670,7 @@ export function mountViewsBim(modelUi, o = {}) {
     const dlg = dialog({ 'data-sf-dialog': '' }, t('sf.manage.title'),
       [el('p', { className: 'bc-muted' }, t('sf.lede')), el('h3', { className: 'bc-pv-h' }, t('sf.own')), list,
         el('h3', { className: 'bc-pv-h' }, t('sf.newformat')), el('div', { className: 'bc-sh-head' }, field(t('sf.name'), fname), field(t('sf.w'), fw), field(t('sf.h'), fh), field(t('sf.margin'), fm), addF),
-        el('h3', { className: 'bc-pv-h' }, t('sf.newtb')), el('div', { className: 'bc-sh-head' }, field(t('sf.name'), tname), field(t('sf.place'), tplace), field(t('sf.size'), tsize)), field(t('sf.fields'), tfields), el('p', {}, addT), el('p', { className: 'bc-lib-actions' }, drawTb, importSvg, svgFile), el('p', { className: 'bc-muted' }, t('sf.svg.hint')),
+        el('h3', { className: 'bc-pv-h' }, t('sf.newtb')), el('div', { className: 'bc-sh-head' }, field(t('sf.name'), tname), field(t('sf.place'), tplace), field(t('sf.size'), tsize)), field(t('sf.fields'), tfields), el('p', { className: 'bc-lib-actions' }, el('strong', {}, t('sf.logo') + ': '), newLogoBtn, newLogoFile, stagedBox, ' ', el('label', {}, t('sf.revrows') + ' ', trows)), el('p', {}, addT), el('p', { className: 'bc-lib-actions' }, drawTb, importSvg, svgFile), el('p', { className: 'bc-muted' }, t('sf.svg.hint')),
         el('p', { className: 'bc-lib-actions' }, imp, exp, file), err],
       [btn('cancel', t('model.sh.close'), { 'data-sf-close': '' }, true)], () => null);
     dlg.addEventListener('close', () => after?.());
@@ -1764,9 +1820,10 @@ export function mountViewsBim(modelUi, o = {}) {
     },
     selectClick: (p) => tagClick(p),
     viewTitle: () => { const d = DV?.shown(); if (d) return d.name; const c = A.S.callout ? R.callouts.find((x) => x.id === A.S.callout) || copyOf(A.S.callout) : null; return c ? t('model.co.print', { name: c.name }) : null; },
-    refresh() { SB?.read(); read(); render(); renderChip(); DV?.sync(); renderOnSheet(); },
+    refresh() { SB?.read(); read(); render(); renderChip(); DV?.sync(); renderOnSheet(); VT?.refresh(); },
   });
   SB = A.ask('scopeViews', { R, field, dialog, btn, runIn, anyName, viewName, rootOf, levelByGuid, rangeOf });   // MW.656 (scope-boxes-ui.js, mounted before this)
+  VT = mountViewTiles(modelUi, { A, R, el, field, dialog, btn, runIn, t, W, openSheet, composeOwnSheets, elevationViews, read });   // MW.643
   DV = mountDraftingViews(modelUi, { A, R, el, icon, field, dialog, btn, runIn, t, rerender: () => render() });   // MW.236
   mountDrafting(modelUi, { viewKey, viewName, copyToDrafting: () => DV.copyToDrafting() });   // 0.6 DC.117 (d)
   A.root.addEventListener('bc-elev-view', () => { render(); renderOnSheet(); });   // FX.612: an elevation opened or closed in the plan pane: the open row shows as current

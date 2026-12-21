@@ -8,12 +8,13 @@
  * The maths: profiles.js, sweeps.js. Test hook: window.bimcraftSweeps = { state, open, close, render }.
  */
 import { el } from './ui-util.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, fmtArea } from './model-units.js';
 import { ModelWriter } from './model-write.js';
 import { readDerived } from './model-slabs.js';
 import { readDrawnFloors } from './model-floors.js';
 import { readModelLines, linePoints3, localOf } from './model-workplane.js';
-import { cleanProfile, validateProfile, flattenLoop, profileText, profileFromText, profileFromLine, profileBounds } from './profiles.js';
+import { cleanProfile, validateProfile, flattenLoop, profileText, profileFromText, profileFromLine, profileBounds, profileArea } from './profiles.js';
+import { PRECAST_KINDS, precastFields, precastLoops, precastProfile } from './precast-shapes.js';   // MW.1081
 import { allProfiles, readProfiles, saveProfilesOp, readSweeps, sweepRows, sweepRuns, addSweep, deleteSweep, trimsShown, setTrimsShown } from './sweeps-model.js';
 import { planOutlines } from './sweeps.js';
 import { addCove, changeCove, deleteCove, readCoves } from './coves.js';   // MW.878
@@ -114,7 +115,9 @@ export function mountSweeps(modelUi) {
       btn(t('sweep.tofile'), () => toFile(D), { 'data-sw-tofile': '' }),
       btn(t('sweep.fromfile'), () => fromFile(), { 'data-sw-fromfile': '' }),
       D.lines.some((l) => l.closed) ? pick(D.lines.filter((l) => l.closed).map((l) => [l.guid, t('sweep.lineof', { n: D.lines.indexOf(l) + 1 })]), R.line && D.lines.some((l) => l.guid === R.line && l.closed) ? R.line : D.lines.find((l) => l.closed).guid, (v) => { R.line = v; }, { 'data-sw-line': '', 'aria-label': t('sweep.fromline') }) : null,
-      btn(t('sweep.fromline'), () => fromLine(D), { 'data-sw-fromline': '', title: t('sweep.fromline.title') })));
+      btn(t('sweep.fromline'), () => fromLine(D), { 'data-sw-fromline': '', title: t('sweep.fromline.title') }),
+      btn(t('sweep.precast'), () => { R.pc = R.pc ? null : precastOpen('doubletee'); R.err = ''; render(); }, { 'data-sw-precast-open': '', title: t('sweep.precast.title') })));
+    if (R.pc) out.push(precastBlock(D));
     out.push(el('h3', {}, t('sweep.view')));
     out.push(el('div', { className: 'bc-sw-row' },
       field(t('sweep.name'), input(p.name, (v) => { p.name = v; }, { 'data-sw-name': '', size: 18 })),
@@ -144,6 +147,60 @@ export function mountSweeps(modelUi) {
     out.push(el('div', { className: 'bc-sw-row' }, btn(t('sweep.save'), () => saveProfile(D), { 'data-sw-saveprofile': '' }), dirty ? el('span', { className: 'bc-sw-note' }, t('sweep.unsaved')) : null));
     out.push(el('p', { className: 'bc-sw-note' }, t('sweep.save.note')));
     return out;
+  }
+
+  // ---- MW.1081: Precast shape… (sizes typed, a ready profile added in one undo step)
+  const pcDims = (p) => { const b = profileBounds(p); return { w: Math.round(b.x1 - b.x0), d: Math.round(b.y1 - b.y0) }; };
+  function precastOpen(kind, keep) {
+    const text = {}, exact = {};   // exact: a start value kept as it is until the person types over it (a feet-and-inches box would round it)
+    for (const f of precastFields(kind)) { text[f.id] = f.id === 'cores' ? String(f.start) : len(f.start); exact[f.id] = f.start; }
+    return { kind, text, exact, name: '', named: false, ...(keep || {}) };
+  }
+  function precastRead() {
+    const C = R.pc, sizes = {}; let bad = false;
+    for (const f of precastFields(C.kind)) { const v = C.exact[f.id] !== undefined ? C.exact[f.id] : f.id === 'cores' ? Number(C.text[f.id]) : parseLen(C.text[f.id], U()); if (Number.isFinite(v)) sizes[f.id] = Math.round(v * 1000) / 1000; else { sizes[f.id] = NaN; bad = true; } }
+    const p = precastProfile(C.kind, sizes, 'x');
+    let why = '';
+    if (!p) { why = precastLoops(C.kind, sizes).errors[0] || 'range'; }
+    return { sizes, p, why: bad && !p ? 'range' : why };
+  }
+  function precastBlock(D) {
+    const C = R.pc, r = precastRead(), NS = 'http://www.w3.org/2000/svg';
+    const dims = r.p ? pcDims(r.p) : null;
+    if (!C.named) C.name = dims ? t('sweep.precast.name', { kind: t('sweep.precast.k.' + C.kind), w: dims.w, d: dims.d }) : '';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'bc-sw-svg'); svg.setAttribute('data-sw-precast-view', ''); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('sweep.precast.head'));
+    if (r.p) {
+      const b = profileBounds(r.p), m = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06;
+      svg.setAttribute('viewBox', `${b.x0 - m} ${-(b.y1 + m)} ${b.x1 - b.x0 + 2 * m} ${b.y1 - b.y0 + 2 * m}`); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); svg.style.height = '120px';
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', r.p.loops.map((l) => 'M' + flattenLoop(l).map((q) => q[0] + ' ' + -q[1]).join('L') + 'Z').join(''));
+      path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('fill', '#4a90d9aa'); path.setAttribute('stroke', '#06c'); path.setAttribute('vector-effect', 'non-scaling-stroke'); path.setAttribute('stroke-width', '1.5');
+      svg.append(path);
+    }
+    const fields = precastFields(C.kind).map((f) => field(t('sweep.precast.f.' + f.id), input(C.text[f.id], (v) => { C.text[f.id] = v; delete C.exact[f.id]; render(); }, { 'data-sw-pc-f': f.id, size: 7 })));
+    const ok = !!r.p && !!C.name.trim();
+    return el('div', { className: 'bc-sw-pc', 'data-sw-precast': '' },
+      el('h3', {}, t('sweep.precast.head')),
+      el('div', { className: 'bc-sw-row' }, field(t('sweep.precast.kind'), pick(PRECAST_KINDS.map((k) => [k, t('sweep.precast.k.' + k)]), C.kind, (v) => { R.pc = precastOpen(v, { named: C.named, name: C.name }); render(); }, { 'data-sw-pc-kind': '' }))),
+      el('div', { className: 'bc-sw-row' }, ...fields),
+      svg,
+      el('p', { className: 'bc-sw-note', 'data-sw-pc-area': '' }, r.p ? t('sweep.precast.area', { area: fmtArea(profileArea(cleanProfile(r.p)), U()) }) : t('sweep.precast.err.' + (r.why || 'range'))),
+      el('div', { className: 'bc-sw-row' },
+        field(t('sweep.name'), input(C.name, (v) => { C.name = v; C.named = true; render(); }, { 'data-sw-pc-name': '', size: 22 })),
+        btn(t('sweep.precast.add'), () => precastAdd(D), { 'data-sw-pc-add': '', ...(ok ? {} : { disabled: true }) }),
+        btn(t('sweep.precast.cancel'), () => { R.pc = null; render(); }, { 'data-sw-pc-cancel': '' })),
+      el('p', { className: 'bc-sw-note' }, t('sweep.precast.note')));
+  }
+  function precastAdd(D) {
+    const r = precastRead();
+    if (!r.p || !R.pc.name.trim()) return;
+    const have = readProfiles(D.w), q = cleanProfile({ ...r.p, name: R.pc.name.trim(), id: newId(have.concat(D.profiles)) });
+    const v = validateProfile(q);
+    if (!v.ok) { R.err = t('sweep.err.' + v.errors[0], { name: q.name }); render(); return; }
+    R.draft = mkDraft(q); R.orig = JSON.stringify(R.draft); R.loop = 0; R.sel = null; R.seg = null; R.first = null; fit();
+    R.pc = null;
+    run(saveProfilesOp(have.concat([q])), t('sweep.precast'), t('sweep.precast.done', { name: q.name }));
   }
 
   // ---- profile actions

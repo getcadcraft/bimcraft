@@ -3,7 +3,7 @@ title: Make a shelf family from a script
 summary: A worked example in the lab: write a short Lua script that builds a shelf unit, give it values and drag handles, place it at several sizes and reshape it on the drawing.
 section: tasks
 order: 39
-keywords: script family, scripted family, families from a script, lua, python, tutorial, shelf, loop, handle, parametric family
+keywords: script family, scripted family, families from a script, lua, python, tutorial, shelf, loop, handle, parametric family, connector, pipe connection, duct connection, port, repeatable, deterministic, random, seed, clock
 ---
 
 ## What you'll make
@@ -61,6 +61,24 @@ Pick one shelf unit. In Properties set {{ui:shelves}} to `5` and {{ui:height}} t
 ## Drag the handles
 
 Pick a unit in the plan and drag the width handle: the new outline follows while you drag. Switch to 3D, pick a unit and drag the upward handle to make it taller; the shape is rebuilt when you let go. One Undo puts it back.
+
+## Connectors
+
+A script can declare pipe and duct connections in comment lines, the same way it declares values and handles (`--` in Lua, `#` in Python):
+
+```
+-- input depth = 400 in 300..700
+-- connector supply pipe chw at (0, depth / 2, 150) toward -x size 20 in "Supply"
+-- connector return pipe chw at (0, depth / 2 + 60, 150) toward -x size 20 out
+```
+
+The parts, in order: a short id (lowercase letters, digits, `_` or `-`, up to 24); `pipe` or `duct`; the system name (a run drawn from it takes that system when the app knows it, such as `chw`, `hw` or `gas`); `at (x, y, z)`, the place in millimeters from the family origin; `toward` one of `+x -x +y -y +z -z`, the way out of the unit; `size`, the pipe diameter or duct width; `in` or `out` (`in` when left out); and an optional name in quotes. The place and the size are written with the inputs, so they move when a value changes or a handle is dragged. A trailing `in` or `out` is always the flow, so give an inch size as a plain number of millimeters.
+
+A pipe run started near a connector snaps to it, with its size and system. A line that cannot be read, a place or size that names a value the script does not declare, a repeated id or a 25th connector refuses the family and names the line. The two starter scripts have none.
+
+## The same result every time
+
+A family script is built in a sealed run so that the same script and values give the same solids every time. There is no clock: `os.clock`, `os.time`, `os.date` and `os.difftime` stop with "not available here" and the script's line. `math.random` gives the same numbers on every build, and `math.randomseed` does nothing. In Python, `random` and `time` still work but repeat: the clock always reads the first day of 2000 and random numbers start from a fixed seed. Scripts you run from the scripting panel are different: they see the real time and different random numbers each run.
 
 ## If something goes wrong
 

@@ -3,7 +3,7 @@ title: Size pipes and ducts, check cable fill and lighting
 summary: Check supply pipe and duct sizes with pressure drop, route cables through cable trays and conduits and see their fill, and compute illuminance in rooms from IES or EULUMDAT files. Defaults are labeled; type the values of the code in force.
 section: tasks
 order: 37
-keywords: gas pipe sizing, fuel gas, gas meter, gas regulator, pressure zone, longest length, natural gas, propane, sizing, pipe sizing, duct sizing, pressure drop, fixture units, demand, hunter, hazen-williams, velocity, friction, equal friction, fan pressure, damper, critical path, cable tray, conduit, fill, cable schedule, ies, ldt, eulumdat, photometry, illuminance, lux, uniformity, lighting calculation, power density, mep, calculations, problems, cfm, gpm, ft/min, ft/s, in. w.g., psi, inch ducts, imperial, units, report, fan curve, fan working point, system curve, specific fan power, balancing table, damper, duct heat loss, duct insulation, heat gain
+keywords: gas pipe sizing, fuel gas, gas meter, gas regulator, pressure zone, longest length, natural gas, propane, sizing, pipe sizing, duct sizing, pressure drop, fixture units, demand, hunter, hazen-williams, velocity, friction, equal friction, fan pressure, damper, critical path, cable tray, conduit, fill, cable schedule, ies, ldt, eulumdat, photometry, illuminance, lux, uniformity, lighting calculation, power density, mep, calculations, problems, cfm, gpm, ft/min, ft/s, in. w.g., psi, inch ducts, imperial, units, report, fan curve, fan working point, compare fans, system curve, specific fan power, balancing table, damper, duct heat loss, duct insulation, heat gain
 ---
 
 ## What you'll do
@@ -43,6 +43,14 @@ How it is read, and from what:
 - **Power:** shaft power is airflow times total pressure divided by the total efficiency you type. Specific fan power is that power over the airflow, the quantity European ventilation standards (EN 16798-3) call SFP.
 
 Not modeled: fan speed changes and the fan laws, parallel or series fans, leakage, stack effect, and a fan's curve changing with air density. Nothing is chosen from makers' catalogs: you type the curve.
+
+### Compare fans
+
+In the lab. Under {{ui:Fan working point}} is the fold {{ui:Compare fans}}: type up to six fans from their makers' sheets (a name, the curve one point a line, the shut-off pressure and the efficiency, the same boxes as the fan above) and read them side by side. Choose {{ui:Add a fan}}, or {{ui:Copy the system's fan here}} to start from the fan you typed above, then {{ui:Compare}}.
+
+Every fan is read against the same duct system curve, through the design airflow and the pressure the duct system needs, so the airflow, pressure, percent of design, shaft power and specific fan power in a row are what that fan would give on its own in the Fan working point fold. A row says when the fan is short of the design airflow, is left of the top of its curve, does not meet the duct system (its curve lies under the system's), or when its curve cannot be read. The best fan is the one that meets the system, is not left of its peak and reaches the design airflow with the least to spare; it is marked in the table. When no fan reaches the design airflow, the fold says so. The column headings sort the table. The chart draws every curve, each with its own dash pattern and its name in the legend, and the duct system's curve.
+
+{{ui:Use this fan}} on a row copies that fan into the system's fan and saves it (one undo step brings the old one back); the fan stays in your list. {{ui:Save these fans}} keeps the list with the system, in the file, so it is there when you open the model again; a model saved before has an empty list. Nothing is built in: every curve is typed. What is not modeled above is not modeled here either.
 
 ### The balancing table
 

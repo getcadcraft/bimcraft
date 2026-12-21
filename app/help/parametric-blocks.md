@@ -15,7 +15,7 @@ Place a library item that has no fixed size: a table of any width, a parking row
 1. Open the {{ui:Library}} tab, search for the item and click its card. Searching `parametric` lists the starter set.
 2. Under the name, {{ui:Sizes}} lists what you can set. Under each field is what it takes, for example `600 to 3000, steps of 50`.
 3. Type a size, or choose from a list. A value between steps moves to the nearest step. The plan, the width and the depth follow.
-4. Click {{ui:Place in plan}} (or {{ui:Place in model}} in the 3D view) and place it as any item: see [Place equipment and furniture from the library](topic:place-from-library). In the lab build a block can also go [on any face](topic:place-from-library#on-any-face); connectors do not pull while you place that way.
+4. Click {{ui:Place in plan}} (or {{ui:Place in model}} in the 3D view) and place it as any item: see [Place equipment and furniture from the library](topic:place-from-library). In the lab build a block can also go [on any face](topic:place-from-library#on-any-face), and its connectors pull it onto a neighbor on the same face.
 
 Some blocks have a size table at the top of {{ui:Sizes}}: choosing a row sets several sizes at once. Change one of them by hand and the table shows {{ui:Custom}}. A value marked "worked out from the others" follows the sizes you set.
 

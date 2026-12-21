@@ -28,6 +28,14 @@ Necesita un archivo `.ifc`. La mayoría de los programas BIM lo exportan; en Rev
 - Las listas {{ui:Niveles}} y {{ui:Elementos}} debajo.
 - La barra de estado: "Abierto *nombre del archivo*: *n* elementos en *s* s".
 
+## Modelos grandes con elementos repetidos
+
+Esto está en la versión de laboratorio.
+
+Cuando un modelo grande tiene muchos elementos con la misma forma (la misma ventana colocada una y otra vez), BimCraft guarda la forma una sola vez y la dibuja en cada lugar. El modelo se abre antes y ocupa menos memoria. Los elementos se seleccionan, ocultan, aíslan y cortan uno por uno, como antes. Un modelo más pequeño se dibuja como siempre.
+
+Para medir, caminar, usar {{ui:Color}} por una propiedad, la vista explotada y los renders se necesitan todos los triángulos. La primera vez que use una de estas funciones, BimCraft los construye, y el modelo vuelve a ocupar tanta memoria como antes hasta que lo abra de nuevo. No hay ningún ajuste.
+
 ## Cómo moverse
 
 :::mouse

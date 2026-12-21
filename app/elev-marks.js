@@ -255,16 +255,16 @@ const itemOf = (spec, e, ctx, ratio) => {
  */
 export function markAll({ seen, marks, ctx, key, kinds = ['door', 'window', 'wall'], shape = 'auto', wallSrc = 'mark', leader = true, ratio = 100, taken = [], minRun = 600 } = {}) {
   const have = new Set(marks.map((m) => m.el)), counts = {}, list = [], specs = [];
-  let skipped = 0;
+  let skipped = 0, noKeynote = 0;   // MW.1093: wallSrc 'keynote' = every kind shows its keynote; one with none is left out and counted
   for (const of of MARK_OF) {
     if (!kinds.includes(of)) continue;
     counts[of] = 0;
     for (const e of seen.filter((x) => x.of === of).sort((a, b) => a.x - b.x || a.y - b.y)) {
       if (have.has(e.guid)) continue;
       if (isRun(of) && e.length < minRun) { skipped++; continue; }
-      const spec = { view: key, of, el: e.guid, src: srcFor(of, of === 'wall' ? markSrcOf(wallSrc) : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: [0, 0] };
+      const spec = { view: key, of, el: e.guid, src: srcFor(of, wallSrc === 'keynote' ? 'keynote' : of === 'wall' ? markSrcOf(wallSrc) : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: [0, 0] };
       const text = textOf(spec, e, ctx);
-      if (!text) continue;
+      if (!text) { if (wallSrc === 'keynote') noKeynote++; continue; }
       spec.offset = defaultViewOffset(e, sizeOf(text, spec.shape, ratio));
       specs.push(spec); list.push(itemOf(spec, e, ctx, ratio)); counts[of]++;
     }
@@ -272,7 +272,7 @@ export function markAll({ seen, marks, ctx, key, kinds = ['door', 'window', 'wal
   const others = [...placeMarks(marks, seen, ctx, ratio).map(boxOfMark), ...taken];
   const r = nudge(list, others);
   r.items.forEach((it, i) => { specs[i].offset = [Math.round(it.offset[0]), Math.round(it.offset[1])]; });
-  return { specs, counts, skipped, stuck: r.stuck };
+  return { specs, counts, skipped, noKeynote, stuck: r.stuck };
 }
 
 /**

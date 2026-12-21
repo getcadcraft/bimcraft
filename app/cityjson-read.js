@@ -13,6 +13,7 @@
  *   cityjsonToSolids(text, { skip }) → { solids, facts: { objects, surfaces, crs }, issues: [{ key, n }] }   skip = ids taken as masses
  */
 import { polygon3, mesh } from './industry-geom.js';
+import { cityjsonClass, surfaceClass, cityRows } from './cityjson-classes.js';
 
 const fail = (code, vars) => { throw Object.assign(new Error(code), { code, vars }); };
 const GEOGRAPHIC = /(4326|4979|6697|6668|4612|6667|4258|4937|4269|7912|9057)\b|crs84/i;
@@ -48,28 +49,89 @@ export function cityjsonFrame(d) {
   return { P, geo, crs: crs.replace(/^.*\/(\d+)$/, 'EPSG:$1') || 'none' };
 }
 
-export function cityjsonToSolids(text, { skip = null } = {}) {
+/** Surfaces of a boundaries array with the semantic kind and material index of each (any nesting depth). */
+function tagged(b, sem, mat, depth, types, out) {
+  const at = (x, i) => (Array.isArray(x) ? x[i] : x);
+  if (depth > 0) { b.forEach((x, i) => tagged(x, at(sem, i), at(mat, i), depth - 1, types, out)); return; }
+  b.forEach((s, i) => {
+    if (!Array.isArray(s) || !Array.isArray(s[0])) return;
+    const k = at(sem, i), m = at(mat, i);
+    out.push({ ring: s[0], kind: Number.isInteger(k) ? types[k]?.type || '' : '', mat: Number.isInteger(m) ? m : (Number.isInteger(mat) ? mat : -1) });
+  });
+}
+const area3 = (P) => { let x = 0, y = 0, z = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); } return Math.hypot(x, y, z) / 2; };
+/** The color of a material of appearance.materials: diffuse color and transparency, or null. */
+function materialColor(d, i) {
+  const m = d.appearance?.materials?.[i]; if (!m) return null;
+  const c = Array.isArray(m.diffuseColor) ? m.diffuseColor : Array.isArray(m.ambientColor) ? m.ambientColor : null;
+  if (!c || c.length < 3 || !c.slice(0, 3).every((v) => Number.isFinite(+v))) return null;
+  const t = Number(m.transparency);
+  return { color: c.slice(0, 3).map((v) => Math.min(1, Math.max(0, +v))), transparency: Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0 };
+}
+
+/** classes = { surfaces: bool } switches on the MW.1063 reading: IFC class, attributes and colors on every element, and (surfaces) buildings as their semantic surfaces. */
+export function cityjsonToSolids(text, { skip = null, classes = null } = {}) {
   const d = typeof text === 'string' ? cityjsonParse(text) : text;
-  const issues = new Map(), issue = (k) => issues.set(k, (issues.get(k) || 0) + 1);
+  const issues = new Map(), issue = (k, n = 1) => issues.set(k, (issues.get(k) || 0) + n);
   const { P, crs } = cityjsonFrame(d);
   const solids = [], facts = { objects: 0, surfaces: 0, crs };
+  const unknown = new Set();
+  let groups_out = null;
+  const themeOf = (g) => { const t = g.material && Object.keys(g.material)[0]; return t ? g.material[t] : null; };
   for (const [id, o] of Object.entries(d.CityObjects)) {
     if (!o.geometry || !o.geometry.length || skip?.has(id)) continue;
     let best = null;
     for (const g of o.geometry) { const lod = parseFloat(g.lod); if (!(g.type in SURFACE_DEPTH)) { issue('kinds'); continue; } if (!best || lod > parseFloat(best.lod)) best = g; }
     if (!best) continue;
-    const surf = []; surfaces(best.boundaries, SURFACE_DEPTH[best.type], surf);
-    const m = mesh();
-    for (const s of surf) {
-      const ring = s[0]; if (!ring || ring.length < 3) continue;
-      const pts = ring.map(P);
-      const poly = polygon3(pts); if (!poly) { issue('degenerate'); continue; }
-      m.add(poly.positions, poly.indices); facts.surfaces++;
+    if (!classes) {
+      const surf = []; surfaces(best.boundaries, SURFACE_DEPTH[best.type], surf);
+      const m = mesh();
+      for (const s of surf) {
+        const ring = s[0]; if (!ring || ring.length < 3) continue;
+        const pts = ring.map(P);
+        const poly = polygon3(pts); if (!poly) { issue('degenerate'); continue; }
+        m.add(poly.positions, poly.indices); facts.surfaces++;
+      }
+      if (m.empty) continue;
+      solids.push(m.solid(o.type + ' ' + id));
+      facts.objects++;
+      continue;
     }
-    if (m.empty) continue;
-    solids.push(m.solid(o.type + ' ' + id));
+    const cls = cityjsonClass(o.type);
+    if (!cls.known) { unknown.add(cls.otype || '?'); issue('unknowntypes'); }
+    const th = themeOf(best);
+    const list = []; tagged(best.boundaries, best.semantics?.values ?? null, th ? (th.values ?? th.value ?? null) : null, SURFACE_DEPTH[best.type], best.semantics?.surfaces || [], list);
+    // meshes by group: one per semantic kind for a building read as surfaces, else one for the whole object
+    const split = /^Building(Part)?$/.test(o.type) && best.semantics && list.some((s) => s.kind);
+    const groups = new Map();
+    for (const s of list) {
+      if (!s.ring || s.ring.length < 3) continue;
+      const poly = polygon3(s.ring.map(P)); if (!poly) { issue('degenerate'); continue; }
+      const key = split ? s.kind || '' : '';
+      let g = groups.get(key); if (!g) groups.set(key, g = { m: mesh(), area: new Map() });
+      g.m.add(poly.positions, poly.indices); facts.surfaces++;
+      g.area.set(s.mat, (g.area.get(s.mat) || 0) + area3(s.ring.map(P)));
+    }
+    if (!groups.size) continue;
+    const props = cityRows(id, o.attributes, o.type);
+    let asm = -1;
+    if (split) { asm = (groups_out ||= []).length; groups_out.push({ name: o.type + ' ' + id }); }
+    for (const [key, g] of groups) {
+      if (g.m.empty) continue;
+      const sc = split ? surfaceClass(key) : { ...cls, word: '' };
+      const sol = g.m.solid(o.type + ' ' + id + (split ? ' ' + sc.word : ''));
+      sol.ifc = sc.ifc; sol.predef = sc.predef; sol.otype = split ? (sc.ifc === 'IFCBUILDINGELEMENTPROXY' ? sc.word : null) : cls.otype; sol.props = props;
+      if (split) sol.group = asm;
+      // the color of the largest area; two colors inside one element are counted
+      let top = -1, topA = -1; const seen = new Set();
+      for (const [mi, a] of g.area) { const c = materialColor(d, mi); if (!c) continue; seen.add(c.color.join() + c.transparency); if (a > topA) { topA = a; top = mi; } }
+      if (top >= 0) { const c = materialColor(d, top); sol.parts = [{ indices: sol.indices, color: c.color, transparency: c.transparency }]; facts.colored = (facts.colored || 0) + 1; if (seen.size > 1) issue('mixedcolors'); }
+      solids.push(sol);
+      (facts.classes ||= {})[sol.ifc] = (facts.classes[sol.ifc] || 0) + 1;
+    }
     facts.objects++;
   }
   if (!solids.length && !skip?.size) fail('cityjson.err.empty');
-  return { solids, facts, issues: [...issues].map(([key, c]) => ({ key, n: c })) };
+  const out = { solids, groups: groups_out || [], facts, issues: [...issues].map(([key, c]) => ({ key, n: c, ...(key === 'unknowntypes' ? { names: [...unknown].join(', ') } : {}) })) };
+  return out;
 }

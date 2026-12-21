@@ -12,6 +12,10 @@ export const PAPERS = [
   { key: 'iso-a2', label: 'ISO A2 (594 × 420 mm)', w: 594, h: 420, unit: 'mm' },
   { key: 'iso-a1', label: 'ISO A1 (841 × 594 mm)', w: 841, h: 594, unit: 'mm' },
   { key: 'iso-a0', label: 'ISO A0 (1189 × 841 mm)', w: 1189, h: 841, unit: 'mm' },
+  // "full bleed" (AutoCAD's name): the same ISO sheets with no margin, the whole paper printable (a title block frame drawn to the edge)
+  ...[['A4', 297, 210], ['A3', 420, 297], ['A2', 594, 420], ['A1', 841, 594], ['A0', 1189, 841]].map(([a, w, h]) => ({
+    key: 'iso-fb-' + a.toLowerCase(), label: 'ISO full bleed ' + a + ' (' + w + ' × ' + h + ' mm)', w, h, unit: 'mm',
+    margins: Object.freeze({ left: 0, bottom: 0, right: 0, top: 0 }), bleed: true, media: 'ISO_full_bleed_' + a })),
   { key: 'letter', get label() { return t('sheets.paper.letter'); }, w: 11, h: 8.5, unit: 'in' },
   { key: 'legal', get label() { return t('sheets.paper.legal'); }, w: 14, h: 8.5, unit: 'in' },
   { key: 'ansi-b', get label() { return t('sheets.paper.ansi_b'); }, w: 17, h: 11, unit: 'in' },
@@ -22,11 +26,12 @@ export const PAPERS = [
   { key: 'arch-e', label: 'ARCH E (48 × 36 in)', w: 48, h: 36, unit: 'in' },
 ];
 export const paperByKey = (k) => PAPERS.find((p) => p.key === k) || null;
-/** The standard paper a sheet of w × h (in its unit) is, either way round, within 0.5 %; else null. */
-export function matchPaper(w, h, unit) {
+/** The standard paper a sheet of w × h (in its unit) is, either way round, within 0.5 %; else null. bleed: the full bleed one of that size, if any. */
+export function matchPaper(w, h, unit, bleed = false) {
   const k = UNIT_MM[unit] || 1;
   const [a, b] = [Math.max(w, h) * k, Math.min(w, h) * k];
-  return PAPERS.find((p) => { const pk = UNIT_MM[p.unit]; return Math.abs(p.w * pk - a) <= a * 0.005 && Math.abs(p.h * pk - b) <= b * 0.005; }) || null;
+  const same = (p) => { const pk = UNIT_MM[p.unit]; return Math.abs(p.w * pk - a) <= a * 0.005 && Math.abs(p.h * pk - b) <= b * 0.005; };
+  return (bleed && PAPERS.find((p) => p.bleed && same(p))) || PAPERS.find((p) => !p.bleed && same(p)) || null;
 }
 
 /** Millimetres per unit. */

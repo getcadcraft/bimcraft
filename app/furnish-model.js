@@ -104,7 +104,7 @@ export function fitCheckRoom(ed, { storey, room = null, at = null, walk = 800, c
   const pieces = placedFurniture(ed, storey, r);
   const res = checkFit(r, pieces, { doors: od, windows: ow, walk, clearances });
   const names = new Map(pieces.map((p) => [p.id, p.label || null]));
-  return { room: r.index, poly: r.poly, doors: od, windows: ow, pieces, walk, rows: res.rows, ok: res.ok, names,
+  return { room: r.index, poly: r.poly, holes: r.holes || [], doors: od, windows: ow, pieces, walk, rows: res.rows, ok: res.ok, names,
     problems: fitProblems(res, { id: 'room-' + r.index, label: (row) => names.get(row.id) || String(row.id) }) };
 }
 /** The question as a generator (it yields before each place it measures; see fit-check.js willItFitSteps): a page runs it in slices. */

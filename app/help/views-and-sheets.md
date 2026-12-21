@@ -49,6 +49,17 @@ All three are in the same dialog (the slider button beside a level):
 
 A view template carries the scale and the turn with the heights and categories. The crop region and the underlay always belong to the one plan.
 
+## Crop a section or an elevation
+
+Open the section or elevation (the pencil beside it in the project browser). Click {{ui:Crop}} in its bar: the view shows its whole drawing, the part outside the crop is veiled, and a dashed frame with eight handles lies on the crop (on the whole drawing when the view has no crop yet).
+
+1. Drag an edge handle to move that edge, or a corner handle to move two. The figures snap to 10 mm, and an edge stops 100 mm short of the opposite one. Release to crop: the view, the sheets that show it and its graphics settings all take the new crop in one undo step ({{key:Ctrl}}+{{key:Z}} brings the old one back).
+2. {{key:Esc}} during a drag drops it and writes nothing. {{key:Esc}} again turns {{ui:Crop}} off.
+3. {{ui:Clear crop}} (shown when the view has a crop of its own) takes the crop off.
+4. A section also has {{ui:Looks this far}}: how far behind its line it looks. Type a length; 0 means no limit. It is the same figure as the section line's depth in Properties. The four side elevations have no such box.
+
+The frame is **locked** (no handles) when something else decides the crop. A view that follows a scope box says so in the hint and shows the box's crop; {{ui:Use a crop of its own}} keeps that rectangle as the view's own and lets the box go, in one undo step. A view template that sets the crop locks it and names the template. A linked copy shows its parent's crop. (In the lab.)
+
 ## Plan regions
 
 A plan has one view range. A **plan region** is an outline on that plan with a view range of its own inside it: a high window the plan's cut misses, a mezzanine, a sunken bathroom.
@@ -104,7 +115,7 @@ A scope box is a named box on the plan, such as **Wing A**. Plans, sections and 
 2. Under {{ui:Scope boxes}} in the project browser, open the new box and give it a name. There you also set its width, depth and angle, its lowest and highest level, and tick the grid lines and levels that are shown only inside it.
 3. To crop a plan to the box, open the plan's view range and choose the box under {{ui:Crop from}}. {{ui:Its own crop region}} goes back to a crop of its own.
 4. Click the box's outline on the plan to pick it. Drag a corner to resize it, the middle to move it, or the handle above to turn it.
-5. To crop a section or an elevation to the box, click the graphics button beside it in the project browser and choose the box under {{ui:Crop from}}. The box's sides set the view's left and right, and its lowest and highest levels set its bottom and top (both on one level: that storey). How far the view looks stays the view's own. A section line that does not cross the box keeps its own crop, and the settings say so.
+5. To crop a section or an elevation to the box (the open view's {{ui:Crop}} shows it locked, and {{ui:Use a crop of its own}} lets go of it), click the graphics button beside it in the project browser and choose the box under {{ui:Crop from}}. The box's sides set the view's left and right, and its lowest and highest levels set its bottom and top (both on one level: that storey). How far the view looks stays the view's own. A section line that does not cross the box keeps its own crop, and the settings say so.
 6. A grid line can be set on its own too: pick it and choose the box under {{ui:Show in}} in {{ui:Properties}}.
 
 A grid line shown in a box stops at its edge, on the levels between the box's lowest and highest. In a section or elevation that crops from a box, grid lines and level marks shown in a box stop at it too; grid lines appear on its sheets and in the exports, not in the open section or elevation view. A plan turned to another angle than the box takes the upright rectangle around it, and so does a section or elevation that looks at the box at an angle (not yet checked on angled boxes or curved walls). Sheets, the PDF and the set's DWG and DXF export show these crops. Scope boxes are saved in the IFC file. (In the lab.)
@@ -116,7 +127,7 @@ A dependent view is part of one plan, section or elevation: it keeps that view's
 - Make one: press {{ui:Duplicate}} beside a plan in the project browser and choose {{ui:Dependent}}. It is listed under its parent.
 - Split a plan: press the split button beside it. Choose {{ui:A grid of equal parts}} and say how many parts across and down (for example 2 and 1), or choose {{ui:Scope boxes (one view for each ticked box)}}.
 - Where two parts of a grid split meet, both plans show a match line that names the other one, and names its sheet once it is placed on one. The whole plan shows the line with both names. Sheets, the PDF and the set's DWG and DXF export carry the match lines.
-- In a dependent view's settings you can draw its crop region (plans) or type it (sections and elevations), take it from a scope box, or choose {{ui:Make it a normal view}}.
+- In a dependent view's settings you can draw its crop region (plans), drag its frame in the open view or type it (sections and elevations), take it from a scope box, or choose {{ui:Make it a normal view}}.
 - Sections and elevations work the same way: {{ui:Duplicate}} and {{ui:Dependent}}, or the split button beside them, which cuts the view into equal parts along it, or makes one part for each ticked scope box. Their dependents are drawn on sheets (place them like any view); the parent view shows where they meet. (In the lab.)
 
 ## A level's ceiling plan
@@ -245,7 +256,7 @@ The choices are stored in the model and survive Save as IFC and open; an older B
 
 ## Arrange a sheet of your own
 
-A view drawn by hand (Line style) is drawn that way on the sheet and in its PDF.
+A view drawn by hand (Line style) is drawn that way on the sheet and in its PDF. A room's elevations take the style of their level's plan.
 
 1. Click {{ui:New sheet}}. Type its number and title and choose the paper.
 2. Click {{ui:Add}} beside a plan, ceiling plan, callout, elevation, section or schedule. It lands in the middle of the sheet.

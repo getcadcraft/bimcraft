@@ -11,9 +11,9 @@ import { el } from './ui-util.js';
 import { measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
-import { cleanFinishes, roomFinishes, FINISH_KINDS, SURFACES, FLOOR_PATTERNS, TILE_DEFAULTS, COAT_DEFAULTS } from './quantities/finishes.js';
+import { cleanFinishes, roomFinishes, finishById, offcutPool, FINISH_KINDS, SURFACES, FLOOR_PATTERNS, TILE_DEFAULTS, COAT_DEFAULTS } from './quantities/finishes.js';
 import { CASING_DEFAULTS, casingsOf } from './quantities/casings.js';
-import { setOut } from './finishes/lib/tiles.js';
+import { setOut, bestStart } from './finishes/lib/tiles.js';
 import { readFinishes, saveFinishesOp, roomInputs, casingInputs } from './finishes-model.js';
 
 const AREA = (metric) => (metric ? 1e6 : 92903.04);
@@ -26,7 +26,7 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
   const rooms = roomInputs(snap, loopsFor);
   const doc = JSON.parse(JSON.stringify(readFinishes(w)));
   const len = (mm) => (mm > 0 ? fmtLen(mm, U) : mm === 0 ? '0' : '');
-  const S = { finishes: doc.finishes.map((f) => ({ ...f })), rooms: { ...doc.rooms }, zones: doc.zones.map((z) => ({ ...z })), casings: { ...CASING_DEFAULTS, ...(doc.casings || {}) }, cased: !!doc.casings, seq: 1 };
+  const S = { finishes: doc.finishes.map((f) => ({ ...f })), rooms: Object.fromEntries(Object.entries(doc.rooms).map(([k, r]) => [k, { ...r, ...(r.wet ? { wetOn: true } : {}), ...(r.skirting && (r.skirting.stock > 0 || r.skirting.caps) ? { skirting: { ...r.skirting, count: true, endcaps: r.skirting.caps !== 'none' } } : {}) }])), zones: doc.zones.map((z) => ({ ...z })), casings: { ...CASING_DEFAULTS, ...(doc.casings || {}) }, cased: !!doc.casings, seq: 1 };
   const dlg = el('dialog', { className: 'bc-dialog bc-fin-dlg', 'aria-label': t('fin.title'), 'data-fin-dialog': '', style: 'width:min(1100px,96vw);max-width:1100px' });
   const alert = el('p', { role: 'alert', className: 'bc-fin-alert', 'data-fin-alert': '', hidden: true });
   const input = (value, attrs = {}) => { const i = el('input', { type: 'text', className: 'bc-input', value: value ?? '', autocomplete: 'off', ...attrs }); i.addEventListener('keydown', (e) => e.stopPropagation()); return i; };
@@ -66,6 +66,13 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
       field(t('fin.f.primercover'), D(C, 'primerCover', COAT_DEFAULTS.primerCover, { 'data-fin-primercover': f.id, 'aria-label': t('fin.f.primercover') })),
       field(t('fin.f.cans'), cans),
       field(t('fin.f.paintwaste'), D(C, 'waste', COAT_DEFAULTS.waste, { 'data-fin-paintwaste': f.id, 'aria-label': t('fin.f.paintwaste') })), summaryOf(f)));
+  }
+  /** Bags of a substrate: the liters one bag gives; the 12.5 shown is only a hint, never written unless typed. */
+  function bagRow(f) {
+    f.substrate = f.substrate || {};
+    return el('tr', { 'data-fin-bagrow': f.id }, el('td', { colSpan: 10 },
+      field(t('fin.f.bagyield'), N(f.substrate, 'bagYield', { style: 'width:6.5em', placeholder: '12.5', 'data-fin-bagyield': f.id, 'aria-label': t('fin.f.bagyield') })),
+      el('span', { className: 'bc-muted' }, t('fin.f.bagyield.hint'))));
   }
   function casingsBlock() {
     const C = S.casings;
@@ -130,6 +137,24 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
     } else cells.push(el('td', { colSpan: 9, className: 'bc-muted' }, t('fin.f.rolls.hint')));
     return el('tr', { 'data-fin-rollsrow': f.id }, cells);
   }
+  /** Best start: try the starts of the straight floor grid, keep the one with the fewest tiles to order, write it as one undo step. */
+  function bestFor(r, set, msg) {
+    say('');
+    const { out, bad } = collect();
+    if (bad) { say(bad); return; }
+    const chk = cleanFinishes(out), fin = finishById(chk.doc, set.floor);
+    const say2 = (text) => { msg.textContent = text; status(text); };
+    if (!fin?.tile) return say2(t('fin.best.cannot'));
+    if (set.pattern) return say2(t('fin.best.cannot.pattern'));
+    const res = bestStart({ shape: r.floor, tile: fin.tile, offcutPool });
+    if (!res.ok) return say2(t('fin.best.cannot'));
+    const was = res.corner.order;
+    if (res.kept === 'bl') { delete set.floorStart; if (out.rooms[r.key]) delete out.rooms[r.key].floorStart; say2(t('fin.best.same', { n: was })); }
+    else { set.floorStart = res.kept; out.rooms[r.key] = { ...(out.rooms[r.key] || {}), floorStart: res.kept }; say2(t('fin.best.kept', { start: t('fin.start.' + res.kept), n: res.order, was })); }
+    const chk2 = cleanFinishes(out);
+    if (chk2.errors.length) { say(t('fin.err.' + chk2.errors[0].code, { at: chk2.errors[0].at })); return; }
+    try { A.commit(saveFinishesOp(out), { label: t('fin.best.undo') }); } catch (e) { say(e?.key ? t(e.key, e.fill || {}) : String(e?.message || e)); }
+  }
   function render() {
     const types = el('table', { className: 'bc-fin-table', 'data-fin-types': '' },
       el('thead', {}, el('tr', {}, [t('fin.f.name'), t('fin.h.kind'), t('fin.f.thickness'), t('fin.f.tilelength'), t('fin.f.tilewidth'), t('fin.f.joint'), t('fin.f.waste'), t('fin.h.substrate'), t('fin.f.subthickness'), ''].map((h) => el('th', {}, h)))),
@@ -148,7 +173,7 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
           el('td', {}, tile ? L(f.tile, 'joint', { 'data-fin-tj': f.id, 'aria-label': t('fin.f.joint') }) : ''), el('td', {}, tile ? N(f.tile, 'waste', { 'data-fin-waste': f.id, 'aria-label': t('fin.f.waste') }) : ''),
           el('td', {}, sub), el('td', {}, L(f.substrate, 'thickness', { 'data-fin-subth': f.id, 'aria-label': t('fin.f.subthickness') })),
           el('td', {}, x(t('fin.remove.type'), () => { S.finishes.splice(i, 1); for (const r of Object.values(S.rooms)) for (const s of ['floor', 'walls', 'ceiling']) if (r[s] === f.id) delete r[s]; S.zones = S.zones.filter((z) => z.finish !== f.id); render(); }))),
-          ...(f.kind === 'sheet' ? [rollsRow(f)] : f.kind === 'tile' ? [tileRow(f)] : f.kind === 'coat' ? [coatRow(f)] : [])];
+          ...(f.kind === 'sheet' ? [rollsRow(f)] : f.kind === 'tile' ? [tileRow(f)] : f.kind === 'coat' ? [coatRow(f)] : []), ...(f.kind === 'tile' || f.kind === 'sheet' ? [bagRow(f)] : [])];
       }).flat()));
     const roomRows = rooms.map((r) => {
       const set = S.rooms[r.key] || (S.rooms[r.key] = {});
@@ -161,8 +186,26 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
       if (start) start.addEventListener('change', () => { if (Number(start.value) > 0) set.start = Number(start.value); else delete set.start; });
       const laid = S.finishes.find((f) => f.id === set.floor)?.kind === 'tile' ? pick([['', t('fin.pattern.grid')], ...FLOOR_PATTERNS.map((p) => [p, t('fin.pattern.' + p)])], set.pattern || '', { 'data-fin-room-pattern': r.key, 'aria-label': t('fin.f.pattern') }) : null;
       if (laid) laid.addEventListener('change', () => { if (laid.value) set.pattern = laid.value; else delete set.pattern; });
-      return el('tr', { 'data-fin-room': r.key }, el('td', {}, roomLabel(r), start ? el('div', {}, el('span', { className: 'bc-muted' }, t('fin.f.start') + ' '), start) : null), el('td', {}, sel('floor'), laid ? el('div', {}, laid) : null), el('td', {}, sel('walls')), el('td', {}, sel('ceiling')), el('td', {}, sk), el('td', {}, L(set.skirting, 'height', { 'data-fin-room-skh': r.key, 'aria-label': t('fin.f.skheight') })));
-    });
+      const sk2 = set.skirting;
+      const count = el('input', { type: 'checkbox', checked: !!sk2.count, 'data-fin-sk-count': r.key, 'aria-label': t('fin.f.skpieces') });
+      count.addEventListener('change', () => { sk2.count = count.checked; if (sk2.endcaps === undefined) sk2.endcaps = true; render(); });
+      const wetOn = el('input', { type: 'checkbox', checked: !!set.wetOn, 'data-fin-wet': r.key, 'aria-label': t('fin.f.wet') });
+      wetOn.addEventListener('change', () => { set.wetOn = wetOn.checked; if (wetOn.checked && !set.wet) set.wet = { height: 2000, band: 120, coats: 2, cover: 1 }; render(); });
+      const msg = el('span', { className: 'bc-muted', role: 'status', 'data-fin-best-msg': r.key });
+      const floorFin = S.finishes.find((f) => f.id === set.floor);
+      const best = floorFin?.kind === 'tile' ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fin-best': r.key, onClick: () => bestFor(r, set, msg) }, t('fin.best.button')) : null;
+      const extra = el('tr', { 'data-fin-roomx': r.key }, el('td', { colSpan: 6 },
+        el('label', { style: 'display:inline-block;margin:0 12px 4px 0' }, count, ' ', t('fin.f.skpieces')),
+        sk2.count ? [field(t('fin.f.skstock'), L(sk2, 'stock', { style: 'width:7em', 'data-fin-sk-stock': r.key, 'aria-label': t('fin.f.skstock') })), tick(sk2, 'endcaps', t('fin.f.skcaps'), { 'data-fin-sk-caps': r.key })] : null,
+        el('label', { style: 'display:inline-block;margin:0 12px 4px 0' }, wetOn, ' ', t('fin.f.wet')),
+        set.wetOn && set.wet ? [field(t('fin.f.wetheight'), L(set.wet, 'height', { style: 'width:7em', 'data-fin-wet-height': r.key, 'aria-label': t('fin.f.wetheight') })),
+          field(t('fin.f.wetcover'), N(set.wet, 'cover', { style: 'width:6em', 'data-fin-wet-cover': r.key, 'aria-label': t('fin.f.wetcover') })),
+          field(t('fin.f.wetcoats'), N(set.wet, 'coats', { style: 'width:5em', 'data-fin-wet-coats': r.key, 'aria-label': t('fin.f.wetcoats') })),
+          field(t('fin.f.wetband'), L(set.wet, 'band', { style: 'width:7em', 'data-fin-wet-band': r.key, 'aria-label': t('fin.f.wetband') })),
+          el('span', { className: 'bc-muted' }, t('fin.f.wethint'))] : null,
+        best, ' ', msg));
+      return [el('tr', { 'data-fin-room': r.key }, el('td', {}, roomLabel(r), start ? el('div', {}, el('span', { className: 'bc-muted' }, t('fin.f.start') + ' '), start) : null), el('td', {}, sel('floor'), laid ? el('div', {}, laid) : null), el('td', {}, sel('walls')), el('td', {}, sel('ceiling')), el('td', {}, sk), el('td', {}, L(set.skirting, 'height', { 'data-fin-room-skh': r.key, 'aria-label': t('fin.f.skheight') }))), extra];
+    }).flat();
     const roomsTable = el('table', { className: 'bc-fin-table', 'data-fin-rooms': '' }, el('thead', {}, el('tr', {}, [t('model.room.longname'), t('fin.h.floor'), t('fin.h.walls'), t('fin.h.ceiling'), t('fin.h.skirting'), t('fin.f.skheight')].map((h) => el('th', {}, h)))), el('tbody', {}, roomRows));
     const zones = el('table', { className: 'bc-fin-table', 'data-fin-zones': '' },
       el('thead', {}, el('tr', {}, [t('fin.f.name'), t('model.room.longname'), t('fin.h.surface'), t('qty.sch.finish'), t('fin.h.from'), t('fin.h.to'), t(metric ? 'fin.f.area.m2' : 'fin.f.area.ft2'), t('fin.f.walls'), ''].map((h) => el('th', {}, h)))),
@@ -230,13 +273,23 @@ export function openFinishesDialog({ A, t, status, writer, selectedGuids }) {
       if (f.kind === 'sheet' && f.rolls) o.rolls = { width: mm(f.rolls, 'width', name + ': ' + t('fin.f.rollwidth'), { need: true }), length: mm(f.rolls, 'length', name + ': ' + t('fin.f.rolllength'), { need: true }), repeat: mm(f.rolls, 'repeat', name + ': ' + t('fin.f.repeat'), { zero: true }) ?? 0, match: f.rolls.match || 'none', trim: mm(f.rolls, 'trim', name + ': ' + t('fin.f.trim'), { zero: true }) ?? 0 };
       const sn = String(f.substrate?.name || '').trim(), sth = mm(f.substrate || {}, 'thickness', name + ': ' + t('fin.f.subthickness'));
       if (sn || sth) o.substrate = { name: sn, thickness: sth };
+      if (o.substrate && (f.kind === 'tile' || f.kind === 'sheet')) { const by = num(f.substrate, 'bagYield', name + ': ' + t('fin.f.bagyield')); if (by > 0) o.substrate.bagYield = by; }
       out.finishes.push(o);
     }
     for (const [k, set] of Object.entries(S.rooms)) {
       const o = {};
       for (const s of ['floor', 'walls', 'ceiling']) if (set[s]) o[s] = set[s];
       const sn = String(set.skirting?.name || '').trim(), sh = mm(set.skirting || {}, 'height', t('fin.f.skheight'));
-      if (sn || sh) o.skirting = { name: sn, height: sh };
+      if (sn || sh) {
+        o.skirting = { name: sn, height: sh };
+        if (set.skirting?.count) { const st = mm(set.skirting, 'stock', t('fin.f.skstock')); if (st > 0) o.skirting.stock = st; o.skirting.caps = set.skirting.endcaps === false ? 'none' : 'door'; }
+      }
+      if (set.wetOn && set.wet) {
+        const w = { height: mm(set.wet, 'height', t('fin.f.wetheight'), { need: true }) }, cv = num(set.wet, 'cover', t('fin.f.wetcover')), ct = num(set.wet, 'coats', t('fin.f.wetcoats')), bd = mm(set.wet, 'band', t('fin.f.wetband'), { zero: true });
+        if (cv > 0) w.cover = cv; if (ct > 0) w.coats = Math.round(ct); if (bd > 0) w.band = bd;
+        o.wet = w;
+      }
+      if (set.floorStart && o.floor && !set.pattern && S.finishes.find((f) => f.id === o.floor)?.kind === 'tile') o.floorStart = set.floorStart;
       if (set.start > 0 && o.walls && S.finishes.find((f) => f.id === o.walls)?.rolls) o.start = set.start;
       if (set.pattern && o.floor && S.finishes.find((f) => f.id === o.floor)?.kind === 'tile') o.pattern = set.pattern;
       if (Object.keys(o).length) out.rooms[k] = o;

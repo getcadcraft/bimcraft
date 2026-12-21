@@ -13,6 +13,8 @@
  *   fillDown(rows, colId, from, to) → edits   (the value of rows[from] into rows[from+1 .. to])
  *   pasteEdits(rows, cols, at, text) → edits   (a block of tab separated text from the cell at [row, column])
  *   applyEdits(ed, table, cols, edits, { label, verb }) → { changed, same, skipped, guids, ids }   one undo step
+ *   checkEdits(ed, table, edits) → { cells, elements, skipped }   what applyEdits would do, writing nothing
+ *   textColumns(table, ids) · replaceEdits(table, rows, cols, { find, replace, colIds, matchCase, whole }) → { edits, cells, elements, skipped }
  *   exportTable(table, rows, cols) → { head, kinds, rows }   for tableToCsv / tableToXlsx; GlobalId first, read back by the round trip
  *   readColumns(raw) / withColumns(map, name, cols) → remembered columns per search set (localStorage "bimcraft.searchsets.columns")
  */
@@ -194,25 +196,93 @@ function fileOf(table, edits) {
   return { head: ['GlobalId', ...colIds], kinds: ['read only', ...colIds.map((c) => table.cols.find((x) => x.id === c)?.kind || 'text')], rows, guidCol: 0, delimiter: '' };   // i18n-ignore: column kind value compared in code, not shown
 }
 
+/** What the writer would do with these edits, by the property sheet's planner and the cells' own: nothing is written. */
+function planEdits(ed, table, edits, scope) {
+  const readonly = new Map(table.cols.filter((c) => c.ro).map((c) => [c.id, c.why || 'readonly']));
+  const locked = new Map(table.rows.filter((r) => r.lock).map((r) => [r.guid, r.lock]));
+  const ro = edits.filter((e) => locked.has(e.guid) || readonly.has(e.colId)).map((e) => ({ guid: e.guid, column: e.colId, reason: locked.get(e.guid) || readonly.get(e.colId) }));
+  const ok = edits.filter((e) => !locked.has(e.guid) && !readonly.has(e.colId));
+  if (!ok.length) return { ro, ok, plan: { changes: [], same: 0, skipped: [], elements: 0 } };
+  const cell = ok.filter((e) => CELL_COLS.includes(e.colId)), plain = ok.filter((e) => !CELL_COLS.includes(e.colId));
+  const plan = plain.length ? planChanges(ed, fileOf(table, plain)) : { changes: [], same: 0, skipped: [], elements: 0 };
+  if (plain.length) {   // the file has one line per element with every edited column: only the cells that were edited count
+    const want = new Set(plain.map((e) => e.guid + '\n' + e.colId)), mine = (x) => want.has(x.guid + '\n' + x.column);
+    plan.changes = plan.changes.filter(mine);
+    plan.skipped = plan.skipped.filter((x) => !x.column || mine(x));
+    plan.same = Math.max(0, want.size - plan.changes.length - plan.skipped.length);
+  }
+  if (cell.length) {
+    const c = editCells(ed, cell, { units: table.units, scope });
+    if (c.ask) return { ro, ok, plan, ask: c.ask };
+    plan.changes.push(...c.changes); plan.cellOps = c.ops; plan.same += c.same; plan.skipped.push(...c.skipped);
+  }
+  return { ro, ok, plan };
+}
+
 /**
  * Plan, then write all as ONE change (one Undo). Cells that cannot be written come back in `skipped` with their reasons. When a
  * material or a size belongs to a type that other elements share and no `scope` is given, nothing is written and `ask` comes back.
  */
 export function applyEdits(ed, table, edits, { label = '', verb = '', scope = null } = {}) {
-  const readonly = new Map(table.cols.filter((c) => c.ro).map((c) => [c.id, c.why || 'readonly']));
-  const locked = new Map(table.rows.filter((r) => r.lock).map((r) => [r.guid, r.lock]));
-  const ro = edits.filter((e) => locked.has(e.guid) || readonly.has(e.colId)).map((e) => ({ guid: e.guid, column: e.colId, reason: locked.get(e.guid) || readonly.get(e.colId) }));
-  const ok = edits.filter((e) => !locked.has(e.guid) && !readonly.has(e.colId));
+  const { ro, ok, plan, ask } = planEdits(ed, table, edits, scope);
+  if (ask) return { ask, changed: 0, same: 0, skipped: [], guids: [], ids: [] };
   if (!ok.length) return { changed: 0, same: 0, skipped: ro, guids: [], ids: [] };
-  const cell = ok.filter((e) => CELL_COLS.includes(e.colId)), plain = ok.filter((e) => !CELL_COLS.includes(e.colId));
-  const plan = plain.length ? planChanges(ed, fileOf(table, plain)) : { changes: [], same: 0, skipped: [], elements: 0 };
-  if (cell.length) {
-    const c = editCells(ed, cell, { units: table.units, scope });
-    if (c.ask) return { ask: c.ask, changed: 0, same: 0, skipped: [], guids: [], ids: [] };
-    plan.changes.push(...c.changes); plan.cellOps = c.ops; plan.same += c.same; plan.skipped.push(...c.skipped);
-  }
   const done = plan.changes.length ? applyChanges(ed, plan, { label, verb }) : { guids: [], ids: [], values: 0, failed: [] };
   return { changed: done.values, same: plan.same, skipped: [...ro, ...plan.skipped, ...(done.failed || [])], guids: done.guids, ids: done.ids, changes: plan.changes };
+}
+
+/** What applyEdits would change, without writing: { cells, elements, skipped: [{ guid, column, reason }] }. */
+export function checkEdits(ed, table, edits) {
+  if (!edits.length) return { cells: 0, elements: 0, skipped: [] };
+  const { ro, plan } = planEdits(ed, table, edits, 'element');
+  return { cells: plan.changes.length, elements: new Set(plan.changes.map((c) => c.guid)).size, skipped: [...ro, ...plan.skipped] };
+}
+
+/** The columns of those given that hold text (Name, Mark, Material, text properties): the ones Replace works in. */
+export function textColumns(table, ids) {
+  return ids.filter((id) => {
+    const c = table.cols.find((x) => x.id === id);
+    if (!c || c.size) return false;
+    if (c.fixed) return c.fixed === 'name' || c.fixed === 'mark' || c.fixed === 'material';
+    return !c.ro && c.kind === 'text';
+  });
+}
+
+/** Lower case that keeps every character's place, so a position in it is the same position in the text. */
+const fold = (s) => Array.from(s, (ch) => { const l = ch.toLowerCase(); return l.length === ch.length ? l : ch; }).join('');
+
+/** Every `find` in `value` as plain text replaced by `replace` (never a pattern); null when there is none. */
+export function replaceText(value, find, replace, { matchCase = false, whole = false } = {}) {
+  if (!find) return null;
+  const hay = matchCase ? value : fold(value), needle = matchCase ? find : fold(find);
+  if (whole) return hay === needle ? replace : null;
+  let out = '', from = 0;
+  for (let p = hay.indexOf(needle); p !== -1; p = hay.indexOf(needle, from)) { out += value.slice(from, p) + replace; from = p + needle.length; }
+  return from ? out + value.slice(from) : null;
+}
+
+/**
+ * Find and replace over the rows as given (filtered and sorted), in `colIds` (else every text column among `cols`).
+ * → { edits, cells, elements, skipped: [{ why, n }] }. A matching cell that cannot be typed in (gray, or of a pinned element) is
+ * counted under its reason; a cell the replacement leaves as it was is no edit (spaces at the ends are dropped, as when typed).
+ */
+export function replaceEdits(table, rows, cols, { find = '', replace = '', colIds = null, matchCase = false, whole = false } = {}) {
+  const use = textColumns(table, colIds && colIds.length ? colIds : cols);
+  const edits = [], why = new Map(), who = new Set();
+  for (const r of rows) {
+    for (const id of use) {
+      const v = r.v[id];
+      if (typeof v !== 'string' || !v) continue;
+      const next = replaceText(v, String(find), String(replace), { matchCase, whole });
+      if (next === null || next.trim() === v.trim()) continue;
+      const st = cellState(table, id, r);
+      const stop = !st.ok ? st.why : r.pinned ? 'pinned' : '';
+      if (stop) { why.set(stop, (why.get(stop) || 0) + 1); continue; }
+      edits.push({ guid: r.guid, colId: id, value: next });
+      who.add(r.guid);
+    }
+  }
+  return { edits, cells: edits.length, elements: who.size, skipped: [...why].map(([w, n]) => ({ why: w, n })) };
 }
 
 /** After a write the rows hold the values as typed (read back from the model on the next build). */

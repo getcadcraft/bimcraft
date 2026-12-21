@@ -19,13 +19,32 @@ In one undo step, every level of that building gets walls round the footprint (t
 
 This is in the lab build (0.16).
 
-Open a CityJSON file (`.city.json` or `.cityjson`) as you open any file. Each building (or building part) with a ground surface comes in as a building mass: its ground outline, raised to the eaves. Other city objects come in as plain shapes. Pick a mass and Properties lists what the file said about it (roof type, storeys, height, function and every other attribute) under **From the city model**.
+Open a CityJSON file (`.city.json` or `.cityjson`) as you open any file. Each building (or building part) with a ground surface comes in as a building mass: its ground outline, raised to the eaves. Other city objects come in as elements of their own IFC class (see below). Pick a mass and Properties lists what the file said about it (roof type, storeys, height, function and every other attribute) under **From the city model**.
 
 - **Floors** come from `storeysAboveGround`; without it, one floor for about every 3 m.
 - **Height** comes from `measuredHeight`, or from the shape. The walls stop at the eaves when the file marks its roof surfaces.
 - **Roof kind** comes from `roofType`, as a CityGML code (1000 flat, 2100 shed, 3100 gable, 3200 hip, 3400 mansard) or a word. The pitch is read from the roof surfaces, else 30 degrees.
 
-Press **Develop this mass** for levels, walls, floors and the stated roof, in one undo step. Untick the roof box to leave it off. A roof kind the footprint cannot take (a barrel on anything but a rectangle) is made as a flat roof, and a gable on an outline with no wing ends as a hip roof. Only the largest ground surface is used as the footprint, courtyards (holes) are not cut out, and materials and textures are not read. The attributes stay on the developed building.
+Press **Develop this mass** for levels, walls, floors and the stated roof, in one undo step. Untick the roof box to leave it off. A roof kind the footprint cannot take (a barrel on anything but a rectangle) is made as a flat roof, and a gable on an outline with no wing ends as a hip roof. Only the largest ground surface is used as the footprint, courtyards (holes) are not cut out, and textures are not read. The attributes stay on the developed building.
+
+### What each city object comes in as
+
+Every object comes in under an IFC class named for what it is, with its type as the object type and a property set **CadCraft_CityModel** holding its id, its type and every attribute the file gave (at most 60 rows; long values are cut at 250 characters). Open an element and Properties shows them.
+
+- **Roads, railways, squares, waterways, bridges and tunnels** (and their parts and installations): IfcCivilElement, object type the city type.
+- **Water bodies**: IfcGeographicElement, object type WATER. **Plant cover and single trees**: IfcGeographicElement, VEGETATION. **Land use**: IfcGeographicElement, LANDUSE. **Terrain** (TINRelief): IfcGeographicElement, terrain.
+- **City furniture**: IfcFurnishingElement. **Building installations, constructive elements, generic objects and other construction**: IfcBuildingElementProxy with the type as object type.
+- **A type the file made up** (starting with +) or one this list does not have: IfcBuildingElementProxy, and the open report names it as not known.
+
+**Colors** come from the file's materials (the first theme): the diffuse color and transparency. One color per element: where an element's surfaces have two colors, the color of the largest area is used, and the report counts those elements. Textures are not carried over.
+
+### Buildings: masses or surfaces
+
+When the file has buildings, a button appears in the status line after it opens: **Buildings: As masses (to develop)** or **Buildings: Keep the surfaces**. Click it to switch; it asks first if the model has changes you would lose. The choice is remembered until you close the page, so the next city file opens the same way. As masses is described above. A building with no ground surface to read, and every building when you keep the surfaces, comes in from its semantic surfaces: one element per kind of surface under one assembly named for the building: wall surfaces as IfcWall, roof surfaces as IfcRoof, ground surfaces as IfcSlab (base slab), floor surfaces as IfcSlab (floor), the rest as proxies. These are the file's own shapes (meshes), not walls you can edit. A building whose geometry has no semantics is one proxy.
+
+### From the command line
+
+`cadcraft convert city.json out.ifc` writes the same IFC file without a window; `--buildings surfaces` keeps the surfaces (the default is `masses`). A JSON file that is not CityJSON is refused in words.
 
 ## The site's place
 

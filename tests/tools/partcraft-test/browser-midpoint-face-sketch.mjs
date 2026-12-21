@@ -84,7 +84,7 @@ try {
 try {
   console.log('\n== a point and an arc');
   await freshSketch();
-  const A = await edit(`const arc = S.addArc(sk, [0, 0], [20, 0], [0, 20]); const p = S.addPoint(sk, 3, 27); S.addConstraint(sk, 'fix', [arc.c]); S.addConstraint(sk, 'fix', [arc.s]); return { arc: arc.id, p, s: arc.s, e: arc.e };`);
+  const A = await edit(`const arc = S.addArc(sk, [0, 0], [20, 0], [0, 20]); const p = S.addPoint(sk, 3, 27); S.addConstraint(sk, 'fix', [arc.c]); S.addConstraint(sk, 'fix', [arc.s]); S.addConstraint(sk, 'fix', [arc.e]); return { arc: arc.id, p, s: arc.s, e: arc.e };`);
   const P0 = await geo((id) => window.partcraft.editor.sk.entities.find((e) => e.id === id), A.p);
   await deselect();
   await clickSk([P0.x, P0.y]); await clickSk([20 * Math.cos(1.2), 20 * Math.sin(1.2)], true);
@@ -93,7 +93,7 @@ try {
   const at = () => geo((id) => { const w = window.partcraft; return w.S.pointXY(w.editor.sk, id); }, A.p);
   let q = await at();
   ok(near(q[0], 14.142135623730951) && near(q[1], 14.142135623730951), 'the point is at 45 degrees on the arc: ' + q.map((v) => v.toFixed(3)));
-  await edit(`const e = S.byId(sk, a.e); e.x = 0; e.y = -20; S.addConstraint(sk, 'fix', [a.e]);`, A);
+  await edit(`const e = S.byId(sk, a.e); sk.constraints = sk.constraints.filter((c) => !(c.type === 'fix' && c.refs.includes(a.e))); e.x = 0; e.y = -20; S.addConstraint(sk, 'fix', [a.e]);`, A);
   q = await at();
   ok(near(q[0], -14.142135623730951, 1e-3) && near(q[1], 14.142135623730951, 1e-3), 'the arc ends at 270: the point is at 135, on the drawn arc: ' + q.map((v) => v.toFixed(3)));
   await shot('3-arc-270');
@@ -102,14 +102,16 @@ try {
 try {
   console.log('\n== a line and an arc, two arcs, a full circle');
   await freshSketch();
-  const B = await edit(`const l = S.addLine(sk, [30, 0], [50, 8]).id; const a = S.addArc(sk, [0, 0], [15, 0], [0, 15]).id; const b = S.addArc(sk, [45, 30], [33, 30], [45, 18]).id; const c = S.addCircle(sk, [10, 30], 5).id; const p = S.addPoint(sk, 0, 30); return { l, a, b, c, p };`);
+  const B = await edit(`const l1 = S.addLine(sk, [30, 0], [50, 8]).id; const a1 = S.addArc(sk, [0, 0], [15, 0], [0, 15]).id; const b1 = S.addArc(sk, [45, 30], [33, 30], [45, 18]).id; const c1 = S.addCircle(sk, [10, 30], 5).id; const p1 = S.addPoint(sk, 0, 30); return { l: l1, a: a1, b: b1, c: c1, p: p1 };`);
   await clickSk([35, 2]); await clickSk([15 * Math.cos(0.5), 15 * Math.sin(0.5)], true);
   await midButton().first().click(); await wait(300);
   let ms = await middles([B.l, B.a]);
   ok(near(ms[0][0], ms[1][0]) && near(ms[0][1], ms[1][1]), 'a line and an arc: the middles meet');
   await deselect();
   const onArc = (id, t) => geo(([i, f]) => { const w = window.partcraft, s = w.editor.sk, r = w.S.arcAngles(s, w.S.byId(s, i)); return [r.c[0] + r.r * Math.cos(r.a0 + r.sweep * f), r.c[1] + r.r * Math.sin(r.a0 + r.sweep * f)]; }, [id, t]);
-  await clickSk(await onArc(B.a, 0.25)); await clickSk(await onArc(B.b, 0.25), true);
+  // a spot on arc a that is far from the line (the line now crosses the arc at its middle)
+  const farF = await geo(([l, a]) => { const w = window.partcraft, s = w.editor.sk, ln = w.S.byId(s, l), p = w.S.pointXY(s, ln.p1), q = w.S.pointXY(s, ln.p2), r = w.S.arcAngles(s, w.S.byId(s, a)); let best = 0.25, bd = -1; for (const f of [0.12, 0.2, 0.3, 0.7, 0.8, 0.88]) { const x = r.c[0] + r.r * Math.cos(r.a0 + r.sweep * f), y = r.c[1] + r.r * Math.sin(r.a0 + r.sweep * f); const dx = q[0] - p[0], dy = q[1] - p[1], tt = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); const d = Math.hypot(x - p[0] - tt * dx, y - p[1] - tt * dy); if (d > bd) { bd = d; best = f; } } return best; }, [B.l, B.a]);
+  await clickSk(await onArc(B.a, farF)); await clickSk(await onArc(B.b, 0.25), true);
   await midButton().first().click(); await wait(300);
   ms = await middles([B.l, B.a, B.b]);
   ok(near(ms[1][0], ms[2][0]) && near(ms[1][1], ms[2][1]) && near(ms[0][0], ms[1][0]), 'two arcs: the middles meet, the line with them');
@@ -170,11 +172,11 @@ try {
   const whole = await json();
   const side = await faceAt(ids.e2 + '.side'), top = await faceAt(ids.e1 + '.end');
   ok(side && top, 'a boss side face and the plate top are on screen');
-  const menuItems = async (p) => { await page.mouse.move(p[0], p[1]); await page.mouse.click(p[0], p[1], { button: 'right' }); await wait(600); return (await page.locator('.dropdown-menu.show').allTextContents()).join(' | '); };
+  const menuItems = async (p) => { await page.mouse.move(p[0], p[1]); await page.mouse.click(p[0], p[1], { button: 'right' }); await wait(600); return (await page.locator('.shell-panel-menu').allTextContents()).join(' | '); };
   let items = await menuItems(side);
   ok(/Edit the sketch of this face/.test(items), 'right-click the boss side: ' + items.replace(/\s+/g, ' ').slice(0, 200));
   await shot('5-face-menu');
-  await page.locator('.dropdown-menu.show').getByText('Edit the sketch of this face').click(); await built(); await wait(300);
+  await page.locator('.shell-panel-menu').getByText('Edit the sketch of this face').click(); await built(); await wait(300);
   ok((await editing()) === ids.s2, `it opens ${ids.n2}`);
   await leave();
   ok((await json()) === whole, 'left the sketch: the part is unchanged');

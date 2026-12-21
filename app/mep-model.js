@@ -342,6 +342,13 @@ export function mepLayout(runs) {
     const h = t.host.sec, b = t.branch.sec, sn = wye ? Math.sin(t.th) : 1;
     let m = Math.max(25, 0.5 * Math.max(b.w, b.h) / sn + 0.25 * Math.max(h.w, h.h)), mb = Math.max(25, 0.5 * Math.max(h.w, h.h) / sn + 0.25 * Math.max(b.w, b.h));
     const fit = teeFit(t.host, t.branch, wye);
+    // MW.1052: a tap on the top or bottom face: the arm is sized from the host's height, the run part from the branch's size across the run
+    if (t.face) {
+      const hd = t.host.legs[t.leg].d, bwd = t.branch.wds[t.legB], bup = cross(t.bd, bwd);
+      const ext = b.round ? b.w : Math.abs(dot(hd, bwd)) * b.w + Math.abs(dot(hd, bup)) * b.h;
+      m = Math.max(25, 0.5 * ext + 0.25 * Math.max(h.w, h.h));
+      mb = Math.max(25, 0.5 * h.h + 0.25 * Math.max(b.w, b.h));
+    }
     if (fit?.by === 'spec') { m = fit.run; mb = fit.branch; }
     return { m, mb, fit };
   };
@@ -353,6 +360,11 @@ export function mepLayout(runs) {
     // downstream, so the body is longer along the drain and along the arm than a square tee's. A square or backward branch stays a tee.
     const hd = t.host.legs[t.leg].d, lean = dot(hd, mul(t.bd, -1));
     if (t.branch.junction === 'wye' && lean >= 0.5 && lean < 0.9998) { t.th = Math.acos(Math.min(1, lean)); t.wye = { angle: t.th }; }
+    // MW.1052: a branch of a duct that meets a rectangular or oval duct from above or below (host leg not vertical) is a tap on that face
+    else if (t.host.kind === 'duct' && !t.host.sec.round && Math.abs(hd[2]) < 0.9) {
+      const hwd = t.host.wds[t.leg], up = cross(hd, hwd), u = dot(t.bd, up);
+      if (Math.abs(u) > Math.abs(dot(t.bd, hwd))) t.face = u > 0 ? 'top' : 'bottom';
+    }
   }
   // MW.1002: two branches of PIPE meeting one leg at one point (5 mm) from opposite sides are ONE double fitting. Three or more there, or two on
   // the same side, stay separate tees (and are refused for want of room, as before).
@@ -381,7 +393,9 @@ export function mepLayout(runs) {
       if (fit && fit.by !== two.fit?.by) fit = { by: 'run' };   // the table has only one of the two: said as sized from the run
     }
     t.host.cuts[t.leg].push({ s: t.s, half: m, kind: 'tee', tee: t, m, mb, mb2, fit });
-    trimBy(t.branch, t.legB, t.e === 1 ? 1 : 0, mb, { kind: 'tee', at: t.at, other: t.host.guid });
+    // a tap: the branch may end anywhere from the center line to the face; it is cut where the arm ends (center line + mb)
+    const tb = t.face ? Math.max(0, mb - dot(sub(endAt(t.branch, t.e), t.at), t.bd)) : mb;
+    trimBy(t.branch, t.legB, t.e === 1 ? 1 : 0, tb, { kind: 'tee', at: t.at, other: t.host.guid });
     if (u) trimBy(u.branch, u.legB, u.e === 1 ? 1 : 0, mb2, { kind: 'tee', at: u.at, other: t.host.guid });
   }
   // 0.7: welds that cut straight pipe (spools), by distance along the run
@@ -423,7 +437,7 @@ export function mepLayout(runs) {
         push({ kind: 'segment', a: add(l.a, mul(l.d, s0)), b: add(l.a, mul(l.d, s1)), d: l.d, wd });
         if (c.kind === 'weld') { s0 = c.s; continue; }
         const a = add(l.a, mul(l.d, c.s - c.half)), b = add(l.a, mul(l.d, c.s + c.half));
-        if (c.kind === 'tee') push({ kind: 'tee', ...(c.tee.wye ? { form: 'wye', angle: c.tee.wye.angle } : {}), at: c.tee.at, d: l.d, bd: c.tee.bd, m: c.m, mb: c.mb, wd, branchGuid: c.tee.branch.guid, branchSec: c.tee.branch.sec, a, b, ...(c.tee.other ? { double: true, bd2: c.tee.other.bd, at2: c.tee.other.at, mb2: c.mb2, run2: c.tee.other.branch.guid, branchSec2: c.tee.other.branch.sec, ...(c.tee.wye ? { angle2: c.tee.other.wye.angle } : {}) } : {}), ...(c.fit ? { fit: c.fit } : {}) });
+        if (c.kind === 'tee') push({ kind: 'tee', ...(c.tee.wye ? { form: 'wye', angle: c.tee.wye.angle } : {}), at: c.tee.at, d: l.d, bd: c.tee.bd, m: c.m, mb: c.mb, wd, branchGuid: c.tee.branch.guid, branchSec: c.tee.branch.sec, a, b, ...(c.tee.face ? { face: c.tee.face } : {}), ...(c.tee.other ? { double: true, bd2: c.tee.other.bd, at2: c.tee.other.at, mb2: c.mb2, run2: c.tee.other.branch.guid, branchSec2: c.tee.other.branch.sec, ...(c.tee.wye ? { angle2: c.tee.other.wye.angle } : {}) } : {}), ...(c.fit ? { fit: c.fit } : {}) });
         else push({ kind: 'valve', a, b, d: l.d, wd, valve: c.valve });
         s0 = c.s + c.half;
       }
@@ -765,7 +779,7 @@ function writePart(w, r, sec, part, lp) {
   const spec = r.kind === 'pipe' ? specOfMaterial(r.mat) : null;   // 0.9.1 #1499: a run drawn in a person's pipe spec
   const sysName = systemLabel(r.kind, r.system);
   const sizeText = part.double ? sec.label + ' × ' + part.branchSec.label + ' × ' + part.branchSec2.label : part.kind === 'tee' && !sameSec(sec, part.branchSec) ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label;
-  const what = flexSeg ? tr('mep.part.flex') : part.kind === 'segment' ? tr(r.kind === 'pipe' ? 'mep.part.pipe' : carrierOf(r) ? 'mep.part.' + carrierOf(r) : 'mep.part.duct') : part.kind === 'valve' ? (inl.fam ? inl.fam.name : tr('mep.valve.' + part.valve.kind)) : tr('mep.fit.' + (part.double ? doubleKey(part.form, r.system) : (part.form === 'wye' ? 'wye' : part.kind) + (r.kind === 'duct' && part.kind === 'reducer' ? '.duct' : '')));
+  const what = flexSeg ? tr('mep.part.flex') : part.kind === 'segment' ? tr(r.kind === 'pipe' ? 'mep.part.pipe' : carrierOf(r) ? 'mep.part.' + carrierOf(r) : 'mep.part.duct') : part.kind === 'valve' ? (inl.fam ? inl.fam.name : tr('mep.valve.' + part.valve.kind)) : tr('mep.fit.' + (part.double ? doubleKey(part.form, r.system) : (part.face ? 'tap.' + part.face : part.form === 'wye' ? 'wye' : part.kind) + (r.kind === 'duct' && part.kind === 'reducer' ? '.duct' : '')));
   const name = w.L(what + ' ' + sizeText + ' ' + sysName);
   const place = w.H(w.placeAt(lp, 0, 0, 0, 0));
   const objType = part.kind === 'valve' ? w.L(what) : null;
@@ -809,6 +823,8 @@ function writePart(w, r, sec, part, lp) {
     // a run in a spec with a fittings table: the lengths drawn, and whether they are the table's ('spec') or sized from the run
     const fitRows = !fit ? [] : [['LengthSource', 'IFCLABEL', fit.by], ...(part.kind === 'bend' ? [Lm('CenterToEnd', part.T)] : part.kind === 'tee' ? [Lm('CenterToEnd', part.m), Lm('BranchCenterToEnd', part.mb), ...(part.double ? [Lm('Branch2CenterToEnd', part.mb2)] : [])] : [Lm('Length', dist(part.a, part.b))]), ['Spec', 'IFCLABEL', spec?.name || '']];
     w.upsertPset(id, 'CadCraft_MepFitting', [['Run', 'IFCLABEL', run], ['Kind', 'IFCLABEL', part.kind], ['System', 'IFCLABEL', r.system], ['Size', 'IFCLABEL', sizeText], ['AngleDegrees', 'IFCREAL', angle], ['Generic', 'IFCBOOLEAN', !byTable], ...fitRows,
+      // MW.1052: only a tap has Face (TOP / BOTTOM)
+      ...(part.face ? [['Face', 'IFCLABEL', part.face.toUpperCase()]] : []),
       // MW.1002: only a double fitting has these: a file without them reads as before
       ...(part.double ? [['Double', 'IFCBOOLEAN', true], ['Form', 'IFCLABEL', part.form === 'wye' ? 'wye' : 'tee'], ['Branch2Size', 'IFCLABEL', part.branchSec2.label], ...(part.form === 'wye' ? [['Angle2Degrees', 'IFCREAL', round(part.angle2 * 180 / Math.PI, 3)]] : [])] : [])]);
   }
@@ -1070,7 +1086,7 @@ function fingerprint(r, lay) {
   const s = JSON.stringify([r.kind, r.system, r.mat, r.cls, r.size, r.shape, ...(r.flex ? ['flex'] : []), Math.round(r.w), Math.round(r.h), round(r.slope || 0, 9), r.flow || 0, r.valves,
     ...(sp ? [specStamp(sp.id), sp.standard, sp.joint, sp.roughness, sp.check] : []), ...(fams.length ? [fams] : []),   // 0.9.1: a spec's numbers or a family's ports changed = written again (other runs hash as before)
     ...(spooled(r) ? [r.spoolMax, r.line, (r.breaks || []).map((b) => [Math.round(b.s * 10), b.kind])] : []),
-    (lay?.parts || []).map((p) => [p.kind, ...(p.ports || []).map((q) => R3(q.p)), p.kind === 'tee' ? (p.double ? [p.branchSec?.label, p.branchSec2?.label, p.form || ''] : p.branchSec?.label) : p.kind === 'reducer' ? [p.from.label, p.to.label] : p.valve?.kind || ''])]);
+    (lay?.parts || []).map((p) => [p.kind, ...(p.ports || []).map((q) => R3(q.p)), p.kind === 'tee' ? (p.double ? [p.branchSec?.label, p.branchSec2?.label, p.form || ''] : p.face ? [p.branchSec?.label, p.face] : p.branchSec?.label) : p.kind === 'reducer' ? [p.from.label, p.to.label] : p.valve?.kind || ''])]);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return 'v1:' + h.toString(16).padStart(8, '0') + ':' + s.length;
@@ -1437,7 +1453,8 @@ export function runSchedules(w) {
       const f = w.readPset(id, 'CadCraft_MepFitting') || w.readPset(id, 'CadCraft_Valve');
       if (!f) continue;
       const double = f.Double === true || String(f.Double) === 'T' || String(f.Double) === 'true';
-      const kind = double ? (String(f.Form) === 'wye' ? 'wye2' : 'tee2') : String(f.Kind || '');   // MW.1002: a double fitting is its own line
+      const tapFace = !double && String(f.Kind) === 'tee' && /^(TOP|BOTTOM)$/i.test(String(f.Face || '')) ? String(f.Face).toLowerCase() : '';   // MW.1052
+      const kind = double ? (String(f.Form) === 'wye' ? 'wye2' : 'tee2') : tapFace ? 'tap.' + tapFace : String(f.Kind || '');   // MW.1002: a double fitting is its own line
       const famName = kind === OEM_KIND ? String(f.Family || '') : '';
       // a fittings table's lengths (mm), rounded to a thousandth so equal ones make one row
       const mm = (v) => (v === undefined || v === null || v === '' ? null : Math.round(Number(v) * w.unitMm * 1000) / 1000);

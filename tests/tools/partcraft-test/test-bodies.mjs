@@ -328,6 +328,7 @@ print(json.dumps({'valid': BRepCheck_Analyzer(s).IsValid(), 'volume': g.Mass()})
       ok(/Equal/.test(BD.pathStations({ L: 100, s0: 0, closed: true, count: 4, spacing: 'length', d: 100, reverse: false }).error) && !BD.pathStations({ L: 100, s0: 0, closed: true, count: 4, spacing: 'length', d: 100 - 1e-6, reverse: false }).error, 'closed: the whole way round is refused (point to Equal), just under it is built');
       ok(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'length', d: 0, reverse: false }).error && BD.pathStations({ L: 200, s0: 0, closed: false, count: 1, spacing: 'length', d: 50, reverse: false }).error, 'a length of 0 and Count 1 are refused');
       // MW.1020: copies spaced by straight-line distance
+      ok(BD.usesPathChord({ features: [{ type: 'pathpattern', spacing: 'chord' }] }) && !BD.usesPathChord({ features: [{ type: 'pathpattern', spacing: 'distance' }] }) && P.fileVersion({ ...P.newPart('v'), features: [{ type: 'pathpattern', spacing: 'chord' }] }) === 141 && BD.PATH_SPACING.includes('chord'), 'a part with straight-line spacing says version 141');
       const line = (x) => [x, 0, 0];
       ok(eq(BD.pathStations({ L: 200, s0: 0, closed: false, count: 5, spacing: 'chord', d: 20, reverse: false, pointAt: line }).map((x) => +x.toFixed(6)), [0, 20, 40, 60, 80]), 'chord stations on a line equal Set distance');
       ok(eq(BD.pathStations({ L: 200, s0: 200, closed: false, count: 3, spacing: 'chord', d: 20, reverse: true, pointAt: line }).map((x) => +x.toFixed(6)), [200, 180, 160]), 'chord reversed');

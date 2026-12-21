@@ -35,9 +35,9 @@ export const MARK_SHAPES = ['none', 'circle', 'box', 'hex'];
 export const SERVICE_OF = ['duct', 'pipe', 'terminal', 'fixture', 'equipment'];   // MW.607: ref { k: 'm', el: guid }; ctx.services holds them
 export const MARK_OF = ['door', 'window', 'wall', ...SERVICE_OF];
 /** What a mark's words come from: the element's Mark, its type name, and (walls only) the core material or every layer of the wall type; (runs) size, system, size + system (+ slope of a drain); (terminals) flow, type + flow. */
-export const MARK_SRC = ['mark', 'type', 'core', 'layers', 'size', 'sys', 'full', 'flow', 'typeflow'];
+export const MARK_SRC = ['mark', 'type', 'core', 'layers', 'size', 'sys', 'full', 'flow', 'typeflow', 'keynote'];   // MW.1093: 'keynote' = the element's keynote from the project's table (any kind but a stair step)
 /** The words each service kind may choose from (a short list per kind), the first being the default. */
-export const SERVICE_SRC = { duct: ['full', 'size', 'sys'], pipe: ['full', 'size', 'sys'], terminal: ['typeflow', 'type', 'flow', 'mark'], fixture: ['mark', 'type'], equipment: ['mark', 'type'] };
+export const SERVICE_SRC = { duct: ['full', 'size', 'sys', 'keynote'], pipe: ['full', 'size', 'sys', 'keynote'], terminal: ['typeflow', 'type', 'flow', 'mark', 'keynote'], fixture: ['mark', 'type', 'keynote'], equipment: ['mark', 'type', 'keynote'] };
 export const isRun = (of) => of === 'duct' || of === 'pipe';
 /** The words a mark of this kind takes when `src` does not fit the kind (a wall's core material on a duct, say). */
 export const srcFor = (of, src) => (SERVICE_OF.includes(of) ? (SERVICE_SRC[of].includes(src) ? src : SERVICE_SRC[of][0]) : (src === 'core' || src === 'layers') && of !== 'wall' ? 'mark' : /^(size|sys|full|flow|typeflow)$/.test(src) ? 'mark' : src);
@@ -113,6 +113,7 @@ export function wallMaterialText(wall, names = {}, which = 'core') {
 /** The words of a service mark: a run's size and system (and a drain's slope), a terminal's type and flow, else the Mark or type name. */
 function serviceText(rec, frame) {
   const e = frame.el, W = e.words || {}, src = srcFor(frame.of, rec.src);
+  if (src === 'keynote') return String(e.keynote || '');
   if (isRun(frame.of)) {
     if (src === 'size') return W.size || '';
     if (src === 'sys') return W.sys || '';
@@ -125,6 +126,7 @@ function serviceText(rec, frame) {
 }
 export function markText(rec, frame, units = 'ftin') {
   if (frame && frame.of === 'step') return frame.gone ? '?' : stepText(frame.el, rec, units);
+  if (frame && frame.el && srcFor(frame.of, rec.src) === 'keynote') return String(frame.el.keynote || '');   // MW.1093: none = no words (the mark then draws a dash)
   if (frame && frame.svc) return serviceText(rec, frame) || String(rec.text || '');
   const e = frame && frame.el, mk = e ? String(e.mark || '').trim() : '', ty = e ? String(e.typeName || e.name || '').trim() : '';
   if ((rec.src === 'core' || rec.src === 'layers') && frame && frame.of === 'wall') { const m = wallMaterialText(e, frame.names, rec.src); if (m) return m; }
@@ -166,7 +168,8 @@ export function markGeometry(rec, ctx, o = {}) {
   const frame = markFrame(rec, ctx);
   if (!frame || !Array.isArray(rec.offset) || !rec.offset.every(fin)) return null;
   const ratio = o.ratio > 0 ? o.ratio : 50, T = o.turn || 0, cap = annoMm('text') * ratio, level = T ? { rot: -T * Math.PI / 180 } : {};
-  const text = markText(rec, frame, o.units || 'mm');
+  let text = markText(rec, frame, o.units || 'mm');
+  if (!text && srcFor(frame.of, rec.src) === 'keynote') text = '–';   // MW.1093: an element with no keynote keeps its mark, with a dash, so it can still be picked and changed
   if (!text) return null;
   const Q = placeAt(frame, rec.offset), pg0 = (p, dx, dy) => { const d = unturnPt([dx, dy], T); return [p[0] + d[0], p[1] + d[1]]; };
   // MW.748: a door or window with your own tag head in the tag style draws that head; its fields say the element's words
@@ -284,27 +287,29 @@ const pieceOf = (x) => (isRun(x.of) ? longestPiece(x.el.pts)?.L || 0 : Infinity)
 /**
  * "Tag all untagged in this view" over several kinds: a new mark, at the default place, for every element of the ticked kinds on the level that has none.
  * Walls take `wallSrc` (mark, type, core, layers). A run whose longest piece is shorter than `minRun` (mm) is skipped and counted.
- * scope 'selection' takes only the guids in `selected`. → { specs, counts: { kind: n }, skipped: { kind: n } }
+ * scope 'selection' takes only the guids in `selected`. → { specs, counts: { kind: n }, skipped: { kind: n }, noKeynote: { kind: n } }
+ * MW.1093: with src 'keynote' only an element that has a keynote is tagged (the words are its keynote, on every kind); the ones without are counted in noKeynote.
  */
 export function markAllPlan({ ctx, storey, tags = [], kinds = ['door', 'window', 'wall'], wallSrc = 'core', src = 'mark', shape = 'auto', leader = true, view, level, ratio = 50, minRun = 600, scope = 'view', selected = new Set() } = {}) {
   const have = new Set(tags.filter((t) => t && t.kind === 'mark').map((t) => refGuid(t.ref)));
-  const specs = [], counts = {}, skipped = {};
-  if (!ctx) return { specs, counts, skipped };
+  const specs = [], counts = {}, skipped = {}, noKeynote = {};
+  if (!ctx) return { specs, counts, skipped, noKeynote };
   for (const of of MARK_OF) {
     if (!kinds.includes(of)) continue;
-    counts[of] = 0; skipped[of] = 0;
+    counts[of] = 0; skipped[of] = 0; noKeynote[of] = 0;
     for (const x of elementsOf(ctx, storey, of)) {
       if (have.has(x.guid)) continue;
       if (scope === 'selection' && !selected.has(x.guid)) continue;
+      if (src === 'keynote' && !String(x.el.keynote || '').trim()) { noKeynote[of]++; continue; }
       const frame = markFrame({ ref: x.ref, of, storey }, ctx);
       if (!frame) { if (isRun(of)) skipped[of]++; continue; }
       if (isRun(of) && pieceOf(x) < minRun) { skipped[of]++; continue; }
       const sv = SERVICE_OF.includes(of);
-      specs.push({ kind: 'mark', view, level, of, ref: x.ref, src: of === 'wall' ? markSrcOf(wallSrc) : sv ? srcFor(of, src === 'type' && !isRun(of) ? 'type' : SERVICE_SRC[of][0]) : (src === 'type' ? 'type' : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: defaultOffset(frame, ratio) });
+      specs.push({ kind: 'mark', view, level, of, ref: x.ref, src: src === 'keynote' ? 'keynote' : of === 'wall' ? markSrcOf(wallSrc) : sv ? srcFor(of, src === 'type' && !isRun(of) ? 'type' : SERVICE_SRC[of][0]) : (src === 'type' ? 'type' : 'mark'), shape: shape === 'auto' || !MARK_SHAPES.includes(shape) ? defaultShape(of) : shape, leader: !!leader, offset: defaultOffset(frame, ratio) });
       counts[of]++;
     }
   }
-  return { specs, counts, skipped };
+  return { specs, counts, skipped, noKeynote };
 }
 /** The specs only (doors, windows, walls and the rest of the ticked kinds). */
 export const markAllSpecs = (o = {}) => markAllPlan(o).specs;

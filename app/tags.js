@@ -161,7 +161,7 @@ export function tagValues(w, id, defs) {
 /** web-ifc's class name of a line, upper case ('IFCWALL'). */
 const classOfLine = (w, id) => { try { const l = w.api.GetLine(w.mid, id, false); return String(w.api.GetNameFromTypeCode(l.type) || '').toUpperCase(); } catch (e) { return ''; } };
 /** guid → id for the products asked for (any product: elements, spaces, annotations). */
-function productsByGuid(w, guids) {
+export function productsByGuid(w, guids) {
   const want = new Set(guids), out = new Map();
   let list = [];
   try { list = ids(w.api, w.mid, 'IFCPRODUCT', true); } catch (e) { list = []; }

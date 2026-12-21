@@ -11,10 +11,12 @@
  *     ('mm' | 'm2' | 'ratio') }], guids: [GlobalId], storey, basis (0.14 MW.595: basisOf) }          words are the host's: dc.f.<kind>.title / .why
  *
  * input = {
+ *   doors / things (0.16 MW.1041, door-clear.js's header): the doors and what may stand in their swing; group 'doorclear'
  *   walls:    [{ guid, storey, a, b, len, t, base, height, shaped, external?, building?, buildingName? }]            plan mm of the level; base = height of the wall's foot, model z
  *   openings: [{ guid, kind ('door' | 'window' | 'gap'), wall, offset, width, height, top (above the wall's foot), sillAbs (above the level), name }]
  *   doorPoints: [{ guid, storey, points: [[x, y]] }]                            doors not hosted on a BimCraft wall (their placement)
  *   rooms:    [{ storey, poly, holes, area, name, labels?: [number, name, object type] (as typed), walls: [guid], guid, separated (a room separator is part of its edge) }]
+ *   levels:   [{ storey, name, elev, building }]                                (0.16: the levels of the model; building = the GlobalId of the building above, '' if none)
  *   stairs:   [{ guid, name, kind, width, riser, tread, parts: Set of its own parts' GlobalIds, walk: [{ x, y, z }] (model mm, on the treads),
  *                ends: [{ x, y, z (model mm), storey, local: [x, y] (that level's plan) }] (foot and top) }]
  *   ramps:    [{ guid, name, width, slope (1 : n), parts, walk, ends }]
@@ -26,11 +28,13 @@
  * }
  */
 import { bearingFindings, cleanBearing } from './beam-bearing.js';
+import { doorClearFindings } from './door-clear.js';   // 0.16 MW.1041: Door clearance (it imports nothing from here)
 import { LIVING_START, LIVING_RANGE, LIVING_UNITS } from './living-checks.js';   // 0.13 MW.100: the Living group's limits join ours
 export const DESIGN_START = {
   endRoom: 50,        // mm of wall left between an opening and the end of its wall, or the face of the wall it meets
   topRoom: 100,       // mm of wall left over the head of an opening
   roomMin: 1.5,       // m2: a smaller closed space is not counted as a room (a shaft, a chase)
+  roomLive: 6.5,      // m2: a named room to live in smaller than this is a look finding (0 = off; 0.16 MW.1153)
   stairWidth: 900, stairRiser: 200, stairTread: 250,   // mm
   headroom: 2000,     // mm clear over every step and along every ramp
   rampSlope: 12,      // 1 : n, no steeper than this
@@ -41,12 +45,17 @@ export const DESIGN_START = {
   groundBuried: 0,    // mm the ground may stand above the floor
   groundHang: 300,    // mm of open gap between the ground and a wall's base
   groundRise: 20,     // mm the ground may be higher 1 m out than at the wall (water runs to the wall)
+  doorLanding: 900,   // mm deep in front of each side of a door that is kept clear (0 = the landing part off; 0.16 MW.1041)
   ...LIVING_START,    // 0.13 MW.100: people, legShort, legLong, sumMax, turnDia, walkMin, perBath, perWc
 };
+/** Where the person's typed limits are kept (this browser). */
+export const LIMITS_KEY = 'bimcraft.designlimits';
+/** The typed limits as stored; {} when none, or with no window (then the starting figures hold). Never throws. */
+export function readTypedLimits() { try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(LIMITS_KEY)) || '{}') || {}; } catch (e) { return {}; } }
 export const DESIGN_FIELDS = Object.keys(DESIGN_START);
-const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500], groundStep: [100, 5000], groundBuried: [0, 3000], groundHang: [0, 3000], groundRise: [0, 1000], ...LIVING_RANGE};
+const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], roomLive: [0, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500], groundStep: [100, 5000], groundBuried: [0, 3000], groundHang: [0, 3000], groundRise: [0, 1000], doorLanding: [0, 3000], ...LIVING_RANGE};
 /** What each box measures: 'mm' (shown in the person's length unit), 'm2', 'ratio' (1 : n). */
-export const DESIGN_UNITS = { roomMin: 'm2', rampSlope: 'ratio', ...LIVING_UNITS };
+export const DESIGN_UNITS = { roomMin: 'm2', roomLive: 'm2', rampSlope: 'ratio', ...LIVING_UNITS };
 
 /** The typed limits over the starting figures. → { values, from: { field: 'yours' | 'start' }, problems: [{ field, lo, hi }] }. Never throws. */
 export function cleanLimits(raw = {}) {
@@ -69,6 +78,8 @@ export const BASIS_FIELD = {
   rampsteep: 'rampSlope', rampnarrow: 'rampWidth', edgesunk: 'guardDrop', edgelevel: 'guardDrop', edgeraised: 'guardDrop',
   legshort: 'legShort', leglong: 'legLong', summax: 'sumMax', turnshort: 'turnDia', triangle: 'legShort', crossed: 'walkMin', nofurniture: 'people', trimissing: 'people', bathsshort: 'perBath', wcshort: 'perWc', bedsshort: 'people',
 };
+Object.assign(BASIS_FIELD, { roomsmall: 'roomLive' });   // 0.16 MW.1153
+Object.assign(BASIS_FIELD, { 'door.landing': 'doorLanding' });   // 0.16 MW.1041
 Object.assign(BASIS_FIELD, { groundburied: 'groundBuried', groundhang: 'groundHang', groundfall: 'groundRise' });   // 0.15 MW.688
 const BASIS_METHOD = { treadnarrow: 'spiral', windernarrow: 'spiral' };
 /** → { kind: 'ours', yours } | { kind: 'method', method } for a finding's kind; `from` = cleanLimits().from. Never null. */
@@ -160,12 +171,27 @@ export function roomHasWayIn(room, input) {
   }
   return false;
 }
+/**
+ * 0.16 MW.1153: names of rooms that are small on purpose (a bath, a closet, a hall); a room so named gets no room-size finding. Matched on typed
+ * names, never translated; English, Spanish and French words. One place, read by roomChecks.
+ */
+export const SMALL_ROOM_WORDS = [
+  'bath', 'bathroom', 'baths', 'bathrooms', 'wc', 'wcs', 'toilet', 'toilets', 'closet', 'closets', 'wardrobe', 'store', 'storage', 'pantry', 'hall', 'halls', 'hallway', 'corridor', 'corridors', 'landing', 'utility', 'laundry', 'garage', 'plant',
+  'bano', 'baño', 'aseo', 'servicio', 'vestidor', 'armario', 'ropero', 'trastero', 'almacen', 'almacén', 'despensa', 'pasillo', 'vestibulo', 'vestíbulo', 'recibidor', 'rellano', 'lavadero', 'lavanderia', 'lavandería', 'cochera', 'sala de maquinas', 'sala de máquinas',
+  'salle de bain', 'salle de bains', 'sdb', 'toilettes', 'cabinet de toilette', 'placard', 'dressing', 'penderie', 'debarras', 'débarras', 'rangement', 'cellier', 'garde-manger', 'couloir', 'entree', 'entrée', 'palier', 'buanderie', 'local technique',
+];
+const smallRe = new RegExp('(^|[^\\p{L}\\p{N}])(' + SMALL_ROOM_WORDS.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')).join('|') + ')(?![\\p{L}\\p{N}])', 'iu');
+/** True when a typed room name is one of the left-out words (SMALL_ROOM_WORDS). */
+export function isSmallRoomName(...texts) { return smallRe.test(texts.filter(Boolean).join(' ')); }
+/** 0.16 MW.1153: an area in the model's units for words: m2, or ft2 for a model in feet and inches (m2 in, never rounded below 4 figures). */
+export function roomAreaText(m2, imperial = false) { return imperial ? Number((m2 * 10.7639104167).toPrecision(5)) + ' ft²' : Number(Number(m2).toPrecision(6)) + ' m²'; }
 export function roomChecks(input, v) {
   const out = [];
   let n = 0;
   for (const r of input.rooms || []) {
     if (r.area / 1e6 < v.roomMin) continue;
     n++;
+    if (v.roomLive > 0 && r.area / 1e6 < v.roomLive && !isSmallRoomName(...(r.labels || [r.name]))) out.push(mk('rooms', 'roomsmall', 'look', r.storey + ':' + Math.round(r.poly[0][0]) + ',' + Math.round(r.poly[0][1]) + ':small', { name: r.name, min: v.roomLive }, [{ id: 'area', value: r.area / 1e6, unit: 'm2' }], [r.guid, ...(r.walls || [])], r.storey));
     if (!roomHasWayIn(r, input)) out.push(mk('rooms', 'nodoor', 'act', r.storey + ':' + Math.round(r.poly[0][0]) + ',' + Math.round(r.poly[0][1]), { name: r.name }, [{ id: 'area', value: r.area / 1e6, unit: 'm2' }], [r.guid, ...(r.walls || [])], r.storey));
   }
   return { findings: out, counted: n };
@@ -214,6 +240,29 @@ export function stairChecks(input, v) {
     if (r.ruleSet === undefined && r.width < v.rampWidth - 0.5) out.push(mk('stairs', 'rampnarrow', 'look', r.guid, vars, [mm('width', r.width), mm('limit', v.rampWidth)], [r.guid]));
     const h = headroomOf(r, input.slabs || []);
     if (h && h.height < v.headroom - 0.5) out.push(mk('stairs', 'ramphead', 'act', r.guid, { ...vars, over: h.slab.name }, [mm('clear', h.height), mm('limit', v.headroom)], [r.guid, h.slab.guid]));
+  }
+  return out;
+}
+
+/**
+ * 0.16: a level (not the lowest one that holds a floor or a room) that no stair or ramp end names. One finding a level, in a building
+ * with more than one such level. A level with no floor and no room is not asked for a stair.
+ */
+export function stairLevelChecks(input) {
+  const out = [], reached = new Set();
+  for (const s of [...(input.stairs || []), ...(input.ramps || [])]) for (const e of s.ends || []) if (e && e.storey != null) reached.add(e.storey);
+  const used = new Set();
+  for (const s of input.slabs || []) if (s.edge && s.kind === 'floor') used.add(s.storey != null ? 's' + s.storey : s.level);
+  const byLevel = new Map((input.levels || []).map((l) => [l.storey, l]));
+  const hold = new Set();
+  for (const l of input.levels || []) if (used.has('s' + l.storey) || used.has(l.elev)) hold.add(l.storey);
+  for (const r of input.rooms || []) if (byLevel.has(r.storey)) hold.add(r.storey);
+  const groups = new Map();
+  for (const st of hold) { const l = byLevel.get(st), b = l.building || ''; if (!groups.has(b)) groups.set(b, []); groups.get(b).push(l); }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => a.elev - b.elev);
+    for (const l of list.slice(1)) if (!reached.has(l.storey)) out.push(mk('stairs', 'nostairlevel', 'look', 'lvl:' + l.storey, { name: l.name }, [], [], l.storey));
   }
   return out;
 }
@@ -348,17 +397,17 @@ export function bedroomChecks(input) {
 
 export function runDesignChecks(input, limits = {}) {
   const { values: v, from } = cleanLimits(limits);
-  const rooms = roomChecks(input, v), beds = bedroomChecks(input);
+  const rooms = roomChecks(input, v), beds = bedroomChecks(input), doors = doorClearFindings(input, v);
   // Beam bearing keeps its own figures, in the model (beam-bearing.js)
   const seats = input.bearing ? bearingFindings(input.bearing, cleanBearing(input.bearing.raw, input.bearing.imperial)) : { findings: [], free: [], counted: 0 };
-  const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...edgeChecks(input, v), ...seats.findings];
+  const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...stairLevelChecks(input), ...edgeChecks(input, v), ...seats.findings, ...doors.findings];
   for (const f of findings) f.basis = f.basis || basisOf(f.kind, from);   // 0.14 MW.595
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1));
   const shaped = new Set((input.walls || []).filter((w) => w.shaped).map((w) => w.guid));
   return {
     findings,
     freeEnds: seats.free,
-    counted: { beams: seats.counted, openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length },
+    counted: { beams: seats.counted, openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length, doors: doors.counted.doors, doorThings: doors.counted.things },
     skipped: [{ kind: 'shapedwall', n: (input.openings || []).filter((o) => shaped.has(o.wall) && o.kind !== 'gap').length }].filter((x) => x.n),
   };
 }

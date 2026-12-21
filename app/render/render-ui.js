@@ -32,18 +32,20 @@
  * engine path traced it. Nothing here touches the model.
  */
 import { t, locale } from "../i18n.js";
-import { LOOKS, DISP_KEYS, ABBE_MIN, ABBE_MAX, parseDispersion, QUALITY, SIZES, SKIES, LOOK_KEYS, MODES, MINUTES, IES_MAX_TEXT, IES_MAX_LAMPS, CAM_FSTOPS, CAM_SHUTTERS, CAM_ISOS, CAM_BLADES, PROJECTIONS, cleanSettings, sizeFor, SCENE_KEYS, applyScene, sceneOf, viewHints, defaultScene } from "./looks.js";
+import { LOOKS, GLOW_STEPS, GLOW_MIN, GLOW_MAX, GLOW_DEFAULT, parseGlow, DISP_KEYS, ABBE_MIN, ABBE_MAX, parseDispersion, QUALITY, SIZES, SKIES, LOOK_KEYS, MODES, MINUTES, IES_MAX_TEXT, IES_MAX_LAMPS, CAM_FSTOPS, CAM_SHUTTERS, CAM_ISOS, CAM_BLADES, PROJECTIONS, cleanSettings, sizeFor, SCENE_KEYS, applyScene, sceneOf, viewHints, defaultScene } from "./looks.js";
 import { ev100 } from "./pt-camera.js";
 import { FOV_MIN, FOV_MAX, SIDE_KEYS, LIGHT_KEYS, fovHFromV, fovVFromH, clampFov, lensFromFov, fovFromLens, lightSettings, lightOf, readyForScene } from "./ready-cams.js";   // 0.14 MW.390
 import { buildCompare, copyPicture } from './compare.js';   // 0.13 ORS4.44: keep a picture, compare, copy
 import { BUILTIN, sharedRegistry, engineFor, modeFor, cleanEngineOpts, defaultEngine, saveDefaultEngine } from "./engines.js";
 import { compose, mixKey, cleanMix, SHOW, MAX_PRESETS } from "./pt-mix.js";
 import { VIEWS, STREAKS, cleanPost } from "./pt-post.js";
-import { SESSION, hdriFor, lutFor, volumeFor } from "./session.js";
+import { readHorizonFile } from "./horizon-file.js";
+import { SESSION, hdriFor, horizonFor, lutFor, volumeFor } from "./session.js";
 import { mountMedia } from "./media-ui.js";
 import { keeper, cleanKeep, SECS_MIN, SECS_MAX, SECS_DEFAULT } from './keep-copy.js';   // 0.14 MW.362: keep the saved copy up to date
 import { readCcvol } from "./pt-volume.js";
 import { renderStill, webglInfo } from "./render-core.js";
+import { applyBackdrop, STRENGTH_DEFAULT } from "./backdrop.js";   // 0.16 ORS4.44: a picture behind the model
 // MW.182: the tone when a long render ends, by the shared rule in the app's app-busy.js; a refused or missing sound never changes the render.
 const startSound = async () => { try { return (await import('../app-busy.js')).soundJob(); } catch { return { end() {} }; } };
 
@@ -180,6 +182,43 @@ export function openRenderDialog(o) {
       syncForm();
       status.textContent = t('render.hdri.loaded', { file: f.name, w: img.width, h: img.height });
     } catch (e) { status.textContent = t('render.hdri.bad', { error: String(e?.message || e) }); }
+  });
+  // MW.1090: a picture laid at the horizon (a skyline, hills): chosen here, kept for this session, drawn by the high-quality render
+  const horFile = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,.webp', className: 'visually-hidden', dataset: { renderHorizonFile: '' } });
+  const horBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderHorizonPick: '' } }, t('render.horizon.pick'));
+  const horClear = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderHorizonClear: '' } }, t('render.horizon.remove'));
+  const horName = el('span', { className: 'cc-render-note', dataset: { renderHorizonName: '' } }, '');
+  const horTurnIn = el('input', { type: 'range', min: '0', max: '360', step: '5', value: String(settings.horizonTurn), dataset: { renderHorizonTurn: '' } });
+  const horTurnOut = el('output', {}, '');
+  const horTopIn = el('input', { type: 'range', min: '2', max: '45', step: '1', value: String(settings.horizonTop), dataset: { renderHorizonTop: '' } });
+  const horTopOut = el('output', {}, '');
+  const horNote = el('p', { className: 'cc-render-note', dataset: { renderHorizonNote: '' } }, t('render.horizon.note'));
+  const horRows = el('div', { dataset: { renderHorizonRows: '' } },
+    el('div', { className: 'cc-render-check' }, el('span', {}, t('render.horizon')), horBtn, horClear, horName, horFile),
+    el('label', {}, el('span', {}, t('render.horizon.turn'), ' ', horTurnOut), horTurnIn),
+    el('label', {}, el('span', {}, t('render.horizon.height'), ' ', horTopOut), horTopIn),
+    horNote);
+  horBtn.addEventListener('click', () => horFile.click());
+  horClear.addEventListener('click', () => {
+    SESSION.horizon = null;
+    settings = cleanSettings({ ...readForm(), horizonName: '' });
+    o.save?.(settings);
+    dropResume();
+    syncForm();
+    status.textContent = t('render.horizon.removed');
+  });
+  horFile.addEventListener('change', async () => {
+    const f = horFile.files && horFile.files[0];
+    horFile.value = '';
+    if (!f) return;
+    try {
+      SESSION.horizon = { name: f.name, img: await readHorizonFile(f) };
+      settings = cleanSettings({ ...readForm(), horizonName: f.name });
+      o.save?.(settings);
+      dropResume();
+      syncForm();
+      status.textContent = t('render.horizon.loaded', { file: f.name, w: SESSION.horizon.img.width, h: SESSION.horizon.img.height });
+    } catch (e) { status.textContent = e && ['too_big', 'bad_type'].includes(e.code) ? t('render.horizon.' + e.code) : t('render.horizon.bad', { error: e && e.code === 'pixels' ? t('render.horizon.pixels') : String(e?.message || e) }); }
   });
   // 0.7 RN.4: the physical camera (projection, lens and white balance on the graphics card; exposure everywhere)
   const shutterText = (x) => (x < 1 ? t('render.cam.shutter.frac', { n: Math.round(1 / x) }) : t('render.cam.shutter.s', { n: x }));
@@ -360,6 +399,35 @@ export function openRenderDialog(o) {
   });
   const edgesIn = el('input', { type: 'checkbox', checked: settings.edges, dataset: { renderEdges: '' } });
   const groundIn = el('input', { type: 'checkbox', checked: settings.ground, dataset: { renderGround: '' } });
+  // MW.1190: shown only where the app has a scan to draw (o.scans() → {count} | null); the dots come from the scene's own hook
+  const scanOn = el('input', { type: 'checkbox', checked: settings.scans, dataset: { renderScans: '' } });
+  const dotIn = el('input', { type: 'number', min: '0.5', max: '1000', step: 'any', value: settings.dotSize ? String(settings.dotSize) : '', placeholder: t('render.scans.size.auto'), className: 'form-control form-control-sm', dataset: { renderDotSize: '' } });
+  const scanLine = el('p', { className: 'cc-render-note', hidden: true, role: 'status', dataset: { renderScanLine: '' } }, '');
+  const scanFs = el('fieldset', { hidden: !(o.scans && o.scans()), dataset: { renderScanGroup: '' } }, el('legend', {}, t('render.scans')),
+    el('label', { className: 'cc-render-check' }, scanOn, t('render.scans.show')), el('label', {}, t('render.scans.size'), dotIn),
+    el('p', { className: 'cc-render-note' }, t('render.scans.hint')), scanLine);
+  // 0.16 ORS4.44: a background picture behind the model. It stays in this dialog (not saved in the file); the render's sky and ground are replaced
+  // by it and the ground shadow is kept, darkened by the strength below.
+  let backdrop = null;
+  const bgFile = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', className: 'visually-hidden', dataset: { renderBackdropFile: '' } });
+  const bgPick = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderBackdropPick: '' } }, t('render.backdrop.pick'));
+  const bgClear = el('button', { type: 'button', className: 'btn-line btn-sm-cc', hidden: true, dataset: { renderBackdropClear: '' } }, t('render.backdrop.clear'));
+  const bgStrength = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(STRENGTH_DEFAULT * 100)), 'aria-label': t('render.backdrop.strength'), dataset: { renderBackdropStrength: '' } });
+  const bgNote = el('p', { className: 'cc-render-note', dataset: { renderBackdropNote: '' } }, t('render.backdrop.hint'));
+  const bgFs = el('fieldset', { dataset: { renderBackdrop: '' } }, el('legend', {}, t('render.backdrop')), el('div', { className: 'cc-render-row' }, bgPick, bgClear, bgFile),
+    el('label', {}, t('render.backdrop.strength'), bgStrength), bgNote);
+  bgPick.addEventListener('click', () => bgFile.click());
+  bgClear.addEventListener('click', () => { backdrop = null; bgFile.value = ''; bgClear.hidden = true; bgNote.textContent = t('render.backdrop.hint'); });
+  bgFile.addEventListener('change', async () => {
+    const f = bgFile.files && bgFile.files[0];
+    if (!f) return;
+    try {
+      const bmp = await createImageBitmap(f);
+      backdrop = { image: bmp, name: f.name };
+      bgClear.hidden = false;
+      bgNote.textContent = t('render.backdrop.on', { name: f.name, w: bmp.width, h: bmp.height });
+    } catch { backdrop = null; bgClear.hidden = true; bgNote.textContent = t('render.backdrop.bad'); }
+  });
 
   // the sun: the model's own date and time, or this render's
   let sunFs = null, ownIn = null, monSel = null, dayIn = null, timeIn = null, sunNote = null;
@@ -377,12 +445,12 @@ export function openRenderDialog(o) {
   }
 
   // materials: a look per colour on screen
-  const lookSel = new Map(), dispSel = new Map();
+  const lookSel = new Map(), dispSel = new Map(), glowSel = new Map();
   const colors = o.colors ? o.colors().slice(0, 200) : [];
   const ownLook = new Map(colors.map((c) => [c.key, LOOK_KEYS.includes(c.look) ? c.look : 'matte']));
-  const looksBox = el('div', { className: 'cc-render-looks', dataset: { renderLooks: '' } }, colors.map(({ key, faces }) => {
+  const looksBox = el('div', { className: 'cc-render-looks', dataset: { renderLooks: '' } }, colors.map(({ key, faces, noGlow }) => {
     const sel = el('select', { className: 'select-cc', 'aria-label': t('render.look.for', { color: key === 'default' ? t('render.default') : key }), dataset: { renderLook: key } },
-      LOOK_KEYS.map((k) => opt(k, t('render.look.' + k), settings.looks[key] || ownLook.get(key))));
+      LOOK_KEYS.filter((k) => !(noGlow && k === 'glow')).map((k) => opt(k, t('render.look.' + k), settings.looks[key] || ownLook.get(key))));
     lookSel.set(key, sel);
     // MW.521: Dispersion, for a look that lets light through (None | Glass | Crystal | Diamond | Own number)
     const d0 = parseDispersion(settings.disp && settings.disp[key]);
@@ -391,12 +459,24 @@ export function openRenderDialog(o) {
     const dAbbe = el('input', { type: 'number', min: String(ABBE_MIN), max: String(ABBE_MAX), step: '1', value: String(d0 && d0.kind === 'own' ? d0.abbe : 40), className: 'form-control form-control-sm', style: 'width:5rem', 'aria-label': t('render.disp.abbe'), title: t('render.disp.abbe.tip'), dataset: { renderDispAbbe: key } });
     dispSel.set(key, { sel: dSel, abbe: dAbbe });
     const dRow = el('div', { className: 'cc-render-disp', style: 'flex-basis:100%;display:flex;gap:.5rem;align-items:center', dataset: { renderDispRow: key } }, el('span', {}, t('render.disp')), dSel, dAbbe);
+    // MW.1127: Glowing: a brightness (three named steps and a typed number, in cd/m²) and a note that fast mode lights nothing
+    const g0 = parseGlow(settings.glow && settings.glow[key]) ?? GLOW_DEFAULT, kname = key === 'default' ? t('render.default') : key;
+    const gStep = el('select', { className: 'select-cc', style: 'flex:1 1 9rem;min-width:9rem', 'aria-label': t('render.glow.step', { color: kname }), title: t('render.glow.tip'), dataset: { renderGlowStep: key } },
+      [...Object.entries(GLOW_STEPS).map(([n, v]) => opt(String(v), t('render.glow.' + n) + ' · ' + v, String(g0))), opt('own', t('render.glow.custom'), Object.values(GLOW_STEPS).includes(g0) ? String(g0) : 'own')]);
+    const gNum = el('input', { type: 'number', min: String(GLOW_MIN), max: String(GLOW_MAX), step: '10', value: String(g0), className: 'form-control form-control-sm', style: 'flex:none;width:6.5rem', 'aria-label': t('render.glow.for', { color: kname }), title: t('render.glow.tip'), dataset: { renderGlow: key } });
+    glowSel.set(key, gNum);
+    gStep.addEventListener('change', () => { if (gStep.value !== 'own') gNum.value = gStep.value; });
+    gNum.addEventListener('input', () => { const v = String(parseGlow(gNum.value)); gStep.value = Object.values(GLOW_STEPS).map(String).includes(v) ? v : 'own'; });
+    const gNote = el('span', { className: 'cc-render-note', style: 'flex-basis:100%', dataset: { renderGlowNote: key } }, t('render.glow.fast'));
+    const gRow = el('div', { className: 'cc-render-glow', style: 'flex-basis:100%;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center', dataset: { renderGlowRow: key } }, el('span', { style: 'flex:none;overflow:visible;text-overflow:clip;white-space:nowrap' }, t('render.glow.label')), gStep, gNum, el('span', { style: 'flex:none;overflow:visible;text-overflow:clip;white-space:nowrap' }, t('render.glow.unit')), gNote);
+    const showGlow = () => { gRow.style.display = sel.value === 'glow' ? 'flex' : 'none'; gNote.hidden = modeSel.value !== 'fast'; };
+    sel.addEventListener('change', showGlow); modeSel.addEventListener('change', showGlow); showGlow();
     const showDisp = () => { const on = LOOKS[sel.value] && LOOKS[sel.value].glass > 0; dRow.style.display = on ? 'flex' : 'none'; dAbbe.hidden = dSel.value !== 'own'; };
     sel.addEventListener('change', showDisp); dSel.addEventListener('change', showDisp); showDisp();
     return el('div', { className: 'cc-render-look' },
       el('span', { className: 'cc-render-swatch', style: 'background:' + (key === 'default' ? 'var(--sheet)' : key) }),
       el('span', { title: t('render.faces', { n: faces }) }, key === 'default' ? t('render.default') : key),
-      sel, dRow);
+      sel, dRow, gRow);
   }));
 
   // the model's lamps (when the app lists them): switch each on or off and set its brightness; saved in the model
@@ -576,12 +656,15 @@ export function openRenderDialog(o) {
     el('label', {}, t('render.sky'), skySel),
     turbRow,
     hdriRows,
+    horRows,
     skyNote,
     sunFs,
     el('label', {}, el('span', {}, t('render.exposure'), ' ', expOut), expIn),
     camFs,
     media.fs,
     el('label', { className: 'cc-render-check' }, groundIn, t('render.ground')),
+    scanFs,
+    bgFs,
     el('label', { className: 'cc-render-check' }, edgesIn, t('render.edges')),
     postFs,
     layersFs,
@@ -641,9 +724,10 @@ export function openRenderDialog(o) {
     const s = {
       mode: modeSel.value, engine: engineSel.value && !BUILTIN.includes(engineSel.value) ? engineSel.value : '', engineOpts: { ...settings.engineOpts, ...readEngineOpts() }, minutes: Number(minSel.value),
       size: sizeSel.value, quality: qualSel.value, sky: skySel.value, exposure: Number(expIn.value), edges: edgesIn.checked, ground: groundIn.checked,
-      sun: null, looks: {}, disp: {},
+      scans: scanOn.checked, dotSize: Number(dotIn.value) || 0,
+      sun: null, looks: {}, glow: {}, disp: {},
       turbidity: Number(turbIn.value), envRotation: Number(rotIn.value), envExposure: Number(envExpIn.value),
-      hdriName: settings.hdriName, ies: settings.ies, keepCopy: settings.keepCopy,
+      hdriName: settings.hdriName, horizonName: settings.horizonName, horizonTurn: Number(horTurnIn.value), horizonTop: Number(horTopIn.value), ies: settings.ies, keepCopy: settings.keepCopy,
       projection: projSel.value, exposureMode: expModeSel.value, fstop: Number(fSel.value), shutter: Number(shSel.value), iso: Number(isoSel.value),
       dof: dofIn.checked, focus: Number(focusIn.value) || 0, blades: Number(bladeSel.value), bladeRot: settings.bladeRot,
       twoPoint: twoIn.checked, whiteBalance: Number(wbIn.value),
@@ -658,6 +742,8 @@ export function openRenderDialog(o) {
     for (const [k, sel] of lookSel) if (sel.value !== ownLook.get(k)) s.looks[k] = sel.value;
     // keep looks of colours not on screen now (hidden tags, other scenes)
     for (const [k, val] of Object.entries(settings.looks)) if (!lookSel.has(k)) s.looks[k] = val;
+    for (const [k, num] of glowSel) if ((s.looks[k] || ownLook.get(k)) === 'glow') s.glow[k] = Number(num.value) || GLOW_DEFAULT;   // MW.1127
+    for (const [k, val] of Object.entries(settings.glow || {})) if (!glowSel.has(k)) s.glow[k] = val;
     for (const [k, { sel: dS, abbe }] of dispSel) {   // MW.521
       const look = s.looks[k] || ownLook.get(k);
       if (LOOKS[look] && LOOKS[look].glass > 0 && dS.value !== 'none') s.disp[k] = dS.value === 'own' ? 'own:' + (Number(abbe.value) || 40) : dS.value;
@@ -683,6 +769,11 @@ export function openRenderDialog(o) {
     turbRow.hidden = !sk.physical;
     hdriRows.hidden = !sk.hdri;
     skyNote.hidden = !(sk.physical || sk.hdri);
+    horRows.hidden = !(sk.physical || sk.hdri);
+    horTurnOut.value = horTurnIn.value + '°';
+    horTopOut.value = horTopIn.value + '°';
+    horClear.hidden = !(SESSION.horizon || settings.horizonName);
+    horName.textContent = SESSION.horizon && SESSION.horizon.name === settings.horizonName ? SESSION.horizon.name : settings.horizonName ? t('render.horizon.again', { file: settings.horizonName }) : t('render.horizon.none');
     turbOut.value = String(Number(turbIn.value));
     rotOut.value = rotIn.value + '°';
     const ee = Number(envExpIn.value);
@@ -966,7 +1057,8 @@ export function openRenderDialog(o) {
     const vs = o.viewSize(), { w, h } = sizeFor(settings, vs.w, vs.h);
     if (isOutside()) return goOutside(w, h);
     let scene;
-    try { scene = o.scene(settings); } catch (e) { status.textContent = t('render.failed', { error: String(e?.message || e) }); return; }
+    try { await o.prepare?.(); scene = o.scene(settings); } catch (e) { status.textContent = t('render.failed', { error: String(e?.message || e) }); return; }
+    if (scene.scanInfo) { const si = scene.scanInfo, nf = (v) => v.toLocaleString('en-US'); scanLine.hidden = false; scanLine.textContent = si.drawn < si.total ? t('render.scans.line', { drawn: nf(si.drawn), total: nf(si.total) }) : t('render.scans.line.all', { total: nf(si.total) }); } else scanLine.hidden = true;
     if (!scene.items.some((it) => !it.lines)) { scene.dispose?.(); status.textContent = t('render.empty'); return; }
     running = new AbortController();
     setRunning(true);
@@ -981,8 +1073,13 @@ export function openRenderDialog(o) {
       if (hq) {
         let PTm;
         try { PTm = await import('./render-pt.js'); } catch (e) { throw new Error(t('render.hq.load', { error: String(e?.message || e) })); }
-        r = await PTm.pathTraceStill(scene, settings, { w, h, signal: running.signal, onProgress, seconds: settings.minutes * 60, hdri: hdriFor(settings), lut: lutFor(settings), volumeData: volumeFor(settings) });
+        r = await PTm.pathTraceStill(scene, settings, { w, h, signal: running.signal, onProgress, seconds: settings.minutes * 60, hdri: hdriFor(settings), horizon: horizonFor(settings), lut: lutFor(settings), volumeData: volumeFor(settings) });
       } else r = await renderStill(scene, settings, { w, h, signal: running.signal, onProgress });
+      if (backdrop && r && r.blob) {
+        status.textContent = t('render.backdrop.applying');
+        try { r = { ...r, blob: await applyBackdrop(r.blob, scene, { image: backdrop.image, strength: Number(bgStrength.value) / 100, ground: settings.ground, w: r.w || w, h: r.h || h }) }; }
+        catch (e) { status.textContent = t('render.backdrop.failed', { error: String(e?.message || e) }); }
+      }
       lastSunUp = !!scene.sun;
       finish(r, hq, lastSunUp);
     } catch (e) {

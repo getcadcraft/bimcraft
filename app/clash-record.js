@@ -4,7 +4,7 @@
  * clash-record.js: what one clash run covered (MW.441). No DOM, no model code: bin/test-bimcraft.mjs --clash-sets runs it in Node.
  * Kept as `record` on the saved clash result (clash-results.js), so it travels with the file; clash-record-ui.js is the strip.
  *
- *   rulesOf(ruleSet | null, { tol, joined })      → [{ kind: 'hard' | 'clearance' | 'joined' | 'system' | 'host' | 'touching', tol? }]
+ *   rulesOf(ruleSet | null, { tol, joined })      → [{ kind: 'hard' | 'clearance' | 'joined' | 'system' | 'host' | 'touching' | 'touch', tol? }]   touch = faces that only touch were listed
  *   buildRecord(input)                            → { record, keys }   keys[reason] = the viewer keys left out (this session only)
  *     input: { at, who, ms, files: [{ name, size, mod, linked }], ruleSet, rules, checks: [{ a: { def, keys }, b: { def, keys } }],
  *              universe: [key], noShape: [{ key, guid, name }], drawn: Set(key), joined: [[k, k]], dropped: [{ a, b, why }],
@@ -17,7 +17,7 @@ import { csvCell } from './util.js';
 
 export const REASONS = ['neither', 'nogeom', 'joined', 'system', 'host', 'touching'];
 const PAIR_REASONS = new Set(['joined', 'system', 'host', 'touching']);
-export const RULE_KINDS = ['hard', 'clearance', 'joined', 'system', 'host', 'touching'];
+export const RULE_KINDS = ['hard', 'clearance', 'joined', 'system', 'host', 'touching', 'touch'];
 export const DROP = 0.1;   // a set that lost more than a tenth of its elements is pointed out
 const CAP = { ids: 500, names: 50, levels: 100, files: 63, checks: 60, diff: 60 };
 
@@ -25,12 +25,12 @@ const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : 0);
 const uniq = (list) => [...new Set(list)];
 
-export function rulesOf(set, { tol = 0, joined = true } = {}) {
-  if (!set) return [{ kind: 'hard', tol: num(tol) }, ...(joined ? [{ kind: 'joined' }] : [])];
+export function rulesOf(set, { tol = 0, joined = true, touch = false } = {}) {
+  if (!set) return [{ kind: 'hard', tol: num(tol) }, ...(joined ? [{ kind: 'joined' }] : []), ...(touch ? [{ kind: 'touch' }] : [])];
   const ig = set.ignore || {};
   return [{ kind: 'hard', tol: num(set.tolerance) }, ...(set.clearance > 0 ? [{ kind: 'clearance', tol: num(set.clearance) }] : []),
     ...(ig.joined !== false ? [{ kind: 'joined' }] : []), ...(ig.sameSystem ? [{ kind: 'system' }] : []), ...(ig.sameHost ? [{ kind: 'host' }] : []),
-    ...(ig.touching > 0 ? [{ kind: 'touching', tol: num(ig.touching) }] : [])];
+    ...(ig.touching > 0 ? [{ kind: 'touching', tol: num(ig.touching) }] : []), ...(set.touching === 'warn' ? [{ kind: 'touch' }] : [])];
 }
 
 export function buildRecord(input) {

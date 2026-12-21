@@ -23,7 +23,10 @@ import { fmtLen, parseLen, fmtArea, isMetric, lenMark } from './model-units.js';
 import { loopAt } from './model-rooms.js';
 import { el } from './ui-util.js';
 import { spellable } from './spelling.js';   // MW.404: names are checked as you type, numbers and types are not
-import { readBounds, readAreas, readTags, areaLoops, wallFaceLine, SCHEMES, TAG_PAPER } from './room-bounds.js';
+import { readBounds, readAreas, readTags, areaLoops, wallFaceLine, TAG_PAPER } from './room-bounds.js';
+import { readAreaData, schemesOf, readFillChoices, areaSums } from './area-schemes.js';   // MW.1024
+import { openAreaDialog, fillsOf, schemeChoices, schemeLabel } from './area-fill-ui.js';
+import { setRoomUse, readTakedownSettings, USE_PSET } from './load-takedown-read.js';
 import { onAnno } from './anno-scale-bim.js';
 import { readShafts, hostsOf, cutsOf } from './slab-openings.js';
 import { readGroups, describe, copyProblem } from './model-groups.js';
@@ -43,9 +46,10 @@ const ICON = { room: ['room', 'bi-door-open'], roomsep: ['roomsep', 'bi-distribu
 export function mountSpaces(modelUi) {
   const R = {
     bounds: [], areas: [], tags: [], shafts: [], groups: [], hosts: null,
+    data: { uses: new Map() }, schemes: [], fill: new Map(), uses: new Map(), useList: [],   // MW.1024
     hover: null, chain: null, pts: [],
-    room: { name: '', number: '' },
-    area: { scheme: 'gross', name: '', number: '', type: '' },
+    room: { name: '', number: '', use: '' },
+    area: { scheme: 'gross', name: '', number: '', type: '', category: '' },
     bound: { scheme: 'gross', pick: 'draw' },
     tag: { paper: TAG_PAPER, lines: 'area' },   // lines (0.14 #2595): what a NEW room tag says after the name: area | size | both | none
     shaft: { base: '', top: '', baseOffset: 0, topOffset: 0 },
@@ -68,6 +72,10 @@ export function mountSpaces(modelUi) {
   const spaces = () => (A.S.data?.derived?.spaces || []).filter((x) => x.storey === A.S.level);
   // #1993: a model from another program has its rooms as IfcSpaces with no CadCraft_Room: their outlines are cut from their shapes (imported-host.js)
   const importedHere = () => { try { return openedRooms(A.host, A.S.level, new Set((A.S.data?.derived?.spaces || []).map((x) => x.id))); } catch (e) { console.error(e); return []; } };
+  const importedEvery = () => { try { const made = new Set((A.S.data?.derived?.spaces || []).map((x) => x.id)); return (A.S.data?.levels || []).flatMap((l) => openedRooms(A.host, l.id, made)); } catch (e) { return []; } };
+  const sname = (id) => schemeLabel(t, R.schemes, id);
+  const catsOf = (id) => R.schemes.find((x) => x.id === id)?.categories || [];
+  const catOptions = (id) => [['', t('cat.none')], ...catsOf(id).map((c) => [c.code, c.code + ' ' + c.name])];
   const importedAt = (p) => {
     const r = importedHere().filter((x) => pointInRing(p[0], p[1], x.poly) && !(x.holes || []).some((h) => pointInRing(p[0], p[1], h))).sort((a, b) => a.shapeArea - b.shapeArea)[0];
     return r ? { loop: { poly: r.poly, holes: r.holes, area: r.area, perimeter: r.perimeter }, sp: r } : null;
@@ -102,8 +110,13 @@ export function mountSpaces(modelUi) {
 
   function read() {
     loopCache.clear(); R.hosts = null;
-    if (!A.ed()) { R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; return; }
+    if (!A.ed()) { R.bounds = []; R.areas = []; R.tags = []; R.shafts = []; R.groups = []; R.schemes = []; R.fill = new Map(); R.uses = new Map(); R.useList = []; return; }
     try { const w = W(); R.bounds = readBounds(w); R.areas = readAreas(w); R.tags = readTags(w); R.shafts = readShafts(w).filter((s) => !s.owner); R.groups = readGroups(w);
+      R.data = readAreaData(w); R.schemes = schemesOf(w, R.data);   // MW.1024
+      R.fill = readFillChoices(w, (A.S.data?.levels || []).map((l) => l.id));
+      R.uses = new Map();
+      for (const sp of [...(A.S.data?.derived?.spaces || []), ...importedEvery()]) { const u = String(w.readPset(sp.id, USE_PSET)?.OccupancyType || '').trim(); if (u) R.uses.set(sp.id, u); }
+      R.useList = [...new Set([...R.uses.values(), ...Object.keys(readTakedownSettings(w).live)])].sort((a, b) => a.localeCompare(b));
       R.roomProps = new Map();   // MW.564: the properties a room tag formula reads, per room
       const used = new Set(), every = tagStyle().room.second;   // the project's second line for every room tag wins over the tag's own
       for (const tg of R.tags) {
@@ -129,6 +142,9 @@ export function mountSpaces(modelUi) {
       b.addEventListener('click', () => { const d = menu.closest('details'); if (d) d.open = false; });
       menu.append(b);
     }
+    const dlg = el('button', { type: 'button', className: 'bc-tool', 'data-sp-areamenu': '' }, el('i', { className: 'bi bi-palette', 'aria-hidden': 'true' }), el('span', {}, ''));   // MW.1024
+    dlg.addEventListener('click', () => { const d = menu.closest('details'); if (d) d.open = false; openDialog(); });
+    menu.append(dlg);
     const sum = el('summary', { className: 'bc-tool' }, el('i', { className: 'bi bi-door-open', 'aria-hidden': 'true', 'data-ccic': 'room' }), el('span', {}, ''));
     row0.after(el('details', { className: 'bc-mb-more', 'data-space-tools': '' }, sum, menu));
   }
@@ -140,8 +156,10 @@ export function mountSpaces(modelUi) {
     const key = A.kb() + hit.sp.id, ch = {};
     if (R.room.name.trim()) ch.name = R.room.name.trim();
     if (R.room.number.trim()) ch.number = R.room.number.trim();
+    if (R.room.use.trim() && R.room.use.trim() !== R.uses.get(hit.sp.id)) ch.use = R.room.use.trim();   // MW.1024
     const h = heightOf(hit.sp.storey);
     A.host.select([key]);
+    if (hit.sp.imported && ch.use) A.commit(setRoomUse(hit.sp.guid, ch.use), meta('room', 'changed', [key]));
     if (Object.keys(ch).length && !hit.sp.imported) {   // #1993: a room from another program is picked and measured; its name stays the file's
       A.commit(OP.nameRoom(hit.sp.guid, ch), meta('room', 'changed', [key]));
       if (ch.number) { R.room.number = nextNumber(ch.number); syncRows(); }
@@ -170,12 +188,13 @@ export function mountSpaces(modelUi) {
   function clickArea(p) {
     const hit = areaAt(p, R.area.scheme);
     if (hit?.area) { A.host.select([A.kb() + hit.area.id]); say('area.have', { name: hit.area.name }); return; }
-    A.commit(OP.placeArea({ storey: levelGuid(), scheme: R.area.scheme, seed: p, name: R.area.name, number: R.area.number, type: R.area.type }), meta('area', 'placed'));
+    A.commit(OP.placeArea({ storey: levelGuid(), scheme: R.area.scheme, seed: p, name: R.area.name, number: R.area.number, type: catsOf(R.area.scheme).length ? '' : R.area.type, category: R.area.category }), meta('area', 'placed'));
     if (R.area.number.trim()) { R.area.number = nextNumber(R.area.number.trim()); syncRows(); }
-    if (hit) say('area.placed', { area: fmtArea(hit.loop.area, A.units()), scheme: t('scheme.' + R.area.scheme) }); else say('area.open', { scheme: t('scheme.' + R.area.scheme) });
+    if (hit) say('area.placed', { area: fmtArea(hit.loop.area, A.units()), scheme: sname(R.area.scheme) }); else say('area.open', { scheme: sname(R.area.scheme) });
   }
+  const schemesHere = () => [...new Set(R.areas.filter((a) => a.storey === A.S.level).map((a) => a.scheme))];
   function clickTag(p, kind) {
-    const hit = kind === 'area' ? ['gross', 'rentable'].map((s) => areaAt(p, s)).filter((x) => x?.area).sort((a, b) => a.loop.area - b.loop.area)[0] : roomAt(p);
+    const hit = kind === 'area' ? schemesHere().map((s) => areaAt(p, s)).filter((x) => x?.area).sort((a, b) => a.loop.area - b.loop.area)[0] : roomAt(p);
     const target = kind === 'area' ? hit?.area : hit?.sp;
     if (!target) { say(kind === 'area' ? 'tag.noarea' : 'room.open'); return; }
     const offset = [p[0] - target.seed[0], p[1] - target.seed[1]];
@@ -328,15 +347,16 @@ export function mountSpaces(modelUi) {
   const rows = {};
   function buildRows() {
     if (!bar || rows.room) return;   // built once (a layout may move the rows out of the bar: they are still these)
-    const schemes = () => SCHEMES.map((s) => [s, t('scheme.' + s)]);
+    const schemes = () => schemeChoices(R, t);
+    const dlgBtn = () => btn('data-sp-areadlg', t('dlg.open'), () => openDialog());
     const levels = () => (A.S.data?.levels || []).map((l) => [l.guid, l.name]);
     const mk = (name, ...kids) => { rows[name] = el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids); bar.append(rows[name]); };
-    mk('room', text('data-sp-rname', () => R.room.name, (v) => { R.room.name = v; }, t('f.name'), 14), text('data-sp-rnum', () => R.room.number, (v) => { R.room.number = v; }, t('f.number'), 6));
+    mk('room', text('data-sp-rname', () => R.room.name, (v) => { R.room.name = v; }, t('f.name'), 14), text('data-sp-rnum', () => R.room.number, (v) => { R.room.number = v; }, t('f.number'), 6), useBox(), dlgBtn());
     mk('roomsep');
     mk('tagroom', lenPaper('data-sp-paper'), sel('data-sp-tlines', () => [...TAG_LINES.map((v) => [v, t('tag.lines.' + v)]), ['@formula', t('tag.lines.formula')]], () => (String(R.tag.lines).startsWith('f:') || R.tag.fxPending ? '@formula' : R.tag.lines), (v) => { if (v === '@formula') { R.tag.fxPending = true; R.tag.lines = tagFormulaLines(); } else { R.tag.fxPending = false; R.tag.lines = cleanTagLines(v); } }, t('f.second')), tagFormulaBox(), btn('data-sp-tagall', t('tag.allbtn'), () => tagAll('room')));
-    mk('area', sel('data-sp-scheme', schemes, () => R.area.scheme, (v) => { R.area.scheme = v; }, t('f.scheme')), text('data-sp-aname', () => R.area.name, (v) => { R.area.name = v; }, t('f.name'), 14),
-      text('data-sp-anum', () => R.area.number, (v) => { R.area.number = v; }, t('f.number'), 6), text('data-sp-atype', () => R.area.type, (v) => { R.area.type = v; }, t('f.type'), 10));
-    mk('areabound', sel('data-sp-bscheme', schemes, () => R.bound.scheme, (v) => { R.bound.scheme = v; }, t('f.scheme')),
+    mk('area', sel('data-sp-scheme', schemes, () => R.area.scheme, (v) => { R.area.scheme = v; R.area.category = ''; }, t('f.scheme')), sel('data-sp-acat', () => catOptions(R.area.scheme), () => R.area.category, (v) => { R.area.category = v; }, t('f.category')), text('data-sp-aname', () => R.area.name, (v) => { R.area.name = v; }, t('f.name'), 14),
+      text('data-sp-anum', () => R.area.number, (v) => { R.area.number = v; }, t('f.number'), 6), text('data-sp-atype', () => R.area.type, (v) => { R.area.type = v; }, t('f.type'), 10), dlgBtn());
+    mk('areabound', sel('data-sp-bscheme', schemes, () => R.bound.scheme, (v) => { R.bound.scheme = v; }, t('f.scheme')), dlgBtn(),
       sel('data-sp-pick', () => [['draw', t('pick.draw')], ['centre', t('pick.centre')], ['face', t('pick.face')]], () => R.bound.pick, (v) => { R.bound.pick = v; R.chain = null; }, t('f.pick')));
     mk('tagarea', lenPaper('data-sp-apaper'), btn('data-sp-atagall', t('tag.allbtn'), () => tagAll('area')));
     mk('taglike', chk('data-sp-lplace', 'like.place', () => R.like.place, (v) => { R.like.place = v; }), chk('data-sp-lsize', 'like.size', () => R.like.size, (v) => { R.like.size = v; }),
@@ -354,6 +374,14 @@ export function mountSpaces(modelUi) {
       btn('data-sp-gungroup', t('group.ungroupbtn'), () => { const g = groupOfSelection(); if (!g) { say('group.pickone'); return; } A.commit(OP.ungroupOp([g.guid]), meta('group', 'changed', A.selectedKeys())); say('group.ungrouped', { name: g.name }); }),
       el('span', { className: 'bc-sub', 'data-sp-ginfo': '' }, ''));
   }
+  /** MW.1024: the Use box of the Room tool: the project's uses (the load takedown's list), or typed. */
+  function useBox() {
+    const i = el('input', { type: 'text', className: 'bc-input', size: 12, maxlength: '60', list: 'bc-sp-uses', 'data-sp-ruse': '', 'aria-label': t('f.use') });
+    i.addEventListener('input', () => { R.room.use = i.value; });
+    i._get = () => R.room.use;
+    return el('label', { className: 'bc-mb-field' }, el('span', {}, t('f.use') + ' '), i, el('datalist', { id: 'bc-sp-uses' }));
+  }
+  const openDialog = () => { if (A.ed() && level()) openAreaDialog({ A, R, t, level, meta, read: () => { read(); syncRows(); } }); };
   function lenPaper(attr) {
     const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, [attr]: '', 'aria-label': t('f.paper') });
     i.addEventListener('change', () => { const v = Number(String(i.value).replace(',', '.').replace(/[^\d.]/g, '')); if (v >= 0.5 && v <= 50) R.tag.paper = v; else say('tag.paperrange'); syncRows(); });
@@ -375,10 +403,17 @@ export function mountSpaces(modelUi) {
   function syncRows() {
     buildRows();
     for (const r of Object.values(rows)) for (const c of r.querySelectorAll('input, select')) {
-      if (c._opts) { const want = c._opts(); if (want.map((o) => o[0]).join() !== [...c.options].map((o) => o.value).join()) c.replaceChildren(...want.map(([v, l]) => el('option', { value: v }, l))); }
+      if (c._opts) { const want = c._opts(); if (JSON.stringify(want) !== JSON.stringify([...c.options].map((o) => [o.value, o.textContent]))) c.replaceChildren(...want.map(([v, l]) => el('option', { value: v }, l))); }
       if (c._get && document.activeElement !== c) c.value = c._get() ?? '';
       if (c._sync) c._sync();
     }
+    if (rows.area) {   // MW.1024: a scheme with a category list offers it; one without keeps the typed type
+      const has = catsOf(R.area.scheme).length > 0, cat = rows.area.querySelector('[data-sp-acat]'), typ = rows.area.querySelector('[data-sp-atype]');
+      if (cat) cat.parentElement.hidden = !has;
+      if (typ) typ.parentElement.hidden = has;
+    }
+    const uses = document.getElementById('bc-sp-uses');
+    if (uses) uses.replaceChildren(...R.useList.map((u) => el('option', { value: u })));
     likeInfo();
     const g = A.S.tool === 'mgroup' ? groupOfSelection() : null;
     if (g) lastG = g.guid;
@@ -407,6 +442,15 @@ export function mountSpaces(modelUi) {
     for (const b of R.bounds.filter((x) => x.storey === lv)) {
       if (b.kind === 'area' && !mine && !selKeys.has(k + b.id)) continue;
       sc.symbols.push({ key: k + b.id, lines: [], thin: [], dashed: [seg(b.a, b.b)], poly: [b.a, b.b, b.a], bound: b.kind });
+    }
+    // MW.1024: the color fill of this level's floor plan, and its legend
+    const choice = R.fill.get(lv);
+    if (choice) {
+      const made = spaces().map((sp) => ({ use: R.uses.get(sp.id) || '', loop: A.S.loops && loopAt(A.S.loops.rooms, sp.seed) }));
+      const opened = choice === 'use' ? importedHere().map((sp) => ({ use: R.uses.get(sp.id) || '', loop: { poly: sp.poly, holes: sp.holes, area: sp.area } })) : [];
+      const areas = choice === 'use' ? [] : R.areas.filter((a) => a.storey === lv && a.enclosed && 'scheme:' + a.scheme === choice).map((a) => ({ ...a, loop: loopAt(areaLoopsHere(a.scheme), a.seed) })).filter((a) => a.loop);
+      const f = fillsOf({ choice, t, fmtArea: (mm2) => fmtArea(mm2, A.units()), schemes: R.schemes, useColors: R.data.uses, allUses: R.useList, rooms: [...made, ...opened].filter((r) => r.loop), areas });
+      sc.fills = f.fills; sc.fillLegend = f.legend;
     }
     // tags replace the plain label of the room they name
     const tagged = new Map(R.tags.filter((x) => x.storey === lv).map((x) => [x.target, x]));
@@ -464,7 +508,7 @@ export function mountSpaces(modelUi) {
       const hit = h && roomAt(h);
       if (hit) { o.walls.push(hit.loop.poly); o.hud = { p: h, text: [hit.sp ? [hit.sp.number, hit.sp.name].filter(Boolean).join(' ') : '', fmtArea(hit.loop.area, A.units()), L(hit.loop.perimeter), fmtVol(hit.loop.area * heightOf(A.S.level))].filter(Boolean).join('\n') }; }
     } else if (tool === 'area' || tool === 'tagarea') {
-      const hit = h && (tool === 'area' ? areaAt(h, R.area.scheme) : ['gross', 'rentable'].map((s) => areaAt(h, s)).filter((x) => x?.area)[0]);
+      const hit = h && (tool === 'area' ? areaAt(h, R.area.scheme) : schemesHere().map((s) => areaAt(h, s)).filter((x) => x?.area)[0]);
       if (hit) { o.walls.push(hit.loop.poly); o.hud = { p: h, text: [hit.area?.name || '', fmtArea(hit.loop.area, A.units())].filter(Boolean).join('\n') }; }
     } else if (tool === 'roomsep' || (tool === 'areabound' && R.bound.pick === 'draw')) {
       if (h) o.snap = { p: h, kind: 'free' };
@@ -577,6 +621,10 @@ export function mountSpaces(modelUi) {
       const loop = kit.loop;
       if (loop) kit.rows.push(el('dt', {}, t('f.volume')), el('dd', { 'data-mp-rvol': '' }, fmtVol(loop.area * heightOf(d.storey))));
       const tag = R.tags.find((x) => x.target === d.guid);
+      // MW.1024: the room's use, the one the load takedown reads and writes
+      const id = d.id, use = el('input', { type: 'text', className: 'bc-input', value: R.uses.get(id) || '', maxlength: '60', list: 'bc-mp-uses', 'data-mp-ruse': '', 'aria-label': t('f.use') });
+      use.addEventListener('change', () => A.commit(setRoomUse(d.guid, use.value), meta('room', 'changed', [A.kb() + id])));
+      kit.rows.push(el('dt', {}, t('f.use')), el('dd', {}, use, el('datalist', { id: 'bc-mp-uses' }, ...R.useList.map((u) => el('option', { value: u })))));
       kit.rows.push(el('dt', {}, t('f.tag')), el('dd', {}, tag ? t('tag.has') : btn('data-mp-rtag', t('tag.addbtn'), () => A.commit(OP.placeTags([{ target: d.guid, paper: R.tag.paper }]), meta('tag.room', 'placed')))));
     },
     down(p) { const hit = tagHit(p); if (!hit) return false; R.dragTag = { guid: hit.tag.guid, grab: hit.grab, target: hit.target, at: null }; return true; },
@@ -608,7 +656,7 @@ export function mountSpaces(modelUi) {
         const list = items.map((x) => R.bounds.find((b) => b.guid === x.guid)).filter(Boolean);
         if (!list.length) return null;
         const b = list[0];
-        if (b.kind === 'area') kit.rows.push(el('dt', {}, t('f.scheme')), el('dd', {}, t('scheme.' + (b.scheme || 'gross'))));
+        if (b.kind === 'area') kit.rows.push(el('dt', {}, t('f.scheme')), el('dd', {}, sname(b.scheme || 'gross')));
         kit.rows.push(el('dt', {}, t('f.length')), el('dd', { 'data-mp-blen': '' }, L(list.reduce((s, x) => s + Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]), 0))));
         if (b.wall && b.wall !== '-') kit.rows.push(el('dt', {}, t('f.follows')), el('dd', {}, t('bound.follows.' + b.face)));
         return { title: items.length > 1 ? t('bound.many', { n: items.length }) : t(b.kind === 'area' ? 'areabound' : 'separator') };
@@ -620,10 +668,13 @@ export function mountSpaces(modelUi) {
         const run = (ch) => A.commit(OP.changeAreaOp(a.guid, ch), kit.one(t('area')));
         kit.field(t('f.name'), txt(a.name, 'data-mp-aname', (v) => run({ name: v })));
         kit.field(t('f.number'), txt(a.number, 'data-mp-anum', (v) => run({ number: v })));
-        kit.field(t('f.type'), txt(a.type, 'data-mp-atype', (v) => run({ type: v })));
-        kit.rows.push(el('dt', {}, t('f.scheme')), el('dd', {}, t('scheme.' + a.scheme)), el('dt', {}, t('f.area')), el('dd', { 'data-mp-aarea': '' }, a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed')),
+        if (catsOf(a.scheme).length) {   // MW.1024
+          const known = catsOf(a.scheme).some((c) => c.code === a.category);
+          kit.field(t('f.category'), kit.select(catOptions(a.scheme), known ? a.category : '', 'data-mp-acat', (v) => run({ category: v })));
+        } else kit.field(t('f.type'), txt(a.type, 'data-mp-atype', (v) => run({ type: v })));
+        kit.rows.push(el('dt', {}, t('f.scheme')), el('dd', { 'data-mp-ascheme': '' }, sname(a.scheme)), el('dt', {}, t('f.area')), el('dd', { 'data-mp-aarea': '' }, a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed')),
           el('dt', {}, t('f.perimeter')), el('dd', {}, a.enclosed ? L(a.perimeter) : ''));
-        if (!a.enclosed) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-aopen': '' }, t('area.open', { scheme: t('scheme.' + a.scheme) })));
+        if (!a.enclosed) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-aopen': '' }, t('area.open', { scheme: sname(a.scheme) })));
         if (!R.tags.some((x) => x.target === a.guid)) kit.field(t('f.tag'), kit.button(t('tag.addbtn'), 'data-mp-atag', () => A.commit(OP.placeTags([{ target: a.guid, paper: R.tag.paper }]), meta('tag.area', 'placed'))));
         return { title: t('area') };
       }
@@ -682,9 +733,13 @@ export function mountSpaces(modelUi) {
       const list = R.areas.slice().sort((a, b) => a.scheme.localeCompare(b.scheme) || String(lv.get(a.storey)).localeCompare(String(lv.get(b.storey))) || a.number.localeCompare(b.number, undefined, { numeric: true }));
       const total = list.reduce((s, a) => s + a.area, 0);
       R.schedList = list;
-      return { areas: { title: t('sched.areas'), head: [t('f.scheme'), t('f.number'), t('f.name'), t('f.type'), t('sched.level'), t('f.area'), t('f.perimeter')],
-        rows: list.map((a) => [t('scheme.' + a.scheme), a.number, a.name, a.type, lv.get(a.storey) || '', a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed'), a.enclosed ? L(a.perimeter) : '']),
-        nums: list.map((a) => [a.area, a.perimeter]), total: [t('sched.total'), '', '', '', '', fmtArea(total, A.units()), ''], note: t('sched.areas.note') } };
+      const sum = areaSums(list, R.schemes, (A.S.data?.levels || []).map((l) => ({ id: l.id, name: l.name })));
+      const cats = list.some((a) => catsOf(a.scheme).length);   // MW.1024: the Category column only when a scheme has a list
+      const row = (a) => [sname(a.scheme), a.number, a.name, a.type, lv.get(a.storey) || '', a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed'), a.enclosed ? L(a.perimeter) : '', ...(cats ? [catsOf(a.scheme).some((c) => c.code === a.category) ? a.category : ''] : [])];
+      const sumRow = (x) => [sname(x.scheme), '', t('sum.' + x.kind, { code: x.code, name: x.name || (x.kind === 'category' ? t('cat.none') : '') }).replace(/\s+/g, ' ').trim(), '', x.level === null ? t('sum.all') : lv.get(x.level) || '', fmtArea(x.area, A.units()), '', x.code];
+      return { areas: { title: t('sched.areas'), head: [t('f.scheme'), t('f.number'), t('f.name'), t('f.type'), t('sched.level'), t('f.area'), t('f.perimeter'), ...(cats ? [t('f.category')] : [])],
+        rows: [...list.map(row), ...sum.map(sumRow)],
+        nums: [...list.map((a) => [a.area, a.perimeter]), ...sum.map((x) => [x.area, 0])], total: [t('sched.total'), '', '', '', '', fmtArea(total, A.units()), '', ...(cats ? [''] : [])], note: t('sched.areas.note') } };
     },
     scheduleKeys: (name, i) => (name === 'areas' && R.schedList?.[i] ? [A.kb() + R.schedList[i].id] : []),
   });
@@ -698,12 +753,13 @@ export function mountSpaces(modelUi) {
     if (did) { e.preventDefault(); e.stopImmediatePropagation(); A.drawOverlay(); }
   }, true);
   // the words on the buttons, the CadCraft icon set (DU.1) when it is loaded
+  { const b = document.querySelector('[data-sp-areamenu]'); if (b) { b.title = t('dlg.title'); const sp = b.querySelector('span'); if (sp) sp.textContent = t('dlg.open'); } }
   const sum = document.querySelector('[data-space-tools] > summary');
   if (sum) { sum.title = t('menu.title'); const sp = sum.querySelector('span'); if (sp) sp.textContent = t('menu'); }
   for (const name of SPACE_TOOLS) { const b = document.querySelector(`[data-mtool="${name}"]`); if (b) { b.title = t('tool.' + name + '.title'); const sp = b.querySelector('span'); if (sp) sp.textContent = t('tool.' + name); } }
   const icons = () => { const set = globalThis.ccIconSet; if (!set?.node) return; for (const i of document.querySelectorAll('[data-space-tools] i[data-ccic]')) { const n = set.node(i.dataset.ccic); if (n) { n.dataset.ccic = i.dataset.ccic; i.replaceWith(n); } } };
   icons(); globalThis.addEventListener?.('cc-icon-set', icons);
   buildRows();
-  if (typeof window !== 'undefined') window.bimcraftSpaces = { state: R, read: () => { read(); return R; }, tagAll, makeGroupNow, finishSketch };
+  if (typeof window !== 'undefined') window.bimcraftSpaces = { state: R, read: () => { read(); return R; }, openDialog, tagAll, makeGroupNow, finishSketch };
   return { state: R };
 }

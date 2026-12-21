@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { handStrokes, handSegStrokes, handArcStrokes, passLook } from './hand-lines.js';
 import { layerPrimitives } from './wall-plan-graphics.js';
+import { FILL_ALPHA, fillLegendLayout } from './area-schemes.js';   // MW.1024
 import { dimensionFootprint } from './dimension-geometry.js';
 import { pickScene, FADE_GREY } from './anno-only.js';   // MW.77
 import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
@@ -55,7 +56,7 @@ export class PlanView {
     this.h = handlers;
     this.ctx = canvas.getContext('2d');
     this.scene = { walls: [], symbols: [], cut: [], below: [], rooms: [], dims: [] };
-    this.overlay = null; this.fitZones = null; this.fitGhost = null; this.livingDraw = null;
+    this.overlay = null; this.fitZones = null; this.fitGhost = null; this.fitRoute = null; this.pickPoint = null; this.livingDraw = null;
     this.markers = [];   // 0.6 DF.15: [{ p, kind: 'origin' | 'survey' | 'both', label }] (coords-ui.js planMarkers)
     this.selection = new Set();
     this.hover = null;
@@ -186,6 +187,8 @@ export class PlanView {
       c.setPointerCapture?.(e.pointerId);
       this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this._pointers.size === 2) { this._pinch = this.pinchState(); this._press = null; return; }
+      // 0.16 MW.1126: the Fit check's walking route asked for the next click as a point: this press is that point and does nothing else
+      if (e.button === 0 && this.pickPoint) { const f = this.pickPoint; this.pickPoint = null; this._press = null; f(this.toPlan(e.clientX, e.clientY)); return; }
       // a handler that returns true takes the press (dragging a door), so a left drag does not pan
       const claimed = e.button === 0 && !this.space && this.h.down?.(this.toPlan(e.clientX, e.clientY), e) === true;
       // which buttons pan: the input profile's (input-mouse.js; middle and right unless changed); Space or Drag pan: left too
@@ -336,6 +339,12 @@ export class PlanView {
         pic.corners.forEach((c, i) => { const s = S(c); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); });
         g.closePath(); g.stroke(); g.restore();
       }
+    }
+    // MW.1024: the color fill of rooms or areas, see-through, under the walls, the tags and the pick highlight
+    for (const f of this.scene.fills || []) {
+      g.save(); g.globalAlpha = FILL_ALPHA; g.fillStyle = f.color; g.beginPath();
+      for (const ring of [f.poly, ...(f.holes || [])]) { ring.forEach((q, i) => { const s = S(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); }
+      g.fill('evenodd'); g.restore();
     }
     // 0.14 MW.585: the site file's streets and paths (site-roads-ui.js): their surfaces and center lines, context under everything drawn; screen only
     const RD = this.noContext ? null : this.scene.siteRoads;
@@ -489,6 +498,7 @@ export class PlanView {
     this.drawCrop(g, sheet, ink2, S);
     this.drawMarkers(g, C, S);
     this.drawNorth(g, this.scene.inkColor || inkA, sheet);
+    this.drawFillLegend(g, C);   // MW.1024
     this.drawOverlay(g, { ink, ink2, action, poche }, S, path);
   }
   /** MW.69: the current pen's stroke as a hand-drawn polygon / polyline (model points); a second pass lighter. */
@@ -726,6 +736,27 @@ export class PlanView {
     // 0.13 MW.64: the fit check's zones (green passes, red does not) and the "Will it fit?" ghost; a drawing only, never part of the model
     for (const z of this.fitZones || []) { path(z.poly); g.fillStyle = z.ok ? '#2f9e44' : '#e03131'; g.globalAlpha = 0.28; g.fill(); g.globalAlpha = 1; g.strokeStyle = z.ok ? '#2f9e44' : '#e03131'; g.lineWidth = 1.2; g.stroke(); }
     if (this.fitGhost) { path(this.fitGhost); g.setLineDash([6, 4]); g.strokeStyle = C.action; g.lineWidth = 2; g.stroke(); g.setLineDash([]); }
+    // 0.16 MW.1126: the walking route from the Fit check: a polyline with a round start and a square end, and at the narrowest place a diamond
+    // with a bar across it and its label (shape and words, not colour alone); a drawing only, never part of the model
+    const fr = this.fitRoute;
+    if (fr?.path?.length > 1) {
+      const col = fr.ok ? '#1c7ed6' : '#e8590c', P = fr.path.map((q) => S(q));
+      g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+      g.strokeStyle = this.colors()['--sheet'] || '#fff'; g.lineWidth = 6; g.globalAlpha = 0.8; g.beginPath(); P.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.stroke(); g.globalAlpha = 1;
+      g.strokeStyle = col; g.lineWidth = 3; g.setLineDash(fr.ok ? [] : [9, 5]); g.beginPath(); P.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.stroke(); g.setLineDash([]);
+      g.fillStyle = col; g.beginPath(); g.arc(P[0].x, P[0].y, 6, 0, Math.PI * 2); g.fill();
+      const e = P[P.length - 1]; g.fillRect(e.x - 6, e.y - 6, 12, 12);
+      if (fr.narrow?.at) {
+        const n = S(fr.narrow.at), sheet = this.colors()['--sheet'] || '#fff';
+        g.beginPath(); g.moveTo(n.x, n.y - 10); g.lineTo(n.x + 10, n.y); g.lineTo(n.x, n.y + 10); g.lineTo(n.x - 10, n.y); g.closePath(); g.fillStyle = sheet; g.fill(); g.strokeStyle = '#e03131'; g.lineWidth = 2.5; g.stroke();
+        g.beginPath(); g.moveTo(n.x - 5, n.y); g.lineTo(n.x + 5, n.y); g.stroke();
+        if (fr.narrow.label) {
+          g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'bottom';
+          const tw = g.measureText(fr.narrow.label).width; g.fillStyle = sheet; g.globalAlpha = 0.9; g.fillRect(n.x + 12, n.y - 28, tw + 6, 17); g.globalAlpha = 1; g.fillStyle = '#c92a2a'; g.fillText(fr.narrow.label, n.x + 15, n.y - 13);
+        }
+      }
+      g.restore();
+    }
     // 0.13 MW.100: what a Living finding measured (the kitchen triangle, the free turning circle, the narrow place); a drawing only
     const ld = this.livingDraw;
     if (ld) {
@@ -737,6 +768,8 @@ export class PlanView {
         g.setLineDash([]); for (const q of ld.points) { const s = mk(q); g.beginPath(); g.arc(s.x, s.y, 4, 0, Math.PI * 2); g.fill(); }
       } else if (ld.kind === 'circle') {
         const c = mk([ld.x, ld.y]); g.globalAlpha = 0.15; g.beginPath(); g.arc(c.x, c.y, ld.r * this.scale, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(c.x, c.y, ld.r * this.scale, 0, Math.PI * 2); g.stroke();
+      } else if (ld.kind === 'area' && ld.points?.length >= 3) {   // 0.16 MW.1041: the swing or landing of a door
+        g.globalAlpha = 0.22; g.beginPath(); ld.points.forEach((q, i) => { const s = mk(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fill(); g.globalAlpha = 1; g.lineWidth = 1.2; g.stroke();
       } else if (ld.kind === 'point') {
         const c = mk([ld.x, ld.y]); g.beginPath(); g.arc(c.x, c.y, 9, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(c.x, c.y, 3, 0, Math.PI * 2); g.fill();
       }
@@ -789,6 +822,22 @@ export class PlanView {
       lines.forEach((l, i) => g.fillText(l, x + 5, y + 3 + i * 16));
     }
   }
+  /** MW.1024: the legend of the color fill, at the bottom left corner of the pane (text in the pane's pixels, code always written). */
+  drawFillLegend(g, C) {
+    const lg = this.scene.fillLegend;
+    if (!lg?.rows?.length) return;
+    const L = fillLegendLayout(lg), u = Math.min(3.6, Math.max(2, (this.h2 - 16) / L.h)), x0 = 8, y0 = Math.max(8, this.h2 - L.h * u - 8);
+    g.save();
+    g.fillStyle = C['--sheet'] || '#fff'; g.globalAlpha = 0.92; g.fillRect(x0, y0, L.w * u, L.h * u); g.globalAlpha = 1;
+    g.strokeStyle = C['--line'] || '#999'; g.lineWidth = 1; g.strokeRect(x0, y0, L.w * u, L.h * u);
+    g.textBaseline = 'alphabetic';
+    for (const it of L.items) {
+      if (it.t === 'box') { g.fillStyle = C['--sheet'] || '#fff'; g.fillRect(x0 + it.x * u, y0 + it.y * u, it.w * u, it.h * u); g.globalAlpha = FILL_ALPHA; g.fillStyle = it.raw; g.fillRect(x0 + it.x * u, y0 + it.y * u, it.w * u, it.h * u); g.globalAlpha = 1; g.strokeStyle = C['--ink-2'] || '#666'; g.strokeRect(x0 + it.x * u, y0 + it.y * u, it.w * u, it.h * u); continue; }
+      g.fillStyle = C['--ink'] || '#111'; g.font = (it.bold ? '600 ' : '') + Math.round(3.1 * u) + 'px system-ui, sans-serif'; g.textAlign = it.right ? 'right' : 'left';
+      g.fillText(it.s, x0 + it.x * u, y0 + it.y * u);
+    }
+    g.restore();
+  }
   /** MW.246: on a view with a turn set, where true north is: an arrow at the top right. */
   drawNorth(g, ink, sheet) {
     const n = this.scene.north;
@@ -805,20 +854,20 @@ export class PlanView {
   /** The plan as a picture (print / PDF): the same drawing at a scale, on a white sheet. → canvas */
   snapshot(widthPx = 2400, box = null) {   // box (page mm): MW.320, a study's frames share one extent
     const bb = box || this.bounds() || { x0: 0, y0: 0, x1: 10000, y1: 10000 };
-    const keep = { ld: this.livingDraw, cx: this.cx, cy: this.cy, scale: this.scale, w: this.w, h2: this.h2, dpr: this.dpr, ctx: this.ctx, overlay: this.overlay, sel: this.selection, hover: this.hover, markers: this.markers, fz: this.fitZones, fg: this.fitGhost };
+    const keep = { ld: this.livingDraw, cx: this.cx, cy: this.cy, scale: this.scale, w: this.w, h2: this.h2, dpr: this.dpr, ctx: this.ctx, overlay: this.overlay, sel: this.selection, hover: this.hover, markers: this.markers, fz: this.fitZones, fg: this.fitGhost, fr: this.fitRoute };
     const pad = 0.06, W = bb.x1 - bb.x0, H = bb.y1 - bb.y0;
     const c = document.createElement('canvas');
     c.width = widthPx; c.height = Math.round(widthPx * (H + 2 * pad * W) / (W * (1 + 2 * pad)));
     this.ctx = c.getContext('2d'); this.w = c.width; this.h2 = c.height; this.dpr = 1;
     this.scale = Math.min(c.width / (W * (1 + 2 * pad)), c.height / (H + 2 * pad * W));
     this.cx = (bb.x0 + bb.x1) / 2; this.cy = (bb.y0 + bb.y1) / 2;
-    this.overlay = null; this.fitZones = null; this.fitGhost = null; this.livingDraw = null; this.selection = new Set(); this.hover = null; this.markers = [];   // MW.64: a print never carries the fit check's zones
+    this.overlay = null; this.fitZones = null; this.fitGhost = null; this.fitRoute = null; this.livingDraw = null; this.selection = new Set(); this.hover = null; this.markers = [];   // MW.64: a print never carries the fit check's zones
     this.noContext = true;   // MW.585: nor the site's roads
     const grid = this.gridUnit; this.gridUnit = 1e12;
     this.draw();
     const pxPerMm = this.scale;
     this.gridUnit = grid; this.noContext = false;
-    Object.assign(this, { cx: keep.cx, cy: keep.cy, scale: keep.scale, w: keep.w, h2: keep.h2, dpr: keep.dpr, ctx: keep.ctx, overlay: keep.overlay, selection: keep.sel, hover: keep.hover, markers: keep.markers, fitZones: keep.fz, fitGhost: keep.fg, livingDraw: keep.ld });
+    Object.assign(this, { cx: keep.cx, cy: keep.cy, scale: keep.scale, w: keep.w, h2: keep.h2, dpr: keep.dpr, ctx: keep.ctx, overlay: keep.overlay, selection: keep.sel, hover: keep.hover, markers: keep.markers, fitZones: keep.fz, fitGhost: keep.fg, fitRoute: keep.fr, livingDraw: keep.ld });
     this.render();
     return { canvas: c, pxPerMm };
   }

@@ -8,6 +8,8 @@
  *       Guide line [data-ev-tool=guide] with its row [data-evgd-row]: Draw [data-evgd-way] level | upright | two | angle | edit | remove, Angle [data-evgd-angle],
  *       (MW.606) Bisector, and Circle: click the center, then the rim or type the Radius [data-evgd-radius] and press Enter; a circle guide of the view (scope view, c = [x, z]) that
  *       tools snap to (center, rim, crossings); Edit: the square moves it, the circle on the rim sets the radius.
+ *       (MW.1092) Arc (three points): click the start, a point the arc passes through, then the end; an arc guide of the view (scope view, arc.c = [x, z]) drawn as a path, that tools snap to
+ *       (start, middle, end, center, rim, crossings inside the sweep); Edit: round grips on the start, middle and end reshape it, the square moves it.
  *       Colour [data-evgd-color], Dash [data-evgd-dash], Delete guides in this view [data-evgd-delview]. Level and upright guides are the snap targets of the
  *       other tools in the view (a window's sill and sides, a section's wall, a dimension, a level), once Snap to guides is on (the plan's row).
  *       Own guides (scope view) are stored per view; the model guides of the plan are shown as upright lines where they cross the view's line, read only.
@@ -25,12 +27,12 @@ const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) n.setAttribute(k, String(v)); return n; };
 const api = () => window.bimcraftGuides?.api || null;
 const dashAttr = (style, k = 1) => (G.DASH[style.dash] || []).map((v) => (v * k).toFixed(1)).join(' ');
-const WAYS = ['level', 'upright', 'two', 'angle', 'bisector', 'circle', 'edit', 'remove'];
+const WAYS = ['level', 'upright', 'two', 'angle', 'bisector', 'circle', 'arc', 'edit', 'remove'];
 
 export function mountGuideViews(modelUi) {
   const EV = typeof window !== 'undefined' ? window.bimcraftElevEdit : null;
   if (!EV?.plug) return null;
-  const T = { way: 'level', angle: 45, a: null, b1: null, pend: null, radius: null, sel: null, drag: null, at: null, row: null, snaps: [] };
+  const T = { way: 'level', angle: 45, a: null, b1: null, pend: null, radius: null, apts: [], sel: null, drag: null, at: null, row: null, snaps: [] };
   let K = null;
   const A = () => K.A, Rv = () => K.R;
   const t = (k, v) => api()?.t(k, v) ?? k;
@@ -44,16 +46,18 @@ export function mountGuideViews(modelUi) {
     return G.viewGuides(a.list(), Rv().key, F);
   };
   function lines() {
-    return everyG().filter((l) => !l.circle).map((l) => ({ id: l.id, own: l.own, g: l.g, p: [l.p[0], l.own ? l.p[1] - base() : 0], d: l.d, z: l.own }));
+    return everyG().filter((l) => !l.circle && !l.arc).map((l) => ({ id: l.id, own: l.own, g: l.g, p: [l.p[0], l.own ? l.p[1] - base() : 0], d: l.d, z: l.own }));
   }
   /** MW.606: the circle guides of this view, centers in the panel's axes. */
   const rings = () => everyG().filter((l) => l.circle).map((l) => ({ id: l.id, own: true, circle: true, g: l.g, c: [l.c[0], l.c[1] - base()], r: l.r }));
-  const everything = () => lines().concat(rings());
+  /** MW.1092: the arc guides of this view, centers in the panel's axes. */
+  const arcs = () => everyG().filter((l) => l.arc).map((l) => ({ id: l.id, own: true, arc: true, g: l.g, c: [l.c[0], l.c[1] - base()], r: l.r, a0: l.a0, a1: l.a1 }));
+  const everything = () => lines().concat(rings(), arcs());
   const tolMm = () => { const sv = Rv().dlg?.querySelector('[data-ev-svg]'), w = sv?.getBoundingClientRect().width || 800; return (Rv().vb?.[2] || 10000) / w * 8; };
   /** A panel point caught by a guide (crossing first, then on it), by the view's own targets, else to 10 mm. */
   function caught(p) {
     const a = api(), ls = lines(), rs = rings();
-    if (a?.snapIn(Rv().key) && (ls.length || rs.length)) { const h = G.snapView(p, ls, rs, tolMm()); if (h) return { p: h.p, kind: h.kind }; }
+    if (a?.snapIn(Rv().key) && (ls.length || rs.length || arcs().length)) { const h = G.snapView(p, ls, rs, tolMm(), arcs()); if (h) return { p: h.p, kind: h.kind }; }
     const Tg = snapTargets(Rv().items);
     return { p: [snapTo(p[0], Tg.xs), snapTo(p[1], Tg.ys)], kind: 'free' };
   }
@@ -76,10 +80,24 @@ export function mountGuideViews(modelUi) {
     T.pend = null;
     return ok2;
   };
+  const addArc = (a) => {
+    const api0 = api();
+    if (!api0 || !a) return false;
+    const one = { id: G.newId(), scope: 'view', level: '', view: Rv().key, arc: { c: toFile(a.c), r: a.r, a0: a.a0, a1: a.a1 } };
+    const ok2 = K.commit(saveGuidesOp([...api0.list(), one]), t('tool'));
+    if (ok2) { T.sel = one.id; }
+    T.apts = [];
+    return ok2;
+  };
   const SPANV = 1e7;
   const seg = (l) => [l.p[0] - l.d[0] * SPANV, l.p[1] - l.d[1] * SPANV, l.p[0] + l.d[0] * SPANV, l.p[1] + l.d[1] * SPANV];
   const draggedLine = (l, d = T.drag) => {
     if (!d || d.id !== l.id || !d.now) return l;
+    if (l.arc) {
+      if (['start', 'mid', 'end'].includes(d.kind)) { const a = G.arcBy(l, d.kind, d.now); return a ? { ...l, c: a.c, r: a.r, a0: a.a0, a1: a.a1 } : l; }
+      if (d.kind === 'at') return { ...l, c: [d.now[0], d.now[1]] };
+      return { ...l, c: [l.c[0] + d.now[0] - d.from[0], l.c[1] + d.now[1] - d.from[1]] };
+    }
     if (l.circle) {
       if (d.kind === 'turn') return G.radiusTo(l, d.now);
       if (d.kind === 'at') return { ...l, c: [d.now[0], d.now[1]] };
@@ -100,19 +118,31 @@ export function mountGuideViews(modelUi) {
     const rect = [vb[0], -(vb[1] + vb[3]), vb[0] + vb[2], -vb[1]], st = a.style(), layer = S('g', { 'data-evgd': '' });
     const px = vb[2] / (Rv().dlg.querySelector('[data-ev-svg]')?.getBoundingClientRect().width || 800);
     for (const l0 of everything()) {
-      const l = draggedLine(l0), c = l.circle ? true : G.clip({ p: l.p, d: l.d }, rect);
+      const l = draggedLine(l0), c = l.circle || l.arc ? true : G.clip({ p: l.p, d: l.d }, rect);
       if (!c) continue;
       const picked = T.sel === l.id && T.way === 'edit' && Rv().tool === 'guide';
-      const n = l.circle ? S('circle', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': '1', 'data-evgd-ring': '1', cx: l.c[0].toFixed(1), cy: Y(l.c[1]).toFixed(1), r: l.r.toFixed(1), fill: 'none', 'pointer-events': 'none' }) : S('line', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': l.own ? '1' : '0', x1: c[0][0].toFixed(1), y1: Y(c[0][1]).toFixed(1), x2: c[1][0].toFixed(1), y2: Y(c[1][1]).toFixed(1), 'pointer-events': 'none' });
+      const n = l.arc ? S('path', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': '1', 'data-evgd-arc': '1', d: pathOf(G.arcPolyline(l), Y), fill: 'none', 'pointer-events': 'none' }) : l.circle ? S('circle', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': '1', 'data-evgd-ring': '1', cx: l.c[0].toFixed(1), cy: Y(l.c[1]).toFixed(1), r: l.r.toFixed(1), fill: 'none', 'pointer-events': 'none' }) : S('line', { class: 'ev-guide', 'data-evgd-line': l.id, 'data-evgd-own': l.own ? '1' : '0', x1: c[0][0].toFixed(1), y1: Y(c[0][1]).toFixed(1), x2: c[1][0].toFixed(1), y2: Y(c[1][1]).toFixed(1), 'pointer-events': 'none' });
       n.style.stroke = picked ? 'var(--action, #1f8fc4)' : st.color; n.style.strokeWidth = picked ? '2' : '1'; n.style.vectorEffect = 'non-scaling-stroke'; n.style.strokeDasharray = dashAttr(st);
       layer.append(n);
-      if (picked) {
+      if (picked && l.arc) {
+        const e3 = G.arcPoints(l);
+        layer.append(S('rect', { class: 'ev-guide-grip', 'data-evgd-grip': 'at', x: l.c[0] - 5 * px, y: Y(l.c[1]) - 5 * px, width: 10 * px, height: 10 * px, fill: 'var(--sheet, #fff)', stroke: 'var(--action, #1f8fc4)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
+        for (const k of ['start', 'mid', 'end']) layer.append(S('circle', { class: 'ev-guide-grip', 'data-evgd-grip': k, cx: e3[k][0], cy: Y(e3[k][1]), r: 5 * px, fill: 'var(--sheet, #fff)', stroke: 'var(--action, #1f8fc4)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
+      } else if (picked) {
         const gr = G.gripsOf(l, 60 * px);
         layer.append(S('rect', { class: 'ev-guide-grip', 'data-evgd-grip': 'at', x: gr.at[0] - 5 * px, y: Y(gr.at[1]) - 5 * px, width: 10 * px, height: 10 * px, fill: 'var(--sheet, #fff)', stroke: 'var(--action, #1f8fc4)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }),
           S('circle', { class: 'ev-guide-grip', 'data-evgd-grip': 'turn', cx: gr.turn[0], cy: Y(gr.turn[1]), r: 5 * px, fill: 'var(--sheet, #fff)', stroke: 'var(--action, #1f8fc4)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
       }
     }
     g.append(layer);
+  }
+  const pathOf = (pl, Yf) => pl.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + Yf(q[1]).toFixed(1)).join(' ');
+  /** The ghost arc (the ghost layer draws with y down: −z). */
+  function ghostArc(a, pts) {
+    const gh = Rv().dlg?.querySelector('[data-ev-ghost]');
+    if (!gh) return;
+    const pl = a ? G.arcPolyline(a) : pts && pts.length > 1 ? pts : [];
+    gh.replaceChildren(...(pl.length > 1 ? [S('path', { class: 'ev-ghost', d: pathOf(pl, (z) => -z), fill: 'none' })] : []));
   }
   function ghostRing(c, r) {
     const gh = Rv().dlg?.querySelector('[data-ev-ghost]');
@@ -130,7 +160,7 @@ export function mountGuideViews(modelUi) {
     let best = null;
     for (const l of everything()) {
       if (!l.own) continue;
-      const d = l.circle ? Math.abs(Math.hypot(p[0] - l.c[0], p[1] - l.c[1]) - l.r) : Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0]));
+      const d = l.arc ? Math.hypot(p[0] - G.onArc(l, p)[0], p[1] - G.onArc(l, p)[1]) : l.circle ? Math.abs(Math.hypot(p[0] - l.c[0], p[1] - l.c[1]) - l.r) : Math.abs(l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0]));
       if (d <= tolMm() && (!best || d < best.d)) best = { l, d };
     }
     return best?.l || null;
@@ -144,7 +174,11 @@ export function mountGuideViews(modelUi) {
     const way = T.way;
     if (way === 'edit') {
       const cur = everything().find((l) => l.id === T.sel && l.own), px = tolMm() / 8;
-      if (cur) {
+      if (cur && cur.arc) {
+        const e3 = G.arcPoints(cur), tol = tolMm() * 1.2;
+        for (const k of ['start', 'mid', 'end']) if (Math.hypot(p[0] - e3[k][0], p[1] - e3[k][1]) <= tol) { T.drag = { id: cur.id, kind: k, from: p, now: null }; return true; }
+        if (Math.hypot(p[0] - cur.c[0], p[1] - cur.c[1]) <= tol) { T.drag = { id: cur.id, kind: 'at', from: p, now: null }; return true; }
+      } else if (cur) {
         const gr = G.gripsOf(cur, 60 * px), tol = tolMm() * 1.2;
         if (Math.hypot(p[0] - gr.at[0], p[1] - gr.at[1]) <= tol) { T.drag = { id: cur.id, kind: 'at', from: p, now: null }; return true; }
         if (Math.hypot(p[0] - gr.turn[0], p[1] - gr.turn[1]) <= tol) { T.drag = { id: cur.id, kind: 'turn', from: p, now: null }; return true; }
@@ -166,6 +200,13 @@ export function mountGuideViews(modelUi) {
     if (way === 'level') add(G.level(q));
     else if (way === 'upright') add(G.upright(q));
     else if (way === 'angle') { if (!Number.isFinite(T.angle)) { say('err.angle'); return true; } add(G.atAngle(q, T.angle)); }
+    else if (way === 'arc') {
+      if (T.apts.length && Math.hypot(q[0] - T.apts[T.apts.length - 1][0], q[1] - T.apts[T.apts.length - 1][1]) < 1e-6) { say('err.same'); return true; }
+      if (T.apts.length < 2) { T.apts.push(q); say(T.apts.length > 1 ? 'hint.arc3' : 'hint.arc2'); K.draw(); return true; }
+      const a2 = G.arcThrough(T.apts[0], T.apts[1], q);
+      if (!a2) { say('err.online'); return true; }
+      addArc(a2); ghostArc(null); say('hint.arc');
+    }
     else if (way === 'circle') {
       if (!T.pend) { T.pend = q; say('hint.circle2'); K.draw(); return true; }
       const r = Math.hypot(q[0] - T.pend[0], q[1] - T.pend[1]);
@@ -198,7 +239,13 @@ export function mountGuideViews(modelUi) {
       d.now = d.kind === 'slide' ? p : caught(p).p;
       d.deg = e?.shiftKey ? 0 : 15;
       const l = everything().find((x) => x.id === d.id);
-      if (l && l.circle) { const n = draggedLine(l); ghostRing(n.c, n.r); } else if (l) ghostLine(draggedLine(l));
+      if (l && l.arc) ghostArc(draggedLine(l)); else if (l && l.circle) { const n = draggedLine(l); ghostRing(n.c, n.r); } else if (l) ghostLine(draggedLine(l));
+      return true;
+    }
+    if (T.way === 'arc' && T.apts.length) {
+      const q = caught(p).p, a2 = T.apts.length > 1 ? G.arcThrough(T.apts[0], T.apts[1], q) : null;
+      ghostArc(a2, [T.apts[T.apts.length - 1], q]);
+      say(T.apts.length > 1 ? 'hint.arc3' : 'hint.arc2');
       return true;
     }
     if (T.way === 'circle' && T.pend) { const q = caught(p).p, r = Number.isFinite(T.radius) && T.radius > 0 && T.typed ? T.radius : Math.hypot(q[0] - T.pend[0], q[1] - T.pend[1]); ghostRing(T.pend, r); say('hint.len', { len: api().fmt(r) }); return true; }
@@ -218,6 +265,11 @@ export function mountGuideViews(modelUi) {
     Rv().dlg?.querySelector('[data-ev-ghost]')?.replaceChildren();
     if (!a || !l || !d.now) { K.draw(); return true; }
     const n = draggedLine(l, d), g = a.list().find((x) => x.id === d.id);
+    if (g && l.arc) {
+      if (n.r === l.r && n.c[0] === l.c[0] && n.c[1] === l.c[1] && n.a0 === l.a0 && n.a1 === l.a1) { K.draw(); return true; }
+      K.commit(saveGuidesOp(a.list().map((x) => (x.id === d.id ? { ...x, arc: { c: toFile(n.c), r: n.r, a0: n.a0, a1: n.a1 } } : x))), t('tool'));
+      return true;
+    }
     if (g && l.circle) {
       if (n.r === l.r && n.c[0] === l.c[0] && n.c[1] === l.c[1]) { K.draw(); return true; }
       K.commit(saveGuidesOp(a.list().map((x) => (x.id === d.id ? { ...x, c: toFile(n.c), r: n.r } : x))), t('tool'));
@@ -247,7 +299,7 @@ export function mountGuideViews(modelUi) {
   // ---- the row under the bar
   function panel() {
     const sel = (attr, label, opts, onSet) => { const s = el('select', { className: 'bc-mb-select field-cc', [attr]: '', 'aria-label': label }, ...opts.map(([v, l]) => el('option', { value: v }, l))); s.addEventListener('change', () => onSet(s.value)); return s; };
-    const way = sel('data-evgd-way', t('f.way'), WAYS.map((w) => [w, t('vway.' + w)]), (v) => { T.way = v; T.a = null; T.b1 = null; T.pend = null; ghostRing(null); K.draw(); K.setTool('guide'); });
+    const way = sel('data-evgd-way', t('f.way'), WAYS.map((w) => [w, t('vway.' + w)]), (v) => { T.way = v; T.a = null; T.b1 = null; T.pend = null; T.apts = []; ghostRing(null); K.draw(); K.setTool('guide'); });
     const ang = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, 'data-evgd-angle': '', 'aria-label': t('f.angle'), value: String(T.angle) });
     ang.addEventListener('change', () => { const v = Number(String(ang.value).replace(',', '.').replace(/[^\d.+-]/g, '')); if (Number.isFinite(v)) T.angle = v; else say('err.angle'); ang.value = String(T.angle); });
     const color = sel('data-evgd-color', t('f.color'), G.COLORS.map((c, i) => [c, t('color.' + i)]), () => style());
@@ -288,10 +340,10 @@ export function mountGuideViews(modelUi) {
   K = EV.plug({
     buttons: ({ setTool, icon }) => [el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-tool': 'guide', 'aria-pressed': 'false', title: t('tool.title'), onClick: () => setTool('guide') }, icon('bi-border-all'), ' ' + t('tool'))],
     panel,
-    hint: (tool) => (tool === 'guide' ? t(T.way === 'circle' ? (T.pend ? 'hint.circle2' : 'hint.circle') : T.way === 'two' ? (T.a ? 'hint.two2' : 'hint.two') : T.way === 'edit' ? 'hint.vedit' : T.way === 'remove' ? 'hint.remove' : 'hint.v' + T.way) : null),
+    hint: (tool) => (tool === 'guide' ? t(T.way === 'arc' ? (T.apts.length > 1 ? 'hint.arc3' : T.apts.length ? 'hint.arc2' : 'hint.arc') : T.way === 'circle' ? (T.pend ? 'hint.circle2' : 'hint.circle') : T.way === 'two' ? (T.a ? 'hint.two2' : 'hint.two') : T.way === 'edit' ? 'hint.vedit' : T.way === 'remove' ? 'hint.remove' : 'hint.v' + T.way) : null),
     draw: evDraw, down, move, up, remove,
-    toolChanged: (name) => { T.a = null; T.b1 = null; T.pend = null; T.drag = null; if (name !== 'guide') T.sel = null; syncRow(); },
-    escape: () => { if (Rv().tool === 'guide' && (T.a || T.drag || T.pend)) { T.a = null; T.pend = null; T.drag = null; ghostRing(null); K.draw(); return true; } return false; },
+    toolChanged: (name) => { T.apts = []; T.a = null; T.b1 = null; T.pend = null; T.drag = null; if (name !== 'guide') T.sel = null; syncRow(); },
+    escape: () => { if (Rv().tool === 'guide' && (T.a || T.drag || T.pend || T.apts.length)) { T.apts = []; T.a = null; T.pend = null; T.drag = null; ghostRing(null); K.draw(); return true; } return false; },
     targets: () => { const a = api(); if (!a || !a.snapIn(Rv().key) || !ok()) return null; return G.targetsOf(lines()); },
     snapTo: (v, axis) => {
       const a = api(); if (!a || !a.snapIn(Rv().key) || !ok()) return null;
@@ -317,7 +369,7 @@ export function mountGuideViews(modelUi) {
     },
   });
   window.addEventListener('bimcraft-guides', () => { if (Rv().dlg && !T.drag) K.draw(); });
-  if (typeof window !== 'undefined') window.bimcraftGuideViews = { state: T, lines, rings, kit: K };
+  if (typeof window !== 'undefined') window.bimcraftGuideViews = { state: T, lines, rings, arcs, kit: K };
   return { state: T };
 }
 

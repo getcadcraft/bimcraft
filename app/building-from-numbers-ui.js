@@ -45,7 +45,6 @@ export function numbersBlock({ units }) {
       const spec = { shape: shape.value, width: len('width'), depth: len('depth'), floors, floorHeight, roof: roof.value, pitch: Number(pitch.value), overhang: len('overhang'), wallType };
       if (spec.shape !== 'rect') { const a = len('wingWidth'), b = len('wingDepth'); if (a) spec.wingWidth = a; if (b) spec.wingDepth = b; }
       let bad = specProblem(spec);
-      if (!bad && spec.roof === 'barrel' && spec.shape !== 'rect') bad = 'res.err.barrelrect';
       return bad ? { bad } : { spec };
     },
   };

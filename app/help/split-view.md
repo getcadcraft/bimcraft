@@ -34,5 +34,5 @@ While a model is open, the four views show it. {{ui:Top}}, {{ui:Front}} and {{ui
 ## Common mistakes
 
 - **My click did nothing.** It made that pane active. Click again to pick or draw.
-- **I see one view, not four.** A plan, a drawing sheet, a Revit card or a folder report is on screen, or a plan sits beside the 3D view (Tile Views). Those stay one view and split again when the 3D view comes back.
+- **I see one view, not four.** A plan, a drawing sheet, a Revit card or a folder report is on screen, or a plan sits beside the 3D view (Tile Views). Those stay one view and split again when the 3D view comes back. For tiles that each show a view you choose, see [Tile Views and view sets](topic:view-sets).
 - **The Settings page says the style leaves something out.** Settings lists what a style does not use in this app, such as a ribbon the app does not have. The four views are not on that list.

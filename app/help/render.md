@@ -82,7 +82,7 @@ These settings are kept in this browser for the next picture. They are not saved
 
 ## Glass and other materials
 
-Under {{ui:Materials}}, every color on screen has a look: {{ui:Matte}}, {{ui:Satin}}, {{ui:Glossy}}, {{ui:Metal}}, {{ui:Polished metal}}, {{ui:Glass}} or {{ui:Frosted glass}}. Colors the IFC file makes see-through (window glazing, for example) start as {{ui:Glass}}.
+Under {{ui:Materials}}, every color on screen has a look: {{ui:Matte}}, {{ui:Satin}}, {{ui:Glossy}}, {{ui:Metal}}, {{ui:Polished metal}}, {{ui:Glass}}, {{ui:Frosted glass}} or {{ui:Glowing}}. {{ui:Glowing}} makes the color shine as a light of its own: choose it and a {{ui:Brightness}} control appears, with the steps {{ui:Soft}} (300), {{ui:Bright}} (1,500) and {{ui:Very bright}} (10,000) or a number of your own from 10 to 100,000, in candela per square meter (cd/m²). In the high-quality render a glowing color lights the walls, floor and things near it in its own color, darker with distance and with soft shadows behind objects; twice the number lights them about twice as much. With light mixing on, the mixer lists it as {{ui:Glowing surfaces}}, so you can turn it down alone. In the fast render a glowing color is drawn bright but lights nothing else, and a line under it says so. The colors of a cove's light strip are not offered {{ui:Glowing}}: the strip already lights the render through its own lamps. Colors the IFC file makes see-through (window glazing, for example) start as {{ui:Glass}}.
 
 :::note
 In the {{ui:Fast}} mode, glass and metal reflect the sky, not the rest of the model, and light does not bend through glass. The {{ui:High quality (path traced)}} mode below does both.
@@ -122,6 +122,12 @@ Windows of clear glass help the sky's light find its way into a room.
 
 The {{ui:Fast}} mode and the WebGL path tracer show the {{ui:Physical sky}} and {{ui:Sky picture (HDRI)}} as a clear sky and ignore light profiles.
 
+## A picture at the horizon
+
+With {{ui:Physical sky}} or {{ui:Sky picture (HDRI)}}, {{ui:Horizon picture}} sets a picture of hills or a skyline around the model, where the sky meets the ground. Press {{ui:Choose a picture…}} and take a PNG, JPEG or WebP file (not SVG, up to 64 MB). A wide, low picture works best, for example 6000 × 500 pixels, with the sky part left transparent so the real sky shows through; a picture with no transparent part fades out over its top degree. It wraps once around the model: {{ui:Turn}} says where its left edge starts, and {{ui:Height}} (2° to 45°) how high above the horizon its top row reaches. {{ui:Remove}} brings the plain horizon back.
+
+The picture is lit like the sky: its brightness follows the sky's, so a dusk sky gives a darker band than noon, and it shows in reflections. The sun is a separate light, so the picture never hides it, and a low sun behind the picture still lights the model: the picture does not cast shadows. Only the high-quality render on the graphics card and the render in the view draw it; the {{ui:Fast}} mode and the WebGL path tracer do not show it. It goes with the physical sky and sky pictures only. The picture is kept while the page is open, not saved: after a reload the name is shown and you choose the file again. The band is stored as fine as the sky is, so it looks soft in a close view; it is a backdrop, not a sharp picture.
+
 ## The camera
 
 {{ui:Camera}} sets the picture up like a photograph:
@@ -150,6 +156,12 @@ Projection, depth of field, two-point perspective and white balance need the pat
 - {{ui:PNG, 16 bits}}: the graded picture with finer steps between shades, for printing or further editing.
 - {{ui:EXR, every layer (32-bit float)}}: the picture as rendered (linear light, no grade) with every render element and light group as its own layer, for compositing programs.
 - {{ui:Render file (.ccrender, to grade again later)}}: everything the dialog needs to mix and grade the picture again. {{ui:Open a render file…}} brings it back, with its mix and its grade, without rendering.
+
+## Keep a picture and compare, copy, and a background picture
+
+{{ui:Keep this picture}} holds the finished picture while you change the settings and render again. After the next render {{ui:Compare}} shows the kept picture on the left and the new one on the right with a sliding divider: drag it, or use the arrow keys, to see what changed. Pictures of different sizes are compared at the new picture's shape, and the dialog says so. {{ui:Copy picture}} puts the shown picture on the clipboard (the browser may ask first).
+
+{{ui:Background picture}}, in the dialog under {{ui:Ground under the model}}, puts a photo or drawing behind the model. Choose a PNG, JPEG or WebP; it is cropped to the shape of the rendered picture, never stretched. The render's sky and ground are replaced by it, the model is drawn over it, and the shadow the model throws on the ground is kept: {{ui:Ground shadow strength}} sets how dark it falls on your picture. It works with Fast and with High quality. The picture is used by this dialog only and is not saved in the file; choose {{ui:Remove}} to go back to the sky. Glass keeps what it shows of the rendered sky, and if you switch {{ui:Ground under the model}} off there is no shadow to keep.
 
 ## Mix the lights after the render
 

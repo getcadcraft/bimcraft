@@ -22,7 +22,7 @@ import { ToolError } from './host.js';
 import { ModelWriter } from './model-write.js';
 import { t } from './i18n.js';
 import { describePlaced, describeFamily, compareSides } from './swap-check.js';
-import { purchaseList } from './purchase.js';
+import { purchaseList, parseLeadDays, addDays } from './purchase.js';
 import { setPurchaseOp, purchaseEntries } from './purchase-model.js';
 import { readEquipment, changeEquipment } from './mep/equipment.js';
 import { readPorts } from './mep/ports.js';
@@ -36,6 +36,9 @@ const PURCHASE = {
   price: { type: 'string', maxLength: 40, description: 'Unit price, a number (1250, 1 250,00).' }, currency: { type: 'string', maxLength: 3, description: 'ISO 4217 code: USD, EUR, GBP …' },
   leadDays: { type: 'string', maxLength: 20, description: 'Lead time: days, or "3 weeks", "1 month".' }, link: { type: 'string', maxLength: 500, description: 'The product page, http(s) only.' },
   quoted: { type: 'string', maxLength: 10, description: 'The quote date, YYYY-MM-DD.' }, note: { type: 'string', maxLength: 300 },
+  orderNo: { type: 'string', maxLength: 60, description: 'The order number of this placement\'s order (not kept with a Library object).' },
+  ordered: { type: 'string', maxLength: 10, description: 'The order date, YYYY-MM-DD.' }, due: { type: 'string', maxLength: 10, description: 'The due date, YYYY-MM-DD; when empty with an order date and a lead time it fills from them. Not before the order date.' },
+  received: { type: 'string', maxLength: 10, description: 'The date it arrived, YYYY-MM-DD.' },
 };
 
 export function productTools(env) {
@@ -106,7 +109,7 @@ export function productTools(env) {
     },
     {
       name: 'purchase_set', group: 'edit', rollbackPreview: true, title: 'Set purchase data',
-      description: 'Write the person\'s purchase data on products (GlobalIds of Library placements or MEP equipment), or on an in-line family (family id), as Properties › Purchase does: one undo step. Only figures the person gave or confirmed: never invent a price, lead time or supplier. Empty fields clear.',
+      description: 'Write the person\'s purchase data on products (GlobalIds of Library placements or MEP equipment), or on an in-line family (family id), as Properties › Purchase does: one undo step. Only figures the person gave or confirmed: never invent a price, lead time or supplier. Empty fields clear. Order fields (orderNo, ordered, due, received) belong to the placements given.',
       inputSchema: obj({ guids: { type: 'array', maxItems: 500, items: { type: 'string', minLength: 1, maxLength: 64 }, description: 'GlobalIds of the products (from products_list).' }, family: { type: 'string', maxLength: 40, description: 'Or an in-line family id: the data is kept on the family.' },
         purchase: { ...obj(Object.fromEntries(Object.entries(PURCHASE).map(([k, v]) => [k, { description: k, ...v }]))), description: 'The purchase data; a field left empty is cleared.' } }, ['purchase']),
       run: async (a) => {
@@ -114,7 +117,9 @@ export function productTools(env) {
         try {
           if (a.family) { const f = fam(a.family); await env.apply('purchase data of ' + f.name, saveFamily({ ...f, purchase: a.purchase })); return { family: f.id, purchase: familyById(f.id)?.purchase || null }; }
           if (!a.guids?.length) throw new ToolError('invalid_argument', 'Give guids or a family.');
-          await env.apply('purchase data', setPurchaseOp(a.guids, a.purchase));
+          const p = { ...a.purchase };
+          if (p.ordered && !p.due && p.leadDays) { const n = parseLeadDays(p.leadDays); if (n !== null && /^\d{4}-\d{2}-\d{2}$/.test(p.ordered)) p.due = addDays(p.ordered, n); }
+          await env.apply('purchase data', setPurchaseOp(a.guids, p));
         } catch (e) { if (e instanceof ToolError) throw e; throw new ToolError('invalid_argument', e?.key ? t(e.key) : String(e?.message || e)); }
         const w = W(ed);
         return { set: purchaseEntries(w).filter((x) => a.guids.includes(x.guid)).map((x) => ({ guid: x.guid, purchase: x.purchase })) };
@@ -122,12 +127,12 @@ export function productTools(env) {
     },
     {
       name: 'purchase_list', group: 'read', untrusted: true, title: 'Read the purchase list',
-      description: 'Schedules › Purchase list: one line per product (name, maker, model, supplier, part number, quantity, unit price, line total, lead time, product page) with the GlobalIds behind each line, totals per currency (never added across currencies), the longest lead time and how many lines have no price.',
-      inputSchema: obj({}),
-      run: () => {
+      description: 'Schedules › Purchase list: one line per product (name, maker, model, supplier, part number, quantity, unit price, line total, lead time, product page, order numbers, ordered and received quantities, due date, status: toorder, partordered, onorder, partreceived, received or late) with the GlobalIds behind each line, totals per currency (never added across currencies), money per state (to order, on order, received), the longest lead time and how many lines have no price.',
+      inputSchema: obj({ today: { type: 'string', maxLength: 10, description: 'Today as YYYY-MM-DD, to tell which lines are late; leave empty and none is reported late.' }, show: { type: 'string', enum: ['all', 'toorder', 'onorder', 'late', 'received'] } }),
+      run: (a = {}) => {
         const w = W(E());
-        const L = purchaseList(purchaseEntries(w).map((e) => (e.kind === 'generic' ? { ...e, name: t('purchase.generic', { kind: t('mep.valve.' + e.valveKind), size: e.size }) } : e)), { t });
-        return { head: L.head, lines: L.lines.map((x, i) => ({ row: L.rows[i], quantity: x.qty, total: x.total, currency: x.purchase.currency || '', guids: x.ids.map((id) => String(w.guidOf(id) || '')) })), totals: L.totals, longest_lead_days: L.lead, lines_without_price: L.missing };
+        const L = purchaseList(purchaseEntries(w).map((e) => (e.kind === 'generic' ? { ...e, name: t('purchase.generic', { kind: t('mep.valve.' + e.valveKind), size: e.size }) } : e)), { t, today: /^\d{4}-\d{2}-\d{2}$/.test(a.today || '') ? a.today : '', show: a.show || 'all' });
+        return { head: L.head, lines: L.lines.map((x, i) => ({ row: L.rows[i], status: x.late ? 'late' : x.state, ordered_quantity: x.orderedQty, received_quantity: x.receivedQty, due: x.due, orders: x.orders, quantity: x.qty, total: x.total, currency: x.purchase.currency || '', guids: x.ids.map((id) => String(w.guidOf(id) || '')) })), totals: L.totals, longest_lead_days: L.lead, lines_without_price: L.missing, money_by_state: L.status, late_lines: L.late };
       },
     },
   ];

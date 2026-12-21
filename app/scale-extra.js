@@ -383,6 +383,6 @@ export function scaleSizesIn(w, targets, k, report = {}) {
   for (const b of readBeams(w)) {
     if (!set.has(b.guid)) continue;
     if (own(b)) report.kept = (report.kept || 0) + 1;
-    else remakeBeam(w, { ...b, width: t1(b.width * k), depth: t1(b.depth * k) });
+    else remakeBeam(w, { ...b, width: t1(b.width * k), depth: t1(b.depth * k), endRise: t1((b.endRise || 0) * k) });   // MW.1083: the rise scales with the model
   }
 }

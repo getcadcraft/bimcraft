@@ -50,6 +50,18 @@ In the lab build (0.15). What the lot imposes can be held on the lot. With {{ui:
 
 - **The flood line in sections and elevations.** Every elevation and section draws each flood level as a dashed blue line with its name and height, and a second line at the flood level plus the freeboard when the freeboard is above zero. The lines go onto sheets and into their PDF. Each view has its own {{ui:Flood level lines}} box, on at first and shown once the site has a flood level. To leave the lines out of one view, click {{ui:Section / elevation graphics}} beside that view in the project browser, clear the box and save (an unrolled elevation has the same box in its own settings). A cropped view cuts the lines off like the rest of the drawing, and a line more than 100 m above or below what an uncropped view shows is left out. The lines are drawn whatever area the flood level covers. Interior elevations of a room do not show them.
 
+## Plot limits
+
+In the lab build (0.16). A plan often limits the height of the building, how much of the plot it may cover and how much floor it may have. With {{ui:Build}} › {{ui:Building line}} on, press {{ui:Plot limits…}}, beside Setbacks and Flood and utilities. Every figure is typed by you: nothing is looked up and no limit is built in. A box left empty is not checked.
+
+- **The three limits.** The greatest height, in the units shown, and the level it is measured from (the lowest level, or one you choose); the greatest coverage in percent; the greatest floor area ratio. Add a reference, such as the plan's name, and it is named in each warning.
+- **What the model has.** The table under the boxes updates as you type, before you save: for each limit what the model has, the limit, and what is left or over ("0.6 m left", "3 percent over").
+- **Height.** The highest top of any wall, less the elevation of the level it is measured from. The top of a roof is not read: when the model has a roof the dialog says so, and the height is that of the walls.
+- **Coverage.** The area inside the outer walls on the largest level, over the area of the site outline. Every building on the plot counts, a garage too, and parts outside the outline still count. When an upper floor juts out past the largest level, the dialog says it is not counted.
+- **Floor area ratio.** The area inside the outer walls on every level, added up, over the area of the site outline. Levels lower than the level the height is measured from (a basement) are left out; the dialog lists the levels counted.
+- **Without a site outline** the dialog asks you to draw it first and shows the height only.
+- **It warns and never refuses.** A limit that is passed gives a warning in Problems with the figure, the limit and the reference. Coverage and the ratio are compared as they are shown (0.1 percent, 0.01), so the dialog and Problems agree. Save is one undo step; clearing all four boxes removes the warnings and the limits from the file. The limits are kept on the site in the IFC file as the set CadCraft_SitePlot and come back when it is opened again.
+
 ## Add levels
 
 In the {{ui:Levels}} panel, {{ui:Add a level on top}} adds one, {{ui:Add a level below}} adds one under the lowest (a basement, at a negative elevation). {{ui:Add levels…}} adds several at once:

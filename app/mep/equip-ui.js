@@ -150,6 +150,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     set('[data-eq-z]', L(Q.z)); set('[data-eq-tag]', Q.tag);
   }
   function optionsFor(type, key) {
+    if (key === 'filter') return type.slice(7).split(',').map((c) => [c, t('mep.eq.cf.' + c)]);   // MW.1121: a filter depth in mm (mep.eq.c.25 is "25 kW")
     if (key === 'outlets') return type.slice(7).split(',').map((c) => [c, c]);   // a count of outlet pairs, not a size (mep.eq.c.3 is "3 in")
     if (type === 'nps') return Object.keys(STEEL).map((s) => [s, A.units() === 'mm' ? 'DN' + STEEL[s][3] : s + '"']);   // i18n-ignore: size marks
     if (type === 'sys:pipe') return Object.keys(PIPE_SYSTEMS).map((k) => [k, systemLabel('pipe', k)]);

@@ -38,6 +38,7 @@ import { round } from './model-write.js';
 import { readSite, ensureSite, planToSite, SITE_PSET, siteOutlineHooks } from './model-site.js';
 import { readWalls, wallOutlines } from './model-walls.js';
 import { floodProblems, utilityProblems } from './model-site-limits.js';
+import { plotProblems } from './model-site-plot.js';
 import { buildingLine, stripPolygon, wallFootprint, checkConstraints, cleanSetbacks, SERVITUDE_KINDS, ringArea } from './sitelines/sitelines.js';
 
 export { SERVITUDE_KINDS };
@@ -282,5 +283,6 @@ export function siteProblems(w, { walls = null, t = (k) => k, levelName = () => 
   }
   // MW.577: flood records and utility connections (model-site-limits.js); totals = the model's own demand figures, when the caller has them
   try { out.push(...floodProblems(w, { walls: ws, t, levelName, fmt: limits.fmt }), ...utilityProblems(w, { t, totals: limits.totals || {} }).problems); } catch (e) { /* the lines above stand */ }
+  try { out.push(...plotProblems(w, { walls: ws, t, fmt: limits.fmt })); } catch (e) { /* MW.1047: the lines above stand */ }
   return out;
 }

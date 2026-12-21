@@ -55,6 +55,7 @@ export function mountSchemaPick({ ST, ui, status }) {
   }
 
   const pick = {
+    ask,   // the same modal list for the other questions of Save as IFC (ifc-save-unit-ui.js)
     key() { const f = family(); if (!f) return null; if (S.fam !== f) { S.fam = f; S.key = defaultKeyFor(f, mem()); } return S.key; },
     needed() { const f = family(); const k = f && pick.key(); return !!k && !(k === 'IFC4X3_ADD2' ? f === 'IFC4X3' : k === 'IFC4' ? f === 'IFC4' : f === 'IFC2X3'); },
     /** The person's pick, with the note in a dialog when it has one. */

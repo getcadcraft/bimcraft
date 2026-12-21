@@ -6,7 +6,7 @@
  *
  * A HIT is one clash between two elements, named by their GlobalIds so it can be found again after the model is rebuilt:
  *   { id: 'gA|gB' (sorted), ga, gb, na, nb (names), ca, cb (classes), level (name), pt: [x, y, z] (IFC world, metres), depth (m),
- *     kind: 'hard' | 'soft', state: 'new' | 'active', approved?: true, by?, note?, at?, since?: ISO }
+ *     kind: 'hard' | 'soft' | 'touch', state: 'new' | 'active', approved?: true, by?, note?, at?, since?: ISO }
  * A RESULT is { v: 1, runAt, rules (rule set name | ''), tol (m), hits: [hit], resolved: [hit with state 'resolved'], groups: [group] }
  * A GROUP is { id, name, status: 'open' | 'review' | 'approved' | 'resolved', how: 'element' | 'level' | 'near' | 'hand', ids: [hit id] }
  *
@@ -45,7 +45,7 @@ export function toHits(raw, info, pt = (p) => p) {
     const swap = ga > gb;
     const [xa, xb] = swap ? [B, A] : [A, B];
     out.push({ id, ga: swap ? gb : ga, gb: swap ? ga : gb, na: str(xa.name), nb: str(xb.name), ca: str(xa.cls, 60), cb: str(xb.cls, 60),
-      level: str(A.level || B.level, 120), pt: pt(c.point).map((v) => num(v)), depth: num(c.depth), kind: c.kind === 'soft' ? 'soft' : 'hard', state: 'new' });
+      level: str(A.level || B.level, 120), pt: pt(c.point).map((v) => num(v)), depth: num(c.depth), kind: c.kind === 'soft' ? 'soft' : c.kind === 'touch' || c.touch ? 'touch' : 'hard', state: 'new' });
   }
   return out;
 }
@@ -74,7 +74,8 @@ export function compareRuns(prev, hits, { posTol = 0.01, at = null, rules = '', 
     if (!o) return { ...h, state: 'new', since: at || undefined };
     idMap.set(o.id, h.id);
     const k = { ...h, state: 'active', since: o.since || undefined };
-    if (o.approved) { k.approved = true; if (o.by) k.by = o.by; if (o.note) k.note = o.note; if (o.at) k.at = o.at; }
+    // a touch that has become an overlap is the same pair, changed: an approval given to the warning does not cover the overlap
+    if (o.approved && !(o.kind === 'touch' && h.kind !== 'touch')) { k.approved = true; if (o.by) k.by = o.by; if (o.note) k.note = o.note; if (o.at) k.at = o.at; }
     else if (o.note) k.note = o.note;
     if (o.id !== h.id) k.was = o.id;   // the id changed between the runs: matched by position
     return k;
@@ -175,7 +176,7 @@ export function setApproved(result, ids, on, { by = '', note = '', at = null } =
 /** Numbers for the panel: hits by state, approved, resolved since the last run, groups. */
 export function countsOf(result) {
   const h = result?.hits || [];
-  return { total: h.length, new: h.filter((x) => x.state === 'new').length, active: h.filter((x) => x.state === 'active').length, approved: h.filter((x) => x.approved).length,
+  return { total: h.length, touch: h.filter((x) => x.kind === 'touch').length, new: h.filter((x) => x.state === 'new').length, active: h.filter((x) => x.state === 'active').length, approved: h.filter((x) => x.approved).length,
     open: h.filter((x) => !x.approved).length, resolved: (result?.resolved || []).length, groups: (result?.groups || []).length };
 }
 export function groupRows(result) {
@@ -184,9 +185,15 @@ export function groupRows(result) {
     open: g.ids.filter((i) => live.has(i) && !live.get(i).approved).length }));
 }
 
+/** The line after a run: the clashes, and the pairs that only touch counted apart. raw = the run's rows, t = the words. */
+export function foundLine(raw, t) {
+  const w = raw.filter((c) => c.kind === 'touch' || c.touch).length;
+  return w ? t('clash.found', { n: raw.length - w }) + ' ' + t('clash.found.touch', { n: w }) : t('clash.found', { n: raw.length });
+}
+
 // ---- BCF ----
 const BCF_STATUS = { open: 'Open', review: 'Active', approved: 'Closed', resolved: 'Closed' };
-const hitLine = (h) => (h.na || h.ga) + ' x ' + (h.nb || h.gb) + (h.kind === 'soft' ? ' (clearance, ' + (Math.round(h.depth * 1000) / 1000) + ' m short)' : ' (overlap ' + (Math.round(h.depth * 1000) / 1000) + ' m)') + (h.level ? ', ' + h.level : '');
+const hitLine = (h) => (h.na || h.ga) + ' x ' + (h.nb || h.gb) + (h.kind === 'touch' ? ' (touching)' : h.kind === 'soft' ? ' (clearance, ' + (Math.round(h.depth * 1000) / 1000) + ' m short)' : ' (overlap ' + (Math.round(h.depth * 1000) / 1000) + ' m)') + (h.level ? ', ' + h.level : '');
 /**
  * One BCF topic per group, the hits of the group listed in its description and the elements of every hit in its viewpoint selection;
  * a hit outside every group is a topic of its own. Approved hits and resolved ones are left out unless asked for.
@@ -215,7 +222,7 @@ export function groupTopics(result, { author = '', guid, now = new Date().toISOS
 const cleanHit = (h) => {
   if (!h || typeof h !== 'object' || typeof h.id !== 'string' || !h.id) return null;
   const k = { id: str(h.id, 100), ga: str(h.ga, 60), gb: str(h.gb, 60), na: str(h.na), nb: str(h.nb), ca: str(h.ca, 60), cb: str(h.cb, 60), level: str(h.level, 120),
-    pt: Array.isArray(h.pt) && h.pt.length === 3 ? h.pt.map((v) => num(v)) : [0, 0, 0], depth: num(h.depth), kind: h.kind === 'soft' ? 'soft' : 'hard', state: ['new', 'active', 'resolved'].includes(h.state) ? h.state : 'active' };
+    pt: Array.isArray(h.pt) && h.pt.length === 3 ? h.pt.map((v) => num(v)) : [0, 0, 0], depth: num(h.depth), kind: h.kind === 'soft' || h.kind === 'touch' ? h.kind : 'hard', state: ['new', 'active', 'resolved'].includes(h.state) ? h.state : 'active' };
   if (h.approved === true) k.approved = true;
   for (const f of ['by', 'at', 'since', 'was', 'resolvedAt']) if (typeof h[f] === 'string' && h[f]) k[f] = h[f].slice(0, 120);
   if (typeof h.note === 'string' && h.note) k.note = h.note.slice(0, LIMITS.note);

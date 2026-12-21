@@ -30,4 +30,5 @@ Finish the faces of walls (paint, board, tile) and read how much of each finish 
 - The panel advises and never blocks.
 - Wall finishes also appear in {{ui:Schedules}} as Wall finishes by zone, by finish and by room.
 - A tile type also takes an {{ui:Adhesive (kg/m²)}} rate, a {{ui:Grout density (kg/L)}} and the {{ui:Spacers in a pack}}; its adhesive, grout and spacers are listed in the Finishing materials schedule. Grout needs a thickness on the finish layer. The start values are our own: check the product sheet. See [Room finishes and finish schedules](topic:room-finishes).
+- Tick {{ui:Use offcuts}} on a tiled wall finish type and the schedules gain a {{ui:Saved by offcuts}} column: a cut piece is taken from the leftover of an earlier cut of the same finish (zone after zone, in the order of the schedule) when it is large enough in both directions, with one joint lost to the saw, and each piece taken that way is one tile saved. Offcuts are not shared between a finish here and one in the Room finishes dialog.
 - Skirting, cornices and copings with a drawn shape along a wall are swept from a profile: see [Profiles and sweeps](topic:profiles-and-sweeps).

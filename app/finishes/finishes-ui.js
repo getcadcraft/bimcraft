@@ -194,6 +194,8 @@ export function mountWallFinishes(modelUi) {
       out.push(el('div', { className: 'bc-wf-row' }, tf('length', t('wfin.tile.length'), true), tf('width', t('wfin.tile.width'), true), tf('joint', t('wfin.tile.joint'), true), tf('waste', t('wfin.tile.waste'), false)));
       // 0.14 MW.220: what the tiles take. Each starts at our value, and is kept only once it is changed.
       const mf = (key, label) => { const n = el('input', { className: 'bc-input', type: 'text', inputmode: 'decimal', value: String(d.tile[key] ?? MATERIAL_DEFAULTS[key]), 'data-wf-tile': key }); n.addEventListener('input', () => { const s = n.value.trim().replace(',', '.'); if (s === '') delete d.tile[key]; else d.tile[key] = Number.isFinite(Number(s)) ? Number(s) : -1; }); return field(label, n); };
+      const oc = el('input', { type: 'checkbox', checked: !!d.tile.offcuts, 'data-wf-offcuts': '', 'aria-label': t('wfin.tile.offcuts') }); oc.addEventListener('change', () => { if (oc.checked) d.tile.offcuts = true; else delete d.tile.offcuts; });
+      out.push(el('div', { className: 'bc-wf-row' }, el('label', {}, oc, ' ', t('wfin.tile.offcuts'))));
       out.push(el('div', { className: 'bc-wf-row' }, mf('adhesive', t('wfin.tile.adhesive')), mf('density', t('wfin.tile.density')), mf('pack', t('wfin.tile.pack'))), el('p', { className: 'bc-wf-note' }, t('wfin.tile.hint')));
     }
     out.push(el('h3', {}, t('wfin.layers')), layerRows(d), btn(t('wfin.layer.add'), () => { d.layers.push({ role: 'finish', material: '', thickness: 0 }); render(); }, { 'data-wf-addlayer': '' }));

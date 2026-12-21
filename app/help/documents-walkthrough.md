@@ -3,7 +3,7 @@ title: Documents and revisions (the vault)
 summary: A step-by-step walk through one real job: put a project folder of IFC models under control, check a model out, change it, check it in with a note, send it for review, approve and release it, see the history and what uses it, what a second person sees while it is locked, and how it works with cloud folders.
 section: tasks
 order: 119
-keywords: move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, restore, zip, copy of the project, archive, archived, put away, bring back, find a file, search, filter, vault, documents, walkthrough, tutorial, check out, check in, revision, release, approve, lock, history, where used, ifc, model, cloud folder, project folder, two people, shared folder
+keywords: move to folder, move files, copy to another project, copy files, new folder, select several, organize, back up, backup, restore, zip, copy of the project, archive, archived, put away, bring back, find a file, search, filter, vault, documents, walkthrough, tutorial, check out, check in, revision, release, approve, lock, history, where used, ifc, model, cloud folder, project folder, two people, shared folder, file list, list of files, file register, csv, spreadsheet
 ---
 
 ## What you will do
@@ -109,6 +109,16 @@ With a project folder chosen, the panel can put the whole folder into one zip an
 3. Choose {{ui:Restore}}. Nothing that is already there is ever overwritten, also when its content differs. Tick {{ui:Into a new subfolder}} to get a complete copy beside what you have; to see that copy's history, choose the subfolder as the project folder.
 
 If the folder already holds a different history, the history in the backup is left out, so two histories are never mixed. A zip with a path that would leave the folder is refused as a whole. A backup can hold up to 1 GB and 60,000 files; a larger folder gets a message and no zip. Restore reads the uncompressed zips that {{ui:Back up folder…}} writes: a zip that was unpacked and packed again with compression is refused. A cloud folder has no backup button. In the desktop apps an empty folder is not recreated by a restore.
+
+## Save a list of the files
+
+*In the lab, 0.16.*
+
+With a project folder chosen, {{ui:Save file list…}} saves `<folder>-files-YYYY-MM-DD.csv`: a file register with one line for every file in the folder and its subfolders, to open in a spreadsheet. A vault is not needed; a cloud folder has no such button.
+
+The columns are Name, Folder, Kind, Size (bytes), Last changed, Added to Documents, Revision, State, Checked out by, Note, Objects and Sheets. Dates are in your computer's local time. The `.ccvault` folder and lock files are not listed. A file the vault tracks shows its revision, state, who holds it, and the note of its last revision, and archived files are listed with the state archived; a file that is not tracked leaves those cells empty. **Added to Documents** is the time of the file's first revision; it is empty for a file with no history, because the first-made time of a file is not known here.
+
+**Objects** and **Sheets** are empty in this app: its files in a project folder (drawings and models in other programs' formats) are not opened for a list, because that would be slow for a whole folder. Only PartCraft files get an Objects count. A file that cannot be read, or one over 20 MB, still has its line, with those cells empty, and the notice says how many were not read. A name or note that starts with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula. The file starts with a byte order mark so accents and other letters read right. Some folders in desktop apps give no size or time; those cells are then empty.
 
 ## Move files into a folder
 

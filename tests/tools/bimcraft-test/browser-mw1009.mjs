@@ -211,7 +211,7 @@ try {
     await page.locator('[data-undo]').first().click(); await settled();
     const u = await pipesNow();
     ok(u.every((n) => n === 2), 'ONE Undo takes all six back', u);
-    await page.locator('[data-canvas]').focus().catch(() => {}); await page.keyboard.press('Control+y'); await waitStatus(/^Redid/); await settled();
+    await page.evaluate(() => document.querySelector('[data-act="redo"]')?.click()); await waitStatus(/^Redid/); await settled();
     ok((await pipesNow()).every((n) => n > 2), 'Redo fixes them again', await pipesNow());
 
     console.log('== two of them share an elbow');

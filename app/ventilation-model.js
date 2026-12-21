@@ -13,7 +13,8 @@
 import { rows as needRows, ductRows, defaultRules, DEFAULT_TABLE_KEY } from './ventilation-need.js';
 import { calcDucts, CALC_PSET } from './mep-calc.js';
 import { readLevels } from './model-levels.js';
-import { storeyLoops } from './model-slabs.js';
+import { storeyLoops, readDerived } from './model-slabs.js';
+import { USE_PSET } from './load-takedown-read.js';   // MW.1024: one home for a room's use
 import { worldOf } from './mep-model.js';
 import { readPorts } from './mep/ports.js';
 import { ModelWriter } from './model-write.js';
@@ -45,11 +46,14 @@ export function settingsOp(s) {
 }
 
 const areaOf = (poly) => { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1]; return Math.abs(a) / 2; };
+const inPoly = (p, poly) => { let inside = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > p[1]) !== (poly[j][1] > p[1]) && p[0] < (poly[j][0] - poly[i][0]) * (p[1] - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) inside = !inside; return inside; };
 /** Rooms of every level: world outline (mm), area (m²), volume = area × the level's height (to the next level up; none → 0 and the row says so). */
 export function readRooms(w, settings = { rules: {}, people: {} }) {
   const out = [], cache = new Map();
   let levels = [];
   try { levels = readLevels(w); } catch { return out; }
+  let spaces = [];
+  try { spaces = readDerived(w).spaces || []; } catch { spaces = []; }
   levels.forEach((lv, i) => {
     let loops = null;
     try { loops = storeyLoops(w, lv.id); } catch { return; }
@@ -58,7 +62,10 @@ export function readRooms(w, settings = { rules: {}, people: {} }) {
       const poly = (r.poly || []).map((p) => toWorld([p[0], p[1], 0]).slice(0, 2));
       if (poly.length < 3) return;
       const name = r.name || 'Room ' + (out.length + 1), area = areaOf(poly) / 1e6, key = lv.id + '|' + name;
-      const use = Object.keys(settings.rules || {}).find((u) => u !== DEFAULT_TABLE_KEY && u.toLowerCase() === String(name).trim().toLowerCase()) || DEFAULT_TABLE_KEY;
+      // MW.1024: the room's own Use (Room tool, Properties, load takedown) says which table row applies; a room with none goes by its name, as before
+      const space = spaces.find((x) => x.storey === lv.id && x.seed && inPoly(x.seed, r.poly || []));
+      const said = (space && String(w.readPset(space.id, USE_PSET)?.OccupancyType || '').trim()) || String(name).trim();
+      const use = Object.keys(settings.rules || {}).find((u) => u !== DEFAULT_TABLE_KEY && u.toLowerCase() === said.toLowerCase()) || DEFAULT_TABLE_KEY;
       out.push({ id: key + '#' + k, name, level: lv.id, levelName: lv.name, use, areaM2: area, volumeM3: hMm > 0 ? (area * hMm) / 1000 : 0, people: Number(settings.people?.[key]) || 0, poly });
     });
   });

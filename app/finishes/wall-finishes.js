@@ -37,6 +37,7 @@ import { readLevels } from '../model-levels.js';
 import { readDerived, storeyLoops } from '../model-slabs.js';
 import { loopAt } from '../model-rooms.js';
 import { cleanDoc, emptyDoc, FORMAT } from './lib/model.js';
+import { offcutPool } from '../quantities/finishes.js';   // MW.1129: cut pieces of a finish that uses offcuts come from earlier leftovers
 import { faceFrame, extent as faceExtent, planPoint } from './lib/face.js';
 import { surfaces, byFinish, byRoom } from './lib/schedule.js';
 import { coveringSpec } from './lib/covering.js';
@@ -109,7 +110,7 @@ export function wallFaceInfo(w, guid, face, rows = wallRows(w)) {
   return { wall, extent: wall.extent[face], geom: { len: wall.len, extent: wall.extent[face], height: wall.height }, openings: wall.openings, room: wall.room[face] };
 }
 export function finishRows(w, doc = readWallFinishes(w), rows = wallRows(w), opts = {}) {
-  return { ...surfaces(doc, rows.walls, opts), walls: rows.walls, rooms: rows.rooms, curved: rows.curved };
+  return { ...surfaces(doc, rows.walls, { offcutPool, ...opts }), walls: rows.walls, rooms: rows.rooms, curved: rows.curved };
 }
 
 // ------------------------------------------------------------------------------------------------ the IfcCoverings, made from the document
@@ -253,6 +254,16 @@ export function finishSchedules(doc, w, { fmtLen = (v) => String(round(v, 1)), f
     total: [TOTAL, '', fmtArea(sum(flat, ({ f }) => f.net)), '', '', '', fmtVol(sum(flat, ({ f }) => f.volume))],
     note,
   };
+  // one more column at the end of each, only when a finish uses its offcuts: the tiles the leftovers saved
+  if (live.some((r) => r.tiles?.saved !== undefined)) {
+    const sv = (x) => (x?.saved !== undefined ? String(x.saved) : '');
+    const add = (sc, items, tiles) => { sc.head.push(t('fin.h.saved')); sc.cols.push(col('saved', 'count')); sc.total.push(''); sc.rows.forEach((r, i) => r.push(sv(tiles(items[i])))); sc.vals.forEach((v, i) => v.push(tiles(items[i])?.saved ?? null)); };
+    add(wallfinishes, live, (r) => r.tiles);
+    add(wallfinishtotals, F, (x) => x.tiles);
+    add(wallfinishrooms, flat, ({ f }) => f.tiles);
+    const line = ' ' + t('wfin.rule.offcuts');
+    for (const sc of [wallfinishes, wallfinishtotals, wallfinishrooms]) sc.note += line;
+  }
   return { wallfinishes, wallfinishtotals, wallfinishrooms };
 }
 export { val };

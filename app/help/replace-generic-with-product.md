@@ -3,7 +3,7 @@ title: Replace a generic object with a real product and keep purchase data
 summary: Swap a generic valve, pump or item for the product you will buy, see what differs before you do, and keep supplier, price and lead time in the purchase list.
 section: tasks
 order: 64
-keywords: replace, swap, generic, product, manufacturer, valve, pump, equipment, compare, size, connections, ports, bom, bill of materials, purchase list, price, lead time, delivery time, supplier, part number, quote
+keywords: order number, ordered, due date, received, late, on order, replace, swap, generic, product, manufacturer, valve, pump, equipment, compare, size, connections, ports, bom, bill of materials, purchase list, price, lead time, delivery time, supplier, part number, quote
 ---
 
 ## What you'll do
@@ -47,6 +47,24 @@ When a product's own file already carries a price, part number, lead time or pro
 ## The purchase list
 
 {{ui:Schedules}} › {{ui:Purchase list}} has one line per product: quantity from the model, unit price, line total, the longest lead time, supplier, part number and product page. Totals are given per currency, never added across currencies. Generic valves are listed too, with no price, so you can see what is still to be chosen. Click a line to pick its elements; download it as CSV like any schedule.
+
+## Follow an order
+
+*In the lab build (0.16).* Under {{ui:Properties}} › {{ui:Purchase}}, the group {{ui:Order}} keeps what happened to the pieces you picked: {{ui:Order number}}, {{ui:Ordered}}, {{ui:Due}} and {{ui:Received}} (dates are year-month-day). Type the order number and the order date, and the due date fills itself with the order date plus the lead time in calendar days; a due date you type is never replaced, and it cannot be before the order date. A received date without an order date is fine (bought over the counter). Click {{ui:Save purchase data}}; it is one undo step.
+
+The order belongs to the placements you picked, not to the product: {{ui:The same for every placement of this object}} copies the supplier and price to the other placements but leaves their order data as it is, and an object kept in My objects never carries an order, so a placement made next month starts as not ordered.
+
+In {{ui:Schedules}} › {{ui:Purchase list}} each line adds Order (the order numbers), Ordered (for example 12 of 12), Due (the earliest due date still waiting), Received (for example 8 of 12) and Status:
+
+- **To order**: nothing is ordered.
+- **Part ordered**: some of the quantity is ordered.
+- **On order**: all ordered, none received.
+- **Part received** and **Received**: some, or all, have come.
+- **Late**: the due date is before today and not everything has come. The word is in the line, and the line is marked.
+
+The choice {{ui:Show}} above the list keeps the lines of one state (All, To order, On order, Late, Received); the CSV follows what is shown. Under the list one line gives the money to order, on order and received per currency, which add up to the list's total, and the number of late lines.
+
+A valve family keeps its purchase data on the family, so there is no single placement to order: it has no Order group, and its Status stays blank. Nothing is sent to a supplier: these are your own notes, kept in the file (CadCraft_Purchase).
 
 ## Common mistakes
 

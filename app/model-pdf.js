@@ -6,6 +6,7 @@ import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59
 import { penDash, drawingPalette } from './pen-colors.js';   // 0.9 D8.12-B
 import { dimensionFootprint } from './dimension-geometry.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
+import { onPaper, fillLegendLayout, legendAnchor } from './area-schemes.js';   // MW.1024
 import { turnScene, turnMatrix, northArrow } from './plan-turn.js';   // MW.246: a turned view prints as seen
 import * as PDF from './picture-pdf.js';   // 0.8 D8.8 round 3: image XObjects
 import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './hand-lines.js';   // MW.69
@@ -76,6 +77,16 @@ export function sheetFor(scene, { paper = 'letter', units = 'ftin', scale = null
   const list = SCALES[isMetric(units) ? 'mm' : 'ftin'];
   let sc = scale ? list.find((x) => x[0] === scale) || [scale, '1:' + scale] : list.find(([r]) => W / r <= room[0] && H / r <= room[1]);   // i18n-ignore: a scale ratio
   if (!sc) { const r = Math.ceil(Math.max(W / room[0], H / room[1])); sc = [r, '1:' + r]; }   // i18n-ignore: a scale ratio
+  if (scene.fillLegend?.rows?.length && !scene.crop) {   // MW.1024: the legend is in millimeters of paper: reserve its room at the scale chosen
+    const t = turnScene(scene);
+    for (let i = 0; i < 4; i++) {
+      const b2 = bounds(t, sc[0]), W2 = b2.x1 - b2.x0, H2 = b2.y1 - b2.y0;
+      const next = scale ? sc : list.find(([r]) => W2 / r <= room[0] && H2 / r <= room[1]) || (() => { const r = Math.ceil(Math.max(W2 / room[0], H2 / room[1])); return [r, '1:' + r]; })();   // i18n-ignore: a scale ratio
+      const same = next[0] === sc[0];
+      sc = next;
+      if (same) { return { PW, PH, margin, strip, bb: b2, W: W2, H: H2, room, sc }; }
+    }
+  }
   return { PW, PH, margin, strip, bb, W, H, room, sc };
 }
 
@@ -143,6 +154,9 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     ops.push('Q');
   }
   if (scene.underlay?.segs?.length) { pen(0.13, 0.72); seg(scene.underlay.segs); ops.push('S'); }   // another level, light, under everything
+  // MW.1024: color fill, mixed with the white of the paper, under the drawing
+  for (const f of scene.fills || []) { ops.push(colorRgb(onPaper(f.color)).map(coord).join(' ') + ' rg'); for (const ring of [f.poly, ...(f.holes || [])]) path(ring, true); ops.push('f*'); }
+  if (scene.fills?.length) ops.push('0 g');
   // MW.320: the sun's ground shadow, a gray fill (the pieces together by non-zero, the building's footprints cut out by even-odd)
   if (scene.sunShadow?.pieces?.length) {
     const SH = scene.sunShadow, gv = 1 - SH.tone / 100;
@@ -322,6 +336,15 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
       text(x.tag, c[0], c[1] - 1.1, x.tag.length > 2 ? 5 : 6.5, { bold: true });
     }
   }
+  // MW.1024: the legend of the color fill, on white, beside the drawing
+  if (scene.fillLegend?.rows?.length) {
+    const L = fillLegendLayout(scene.fillLegend), at = legendAnchor(scene, sc[0]), [x0, y1] = P(at);
+    const box = (x, y, w, h) => ops.push([x * PT, y * PT, w * PT, h * PT].map(coord).join(' ') + ' re');
+    ops.push('q 1 g'); box(x0, y1 - L.h, L.w, L.h); ops.push('f 0.6 G ' + n(0.2 * PT) + ' w [] 0 d'); box(x0, y1 - L.h, L.w, L.h); ops.push('S');
+    for (const it of L.items) if (it.t === 'box') { ops.push(colorRgb(it.color).map(coord).join(' ') + ' rg'); box(x0 + it.x, y1 - it.y - it.h, it.w, it.h); ops.push('f'); }
+    for (const it of L.items) if (it.t === 'text') text(it.s, x0 + it.x, y1 - it.y, it.bold ? 8 : 7, { align: it.right ? 'right' : 'left', bold: !!it.bold });
+    ops.push('Q');
+  }
   if (scene.crop) ops.push('Q');
   // MW.246: a view with a turn set shows where true north is, at the drawing area's top right
   if (scene.north) {
@@ -347,7 +370,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   return { bytes: assemble(ops.join('\n'), PW * PT, PH * PT, title, xobj), content: ops.join('\n'), pageSize: [PW * PT, PH * PT], images: xobj.length, scale: { label: sc[1], ratio: sc[0] }, missing };
 }
 
-function bounds(scene) {
+function bounds(scene, ratio = scene.scale || 100) {
   if (scene.crop) return { x0: scene.crop[0], y0: scene.crop[1], x1: scene.crop[2], y1: scene.crop[3] };   // 0.6 DC.117
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const g = (x, y) => { if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y; };
@@ -359,6 +382,7 @@ function bounds(scene) {
   for (const x of scene.grids || []) { g(x.a[0], x.a[1]); g(x.b[0], x.b[1]); }
   for (const d of scene.drafting || []) for (const l of d.lines || []) for (const q of l) g(q[0], q[1]);   // 0.6 DC.117 (d)
   if (!Number.isFinite(b.x0)) return { x0: 0, y0: 0, x1: 10000, y1: 10000 };
+  if (scene.fillLegend?.rows?.length && !scene.crop) { const L = fillLegendLayout(scene.fillLegend), at = legendAnchor(scene, ratio); g(at[0] + L.w * ratio, at[1]); g(at[0], at[1] - L.h * ratio); }   // MW.1024: room for the legend
   const pad = scene.draftingView ? 5 * (scene.scale || 10) : Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 600;   // room for the dimensions outside the walls (MW.236: a detail, 5 mm of paper)
   return { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad };
 }

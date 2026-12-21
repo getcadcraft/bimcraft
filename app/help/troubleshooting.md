@@ -100,6 +100,9 @@ The model is too large for the memory the browser gives the tab. Close other tab
 **The 3D view stays blank.**
 WebGL may be turned off or blocked. In the browser's settings, turn hardware acceleration (or graphics acceleration) on and restart the browser.
 
+**The 3D view is black, flickers or looks broken after a driver update.**
+Start again with safe graphics: press the button on the red line, tick {{ui:Start with safe graphics}} in {{ui:Settings}}, or add `?safe-graphics` to the address. See [The 3D view will not start](topic:3d-view-will-not-start).
+
 ## Editing IFC
 
 **"Use a number."** The value is numeric. Type a plain number without units, such as `2.4`.

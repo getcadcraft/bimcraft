@@ -22,6 +22,8 @@ export function fanTools({ W, ToolError, failed, problemsOut, notesOut }) {
       ratePaPerM: num('Friction rate for equal friction, pascals per meter.', 0.05, 10), vmaxMs: num('Velocity limit, meters per second.', 1, 25), equipPa: num('Pressure lost in coils, filters and silencers, pascals.', 0, 5000),
       fanPoints: { type: 'array', maxItems: 60, description: 'Fan curve points, each [airflow in liters per second, total pressure in pascals].', items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number', minimum: 0, maximum: 1e7 } } },
       shutoffPa: num('Fan shut-off pressure in pascals (airflow zero).', 0, 1e6), efficiencyPercent: num('Fan total efficiency, percent.', 1, 100), terminalDropPa: num('Pressure each terminal takes at its design airflow, pascals (default 0: free outlet).', 0, 1e5),
+      candidates: { type: 'array', maxItems: 6, description: 'Other fans to compare against the same duct system for this call only: each { name, points [[airflow L/s, pressure Pa]…], shutoffPa, efficiencyPercent }.', items: { type: 'object', additionalProperties: false, properties: {
+        name: { type: 'string', maxLength: 60 }, points: { type: 'array', maxItems: 60, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number', minimum: 0, maximum: 1e7 } } }, shutoffPa: num('Shut-off pressure, pascals.', 0, 1e6), efficiencyPercent: num('Total efficiency, percent.', 1, 100) } } },
       supplyTempC: num('Air temperature entering the system, degrees Celsius.', -90, 150), surroundingTempC: num('Temperature around the ducts, degrees Celsius.', -90, 150),
       insulationMm: num('Insulation thickness on every run, millimeters (0 = bare).', 0, 500), insulationK: num('Insulation conductivity, W/(m K).', 0.005, 5), outsideFilm: num('Outside film coefficient, W/(m2 K).', 0.5, 100),
     } },
@@ -32,6 +34,7 @@ export function fanTools({ W, ToolError, failed, problemsOut, notesOut }) {
       const s = readDuctCalc(w, a.system, r.rootGuid);
       const over = cleanSettings({
         fan: { points: a.fanPoints ?? s.fan.points, shutoffPa: a.shutoffPa ?? s.fan.shutoffPa, effPct: a.efficiencyPercent ?? s.fan.effPct, termDpPa: a.terminalDropPa ?? s.fan.termDpPa },
+        candidates: a.candidates ? a.candidates.map((c) => ({ name: c.name, points: c.points, shutoffPa: c.shutoffPa, effPct: c.efficiencyPercent })) : s.candidates,
         heat: { ...s.heat, supplyC: a.supplyTempC ?? s.heat.supplyC, ambientC: a.surroundingTempC ?? s.heat.ambientC, insMm: a.insulationMm ?? s.heat.insMm, insK: a.insulationK ?? s.heat.insK, filmOut: a.outsideFilm ?? s.heat.filmOut },
       });
       const x = fanResults(r, over, terminalLabels(w, r.res.terminals.map((q) => q.label))), f = x.fan, b = x.balance, h = x.heat;
@@ -42,6 +45,7 @@ export function fanTools({ W, ToolError, failed, problemsOut, notesOut }) {
           terminals: b.rows.map((t) => ({ key: t.key, label: t.label, designLps: r1(t.designLps), lossToTerminalPa: r1(t.pathPa), damperPa: r1(t.damperPa), openLps: r1(t.openLps), openPercentOfDesign: r1(t.openPct) })) } : { reason: b.key },
         heat: h.ok ? { totalW: r1(h.totalW), airAtFanC: r1(h.atFanC), terminals: h.terminals.map((t) => ({ key: t.key, label: t.label, reached: t.reached, airC: r1(t.tC), differenceK: r2(t.devK) })),
           runs: h.runs.map((q) => ({ run: q.run, lengthM: r1(q.lengthM), heatW: r1(q.qW), airOutC: r1(q.tOut) })) } : { reason: h.key },
+        compare: x.compare.rows.length ? { bestIndex: x.compare.best, rows: x.compare.rows.map((c) => (c.ok ? { name: c.name, status: c.status, airflowLps: c.status === 'ok' ? r1(c.q) : null, pressurePa: c.status === 'ok' ? r1(c.p) : null, percentOfDesign: c.status === 'ok' ? r1(c.pct) : null, shortOfDesign: c.short, leftOfPeak: c.leftOfPeak, shaftPowerW: r1(c.shaftW), specificFanPowerWPerLps: r2(c.sfp) } : { name: c.name, status: 'error', reason: c.key })) } : null,
         problems: problemsOut(x.problems), notes: notesOut(r.notes),
       };
     },

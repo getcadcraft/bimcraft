@@ -214,7 +214,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     close.addEventListener('click', () => { S.panel.hidden = true; });
     const list = el('div', { className: 'bc-sysb-list', role: 'tree', 'data-sysb-list': '', 'aria-label': t('sysb.title') });
     list.addEventListener('keydown', onKey);
-    S.panel = el('section', { className: 'bc-sysb', 'data-sysb': '', role: 'region', 'aria-label': t('sysb.title'), hidden: true },
+    S.panel = el('section', { className: 'bc-sysb', 'data-sysb': '', 'data-phone': 'keep', role: 'region', 'aria-label': t('sysb.title'), hidden: true },
       el('header', { className: 'bc-sysb-head' }, el('strong', {}, t('sysb.title')), close),
       el('div', { className: 'bc-sysb-bar' }, filter, all, csv), list, el('p', { className: 'bc-sub' }, t('sysb.aid')));
     A.root.append(S.panel);

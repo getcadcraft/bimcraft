@@ -5,7 +5,7 @@
  *
  * Build menu (made here, before extend() wires every [data-mtool]):
  *   Curtain System [data-mtool="curtain"]      two clicks in the plan, like a wall. Its row: top (the level above | a height)
- *                  [data-cw-top] [data-cw-height], base [data-cw-base], a line every [data-cw-su] along and [data-cw-sv] up
+ *                  [data-cw-top] [data-cw-height], base [data-cw-base], arc rise [data-cw-rise] (FX.1112; empty = straight), a line every [data-cw-su] along and [data-cw-sv] up
  *                  (empty = none), mullions [data-cw-mull], profile [data-cw-profile]
  *   Curtain Grid   [data-mtool="curtaingrid"]  click a system: lines [data-cg-dir] (upright | level), what [data-cg-act] (add |
  *                  move | remove | by spacing), at [data-cg-at] (a level line's height; typed instead of the click for an
@@ -26,7 +26,9 @@ import { drawWalls } from './model-ops.js';
 import { wallType, typeThickness } from './model-walls.js';
 import * as P from './workplane/plane.js';
 import { layoutCurtain, nearestLine } from './curtain/layout.js';
-import { CURTAIN_DEFAULTS, MULLION_PROFILES, wallCurtain, readCurtains, placeCurtain, changeCurtain, removeCurtains, gridChange, mullionChange, attachCurtainTop } from './model-curtain.js';
+import { curveOf } from './curtain-arc.js';   // FX.1112: a system along an arc
+import { CURTAIN_DEFAULTS, MULLION_PROFILES, wallCurtain, readCurtains, placeCurtain, changeCurtain, removeCurtains, gridChange, mullionChange, attachCurtainTop, curtainMaterials } from './model-curtain.js';
+import { readMaterials } from './project-materials.js';   // MW.1027: the project's materials for the three lists
 import { attachChoices } from './wall-shape.js';   // MW.494: the roofs a top can be attached to
 
 const TOOLS = ['curtain', 'curtaingrid', 'mullion', 'byface'];
@@ -35,7 +37,7 @@ const ICON = { curtain: ['curtainsystem', 'bi-grid-1x2'], curtaingrid: ['curtain
 export function mountCurtain(modelUi, wpUi) {
   const R = {
     list: [], start: null, hover: null, grab: null,
-    opts: { top: 'level', height: CURTAIN_DEFAULTS.height, base: 0, su: CURTAIN_DEFAULTS.spacingU, sv: 0, mullions: true, profile: MULLION_PROFILES[0].key, thickness: CURTAIN_DEFAULTS.panel.thickness },
+    opts: { top: 'level', height: CURTAIN_DEFAULTS.height, base: 0, su: CURTAIN_DEFAULTS.spacingU, sv: 0, rise: 0, mullions: true, profile: MULLION_PROFILES[0].key, thickness: CURTAIN_DEFAULTS.panel.thickness },
     grid: { dir: 'u', act: 'add', at: null, every: 1500 },
     mull: { dir: 'u', at: null, on: true, profile: MULLION_PROFILES[0].key },
     face: { make: 'curtain' },
@@ -60,12 +62,21 @@ export function mountCurtain(modelUi, wpUi) {
   const heightNow = () => { const above = A.levelAbove(), me = A.level(); return R.opts.top === 'level' && above && me ? above.elevation - me.elevation - R.opts.base : R.opts.height; };
   function specFor(a, b) {
     const A0 = mmOfPlan(a, R.opts.base), B0 = mmOfPlan(b, R.opts.base), wc = wallCurtain({ a: A0, b: B0, z: A0[2], height: heightNow() });
-    return wc && { storey: A.level()?.guid, ...wc, source: 'line', spacingU: R.opts.su, spacingV: R.opts.sv, mullions: R.opts.mullions, border: R.opts.mullions, mullion: { width: profile(R.opts.profile).width, depth: profile(R.opts.profile).depth }, panel: { thickness: R.opts.thickness } };
+    // FX.1112: an arc rise (how far the middle stands off the straight line; + to the right of the way it is drawn) makes it a curved system
+    const chord = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]), bulge = R.opts.rise ? Math.max(-1, Math.min(1, 2 * R.opts.rise / chord)) : 0;
+    const wcb = bulge ? wallCurtain({ a: A0, b: B0, z: A0[2], height: heightNow(), bulge }) : wc;
+    return wcb && { storey: A.level()?.guid, ...wcb, source: 'line', spacingU: R.opts.su, spacingV: R.opts.sv, mullions: R.opts.mullions, border: R.opts.mullions, mullion: { width: profile(R.opts.profile).width, depth: profile(R.opts.profile).depth }, panel: { thickness: R.opts.thickness } };
   }
   /** A system's footprint in the plan shown: its line (an upright one) or its outline (a sloping or level one). */
   function footprint(c) {
     const tt = c.totals, F = c.frame, up = P.isUpright(F);
-    const pl = (u, v, w = 0) => { const q = planOfMm(P.fromPlane(F, u, v, w)); return [q[0], q[1]]; };
+    let pl = (u, v, w = 0) => { const q = planOfMm(P.fromPlane(F, u, v, w)); return [q[0], q[1]]; };
+    if (up && c.bulge) {   // FX.1112: along its arc: u is the length along it, w is across it (square to the arc)
+      const cv = curveOf(tt.uMax - tt.uMin, c.bulge), at = (u, v, w) => { const q = cv.at(u - tt.uMin), t = cv.tan(u - tt.uMin), r = planOfMm(P.fromPlane(F, q[0] - t[1] * w, v, q[1] + t[0] * w)); return [r[0], r[1]]; };
+      const d = Math.max(c.panel.thickness, c.mullion.depth, 60) / 2, N = 24, us = Array.from({ length: N + 1 }, (_, i) => tt.uMin + (tt.uMax - tt.uMin) * i / N);
+      const path = us.map((u) => at(u, tt.vMin, 0));
+      return { up, curved: true, a: path[0], b: path[N], path, us, pl: at, poly: [...us.map((u) => at(u, tt.vMin, -d)), ...us.slice().reverse().map((u) => at(u, tt.vMin, d))] };
+    }
     if (up) { const d = Math.max(c.panel.thickness, c.mullion.depth, 60) / 2; return { up, a: pl(tt.uMin, tt.vMin), b: pl(tt.uMax, tt.vMin), poly: [pl(tt.uMin, tt.vMin, -d), pl(tt.uMax, tt.vMin, -d), pl(tt.uMax, tt.vMin, d), pl(tt.uMin, tt.vMin, d)], pl }; }
     return { up, poly: c.outline.map((q) => pl(q[0], q[1])), pl };
   }
@@ -76,13 +87,17 @@ export function mountCurtain(modelUi, wpUi) {
     let best = null, bd = A.pv().pxToMm(12);
     for (const c of here()) {
       const f = footprint(c);
-      const d = f.up ? segDist(p, f.a, f.b) : (P.inPolygon(f.poly, p) ? 0 : Math.min(...f.poly.map((q, i) => segDist(p, q, f.poly[(i + 1) % f.poly.length]))));
+      const d = f.curved ? Math.min(...f.path.slice(1).map((q, i) => segDist(p, f.path[i], q))) : f.up ? segDist(p, f.a, f.b) : (P.inPolygon(f.poly, p) ? 0 : Math.min(...f.poly.map((q, i) => segDist(p, q, f.poly[(i + 1) % f.poly.length]))));
       if (d < bd) { bd = d; best = c; }
     }
     if (!best) return null;
     const F = best.frame, m = mmOfPlan(p, 0);
     let uv;
-    if (P.isUpright(F)) uv = [P.dot(P.sub([m[0], m[1], F.o[2]], F.o), F.x), null];
+    if (best.bulge && P.isUpright(F)) {   // along its arc: the nearest of the samples that draw it
+      const f = footprint(best); let bi = 0, bd2 = Infinity;
+      f.path.forEach((q, i) => { const dd = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dd < bd2) { bd2 = dd; bi = i; } });
+      uv = [f.us[bi], null];
+    } else if (P.isUpright(F)) uv = [P.dot(P.sub([m[0], m[1], F.o[2]], F.o), F.x), null];
     else { const k = P.dot(P.sub(F.o, m), F.n) / F.n[2], c = P.toPlane(F, [m[0], m[1], m[2] + k]); uv = [c[0], c[1]]; }
     return { c: best, u: uv[0], v: uv[1] };
   }
@@ -95,7 +110,8 @@ export function mountCurtain(modelUi, wpUi) {
       if (f.up) {
         const g = c.panel.thickness / 2, md = c.mullion.depth / 2, mw = c.mullion.width / 2, tt = c.totals;
         const ln = (u0, u1, w) => { const a = f.pl(u0, tt.vMin, w), b = f.pl(u1, tt.vMin, w); return [a[0], a[1], b[0], b[1]]; };
-        lines.push(ln(tt.uMin, tt.uMax, -g), ln(tt.uMin, tt.uMax, g));
+        if (f.curved) for (const w of [-g, g]) f.us.slice(1).forEach((u, i) => { const a = f.pl(f.us[i], tt.vMin, w), b = f.pl(u, tt.vMin, w); lines.push([a[0], a[1], b[0], b[1]]); });
+        else lines.push(ln(tt.uMin, tt.uMax, -g), ln(tt.uMin, tt.uMax, g));
         const box = (u) => solid.push([f.pl(u - mw, tt.vMin, -md), f.pl(u + mw, tt.vMin, -md), f.pl(u + mw, tt.vMin, md), f.pl(u - mw, tt.vMin, md)]);
         for (const l of Ly.linesU) { if (l.m && c.mullion.width > 0) box(l.at); else { const a = f.pl(l.at, tt.vMin, -g * 2.5), b = f.pl(l.at, tt.vMin, g * 2.5); thin.push([a[0], a[1], b[0], b[1]]); } }
         if (c.border && c.mullion.width > 0) { box(tt.uMin + mw); box(tt.uMax - mw); }
@@ -193,7 +209,7 @@ export function mountCurtain(modelUi, wpUi) {
       // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
       set(`[data-${pre}-su]`, O.su > 0 ? L(O.su) : ''); set(`[data-${pre}-sv]`, O.sv > 0 ? L(O.sv) : ''); set(`[data-${pre}-mull]`, O.mullions); set(`[data-${pre}-profile]`, O.profile);
     }
-    set('[data-cw-top]', O.top); set('[data-cw-height]', L(O.height)); set('[data-cw-base]', L(O.base));
+    set('[data-cw-top]', O.top); set('[data-cw-height]', L(O.height)); set('[data-cw-base]', L(O.base)); set('[data-cw-rise]', O.rise ? L(O.rise) : '');
     const hl = root.querySelector('[data-cw-height]')?.closest('label'); if (hl) hl.hidden = O.top === 'level' && !!A.levelAbove();
     set('[data-cg-dir]', R.grid.dir); set('[data-cg-act]', R.grid.act); set('[data-cg-at]', Number.isFinite(R.grid.at) ? L(R.grid.at) : ''); set('[data-cg-every]', L(R.grid.every));
     const ev = root.querySelector('[data-cg-every]')?.closest('label'); if (ev) ev.hidden = R.grid.act !== 'spacing';
@@ -226,7 +242,7 @@ export function mountCurtain(modelUi, wpUi) {
       chk(`data-${pre}-mull`, t('row.mullions'), (on) => { O.mullions = on; }), lab(t('row.profile'), sel(`data-${pre}-profile`, profiles, (v) => { O.profile = v; }))]; // i18n-ignore: data- attribute name
     bar.append(
       row('curtain', lab(t('row.top'), sel('data-cw-top', [['level', A.t('model.ramp.top.level')], ['fixed', t('row.top.fixed')]], (v) => { O.top = v; })), lab(t('row.height'), len('data-cw-height', (mm) => { O.height = mm; })),
-        lab(t('row.base'), len('data-cw-base', (mm) => { O.base = mm; }, { any: true })), ...gridOpts('cw')),
+        lab(t('row.base'), len('data-cw-base', (mm) => { O.base = mm; }, { any: true })), lab(t('row.rise'), len('data-cw-rise', (mm) => { O.rise = mm || 0; }, { empty: true, any: true })), ...gridOpts('cw')),
       row('curtaingrid', lab(t('row.lines'), sel('data-cg-dir', [['u', t('dir.u')], ['v', t('dir.v')]], (v) => { R.grid.dir = v; R.grab = null; })),
         lab(t('row.act'), sel('data-cg-act', [['add', t('act.add')], ['move', t('act.move')], ['remove', t('act.remove')], ['spacing', t('act.spacing')]], (v) => { R.grid.act = v; R.grab = null; })),
         lab(t('row.at'), len('data-cg-at', (mm) => { R.grid.at = mm; }, { empty: true, any: true })), lab(t('row.every'), len('data-cg-every', (mm) => { R.grid.every = mm; }))),
@@ -297,8 +313,9 @@ export function mountCurtain(modelUi, wpUi) {
         o.snap = { p: R.hover, kind: 'free' };
         if (!R.start) return;
         const spec = specFor(R.start, R.hover);
-        o.lines.push([R.start[0], R.start[1], R.hover[0], R.hover[1]]);
-        if (spec) { const Ly = layoutCurtain({ ...spec, linesU: undefined, linesV: undefined, ...gridOf(spec) }); for (const l of Ly.linesU) { const q = planOfMm(P.fromPlane(spec.frame, l.at, 0)); o.points.push([q[0], q[1]]); } o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.start[0], R.hover[1] - R.start[1])) + '\n' + t('hud.panes', { n: Ly.totals.panels }) }; }
+        if (spec?.bulge) { const cv = curveOf(spec.outline[1][0], spec.bulge), F0 = spec.frame; let prev = null; for (let i = 0; i <= 24; i++) { const q = cv.at(cv.len * i / 24), r = planOfMm(P.fromPlane(F0, q[0], 0, q[1])); if (prev) o.lines.push([prev[0], prev[1], r[0], r[1]]); prev = r; } }
+        else o.lines.push([R.start[0], R.start[1], R.hover[0], R.hover[1]]);
+        if (spec) { const Ly = layoutCurtain({ ...spec, linesU: undefined, linesV: undefined, ...gridOf(spec) }); for (const l of Ly.linesU) { const q = planOfMm(spec.bulge ? (() => { const cv = curveOf(spec.outline[1][0], spec.bulge), c = cv.at(l.at); return P.fromPlane(spec.frame, c[0], 0, c[1]); })() : P.fromPlane(spec.frame, l.at, 0)); o.points.push([q[0], q[1]]); } o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.start[0], R.hover[1] - R.start[1])) + '\n' + t('hud.panes', { n: Ly.totals.panels }) }; }
         return;
       }
       if (k === 'curtaingrid' || k === 'mullion') {
@@ -313,7 +330,13 @@ export function mountCurtain(modelUi, wpUi) {
       return c ? { kind: 'curtain', guid: c.guid, label: t('system') } : null;
     },
     props(items, kit) {
-      if (items.length !== 1 || items[0].kind !== 'curtain') return null;
+      if (!items.length || !items.every((x) => x.kind === 'curtain')) return null;
+      if (items.length > 1) {   // MW.1027: several systems picked: the three material lists change them together, one undo step
+        const sel = items.map((x) => R.list.find((c) => c.guid === x.guid)).filter(Boolean);
+        if (!sel.length) return null;
+        materialFields(kit, sel, kit.one(t('system')));
+        return { title: t('prop.many', { n: sel.length }) };
+      }
       const c = R.list.find((x) => x.guid === items[0].guid); if (!c) return null;
       const one = kit.one(t('system')), tt = c.totals;
       const grid = (g) => A.commit(gridChange(c.guid, g), one), mull = (m) => A.commit(mullionChange(c.guid, m), one);
@@ -350,6 +373,7 @@ export function mountCurtain(modelUi, wpUi) {
         kit.field(t('attachtop'), kit.select([['', t('attach.own')], ...roofs.map((x) => [x.guid, x.label])], c.attachTop, 'data-mp-cwattach', (v) => A.commit(attachCurtainTop([c.guid], v), kit.one(t(v ? 'attachtop' : 'detachtop')))));
         if (c.cut) ro(t('attach.note'), t('attach.cut', { heads: c.cut.heads }), 'data-mp-cwcut');
       }
+      materialFields(kit, [c], one);
       ro(t('sch.panes'), String(tt.panels), 'data-mp-cwpanes');
       ro(t('sch.glass'), fmtArea(tt.net, A.units()) + ' / ' + fmtArea(tt.area, A.units()), 'data-mp-cwglass');
       ro(t('sch.mlen'), L(tt.mullionLength) + ' (' + tt.mullions + ')', 'data-mp-cwmlen');
@@ -359,8 +383,20 @@ export function mountCurtain(modelUi, wpUi) {
     schedules() { const s = schedule(); return s ? { curtain: s } : {}; },
     scheduleKeys(kind, i) { if (kind !== 'curtain') return []; const c = R.list[i], k = A.kb(); return c ? [k + c.id, ...c.parts.map((p) => k + p)] : []; },
     /** For Set Work Plane: the upright systems of this plan as lines a click can take a plane from. */
-    curtainTraces() { return here().map((c) => ({ c, f: footprint(c) })).filter((x) => x.f.up).map((x) => ({ a: x.f.a, b: x.f.b, label: t('system'), ref: x.c.guid })); },
+    curtainTraces() { return here().map((c) => ({ c, f: footprint(c) })).filter((x) => x.f.up && !x.f.curved).map((x) => ({ a: x.f.a, b: x.f.b, label: t('system'), ref: x.c.guid })); },
   });
+  /** MW.1027: Mullion material, Frame material, Pane material: lists of the project's materials; a name the project lacks stays, marked. Text nodes only. */
+  function materialFields(kit, sel, one) {
+    let lib = [];
+    try { lib = readMaterials(W()).map((m) => m.name); } catch (e) { lib = []; }
+    const defs = { mullion: t('mat.default.mullion'), frame: t('mat.default.frame'), panel: t('mat.default.panel') }, labels = { mullion: t('prop.mat.mullion'), frame: t('prop.mat.frame'), panel: t('prop.mat.panel') };
+    for (const k of ['mullion', 'frame', 'panel']) {
+      const vals = new Set(sel.map((c) => c.materials[k])), cur = vals.size === 1 ? [...vals][0] : '__mixed';
+      const extra = [...vals].filter((v) => v && !lib.includes(v)).map((v) => [v, t('mat.missing', { name: v })]);
+      const opts = [['', defs[k]], ...lib.map((n) => [n, n]), ...extra, ...(cur === '__mixed' ? [['__mixed', t('mat.mixed')]] : [])];
+      kit.field(labels[k], kit.select(opts, cur, 'data-mp-cwmat-' + k, (v) => { if (v !== '__mixed') A.commit(curtainMaterials(sel.map((c) => c.guid), { [k]: v }), one); }));
+    }
+  }
   /** The grid a spec would get (its spacings as lines), for the preview. */
   function gridOf(spec) {
     const us = spec.outline.map((q) => q[0]), vs = spec.outline.map((q) => q[1]), out = { linesU: [], linesV: [] };

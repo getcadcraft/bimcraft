@@ -148,6 +148,7 @@ export function mountItemDrag3d(host) {
     if (drag && w) { w.controls.enabled = true; w.canvas.style.cursor = ''; w.setGhost(null); w.setPlanOverlay?.(null); }
     drag = null; cand = null;
   }
+  // The release is left to travel on: the view's orbit control saw the press and has to see the button go up, or the next pointer move would turn the view.
   function up(e) {
     if (e.pointerId !== (drag || cand)?.id) return;
     if (!drag) { stopListening(); cand = null; return; }   // a click: the view's own handler selects
@@ -157,7 +158,6 @@ export function mountItemDrag3d(host) {
     if (!to || to.moved < 0.5) return;
     busy = true;
     Promise.resolve(host.commit(to.move, to.pull ? { a: { item: d.it.guid, connector: to.pull.connector }, b: { item: to.pull.to.item, connector: to.pull.to.connector } } : null, d.it)).finally(() => { busy = false; });
-    e.stopPropagation();
   }
   function cancelEvt(e) { if (e.pointerId === (drag || cand)?.id) cancel(); }
   function cancel() {

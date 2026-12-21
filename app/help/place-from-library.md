@@ -65,6 +65,8 @@ In {{ui:Draw}}, pick the item in the plan. A square grip shows at its insertion 
 - Press {{key:R}} to turn it 90°.
 - In **Properties** (also in the 3D view), type **X**, **Y** and **Rotation (°)**, or click **Turn 90°**.
 
+Each move is one undo step and travels in TeamWork. The item keeps its item number, its library data and its height above the level.
+
 ### Drag in the 3D view
 
 In the lab build, a placed item can also be dragged in the 3D view. Nothing may be placed, measured or walked at the time.
@@ -77,8 +79,6 @@ In the lab build, a placed item can also be dragged in the 3D view. Nothing may 
 - A press that moves less than 4 px is a click and selects. A drag that starts off the selected item turns the view, as before.
 - One item moves at a time (as in the plan). A pinned item does not move and the status line says so.
 - Dragging an item away from its neighbour ends the join.
-
-Each move is one undo step and travels in TeamWork. The item keeps its item number, its library data and its height above the level. Not built yet: dragging it in the 3D view.
 
 ## What you should see
 

@@ -183,5 +183,28 @@ console.log('== the assistant tool');
   ok(o2.fan.status === 'none' && o2.balancing.fanAssumed === true && o2.heat.reason === 'heat.notemps', 'with nothing typed or saved it says so instead of inventing a curve or temperatures');
 }
 
+console.log('== compare fans (several curves against the same duct system)');
+{
+  // Design 200 L/s at 400 Pa: k = 0.01. A: p = 1000 - 0.004 q² (parabola points) meets at 267.26 L/s (133.6 %). B: p = 500 - 0.004 q²: 500 = 0.014 q² → q = 188.98 (94.5 %).
+  // C: p = 300 - 0.004 q² lies under 0.01 q² only past q = 0: at q = 0 the fan is 300 and the system 0, so it meets: q² = 300/0.014 → 146.4 L/s (73 %) — use a curve under the system everywhere instead.
+  const A = { name: 'A', points: [[0, 1000], [250, 750], [500, 0]], effPct: 60 }, B = { name: 'B', points: [[0, 500], [150, 410], [250, 250]], effPct: 50 };
+  const C = { name: 'C', points: [[100, 50], [200, 20], [300, 5]] };
+  const design = { qLps: 200, pPa: 400 };
+  const c = F.compareFans([A, B, C], design), wa = F.workingPoint(A, design), wb = F.workingPoint(B, design);
+  ok(c.rows.length === 3 && c.rows[0].ok && near(c.rows[0].q, wa.q, 1e-9) && near(c.rows[0].p, wa.p, 1e-9) && near(c.rows[0].shaftW, wa.shaftW, 1e-9), 'row one is exactly the working point of the same curve', c.rows[0]);
+  ok(c.rows[0].pct > 100 && !c.rows[0].short && c.rows[1].short === (wb.pct < 100), 'the generous fan reaches the design airflow; the other is short when its percent is under 100', [c.rows[0].pct, c.rows[1].pct]);
+  ok(c.rows[2].status === 'short' && c.rows[2].ok, 'a curve under the system everywhere does not meet the duct system', c.rows[2]);
+  ok(c.best === 0, 'best is the fan that meets the system and reaches the design airflow', c.best);
+  const far = F.compareFans([A, { name: 'A2', points: [[0, 2000], [250, 1500], [500, 0]], effPct: 60 }], design);
+  ok(far.best === 0 && far.rows[1].pct > far.rows[0].pct, 'of two that reach the design, the one with the least to spare is best');
+  ok(F.compareFans([B, C], design).best === -1, 'none reaching the design airflow gives -1');
+  const bad = F.compareFans([{ name: 'bad', points: [[5, 5]] }, A], design);
+  ok(!bad.rows[0].ok && bad.rows[0].key === 'fan.few' && bad.best === 1, 'a bad curve keeps its error key in its row and does not stop the others', bad.rows[0]);
+  ok(c.chart.fans.length === 3 && c.chart.fans[0].points.length > 10 && c.chart.system.length > 10 && c.chart.top >= 200 * 1.1, 'the chart carries each curve and the system curve');
+  const cs = FM.cleanSettings({ candidates: Array.from({ length: 8 }, (_, i) => ({ name: 'F\u0001' + i + 'x'.repeat(80), points: [[0, 100], [10, 50]], effPct: 50 })) });
+  ok(cs.candidates.length === 6 && cs.candidates[0].name.length === 60 && !/[\u0000-\u001f]/.test(cs.candidates[0].name), 'cleanSettings keeps six candidates and cleans the names', cs.candidates.length);
+  ok(FM.cleanSettings({ fan: { points: [] } }).candidates.length === 0 && FM.cleanSettings(null).candidates.length === 0, 'an older settings object has an empty list');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail > 0 ? 1 : 0);

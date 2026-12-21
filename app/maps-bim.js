@@ -18,6 +18,8 @@ import { readGeoref } from './ifc-geo.js';
 import { modelSystem } from './crs-pick.js';   // 0.8 D8.9: the system chosen for the model
 import { M4 } from './pointcloud-three.js';
 import { t } from './i18n.js';
+import { setPlanOverlay } from './plan-overlay-hook.js';   // 0.16 MW.1125: the map under a level's plan
+import { affineOf, mapBoxOf, growBounds, footprintGrow, canvasSizeFor, drapeToCanvas, pxForPrint, creditLine } from './maps-plan.js';
 
 const KEY = 'bimcraft.maps';
 
@@ -77,11 +79,16 @@ export async function installBimMaps({ root, attrib, viewer, models, say, busy, 
     if (texture) { texture.dispose(); texture = null; }
   }
   function rebuild() {
+    did3d = false;
+    try { rebuild3d(); } finally { try { refreshPlan(); } catch (e) { console.error(e); } }
+  }
+  function rebuild3d() {
     const v = viewer();
     if (!v) return;
     const M = crs() ? mapToViewer() : null;
     const box = M ? areaBox(M) : null;
     const r = box ? ml.drape.render(box, 2048) : null;
+    did3d = !!box;
     if (!r) { clear(); v.render(); return; }
     // the ground: the box's corners in the viewer, just under the model
     const y = v.box.min.y - 0.02;
@@ -108,8 +115,121 @@ export async function installBimMaps({ root, attrib, viewer, models, say, busy, 
   }
   if (ml.has()) schedule();
 
+  // ---- 0.16 MW.1125: the map under a level's plan (screen, plan PDF, sheets). maps-plan.js has the numbers; the picture goes through the plan overlay hook.
+  const OWNER = 'maps', PLAN_PX = 2048, SHEET_PX = 3072;
+  let planOn = saved.planMap !== false, did3d = false, shownGuid = null, planCredit = null, planCv = null, planDr = null, planB = null;
+  const sheetMaps = new Map();   // level GlobalId → the sheet's overlay { image, w, h, m, opacity, href, name, attribution, complete } (made by prepareSheets)
+  const pic = () => (typeof window !== 'undefined' ? window.bimcraftPicture : null);
+  const canvasOf = () => document.createElement('canvas');
+  /** The level whose plan is open: { sid, guid } | null. */
+  function planShown() {
+    const S = pic()?.ext?.S;
+    if (!S?.on || !S.data) return null;
+    const lv = (S.data.levels || []).find((l) => l.id === S.level);
+    return lv ? { sid: lv.id, guid: lv.guid } : null;
+  }
+  /** Plan mm of a level ↔ map units: the level's plan mm → the viewer (the plan pictures' own matrix) joined with the viewer → map units. → { A, bounds } | null */
+  function planFrame(sid) {
+    const M = crs() ? mapToViewer() : null, T = pic()?.toScene?.(sid), b = viewer()?.box;
+    if (!M || !T || !b || b.isEmpty()) return null;
+    const A = affineOf(M4.mul(M4.inv(M), T)), Ti = M4.inv(T), xs = [], ys = [];
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { const q = M4.apply(Ti, [x, y, z]); xs.push(q[0]); ys.push(q[1]); }
+    const b0 = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    if (!b0.every(Number.isFinite) || !(b0[2] > b0[0]) || !(b0[3] > b0[1]) || !A.every(Number.isFinite)) return null;
+    return { A, bounds: growBounds(b0, footprintGrow(b0, 30000)) };
+  }
+  /** The map for a level's plan, square to the plan: the drape of the plan's box, turned onto a canvas in plan mm. → { canvas, bounds, attribution, complete, A } | null */
+  function planPicture(sid, maxPx, { canvas, drape, keep }) {
+    const f = planFrame(sid);
+    if (!f) return null;
+    const box = mapBoxOf(f.A, f.bounds), r = ml.drape.render(box, maxPx, { canvas: drape, keep });
+    if (!r) return null;
+    const { w, h, k } = canvasSizeFor(f.bounds, maxPx), T = drapeToCanvas({ box, w: r.canvas.width, h: r.canvas.height, planToMap: f.A, bounds: f.bounds, k });
+    if (!T) return null;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.setTransform(...T); g.drawImage(r.canvas, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
+    return { canvas, bounds: f.bounds, attribution: r.attribution || '', complete: ml.drape.pending() === 0, A: f.A };
+  }
+  /** Made again until the tiles are in (at most about 30 s): a print never goes out with half a map without saying so. */
+  async function settled(make) {
+    let p = null;
+    for (let i = 0; i < 60; i++) {
+      p = make();
+      if (!p || p.complete) return p;
+      await new Promise((res) => { const off = ml.drape.onChange(() => { off(); res(); }); setTimeout(() => { off(); res(); }, 500); });
+    }
+    return p;
+  }
+  const words = { credit: (s) => t('ml.bim.credit', { text: s }), partial: () => t('ml.bim.partial') };
+  function refreshPlan() {
+    const lv = planShown(), off = () => { if (shownGuid) setPlanOverlay(OWNER, shownGuid, null); shownGuid = null; planCredit = null; };
+    if (!planOn || !crs() || !lv) { off(); return; }
+    if (shownGuid && shownGuid !== lv.guid) setPlanOverlay(OWNER, shownGuid, null);
+    const p = planPicture(lv.sid, PLAN_PX, { canvas: (planCv ||= canvasOf()), drape: (planDr ||= canvasOf()), keep: did3d });
+    if (!p) { off(); return; }
+    setPlanOverlay(OWNER, lv.guid, { canvas: p.canvas, bounds: p.bounds, opacity: 1 });
+    shownGuid = lv.guid; planB = p.bounds; planCredit = { attribution: p.attribution, complete: p.complete };
+  }
+  /** The open plan's map made fine enough for a print at 1:ratio (150 dpi, at most 4096 px), the tiles all in → { credit, complete } | null. The credit line is the text for the print. */
+  async function forPrint(sid, ratio) {
+    const lv = planShown();
+    if (!planOn || !crs() || !lv || lv.sid !== sid) return null;
+    const f = planFrame(sid);
+    if (!f) return null;
+    const px = pxForPrint(f.bounds, ratio, 150, 1024, 4096);
+    const p = await settled(() => planPicture(sid, px, { canvas: (planCv ||= canvasOf()), drape: (planDr ||= canvasOf()), keep: false }));
+    if (!p) return null;
+    setPlanOverlay(OWNER, lv.guid, { canvas: p.canvas, bounds: p.bounds, opacity: 1 });
+    shownGuid = lv.guid; planB = p.bounds; planCredit = { attribution: p.attribution, complete: p.complete };
+    if (!p.complete) say(t('ml.bim.partial.say'));
+    return { credit: creditLine(p.attribution, p.complete, words), complete: p.complete, attribution: p.attribution };
+  }
+  const flate = async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  /** A canvas as the image object the PDF writers take (the same pixels as picture-ui.js pdfImages reads for the plan PDF). */
+  async function imageOf(c) {
+    const px = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, rgb = new Uint8Array(n * 3), al = new Uint8Array(n);
+    let seeThrough = false;
+    for (let i = 0, j = 0; i < n; i++) { rgb[j++] = px[i * 4]; rgb[j++] = px[i * 4 + 1]; rgb[j++] = px[i * 4 + 2]; al[i] = px[i * 4 + 3]; if (al[i] !== 255) seeThrough = true; }
+    return { kind: 'flate', w: c.width, h: c.height, rgb: await flate(rgb), alpha: seeThrough ? await flate(al) : null };
+  }
+  /** Before the sheets are built: the map of every level's plan (the levels share one when their plans sit alike), waiting for the tiles. Read by sheetOverlays(). */
+  async function prepareSheets() {
+    sheetMaps.clear();
+    const S = pic()?.ext?.S;
+    if (!planOn || !crs() || !S?.data || !ml.has()) return 0;
+    const made = new Map();   // the plan's frame → its entry
+    for (const lv of S.data.levels || []) {
+      const f = planFrame(lv.id);
+      if (!f) continue;
+      const key = JSON.stringify([...f.A, ...f.bounds].map((x) => Math.round(x * 1e4) / 1e4));
+      if (!made.has(key)) {
+        const p = await settled(() => planPicture(lv.id, SHEET_PX, { canvas: canvasOf(), drape: canvasOf(), keep: false }));
+        if (!p) { made.set(key, null); continue; }
+        const [x0, y0, x1, y1] = p.bounds, c = p.canvas;
+        made.set(key, { image: await imageOf(c), w: c.width, h: c.height, m: [(x1 - x0) / c.width, 0, 0, -(y1 - y0) / c.height, x0, y1], opacity: 1, href: c.toDataURL('image/png'), name: 'map', attribution: p.attribution, complete: p.complete, credit: creditLine(p.attribution, p.complete, words) });
+      }
+      const e = made.get(key);
+      if (e) sheetMaps.set(lv.guid, e);
+    }
+    if ([...sheetMaps.values()].some((e) => !e.complete)) say(t('ml.bim.partial.say'));
+    schedule();   // the screen's own picture again (the sheets' renders took the drape's list of wanted tiles)
+    return sheetMaps.size;
+  }
+  let lastKey = '';
+  setInterval(() => { const lv = planShown(), key = lv ? lv.guid : ''; if (key !== lastKey) { lastKey = key; schedule(); } }, 400);   // the plan's level changed (the plan has no event for it)
+
   return {
     open: () => ml.openDialog(),
+    planMap: () => planOn,
+    setPlanMap: (on) => { planOn = !!on; saved = { ...saved, planMap: planOn }; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private window */ } schedule(); return planOn; },
+    forPrint, prepareSheets, planRefresh: () => { refreshPlan(); return planCredit; },
+    sheetOverlays: (guid) => { const e = planOn ? sheetMaps.get(guid) : null; return e ? [e] : null; },
+    planBounds: () => planB,   // for tests
+    planPicture: () => (planCv && shownGuid ? { canvas: planCv, guid: shownGuid } : null),   // for tests
+    planInfo: () => ({ on: planOn, guid: shownGuid, credit: planCredit, sheets: [...sheetMaps.keys()] }),
     modelChanged: () => { geoCache = new WeakMap(); crsKey = '~'; ml.crsChanged(); schedule(); },
     ml, state: () => ({ crs: crs(), ground: !!ground, box: ground ? (ground.geometry.computeBoundingBox(), ground.geometry.boundingBox.min.toArray().concat(ground.geometry.boundingBox.max.toArray())) : null, ...ml.state() }),
     mapToViewer,

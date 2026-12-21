@@ -3,7 +3,7 @@ title: Guide lines
 summary: Draw endless construction lines on plans, in sections and elevations and on the work plane to set a building out, snap tools to them, and keep them out of every print and export.
 section: tasks
 order: 36
-keywords: guide, bisector, circle guide, hide guides, guide line, construction line, set out, setting out, reference line, offset, parallel, axis, snap, xline, endless line
+keywords: guide, bisector, circle guide, arc guide, arc through three points, hide guides, guide line, construction line, set out, setting out, reference line, offset, parallel, axis, snap, xline, endless line
 ---
 
 ## What you'll do
@@ -21,6 +21,7 @@ A guide line is an endless line on the plan. It is not a wall, a grid line or a 
    - **At an angle**: type the angle in degrees from the plan's X axis, then click a point.
    - **Parallel**: type the **Distance**, then click a wall (the distance is from its face) or an existing guide line, on the side where you want the new one. Click again for the next one the same distance further out. Press {{key:Esc}} to start over with another wall.
    - **Bisector of two lines**: click two lines (a wall, a grid line or a guide line). The guide through their crossing that halves the angle is made, on the side of your second click: for two walls meeting at 60 degrees, the guide at 30 degrees through the corner. Two parallel lines give the middle line between them. Two clicks on the same line make nothing and say so. It works in sections and elevations too (click two of the view's guide lines).
+   - **Arc (three points)**: click the start, then a point the arc passes through, then the end. A dashed ghost line follows you after the first click and the arc itself after the second. Three points on one line make no arc: you are told and the third click is asked again. It works in a plan, a section and an elevation (the view's row).
    - **Circle (center and radius)**: click the center, then click a point on the rim, or type the **Radius** in the bar and press {{key:Enter}}. In a section or an elevation the same way is in the view's row (see below).
 3. **Belongs to**: **This level** (the default) or **The model**. A guide of the model shows on every level at the same X and Y. A guide of a level shows on that level only.
 
@@ -31,6 +32,10 @@ While **Snap to guides** is ticked, every plan tool snaps to a guide line (the n
 ## Circle guides
 
 A circle guide is snapped to like a line: the nearest point on its rim, its center, where it crosses a straight guide, a wall, a grid line or another circle. Under **Move or turn**, pick it and drag the square (its center) to move it or the circle on its rim to change the radius; one {{ui:Undo}} restores it. Delete it as any guide. An older build that opens the file keeps the straight guide lines and drops only the circles.
+
+## Arc guides
+
+An arc guide is the part of a circle from the start through the middle point to the end, always turning counter-clockwise from its start. Snap targets are its start, its middle, its end, its center, the nearest point on the arc, and where it crosses a straight guide, a wall (center line and faces), a grid line, a circle or another arc. A crossing is only snapped to inside the arc: the other half of the circle is not a guide. Under **Move or turn**, pick it and drag a round grip on the start, middle or end to reshape it through the new point (one {{ui:Undo}} restores it), or the square at the center to move it. Delete it as any guide. The way is not offered on the work plane. An older build that opens the file keeps the other guide lines and drops only the arcs.
 
 ## Hide in this view
 
@@ -68,6 +73,6 @@ The guide lines are saved with the file as one property set of the project, and 
 
 ## What is not here yet
 
-Printing guides on request, an assistant tool for guides, guides of a view in a linked model, arcs and splines as guides, and guides on a level work plane seen from a view are not built.
+Printing guides on request, an assistant tool for guides, guides of a view in a linked model, splines as guides, and guides on a level work plane seen from a view are not built.
 
 See also [Work plane](topic:work-plane), [Model lines and text](topic:model-lines-and-text) and [Draw walls](topic:draw-walls).

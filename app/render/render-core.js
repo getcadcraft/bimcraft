@@ -76,6 +76,7 @@ export function webglInfo() {
 
 function material(look, clipping) {
   const common = { color: new THREE.Color(look.color), roughness: look.rough, metalness: look.metal, side: THREE.DoubleSide, fog: false, clippingPlanes: clipping, clipShadows: true };
+  if (look.glow) return new THREE.MeshBasicMaterial({ color: new THREE.Color(look.color), side: THREE.DoubleSide, fog: false, clippingPlanes: clipping, clipShadows: true });   // MW.1127: fast mode: bright in its own colour, lit by nothing, lights nothing
   if (look.glass > 0) {
     // see-through with reflections of the sky; colour tints what shows through. No refraction in this mode.
     return new THREE.MeshPhysicalMaterial({ ...common, transparent: true, opacity: Math.max(0.08, 1 - look.glass), depthWrite: false, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.4 });
@@ -198,9 +199,18 @@ async function prepare(scene, settings, w, h) {
     };
     const edgeMat = new THREE.LineBasicMaterial({ color: '#2a2f36', transparent: true, opacity: 0.55, fog: false, clippingPlanes: clipping });
     disposables.push(edgeMat);
+    const paintMats = new Map();
     const objs = scene.items.map((it) => {
       if (it.lines && !settings.edges) return null;
-      const mat = it.lines ? edgeMat : it.maps ? bakedMat(it.look || 'default', it.maps) : matFor(it.look || 'default');
+      let mat = it.lines ? edgeMat : it.maps ? bakedMat(it.look || 'default', it.maps) : matFor(it.look || 'default');
+      // MW.1145: painted corner colors ('paintcolor', linear) tint the surface color, as the 3D view does (three's vertex colors)
+      if (!it.lines && it.geometry.getAttribute('paintcolor') && mat.isMeshStandardMaterial) {
+        const pk = (it.look || 'default') + '|' + (it.maps ? JSON.stringify(it.maps) : '') + '|vc';
+        let vm = paintMats.get(pk);
+        if (!vm) { vm = mat.clone(); vm.vertexColors = true; paintMats.set(pk, vm); disposables.push(vm); }
+        if (!it.geometry.getAttribute('color')) it.geometry.setAttribute('color', it.geometry.getAttribute('paintcolor'));
+        mat = vm;
+      }
       const o = it.lines ? new THREE.LineSegments(it.geometry, mat) : new THREE.Mesh(it.geometry, mat);
       if (!it.lines) { o.castShadow = it.shadow !== false && !(mat.transparent); o.receiveShadow = true; }
       o.matrixAutoUpdate = false;

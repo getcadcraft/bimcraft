@@ -32,6 +32,7 @@ import { cleanProfile, cleanProfiles, validateProfile, startingProfiles, profile
 import { wallFace, chainSegments, loopRun, gapsFor, cutRun, sweepMesh, runLength } from './sweeps.js';
 import { ModelWriter, round } from './model-write.js';
 import { ids, val } from './ifc-util.js';
+import { syncProfileRoofs } from './model-slabs.js';   // MW.1054
 import { readBeams, syncBeams } from './model-beams.js';   // MW.624
 import { readColumns, syncColumns } from './model-columns.js';
 import { readRailings, syncRailings } from './res-railing.js';
@@ -90,7 +91,7 @@ export function saveProfilesOp(list) {
     w.upsertPset(pr, PROFILES_PSET, [['Profiles', 'IFCTEXT', JSON.stringify({ format: PROFILES_FORMAT, version: 1, profiles: keep })], ['Format', 'IFCLABEL', PROFILES_FORMAT + ' 1']]);
     // a sweep that uses a profile changed here is built again from it
     syncSweeps(w);
-    syncBeams(w); syncColumns(w, null); syncRailings(w);   // MW.624: beams, columns and rails whose section is a changed profile follow it
+    syncBeams(w); syncColumns(w, null); syncRailings(w); syncProfileRoofs(w);   // MW.1054: roofs from a profile follow it too; MW.624: beams, columns and rails whose section is a changed profile follow it
     return { id: pr, ids: [pr] };
   });
 }

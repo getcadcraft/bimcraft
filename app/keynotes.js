@@ -5,7 +5,9 @@
  * classifications now; CSI keynote file import as an add-on"). DOM-free and import-free; byte-identical copy in bimcraft/dev and
  * cadcraft/dev (a test compares them).
  *
- *   buildLegend(entries, { notes, skip, max })   entries [{ kind: 'layer'|'classification', key, text?, count? }] → [{ n, kind, key, text, count }]
+ *   buildLegend(entries, { notes, skip, max })   entries [{ kind: 'layer'|'classification'|'keynote', key, text?, count? }] → [{ n, kind, key, text, count }]
+ *                                                MW.1093: a 'keynote' entry (a key marked on the sheet) is numbered by its OWN key and keeps the order it came in; legendNumberWidth(legend) is the width of the number column (7 mm for 1, 2, 3, wider for keys)
+ *   parseKeynoteFile also returns `list`: [{ key, text }] with the key as the file wrote it, in file order
  *   parseKeynoteFile(text)                       a keynote file ("number<TAB|,|;>text" per line; any numbering, e.g. a CSI-style keynote list the
  *                                                person owns) → { notes: Map(key → text), rows, bad }. Nothing is bundled: no CSI text ships with the apps.
  *   legendToText(legend) / legendFromText(text, legend)   the legend as plain editable lines "n<TAB>text"; edits keep the keys
@@ -16,10 +18,10 @@
  */
 export const MAX_NOTES = 5000, MAX_TEXT = 160, MAX_LEGEND = 60;
 const clean = (s, n = MAX_TEXT) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const ORDER = { classification: 0, layer: 1 };
+const ORDER = { classification: 0, layer: 1, keynote: 2 };
 
 export function parseKeynoteFile(text) {
-  const notes = new Map();
+  const notes = new Map(), list = [], at = new Map();   // list: [{ key, text }] with the key as the file wrote it, in file order (a repeated key keeps its first place, takes the last text)
   let rows = 0, bad = 0;
   const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/);
   for (let i = 0; i < lines.length && rows < MAX_NOTES; i++) {
@@ -33,9 +35,10 @@ export function parseKeynoteFile(text) {
     if (!key || !txt) { bad++; continue; }
     if (i === 0 && /^(keynote|key|code|number|no\.?|id)$/i.test(key) && /^(text|note|description|title|name|keynote)$/i.test(txt)) continue;   // a header row
     notes.set(key.toLowerCase(), txt);
+    if (at.has(key.toLowerCase())) list[at.get(key.toLowerCase())].text = txt; else { at.set(key.toLowerCase(), list.length); list.push({ key, text: txt }); }
     rows++;
   }
-  return { notes, rows, bad };
+  return { notes, rows, bad, list };
 }
 
 export function buildLegend(entries, { notes = null, skip = null, max = MAX_LEGEND } = {}) {
@@ -47,21 +50,21 @@ export function buildLegend(entries, { notes = null, skip = null, max = MAX_LEGE
     if (seen.has(id)) continue;
     seen.add(id);
     const fromFile = notes && (notes.get(key.toLowerCase()) || notes.get(clean(e.code, 40).toLowerCase()));
-    list.push({ kind: e.kind === 'classification' ? 'classification' : 'layer', key, text: clean(fromFile || e.text || key), count: Math.max(0, Math.round(Number(e.count) || 0)) });
+    list.push({ kind: e.kind === 'classification' || e.kind === 'keynote' ? e.kind : 'layer', key, text: clean(fromFile || e.text || key), count: Math.max(0, Math.round(Number(e.count) || 0)) });
   }
-  list.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.key.localeCompare(b.key, undefined, { numeric: true }));
-  return list.slice(0, max).map((e, i) => ({ n: i + 1, ...e }));
+  list.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.kind === 'keynote' ? 0 : a.key.localeCompare(b.key, undefined, { numeric: true })));   // keynotes keep the order they came in (the keynote file's)
+  return list.slice(0, max).map((e, i) => ({ n: e.kind === 'keynote' ? e.key : i + 1, ...e }));   // a keynote is numbered by its OWN key
 }
 
 export const legendToText = (legend) => (legend || []).map((e) => e.n + '\t' + e.text).join('\n');
 
 /** The person edited the lines: a line "n<TAB>text" (or "n text") changes entry n's text; a deleted line removes it; numbers stay as they were. */
 export function legendFromText(text, legend) {
-  const by = new Map((legend || []).map((e) => [e.n, e]));
+  const by = new Map((legend || []).map((e) => [String(e.n), e]));
   const out = [];
   for (const line of String(text ?? '').split(/\r\n|\r|\n/)) {
-    const m = /^\s*(\d{1,3})[\t ]+(.*)$/.exec(line);
-    const e = m && by.get(Number(m[1]));
+    const m = /^([^\t]*)\t(.*)$/.exec(line) || /^\s*(\d{1,3})[ ]+(.*)$/.exec(line);
+    const e = m && (by.get(m[1].trim()) || (/^\s*\d{1,3}\s*$/.test(m[1]) ? by.get(String(Number(m[1]))) : null));
     if (e && !out.some((o) => o.n === e.n)) out.push({ ...e, text: clean(m[2]) || e.key });
   }
   return out;
@@ -75,6 +78,11 @@ export const legendHeight = (legend, { size = 7, gap = 3, title = '', width, max
 export const LEGEND_COLUMN_GAP = 4;
 const PT_MM = 25.4 / 72;   // a font size is in points; the sheet is in millimetres
 const estimate = (s, size) => String(s).length * size * PT_MM * 0.52;
+/** The width (mm) of the number column: 7 for the numbers 1, 2, 3…; a legend of keynotes (keys such as 04 21 13.A1) measures its longest key. */
+export const legendNumberWidth = (legend, size = 7, measure = estimate) => {
+  const keys = (legend || []).map((e) => String(e.n)).filter((s) => !/^\d{1,3}$/.test(s));
+  return keys.length ? Math.max(7, Math.ceil(Math.max(...keys.map((s) => measure(s, size) * 1.12)) + 2)) : 7;
+};
 function wrapWords(text, room, size, measure) {
   const out = [];
   let line = '';
@@ -95,17 +103,17 @@ function wrapWords(text, room, size, measure) {
 }
 /** The wrapped legend: columns of { e, lines, top (mm under the title) }. An entry is never split between columns. */
 export function legendLayout(legend, { size = 7, gap = 3, title = '', width = 70, maxHeight = 0, maxColumns = 4, measure = estimate } = {}) {
-  const w = width > 0 ? width : 70, lead = size * PT_MM * 1.35, head = title ? size + gap + 2 : 0;
+  const w = width > 0 ? width : 70, lead = size * PT_MM * 1.35, head = title ? size + gap + 2 : 0, numW = Math.min(legendNumberWidth(legend, size, measure), w * 0.5);
   const columns = [[]];
   let used = 0, tallest = 0;
   for (const e of legend || []) {
-    const lines = wrapWords(e.text, Math.max(10, w - 7), size, measure), h = size + gap + (lines.length - 1) * lead;
+    const lines = wrapWords(e.text, Math.max(10, w - numW), size, measure), h = size + gap + (lines.length - 1) * lead;
     if (maxHeight > 0 && columns[columns.length - 1].length && columns.length < maxColumns && head + used + h > maxHeight) { columns.push([]); used = 0; }
     columns[columns.length - 1].push({ e, lines, top: used });
     used += h;
     tallest = Math.max(tallest, used);
   }
-  return { columns, width: w, lead, height: legend && legend.length ? head + tallest : 0 };
+  return { columns, width: w, lead, numW, height: legend && legend.length ? head + tallest : 0 };
 }
 
 export function legendItems(legend, { x = 16, y = 60, size = 7, gap = 3, title = '', width, maxHeight, maxColumns, measure } = {}) {
@@ -118,16 +126,17 @@ export function legendItems(legend, { x = 16, y = 60, size = 7, gap = 3, title =
       const left = x + c * (lay.width + LEGEND_COLUMN_GAP);
       for (const { e, lines, top } of col) {
         items.push({ t: 'text', s: String(e.n), x: left, y: y0 - top, size, align: 'left', bold: true });
-        lines.forEach((s, i) => items.push({ t: 'text', s, x: left + 7, y: y0 - top - i * lay.lead, size, align: 'left' }));
+        lines.forEach((s, i) => items.push({ t: 'text', s, x: left + lay.numW, y: y0 - top - i * lay.lead, size, align: 'left' }));
       }
     });
     return items;
   }
   let yy = y;
+  const numW = legendNumberWidth(legend, size, measure || estimate);
   if (title) { items.push({ t: 'text', s: clean(title, 60), x, y: yy, size: size + 1.5, align: 'left', bold: true }); yy -= size + gap + 2; }
   for (const e of legend || []) {
     items.push({ t: 'text', s: String(e.n), x, y: yy, size, align: 'left', bold: true });
-    items.push({ t: 'text', s: e.text, x: x + 7, y: yy, size, align: 'left' });
+    items.push({ t: 'text', s: e.text, x: x + numW, y: yy, size, align: 'left' });
     yy -= size + gap;
   }
   return items;

@@ -6,7 +6,9 @@
  * Written (every attribute in the schema's own order):
  *   IfcCostSchedule (BUDGET) ── IfcRelAssignsToControl ─→ one IfcCostItem per priced line
  *     a price-table line: IfcCostValue = unit price, CostQuantities = the quantity in SI units (value × quantity = the line's amount),
- *                         IfcRelAssignsToControl (item → its elements)
+ *                         IfcRelAssignsToControl (item → its elements); MW.1028: one IfcConstructionMaterialResource (material rate × (1 + waste)) and one
+ *                         IfcLaborResource (labor rate), each above 0, each with its own IfcCostValue and IfcQuantity of the item's kind, tied to the item by an
+ *                         IfcRelAssignsToControl of its own (ObjectType 'CadCraft 5D', Identification = the price id); an item with no quantity has none
  *     a time line:        IfcCostValue = the amount, Components rate × duration (MULTIPLY), IfcRelAssignsToControl (item → its tasks, its stage or
  *                         package summary task, or the work schedule when it runs over the whole schedule)
  *   IfcWorkSchedule ── IfcRelAssignsToControl ─→ IfcTask (stages and packages are summary tasks, IfcRelNests), IfcTaskTime start / finish,
@@ -28,6 +30,7 @@ import { UNITS, PSET, FORMAT, TIME_UNITS, versionsJson, readCostSettings, cleanT
 export const MARK = 'CadCraft 5D';
 const TIME_MARK = 'CadCraft time line';   // i18n-ignore: a marker written into the IFC file
 const QTY = { volume: ['IFCQUANTITYVOLUME', 'VOLUMEUNIT', null, 'CUBIC_METRE'], area: ['IFCQUANTITYAREA', 'AREAUNIT', null, 'SQUARE_METRE'], length: ['IFCQUANTITYLENGTH', 'LENGTHUNIT', null, 'METRE'], mass: ['IFCQUANTITYWEIGHT', 'MASSUNIT', 'KILO', 'GRAM'], count: ['IFCQUANTITYCOUNT'] };   // i18n-ignore: IFC entity and enumeration names
+const RESOURCES = ['IFCCONSTRUCTIONMATERIALRESOURCE', 'IFCLABORRESOURCE'];   // i18n-ignore: IFC entity names
 const VALUE_ATTRS = ['LengthValue', 'AreaValue', 'VolumeValue', 'WeightValue', 'CountValue', 'TimeValue', 'NumberValue'];
 
 const all = (api, mid, name) => { try { return ids(api, mid, name); } catch { return []; } };
@@ -53,10 +56,14 @@ function dropOurs(w) {
   const { api, mid } = w;
   const mine = (cls) => all(api, mid, cls).filter((id) => text(line(api, mid, id)?.ObjectType) === MARK);
   const cs = mine('IFCCOSTSCHEDULE'), ws = mine('IFCWORKSCHEDULE');
-  if (!cs.length && !ws.length) return;
-  const control = relMap(api, mid, 'IFCRELASSIGNSTOCONTROL', 'RelatingControl'), nests = relMap(api, mid, 'IFCRELNESTS', 'RelatingObject'), process = relMap(api, mid, 'IFCRELASSIGNSTOPROCESS', 'RelatingProcess');
   const gone = new Set();
   const dropValue = (id) => { const v = line(api, mid, id); for (const c of refs(v?.Components)) dropValue(c); gone.add(id); };
+  // MW.1028: our resources (ObjectType MARK) with their costs and quantities, and the relations that tie them to an item
+  const res = new Set();
+  for (const cls of RESOURCES) for (const id of mine(cls)) { const l = line(api, mid, id); res.add(id); gone.add(id); refs(l.BaseCosts).forEach(dropValue); if (l.BaseQuantity?.value) gone.add(l.BaseQuantity.value); }
+  if (res.size) for (const id of all(api, mid, 'IFCRELASSIGNSTOCONTROL')) { const r = line(api, mid, id), rel = refs(r?.RelatedObjects); if (rel.length && rel.every((x) => res.has(x))) gone.add(id); else if (rel.some((x) => res.has(x))) { const t = w.touch(id); t.RelatedObjects = (r.RelatedObjects || []).filter((h) => !res.has(h.value)); w.write(t); } }
+  if (!cs.length && !ws.length) { for (const id of gone) { w.touch(id); deleteLine(api, mid, id); } return; }
+  const control = relMap(api, mid, 'IFCRELASSIGNSTOCONTROL', 'RelatingControl'), nests = relMap(api, mid, 'IFCRELNESTS', 'RelatingObject'), process = relMap(api, mid, 'IFCRELASSIGNSTOPROCESS', 'RelatingProcess');
   const itemSet = new Set(all(api, mid, 'IFCCOSTITEM')), taskSet = new Set(all(api, mid, 'IFCTASK'));
   const walk = (id, set, then) => { if (!set.has(id) || gone.has(id)) return; for (const c of nests.of(id)) walk(c, set, then); for (const r of nests.rels(id)) gone.add(r); then(id); gone.add(id); };
   for (const s of cs) for (const id of control.of(s)) walk(id, itemSet, (i) => { const l = line(api, mid, i); refs(l.CostValues).forEach(dropValue); refs(l.CostQuantities).forEach((q) => gone.add(q)); for (const r of control.rels(i)) gone.add(r); });
@@ -137,7 +144,18 @@ export function writePlanIfc(w, { res, rows = [], matched = [], fixed = [], item
       const whole = kind !== 'count' || Number.isInteger(q);
       let quantities = null;
       if (q > 0 && whole) quantities = [w.make(QTY[kind][0], w.T('IFCLABEL', 'Quantity'), null, unitFor(kind), q, null)];   // i18n-ignore: the quantity's name in the file
-      item(row.match.join(', '), row.note || null, null, code, [value(quantities ? 'Unit price' : 'Amount', quantities ? amount / q : amount)], quantities, [...g.els]);   // i18n-ignore: names in the file
+      const itemId = item(row.match.join(', '), row.note || null, null, code, [value(quantities ? 'Unit price' : 'Amount', quantities ? amount / q : amount)], quantities, [...g.els]);   // i18n-ignore: names in the file
+      if (quantities) {   // MW.1028: the material and the labor of the item, each with its rate per unit and the same quantity
+        const made = [];
+        const resource = (cls, word, rate) => {
+          if (!(rate > 0)) return;
+          const cost = value('Unit price', Math.round(rate * 1e6) / 1e6), qty = w.make(QTY[kind][0], w.T('IFCLABEL', 'Quantity'), null, unitFor(kind), q, null);   // i18n-ignore: names in the file
+          made.push(w.make(cls, ...root(row.match.join(', ') + ' ' + word, null, MARK), identifier(code), null, null, [H(cost)], H(qty), null));
+        };
+        resource('IFCCONSTRUCTIONMATERIALRESOURCE', 'material', row.mat * (1 + (row.waste || 0)));   // i18n-ignore: words written into the file
+        resource('IFCLABORRESOURCE', 'labor', row.lab);   // i18n-ignore: words written into the file
+        control(itemId, made);
+      }
     }
   } else {
     const byGuid = new Map(items.map((it) => [it.guid, it.id]));
@@ -197,6 +215,9 @@ export function readPlanIfc(api, mid) {
   if (!ws.length && !cs.length) return out;
   const control = relMap(api, mid, 'IFCRELASSIGNSTOCONTROL', 'RelatingControl'), nests = relMap(api, mid, 'IFCRELNESTS', 'RelatingObject'), process = relMap(api, mid, 'IFCRELASSIGNSTOPROCESS', 'RelatingProcess');
   const taskSet = new Set(all(api, mid, 'IFCTASK')), itemSet = new Set(all(api, mid, 'IFCCOSTITEM'));
+  const matSet = new Set(all(api, mid, 'IFCCONSTRUCTIONMATERIALRESOURCE')), labSet = new Set(all(api, mid, 'IFCLABORRESOURCE'));
+  let resSet = new Set([...matSet, ...labSet]);
+  try { resSet = new Set([...resSet, ...ids(api, mid, 'IFCRESOURCE', true)]); } catch { /* the two kinds are enough */ }
   // "this task makes that product": the other way programs tie a task to elements
   const outputs = new Map();
   for (const id of all(api, mid, 'IFCRELASSIGNSTOPRODUCT')) {
@@ -272,7 +293,13 @@ export function readPlanIfc(api, mid) {
     const q = refs(l.CostQuantities).map((i) => { const x = line(api, mid, i); const k = VALUE_ATTRS.find((a) => x?.[a] !== undefined && x[a] !== null); return k ? Number(val(x[k])) : NaN; });
     if (q.length) amount *= q.reduce((s, x) => s + x, 0);   // with quantities the value is a unit value
     if (!(amount >= 0 && amount <= 1e12)) { out.skipped++; return; }
-    out.items.push({ id: idFor(text(l.Identification)), name, amount: Math.round(amount * 100) / 100, guids: related.filter((r) => !taskSet.has(r)).map(guid).filter(Boolean) });
+    const item = { id: idFor(text(l.Identification)), name, amount: Math.round(amount * 100) / 100, guids: related.filter((r) => !taskSet.has(r) && !resSet.has(r)).map(guid).filter(Boolean) };
+    const resources = related.filter((r) => matSet.has(r) || labSet.has(r)).map((r) => {
+      const x = line(api, mid, r), rate = refs(x.BaseCosts).map((v) => amountOf(v))[0], bq = line(api, mid, x.BaseQuantity?.value), k = bq ? VALUE_ATTRS.find((a) => bq[a] !== undefined && bq[a] !== null) : null;
+      return { kind: matSet.has(r) ? 'material' : 'labor', rate: typeof rate === 'number' ? rate : 0, qty: k ? Number(val(bq[k])) : 0 };   // i18n-ignore: kinds
+    });
+    if (resources.length) item.resources = resources;
+    out.items.push(item);
   };
   for (const s of cs) for (const id of control.of(s)) walkItem(id, 0);
   const money = all(api, mid, 'IFCMONETARYUNIT')[0];

@@ -40,6 +40,17 @@ This is a drafting and coordination aid, sized by an engineer. The equipment is 
 
 Pipe sizes are steel pipe sizes (ASME B36.10M). A pipe drawn from a pump in another material takes the same nominal size in its own material.
 
+## Small air terminals
+
+Four more kinds in {{ui:Kind}} are made like the diffuser and grille. All are saved as an IfcAirTerminal and each has one duct port.
+
+- **Air valve, round**: a small disc valve with a round neck, at ceiling height (2700 mm) with the neck up. Fields: diameter, neck, system (exhaust by default; a supply valve takes air in, the others give it out). The neck must be at least 20 mm smaller than the diameter.
+- **Filter grille**: a grille with a filter box of the chosen depth (25, 50 or 100 mm) behind its face, then the neck; at ceiling height, neck up, a return grille by default.
+- **Register, sidewall**: stands upright on a wall at 2100 mm, face on the wall, the body going back and the duct port at the back, pointing along the wall's normal. Supply by default.
+- **Wall cap, outside**: an upright plate on the wall with a hood sloping out on the outside and a round sleeve going back through the wall, with the port at the end of the sleeve. Exhaust by default; choose the **outside** system for fresh-air intakes.
+
+The two upright kinds are turned to face the room with the rotation box; set their height in {{ui:At}}. A duct started on their port joins it. They appear in the equipment schedule with their sizes, and {{ui:Tag all untagged}} marks them as air terminals (with the airflow once one is set).
+
 ## Wall-hung boiler and manifold
 
 **Wall-hung boiler:** a boiler that hangs on a wall. Its back is the wall face (turn it so the back is against the wall); it starts 1200 mm above the level (change Height) and has flow, return, gas, hot water cold in, hot water hot out, and a flue on top, all connected like any port. It is an IfcBoiler of type WATER with the object type "Wall-hung boiler". **Manifold:** a distributor with a flow bar and a return bar, 2 to 12 outlet pairs, and a main flow and return at one end; outlets are named flow-1, return-1 and so on. It is an IfcPipeFitting of type JUNCTION with the object type "Manifold", the class the refnet joint uses. Both are generic, sized by typed values; the engineer decides the real unit. Every piece of equipment, these two included, is listed in Schedules, MEP equipment.
@@ -89,4 +100,4 @@ Pick it in the plan or the 3D view. Properties shows every size you typed, its t
 
 ## In the IFC file
 
-Each kind is saved as its IFC class: IfcUnitaryEquipment (air handler), IfcFan, IfcPump, IfcBoiler (boiler; a water heater is an IfcBoiler of type water with the object type "Water heater"), IfcAirTerminalBox (terminal unit), IfcAirTerminal (diffuser, grille) and IfcTank, with a type shared by every piece of the same kind and sizes. IFC2X3 files get IfcEnergyConversionDevice, IfcFlowMovingDevice, IfcFlowController, IfcFlowTerminal and IfcFlowStorageDevice with the matching types. Each port is an IfcDistributionPort placed where the connection is, facing out, with its flow direction and system; other programs read which run connects to which port. The piece joins the system of each of its ports, and carries the library item sets every placed library item has.
+Each kind is saved as its IFC class: IfcUnitaryEquipment (air handler), IfcFan, IfcPump, IfcBoiler (boiler; a water heater is an IfcBoiler of type water with the object type "Water heater"), IfcAirTerminalBox (terminal unit), IfcAirTerminal (diffuser, grille, air valve, filter grille, sidewall register, wall cap) and IfcTank, with a type shared by every piece of the same kind and sizes. IFC2X3 files get IfcEnergyConversionDevice, IfcFlowMovingDevice, IfcFlowController, IfcFlowTerminal and IfcFlowStorageDevice with the matching types. Each port is an IfcDistributionPort placed where the connection is, facing out, with its flow direction and system; other programs read which run connects to which port. The piece joins the system of each of its ports, and carries the library item sets every placed library item has.

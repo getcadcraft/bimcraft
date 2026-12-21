@@ -29,7 +29,7 @@ import { ids as idsOf } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { loopAt } from './model-rooms.js';
 import { wallType, typeName } from './model-walls.js';
-import { cleanFinishes, emptyFinishes, roomFinishes, finishById, sumMaterials, sumPaint, FINISH_FORMAT } from './quantities/finishes.js';
+import { cleanFinishes, emptyFinishes, roomFinishes, finishById, sumMaterials, sumPaint, bagsOf, FINISH_FORMAT } from './quantities/finishes.js';
 import { casingsOf } from './quantities/casings.js';
 import { setOut } from './finishes/lib/tiles.js';
 import { stripsFor, cutPlan } from './quantities/rolls.js';
@@ -110,12 +110,12 @@ export function roomInputs(snap, loopsFor) {
     const height = ceil && ceil.height > 0 ? ceil.height : (level?.height || 0);
     const walls = (L.walls || snap.walls.filter((w) => w.storey === sp.storey));
     const edges = [];
-    const ring = (poly) => {
+    const ring = (poly, ringNo = 0) => {
       for (let i = 0; i < poly.length; i++) {
         const a = poly[i], b = poly[(i + 1) % poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (!(len > 1)) continue;
         const hit = wallOfEdge(a, b, walls);
-        if (!hit) { edges.push({ wall: null, wallId: null, length: len, openings: [] }); continue; }
+        if (!hit) { edges.push({ wall: null, wallId: null, length: len, openings: [], a, b, ring: ringNo }); continue; }
         const fwd = hit.sb >= hit.sa;
         const openings = snap.openings.filter((o) => o.wall === hit.wall.id).map((o) => ({ id: o.id, key: o.guid || null, mark: o.mark || o.name || '', offset: fwd ? o.offset - hit.sa : hit.sa - (o.offset + o.width), width: o.width, sill: o.kind === 'door' ? 0 : Math.max(0, o.sill || 0), height: o.height, door: o.kind === 'door' }))
           .filter((o) => o.offset < len - 1e-6 && o.offset + o.width > 1e-6);
@@ -123,14 +123,14 @@ export function roomInputs(snap, loopsFor) {
         // two pieces of one wall in a row (the outline is split where another wall meets its far face): one stretch
         if (last && last.wallId === hit.wall.id && last._fwd === fwd && Math.abs((fwd ? last._s1 : last._s0) - hit.sa) < 1) {
           for (const o of openings) if (!last.openings.some((x) => x.id === o.id)) last.openings.push({ ...o, offset: o.offset + last.length });
-          last.length += len; if (fwd) last._s1 = hit.sb; else last._s0 = hit.sb;
+          last.length += len; last.b = b; if (fwd) last._s1 = hit.sb; else last._s0 = hit.sb;
           continue;
         }
-        edges.push({ wall: hit.wall.guid, wallId: hit.wall.id, wallTypeKey: hit.wall.typeKey, length: len, height: hit.wall.height, openings, _fwd: fwd, _s0: Math.min(hit.sa, hit.sb), _s1: Math.max(hit.sa, hit.sb) });
+        edges.push({ wall: hit.wall.guid, wallId: hit.wall.id, wallTypeKey: hit.wall.typeKey, length: len, height: hit.wall.height, openings, a, b, ring: ringNo, _fwd: fwd, _s0: Math.min(hit.sa, hit.sb), _s1: Math.max(hit.sa, hit.sb) });
       }
     };
     ring(loop.poly);
-    for (const h of loop.holes || []) ring(h);   // a free-standing wall or column inside the room has faces to finish too
+    (loop.holes || []).forEach((h, i) => ring(h, i + 1));   // a free-standing wall or column inside the room has faces to finish too
     out.push({ key: sp.guid, id: sp.id, number: sp.number, name: sp.name, storey: sp.storey, height, hasCeiling: !!ceil, ceilingId: ceil ? ceil.id : null,
       floor: { outer: loop.poly, holes: loop.holes || [] }, ceiling: { outer: loop.poly, holes: loop.holes || [] }, edges: edges.map(({ _fwd, _s0, _s1, ...e }) => e) });
   }
@@ -228,7 +228,7 @@ export function finishSchedules(doc, snap, loopsFor, { fmtLen, fmtArea, fmtVol, 
     tot.forEach((g, i) => { finishtotals.rows[i].push(g.tiles?.saved !== undefined ? String(g.tiles.saved) : ''); finishtotals.vals[i].push(g.tiles?.saved ?? null); });
   }
   const wallpaper = wallpaperSchedule(doc, rooms, { fmtLen, t, H, note, label, TOTAL, roomOf, wallName });
-  const finishmaterials = materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, label, TOTAL, roomOf, faces, idsOfRows });
+  const finishmaterials = materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, fmtVol, t, H, label, TOTAL, roomOf, faces, idsOfRows });
   return { roomfinishes, wallfinishes, zonefinishes, finishtotals, ...(wallpaper ? { wallpaper } : {}), ...(finishmaterials ? { finishmaterials } : {}), data: { rooms, result } };
 }
 
@@ -244,7 +244,7 @@ export function casingInputs(snap) {
   }).filter(Boolean);
 }
 const round2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
-function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, label, TOTAL, roomOf, faces, idsOfRows }) {
+function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, fmtVol, t, H, label, TOTAL, roomOf, faces, idsOfRows }) {
   const col = (id, kind = 'text', role = null) => ({ id, kind, ...(role ? { role } : {}), sum: false });
   const rows = [], vals = [], ids = [];
   let estimated = false, noThickness = false;
@@ -255,6 +255,13 @@ function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, lab
     ids.push(els);
   };
   const cans = (list) => list.map((c) => c.n + ' × ' + c.size + ' L').join(' + ');   // i18n-ignore: L is the litre's symbol
+  const bagLines = (where, name, finish, list, els) => {
+    const sub = finish?.substrate;
+    if (!(sub?.bagYield > 0)) return;
+    const vol = list.reduce((s, r) => s + (r.substrate?.volume || 0), 0);
+    if (!(vol > 0)) return;
+    line('bags', where, sub.name, { litres: vol / 1e6, count: bagsOf(vol, sub), buy: fmtVol(vol) }, els);
+  };
   const packs = (m) => t('fin.mat.packs', { n: m.packs, size: m.pack });
   const tileLines = (where, name, net, m, els, total) => {
     estimated = estimated || m.estimated;
@@ -268,7 +275,7 @@ function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, lab
     if (p.primer > 0) line('primer', where, name, { area: p.area, litres: p.primer, buy: cans(p.primerCans) }, els);
   };
   // ---- by finish, room by room, then the finish's total
-  const done = result.totals.filter((g) => g.materials || g.paint);
+  const done = result.totals.filter((g) => g.materials || g.paint || finishById(doc, g.finish)?.substrate?.bagYield > 0);
   for (const g of done) {
     const finish = finishById(doc, g.finish), mine = result.rows.filter((r) => r.finish?.id === g.finish);
     for (const room of rooms) {
@@ -277,11 +284,31 @@ function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, lab
       const els = idsOfRows(here), net = here.reduce((s, r) => s + r.net, 0), m = sumMaterials(here), p = sumPaint(here, finish);
       if (m) tileLines(label(room), g.name, net, m, els, true);
       if (p) paintLines(label(room), g.name, p, els);
+      bagLines(label(room), g.name, finish, here, els);
     }
     if (new Set(mine.map((r) => r.room)).size > 1) {
       const els = idsOfRows(mine), where = t('fin.mat.total');
       if (g.materials) tileLines(where, g.name, g.net, g.materials, els, true);
       if (g.paint) paintLines(where, g.name, g.paint, els);
+      bagLines(where, g.name, finish, mine, els);
+    }
+  }
+  // ---- skirting pieces and wet rooms, room by room (only where the person asked for them: an older file gets no new line)
+  for (const room of rooms) {
+    const here = result.rows.filter((r) => r.room === room.key), els = idsOfRows(here);
+    const sk = here.find((r) => r.surface === 'skirting' && r.pieces);
+    if (sk) {
+      const p = sk.pieces, stock = doc.rooms[room.key]?.skirting?.stock;
+      line('skirtinside', label(room), sk.name, { count: p.inside }, els);
+      line('skirtoutside', label(room), sk.name, { count: p.outside }, els);
+      line('skirtcaps', label(room), sk.name, { count: p.caps }, els);
+      if (p.joiners !== null) line('skirtjoiners', label(room), sk.name, { count: p.joiners, buy: t('fin.mat.lengths', { n: p.lengths, size: fmtLen(stock) }) }, els);
+    }
+    const wet = here.find((r) => r.surface === 'waterproofing');
+    if (wet) {
+      const w = wet.wet;
+      line('waterproof', label(room), t('fin.mat.wetof', { height: fmtLen(w.height) }), { area: w.area, litres: w.litres, buy: w.litres === null ? '' : t('fin.mat.coats', { n: w.coats }) }, els);
+      line('waterband', label(room), w.bandWidth ? t('fin.mat.bandof', { width: fmtLen(w.bandWidth) }) : '', { length: w.bandLength }, els);
     }
   }
   // ---- tiled zones drawn on wall faces
@@ -315,7 +342,8 @@ function materialSchedule(doc, snap, rooms, result, { fmtLen, fmtArea, t, H, lab
     cols: [col('item', 'text', 'type'), col('where'), col('finish'), col('net', 'area'), col('length', 'length'), col('liters', 'number'), col('kg', 'number'), col('count', 'number'), col('buy')],
     rows, vals, ids,
     total: [TOTAL, '', '', '', '', '', '', '', ''],
-    note: t('fin.mat.rule') + (estimated ? ' ' + t('fin.mat.rule.estimated') : '') + (noThickness ? ' ' + t('fin.mat.rule.nothickness') : '') + (doc.casings ? ' ' + t('fin.mat.rule.casings') : ''),
+    note: t('fin.mat.rule') + (estimated ? ' ' + t('fin.mat.rule.estimated') : '') + (noThickness ? ' ' + t('fin.mat.rule.nothickness') : '') + (doc.casings ? ' ' + t('fin.mat.rule.casings') : '')
+      + (result.rows.some((r) => r.pieces) ? ' ' + t('fin.mat.rule.pieces') : '') + (result.rows.some((r) => r.substrate?.bags !== undefined) ? ' ' + t('fin.mat.rule.bags') : '') + (result.rows.some((r) => r.surface === 'waterproofing') ? ' ' + t('fin.mat.rule.wet') : ''),
   };
 }
 

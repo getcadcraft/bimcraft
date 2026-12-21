@@ -31,6 +31,7 @@ Open **Data** on the model bar and choose {{ui:Classification}} (or {{ui:Project
 - {{ui:Load a table (CSV)…}} reads your office's own table from a CSV file with a code column and a title column (a header row named Code, Number or Identifier and Title, Name or Description is found by itself; without one the first two columns are used). The table stays in this browser and is never put into the project file. Only the codes you assign are saved in the file. You can load a newer Uniclass table the same way.
 - {{ui:Give elements a default code by their class}} gives every wall, floor, roof, door, window, stair, ramp, column, beam and piece of furniture a starting Uniclass code from the Elements/ functions table when it has none of its own. Elements you draw afterwards get it too.
 - {{ui:Show the codes as columns in the schedules}} adds one column per system to the Doors, Windows, Walls by type and Rooms schedules and their CSV. A row of several elements shows "varies" when their codes differ.
+- To group a schedule by a system's codes you need not show the columns: choose the **Classification** line of the system in the schedule's **Group by** list. Rows of one wall type with different codes are split under each code. See [Schedule layouts](topic:schedule-layouts).
 
 ## Codes proposed by an assistant
 

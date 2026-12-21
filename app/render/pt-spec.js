@@ -57,7 +57,11 @@ export const MAT_FLAG = Object.freeze({ THIN: 1, BASE_TEX: 2, ROUGH_TEX: 4, NORM
 /** MT.1 (§ 6.6): a material's mapping (record word 66) and the hashed dimension of bounce k's triplanar projection. */
 export const MAPPING = Object.freeze({ UV: 0, BOX: 1, TRIPLANAR: 2, GEO: 3 });   // GEO: the coordinates are geometry values (materials.js geoUV), clamped to the picture
 export const TEXPROJ_DIM0 = 0x300000;
-export const HDR_FLAG = Object.freeze({ TRANSMISSION: 1, TEXTURES: 2, NIGHT: 4 });
+export const HDR_FLAG = Object.freeze({ TRANSMISSION: 1, TEXTURES: 2, NIGHT: 4, VCOL: 8 });
+/** MW.1145: painted corner colors. Header word 7 bit 3 (HDR_FLAG.VCOL) says the `ldat` buffer ends with a color block; the block's start
+ * (in floats, a multiple of 4) is word 7 >> 4. It holds three vec4 per triangle slot (the AP1 color of each corner, w = 1), in slot order.
+ * A scene without painted colors has neither the bit nor the block, and packs as before. */
+export const VCOL_FLOATS = 12;
 
 /** Sample dimensions (RENDER-SPEC § 4). Bounce k uses BOUNCE0 + 8·k + offset. */
 export const DIMS = Object.freeze({ PIXEL_X: 0, PIXEL_Y: 1, LENS_X: 2, LENS_Y: 3, TIME: 4, BOUNCE0: 5, PER_BOUNCE: 10,

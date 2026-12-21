@@ -1105,7 +1105,7 @@ export async function runOwnBend(h) {
   await openJson(await make({ second: true, table: true }));
   await select(); await choose('k'); await type('ownK', 0.33);
   fl = await layFlat();
-  ok(/allowance 4\.178/.test(fl.list.join(' ')) && /allowance 6,/.test(fl.list.join(' ')), '6. with a bend table: own K does not read it, the other flange does: ' + fl.list.join(' || '));
+  ok(/allowance 4\.178/.test(fl.list.join(' ')) && /allowance 6 mm/.test(fl.list.join(' ')), '6. with a bend table: own K does not read it, the other flange does: ' + fl.list.join(' || '));
 
   await openJson(await make({ param: true }));
   await select(); await choose('k'); await type('ownK', 'kk');

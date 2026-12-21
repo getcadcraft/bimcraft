@@ -15,7 +15,7 @@
 import { ModelWriter } from './model-write.js';
 import { elementByGuid } from './mep-model.js';
 import { ids } from './ifc-util.js';
-import { cleanFan, workingPoint, balance } from './mep/duct-fan.js';
+import { cleanFan, workingPoint, balance, compareFans } from './mep/duct-fan.js';
 import { heatAlong, HEAT_DEFAULTS } from './mep/duct-heat.js';
 
 export const PSET = 'CadCraft_MepCalc', PROP = 'DuctCalc', PROJECT_PSET = 'CadCraft_DuctCalc', PROJECT_PROP = 'Systems';
@@ -32,8 +32,13 @@ export function cleanSettings(s) {
     const e = { insMm: fin(v.insMm, 0, 500), insK: fin(v.insK, 0.005, 5), ambientC: fin(v.ambientC, -90, 150) };
     if (e.insMm !== null || e.insK !== null || e.ambientC !== null) runs[k] = Object.fromEntries(Object.entries(e).filter(([, x]) => x !== null));
   }
+  const candidates = (Array.isArray(o.candidates) ? o.candidates : []).slice(0, 6).filter((c) => c && typeof c === 'object').map((c) => ({
+    name: String(c.name ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, 60),
+    points: (Array.isArray(c.points) ? c.points : []).slice(0, 60).map((p) => [fin(p?.[0], 0, 1e7), fin(p?.[1], 0, 1e6)]).filter((p) => p[0] !== null && p[1] !== null),
+    shutoffPa: fin(c.shutoffPa, 0, 1e6) ?? 0, effPct: fin(c.effPct, 0, 100) ?? 0 }));
   return {
     fan: { points, shutoffPa: fin(f.shutoffPa, 0, 1e6) ?? 0, effPct: fin(f.effPct, 0, 100) ?? 0, termDpPa: fin(f.termDpPa, 0, 1e5) ?? 0 },
+    candidates,
     heat: { supplyC: fin(h.supplyC, -90, 150), ambientC: fin(h.ambientC, -90, 150), insMm: fin(h.insMm, 0, 500) ?? 0, insK: fin(h.insK, 0.005, 5), filmOut: fin(h.filmOut, 0.5, 100),
       maxDevK: fin(h.maxDevK, 0.1, 100), runs },
   };
@@ -96,7 +101,8 @@ export function fanResults(r, settings, labels = null) {
   const heat = Number.isFinite(s.heat.supplyC) && Number.isFinite(s.heat.ambientC)
     ? heatAlong(res, { attrs: r.attrs || {}, toFan: !!r.toFan, s: { ...s.heat, insK: s.heat.insK ?? HEAT_DEFAULTS.insK, filmOut: s.heat.filmOut ?? HEAT_DEFAULTS.filmOut } })
     : { ok: false, key: 'heat.notemps' };
-  return { settings: s, fan, balance: bal, heat, problems: fanProblems({ fan, heat, bal, toFan: !!r.toFan }, r) };
+  const compare = s.candidates.length ? compareFans(s.candidates, design) : { rows: [], best: -1, chart: { fans: [], system: [], top: 0 } };
+  return { settings: s, fan, balance: bal, heat, compare, problems: fanProblems({ fan, heat, bal, toFan: !!r.toFan }, r) };
 }
 
 /** Problems for the ⚠ panel (source `bimcraft.mep.ducts`, the same list the duct check posts). Words are English: the panel takes `text`. */

@@ -40,3 +40,11 @@ export function prepareClash({ batches, matrixOf, ka, kb, models, joined }) {
 
 /** The source a panel value names; the value not found (a set since deleted) falls back to sources[fallbackAt], as the panel always did. */
 export const pickSet = (sources, value, fallbackAt) => sources.find((o) => o.value === value) || sources[fallbackAt];
+
+/** MW.1122: like pickSet, but a link:, links or own value that is not in the list (its model is not loaded) stops the run: it throws an
+ *  error with `.missingSet` = the value, and never falls back to another set. Old values (pick, all, cls:, set:, host:, mep:) behave as pickSet. */
+export function resolveSet(sources, value, fallbackAt) {
+  const hit = sources.find((o) => o.value === value);
+  if (!hit && /^(link:|links|own)/.test(String(value || ''))) throw Object.assign(new Error('missing set ' + value), { missingSet: String(value) });
+  return hit || sources[fallbackAt];
+}

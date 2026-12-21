@@ -98,6 +98,7 @@ export function mountClashFix(ctx) {
     // the clash list, in sandbox ids: the parts of one run are one element; a pair inside one run is not a clash
     const seen = new Map();
     for (const c of ctx.results() || []) {
+      if (c.kind === 'touch' || c.touch) continue;   // faces that only touch are warnings: there is nothing to move
       const a = keyTo.get(c.a) || 'k:' + c.a, b = keyTo.get(c.b) || 'k:' + c.b;
       if (a === b) continue;
       const id = pairKey(a, b), [x, y] = a < b ? [a, b] : [b, a];
@@ -147,6 +148,7 @@ export function mountClashFix(ctx) {
       if (A?.commit) A.commit(run, { label: W('clashfix.title') + ' (' + doable.length + ')', verb: t('model.verb.changed') });
       else ed.modelChange(run, { label: W('clashfix.title') + ' (' + doable.length + ')' });
       if (ed.changes.length === n0) throw new Error(W('clashfix.refused.model'));   // the model refused the change (the Draw tools said why in the status line)
+      if (S.recheck) ed.foldSave = ed.changes[ed.changes.length - 1].serial;   // the re-run's saved result joins this step: one Undo takes the fixes back
     }
     for (const p of advice) {
       const it = S.result.items.find((x) => x.clash.id === p.clash);

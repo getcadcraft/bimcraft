@@ -9,6 +9,7 @@ import { PlanView } from './model-planview.js';
 import { rclickGroups, openRclickMenu } from './rclick-menu.js';
 import { registerRclick, contextOf, collect } from './rclick-context.js';   // FX.1326
 import { t } from './i18n.js';
+import { mountSelbar } from './selbar-ui.js';   // MW.1077
 
 // FX.1326: the old hand-written chain is five providers now, same order, same answers (each window.bimcraftXxx.rclick still works on its own).
 // Add-ons register theirs through window.bimcraftRclick.register(name, fn, { order }).
@@ -48,20 +49,9 @@ export function mountMuiLayout(ctx) {
     }
     refresh(true);
   }
-  /**
-   * FX.767: a right-click on the model (the plan, or the 3D view with the element under the pointer: key | null).
-   * While a tool runs it keeps its meaning of today (the plan ends the wall chain being drawn) and no menu shows. Otherwise the
-   * element under the pointer is picked first (one already in the pick keeps the whole pick), and the shell's menu opens at the
-   * pointer: on an element Move, Copy, Rotate, Mirror, Align, Array, Split (a wall), Delete, Duplicate, Pin / Unpin; on
-   * empty space Paste, Paste in place, Select all, Fit. Each entry runs the command the toolbar has (window.ccInput.run).
-   * True when a menu opened.
-   */
-  function onContext(e, where, key) {
-    if (!canDraw()) return false;
-    if (S.tool !== 'select' || S.chain || S.placeHook || S.drag) { if (where === 'plan') endChain(); return false; }
-    if (typeof key === 'string' && key.startsWith('elevmark:')) key = null;   // a default elevation mark is not a model element (as a click)
+  /** MW.1077: the groups of ids the right-click menu lists for what is picked (the edit bar lists the same; e is the pointer event, null for the bar). */
+  function menuGroups(where, key, e) {
     const on = key !== null && key !== undefined;
-    if (on && !selectedKeys().includes(key)) host.select([key]);
     const keys = on ? selectedKeys() : [];
     const wall = keys.length === 1 && (S.data?.walls || []).some((w) => kb() + w.id === keys[0]);
     let allPinned = false;
@@ -76,6 +66,24 @@ export function mountMuiLayout(ctx) {
     const cx = contextOf({ keys, where, key, event: e, data: { classify: kindOf } });
     cx.kb = kb();
     const groups = rclickGroups({ onObject: on, wall, allPinned, where, context: collect(cx) });
+    groups.kinds = keys.map((k) => kindOf(k).kind);   // for the edit bar's spoken name
+    return groups;
+  }
+  /**
+   * FX.767: a right-click on the model (the plan, or the 3D view with the element under the pointer: key | null).
+   * While a tool runs it keeps its meaning of today (the plan ends the wall chain being drawn) and no menu shows. Otherwise the
+   * element under the pointer is picked first (one already in the pick keeps the whole pick), and the shell's menu opens at the
+   * pointer: on an element Move, Copy, Rotate, Mirror, Align, Array, Split (a wall), Delete, Duplicate, Pin / Unpin; on
+   * empty space Paste, Paste in place, Select all, Fit. Each entry runs the command the toolbar has (window.ccInput.run).
+   * True when a menu opened.
+   */
+  function onContext(e, where, key) {
+    if (!canDraw()) return false;
+    if (S.tool !== 'select' || S.chain || S.placeHook || S.drag) { if (where === 'plan') endChain(); return false; }
+    if (typeof key === 'string' && key.startsWith('elevmark:')) key = null;   // a default elevation mark is not a model element (as a click)
+    const on = key !== null && key !== undefined;
+    if (on && !selectedKeys().includes(key)) host.select([key]);
+    const groups = menuGroups(where, key, e);
     const m = openRclickMenu({ x: e.clientX ?? 0, y: e.clientY ?? 0, groups, kind: on ? 'object' : 'empty', label: t(on ? 'rclick.aria.object' : 'rclick.aria.empty'), run: (id) => window.ccInput?.run(id) });
     return !!m;
   }
@@ -132,5 +140,6 @@ export function mountMuiLayout(ctx) {
     if (cr) { const c = viewCrop(cr, MS.pv.turn); MS.pv.fitPage({ x0: c[0], y0: c[1], x1: c[2], y1: c[3] }); } else MS.pv.fit();   // MW.246: the crop is square to the page
   }
 
+  mountSelbar({ ui, S, MS, host, selectedKeys, canDraw, menuGroups });   // MW.1077: the edit bar beside the selection
   return { canDraw, show, stackSplit, syncLayoutGroup, applyLayout, viewMode, splitAt, fitPlan, onContext };
 }

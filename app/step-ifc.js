@@ -9,7 +9,8 @@
  *   stepToIfc(bytes, { name }) → { text (IFC4 STEP), read (cc-step's read: schema, solids, notes, counts) }
  */
 import { readStep } from './step/read.js';
-import { meshToPrism, prismLines } from './ifc-solids.js';   // DC.115: a straight prism stays an extrusion
+import { meshToPrism, prismLines } from './ifc-solids.js';
+import { IFC_TAIL } from './cityjson-classes.js';   // MW.1063: classes a solid may ask for   // DC.115: a straight prism stays an extrusion
 
 const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 /** A fresh IFC GlobalId: 128 random bits in IFC's 22-character base-64. */
@@ -90,7 +91,14 @@ export function solidsToIfc(solids, { title: name = 'Model', tag = 'STEP', note 
     const rep = add("IFCSHAPEREPRESENTATION(" + body + ",'Body','Tessellation',(" + sets.join(',') + '))');
     const shape = add('IFCPRODUCTDEFINITIONSHAPE($,$,(' + rep + '))');
     const label = s.name || title + ' ' + (i + 1);
-    put(add('IFCBUILDINGELEMENTPROXY(' + str(guid()) + ',' + owner + ',' + str(label) + ",'" + note + "',$," + place(pSto) + ',' + shape + ',$,$)'), s.group);
+    const ref = s.ifc ? add(s.ifc + '(' + str(guid()) + ',' + owner + ',' + str(label) + ",'" + note + "'," + (s.otype ? str(s.otype) : '$') + ',' + place(pSto) + ',' + shape + ',$' + (IFC_TAIL[s.ifc] === 'predef' ? ',' + (s.predef || '$') : '') + ')')
+      : add('IFCBUILDINGELEMENTPROXY(' + str(guid()) + ',' + owner + ',' + str(label) + ",'" + note + "',$," + place(pSto) + ',' + shape + ',$,$)');
+    if (s.props?.length) {   // MW.1063: rows of attributes as one property set on the element
+      const rows = s.props.map(([k, v]) => add('IFCPROPERTYSINGLEVALUE(' + str(k) + ',$,IFCLABEL(' + str(v) + '),$)'));
+      const ps = add('IFCPROPERTYSET(' + str(guid()) + ',' + owner + ',' + str(s.pset || 'CadCraft_CityModel') + ',$,(' + rows.join(',') + '))');
+      add('IFCRELDEFINESBYPROPERTIES(' + str(guid()) + ',' + owner + ',$,$,(' + ref + '),' + ps + ')');
+    }
+    put(ref, s.group);
   });
   // Groups become assemblies that hold their members; deepest first, so a parent's list is complete when it is written.
   const assembly = groups.map((g) => add('IFCELEMENTASSEMBLY(' + str(guid()) + ',' + owner + ',' + str(g.name) + ",'" + note + "',$," + place(pSto) + ',$,$,$,$)'));

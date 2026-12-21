@@ -426,7 +426,17 @@ export function mountMep(modelUi) {
           return;
         }
         const extra = [];
-        if (p.kind === 'tee') extra.push([[p.at[0], p.at[1], p.at[2]], [p.at[0] + p.bd[0] * p.mb, p.at[1] + p.bd[1] * p.mb, p.at[2]]]);
+        if (p.kind === 'tee' && !p.face) extra.push([[p.at[0], p.at[1], p.at[2]], [p.at[0] + p.bd[0] * p.mb, p.at[1] + p.bd[1] * p.mb, p.at[2]]]);
+        if (p.face) {   // MW.1052: a tap on a face: the branch's outline on the duct (circle, or its rectangle turned to the host) and a thin mark: a cross for down, a dot for up
+          const bs = p.branchSec, wx = p.wd, dx = p.d, c = p.at;
+          const pt = (u, v) => [c[0] + wx[0] * u + dx[0] * v, c[1] + wx[1] * u + dx[1] * v];
+          const ring = bs.round ? Array.from({ length: 24 }, (_, i) => pt(Math.cos(i * Math.PI / 12) * bs.w / 2, Math.sin(i * Math.PI / 12) * bs.w / 2)) : [pt(-bs.w / 2, -bs.h / 2), pt(bs.w / 2, -bs.h / 2), pt(bs.w / 2, bs.h / 2), pt(-bs.w / 2, bs.h / 2)];
+          const ln = (q, r2) => [q[0], q[1], r2[0], r2[1]];
+          for (let i = 0; i < ring.length; i++) sym.lines.push(ln(ring[i], ring[(i + 1) % ring.length]));
+          const k = Math.min(bs.w, bs.h) * 0.3;
+          if (p.face === 'bottom') sym.thin.push(ln(pt(-k, -k), pt(k, k)), ln(pt(-k, k), pt(k, -k)));
+          else { const e = Math.min(bs.w, bs.h) * 0.06; sym.thin.push(ln(pt(-e, -e), pt(e, -e)), ln(pt(e, -e), pt(e, e)), ln(pt(e, e), pt(-e, e)), ln(pt(-e, e), pt(-e, -e))); }
+        }
         if (p.double) extra.push([[p.at2[0], p.at2[1], p.at2[2]], [p.at2[0] + p.bd2[0] * p.mb2, p.at2[1] + p.bd2[1] * p.mb2, p.at2[2]]]);   // MW.1002: the second arm
         if (single) {
           sym.lines.push(...segs(C), ...extra.flatMap(segs));
@@ -797,9 +807,9 @@ export function mountMep(modelUi) {
           lv.runs.push({ item: key, pts: [[p.a[0], p.a[1]], [p.b[0], p.b[1]]] });
         } else {
           const where = p.kind === 'bend' ? p.p0 : p.kind === 'tee' ? p.at : p.a;
-          const what = p.kind === 'valve' ? valveName(p.valve) : t('mep.fit.' + (p.double ? doubleKey(p.form, r.system) : p.kind) + (r.kind === 'duct' && p.kind === 'reducer' ? '.duct' : ''));
+          const what = p.kind === 'valve' ? valveName(p.valve) : t('mep.fit.' + (p.double ? doubleKey(p.form, r.system) : p.face ? 'tap.' + p.face : p.kind) + (r.kind === 'duct' && p.kind === 'reducer' ? '.duct' : ''));
           const sizeText = p.kind === 'reducer' ? sizeLabel(p.from) + ' × ' + sizeLabel(p.to) : p.double ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) + ' × ' + sizeLabel(p.branchSec2) : p.kind === 'tee' ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) : sizeLabel(sec);
-          const key = def(['fit', r.kind, r.system, p.double ? (p.form === 'wye' ? 'wye2' : 'tee2') : p.kind, p.valve?.kind || '', p.valve?.fam || '', sizeText, p.kind === 'bend' ? Math.round(p.th * 180 / Math.PI) : ''].join(':'), { name: what + ' ' + sizeText + (p.kind === 'bend' ? ' ' + Math.round(p.th * 180 / Math.PI) + '°' : '') + ', ' + systemLabel(r.kind, r.system), type: 'count' });
+          const key = def(['fit', r.kind, r.system, p.double ? (p.form === 'wye' ? 'wye2' : 'tee2') : p.face ? 'tap.' + p.face : p.kind, p.valve?.kind || '', p.valve?.fam || '', sizeText, p.kind === 'bend' ? Math.round(p.th * 180 / Math.PI) : ''].join(':'), { name: what + ' ' + sizeText + (p.kind === 'bend' ? ' ' + Math.round(p.th * 180 / Math.PI) + '°' : '') + ', ' + systemLabel(r.kind, r.system), type: 'count' });
           lv.counts.push({ item: key, at: [where[0], where[1]] });
         }
       });
@@ -877,7 +887,7 @@ export function mountMep(modelUi) {
       else if (o.hud && R.snapRun?.port) o.hud.text += '\n' + fixWords(R.snapRun.port);
       if (R.refused && R.hover) o.hud = { p: R.hover, text: R.refused };
     },
-    pick(key) { const r = runOfKey(key); return r ? { kind: 'mep', guid: r.guid, label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') } : null; },
+    pick(key) { const r = runOfKey(key); return r ? { kind: 'mep', guid: r.guid, storey: r.storey, label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') } : null; },
     props,
     remove(items) { return removeRuns([...new Set(items.map((x) => x.guid))]); },
     schedules,

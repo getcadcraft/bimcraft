@@ -59,7 +59,7 @@ Example: a 12 by 8 m floor on four corner columns and one in the middle gives th
 - **Dead**: each floor's own weight from how it is built (solid concrete, or sheathing and joists), plus the frame analysis's dead floor load if you set one, plus the own weight of columns, beams and bearing walls. Under {{ui:Weights used}} you can type your own value for any floor or wall.
 - **Live**: type a use on a room under {{ui:Live loads by room use}}, then the load for that use. BimCraft has no built-in load values: take them from your engineer. A room with no use, a use with no load, and floor outside every room take the frame analysis's live floor load (none, until you type one).
 
-Uses, loads and weights are kept in the model, one undo step each. The room's use is written to the room's standard occupancy property.
+Uses, loads and weights are kept in the model, one undo step each. The room's use is written to the room's standard occupancy property. It is the room's {{ui:Use}}: the Room tool and a room's Properties show and change the same one, and the Rooms schedule lists it.
 
 Opening the takedown, coloring the plan and exporting change nothing in the file. Only a room use, a live load, a weight and {{ui:Put on the frame analysis}} do.
 

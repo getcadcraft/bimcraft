@@ -3,7 +3,7 @@ title: Elevations, sections and sheets
 summary: Draw section lines on the plan, then open Sheets for a print-ready set made from the model: plans of each level, the four elevations, building sections, schedules and wall framing, with title blocks and scales, as one PDF.
 section: tasks
 order: 26
-keywords: general notes, note sets, sheet notes, symbol legend, legend, keynote legend, wrap, sheets, drawing set, construction documents, print, plot, pdf, elevation, elevations, north elevation, section, building section, section line, cut, hidden lines, title block, sheet number, scale, 1/4" = 1'-0", 1:50, 1:100, engineer scale, ANSI, discipline order, paper, 11x17, 24x36, A3, A1, permit set
+keywords: general notes, note sets, sheet notes, symbol legend, legend, keynote legend, wrap, sheets, drawing set, construction documents, print, plot, pdf, elevation, elevations, north elevation, section, building section, section line, cut, hidden lines, title block, sheet number, scale, 1/4" = 1'-0", 1:50, 1:100, engineer scale, ANSI, discipline order, paper, 11x17, 24x36, A3, A1, permit set, overlapping views, view off the sheet, text does not fit, logo, company logo, revision rows, revision block
 ---
 
 ## What you'll do
@@ -83,7 +83,7 @@ In the lab. On a sheet, {{ui:Revision table}} lists the revisions of that sheet 
 
 ## Keynote legend that wraps
 
-In the lab. {{ui:Keynotes}} numbers the model's [classification codes](topic:classification) and layers, so a model with neither has nothing to number. The legend wraps long entries inside its column. Under the sheet, type a {{ui:Max height}} to have it go on in another column once it is that tall. {{ui:Wrap long texts}} switches the wrap off; a legend saved before this stays on one line each until you tick it.
+In the lab. {{ui:Keynotes}} lists the keynotes marked in the views placed on the sheet, each under its own code with the words from your keynote file (see [Keynotes](topic:tags-and-schedules)); a sheet with no keynote marks gets the legend as before, which numbers the model's [classification codes](topic:classification) and layers, so a model with neither has nothing to number. The legend wraps long entries inside its column. Under the sheet, type a {{ui:Max height}} to have it go on in another column once it is that tall. {{ui:Wrap long texts}} switches the wrap off; a legend saved before this stays on one line each until you tick it.
 
 ## Sheet sets and Publish
 
@@ -97,7 +97,7 @@ Choose what to write:
 
 Files in a zip are named from a pattern with the fields {number}, {title}, {revision}, {set} and {date}; the default is number, title and revision. Marks a file system does not allow become a dash, and two files with the same name get (2), (3).
 
-The page shows every page of the set side by side before anything is written, and lists what is not ready: a sheet with nothing placed on it, a placed view that is no longer in the model, a sheet with no revision when the project has issued sheets. The list is advice; Publish stays possible.
+The page shows every page of the set side by side before anything is written, and lists what is not ready: a sheet with nothing placed on it, a placed view that is no longer in the model, a sheet with no revision when the project has issued sheets. The list is advice; Publish stays possible. It also says when two views on one sheet overlap (more than 1 mm in both directions), when a view reaches outside the drawing area of its sheet (more than 1 mm), and when words in the title block were too long for their cell and were cut. A view's own title sits under its frame and is left out of the overlap check, so titles may touch. This is advice only: you can still publish.
 
 After a publish a **receipt** is kept in the project, newest first and at most 200: the set, the time with its time zone, who published (the name in the document information, when there is one), the kind of output and, for each file, its name, page count, size in bytes and a short fingerprint of its bytes. Receipts are listed under {{ui:Receipts}} on the same page and each can be removed. The files themselves are not kept. When an issue covers the same sheets, the issue lists the receipts in [Issues and revisions](topic:issues-and-revisions). Sets of more than 100 sheets are not tested, and only the first 100 pages are previewed.
 
@@ -113,6 +113,12 @@ After a publish a **receipt** is kept in the project, newest first and at most 2
 - **Framing plans:** each level with beams, members or columns gets a framing plan (**S-1xx**, after the plans): only those elements, seen from above. The DWG or DXF export does not carry framing plans yet.
 
 Each sheet has a title block with its number, its title, the file's name and the date.
+
+**Words that do not fit.** In a title block of your own (a strip or a column) a long client name or title is drawn smaller, down to 60 % of its size, and then cut with an ellipsis (…). Words that fit are drawn exactly as before. Sets and publish lists a sheet whose words were cut. A title block you draw as an SVG design keeps its own text sizes and is not fitted.
+
+**A logo.** In {{ui:Formats…}}, choose {{ui:Choose a logo (PNG or JPEG)…}} when you add a title block, or beside one you made, and the logo shows at the head of a column (at most 40 mm high) or at the left end of a strip, with the title to its right. Choose a PNG or JPEG file of up to 146 KB and 4,000 pixels on a side; a bigger file is refused and nothing is scaled for you. {{ui:Remove logo}} takes it off. The logo is part of the title block, so it travels in the library file, prints in the PDF and the previews, and an SVG design does not get one (put the picture in the design). The logo and the revision rows are not drawn in a DWG or DXF file of a sheet yet.
+
+**Revision rows.** For a column, **Revision rows** (0 to 10) lists the sheet's last revisions above the title, newest first, each with its letter, date and note, under a small heading. A sheet with no revisions shows no rows. They read the same list as the placed revision table, which stays as it is. When the column is too full, the rows are cut first and then the logo is made smaller; Sets and publish says the rows were cut. Each change is one step for Undo.
 
 On a sheet of your own, double-click a placed view to open it, and use {{ui:On sheet}} above an open view to come back (help topic: Views and sheets).
 

@@ -12,6 +12,7 @@
  *   linkWalls(link) → [{ guid, a, b, t, z0, z1, link, linkName }]   every straight wall of the link, centre line a → b and thickness t, in the OPEN
  *        model's own millimetres (Z up). A wall BimCraft drew is read from its CadCraft_Wall set; any other IfcWall from its shape (the long axis of
  *        its plan outline), so an architect's export from another program hosts devices too
+ *   linkDoors(which) → [{ guid, name, link, linkName, a, b, height }]   0.16 MW.1041: the IfcDoors of the link, jambs in the open model's world mm
  *   linkWallsAt(hostW, storey, which) → the same, for the walls that stand at that level's plan cut (1200 mm up), in the level's plan axes
  *   linkRooms(hostW, which) → [{ storey (the OPEN model's level the room stands on | null), name, poly, z, link, linkName }]   IfcSpace outlines
  *        (the bottom face of each space's shape) where the link has spaces, else the rooms its drawn walls close (mep-calc.js roomsOf)
@@ -117,6 +118,30 @@ export function linkWalls(link) {
     const a = apply4(m, x.a[0], x.a[1], x.z0), b = apply4(m, x.b[0], x.b[1], x.z0);
     return { guid: x.guid, a: [a[0], a[1]], b: [b[0], b[1]], t: x.t, z0: a[2], z1: a[2] + (x.z1 - x.z0), link: link.id, linkName: link.name, how: x.how };
   });
+}
+/**
+ * 0.16 MW.1041: the IfcDoors of each loaded link, for Door clearance. A door's placement is its start jamb on the wall's center line and its
+ * X axis runs along the door (the way BimCraft's own doors are placed); its width and height are OverallWidth and OverallHeight (the
+ * height is 2100 when the file has none). Carried through the link's `m` into the open model's world. → [{ guid, name, link, linkName,
+ * a: [x, y, z], b: [x, y, z] (the two jambs, world mm), height }]. A door with no width is skipped. With no link loaded: [].
+ */
+export function linkDoors(which = 'links') {
+  const out = [];
+  for (const link of pickLinks(which)) {
+    const w = link.w, k = w.unitMm;
+    for (const id of list(w, 'IFCDOOR')) {
+      try {
+        const line = w.api.GetLine(w.mid, id, false), lp = line?.ObjectPlacement?.value;
+        const width = Number(val(line?.OverallWidth) || 0) * k;
+        if (!lp || !(width > 0)) continue;
+        const M = w.api.GetWorldTransformMatrix(w.mid, lp), X = Math.hypot(M[0], M[1]) || 1;
+        const o = [M[12] * k, M[13] * k, M[14] * k], e = [o[0] + M[0] / X * width, o[1] + M[1] / X * width, o[2]];
+        const a = apply4(link.m, o[0], o[1], o[2]), b = apply4(link.m, e[0], e[1], e[2]);
+        out.push({ guid: String(val(line.GlobalId) || ''), name: String(val(line.Name) || ''), link: link.id, linkName: link.name, a: [a[0], a[1], a[2]], b: [b[0], b[1], b[2]], height: Number(val(line.OverallHeight) || 0) * k || 2100 });
+      } catch (e) { /* a door that cannot be read is skipped */ }
+    }
+  }
+  return out;
 }
 export function linkWallsAt(hostW, storey, which = 'links') {
   const lv = readLevels(hostW).find((l) => l.id === storey);

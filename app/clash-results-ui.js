@@ -15,11 +15,12 @@ import { toIfcPoint, fromIfcPoint, newGuid, writeBcf } from './bcf.js';
 import { ModelWriter } from './model-write.js';
 import { ids as lineIds } from './ifc-util.js';
 import { clashes } from './clash.js';
-import { toHits, compareRuns, carryGroups, groupBy, handGroup, renameGroup, removeGroup, setGroupStatus, setApproved, countsOf, groupRows, groupTopics, STATUSES } from './clash-results.js';
+import { toHits, compareRuns, carryGroups, groupBy, handGroup, renameGroup, removeGroup, setGroupStatus, setApproved, countsOf, groupRows, groupTopics, foundLine, STATUSES } from './clash-results.js';
 import { clashItems } from './issue-fields.js';
 import { cleanRuleSet, upsertRuleSet, copyRuleSet, removeRuleSet, exportRuleSets, importRuleSets, runRuleSet, DEFAULTS } from './clash-rules.js';
 import { readResult, readRules, saveOp } from './clash-store.js';
 import { prepareClash } from './clash-run.js';
+import { mergeJournals } from './model-ui.js';
 import * as WebIFC from './ifc/api.js';
 import { rulesOf, buildRecord, diffRecords } from './clash-record.js';
 import { mountClashRecord } from './clash-record-ui.js';   // MW.441: what each run covered
@@ -74,7 +75,11 @@ export function mountClashResults(ctx) {
   function persist(what) {
     if (!ST.editor || ST.mode !== 'ifc') return;
     try {
-      ST.editor.modelChange(saveOp(what), { label: t('clash.undo.save'), verb: t('clash.verb') });
+      const ed = ST.editor, last = ed.changes[ed.changes.length - 1];
+      const fold = !!what.result && ed.foldSave && last?.serial === ed.foldSave;   // the check run again by Propose fixes: its saved result
+      ed.modelChange(saveOp(what), { label: t('clash.undo.save'), verb: t('clash.verb') });
+      if (what.result) ed.foldSave = 0;
+      if (fold) ed.foldLast(mergeJournals);                                        // belongs to the fix's own undo step
       S.for = ST.editor;
       ctx.afterEdit?.();
     } catch (e) { status(e.key ? t(e.key) : String(e.message || e), true); }
@@ -113,7 +118,7 @@ export function mountClashResults(ctx) {
     S.picked = new Set();
     saveResult();
     const n = countsOf(next);
-    ST.clashMsg = t('clash.found', { n: raw.length }) + ' ' + t('clash.compare', { newn: n.new, active: n.active, resolved: n.resolved, approved: n.approved });
+    ST.clashMsg = foundLine(raw, t) + ' ' + t('clash.compare', { newn: n.new, active: n.active, resolved: n.resolved, approved: n.approved });
     status(ST.clashMsg);
   }
 
@@ -125,7 +130,7 @@ export function mountClashResults(ctx) {
       if (!worker) { resolve(clashes(A, B, { ...opts, onProgress: (done, total) => { if (done === total) tested(total); } })); return; }
       worker.onmessage = (e) => { if (e.data.progress) { const [done, total] = e.data.progress; if (done === total) tested(total); return; } worker.terminate(); if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data.result); };
       worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || 'worker')); };
-      worker.postMessage({ clashUrl: import.meta.resolve('./clash.js'), A, B, tolerance: opts.tolerance, skip: opts.skip || null });   // copied, not handed over: the clearance check reads the same triangles
+      worker.postMessage({ clashUrl: import.meta.resolve('./clash.js'), A, B, tolerance: opts.tolerance, skip: opts.skip || null, touch: !!opts.touch });   // copied, not handed over: the clearance check reads the same triangles
     });
   }
   const sysCache = { system: new Map(), host: new Map() };
@@ -155,6 +160,8 @@ export function mountClashResults(ctx) {
     if (!rs) { status(t('clash.rules.pick'), true); return; }
     const src = ctx.sources(), mats = ctx.matrices();
     const find = (v) => src.find((o) => o.value === v)?.keys() || [];
+    const gone = rs.pairs.flatMap((p) => [p.a, p.b]).find((v) => /^(link:|links|own)/.test(v) && !src.some((o) => o.value === v));   // MW.1122: a link's set that is not in the list: say so, do not run
+    if (gone) { ST.clashRes = null; ST.clashAt = -1; ST.clashMsg = t('clash.link.missing', { set: gone }); status(ST.clashMsg, true); ctx.render(); return; }
     S.running = true; ST.clashRes = null; ST.clashAt = -1; ST.clashMsg = t('clash.rules.running', { name: rs.name }); ctx.render();
     try {
       let stop = false;
@@ -195,6 +202,7 @@ export function mountClashResults(ctx) {
     const kids = [tick,
       chip('bc-chip-' + h.state, t('clash.state.' + h.state), { 'data-cr-state': h.state })];
     if (h.kind === 'soft') kids.push(chip('bc-chip-soft', t('clash.kind.soft'), { 'data-cr-soft': '' }));
+    if (h.kind === 'touch') kids.push(chip('bc-chip-touch', t('clash.kind.touch'), { 'data-cr-touch': '' }));
     if (h.approved) kids.push(chip('bc-chip-approved', t('clash.state.approved'), { 'data-cr-approved': '' }));
     if (g) kids.push(chip('bc-chip-group', g.name, { 'data-cr-group': g.id }));
     return kids;
@@ -239,7 +247,8 @@ export function mountClashResults(ctx) {
     kids.push(el('p', { className: 'bc-muted', 'data-cr-summary': '' }, t('clash.saved.head', { when: (r.runAt || '').replace('T', ' ').slice(0, 16), rules: r.rules || t('clash.rules.none') })),
       el('p', { className: 'bc-clash-counts', 'data-cr-counts': '' },
         chip('bc-chip-new', t('clash.count.new', { n: n.new }), { 'data-cr-n-new': String(n.new) }), ' ', chip('bc-chip-active', t('clash.count.active', { n: n.active }), { 'data-cr-n-active': String(n.active) }), ' ',
-        chip('bc-chip-resolved', t('clash.count.resolved', { n: n.resolved }), { 'data-cr-n-resolved': String(n.resolved) }), ' ', chip('bc-chip-approved', t('clash.count.approved', { n: n.approved }), { 'data-cr-n-approved': String(n.approved) })));
+        chip('bc-chip-resolved', t('clash.count.resolved', { n: n.resolved }), { 'data-cr-n-resolved': String(n.resolved) }), ' ', chip('bc-chip-approved', t('clash.count.approved', { n: n.approved }), { 'data-cr-n-approved': String(n.approved) }),
+        ...(n.touch ? [' ', chip('bc-chip-touch', t('clash.count.warnings', { n: n.touch }), { 'data-cr-n-touch': String(n.touch) })] : [])));
     if (n.total) {
       const dist = el('input', { type: 'text', className: 'bc-input', inputMode: 'decimal', value: S.near, 'data-cr-near': '', 'aria-label': t('clash.group.near.dist') });
       dist.addEventListener('input', () => { S.near = dist.value; });
@@ -303,6 +312,7 @@ export function mountClashResults(ctx) {
       el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rs-addpair': '', onClick: () => { set.pairs.push({ a: src[0].value, b: src[Math.min(1, src.length - 1)].value }); ctx.render(); } }, t('clash.rules.pair.add'))),
       field(t('clash.tolerance'), 'data-rs-tol', set.tolerance ?? DEFAULTS.tolerance, (v) => { set.tolerance = v; }),
       field(t('clash.rules.clearance'), 'data-rs-clear', set.clearance ?? 0, (v) => { set.clearance = v; }),
+      box(t('clash.touch.list'), 'data-rs-warn', set.touching === 'warn', (v) => { set.touching = v ? 'warn' : 'ignore'; }),
       el('p', { className: 'bc-muted' }, t('clash.rules.ignore')),
       box(t('clash.skipjoined'), 'data-rs-joined', ig.joined !== false, (v) => { ig.joined = v; }),
       box(t('clash.rules.ig.system'), 'data-rs-sys', ig.sameSystem, (v) => { ig.sameSystem = v; }),

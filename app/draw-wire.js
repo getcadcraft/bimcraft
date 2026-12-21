@@ -85,6 +85,7 @@ import { mountElevKinds } from './elev-edit-kinds-ui.js';   // 0.14 MW.515: floo
 import { mountMarkerNames } from './marker-name-ui.js';   // 0.14 MW.488
 import { mountWallShapeViews } from './wall-shape-view-ui.js';
 import { mountUnrolled } from './unrolled-ui.js';   // MW.762
+import { mountElevCrop } from './elev-crop-ui.js';   // MW.1043: the crop frame of an open elevation or section
 import { mountElevFinish } from './elev-finish-ui.js';   // 0.13 BK.26 / BK.28 (bim-13): finish zones picked and the tile set-out drawn on an elevation's face
 import { mountSpaces } from './spaces-ui.js';
 import { mountRoomDraw } from './room-draw-ui.js';
@@ -205,7 +206,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) mountWallShape(ST.modelUi);   // 0.9 WT.6 (wall-shape-ui.js): attach top / base, profile, slant, wall openings
   if (ST.modelUi) { try { mountReplace(ST.modelUi); } catch (e) { console.error(e); } }   // FX.1326 (replace-ui.js): Replace… and the context menu's Replace entry
   if (ST.modelUi) mountOpeningChange(ST.modelUi);   // MW.266 (wall-opening-ui.js): Lintels schedule, Change to door / window / opening
-  if (ST.modelUi) mountWallAdopt(ST.modelUi);   // MW.767 (wall-adopt-ui.js): Make editable for walls another program wrote
+  if (ST.modelUi) ST.adoptUi = mountWallAdopt(ST.modelUi);   // MW.767 (wall-adopt-ui.js): Make editable for walls another program wrote
   if (ST.modelUi) mountViewDisplay(ST.modelUi);   // MW.486 (view-display-ui.js): Display in this view, halftone or see-through for picked elements
   if (ST.modelUi) mountStairSketch(ST.modelUi);   // 0.8 SU.1055 (stair-sketch-ui.js)
   if (ST.modelUi) mountPhasePlan(ST.modelUi, ST.phasesUi);   // 0.8 EG.59: walls drawn in their phase's pen on the plan and the printed plan (phases-ui.js)
@@ -271,6 +272,7 @@ export function mountDrawWire(ctx) {
   if (ST.modelUi) { try { mountTempDimViews(ST.modelUi, tempDims); } catch (e) { console.error(e); } }   // 0.14 MW.276 (tempdims-views-ui.js): click-and-type figures in elevations, sections and 3D; before the shape tools, so a click on a figure is taken first
   if (ST.modelUi) mountWallShapeViews(ST.modelUi);   // 0.9 WT.6 (wall-shape-view-ui.js): profile grips, wall openings, slant and attach in those views and in 3D; the Walls menu's four Shape commands
   if (ST.modelUi) { try { mountUnrolled(ST.modelUi); } catch (e) { console.error(e); } }   // MW.762 (unrolled-ui.js): unrolled elevations with stations
+  if (ST.modelUi) { try { mountElevCrop(window.bimcraftElevEdit); } catch (e) { console.error(e); } }   // MW.1043 (elev-crop-ui.js)
   if (ST.modelUi) { try { mountElevFinish(ST.modelUi); } catch (e) { console.error(e); } }   // 0.13 BK.26 / BK.28 (elev-finish-ui.js)
   if (ST.modelUi) mountSpaces(ST.modelUi);   // 0.10 (spaces-ui.js, bk-tools-a-10): rooms, separators, areas, tags, shafts, vertical openings, model groups; a Rooms menu after the Walls menu
   if (ST.modelUi) { try { mountRoomDraw(ST.modelUi); } catch (e) { console.error(e); } }   // 0.14 MW.265 (room-draw-ui.js): draw a room, join rooms, finish walls; in the Rooms menu

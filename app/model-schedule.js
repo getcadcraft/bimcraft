@@ -45,7 +45,7 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   };
   // walls by type: how many, their length, and the side area as gross, deductions and net (BK.84 / BK.11: the one stated rule,
   // quantities/rules.js 'wall.side', the same function the IFC Qto values and TakeoffCraft use; the rule is the schedule's note)
-  const types = new Map();
+  const types = new Map(), perWall = new Map();
   for (const w of snap.walls) {
     const k = w.typeKey + (w.ts ? '|' + thicknessKey(w) : '');   // FX.1069: a tapered wall is its own line ("300 to 450"), never merged with a one-thickness wall
     if (!types.has(k)) types.set(k, { n: 0, len: 0, area: 0, gross: 0, ded: 0, t: w.t, tText: w.ts ? thicknessText(w, fmtLen) : null, name: wallTypeName(w), ids: [] });
@@ -54,6 +54,7 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     const side = wallSideOf(w, snap.openings, sideOf, measure);
     const holed = Math.min(side.net, (cut?.get(w.id)?.area || 0) * 1e6);   // MW.375: what cutting solids take right through (m² → mm²)
     g.n++; g.len += w.len; g.area += side.net - holed; g.gross += side.gross; g.ded += side.deductions + holed;
+    perWall.set(w.id, { len: w.len, area: side.net - holed, gross: side.gross, ded: side.deductions + holed });   // MW.1147: one wall's figures, for a row split by classification code
   }
   const wl = [...types.values()].sort((a, b) => a.name.localeCompare(b.name));
   const sum = (k) => wl.reduce((s, g) => s + g[k], 0);
@@ -80,6 +81,20 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     walls.rows.forEach((r, i) => { const has = wl[i].ids.some((id) => cut.has(id)); r.push(has ? fmtVol(of(wl[i].ids, 'cut')) : '', has ? fmtVol(wl[i].ids.reduce((s, id) => s + (cut.get(id)?.net || 0), 0)) : ''); });
     walls.total.push(fmtVol(of(all, 'cut')), '');
   }
+  // MW.1147: one row worked out again for only some of its walls (the walls of one type that carry different classification codes): every figure the row
+  // shows, from those walls alone. Hidden: the schedule's own shape does not change.
+  const elnumAt = walls.head.indexOf(t('schedule.col.elnum')), cutAt = walls.head.indexOf(t('cutter.sch.cut'));
+  const partRow = (i, ids) => {
+    if (!wl[i]) return null;   // a row that is not one of this schedule's (rows of an opened file merged in)
+    const g = wl[i], set = new Set(ids), own = ids.map((id) => perWall.get(id)).filter(Boolean);
+    const sm = (k) => own.reduce((s, x) => s + x[k], 0);
+    const row = walls.rows[i].slice(), n = own.length;
+    row[2] = String(n); row[3] = fmtLen(sm('len')); row[4] = fmtArea(sm('gross')); row[5] = fmtArea(sm('ded')); row[6] = fmtArea(sm('area'));
+    if (elnumAt >= 0) { const nn = ids.map((x) => numbers?.get(x)).filter(Boolean).sort((a, b) => Number(a) - Number(b)); row[elnumAt] = nn.length > 6 ? nn.slice(0, 6).join(', ') + ' +' + (nn.length - 6) : nn.join(', '); }
+    if (cutAt >= 0 && cut && fmtVol) { const has = ids.some((id) => cut.has(id)); row[cutAt] = has ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.cut || 0), 0)) : ''; row[cutAt + 1] = has ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.net || 0), 0)) : ''; }
+    return { cells: row, vals: { count: n, length: sm('len'), net: sm('area'), gross: sm('gross'), deductions: sm('ded') }, deductIds: snap.openings.filter((o) => set.has(o.wall)).map((o) => o.id), };
+  };
+  Object.defineProperty(walls, 'part', { value: partRow, enumerable: false });
   const rl = [];
   for (const sp of snap.derived?.spaces || []) {
     const L = loops.get(sp.storey);

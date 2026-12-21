@@ -194,7 +194,7 @@ export function moreApi(h) {
       const w = h.writer();
       const settings = readAnalysis(w.W, w.api, w.mid);
       const r = readFrameElements(w.W, w.api, w.mid);
-      return clone({ settings, elements: r.elements.map((e) => ({ gid: e.gid, cls: e.cls, type: e.type, name: e.name, a: e.a, b: e.b, size: e.size, section: e.sec?.name || '' })) });
+      return clone({ settings, elements: r.elements.map((e) => ({ gid: e.gid, cls: e.cls, type: e.type, name: e.name, a: e.a, b: e.b, size: e.size, section: e.sec?.name || '' })), slabs: r.slabs || [], walls: r.walls || [] });   // FX.1359: slabs and walls too (the fixing finder)
     },
     async provideLoads(owner, cases) {
       if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(String(owner))) throw new Error('analysis.provideLoads: owner is the add-on\'s short id');

@@ -162,7 +162,7 @@ export function mountRes(modelUi) {
   });   // 0.14 MW.368
   const { brushMove, brushClick, brushOverlay, brushEscape, brushReset, brushDown, brushDrag, brushUp } = mountRsuTerrainBrush({ R, t, L, writer, ensureTin, toWorld, get A() { return A; } });   // 0.14 MW.290: Shape with a brush
   const { bindRows, again } = mountRsuOptions({
-    R, t, L, fillFenceTypes, useFenceType, fillRailTypes, useRailType, pickRailType, railTypeFromFile, frameAllWalls, applyFrameVis, loadTjiFile, makeFromSpots, groundFromFile, exportLandXml,
+    R, t, L, regsTag, fillFenceTypes, useFenceType, fillRailTypes, useRailType, pickRailType, railTypeFromFile, frameAllWalls, applyFrameVis, loadTjiFile, makeFromSpots, groundFromFile, exportLandXml,
     get A() { return A; },
     get tjiBar() { return tjiBar; }, set tjiBar(v) { tjiBar = v; },
   });
@@ -255,6 +255,7 @@ export function mountRes(modelUi) {
       if (!A.ed()) return null;
       try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }
       A.prepareWorkspace();
+      try { await window.bimcraftMaps?.prepareSheets?.(); } catch (e) { console.error(e); }   // 0.16 MW.1125: the map under each level's plan, all tiles in
       const made = (await makeSetAsync(paperNow(), { own: true })) || [], byId = new Map(made.map((sh) => [sh.id, sh])), list = ids.map((id) => byId.get(id)).filter(Boolean);
       return { bytes: list.length ? setPdf(printSheets(list), { paper: paperNow(), title: String(A.host.fileName?.() || 'model').replace(/\.ifc$/i, ''), outline: true }) : null, sheets: list.length };
     },
@@ -521,7 +522,7 @@ export function mountRes(modelUi) {
       if (e.key === 'Enter' && A.S.tool === 'ellink') { const g = R.el.link; endLink(); const d = R.devs.find((x) => x.guid === g); if (d) A.host.select([A.kb() + d.id]); return true; }
       return false;
     },
-    toolChanged(name) { brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); elBoxes(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
+    toolChanged(name) { if (name === 'railing') regsTag(); brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); elBoxes(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
       const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
     pick(key) {
       const k = A.kb();
@@ -631,6 +632,7 @@ export function mountRes(modelUi) {
       if (kind === 'ifc') return [{ name: stem() + '.ifc', bytes: await (window.bimcraftSchema?.out(A.ed().save()) ?? A.ed().save()) }];   // 0.11 IFC43.2: the IFC version pick
       if (kind !== 'pdf') return [];
       try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }
+      try { await window.bimcraftMaps?.prepareSheets?.(); } catch (e) { console.error(e); }   // 0.16 MW.1125: the map under each level's plan, all tiles in
       const r = ext.setPdfBytes({ paper: paperOf(o.paper), titleBlock: o.titleBlock || null });
       return r ? [{ name: stem() + ' ' + t('res.sh.set') + '.pdf', bytes: r.bytes, sheets: r.list }] : [];
     },

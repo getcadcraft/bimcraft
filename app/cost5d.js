@@ -213,12 +213,80 @@ export function estimate(res, rows = []) {
   none.cost = money(none.cents); none.share = total ? none.cents / total : 0;
   return { tree: top, none, cents: total, total: money(total), flat: items };
 }
+/**
+ * The parent codes of a classification code, top level first, from the code's own levels (MW.1028): Uniclass 'Ss_25_10' → ['Ss', 'Ss_25'],
+ * OmniClass '23-13 11 00' → ['23-13', '23-13 11'], UniFormat 'B2010' → ['B', 'B20']. Other text has none.
+ */
+export function codeParents(system, code) {
+  const c = String(code ?? '').trim();
+  if (system === 'uniclass') { const p = c.split('_'), out = []; for (let k = 1; k < p.length; k++) out.push(p.slice(0, k).join('_')); return out; }
+  if (system === 'omniclass') {
+    const m = /^(\d{2}-\d{2})((?: \d{2})*)$/.exec(c);
+    if (!m) return [];
+    const parts = m[2] ? m[2].trim().split(' ') : [], out = [m[1]];
+    for (let k = 1; k < parts.length; k++) out.push(m[1] + ' ' + parts.slice(0, k).join(' '));
+    return parts.length ? out : [];
+  }
+  if (system === 'uniformat') return /^[A-Z]\d{4}/.test(c) ? [c[0], c.slice(0, 3)] : /^[A-Z]\d{2}$/.test(c) ? [c[0]] : [];
+  return [];
+}
+/**
+ * The estimate summed by classification code (MW.1028): the lines of `res` grouped by `codes.get(line.id)?.code` (Map element id → { code, title }), each code
+ * under its parents (`parentsOf(code)` → parent codes, top first; this file imports nothing from the classification code), the lines whose element has no
+ * code and the time lines under `none`. The same shape as estimate(), whole cents throughout, so the tree adds up to the estimate's total.
+ */
+export function estimateByCode(res, codes, { parentsOf = () => [], rows = [] } = {}) {
+  const byRow = new Map(rows.map((r) => [r.id, r]));
+  const top = [], index = new Map(), titles = new Map();
+  const none = { key: '', code: '', title: '', level: 0, items: [], children: [], cents: 0 };
+  const per = new Map();
+  const node = (list, key, title, level) => { let n = index.get(key); if (!n) { n = { key, code: key, title, level, items: [], children: [], cents: 0 }; index.set(key, n); list.push(n); } return n; };
+  const add = (n, l) => {
+    const row = byRow.get(l.price), k = n.key + '\u0000' + l.price;
+    let p = per.get(k);
+    if (!p) { p = { id: l.price, name: row?.name || row?.match?.[0] || l.price, unit: l.fixed ? '' : l.unit, qty: 0, bought: 0, waste: l.waste || 0, unitPrice: row ? row.mat : null, cents: 0, chapter: l.chapter || row?.chapter || '' }; per.set(k, p); n.items.push(p); }
+    if (Number.isFinite(l.qty)) { p.qty += l.qty; p.bought += Number.isFinite(l.bought) ? l.bought : l.qty; }
+    p.cents += cents(l.cost);
+  };
+  let total = 0;
+  for (const l of res.lines || []) {
+    const e = codes?.get(l.id), code = e?.code ? String(e.code) : '', c = cents(l.cost);
+    total += c;
+    if (!code) { add(none, l); none.cents += c; continue; }
+    if (e.title && !titles.has(code)) titles.set(code, String(e.title));
+    const path = [...parentsOf(code), code].filter((x, i, a) => x && a.indexOf(x) === i);
+    let list = top, last = null;
+    path.forEach((lv, i) => { last = node(list, lv, '', i + 1); last.cents += c; list = last.children; });
+    add(last, l);
+  }
+  for (const [code, title] of titles) { const n = index.get(code); if (n) n.title = title; }
+  for (const t of res.timeLines || []) if (t.cents) { none.items.push({ id: t.id, name: t.name, unit: '', qty: 0, bought: 0, waste: 0, unitPrice: null, cents: t.cents, cost: t.cost, chapter: '', time: true }); none.cents += t.cents; total += t.cents; }
+  const fin = (list) => { list.sort((a, b) => natural(a.code, b.code)); for (const n of list) { n.items = n.items.map((p) => ({ ...p, cost: p.cost ?? money(p.cents) })).sort((a, b) => natural(a.id, b.id)); n.cost = money(n.cents); n.share = total ? n.cents / total : 0; fin(n.children); } };
+  fin(top);
+  none.items = none.items.map((p) => ({ ...p, cost: p.cost ?? money(p.cents) })).sort((a, b) => (a.time ? 1 : 0) - (b.time ? 1 : 0) || natural(a.id, b.id));
+  none.cost = money(none.cents); none.share = total ? none.cents / total : 0;
+  return { tree: top, none, cents: total, total: money(total) };
+}
+/**
+ * The code of each price for the estimate sheet: the code its lines' elements share (nothing when none has one), `varies` when they differ.
+ *   priceCodes(res, systems, codesOf(system) → Map(element id → { code }), varies) → Map(price id → [one cell per system])
+ */
+export function priceCodes(res, systems, codesOf, varies = '…') {
+  const maps = systems.map((s) => codesOf(s) || new Map()), sets = new Map(), out = new Map();
+  for (const l of res.lines || []) {
+    const g = sets.get(l.price) || maps.map(() => new Set());
+    maps.forEach((m, i) => g[i].add(m.get(l.id)?.code || ''));
+    sets.set(l.price, g);
+  }
+  for (const [id, g] of sets) out.set(id, g.map((s) => (s.size === 1 ? [...s][0] : varies)));
+  return out;
+}
 /** The estimate as rows of cells in print order: each chapter, its lines, its sub-chapters, its subtotal; "no chapter" last; then the total. L = the words. */
 export function estimateRows(est, L = {}) {
-  const w = { head: ['Chapter', 'Article', 'Text', 'Unit', 'Model quantity', 'Waste %', 'Bought quantity', 'Unit price', 'Cost', 'Share %'], none: 'No chapter', sub: 'Subtotal', total: 'Total', ...L }; // i18n-ignore: defaults; the panel passes its own words
+  const w = { head: ['Chapter', 'Article', 'Text', 'Unit', 'Model quantity', 'Waste %', 'Bought quantity', 'Unit price', 'Cost', 'Share %'], none: 'No chapter', sub: 'Subtotal', total: 'Total', extraHead: [], extra: null, ...L }; // i18n-ignore: defaults; the panel passes its own words
   const pc = (c) => (est.cents ? Math.round(c / est.cents * 10000) / 100 : 0);
   const out = [{ kind: 'head', cells: w.head }];
-  const line = (it) => ({ kind: 'line', cells: [it.chapter, it.id, it.name, it.unit, it.time ? '' : it.qty, it.time ? '' : Math.round(it.waste * 10000) / 100, it.time ? '' : it.bought, it.unitPrice ?? '', it.cost, pc(it.cents)] });
+  const line = (it) => ({ kind: 'line', it, cells: [it.chapter, it.id, it.name, it.unit, it.time ? '' : it.qty, it.time ? '' : Math.round(it.waste * 10000) / 100, it.time ? '' : it.bought, it.unitPrice ?? '', it.cost, pc(it.cents)] });
   const walk = (n) => {
     const label = [n.code, n.title].filter(Boolean).join(' ');
     out.push({ kind: 'chapter', level: n.level, cells: [label, '', '', '', '', '', '', '', '', ''] });
@@ -229,6 +297,10 @@ export function estimateRows(est, L = {}) {
   est.tree.forEach(walk);
   if (est.none.items.length) { out.push({ kind: 'chapter', level: 1, cells: [w.none, '', '', '', '', '', '', '', '', ''] }); est.none.items.forEach((it) => out.push(line(it))); out.push({ kind: 'subtotal', level: 1, cells: [w.none, '', w.sub, '', '', '', '', '', est.none.cost, pc(est.none.cents)] }); }
   out.push({ kind: 'total', cells: ['', '', w.total, '', '', '', '', '', est.total, est.cents ? 100 : 0] });
+  if (w.extra && w.extraHead.length) {   // MW.1028: one column per classification system at the right end, filled on the price lines
+    const blank = w.extraHead.map(() => '');
+    for (const r of out) r.cells = [...r.cells, ...(r.kind === 'head' ? w.extraHead : r.kind === 'line' && !r.it.time ? w.extra(r.it) : blank)];
+  }
   return out;
 }
 export function estimateCsv(est, L = {}) {

@@ -57,6 +57,10 @@ What sits in the bottom-right corner of the 3D views (an IFC model, and a drawin
 
 On the view cube, click a face, an edge or a corner to look from that side, drag the cube to orbit, drag the ring to turn round, and click the house for the starting view.
 
+## Start with safe graphics
+
+{{ui:Start with safe graphics}} makes BimCraft draw 3D plainly the next time the page is loaded: no edge smoothing, no shadows, standard resolution, the live view in WebGL 2 at its lowest quality. Use it for a black or flickering 3D view after a driver update. It changes at once in the box, and a line says it takes effect when the page is loaded again. See [The 3D view will not start](topic:3d-view-will-not-start).
+
 ## Your name on issues
 
 Signed in, issues carry your account's name and BimCraft asks for nothing: this part shows {{ui:From your account (<name>)}}. {{ui:Use another name}} opens a box for a different name, which wins until you choose {{ui:Use my account name}}. Signed out, the issue form asks for a name as before. See [Issues and BCF files](topic:issues-bcf).

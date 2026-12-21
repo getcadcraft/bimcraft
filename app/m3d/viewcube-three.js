@@ -53,6 +53,7 @@ export function threeCubeOptions({ camera, controls, render = () => {}, home = n
   const stop = () => { if (cancel) { cancel(); cancel = null; } };
   return {
     ...rest,
+    yUp,   // the cube colors its edges by the app's own axes (viewcube.js axisColors): in a Y-up app the vertical one is the app's Y (owner 2026-12-20)
     getView: () => threeView(camera(), yUp),
     setView(view, { animate = false } = {}) {
       stop();

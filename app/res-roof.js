@@ -26,7 +26,7 @@ import { ROOF_DEFAULTS, segDist, roofGeometry as baseRoofGeometry, heightAt as b
 import { readLevels } from './model-levels.js';
 import { cleanGutters, writeGutters } from './res-gutters.js';   // 0.15 MW.613
 import { cleanGlazing, glazePlane } from './res-roofcurved.js';   // MW.613: glazing on pitched planes
-import { readShape, shapedGeometry } from './res-roofshape.js';   // MW.367: barrel and mansard roofs
+import { readShape, shapedGeometry, clipBand, polyArea as polyAreaOf } from './res-roofshape.js';   // MW.367: barrel and mansard roofs
 import { t as tr } from './i18n.js';
 import { cross2 as cross, cross3 as X3, dot2 as dot, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -94,6 +94,28 @@ export function formatEdges(map) {
 }
 const keyOf = (guids, i) => guids[i] || '@' + i;
 
+/** One wall's stored setting after a change in Properties: what it had (`cur`, else a plain row of `kind`) merged with
+ *  `patch`. A pitch is kept only on a pitched row that differs from the roof's; a typed overhang is always kept, whatever
+ *  the kind. → the entry, or null for a plain pitched row (nothing to store). */
+export function edgeEntry(cur, kind, patch, roofPitch) {
+  const e = { ...(cur || { kind }), ...patch };
+  const out = { kind: e.kind };
+  if (e.kind === 'pitch' && Number.isFinite(e.pitch) && Math.abs(e.pitch - roofPitch) >= 1e-6) out.pitch = e.pitch;
+  if (Number.isFinite(e.overhang)) out.overhang = e.overhang;
+  return out.kind === 'pitch' && out.pitch === undefined && out.overhang === undefined ? null : out;
+}
+
+/** A preset rebuilds the per-wall map: carry each wall's typed overhang from `prev` into `next`, unless the wall's new kind
+ *  takes none. */
+export function keepOverhangs(next, prev) {
+  for (const [k, e] of prev) {
+    if (!Number.isFinite(e.overhang)) continue;
+    const n = next.get(k) || { kind: 'pitch' };
+    if (n.kind !== 'none') next.set(k, { ...n, overhang: e.overhang });
+  }
+  return next;
+}
+
 /** Each outline edge's kind, pitch and overhang from the roof's settings (per-wall Edges, else the old Gables list). */
 export function edgeKinds(outline, walls, roof) {
   const guids = edgeWalls(outline, walls);
@@ -156,8 +178,9 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   // faces: each in its own sloped plane, swept straight up so neighbours meet on the vertical plane of their ridge / hip
   const slabName = w.L(tr('model.roof.slab'));
   const roofing = w.surfaceStyle(tr('model.style.roofing'), [0.42, 0.33, 0.3], 0);
-  const glazing = plan.kind === 'barrel' ? null : cleanGlazing(r.glazing);
+  const glazing = plan.kind === 'barrel' || plan.kind === 'profile' ? null : cleanGlazing(r.glazing);
   if (plan.kind === 'barrel') parts.push(...writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness: r.thickness }));
+  else if (plan.kind === 'profile') parts.push(...writeProfileRoof(w, plan, { P, D, place, roofing, slabName, thickness: r.thickness }));   // MW.1054
   else for (const f of plan.faces) {
     const cos = Math.cos(f.pitch * D2R), sin = Math.sin(f.pitch * D2R);
     const o = f.o || [f.n[0] * f.c, f.n[1] * f.c];   // on the face's eave line, where z = f.start (a mansard face: the wall corner it starts at)
@@ -275,7 +298,7 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   w.upsertQto(r.id, 'Qto_RoofBaseQuantities', [['GrossArea', 'area', plan.area], ['NetArea', 'area', plan.area], ['ProjectedArea', 'area', plan.projected]]);
   const Lm = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v))];
   w.upsertPset(r.id, 'CadCraft_RoofLines', [Lm('RidgeLength', plan.lengths.ridge), Lm('HipLength', plan.lengths.hip), Lm('ValleyLength', plan.lengths.valley), Lm('EaveLength', plan.lengths.eave), Lm('RakeLength', plan.lengths.rake)]);
-  if (w.v4) { const l = w.touch(r.id); l.PredefinedType = plan.shape ? (plan.shape.kind === 'barrel' ? 'BARREL_ROOF' : 'MANSARD_ROOF') : roofTypeOf(kinds); w.write(l); }
+  if (w.v4) { const l = w.touch(r.id); l.PredefinedType = plan.shape ? (plan.shape.kind === 'barrel' ? 'BARREL_ROOF' : plan.shape.kind === 'profile' ? 'FREEFORM' : 'MANSARD_ROOF') : roofTypeOf(kinds); w.write(l); }
   return { parts, plan };
 }
 // ------------------------------------------------------------------------------------------ painted parts (FX.1183)
@@ -349,6 +372,33 @@ function nearestWall(walls, a, b) {
 }
 
 /**
+ * MW.1054: a roof from a drawn profile: the line (and its run-outs past the eaves) and the same line raised by the thickness, joined into
+ * one closed profile and swept once along the length. The section's across axis is the plan's `across`, so a flip or a different spring wall just turns it.
+ */
+function writeProfileRoof(w, plan, { P, D, place, roofing, slabName, thickness }) {
+  const b = plan.profile, plate = plan.plate;
+  const along = b.along, rot = [-along[1], along[0]];
+  const sgn = rot[0] * b.across[0] + rot[1] * b.across[1] >= 0 ? 1 : -1;
+  const startAt = (la) => [b.mid[0] + along[0] * la, b.mid[1] + along[1] * la];
+  const Xd = D(rot[0], rot[1], 0), Zd = D(along[0], along[1], 0);
+  const line = b.section.map((q) => [q[0], q[1]]);
+  const [e0, e1] = b.eaves;
+  if (e0.run > 0) line.unshift([line[0][0] - e0.run, e0.z]);
+  if (e1.run > 0) line.push([line[line.length - 1][0] + e1.run, e1.z]);
+  const inner = line.map((q) => [sgn * q[0], q[1]]), outer = line.map((q) => [sgn * q[0], q[1] + thickness]);
+  const prof = [...inner, ...outer.reverse()];
+  const s0 = startAt(-b.length / 2);
+  const sid = w.make('IFCSLAB', w.guid(), w.ownerHistory(), slabName, null, slabName, w.H(place()), null, null, 'ROOF');
+  const solid = w.extrudeAt(w.profile(prof), w.axisFrame(P(s0[0], s0[1], plate), Zd, Xd), b.length);
+  w.styleItem(solid, roofing);
+  w.setShape(sid, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
+  w.upsertPset(sid, 'CadCraft_RoofFace', [['PitchDegrees', 'IFCREAL', round(plan.faces[0].pitch, 4)], ['Edge', 'IFCINTEGER', -1]]);
+  return [sid];
+}
+
+const clipBandLocal = (poly, axis, lo, hi) => clipBand(poly, (p) => p[axis], lo, hi);   // FX.1113
+
+/**
  * MW.367: the parts of a barrel roof: one IfcSlab .ROOF. swept along the length (the arch faceted at the Curves of the shape), or,
  * when glazed, a plate for every pane and one member holding every bar (bars follow the arc; each pane is flat between its bars).
  * ctx = { P, D (point / direction through the storeys), place, roofing, slabName, thickness }. → the new product ids.
@@ -364,6 +414,20 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
   const half = b.halfAngle * D2R;
   const frameAt = (la, y0 = 0) => { const s0 = startAt(la); return w.axisFrame(P(s0[0], s0[1], plate + y0), Zd, Xd); };
   const style = roofing;
+  // FX.1113: over an outline that is not a rectangle every solid is cut to the outline: INTERSECTION with the outline stood up as a prism (CSG). A part wholly inside it stays a plain solid.
+  const clip = b.clip || null, mid0 = b.mid;
+  const cl = (la0, la1, x0, x1) => {   // the part of the outline inside a box (along la0..la1, across x0..x1 from the middle): 0 outside, 1 whole box inside, else 2
+    if (!clip) return 1;
+    const a = clipBandLocal(clip, 0, la0, la1), c = clipBandLocal(a, 1, x0, x1), box = (la1 - la0) * (x1 - x0), ar = Math.abs(polyAreaOf(c));
+    return ar < Math.max(1, box * 1e-4) ? 0 : ar > box * 0.9999 ? 1 : 2;
+  };
+  let prism = null;
+  const cut = (solid) => {
+    if (!clip) return solid;
+    prism ||= w.extrudeAt(w.profile(clip.map(([la, ac]) => [mid0[0] + along[0] * la + rot[0] * ac, mid0[1] + along[1] * la + rot[1] * ac])), w.axisFrame(P(0, 0, plate - 600), D(0, 0, 1), D(1, 0, 0)), b.rise + thickness + 2400);
+    return w.make('IFCBOOLEANRESULT', w.E('INTERSECTION'), w.H(solid), w.H(prism));
+  };
+  const repOf = (items) => w.rep('body', 'Body', clip ? 'CSG' : 'SweptSolid', items);
   if (!b.glass) {
     const n = b.facets, inner = [], outer = [];
     for (let i = 0; i <= n; i++) { const a = -half + 2 * half * i / n; inner.push(arcPt(a, b.radius)); outer.push(arcPt(a, b.radius + thickness)); }
@@ -374,9 +438,9 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
     }
     const prof = [...inner, ...outer.reverse()];
     const sid = w.make('IFCSLAB', w.guid(), w.ownerHistory(), slabName, null, slabName, w.H(place()), null, null, 'ROOF');
-    const solid = w.extrudeAt(w.profile(prof), frameAt(-b.length / 2), b.length);
+    const solid = cut(w.extrudeAt(w.profile(prof), frameAt(-b.length / 2), b.length));
     w.styleItem(solid, style);
-    w.setShape(sid, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
+    w.setShape(sid, [repOf([solid])]);
     w.upsertPset(sid, 'CadCraft_RoofFace', [['PitchDegrees', 'IFCREAL', round(plan.faces[0].pitch, 4)], ['Edge', 'IFCINTEGER', -1]]);
     out.push(sid);
     return out;
@@ -402,10 +466,12 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
     const prof = [a, c, [c[0] - nx * glassT, c[1] - ny * glassT], [a[0] - nx * glassT, a[1] - ny * glassT]];
     for (let j = 0; j < g.cols; j++) {
       const la = -lenAll / 2 + (b.length - b.wallLength) / 2 + j * step;
+      const hitP = cl(la, la + paneL, Math.min(a[0], c[0]) - 1, Math.max(a[0], c[0]) + 1);
+      if (!hitP) continue;   // a pane wholly outside the outline is not made
       const pid = w.make('IFCPLATE', w.guid(), w.ownerHistory(), paneName, null, paneName, w.H(place()), null, null, ...(w.v4 ? ['SHEET'] : []));
-      const solid = w.extrudeAt(w.profile(prof), frameAt(la), paneL);
+      const solid = hitP === 1 ? w.extrudeAt(w.profile(prof), frameAt(la), paneL) : cut(w.extrudeAt(w.profile(prof), frameAt(la), paneL));
       w.styleItem(solid, glassStyle);
-      w.setShape(pid, [w.rep('body', 'Body', 'SweptSolid', [solid])]);
+      w.setShape(pid, [repOf([solid])]);
       w.upsertPset(pid, 'CadCraft_RoofPane', [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(paneL))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(Math.hypot(c[0] - a[0], c[1] - a[1])))]]);
       out.push(pid); count++;
     }
@@ -415,18 +481,20 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
   for (let i = 1; i < N; i++) {
     const p = vert[i].p, nx = Math.sin(vert[i].a), ny = Math.cos(vert[i].a), tx = ny, ty = -nx;
     const prof = [[p[0] - tx * bw / 2, p[1] - ty * bw / 2], [p[0] + tx * bw / 2, p[1] + ty * bw / 2], [p[0] + tx * bw / 2 - nx * bd, p[1] + ty * bw / 2 - ny * bd], [p[0] - tx * bw / 2 - nx * bd, p[1] - ty * bw / 2 - ny * bd]];
-    const it = w.extrudeAt(w.profile(prof), frameAt(-b.length / 2 + (b.length - b.wallLength) / 2), b.wallLength); w.styleItem(it, barStyle); items.push(it);
+    if (clip && !cl(-b.wallLength / 2, b.wallLength / 2, p[0] - bw, p[0] + bw)) continue;
+    const it = cut(w.extrudeAt(w.profile(prof), frameAt(-b.length / 2 + (b.length - b.wallLength) / 2), b.wallLength)); w.styleItem(it, barStyle); items.push(it);
   }
   const inner = [], outer = [];
   for (let i = 0; i <= N; i++) { const q = vert[i].p, nx = Math.sin(vert[i].a), ny = Math.cos(vert[i].a); inner.push([q[0] - nx * bd, q[1] - ny * bd]); outer.push(q); }
   for (let j = 1; j < g.cols; j++) {
     const la = -b.length / 2 + (b.length - b.wallLength) / 2 + j * step - bw;
-    const it = w.extrudeAt(w.profile([...inner, ...outer.slice().reverse()]), frameAt(la), bw); w.styleItem(it, barStyle); items.push(it);
+    if (clip && !cl(la, la + bw, -1e5, 1e5)) continue;
+    const it = cut(w.extrudeAt(w.profile([...inner, ...outer.slice().reverse()]), frameAt(la), bw)); w.styleItem(it, barStyle); items.push(it);
   }
   if (items.length) {
     const nm = w.L(tr('res.roof.bars'));
     const mid = w.make('IFCMEMBER', w.guid(), w.ownerHistory(), nm, null, w.L('Glazing bars'), w.H(place()), null, null, ...(w.v4 ? ['MULLION'] : []));   // i18n-ignore: IFC ObjectType
-    w.setShape(mid, [w.rep('body', 'Body', 'SweptSolid', items)]);
+    w.setShape(mid, [repOf(items)]);
     w.upsertPset(mid, 'CadCraft_GlazingBars', [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(bw))], ['Depth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(bd))], ['Panes', 'IFCINTEGER', count]]);
     out.push(mid);
   }

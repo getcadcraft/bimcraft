@@ -61,7 +61,7 @@ Pick the marker on the plan (hold Ctrl or Shift and click its circle with {{ui:S
 Press Delete to remove the marker and its drawing. Undo puts both back.
 
 :::tip
-To see the plan and the 3D view at the same time while you work, use {{ui:View}} › **Windows** › {{ui:Tile Views}} in the ribbon layouts, or {{ui:Split}} in the classic layout. A click on a view tab goes back to one view.
+To see the plan and the 3D view at the same time while you work, use {{ui:View}} › **Windows** › {{ui:Tile Views}} in the ribbon layouts, or {{ui:Split}} in the classic layout. A click on a view tab goes back to one view. For two to four tiles that each show a view you choose, and arrangements saved by name, see [Tile Views and view sets](topic:view-sets).
 :::
 
 ## Cut priority: where two cut elements overlap

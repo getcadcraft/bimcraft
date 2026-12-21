@@ -236,6 +236,17 @@ export class IfcEditor {
     return r;
   }
 
+  /** The newest model change becomes part of the one before it, so one Undo (and one Redo) takes both; merge = the journal join. */
+  foldLast(merge) {
+    const b = this.changes[this.changes.length - 1], a = this.changes[this.changes.length - 2];
+    if (a?.kind !== 'model' || b?.kind !== 'model') return false;
+    this.changes.pop();
+    const first = a.again.run, second = b.again.run;
+    a.journal = merge(a.journal, b.journal);
+    a.again = { run: (ed) => { const r = first(ed); return { ...r, journal: merge(r.journal, second(ed).journal) }; } };
+    return true;
+  }
+
   /** After lines were added or removed the property indexes are rebuilt on the next edit. */
   reindex() { this.propRefs = null; this.relsByPset = null; if (this._reported) { this._reported = false; restoreDrawnClasses(this.W, this.api, this.mid); } }   // 0.9 D8.12-C: after a reload of the saved bytes
 

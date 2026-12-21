@@ -27,6 +27,16 @@ A pack is a guide. The authority and the registered professional decide what is 
 - **Drawing conventions:** text heights on paper, line weights, a pen table, and marks such as a north point or a scale bar. Some are checked as rules.
 - **Standard notes:** notes by discipline, in the pack's own words, each with its clause.
 
+## What a pack sets when you start a tool
+
+In the lab build, a new railing and a new ramp start this way too (stairs already did). With a pack ticked, a new element starts from its figures instead of the built-in ones. Elements already placed are never changed by ticking or unticking a pack.
+
+- **Stairs:** a new stair starts from the pack's riser and going. The four UK drafts (England, Wales, Scotland, Northern Ireland) carry a stair riser and going; so does the United States pack.
+- **Railings:** a new guard starts at the pack's guard height and with balusters no farther apart than the pack's largest opening, and a line under the height says "From: the pack". A handrail, a railing of a chosen type and a height you typed are not touched. No shipped pack carries a guard height or opening today; a pack you write or upload can.
+- **Ramps:** a new wheelchair ramp starts at the pack's steepest gradient, and when the pack gives a gradient, landing or width, the rule set becomes **Your own** with those figures so the ramp is checked against them. The four UK drafts carry the gradient (1 in 12, 8.33 percent) and nothing else for ramps. A driveway ramp is not touched. With two packs ticked the flatter gradient wins. A slope you typed stays when you tick another pack.
+
+Untick every pack and the next new element starts from the built-in figures again. To add these figures to a pack of your own, see [Write a regulation pack and test it](topic:write-a-regulation-pack).
+
 ## Good to know
 
 - A city pack builds on its country's pack: its own steps, drawings and notes win, the country's stay.

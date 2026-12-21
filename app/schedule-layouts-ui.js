@@ -25,7 +25,8 @@ import { measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { toCsv, toTsv, figureIds } from './tables/table.js';
 import { writeXlsx } from './tables/xlsx.js';
-import { readSetups, saveSetupsOp, setupId, withProps, layOut, officeStandard, sheetOf, elementsOf, formulaColumns, formulaWords, literalUnit, MAX_FORMULAS } from './schedule-layouts.js';
+import { readSetups, saveSetupsOp, setupId, withProps, layOut, officeStandard, sheetOf, elementsOf, formulaColumns, formulaWords, literalUnit, MAX_FORMULAS, classGrouped } from './schedule-layouts.js';
+import { CLS_PREFIX } from './classify-schedule.js';   // MW.1147
 import { checkFormula, cleanFormulas, namesOf } from './tables/formula.js';   // MW.203: formula columns
 import { mountScheduleCells } from './schedule-cells-ui.js';   // MW.203: type and paste in the table
 import { finishSet, FINISH_KEYS, WALLFACE_KEYS, withTables, withSetups, underStandard, projectName } from './schedule-data.js';
@@ -78,12 +79,15 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
   function laidOf(kind, sc) {
     if (!sc || !sc.table) return null;
     const c = ctx(), own = P.panel.get(kind) || {}, props = P.props.get(kind) || [];
-    const p = props.length ? withProps(sc.table, props, c.w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units: c.units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } }) : { table: sc.table, empty: [] };
+    // MW.1147: grouped by a classification system, the rows are split by code first, so the property and formula columns are read for each part
+    const lay0 = { ...(sc.setup?.layout || {}), ...own };
+    const tb0 = typeof lay0.groupBy === 'string' && lay0.groupBy.startsWith(CLS_PREFIX) ? classGrouped(sc.table, lay0, t).table : sc.table;
+    const p = props.length ? withProps(tb0, props, c.w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units: c.units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } }) : { table: tb0, empty: [] };
     const formulas = P.formulas.get(kind) || [];
     const f = formulaColumns(p.table, formulas, c);
     const base = { ...(sc.setup?.layout || {}) };
     // a set-up that names its columns still shows its formula columns, and what the panel has just added
-    if (base.columns) base.columns = [...base.columns, ...f.table.cols.filter((x, j) => (x.formula || j >= sc.table.cols.length) && !base.columns.includes(x.id)).map((x) => x.id)];
+    if (base.columns) base.columns = [...base.columns, ...f.table.cols.filter((x, j) => (x.formula || j >= tb0.cols.length) && !base.columns.includes(x.id)).map((x) => x.id)];
     const r = layOut(f.table, { ...base, ...own }, c);
     const formulaErrors = [...(sc.filled?.formulaErrors || []), ...f.errors];
     return { ...r, table: f.table, empty: p.empty, formulaErrors, kind, setup: sc.setup || null, source: sc.setup ? sc.setup.source : kind, active: !!(sc.setup || props.length || formulas.length || Object.keys(own).length || Object.keys(r.from).length) };
@@ -243,7 +247,7 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     if (!L) { C.querySelector('[data-sched-remove]').hidden = true; return; }
     const g = P.top.querySelector('[data-sched-group]'), tt = P.top.querySelector('[data-sched-totals]'), own = P.panel.get(L.kind) || {};
     const opt = (v, text) => el('option', { value: v }, text);
-    g.replaceChildren(opt('', t('sched.asset')), opt('none', t('sched.group.none')), ...L.table.cols.map((c, j) => opt(c.id, L.table.head[j])));
+    g.replaceChildren(opt('', t('sched.asset')), opt('none', t('sched.group.none')), ...L.table.cols.filter((c) => !c.id.startsWith(CLS_PREFIX)).map((c) => opt(c.id, L.table.head[L.table.cols.indexOf(c)])), ...(sc?.table?.cls?.systems || []).map((s) => opt(CLS_PREFIX + s.id, t('sched.group.cls', { system: s.name }))));   // MW.1147: one line a classification system, after the columns
     g.value = !('groupBy' in own) ? '' : own.groupBy === null ? 'none' : own.groupBy;
     tt.replaceChildren(opt('', t('sched.asset')), opt('none', t('sched.totals.none')), opt('grand', t('sched.totals.grand')), opt('groups', t('sched.totals.groups')));
     tt.value = own.totals || '';

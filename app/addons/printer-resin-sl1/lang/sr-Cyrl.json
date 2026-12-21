@@ -1,7 +1,0 @@
-{
-  "@locale": "sr-Cyrl",
-  "@name": "Српски (ћирилица)",
-  "@note": "Draft: made from sr-Latn by tools/lang/sr-cyrl.mjs (transliteration); edit sr-Latn, not this file",
-  "label": "SL1",
-  "open": "SL1 архиве (ПрусаСлицер и други)"
-}

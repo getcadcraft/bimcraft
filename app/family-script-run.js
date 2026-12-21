@@ -43,7 +43,7 @@ export async function ensureBuilt(fam, values = {}) {
   const py = fam.script.lang === 'python';
   const { source, offset } = sourceFor(fam.script.text, fam.params, v, fam.script.lang);
   let res;
-  try { res = await run({ lang: fam.script.lang, source, file: py ? 'family.py' : 'family.lua', offset, budget: RUN_BUDGET, timeMs: py ? RUN_MS_PY : RUN_MS }); } catch (e) { return fail('fam.err.script.run', { line: '', why: String(e?.message || e).slice(0, 300) }); }
+  try { res = await run({ sealed: true, lang: fam.script.lang, source, file: py ? 'family.py' : 'family.lua', offset, budget: RUN_BUDGET, timeMs: py ? RUN_MS_PY : RUN_MS }); } catch (e) { return fail('fam.err.script.run', { line: '', why: String(e?.message || e).slice(0, 300) }); }
   if (!res.ok) {
     const er = res.error || {};
     if (er.kind === 'budget' || er.kind === 'time') return fail('fam.err.script.stopped');

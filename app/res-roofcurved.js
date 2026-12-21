@@ -8,6 +8,7 @@
  *   mansardProfile({ lower, upper, breakHeight, half }) → { run1, run2, top, z(d) } | { error }   (d = inset from the eave)
  *   glazedPanes({ length, width, alongSpacing | alongCount, acrossSpacing | acrossCount, barWidth }) → { cols, rows, count, paneW, paneH, area, barArea } | { error }
  */
+import { flattenLoop } from './profiles.js';
 const D2R = Math.PI / 180;
 
 export function isRectangle(poly) {
@@ -52,6 +53,81 @@ export function barrelRoof(rect, { rise, radius, along, thickness = 200, curves 
     return Math.sqrt(Math.max(0, R * R - c * c)) - (R - h);
   };
   return { eave: ev, eaveRun: ex, eaveDrop: ev * Math.sin(half), zEdge, radius: R, rise: h, span, length, along: dir, halfAngle: half / D2R, arcLength, area: arcLength * length, facets: n, facetArea: chord * length, thickness, section, underside };
+}
+
+// ------------------------------------------------------------------------------------------ a roof from a drawn profile (MW.1054)
+/**
+ * The upper line of a drawn profile (a closed loop of { x, y, bulge }): from the leftmost point to the rightmost one, the chain
+ * that runs over the top, arcs cut into chords. → { section: [[t, z]] (t 0..1 across the drawn width, z in mm from the LOWER end), width, rise } | { error }
+ */
+export function sectionOfProfile(loop) {
+  if (!Array.isArray(loop) || loop.length < 3) return { error: 'res.err.profilegone' };
+  const pts = flattenLoop(loop, 10), n = pts.length;
+  const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), width = x1 - x0;
+  if (!(width > 1e-6)) return { error: 'res.err.profilefold' };
+  const tol = 1e-6 * Math.max(1, width);
+  let L = -1, R = -1;
+  pts.forEach((p, i) => {
+    if (Math.abs(p[0] - x0) <= tol && (L < 0 || p[1] > pts[L][1])) L = i;
+    if (Math.abs(p[0] - x1) <= tol && (R < 0 || p[1] > pts[R][1])) R = i;
+  });
+  const chain = (dir) => { const c = [pts[L]]; for (let i = L; i !== R;) { i = (i + dir + n) % n; c.push(pts[i]); } return c; };
+  const sum = (c) => { let a = 0; for (let i = 0; i < c.length - 1; i++) a += (c[i + 1][0] - c[i][0]) * (c[i + 1][1] + c[i][1]) / 2; return a; };
+  const A = chain(1), B = chain(-1);
+  const up = sum(A) >= sum(B) ? A : B;
+  for (let i = 0; i < up.length - 1; i++) if (!(up[i + 1][0] - up[i][0] > tol)) return { error: 'res.err.profilefold' };
+  if (up.length < 2) return { error: 'res.err.profilegone' };
+  const base = Math.min(up[0][1], up[up.length - 1][1]);
+  const section = up.map((p) => [(p[0] - x0) / width, p[1] - base]);
+  return { section, width, rise: Math.max(...section.map((q) => q[1])) };
+}
+
+/**
+ * A roof whose section is a drawn line, over a rectangle (as barrelRoof). section = [[t, z]] (t 0..1 across the span, z mm above the
+ * lower end, heights kept as drawn). The line is the underside; the roof lies above it by `thickness`. flip turns it left to right.
+ * eave = the horizontal overhang past each long wall, the line going on along its end segment's slope (none when steeper than 80°).
+ * → the barrel's fields, with eaves: [{ run, drop, z }, { … }] (low side first) and the section in span coordinates centered on the span.
+ */
+export function profileRoof(rect, { section, along, thickness = 200, eave = 0, flip = false } = {}) {
+  let r = rect;
+  if (Array.isArray(rect)) { if (!isRectangle(rect)) return { error: 'res.err.profilerect' }; const xs = rect.map((p) => p[0]), ys = rect.map((p) => p[1]); r = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }
+  const W = r.x1 - r.x0, H = r.y1 - r.y0;
+  if (!(W > 0 && H > 0)) return { error: 'res.err.profilerect' };
+  if (!Array.isArray(section) || section.length < 2) return { error: 'res.err.profilegone' };
+  for (let i = 0; i < section.length - 1; i++) if (!(section[i + 1][0] - section[i][0] > 1e-9)) return { error: 'res.err.profilefold' };
+  const dir = along || (W >= H ? 'x' : 'y');
+  const span = dir === 'x' ? H : W, length = dir === 'x' ? W : H;
+  let sec = section.map((q) => [q[0], q[1]]);
+  if (flip) sec = sec.reverse().map((q) => [1 - q[0], q[1]]);
+  const pts = sec.map((q) => [(q[0] - 0.5) * span, q[1]]);
+  const rise = Math.max(...pts.map((q) => q[1]));
+  let arcLength = 0;
+  for (let i = 0; i < pts.length - 1; i++) arcLength += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  const ev = Math.max(0, eave);
+  const end = (a, b, sgn) => {   // a = the end point, b = its neighbour; sgn -1 left, +1 right
+    const dx = Math.abs(b[0] - a[0]), dz = b[1] - a[1];
+    if (!(ev > 0) || Math.atan2(Math.abs(dz), dx) > 80 * D2R) return { run: 0, len: 0, drop: 0, z: a[1], slope: 0 };
+    const slope = dz / (b[0] - a[0]);   // dz per unit across
+    const drop = sgn < 0 ? ev * slope : -ev * slope;   // how far below the end point the run-out ends
+    return { run: ev, len: Math.hypot(ev, drop), drop, z: a[1] - drop, slope };
+  };
+  const eaves = [end(pts[0], pts[1], -1), end(pts[pts.length - 1], pts[pts.length - 2], 1)];
+  const cx = dir === 'x' ? (r.y0 + r.y1) / 2 : (r.x0 + r.x1) / 2;
+  const lo = dir === 'x' ? r.x0 : r.y0, hi = dir === 'x' ? r.x1 : r.y1;
+  const zAt = (c) => {
+    if (c < pts[0][0]) return eaves[0].z + (c - (pts[0][0] - eaves[0].run)) * ((pts[0][1] - eaves[0].z) / (eaves[0].run || 1));
+    const last = pts[pts.length - 1];
+    if (c > last[0]) return last[1] + (c - last[0]) * ((eaves[1].z - last[1]) / (eaves[1].run || 1));
+    for (let i = 0; i < pts.length - 1; i++) if (c <= pts[i + 1][0] + 1e-9) { const a = pts[i], b = pts[i + 1]; return a[1] + (b[1] - a[1]) * (c - a[0]) / (b[0] - a[0]); }
+    return last[1];
+  };
+  const underside = (p) => {
+    const a = dir === 'x' ? p[1] : p[0], l = dir === 'x' ? p[0] : p[1];
+    const c = a - cx;
+    if (l < lo - 1e-6 || l > hi + 1e-6 || c < -span / 2 - eaves[0].run - 1e-6 || c > span / 2 + eaves[1].run + 1e-6) return null;
+    return zAt(c);
+  };
+  return { rise, span, length, along: dir, arcLength, area: arcLength * length, facets: pts.length - 1, facetArea: arcLength * length, thickness, section: pts, eaves, eave: Math.max(eaves[0].len, eaves[1].len), eaveRun: Math.max(eaves[0].run, eaves[1].run), eaveDrop: Math.max(eaves[0].drop, eaves[1].drop), zEdge: Math.min(pts[0][1], pts[pts.length - 1][1]), underside };
 }
 
 /** Two slopes a side. half = the horizontal distance from the eave to the ridge line (half the span). */

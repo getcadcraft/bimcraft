@@ -82,12 +82,12 @@ export function mountCoords(o) {
   };
   // 3D: the readout box (bottom right, beside the view cube) and a layer for the markers
   const lines3 = el('div', { className: 'bc-coords-lines', 'data-coords-lines': '' });
-  const box3 = el('div', { className: 'bc-coords bc-coords-3d', 'data-coords': '3d', role: 'status', 'aria-live': 'off', hidden: true }, lines3, button());
+  const box3 = el('div', { className: 'bc-coords bc-coords-3d', 'data-canvas-chrome': '', 'data-coords': '3d', role: 'status', 'aria-live': 'off', hidden: true }, lines3, button());
   const layer = el('div', { className: 'bc-coords-marks', 'aria-hidden': 'true' });
   o.wrap3d.append(layer, box3);
   // the plan: its box (bottom right)
   const linesP = el('div', { className: 'bc-coords-lines', 'data-coords-lines': '' });
-  const boxP = el('div', { className: 'bc-coords bc-coords-plan', 'data-coords': 'plan', role: 'status', 'aria-live': 'off', hidden: true }, linesP, button());
+  const boxP = el('div', { className: 'bc-coords bc-coords-plan', 'data-canvas-chrome': '', 'data-coords': 'plan', role: 'status', 'aria-live': 'off', hidden: true }, linesP, button());
   o.planWrap?.append(boxP);
 
   // Drawing a wall: the plan's readout box steps out of the way when the pointer or the wall being drawn runs under it (FX.81).

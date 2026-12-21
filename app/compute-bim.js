@@ -13,11 +13,17 @@ import { probeCached, tierOf, tierFromQuery } from './compute/probe.js';
 import { machineCard } from './compute/machine-card.js';
 import { shareHardware } from './compute/report.js';
 import { el } from './ui-util.js';
+import { safe as safeGfx } from './gfx-safe.js';   // MW.1058
 import { t } from "./i18n.js";
 import { pagePool } from './compute/runtime.js';
 
+// MW.1058 safe graphics: no graphics adapter is asked for (the probe's own gpu:false), the tier reads cpu, and this is the page's one probe
+// (probeCached keeps the first caller's choice), so it is made here at load. WebGL 2 stays in the facts: the live view still draws with it.
+if (safeGfx().on) probeCached(globalThis, { gpu: false });
+
 export function machine() {
-  return probeCached(globalThis).then((facts) => ({ facts, info: tierOf(facts, tierFromQuery(globalThis.location?.search)) }));
+  const safe = safeGfx().on;
+  return probeCached(globalThis, safe ? { gpu: false } : {}).then((facts) => ({ facts, info: tierOf(facts, safe ? 'cpu' : tierFromQuery(globalThis.location?.search)) }));
 }
 
 export function mountMachineCard(dlg) {

@@ -40,6 +40,7 @@ const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstr
 const RIBBON_ADD = {
   'architecture/select': [['modify.move', 'modify.rotate', 'modify.mirror']],
   'view/create': [['view.walk']],   // GH.3 (bimcraft#25, owner's OK): Walk was only in the group's list
+  'view/graphics': [['view.dims']],   // FX.1062: the plan's Dimensions switch (same one as the plan bar's button and Settings > Walls); the plan bar is hidden in PRO-cad1
 };
 const RIBBON_MORE = {
   'architecture/select': ['model.select', 'model.draw'],
@@ -66,7 +67,7 @@ const RIBBON_MORE = {
   'quantification/quantities': ['tools.takeoff', 'tools.fee-time'],   // 0.13 MW.115 time against the fee
   'collaborate/coordinate': ['tools.handoff', 'tools.part-link'],
   'modify/select': ['edit.select-all', 'edit.select-none'],
-  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.paste-levels'],   // 0.13 MW.45 create similar; 0.14 MW.244
+  'modify/clipboard': ['edit.cut', 'edit.paste', 'edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.paste-levels', 'edit.insert-model'],   // 0.13 MW.45 create similar; 0.14 MW.244
   'modify/modify': ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
   'modify/geometry': WALL_EDIT,
   'modify-walls/geometry': WALL_EDIT,
@@ -77,7 +78,7 @@ const TOOLBOX_MORE = {
   site: ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
   document: ['build.section', 'draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.guide', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
   modify: ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
-  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.paste-levels', 'edit.select-all', 'edit.select-none'],
+  edit: ['edit.paste-in-place', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels', 'edit.paste-levels', 'edit.insert-model', 'edit.select-all', 'edit.select-none'],
   view: ['view.plan', 'view.split', 'view.3d', 'view.front', 'view.side', 'view.planfit', 'view.dims', 'view.edges', 'view.spaces', 'view.secbox', 'view.walk', 'view.views', 'view.render', 'view.live', 'view.livewindow', 'view.vr', 'vis.hide', 'vis.isolate', 'vis.ghost', 'vis.all', 'view.cloud', 'view.maps'],
   tools: ['tools.takeoff', 'tools.fee-time', 'tools.appraisal', 'tools.paint', 'tools.measure', 'tools.pmeasure', 'tools.handoff', 'tools.part-link'],
   library: ['library.equipment', 'library.updates', 'library.credits'],
@@ -96,6 +97,8 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   let engine = null, ctx = null, frame = 0;
   const soon = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; engine?.refresh(); }); };
   const A = modelUi.extend({ refresh: soon, settled: soon, toolChanged: soon });
+  // FX.1062: the ribbon's Dimensions button is lit from the plan's own switch; Settings > Walls and the plan bar's button change it without a refresh, so watch it
+  { const dimsBtn = root.querySelector('[data-model-dims]'); if (dimsBtn) new MutationObserver(soon).observe(dimsBtn, { attributes: true, attributeFilter: ['aria-pressed'] }); }
   const T = (k, v) => A.t(k, v);
   const docked = () => !!engine?.has('ribbon');   // Doc's command layer (ribbon, walls, keys) is on
   const mode = () => ctx?.block('viewtabs')?.mode || null;
@@ -313,7 +316,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       }
       return r;
     },
-    pressed: (id, block) => (regCmd(id) ? regEl(regCmd(id))?.getAttribute('aria-pressed') === 'true' : viaBar(id, block) && src(id)?.getAttribute('aria-pressed') === 'true' && drawOn()),
+    pressed: (id, block) => (regCmd(id) ? regEl(regCmd(id))?.getAttribute('aria-pressed') === 'true' : viaBar(id, block) && ((src(id)?.getAttribute('aria-pressed') === 'true' && drawOn()) || (id === 'wall' && (A.S.tool === 'wall' || !!walls.metadata().placing)))),   // FX.1170: the Wall tool shows pressed in the Simple column while it is the running tool
     options(s) {
       if (s.other) return { title: T('ws.modify'), text: T('ws.opt.other') };
       const w = walls.metadata(), wallCtx = isWall(), toolOn = A.S.tool && A.S.tool !== 'select' && A.S.tool !== 'wall';

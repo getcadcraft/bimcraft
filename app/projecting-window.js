@@ -11,21 +11,26 @@
  *   facets(p, win)         → one per side: { a, b, length, normal }  (a, b in footprint axes; normal points away from the wall)
  *   projectSolids(p, win, wall) → [{ part, tag: 'frame'|'glass'|'board', pts: [[along, across]…], z0, z1 }]  in the window's own axes
  *                           (along from the opening's start, across from the middle of the wall, + = its left; z up from the sill)
- *   projectPlan(p, win, wall)   → { outline: [[[along, across], [along, across]]…], glass: […], seat: […] }  line segments
+ *   projectPlan(p, win, wall)   → { outline: [[[along, across], [along, across]]…], legs, glass: […], seat: […] }  line segments
  *   glassArea(p, win)      → mm²: over the sides, (length − 2 × frame) × (height − 2 × frame)
  *
  * `win` = { width, height, face ('left' | 'right': the outside) }, `wall` = { t }. The opening in the wall keeps the window's width.
+ * A CURVED wall (FX.1108): `wall` also carries faceShift(x) and innerShift(x), how far the wall's outer and inner face lie OUT of the
+ * straight line square to the wall at the window's middle (+ = toward the outside, mm, x along the window; NaN when the curve is too
+ * tight to say). The front of the box, bay or bow stays flat and `out` from the face at the middle; its jamb posts, seat and head
+ * reach back to the true curved face, and a window whose front would clear the face by under the least `out` at an edge is refused ('curve').
  * A bow's corners lie on the circle through the two jambs and the point `out` in front of the middle of the window.
  */
 export const PROJECT_PSET = 'CadCraft_ProjectingWindow';
 export const PROJECT_KINDS = ['box', 'bay', 'bow'];
-export const LIMITS = { out: [150, 1500], angle: [15, 75], panes: [3, 9], frame: [30, 150], front: 300, glass: 20, seat: [10, 200], seatIn: [0, 600], head: [10, 400], over: [0, 400], pane: [4, 60] };
+export const LIMITS = { out: [150, 1500], angle: [15, 75], panes: [3, 9], frame: [30, 150], front: 300, glass: 20, seat: [10, 200], seatIn: [0, 600], head: [10, 400], over: [0, 400], pane: [4, 60], sill: [10, 200], sillOut: [0, 150] };   // MW.1140: sill 0 = no board (else 10 to 200 thick)
+export const STYLE_ID = /^pstyle-[A-Za-z0-9_$-]{1,60}$/;
 const IN = 25.4, RAD = Math.PI / 180, EPS = 1e-6;
 
 export function PROJECT_DEFAULTS(imperial = false) {
   return imperial
-    ? { box: { out: 18 * IN }, bay: { out: 24 * IN, angle: 45 }, bow: { out: 20 * IN, panes: 5 }, seat: 1.5 * IN, seatIn: 0, head: 4 * IN, over: 2 * IN, frame: 2.5 * IN, glass: IN }
-    : { box: { out: 450 }, bay: { out: 600, angle: 45 }, bow: { out: 500, panes: 5 }, seat: 40, seatIn: 0, head: 100, over: 50, frame: 60, glass: 24 };
+    ? { box: { out: 18 * IN }, bay: { out: 24 * IN, angle: 45 }, bow: { out: 20 * IN, panes: 5 }, seat: 1.5 * IN, seatIn: 0, head: 4 * IN, over: 2 * IN, frame: 2.5 * IN, glass: IN, sill: 0, sillOut: 1.25 * IN }
+    : { box: { out: 450 }, bay: { out: 600, angle: 45 }, bow: { out: 500, panes: 5 }, seat: 40, seatIn: 0, head: 100, over: 50, frame: 60, glass: 24, sill: 0, sillOut: 30 };
 }
 
 /** The settings with every figure filled in (a figure out of its range falls back to the starting one); the kind's own are not range-checked. */
@@ -43,8 +48,14 @@ function filled(p, imperial = false) {
   out.over = num(p.over, LIMITS.over, d.over);
   out.frame = typeof p.frame === 'number' && Number.isFinite(p.frame) ? p.frame : d.frame;
   out.glass = num(p.glass, LIMITS.pane, d.glass);
+  out.sill = p.sill === 0 ? 0 : num(p.sill, LIMITS.sill, d.sill);   // MW.1140: the board outside under the frame (0 = none)
+  out.sillOut = num(p.sillOut, LIMITS.sillOut, d.sillOut);
+  if (typeof p.style === 'string' && STYLE_ID.test(p.style)) out.style = p.style;   // MW.1140: the id of the saved style the window follows
   return out;
 }
+
+/** The settings as a style keeps them: every figure, no style id (the window's own width and height are not part of them). */
+export function keepFigures(p) { const f = filled(p); if (f) delete f.style; return f; }
 
 /** The furthest this kind can stand out from a window this wide (mm); below LIMITS.out[0] the kind does not fit at all. */
 export function maxOut(kind, win, angle = 45) {
@@ -71,10 +82,12 @@ const sides = (pts) => pts.slice(0, -1).map((a, i) => {
 });
 const shortest = (pts) => Math.min(...sides(pts).map((f) => f.length));
 
-export function refusal(p, win) {
+export function refusal(p, win, wall) {
   const s = filled(p);
   if (!s) return { why: 'kind' };
   const [lo, hi] = LIMITS.out;
+  if (typeof p.sill === 'number' && p.sill !== 0 && !(p.sill >= LIMITS.sill[0] - EPS && p.sill <= LIMITS.sill[1] + EPS)) return { why: 'sill', min: LIMITS.sill[0], max: LIMITS.sill[1] };
+  if (typeof p.sillOut === 'number' && !(p.sillOut >= LIMITS.sillOut[0] - EPS && p.sillOut <= LIMITS.sillOut[1] + EPS)) return { why: 'sillOut', min: LIMITS.sillOut[0], max: LIMITS.sillOut[1] };
   if (!(s.frame >= LIMITS.frame[0] - EPS && s.frame <= LIMITS.frame[1] + EPS)) return { why: 'frame', min: LIMITS.frame[0], max: LIMITS.frame[1] };
   if (s.kind === 'bay' && !(s.angle >= LIMITS.angle[0] && s.angle <= LIMITS.angle[1])) return { why: 'angle', min: LIMITS.angle[0], max: LIMITS.angle[1] };
   if (s.kind === 'bow' && !(Number.isInteger(s.panes) && s.panes >= LIMITS.panes[0] && s.panes <= LIMITS.panes[1])) return { why: 'panes', min: LIMITS.panes[0], max: LIMITS.panes[1] };
@@ -85,22 +98,30 @@ export function refusal(p, win) {
   // every side needs room for a pane between its posts
   const need = 2 * s.frame + LIMITS.glass;
   if (shortest(ring(s, win.width)) < need - EPS || win.height < need) return { why: 'side', need };
+  const sh = wall?.faceShift;
+  if (sh) {   // FX.1108: a curved wall: the front must stand out from the face at the window's edges too
+    const reach = 2 * s.over, W = win.width;
+    let top = -Infinity, bad = false;
+    for (let i = 0; i <= 24; i++) { const v = sh(-reach + (W + 2 * reach) * i / 24); if (!Number.isFinite(v)) bad = true; else top = Math.max(top, v); }
+    if (bad || !Number.isFinite(wall.innerShift?.(0) ?? 0) || !Number.isFinite(wall.innerShift?.(W) ?? 0)) return { why: 'curve', max: 0 };
+    if (s.out - top < LIMITS.out[0] - EPS) return { why: 'curve', max: Math.max(0, Math.floor(s.out - top)), need: LIMITS.out[0] };
+  }
   return null;
 }
 
-export function cleanProject(p, win) {
-  return refusal(p, win) ? null : filled(p);
+export function cleanProject(p, win, wall) {
+  return refusal(p, win, wall) ? null : filled(p);
 }
 
-export function fitProject(p, win) {
+export function fitProject(p, win, wall) {
   const s = filled(p);
   if (!s) return { project: null, cut: false };
-  if (!refusal(s, win)) return { project: s, cut: false };
+  if (!refusal(s, win, wall)) return { project: s, cut: false };
   const q = { ...s };
   const most = maxOut(q.kind, win, q.angle);
   if (q.out > most) q.out = Math.floor(most + EPS);
-  if (q.kind === 'bow') { while (q.panes > LIMITS.panes[0] && refusal(q, win)?.why === 'side') q.panes--; }
-  return refusal(q, win) ? { project: null, cut: true } : { project: q, cut: true };
+  if (q.kind === 'bow') { while (q.panes > LIMITS.panes[0] && refusal(q, win, wall)?.why === 'side') q.panes--; }
+  return refusal(q, win, wall) ? { project: null, cut: true } : { project: q, cut: true };
 }
 
 export function footprint(p, win) {
@@ -160,14 +181,42 @@ function grown(pts, by, W) {
   return clip(clip(out, (q) => q[0] + 2 * by), (q) => W + 2 * by - q[0]);
 }
 
+/** The footprint's sides each moved `by` (+ = outward) and joined, the two ends on the wall's face (y = 0), not clipped. */
+function shifted(pts, by) {
+  const fs = sides(pts), off = fs.map((f) => ({ p: [f.a[0] + f.normal[0] * by, f.a[1] + f.normal[1] * by], u: f.u }));
+  const out = [lineMeet(off[0].p, off[0].u, [0, 0], [1, 0]) || off[0].p];
+  for (let i = 0; i + 1 < off.length; i++) out.push(lineMeet(off[i].p, off[i].u, off[i + 1].p, off[i + 1].u) || off[i + 1].p);
+  const last = off[off.length - 1];
+  out.push(lineMeet(last.p, last.u, [0, 0], [1, 0]) || [last.p[0] + last.u[0] * fs[fs.length - 1].length, 0]);
+  return out;
+}
+/** MW.1140: the sill board's outline: the real footprint moved out by `sillOut` and in by the frame, the two lines closed on the wall's face. */
+function sillRing(s, W) {
+  const pts = ring(s, W);
+  return { outer: shifted(pts, s.sillOut), inner: shifted(pts, -s.frame) };
+}
+
 /** Footprint axes (along, out from the face) → the window's own (along, across from the wall's middle, + = its left). */
 function toWall(win, wall) {
   const s = win.face === 'right' ? -1 : 1, face = wall.t / 2;
   return (q) => [q[0], s * (face + q[1])];
 }
 
+/** Samples of f over [x0, x1]: [[x, f(x)]…], n + 1 points. */
+const sample = (f, x0, x1, n) => Array.from({ length: n + 1 }, (_, i) => { const x = x0 + (x1 - x0) * i / n; return [x, f(x)]; });
+const SAMPLES = 16;
+/** Keep a polygon above the line through the samples (all lying at or above the straight line: a convex curve), chord by chord. */
+function aboveCurve(poly, curve) {
+  let q = poly;
+  for (let i = 0; i + 1 < curve.length && q.length >= 3; i++) {
+    const [x0, y0] = curve[i], [x1, y1] = curve[i + 1], m = (y1 - y0) / (x1 - x0);
+    q = clip(q, (pt) => pt[1] - y0 - m * (pt[0] - x0));
+  }
+  return q;
+}
+
 export function projectSolids(p, win, wall) {
-  const s = cleanProject(p, win);
+  const s = cleanProject(p, win, wall);
   if (!s) return [];
   const W = win.width, H = win.height, fr = s.frame, M = toWall(win, wall), pts = ring(s, W), fs = sides(pts), out = [];
   const add = (part, tag, poly, z0, z1) => {
@@ -190,19 +239,38 @@ export function projectSolids(p, win, wall) {
     add('pane', 'glass', strip(f, fr, f.length - fr, y, y + g), fr, H - fr);
   }
   // the seat: the footprint carried back across the wall's thickness and `seatIn` into the room, its top at the sill
-  add('seat', 'board', [...pts, [W, -(wall.t + s.seatIn)], [0, -(wall.t + s.seatIn)]], -s.seat, 0);
-  add('head', 'board', grown(pts, s.over, W), H, H + s.head);
+  const fsh = wall.faceShift || null, ish = wall.innerShift || null;
+  const back = ish ? sample(ish, 0, W, SAMPLES).reverse().map(([x, d]) => [x, -(wall.t + s.seatIn) + d]) : [[W, -(wall.t + s.seatIn)], [0, -(wall.t + s.seatIn)]];
+  add('seat', 'board', [...pts, ...back], -s.seat, 0);
+  if (s.sill > 0) {   // MW.1140: a board of its own outside, under the frame, its top at the sill, standing `sillOut` past the frame
+    const r = sillRing(s, W);
+    add('sill', 'board', [...r.outer, ...r.inner.slice().reverse()], -s.sill, 0);
+  }
+  const head = grown(pts, s.over, W);
+  add('head', 'board', fsh && Math.max(...sample(fsh, -2 * s.over, W + 2 * s.over, SAMPLES).map((c) => c[1])) > 0.5 ? aboveCurve(head, sample(fsh, -2 * s.over, W + 2 * s.over, SAMPLES)) : head, H, H + s.head);
+  if (fsh && Math.min(fsh(0), fsh(W), fsh(-2 * s.over), fsh(W + 2 * s.over)) < -0.5) {
+    // FX.1108: the wall's face lies behind the straight line at the edges: the jamb posts and the head reach back to it
+    const reachBack = (x0, x1) => [[x0, 0], [x1, 0], ...sample(fsh, x0, x1, 6).reverse()];
+    add('jamb', 'frame', reachBack(0, fr), 0, H);
+    add('jamb', 'frame', reachBack(W - fr, W), 0, H);
+    const xs = head.filter((q) => Math.abs(q[1]) < 0.01).map((q) => q[0]);
+    if (xs.length >= 2) add('head', 'board', reachBack(Math.min(...xs), Math.max(...xs)), H, H + s.head);
+  }
   return out;
 }
 
 export function projectPlan(p, win, wall) {
-  const s = cleanProject(p, win);
-  if (!s) return { outline: [], glass: [], seat: [] };
+  const s = cleanProject(p, win, wall);
+  if (!s) return { outline: [], legs: [], glass: [], seat: [], sill: [] };
   const W = win.width, M = toWall(win, wall), pts = ring(s, W), fs = sides(pts);
   const seg = (a, b) => [M(a), M(b)];
   return {
     outline: fs.map((f) => seg(f.a, f.b)),
+    legs: wall.faceShift && wall.faceShift(0) < -0.5 ? [seg([0, 0], [0, wall.faceShift(0)]), seg([W, 0], [W, wall.faceShift(W)])] : [],   // FX.1108: from each jamb back to the curved face
+    sill: s.sill > 0 ? (() => { const o = sillRing(s, W).outer; return o.slice(0, -1).map((a, i) => seg(a, o[i + 1])); })() : [],
     glass: fs.map((f) => seg(at(f, s.frame, s.frame / 2), at(f, f.length - s.frame, s.frame / 2))),
-    seat: s.seatIn > 0 ? [seg([0, -wall.t], [0, -(wall.t + s.seatIn)]), seg([0, -(wall.t + s.seatIn)], [W, -(wall.t + s.seatIn)]), seg([W, -(wall.t + s.seatIn)], [W, -wall.t])] : [],
+    seat: s.seatIn > 0 ? (wall.innerShift
+      ? (() => { const c = sample(wall.innerShift, 0, W, SAMPLES).map(([x, d]) => [x, -(wall.t + s.seatIn) + d]); return [seg([0, -wall.t + wall.innerShift(0)], c[0]), ...c.slice(1).map((q, i) => seg(c[i], q)), seg(c[c.length - 1], [W, -wall.t + wall.innerShift(W)])]; })()
+      : [seg([0, -wall.t], [0, -(wall.t + s.seatIn)]), seg([0, -(wall.t + s.seatIn)], [W, -(wall.t + s.seatIn)]), seg([W, -(wall.t + s.seatIn)], [W, -wall.t])]) : [],
   };
 }

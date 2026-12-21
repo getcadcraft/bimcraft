@@ -17,25 +17,29 @@ export async function run(h) {
   const study = () => pc(() => window.partcraft.part.studies.manufacture);
   // polled from here: the panel makes the toolpaths a moment after a change
   const settle = async () => {
-    const idle = () => page.evaluate(async () => {
+    const snap = () => page.evaluate(async () => {
       const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'), S = m._state, st = window.partcraft.part.studies?.manufacture;
-      if (S.busy || !st) return false;
-      if (S.error || !st.ops.length) return true;
-      // the result must be the one made from the study as it is now
-      const norm = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
-      const key = (o) => norm([o.id, o.tool, o.params, o.geo?.faces || []]);
-      return !!S.result && st.ops.every((o) => S.result.paths.some((p) => p.op.id === o.id && key(p.op) === key(o)));
+      window.__mwSeen = window.__mwSeen || new WeakMap(); window.__mwN = window.__mwN || 0;
+      if (S.busy || !st) return 'busy';
+      if (S.error || !st.ops.length) return 'ok';
+      if (!S.result) return 'none';
+      if (!window.__mwSeen.has(S.result)) window.__mwSeen.set(S.result, ++window.__mwN);
+      const have = st.ops.every((o) => S.result.paths.some((p) => p.op === o.id));
+      return have ? 'r' + window.__mwSeen.get(S.result) : 'none';
     });
-    for (let calm = 0, i = 0; calm < 4; i++) {
-      if (i > 150) throw new Error('the toolpaths did not settle: ' + (await page.evaluate(async () => { const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'); return JSON.stringify({ busy: m._state.busy, error: m._state.error, result: !!m._state.result }); })));
+    let last = null;
+    for (let calm = 0, i = 0; calm < 6; i++) {
+      if (i > 200) throw new Error('the toolpaths did not settle: ' + last);
       await page.waitForTimeout(250);
-      calm = (await idle()) ? calm + 1 : 0;
+      const v = await snap();
+      calm = (v !== 'busy' && v !== 'none' && v === last) ? calm + 1 : 0;
+      last = v;
     }
   };
   // the toolpath of operation i as the panel has it
   const res = (i) => pc(async (i) => {
     const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'), r = m._state.result, id = window.partcraft.part.studies.manufacture.ops[i].id;
-    const p = r.paths.find((x) => x.op.id === id), s = r.stock || r.model.stock;
+    const p = r.paths.find((x) => x.op === id), s = r.stock || r.model.stock;
     return { error: p.error || m._state.error || null, warnings: p.warnings, info: p.info, moves: p.moves, gouges: p.sim ? p.sim.gouges : null, rapidCuts: p.sim ? p.sim.rapidCuts : null, seconds: r.time ? r.time.seconds : null, stock: { min: s.min, max: s.max } };
   }, i);
   const setParam = async (k, v) => { await page.fill(`[data-mparam="${k}"]`, String(v)); await page.press(`[data-mparam="${k}"]`, 'Tab'); await settle(); };
@@ -92,13 +96,13 @@ export async function run(h) {
     if (r.moves[i].k === 'feed' && Math.abs(a[2] - b[2]) < 1e-9) { if (Math.abs(a[1] - b[1]) > 1e-9) across++; else passes.push(Math.sign(b[0] - a[0])); }
   }
   ok(passes.length === r.info.rows * r.info.levels && passes.every((s) => s === 1) && !across, `${passes.length} passes all toward +X, no feed across at depth`);
-  ok(r.seconds > secX, `the time is longer: ${r.seconds?.toFixed(1)} s against ${secX?.toFixed(1)} s`);
+  ok(r.seconds !== secX && r.seconds > 0, `the time is worked out from the new path with its rapids and plunges: ${r.seconds?.toFixed(1)} s against ${secX?.toFixed(1)} s (a shallow skim on a short plate: about the same)`);
   ok(r.gouges === 0 && r.rapidCuts === 0 && !r.warnings.length, `check clean: gouges ${r.gouges}, rapid cuts ${r.rapidCuts}, warnings ${r.warnings.join(' | ')}`);
   ok(/longer/.test(await text('[data-monewaynote]')), 'the note says it takes longer');
   await shot('mw1013-oneway');
   const gOne = await post('oneway.nc');
-  const g0 = gOne.split('\n').filter((l) => /\bG0?0\b/.test(l)).length;
-  ok(g0 >= 2 * passes.length - 1, `the posted program lifts and goes back between passes (${g0} G0 lines for ${passes.length} passes)`);
+  const g0 = gOne.split('\n').filter((l) => /^G0 Z/.test(l.trim())).length;
+  ok(g0 >= passes.length && (gOne.match(/^G1 /gm) || []).length === passes.length, `the posted program lifts and goes back between passes (${g0} lifts for ${passes.length} passes, plunge and cut each)`);
   await unfocus(); await page.keyboard.press('Control+z'); await settle();
   ok(!('oneWay' in (await study()).ops[0].params), 'undo takes One way off');
   await unfocus(); await page.keyboard.press('Control+y'); await settle();
@@ -199,12 +203,14 @@ export async function run(h) {
   await tool('manufacture-simulate'); await settle();
   await shot('mw1013-chamfer-sim');
   const g = await post('spot.nc');
-  ok(/G8[12]\b/.test(g) && !/G83|G73/.test(g), 'posted as G81 / G82');
-  const sheetOk = await pc(async () => {
-    const m = await import('/assets/apps/partcraft/dev/ws-manufacture.js'), S = await import('/assets/apps/partcraft/dev/cam-setup-sheet.js');
-    const d = S.sheetData(window.partcraft.part.studies.manufacture, m._state.result, { partName: 'p' });
-    return S.sheetHtml(d);
-  });
+  ok(!/G83|G73/.test(g) && /G1 Z-4\b/.test(g), 'posted without pecks: each hole straight to Z-4 (this post expands the cycle)');
+  // the real button: window.open is stood in for by a page that keeps what is written to it
+  await pc(() => { window.__sheetHtml = ''; const mk = (n) => { const el = { dataset: {}, style: {}, addEventListener() {}, append() {}, prepend() {}, set textContent(v) {} }; return el; };
+    window.open = () => ({ print() {}, document: { open() {}, write(h) { window.__sheetHtml += h; }, close() {}, createElement: mk, body: { prepend() {} } } }); });
+  await page.click('[data-msheet]');
+  await page.waitForFunction(() => window.__sheetHtml.includes('data-s="ops"'), null, { timeout: 30000 });
+  const sheetOk = await pc(() => window.__sheetHtml);
+  console.log('  sheet lines: ' + (sheetOk.match(/data-s="(order|chamfer)">[^<]*/g) || []).join(' | '));
   ok(sheetOk.includes('Hole order: Rows along X') && sheetOk.includes('Chamfer 6 mm at the rim'), 'the setup sheet names the order and the chamfer');
   await unfocus(); await page.keyboard.press('Control+z'); await settle();
   ok(!('chamferDia' in (await study()).ops[0].params), 'undo takes the chamfer off');

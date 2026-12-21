@@ -40,9 +40,10 @@ import { readWalls, wallOutlines, buildingOutlines, wallsThrough, PLAN_CUT, boun
 import { planLoops, loopAt, labelPoint, ceilingLoop, inPoly, area as loopArea, perim } from './model-rooms.js';
 import { roofPlan } from './model-roof.js';
 import { writeRoofParts, edgeKinds, roofGeometry, ROOF_DEFAULTS, readShape } from './res-roof.js';
-import { cleanGlazing, glazingText } from './res-roofcurved.js';   // 0.15 MW.613: glazing on pitched planes
+import { cleanGlazing, glazingText, sectionOfProfile } from './res-roofcurved.js';   // 0.15 MW.613: glazing on pitched planes
 import { cleanGutters } from './res-gutters.js';   // 0.15 MW.613
-import { shapeText } from './res-roofshape.js';   // 0.5 part 4 RC.1 (bim-residential)
+import { shapeText } from './res-roofshape.js';
+import { memberProfiles } from './struct-types.js';   // MW.1054: the project's drawn profiles   // 0.5 part 4 RC.1 (bim-residential)
 import { spaceHeight, floorOf, writeBoundaries, boundaryIndex } from './space-boundaries.js';   // 0.12 #1987: room height under its ceiling, IfcRelSpaceBoundary
 import { syncResidential } from './res-follow.js';   // 0.5 part 4 track RC: foundations (and more) follow the walls too
 import { t as tr } from './i18n.js';
@@ -165,7 +166,7 @@ export function readDerived(w) {
       // RC.1: per-wall edges, rake overhang, plate height (0 = the walls' top), fascia height (0 = none), soffit
       edges: ps.Edges || '', rake: ps.Rake !== undefined && ps.Rake !== null ? Number(ps.Rake) * w.unitMm : null, plate: Number(ps.PlateHeight || 0) * w.unitMm,
       fascia: ps.FasciaHeight !== undefined && ps.FasciaHeight !== null ? Number(ps.FasciaHeight) * w.unitMm : 0, soffit: ps.Soffit === true || /^(\.?T\.?|true)$/i.test(String(ps.Soffit ?? '')),
-      shape: shapeOfPset(ps, w.unitMm), gutters: cleanGutters(ps.Gutters), glazing: cleanGlazing(ps.Glazing), gutterTotals: gutterTotalsOf(w, id) });   // MW.367: barrel / mansard (null for a pitched roof); MW.613: gutters and downpipes (null = none)
+      shape: withProfile(w, shapeOfPset(ps, w.unitMm)), gutters: cleanGutters(ps.Gutters), glazing: cleanGlazing(ps.Glazing), gutterTotals: gutterTotalsOf(w, id) });   // MW.367: barrel / mansard (null for a pitched roof); MW.613: gutters and downpipes (null = none)
   }
   return out;
 }
@@ -177,17 +178,30 @@ function gutterTotalsOf(w, id) {
 /** MW.367: the barrel / mansard / glazing settings stored on a roof (mm / degrees), or null. */
 function shapeOfPset(ps, u) {
   const kind = String(ps.Shape || '').trim();
-  if (kind !== 'barrel' && kind !== 'mansard') return null;
+  if (kind !== 'barrel' && kind !== 'mansard' && kind !== 'profile') return null;
   const L = (v) => (v === undefined || v === null || v === '' ? undefined : Number(v) * u);
   return readShape({ kind, rise: L(ps.ShapeRise), springs: String(ps.ShapeSprings || ''), lower: ps.ShapeLower === undefined ? undefined : Number(ps.ShapeLower), upper: ps.ShapeUpper === undefined ? undefined : Number(ps.ShapeUpper),
-    brk: L(ps.ShapeBreak), barsAlong: L(ps.BarsAlong), barsAcross: L(ps.BarsAcross), barW: L(ps.BarWidth), barD: L(ps.BarDepth) });
+    brk: L(ps.ShapeBreak), barsAlong: L(ps.BarsAlong), barsAcross: L(ps.BarsAcross), barW: L(ps.BarWidth), barD: L(ps.BarDepth),
+    profile: ps.ProfileId, flip: ps.Flip, section: typeof ps.ProfileSection === 'string' && ps.ProfileSection.trim() ? ps.ProfileSection : undefined });   // MW.1054: ProfileSection = JSON { w, p: [[t, z mm]] }
+}
+/** MW.1054: a profile roof takes its line from the project's profile of that id (so a changed profile is followed); one that is gone keeps the line it was made with (gone: true). */
+function withProfile(w, sh) {
+  if (!sh || sh.kind !== 'profile') return sh;
+  let p = null;
+  try { p = sh.profile ? memberProfiles(w).find((x) => x.id === sh.profile) : null; } catch (e) { p = null; }
+  if (!p) return readShape({ ...sh, gone: !!sh.profile });
+  const r = sectionOfProfile(p.loops[0]);
+  if (r.error) return Object.assign(readShape({ ...sh, gone: false }), { error: r.error });   // kept as it was made; a new roof or a change is refused with this
+  return readShape({ ...sh, section: r.section, width: r.width, gone: false });
 }
 /** The pset rows for a roof's shape (empty Shape = pitched). */
 function shapeRows(w, sh) {
   const L = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v))];
   if (!sh) return [['Shape', 'IFCLABEL', ' ']];
-  return [['Shape', 'IFCLABEL', sh.kind], L('ShapeRise', sh.rise), ['ShapeSprings', 'IFCLABEL', sh.springs], ['ShapeLower', 'IFCREAL', sh.lower], ['ShapeUpper', 'IFCREAL', sh.upper], L('ShapeBreak', sh.brk),
+  const rows = [['Shape', 'IFCLABEL', sh.kind], L('ShapeRise', sh.rise), ['ShapeSprings', 'IFCLABEL', sh.springs], ['ShapeLower', 'IFCREAL', sh.lower], ['ShapeUpper', 'IFCREAL', sh.upper], L('ShapeBreak', sh.brk),
     L('BarsAlong', sh.barsAlong), L('BarsAcross', sh.barsAcross), L('BarWidth', sh.barW), L('BarDepth', sh.barD)];
+  if (sh.kind === 'profile') rows.push(['ProfileId', 'IFCIDENTIFIER', sh.profile || ' '], ['Flip', 'IFCBOOLEAN', !!sh.flip], ['ProfileSection', 'IFCTEXT', JSON.stringify({ w: round(sh.width, 3), p: (sh.section || []).map((q) => [round(q[0], 6), round(q[1], 3)]) })]);
+  return rows;
 }
 function safeIds(w, cls) { try { return ids(w.api, w.mid, cls); } catch (e) { return []; } }
 /** element → the storey it is aggregated into (spaces) */
@@ -343,7 +357,8 @@ function pickLoop(w, storey, seed, mode) {
 
 // ---- roofs ----
 export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, gables = [], thickness = 8 * IN, guid, edges = '', rake = null, plate = 0, fascia = ROOF_DEFAULTS.fascia, soffit = true, typeKey = '', shape = null, gutters = null, glazing = null, host: hostLevel = null } = {}) {
-  const shp = readShape(shape);
+  const shp = withProfile(w, readShape(shape));   // MW.1054
+  if (shp?.error) throw Object.assign(new Error(shp.error), { key: shp.error });
   const rty = typeKey ? ensureTypeLine(w, 'roof', typeKey).type : null;   // BK.24: a typed roof is as thick as its type
   if (rty) thickness = typeTotal(rty);
   if (rty && gutters == null && rty.gutters) gutters = rty.gutters;   // MW.613: a new roof of a type takes the type's gutters and downpipes (the roof's own setting is the override)
@@ -386,14 +401,29 @@ function writeRoof(w, r, ctx = {}) {
     L.walls.map((x) => [x.guid, x.a, x.b, x.t, x.baseOffset + x.height]));
   if (r.key === key && r.parts.length) return false;
   // RC.1 (res-roof.js): faces from the walls' outline with a pitch per wall, gable walls, fascia, soffit
+  if (r.shape?.error) return false;   // MW.1054: a profile that no longer gives a line: the roof stays as it was made
   const made = writeRoofParts(w, r, { wallsLv, L, outline, top });
   if (!made) return false;
   const sd = labelPoint(outline.poly);
-  w.upsertPset(r.id, ROOF_PSET, [['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))], ['ShapeKey', 'IFCIDENTIFIER', key]]);
+  w.upsertPset(r.id, ROOF_PSET, [...(r.shape?.kind === 'profile' && !r.shape.gone ? shapeRows(w, r.shape).filter((q) => q[0] === 'ProfileSection') : []), ['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))], ['ShapeKey', 'IFCIDENTIFIER', key]]);
   return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- sync
+/** MW.1054: roofs made from a drawn profile follow it: made again for every level that has one (called in the same step as the profile's change). */
+export function syncProfileRoofs(w) {
+  let n = 0;
+  const D = readDerived(w), levels = readLevels(w), done = new Set();
+  for (const r of D.roofs) {
+    if (r.shape?.kind !== 'profile') continue;
+    const lv = levels.find((l) => l.guid === r.walls);
+    if (!lv || done.has(lv.id)) continue;
+    done.add(lv.id);
+    const k = syncDerived(w, lv.id);
+    n += (k?.changed || 0) + (k?.made || 0);
+  }
+  return n;
+}
 /** Bring a level's rooms, floors, ceilings (and the roofs over its walls) up to date with its walls. */
 export function syncDerived(w, storey) {
   const levels = readLevels(w), lv = levelOf(levels, storey);
@@ -549,7 +579,8 @@ export function updateDerived(w, guid, ch = {}) {
     if (ch.glazing !== undefined) rows.push(['Glazing', 'IFCTEXT', ch.glazing === null || ch.glazing.on === false ? ' ' : JSON.stringify(cleanGlazing({ ...(x.glazing || {}), ...ch.glazing }) || ' ')]);   // 0.15 MW.613: panes and bars on the chosen planes; null = none
     // MW.367: the shape (a barrel, a mansard, glazing); null = back to a pitched roof
     let newShape = x.shape;
-    if (ch.shape !== undefined) { newShape = ch.shape === null ? null : readShape({ ...(x.shape || {}), ...ch.shape }); rows.push(...shapeRows(w, newShape)); }
+    if (ch.shape !== undefined) { newShape = ch.shape === null ? null : withProfile(w, readShape({ ...(x.shape || {}), ...ch.shape }));
+      if (newShape?.error) throw Object.assign(new Error(newShape.error), { key: newShape.error }); rows.push(...shapeRows(w, newShape)); }
     // a roof that can't be made with the new numbers is refused, not left broken
     const levels = readLevels(w), wl = levels.find((l) => l.guid === x.walls);
     if (wl) {

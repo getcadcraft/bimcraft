@@ -80,7 +80,7 @@ export function mountAssistantsWire(ctx) {
       for (let i = 0; i < 1200 && ST.clashRun; i++) await new Promise((r) => setTimeout(r, 100));
       if (ST.clashRun || !ST.clashRes) return null;
       const g = window.bimcraftLayerSets.guidOf;
-      return ST.clashRes.map((c) => ({ a: g(c.a), b: g(c.b), an: nameOfKey(c.a), bn: nameOfKey(c.b), depth: c.depth }));
+      return ST.clashRes.filter((c) => c.kind !== 'touch' && !c.touch).map((c) => ({ a: g(c.a), b: g(c.b), an: nameOfKey(c.a), bn: nameOfKey(c.b), depth: c.depth }));
     },
   };
 }

@@ -3,7 +3,7 @@ title: Save a plan, elevation or section as DWG or DXF
 summary: Save the plan you are looking at, or every plan, elevation and section of the drawing set, as a DWG or DXF drawing at true size, with a layer for each kind of line, text and dimensions you can edit.
 section: tasks
 order: 27
-keywords: dwg, dxf, export, save as, cad, 2d, drawing, plan, floor plan, ceiling plan, elevation, section, drawing set, layers, layer setup, export setup, office standard, line types, text styles, fonts, hatch names, units, meters, feet, survey coordinates, plot setup, layer names, layer colors, line weights, dimensions, true size, model space, hand off, consultant, r2018, r2013, r2010, r2007, r2004, r2000
+keywords: dwg, dxf, export, sheet as laid out, paper size, title block, sheet, save as, cad, 2d, drawing, plan, floor plan, ceiling plan, elevation, section, drawing set, layers, layer setup, export setup, office standard, line types, text styles, fonts, hatch names, units, meters, feet, survey coordinates, plot setup, layer names, layer colors, line weights, dimensions, true size, model space, hand off, consultant, r2018, r2013, r2010, r2007, r2004, r2000
 ---
 
 ## What you'll do
@@ -82,12 +82,18 @@ Every plan, the four elevations and every section go into one drawing, each with
 - **Dimensions are dimensions.** Each one keeps its two points, where its line sits and the text BimCraft shows. The drawing's Standard dimension style is set for the same scale, with ticks.
 - The scale used for the text is the one the plan prints at ({{ui:Print}} on the plan's bar). The status bar says which, for example *Saved the plan as DWG (AutoCAD 2018), with text and dimensions sized for 1:100.*
 
+## Sheets as laid out
+
+At true size the views lie side by side and the sheets' frames and title blocks stay in the PDF. To get a sheet as it is on paper, click {{ui:Sheets}}, open the set's save window (or {{ui:Sets and publish}} with {{ui:Write as}} set to {{ui:CAD files, one per sheet, in a zip}}) and set {{ui:Drawn as}} to {{ui:Sheet as laid out (paper size)}}. Each file is one sheet, as wide and high as its paper, in millimeters (inches in a feet-and-inches project). The border, title block lines, field names and values, sheet number and revision rows are on the layer `A-ANNO-TTLB`. The views lie where the sheet has them, each at its scale: a 5 m wall in a plan at 1:100 measures 50 mm. A view turned on its sheet is turned in the file, and text is as high as it prints. The set remembers the choice; a set made before reads as true size.
+
+Left out, and said after the save: pictures (a title block's logo keeps its outline box on the title layer) and a title block design of your own that is an SVG file (the border and the views are still written). The white masks are left out as before.
+
 ## What is not in the file
 
 - Pictures placed in the model.
 - The white masks under door and window symbols. A CAD drawing has no white that hides what is under it.
 - A crop region: the whole view is written, and the status bar says so.
-- Sheets, title blocks and schedules: use {{ui:Download the set as PDF}} for those.
+- At true size, sheets, title blocks and schedules: use {{ui:Download the set as PDF}} for those, or save the sheets as laid out (above), which has the border, title block and views but not the schedules.
 
 ## Check the file
 

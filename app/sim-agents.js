@@ -17,7 +17,11 @@
  */
 import { ToolError } from './host.js';
 import { runPeople, peopleScene } from './people-model.js';
-import { travelDistances } from './people-sim.js';
+import { travelDistances, attachDoors } from './people-sim.js';
+import { levelRooms, placedFurniture, roomOpenings } from './furnish-model.js';
+import { pieceRect } from './fit-check.js';
+import { routeInRoom, widestRoute, routeThrough, widestThrough, frontOf } from './walk-route.js';
+import { snapshotModel } from './model-ops.js';
 import { acousticsRooms } from './acoustics-model.js';
 import { MATERIALS, rtProblems, BANDS } from './acoustics.js';
 import { floodScene, hazardBuilding, hazardFrameBuilding } from './hazard-model.js';
@@ -92,6 +96,59 @@ export function simTools(env) {
         const rooms = tr.slice(0, 500).map((x) => ({ room: x.id, name: x.name, level: scene.rooms[x.room].levelName, farthestM: x.maxM, reachable: x.reachable, via: x.via ? { guid: x.via, name: nm.get(x.via) } : null, farthestPointMm: x.at }));
         return { rooms, over: a.travelLimitM ? rooms.filter((x) => x.reachable && x.farthestM > a.travelLimitM).map((x) => x.name) : undefined, noWayOut: rooms.filter((x) => !x.reachable).map((x) => x.name),
           note: 'Walked along the room outlines, straight where a door can be seen, up to about 3 % long around corners. A stair counts its slope length.' };
+      },
+    },
+    {
+      name: 'walking_route', group: 'read', untrusted: true, title: 'Walk past the furniture',
+      description: 'The shortest way on foot between two places on one level, round the furniture and through doors, for a person widthMm wide: its length, its points on the plan, and its narrowest place with the two things it lies between. When no way that wide exists it returns the widest way that does (widest). A place is a piece of furniture (guid: the route arrives at its front) or a point in a room.',
+      inputSchema: obj({
+        from: obj({ guid: { type: 'string', minLength: 1, maxLength: 64, description: 'GlobalId of a piece of furniture; the route starts at its front.' }, room: { type: 'string', minLength: 1, maxLength: 80, description: 'Room id (level GlobalId:n, as escape_check lists).' }, pointMm: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: 'Plan point [x, y] in millimeters, with room.' } }, [], 'Where the walk starts.'),
+        to: obj({ guid: { type: 'string', minLength: 1, maxLength: 64, description: 'GlobalId of a piece of furniture; the route ends at its front.' }, room: { type: 'string', minLength: 1, maxLength: 80, description: 'Room id (level GlobalId:n, as escape_check lists).' }, pointMm: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: 'Plan point [x, y] in millimeters, with room.' } }, [], 'Where the walk ends.'),
+        widthMm: num('Width of the way the person needs, millimeters (default 800).', 100, 3000, { default: 800 }),
+      }, ['from', 'to']),
+      run: (a) => {
+        const ed = E(), width = a.widthMm || 800, levels = snapshotModel(ed).levels;
+        const data = new Map();   // level → { rooms, doors, pieces }
+        const levelData = (lv) => {
+          if (!data.has(lv.guid)) {
+            const rs = levelRooms(ed, lv.guid).map((r) => ({ r, id: lv.guid + ':' + r.index, pieces: placedFurniture(ed, lv.guid, r) }));
+            const rooms = rs.map((x) => ({ id: x.id, poly: x.r.poly, holes: x.r.holes, level: lv.guid, obstacles: x.pieces.map(pieceRect), names: x.pieces.map((p) => p.name || p.label || p.family), pieces: x.pieces }));
+            const raw = roomOpenings(ed, lv.guid).doors.map((d, i) => ({ id: 'door ' + (i + 1), x: d.x, y: d.y, w: d.w, level: lv.guid }));
+            data.set(lv.guid, { rooms, doors: attachDoors(rooms, raw) });
+          }
+          return data.get(lv.guid);
+        };
+        const place = (p, which) => {
+          if (p.guid) {
+            for (const lv of levels) for (const r of levelData(lv).rooms) { const pc = r.pieces.find((x) => x.id === p.guid); if (pc) return { level: lv.guid, room: r.id, at: frontOf(pc) }; }
+            throw new ToolError('not_found', which + ': no piece of furniture with GlobalId ' + p.guid + '.', { next: ['Use model_describe to find the piece, or give room and pointMm.'] });
+          }
+          if (p.room && Array.isArray(p.pointMm)) {
+            const lv = levels.find((l) => p.room.startsWith(l.guid + ':'));
+            if (!lv || !levelData(lv).rooms.some((r) => r.id === p.room)) throw new ToolError('not_found', which + ': no room ' + p.room + '.', { next: ['Use escape_check to list room ids.'] });
+            return { level: lv.guid, room: p.room, at: [p.pointMm[0], p.pointMm[1]] };
+          }
+          throw new ToolError('invalid_argument', which + ' needs guid, or room with pointMm.', { next: ['Give { guid } or { room, pointMm: [x, y] }.'] });
+        };
+        const A = place(a.from, 'from'), B = place(a.to, 'to');
+        if (A.level !== B.level) throw new ToolError('invalid_argument', 'Both places must be on one level (stairs are not counted).', { next: ['Pick two places on the same level.'] });
+        const lv = levels.find((l) => l.guid === A.level), { rooms, doors } = levelData(lv);
+        const same = A.room === B.room, R = rooms.find((r) => r.id === A.room);
+        const nm = (x) => (typeof x === 'number' ? R.names[x] : x);
+        const solve = (w) => (same ? routeInRoom(R, R.obstacles, A.at, B.at, { width: w }) : routeThrough(rooms, doors, { room: A.room, at: A.at }, { room: B.room, at: B.at }, { width: w }));
+        let res = solve(width), widest = null;
+        if (!res.ok && (res.why === 'no-way' || res.why === 'door-too-narrow')) {
+          const wd = same ? widestRoute(R, R.obstacles, A.at, B.at, { max: Math.max(2000, width) }) : widestThrough(rooms, doors, { room: A.room, at: A.at }, { room: B.room, at: B.at }, { max: Math.max(2000, width) });
+          if (wd.ok) { widest = { widthMm: wd.width, lengthM: Math.round(wd.route.length) / 1000 }; res = { ...wd.route, widestRoute: true }; }
+        }
+        const note = 'Counted: the walls, holes and the outlines of furniture on one level, and the clear width of each door passed. Not counted: door leaves, stairs, things that are not furniture. The walker is a disc widthMm across; the narrowest place is the clear gap between the two things it passes between (a door counts by its width). Lengths are along the tight path, within about a millimeter.';
+        if (!res.ok) return { ok: false, why: res.why, doors: res.doors, note };
+        let pts = res.path.map((q) => [Math.round(q[0]), Math.round(q[1])]);
+        if (pts.length > 200) { const keep = []; for (let i = 0; i < 200; i++) keep.push(pts[Math.round(i * (pts.length - 1) / 199)]); pts = keep; }
+        const nar = res.narrow;
+        return { ok: !widest, lengthM: Math.round(res.length) / 1000, path: pts, pathPointsTotal: res.path.length,
+          narrowest: nar ? { widthMm: Math.round(nar.width), atMm: nar.at.map(Math.round), between: [nm(nar.a), nm(nar.b)] } : null,
+          via: res.via || [], widest: widest || undefined, note };
       },
     },
     {

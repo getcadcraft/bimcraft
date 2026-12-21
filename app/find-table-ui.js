@@ -4,27 +4,29 @@
  * typed in. The work is find-table.js (and the property sheet's writer under it); this is the grid: double click or F2 or Enter types,
  * Enter saves, Escape leaves, Tab and Shift+Tab go to the next cell that can be typed in, arrows move, Shift+Down picks a run of cells,
  * Ctrl+D fills the first value of the run down it, paste fills a block. Every edit batch is one undo step.
+ * Replace (the bar's button) finds and replaces plain text in the text columns of the rows that pass the filters, as one Undo.
  * MW.558: Material cells suggest the project's materials; a value that belongs to a shared type asks once (all of the type, or only the
  * elements edited) before anything is written.
  *
- *   mountFindTable(host) → { open({ keys, name, run }), update(keys), picked(), close() }
+ *   mountFindTable(host) → { open({ keys, name, run }), update(keys, run), picked(), changed(), close() }
  *   host = { root, editor() → IfcEditor | null, model() → loaded model | null, selection() → [keys], select(keys) (pick and zoom), status(text, isError),
  *            download(name, data, type), fileName(), applied(guids, ids) → Promise (redraw), t(key, vars), readSets() }
  */
 import { el } from './ui-util.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { tableToCsv, tableToXlsx } from './props-sheet.js';
-import { buildTable, pickColumns, cellState, sortRows, filterRows, fillDown, pasteEdits, applyEdits, exportTable, readColumns, withColumns, COLUMNS_KEY } from './find-table.js';
+import { buildTable, pickColumns, cellState, sortRows, filterRows, fillDown, pasteEdits, applyEdits, exportTable, readColumns, withColumns, COLUMNS_KEY, replaceEdits, checkEdits, textColumns } from './find-table.js';
 import { readMaterials } from './project-materials.js';
 import { ModelWriter } from './model-write.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SHOWN = 1000;
+const ASK_OVER = 2000;   // Replace all of more cells than this asks first
 
 export function mountFindTable(host) {
   const t = (k, v) => host.t(k, v);
   const S = { items: [], table: null, cols: [], filters: {}, sort: null, name: '', run: null, cur: null, sel: null, input: null, foreign: 0, chooser: false, query: '' };
-  const panel = el('section', { className: 'bc-ft', 'data-ftb-panel': '', hidden: true, 'aria-label': t('findtable.title') });
+  const panel = el('section', { className: 'bc-ft', 'data-ftb-panel': '', 'data-phone': 'keep', hidden: true, 'aria-label': t('findtable.title') });
   host.root.append(panel);
 
   const colLabel = (id) => { const c = S.table?.cols.find((x) => x.id === id); return c?.fixed ? t('findtable.col.' + id.toLowerCase()) : id; };
@@ -55,6 +57,7 @@ export function mountFindTable(host) {
   }
   function load() {
     const e = host.editor();
+    S.ed = e;
     const own = S.items.filter((i) => !i.guid.startsWith('m:')).map((i) => i.guid);
     const foreign = [...(S.others || new Map())].map(([o, list]) => ({ ed: o.editor, guids: list.map((i) => i.guid), name: o.name || '', linked: !!o.link }));
     S.table = e ? buildTable(e, own, { foreign }) : { cols: [], rows: [], count: 0 };
@@ -109,6 +112,7 @@ export function mountFindTable(host) {
     panel.querySelector('[data-ftb-count]').textContent = t('findtable.count', { n: list.length, m: S.table.rows.length }) + (S.foreign ? ' ' + t('findtable.foreign', { n: S.foreign }) : '') + more;
     if (S.cur) { const td = cellAt(S.cur[0], S.cur[1]); if (td) { td.tabIndex = 0; if (S.refocus) { S.refocus = false; td.focus({ preventScroll: true }); } } }
     markRange();
+    if (rbox() && !rbox().hidden) { replaceColumns(); recount(); }
   }
   const cellAt = (r, c) => panel.querySelector('[data-ftb-cell="' + r + ':' + c + '"]');
   function focus(td) { if (!td) return; for (const x of panel.querySelectorAll('td[tabindex="0"]')) x.tabIndex = -1; td.tabIndex = 0; td.focus({ preventScroll: false }); const [r, c] = td.dataset.ftbCell.split(':').map(Number); S.cur = [r, c]; }
@@ -135,9 +139,11 @@ export function mountFindTable(host) {
       dlg.showModal();
     });
   }
-  async function commit(edits, label, extra = '') {
+  const MINE = new Set(['readonly', 'linked', 'model']);
+  const reason = (k, fill) => (MINE.has(k) ? t('findtable.skipwhy.' + k) : String(k).includes('.') ? t(k, fill) : t('propsheet.why.' + k));
+  async function commit(edits, label, before = []) {
     const e = host.editor();
-    if (!e || !edits.length) { say(t('findtable.changed', { n: 0 })); return; }
+    if (!e || (!edits.length && !before.length)) { say(t('findtable.changed', { n: 0 })); return; }
     if (S.busy) return;
     let r;
     S.busy = true;
@@ -157,10 +163,92 @@ export function mountFindTable(host) {
     const why = new Map();
     const fills = new Map();
     for (const s of r.skipped) { why.set(s.reason, (why.get(s.reason) || 0) + 1); fills.set(s.reason, s.fill); }
-    const mine = new Set(['readonly', 'linked', 'model']);
-    const reason = (k) => (mine.has(k) ? t('findtable.skipwhy.' + k) : String(k).includes('.') ? t(k, fills.get(k)) : t('propsheet.why.' + k));
-    const tail = [...why].map(([k, n]) => t('findtable.skip', { n, why: reason(k) })).join(', ');
-    say(t('findtable.changed', { n: r.changed }) + (r.same ? ' ' + t('findtable.same', { n: r.same }) : '') + (tail ? ' ' + tail : '') + extra, !!r.skipped.length);
+    for (const s of before) why.set(s.why, (why.get(s.why) || 0) + s.n);
+    const tail = [...why].map(([k, n]) => t('findtable.skip', { n, why: reason(k, fills.get(k)) })).join(', ');
+    say(t('findtable.changed', { n: r.changed }) + (r.same ? ' ' + t('findtable.same', { n: r.same }) : '') + (tail ? ' ' + tail : ''), !!(r.skipped.length || before.length));
+  }
+
+  // ---- find and replace in the text cells of the rows that pass the filters
+  const rbox = () => panel.querySelector('[data-ftb-replace]');
+  const R = () => ({ find: rbox().querySelector('[data-ftr-find]').value, replace: rbox().querySelector('[data-ftr-with]').value, col: rbox().querySelector('[data-ftr-col]').value, matchCase: rbox().querySelector('[data-ftr-case]').checked, whole: rbox().querySelector('[data-ftr-whole]').checked });
+  /** What Replace all would do now: the cells and elements that change, and the cells left out, by reason. */
+  function plan() {
+    const q = R(), e = host.editor();
+    const found = replaceEdits(S.table, rows(), S.cols, { ...q, colIds: q.col ? [q.col] : null });
+    const chk = e ? checkEdits(e, S.table, found.edits) : { cells: 0, elements: 0, skipped: [] };
+    const why = new Map(found.skipped.map((s) => [s.why, s.n]));
+    for (const s of chk.skipped) why.set(s.reason, (why.get(s.reason) || 0) + 1);
+    return { q, found, chk, why };
+  }
+  /** The column list follows the columns shown; the count line follows what is typed. */
+  function replaceColumns() {
+    const sel = rbox().querySelector('[data-ftr-col]'), was = sel.value;
+    const ids = textColumns(S.table, S.cols);
+    sel.replaceChildren(el('option', { value: '' }, t('findtable.replace.every')), ...ids.map((id) => el('option', { value: id }, colLabel(id))));
+    sel.value = ids.includes(was) ? was : '';
+  }
+  function count() {
+    if (!rbox() || rbox().hidden || !S.table) return;
+    const line = rbox().querySelector('[data-ftr-count]'), all = rbox().querySelector('[data-ftr-all]');
+    let text = '', can = false;
+    if (R().find) {
+      try {
+        const { chk, why } = plan();
+        can = chk.cells > 0;
+        const parts = [can ? t('findtable.replace.will', { cells: t('findtable.replace.cells', { n: chk.cells }), elements: t('findtable.replace.elements', { n: chk.elements }) }) : t('findtable.replace.none')];
+        for (const [k, n] of why) parts.push(t('findtable.replace.cannot', { n, why: reason(k) }));
+        text = parts.join(' · ');
+      } catch (err) { text = err.key ? t(err.key) : String(err.message || err); }
+    }
+    if (line.textContent !== text) line.textContent = text;
+    all.disabled = !can;
+  }
+  const recount = () => { clearTimeout(S.rt); S.rt = setTimeout(count, 200); };
+  function askMany(n) {
+    return new Promise((done) => {
+      let yes = false;
+      const dlg = el('dialog', { className: 'bc-dialog bc-dlg-parts', 'data-ftr-ask': '', 'aria-label': t('findtable.replace.ask.title') },
+        el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'bc-h' }, t('findtable.replace.ask.title'))),
+        el('div', { className: 'dlg-body-cc' }, el('p', {}, t('findtable.replace.ask', { n }))),
+        el('div', { className: 'dlg-foot-cc' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ftr-ask-yes': '', onClick: () => { yes = true; dlg.close(); } }, t('findtable.replace.all')),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ftr-ask-no': '', onClick: () => dlg.close() }, t('findtable.ask.cancel'))));
+      dlg.addEventListener('close', () => { dlg.remove(); done(yes); });
+      dlg.addEventListener('keydown', (e) => e.stopPropagation());
+      document.body.append(dlg);
+      dlg.showModal();
+    });
+  }
+  async function replaceAll() {
+    if (S.busy || !host.editor() || !R().find) return;
+    resolve(S.items.map((i) => i.key)); load(); render();   // the model as it is now, not as the table last read it
+    const { q, found, chk } = plan();
+    if (chk.cells > (S.askOver ?? ASK_OVER) && !(await askMany(chk.cells))) return;
+    const column = q.col ? colLabel(q.col) : t('findtable.replace.every.undo');
+    await commit(found.edits, t('findtable.replace.undo', { column }), found.skipped);
+    count();
+  }
+  function showReplace(on) {
+    const box = rbox(), b = panel.querySelector('[data-ftb-replace-btn]');
+    box.hidden = !on;
+    b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (on) { replaceColumns(); count(); box.querySelector('[data-ftr-find]').focus(); }
+  }
+  function replaceRow() {
+    const field = (attr, key) => { const i = el('input', { type: 'text', className: 'bc-input', [attr]: '', maxLength: 255, autocomplete: 'off', spellcheck: false }); i.addEventListener('input', recount); return el('label', {}, t(key), ' ', i); };
+    const check = (attr, key) => { const i = el('input', { type: 'checkbox', [attr]: '' }); i.addEventListener('change', count); return el('label', {}, i, ' ', t(key)); };
+    const col = el('select', { className: 'bc-input', 'data-ftr-col': '' });
+    col.addEventListener('change', count);
+    const box = el('div', { className: 'bc-ft-replace', 'data-ftb-replace': '', role: 'group', 'aria-label': t('findtable.replace.open'), hidden: true },
+      field('data-ftr-find', 'findtable.replace.find'), field('data-ftr-with', 'findtable.replace.with'),
+      el('label', {}, t('findtable.replace.column'), ' ', col), check('data-ftr-case', 'findtable.replace.case'), check('data-ftr-whole', 'findtable.replace.whole'),
+      el('span', { className: 'bc-muted', 'data-ftr-count': '', role: 'status', 'aria-live': 'polite' }),
+      el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ftr-all': '', disabled: true, onClick: () => replaceAll() }, t('findtable.replace.all')),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ftr-close': '', onClick: () => { showReplace(false); panel.querySelector('[data-ftb-replace-btn]').focus(); } }, t('findtable.replace.close')));
+    box.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); showReplace(false); panel.querySelector('[data-ftb-replace-btn]').focus(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();   // only the button replaces
+    });
+    return box;
   }
 
   function start(td, first = null) {
@@ -281,8 +369,10 @@ export function mountFindTable(host) {
       btn('data-ftb-xlsx', 'findtable.xlsx', () => download('xlsx'), 'bi-file-earmark-excel'),
       btn('data-ftb-csv', 'findtable.csv', () => download('csv'), 'bi-filetype-csv'),
       btn('data-ftb-refresh', 'findtable.refresh', () => refresh(), 'bi-arrow-clockwise'),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ftb-replace-btn': '', 'aria-expanded': 'false', onClick: () => showReplace(rbox().hidden) }, el('i', { className: 'bi bi-input-cursor-text', 'aria-hidden': 'true' }), ' ', t('findtable.replace.open')),
       el('button', { type: 'button', className: 'btn-icon-cc', 'data-ftb-close': '', 'aria-label': t('findtable.close'), title: t('findtable.close'), onClick: () => close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
     el('div', { className: 'bc-ft-chooser', 'data-ftb-chooser': '', hidden: true }),
+    replaceRow(),
     el('div', { className: 'bc-ft-wrap', 'data-ftb-wrap': '' }),
     el('p', { className: 'bc-muted', role: 'status', 'data-ftb-line': '' }, t('findtable.hint')));
 
@@ -291,13 +381,15 @@ export function mountFindTable(host) {
     S.name = name; S.run = run; S.filters = {}; S.sort = null; S.cols = []; S.cur = null; S.sel = null; S.chooser = false;
     resolve(keys); load();
     panel.hidden = false;
+    showReplace(false);
+    for (const i of rbox().querySelectorAll('input')) { if (i.type === 'checkbox') i.checked = false; else i.value = ''; }
     panel.querySelector('[data-ftb-title]').textContent = name ? t('findtable.title.set', { name }) : t('findtable.title');
     chooser(); render();
     say(t('findtable.hint'));
     panel.querySelector('td[data-edit]')?.setAttribute('tabindex', '0');
   }
   /** Find was run again: the table follows it. */
-  function update(keys) { if (panel.hidden) return; panel.querySelector('[data-ftb-title]').textContent = t('findtable.title'); resolve(keys); load(); render(); }
+  function update(keys, run = null) { if (panel.hidden) return; if (run) S.run = run; panel.querySelector('[data-ftb-title]').textContent = t('findtable.title'); resolve(keys); load(); render(); }
   function picked() {
     if (panel.hidden) return;
     const sel = new Set(host.selection());
@@ -308,5 +400,11 @@ export function mountFindTable(host) {
   document.addEventListener('change', (e) => { if (e.target?.matches?.('[data-model-units]') && !panel.hidden) setTimeout(refresh, 0); });
   /** A set was saved: the columns last chosen in the table are kept for it. */
   function keepColumns(name) { if (S.cols.length) { S.name = name; remember(); } }
-  return { open, update, picked, close, refresh, keepColumns };
+  /** The model was edited (an Undo, Redo or another tool): the same rows are read again. Not while a cell is being typed. */
+  function changed() {
+    if (panel.hidden) return;
+    clearTimeout(S.ct);
+    S.ct = setTimeout(() => { if (panel.hidden || S.input || S.busy || !S.ed || host.editor() !== S.ed) return; resolve(S.items.map((i) => i.key)); load(); render(); }, 0);
+  }
+  return { open, update, picked, close, refresh, changed, keepColumns, askOver: (n) => { S.askOver = n; } };   // askOver: for tests
 }

@@ -17,6 +17,7 @@ import { getDisplayUnits } from './model-units.js';
 import { IfcModel } from './ifc-model.js';
 import { IfcEditor } from './ifc-edit.js';
 import { wireOffer as addonsOffer } from './addons-file.js';
+import { safe as safeGfx } from './gfx-safe.js';   // MW.1058
 import { num } from './ui-util.js';
 import { MOOD_TIME, doyOf, placeOf } from './looks3d.js';
 import { siteOf } from './daylight-bim-sky.js';   // 0.14 MW.353
@@ -48,6 +49,15 @@ export function mountIfcOpen(ctx) {
       ST.refreshSun = applySun;
       dateIn?.addEventListener('change', applySun);
       ST.viewer.onLookChange = () => { syncLooks(); sunLine(); };
+      // MW.1058: with safe graphics on, Look and Mood stay at their plainest choice and the Time controls rest; one line says why
+      if (safeGfx().on) {
+        for (const el of [lookSel, moodSel, timeRng, dateIn]) if (el) el.disabled = true;
+        const line = root.querySelector('[data-safe-line]');
+        if (line) {
+          line.hidden = false;
+          line.querySelector('[data-safe-open]')?.addEventListener('click', (e) => { e.preventDefault(); document.querySelector('[data-settings-open]')?.click(); setTimeout(() => document.querySelector('[data-app-settings] [name="bcSafeGraphics"]')?.focus(), 150); });
+        }
+      }
       ST.viewer.onLookFail = () => status(t('view.look.fail'), true);
       lookSel.addEventListener('change', () => ST.viewer.setLook(lookSel.value));
       moodSel.addEventListener('change', () => { ST.viewer.setTime(MOOD_TIME[moodSel.value]); status(t('view.mood.said'), false, true); });
@@ -55,6 +65,7 @@ export function mountIfcOpen(ctx) {
       applySun(); syncLooks(); sunLine();
     }
     ui.canvas.viewer = ST.viewer;   // for tests and the console
+    ST.viewer.onContextLost = (n) => { if (n >= 2) ST.offerSafeStart?.(); };   // MW.1058: the second lost drawing surface offers the safe start
     // 0.8 RENDER-NEXT: painted materials show their texture in the 3D view (textures-live.js, an overlay on the merged batches)
     import('./textures-live.js').then((M) => {
       ST.liveTex = M.mountLiveTextures({
@@ -201,6 +212,7 @@ export function mountIfcOpen(ctx) {
     ST.coordsUi?.modelChanged();   // 0.6 DF.15
     ST.linksUi?.modelChanged();   // 0.6 DF.21: the model's links (not loaded until their files are chosen)
     ST.receiptUi?.opened();   // 0.14 MW.123: a model from another program shows its opening receipt
+    ST.adoptUi?.opened();   // MW.1097: and offers to make its straight walls and flat floors editable
     // FX.1068: a file saved with older wall-corner rules: its walls' stored bodies are brought up to date once, silently (wall-upgrade.js), then the 3D view is rebuilt
     if (!window.bimcraftLive?.joining) { try { const { upgradeStaleWalls } = await import('./wall-upgrade.js'); if (upgradeStaleWalls(ST.editor) > 0) window.bimcraftLive?.refresh?.(true); } catch (e) { /* the file opens as it is */ } }
   }

@@ -16,7 +16,7 @@ export { industryKind };
 
 const baseOf = (n) => String(n).replace(/\.[^.]+$/, '');
 
-export async function readIndustry(file, kindArg = null) {
+export async function readIndustry(file, kindArg = null, opts = {}) {
   const kind = kindArg || industryKind(file.name);
   const name = baseOf(file.name);
   if (kind === 'fbx') {   // a coordination model from a mesh program (fbx-ref.js): names, tree, colors, units and up axis from the file
@@ -121,9 +121,9 @@ export async function readIndustry(file, kindArg = null) {
   }
   if (kind === 'cityjson') {
     const { cityjsonToModel } = await import('./cityjson-mass.js');
-    const r = cityjsonToModel(await file.text(), { title: name });
-    return { name, text: r.text, facts: { key: r.masses ? 'industry.cityjson.masses' : 'industry.cityjson.opened', vars: { ...r.facts, n: r.masses } },
-      notes: r.issues.map((i) => ({ key: 'industry.cityjson.' + i.key, vars: { n: i.n } })).concat([{ key: 'industry.cityjson.dropped', vars: {} }]) };
+    const r = cityjsonToModel(await file.text(), { title: name, buildings: opts.buildings === 'surfaces' ? 'surfaces' : 'masses' });
+    return { name, text: r.text, facts: { key: r.masses ? 'industry.cityjson.classed.masses' : 'industry.cityjson.classed', vars: { ...r.facts, n: r.masses } },   // MW.1063: counts by IFC class
+      notes: r.issues.map((i) => ({ key: 'industry.cityjson.' + i.key, vars: { n: i.n, names: i.names || '' } })).concat([{ key: 'industry.cityjson.dropped2', vars: {} }]) };
   }
   if (kind === 'evo') {
     const { evoToSolids } = await import('./evo-read.js');

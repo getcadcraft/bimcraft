@@ -34,7 +34,7 @@ import { planarUVs } from './render/materials.js';
 import { paintOf, viewerToFileDir } from './paint-bim.js';
 import { compound } from './ifc-geo.js';
 import { ids, val, lengthUnitMm } from './ifc-util.js';
-import { kelvinRgb } from './coves-shape.js';
+import { kelvinRgb, isGlowRgb } from './coves-shape.js';
 import { ModelWriter } from './model-write.js';
 import { SOLID } from './ifc-vis.js';
 import { doorTimeline, doorMotion, leafMatrix, leafIndex } from './walk-doors.js';   // MW.70
@@ -97,7 +97,12 @@ export function bimColors(viewer) {
     if (a < 0.98 && !mesh.userData.space) c.look = 'glass';
     n.set(k, c);
   }
-  return [...n.values()].sort((a, b) => b.faces - a.faces).map((c) => ({ key: c.key, faces: Math.round(c.faces), ...(c.look ? { look: c.look } : {}) }));
+  return [...n.values()].sort((a, b) => b.faces - a.faces).map((c) => ({ key: c.key, faces: Math.round(c.faces), ...(c.look ? { look: c.look } : {}), ...(coveColor(c.key) ? { noGlow: true } : {}) }));
+}
+/** MW.1127: a colour a lit cove strip is drawn in already lights the render through the strip's own lamps: it is not offered Glowing (it would light twice). */
+function coveColor(key) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(key);
+  return !!m && isGlowRgb(parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16));
 }
 
 /**

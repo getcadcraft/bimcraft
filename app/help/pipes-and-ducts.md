@@ -60,6 +60,7 @@ The run is connected to the element in the IFC file, so other programs see the f
 | A run turns | An elbow. Steel pipe at the long radius of ASME B16.9 (1.5 × the size), other pipe at one outside diameter, round duct at 1.5 diameters, rectangular duct at the side that lies in the turn: its width for a turn in plan, its height for a turn up or down, its width again when a riser turns across its wide side |
 | A run ends on another run's line, or inside it | A tee; the other run is split there. A drain branch that the automatic routing marked as a **wye** and that comes in leaning with the flow, at 60 degrees or less to the drain, gets a longer wye body instead. An end that only comes near a run (beside or under it) is not joined to it |
 | Two pipe branches end on a third pipe at one point, from opposite sides | One fitting with two arms: a **Double sanitary tee** (drain, waste and vent), a **Double tee** (other pipes) or a **Double wye** |
+| A duct branch ends on a rectangular or oval duct from above or below | A **tap** on that face: the stub starts at the face and is sized from the duct's height, and the branch may end anywhere from the center line to the face. The Fittings and valves schedule lists "Tap, top" or "Tap, bottom" on its own line, and the plan draws the branch's outline on the duct with a thin cross for a branch below and a dot for one above (in the lab build, 0.16) |
 | Two runs meet end to end at different sizes | A reducer (pipes) or a transition (ducts); the straight piece is shortened by its length. At a corner: an elbow of the first size, then the reducer on the run it turns into |
 | Two runs of one size meet end to end at an angle | An elbow |
 
@@ -76,6 +77,10 @@ The fittings and valves are generic: drawn from the pipe or duct size, not from 
 ## Risers
 
 While drawing, type a new height in **At** and press {{key:Enter}}: the run goes straight up or down at the last corner, with an elbow at each end. A riser can go up into the level above. Each level shows the parts of a run its view range reaches, with **UP** or **DN** at the riser.
+
+A duct branch that rises or falls to meet a rectangular or oval duct is a tap on its top or bottom face, not a tee: draw the branch to the duct, type the height in **At** so its last leg is vertical, and end it on the duct. Round ducts and pipes keep their tees, and there are no shaped taps (in the lab build, 0.16).
+
+For a typical floor, pick the runs on one level and use [Copy to levels](topic:copy-paste#copy-to-levels): the runs, their fittings and valves are made again on each level you tick (in the lab build, 0.16).
 
 ## Slopes
 
@@ -152,6 +157,14 @@ The fittings are made again as you let go, and a whole drag is one {{ui:Undo}}. 
 **Connect two ports**
 
 Press {{key:C}} (or {{ui:Connect ports}}), click a free port, then the port to join it to. BimCraft proposes a square route between them: out along each port's direction, around the equipment and the walls, with vertical legs where it has to climb. It is drawn dashed: {{key:Enter}} draws it, {{key:Esc}} refuses it. Once drawn, edit it with the grips. If no route is found the status line says why.
+
+When more than one valid route exists, BimCraft draws every one as a faint transparent tube, the one {{key:Enter}} will draw in green, and lists them in a small panel: the shortest, the one with the fewest elbows, the lowest pressure loss, the one that keeps clear of the other pipes and ducts, and the one easiest to reach (inside 300 to 2,500 mm above the floor). Each row says its length, elbows, pressure loss (water at 1 L/s, friction and elbows), clashes with other runs and the share inside reach. Click a row, or press {{key:1}} to {{key:5}} or {{key:Tab}}, to switch; {{key:Enter}} draws the green one in one undo step, {{key:Esc}} refuses all of them. The pressure loss is a drafting aid for comparing routes, not a pump selection.
+
+### Fittings and parallel runs
+
+{{ui:Fittings}} (pipe tool) opens a panel with the fittings that fit the pipe in the tool bar and the joint you choose: long and short radius 90 degree elbows, 45 degree elbows, tees, reducers and flanges, only the combinations that exist (a short radius elbow is for butt-welded steel from 1-1/2 in; threaded and socket-welded steel stop at 2 in; a branch is never larger than its run), each with its center-to-end length, and the least straight piece between two fittings. The dimensions are typed from ASME B16.9 and B16.5 class 150 and are marked not yet checked against a copy of the standard.
+
+With a pipe run picked, the same panel draws a parallel run beside it: type the center-to-center spacing (the default is half of both outside sizes, the insulation and 50 mm), choose the side and, if you like, a height difference. One undo step takes it away.
 
 ## Change a run
 

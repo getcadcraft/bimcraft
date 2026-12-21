@@ -55,6 +55,7 @@ import { openAcross, stencilIndex } from './caps-closed.js';
 import { normSpec, storeySteps, explodeOffset, topContentStep } from './explode.js';   // 0.14 MW.346 exploded view
 import { onMouse } from './input-mouse.js';
 import { cleanLook, cleanTime, moodOfTime, moodLight, sunAt, sunDir, DEFAULT_TIME, TRI_BUDGET, PASS_LOOKS } from './looks3d.js';
+import { safe as safeGfx, contextParams, noteLoss, PIXEL_RATIO } from './gfx-safe.js';   // MW.1058 safe graphics
 import { LookPass } from './looks3d-pass.js';   // 0.14 MW.353 looks and moods
 import { levelHit } from './plane-pick.js';   // MW.481: the ray to the level's plane, refused when level with it
 import { footprint, buildDoor, doorMotion, doorState, leafIndex, PASS } from './walk-doors.js';   // MW.70
@@ -90,7 +91,11 @@ export class Viewer3D {
     this.onContext = onContext;   // FX.767: (event, key | null) a right-click (not a drag) in the view; the app shows its menu
     // stencil: filled cut faces (0.4 B5). Clipping is per material (localClippingEnabled): every material shares
     // `this.clip` (the section's planes), so the capping passes can be clipped by one plane only.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true });
+    // MW.1058 safe graphics (gfx-safe.js, read once at load): the plainest context, pixel ratio 1, no shadows, Look and Mood held plain
+    this.safe = safeGfx().on;
+    this.renderer = new THREE.WebGLRenderer(contextParams({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true }));
+    // a lost drawing surface is counted (the second one offers the safe start); three.js's own handler keeps today's behavior
+    canvas.addEventListener('webglcontextlost', () => { const n = noteLoss(); try { this.onContextLost?.(n); } catch (e) { console.error(e); } });
     this.renderer.localClippingEnabled = true;
     this.clip = [];
     this.clipSpec = null;   // a union of cells (WL.1): which of `clip` belong together; null = keep inside every plane
@@ -99,7 +104,7 @@ export class Viewer3D {
     this.capsOn = true;
     this.sectionTurn = 0;
     this.viewTurn = 0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.safe ? PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -1161,7 +1166,7 @@ export class Viewer3D {
     this.renderer.render(this.scene, this.camera);
   }
   setLook(name) {
-    const look = cleanLook(name);
+    const look = this.safe ? 'shaded' : cleanLook(name);   // MW.1058: safe graphics holds the plainest look
     if (look === 'wireframe') { this.look = 'shaded'; this.applyClay(); this.setDisplayMode('wireframe'); this.setTime(this.time); this.onLookChange?.(); return; }
     this.look = look;
     if (PASS_LOOKS.includes(look) && this.displayMode === 'wireframe') this.displayMode = 'shaded';
@@ -1179,7 +1184,7 @@ export class Viewer3D {
   }
   /** The time of day (hours, 0–24): the sun, sky colour and exposure; Day at the default hour is the view as before. */
   setTime(h) {
-    this.time = cleanTime(h);
+    this.time = this.safe ? DEFAULT_TIME : cleanTime(h);   // MW.1058: and the plainest mood (Day)
     const pl = this.place, L = moodLight(this.time, pl ? pl.lat : 48, this.doy || 80, pl ? pl.turn : 0), plain = this.time === DEFAULT_TIME && !this.doy && !this.sunExact;   // a date picked moves the sun even at noon
     if (plain) { this.hemi.color.set(0xffffff); this.hemi.groundColor.set(0x8a8f96); this.hemi.intensity = 2.2; this.sun.color.set(0xffffff); this.sun.intensity = 1.6; this.sun.position.set(0.6, 1, 0.45); this.sun.target.position.set(0, 0, 0); this.moodBg = null; }
     else {
@@ -1202,7 +1207,7 @@ export class Viewer3D {
   sunInfo() { const pl = this.place, s = sunAt(this.time, { lat: pl ? pl.lat : 48, doy: this.doy || 80 }); return { ...s, lat: pl ? pl.lat : 48, placed: !!pl, doy: this.doy || 80, ...(this.sunExactInfo || {}) }; }   // MW.320: the sun path's own height and bearing while it is in use
   /** Shadows from the sun: on for Clay and whenever the time is not the default one. Cheap: only the flags change. */
   syncShadows(force = false) {
-    const on = this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact, key = on + ':' + this._meshes.length;
+    const on = !this.safe && (this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact), key = on + ':' + this._meshes.length;
     if (!force && this._shKey === key) return;
     this._shKey = key; this.applyClay();
     this.renderer.shadowMap.enabled = on; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;

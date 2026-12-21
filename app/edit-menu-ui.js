@@ -78,6 +78,7 @@ export function mountEditMenu(ctx) {
         return ST.placing ? t('edit.finish.placing') : '';
       case 'copy-levels': return !ifcOpen ? t('edit.need.ifc') : picks().length ? '' : t('copylv.err.none');   // MW.244
       case 'paste-levels': return !ifcOpen ? t('edit.need.ifc.paste') : c?.kind !== 'drawn' ? t('drawnclip.err.noclip') : ST.placing ? t('edit.finish.placing') : '';   // MW.813
+      case 'insert-model': return !ifcOpen ? t('edit.need.ifc.paste') : ST.placing ? t('edit.finish.placing') : '';   // MW.1064
       case 'select-all': return ifcOpen ? '' : t('edit.need.ifc');
       case 'select-none': return ifcOpen && (picks().length || ST.selInfo || ST.selected !== null) ? '' : t('edit.nothing.picked');
       default: return '';
@@ -121,6 +122,7 @@ export function mountEditMenu(ctx) {
       return;
     }
     if (name === 'paste-levels') { if (why) status(why); else pasteDrawnClip('levels'); return; }
+    if (name === 'insert-model') { if (why) status(why); else ST.modelUi?.insertModel?.(); return; }   // MW.1064
     if (name === 'duplicate') {
       if (why) { status(why); return; }
       if (copyPicked(true)) startPaste(ST.clip, true);
@@ -153,7 +155,7 @@ export function mountEditMenu(ctx) {
     ST.clip = drawnClip(got.data, { model: ST.modelTag, file: ST.ifcName, now: new Date().toISOString() });
     const kept = writeClip(ctx.store, ST.clip);
     syncEdit();
-    status(t('drawnclip.copied', { n: ST.clip.count }) + (got.left ? ' ' + t('drawnclip.left', { n: got.left }) : '') + (kept.stored ? '' : ' ' + t('drawnclip.thistab')));
+    status(t('drawnclip.copied', { n: ST.clip.count }) + (got.left ? ' ' + t('drawnclip.left2', { n: got.left }) : '') + (kept.stored ? '' : ' ' + t('drawnclip.thistab')));
     return true;
   }
   function pasteDrawnClip(how) {

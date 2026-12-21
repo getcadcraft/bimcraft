@@ -117,6 +117,8 @@ export const WORDS = {
   'wfin.tile.adhesive': 'Adhesive (kg/m²)',
   'wfin.tile.density': 'Grout density (kg/L)',
   'wfin.tile.pack': 'Spacers in a pack',
+  'wfin.tile.offcuts': 'Use offcuts',
+  'wfin.rule.offcuts': 'A finish that uses offcuts takes a cut piece from the leftover of an earlier cut of the same finish when it is large enough in both directions, with one joint lost to the saw; the Saved column counts the tiles that saves.',
   'wfin.tile.hint': 'These give the Finishing materials schedule its adhesive, grout and spacers. The start values are ours: check the product sheet.',
   'wfin.tile.texture': 'Texture',
   'wfin.layers': 'Build-up, nearest the wall first',

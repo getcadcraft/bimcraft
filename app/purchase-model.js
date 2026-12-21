@@ -2,7 +2,7 @@
 /**
  * purchase-model.js — purchase data in the open model (0.12 SU.1813). No DOM: tools/bimcraft-test/purchase-test.mjs runs it in Node.
  *
- *   setPurchaseOp(guids, raw) → op           write (or clear, with {}) CadCraft_Purchase on these elements: one undo step
+ *   setPurchaseOp(guids, raw, keepOrderFor?) → op   write (or clear, with {}) CadCraft_Purchase on these elements: one undo step; the guids in keepOrderFor keep their own order fields (MW.1044)
  *   readPurchaseOf(w, id) → purchase | null
  *   purchaseEntries(w) → [{ ids, guid, name, maker, model, quantity, purchase, kind }]   every product the purchase list counts:
  *       Library placements (CadCraft_Placement: their Quantity), MEP equipment (CadCraft_MepEquipment; a manufacturer's family by its
@@ -12,13 +12,13 @@
  */
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
-import { PURCHASE_PSET, PURCHASE_FIELDS, cleanPurchase, purchaseRows, readPurchase } from './purchase.js';
+import { PURCHASE_PSET, PURCHASE_FIELDS, ORDER_FIELDS, cleanPurchase, purchaseRows, readPurchase } from './purchase.js';
 import { familyById } from './mep/oem-families.js';
 
-export function setPurchaseOp(guids, raw) {
+export function setPurchaseOp(guids, raw, keepOrderFor = []) {
   const { purchase, errors } = cleanPurchase(raw);
   if (errors.length) throw Object.assign(new Error(errors[0].key), { key: errors[0].key });
-  const list = [...guids];
+  const list = [...guids], keep = new Set((keepOrderFor || []).map(String));   // MW.1044: these keep the order data they already have; the typed one is theirs only who are picked
   return op((w) => {
     const out = [];
     let all = null;   // ModelWriter.byGuid knows the drawn classes only; a placed product may be any element class
@@ -31,7 +31,9 @@ export function setPurchaseOp(guids, raw) {
     for (const g of list) {
       const id = find(g);
       if (!id) continue;
-      w.upsertPset(id, PURCHASE_PSET, purchaseRows(purchase));
+      let p = purchase;
+      if (keep.has(String(g))) { const had = readPurchase(w.readPset(id, PURCHASE_PSET)) || {}; p = { ...purchase }; for (const k of ORDER_FIELDS) { delete p[k]; if (had[k]) p[k] = had[k]; } }
+      w.upsertPset(id, PURCHASE_PSET, purchaseRows(p));
       out.push(id);
     }
     return { id: out[0] ?? null, ids: out };

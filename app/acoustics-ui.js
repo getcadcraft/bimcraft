@@ -20,6 +20,7 @@ import { synthIR, drySample, listen, wavBytes } from './acoustics-ir.js';
 import { allBands, parseWav, compare } from './metrics.js';
 import { boxReverb } from './room-reverb.js';   // lib/acoustics/stat.js, served under another name: content blockers block ".../stat.js?" (#2112)
 import { boxModes, schroederFrequency, modalGap } from './modes.js';
+import { cleanPanels, cleanPanel, panelAlpha, panelExtras, scheduleRows, scheduleCsv, panelProblems, sameMounting } from './acoustics-panels.js';   // 0.16 MW.1079
 import { airborneRating, impactRating, MATERIALS as WALLS, massLawBands } from './insul.js';
 
 const SAVE = 'bimcraft.acoustics';
@@ -32,11 +33,15 @@ export function mountAcoustics(host) {
   if (!box) return null;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch (e) { saved = {}; }
-  const S = { target: saved.target || '', T: saved.T || '20', RH: saved.RH || '50', finishes: saved.finishes || {}, defaults: saved.defaults || {}, room: '', sound: saved.sound || 'speech', dist: saved.dist || '4', people: saved.people || {}, pos: saved.pos || {}, place: '', dryFile: null, dryName: '' };
-  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ target: S.target, T: S.T, RH: S.RH, finishes: S.finishes, defaults: S.defaults, sound: S.sound, dist: S.dist, people: S.people, pos: S.pos })); } catch (e) { /* private window */ } };
+  const S = { target: saved.target || '', T: saved.T || '20', RH: saved.RH || '50', finishes: saved.finishes || {}, defaults: saved.defaults || {}, room: '', sound: saved.sound || 'speech', dist: saved.dist || '4', people: saved.people || {}, pos: saved.pos || {}, panels: Object.fromEntries(Object.entries(saved.panels || {}).map(([k, v]) => [k, cleanPanels(v)])), pedit: null, place: '', dryFile: null, dryName: '' };
+  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ target: S.target, T: S.T, RH: S.RH, finishes: S.finishes, defaults: S.defaults, sound: S.sound, dist: S.dist, people: S.people, pos: S.pos, panels: S.panels })); } catch (e) { /* private window */ } };
   let ctx = null, node = null, src = null, last = [];
   const post = (list) => { try { src ||= (host.problems || window.ccProblems)?.source?.({ id: 'bimcraft.acoustics', kind: 'engine', label: t('eg49.title') }); src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
-  const settings = () => ({ env: { T: num(S.T) || 20, RH: num(S.RH) || 50 }, defaults: S.defaults, rooms: S.finishes, people: peopleMap() });
+  const settings = () => ({ env: { T: num(S.T) || 20, RH: num(S.RH) || 50 }, defaults: S.defaults, rooms: withPanels(), people: peopleMap() });
+  // 0.16 MW.1079: each room's panels add their absorption beside the finishes (the saved finishes are not touched)
+  const withPanels = () => { const m = {}; for (const k of new Set([...Object.keys(S.finishes), ...Object.keys(S.panels)])) { const ex = panelExtras(S.panels[k] || [], MATERIALS); m[k] = { ...(S.finishes[k] || {}), ...(ex.length ? { extra: [...((S.finishes[k] || {}).extra || []), ...ex] } : {}) }; } return m; };
+  let psrc = null;
+  const postPanels = (list) => { try { psrc ||= (host.problems || window.ccProblems)?.source?.({ id: 'bimcraft.acoustics.panels', kind: 'engine', label: t('eg49.pn.title') }); psrc?.set(list); } catch { /* the shell's Problems are not loaded */ } };
   const peopleMap = () => { const m = {}; for (const [k, v] of Object.entries(S.people)) if (Number.isFinite(num(v)) && num(v) > 0) m[k] = Math.floor(num(v)); return m; };
   const compute = () => { const ed = host.editor(); last = ed ? acousticsRooms(ed, settings()) : []; return last; };
   const sel = (attrs, opts, value) => { const s = el('select', { className: 'select-cc', ...attrs }, opts.map(([v, l]) => el('option', { value: String(v) }, l))); s.value = String(value); return s; };
@@ -60,6 +65,7 @@ export function mountAcoustics(host) {
     rows.push(label(t('eg49.people'), ppl));
     const extras = (r.spec.extra || []).filter((e) => e.n);
     if (extras.length) rows.push(el('p', { className: 'bc-muted', 'data-eg49-extras': '' }, extras.map((e) => t('eg49.extra.' + e.name, { n: e.n })).join('; ')));
+    rows.push(panelsBlock(r));
     if (!r.res.ok) { rows.push(el('p', { className: 'bc-note' }, t('eg49.nores'))); return rows; }
     const head = ['', ...BANDS.map((f) => (f >= 1000 ? f / 1000 + ' k' : String(f)))];
     const row = (name, vals, attr) => el('tr', attr || {}, el('th', {}, name), ...vals.map((v) => el('td', {}, f2(v))));
@@ -68,6 +74,84 @@ export function mountAcoustics(host) {
     rows.push(el('p', { 'data-eg49-mid': '' }, Q(t('eg49.mid', { t: f2(r.res.mid.T), mfp: f2(r.res.meanFreePath) }))));
     rows.push(...notes(r.res), el('p', { className: 'bc-muted' }, t('eg49.model')));
     return rows;
+  }
+
+  // 0.16 MW.1079: acoustic panels per room, how each was rated and how it is mounted. The check compares what the person typed; no report is read.
+  const AREAF = { m: 1, cm: 1e-4, mm: 1e-6, in: 0.00064516, ftin: 0.09290304, ftdec: 0.09290304 };
+  const metricLen = (u) => u === 'm' || u === 'cm' || u === 'mm';
+  const areaF = () => AREAF[getDisplayUnits()] || 1;
+  const lenF = () => (metricLen(getDisplayUnits()) ? 1 : 25.4);   // mm per typed unit: millimeters or inches
+  const lenMk = () => (metricLen(getDisplayUnits()) ? 'mm' : 'in');
+  const rnd = (v, d) => (Number.isFinite(v) ? String(Math.round(v * 10 ** d) / 10 ** d) : '');
+  const KW = () => ({ direct: t('eg49.pn.m.direct'), gap: t('eg49.pn.m.gap'), hung: t('eg49.pn.m.hung'), unknown: t('eg49.pn.m.unknown') });
+  const mountText = (m) => (m.kind === 'gap' || m.kind === 'hung' ? KW()[m.kind] + ' ' + rnd(m.mm / lenF(), 1) + ' ' + lenMk() : KW()[m.kind]);
+  const ICON = { same: '✓', differs: '⚠', unknown: '?' };
+  const checkEl = (c) => el('span', { className: 'bc-pn-check', 'data-eg49-pn-check': c }, ICON[c] + ' ' + t('eg49.pn.c.' + c));
+  const meanOf = (p) => { const a = panelAlpha(p, MATERIALS); return a ? f2(Math.round((a[1] + a[2] + a[3] + a[4]) / 4 / 0.05) * 0.05) : '–'; };
+  function panelEditor(r) {
+    const e = S.pedit, p = e.panel || {}, k = {};
+    const inp = (key, value, extra = {}) => { const i = el('input', { className: 'bc-input', type: 'text', inputMode: 'decimal', value, 'data-eg49-pn-f': key, 'aria-label': extra.label || key }); k[key] = i; return i; };
+    const nameI = el('input', { className: 'bc-input', type: 'text', maxLength: '80', value: p.name || '', 'data-eg49-pn-f': 'name', 'aria-label': t('eg49.pn.name') }); k.name = nameI;
+    const surf = sel({ 'data-eg49-pn-f': 'surface' }, ['wall', 'ceiling', 'free'].map((x) => [x, t('eg49.pn.s.' + x)]), p.surface || 'wall'); k.surface = surf;
+    const area = inp('area', p.area_m2 ? rnd(p.area_m2 / areaF(), 2) : '', { label: t('eg49.pn.area', { u: areaMark(getDisplayUnits()) }) });
+    const fin = sel({ 'data-eg49-pn-f': 'finish' }, [['', t('eg49.pn.finish.none')], ...Object.keys(MATERIALS).map((m) => [m, t('ac.mat.' + m)])], p.finish || ''); k.finish = fin;
+    const figs = BANDS.map((f, i) => { const x = inp('a' + i, p.alpha ? String(p.alpha[i]) : '', { label: f + ' Hz' }); return label(f + ' Hz', x); });
+    const mount = (pre, m, text) => {
+      m = m || { kind: 'unknown' };
+      const kd = sel({ 'data-eg49-pn-f': pre + 'k' }, ['direct', 'gap', 'hung', 'unknown'].map((x) => [x, t('eg49.pn.m.' + x)]), m.kind); k[pre + 'k'] = kd;
+      const d = inp(pre + 'mm', m.mm ? rnd(m.mm / lenF(), 1) : '', { label: t('eg49.pn.dist', { u: lenMk() }) });
+      const sync = () => { d.disabled = !(kd.value === 'gap' || kd.value === 'hung'); }; kd.addEventListener('change', sync); sync();
+      return [label(text, kd), label(t('eg49.pn.dist', { u: lenMk() }), d)];
+    };
+    const src = el('input', { className: 'bc-input', type: 'text', maxLength: '120', value: p.source || '', 'data-eg49-pn-f': 'source', 'aria-label': t('eg49.pn.source') }); k.source = src;
+    const err = el('p', { className: 'bc-note', role: 'alert', 'data-eg49-pn-error': '' });
+    const numP = (v) => num(v);
+    const save = () => {
+      const o = (key) => k[key].value.trim();
+      const as = BANDS.map((f, i) => o('a' + i)), anyA = as.some((x) => x !== ''), allA = as.every((x) => x !== '');
+      if (anyA && !allA) { err.textContent = t('eg49.pn.bad.figs'); return; }
+      const mt = (pre) => { const kind = o(pre + 'k'); const m = { kind }; if (kind === 'gap' || kind === 'hung') m.mm = numP(o(pre + 'mm')) * lenF(); return m; };
+      const raw = { id: p.id, name: o('name'), surface: o('surface'), area_m2: numP(o('area')) * areaF(), alpha: anyA ? as.map(numP) : null, finish: o('finish') || null, rated: mt('r'), built: mt('b'), source: o('source') };
+      const c = cleanPanel(raw);
+      if (!c) { err.textContent = t('eg49.pn.bad'); return; }
+      const list = (S.panels[r.id] || []).slice(), at = list.findIndex((x) => x.id === c.id);
+      if (at >= 0) list[at] = c; else if (list.length < 60) list.push(c); else { err.textContent = t('eg49.pn.many'); return; }
+      S.panels[r.id] = list; S.pedit = null; keep(); render();
+    };
+    
+    return el('div', { className: 'bc-pn-editor', 'data-eg49-pn-editor': '', role: 'group', 'aria-label': t('eg49.pn.editor') },
+      label(t('eg49.pn.name'), nameI), label(t('eg49.pn.surface'), surf), label(t('eg49.pn.area', { u: areaMark(getDisplayUnits()) }), area),
+      el('p', { className: 'bc-muted' }, t('eg49.pn.figs.hint')), label(t('eg49.pn.finish'), fin), ...figs,
+      ...mount('r', p.rated, t('eg49.pn.rated')), ...mount('b', p.built, t('eg49.pn.built')), label(t('eg49.pn.source'), src), err,
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg49-pn-save': '', onClick: save }, t('eg49.pn.save')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-pn-cancel': '', onClick: () => { S.pedit = null; render(); } }, t('eg49.pn.cancel'))));
+  }
+  function panelsBlock(r) {
+    const list = S.panels[r.id] || [], editing = S.pedit && S.pedit.room === r.id;
+    const rowsEl = list.map((p) => el('tr', { 'data-eg49-pn-row': p.id },
+      el('td', {}, p.name), el('td', {}, t('eg49.pn.s.' + p.surface)), el('td', {}, fmtM2(p.area_m2, getDisplayUnits())), el('td', {}, meanOf(p)), el('td', {}, mountText(p.rated)), el('td', {}, mountText(p.built)), el('td', {}, checkEl(sameMounting(p.rated, p.built))),
+      el('td', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-pn-edit': p.id, onClick: () => { S.pedit = { room: r.id, panel: p }; render(); } }, t('eg49.pn.edit')),
+        ' ', el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-pn-remove': p.id, onClick: () => { S.panels[r.id] = list.filter((x) => x !== p); if (!S.panels[r.id].length) delete S.panels[r.id]; keep(); render(); } }, t('eg49.pn.remove')))));
+    const head = [t('eg49.pn.name'), t('eg49.pn.surface'), t('eg49.pn.col.area'), t('eg49.pn.col.mean'), t('eg49.pn.rated'), t('eg49.pn.built'), t('eg49.pn.check'), ''];
+    const d = el('details', { className: 'bc-find-details', 'data-eg49-panels': '', open: editing || (S.pnOpen === undefined ? list.length > 0 : S.pnOpen) }, el('summary', { className: 'bc-h' }, t('eg49.pn.title')),
+      el('p', { className: 'bc-muted' }, t('eg49.pn.intro')),
+      list.length ? el('div', { style: 'overflow-x:auto' }, el('table', { className: 'bc-qto-table', 'data-eg49-pn-table': '' }, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', {}, h)))), el('tbody', {}, ...rowsEl))) : el('p', { className: 'bc-muted' }, t('eg49.pn.none')),
+      editing ? panelEditor(r) : el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-pn-add': '', onClick: () => { S.pedit = { room: r.id, panel: null }; render(); } }, t('eg49.pn.add'))));
+    d.addEventListener('toggle', () => { S.pnOpen = d.open; });
+    return d;
+  }
+  const csvLabels = () => ({ head: [t('eg49.pn.h.level'), t('eg49.pn.h.room'), t('eg49.pn.name'), t('eg49.pn.surface'), t('eg49.pn.h.area'), ...BANDS.map((f) => f + ' Hz'), t('eg49.pn.col.mean'), t('eg49.pn.rated'), t('eg49.pn.built'), t('eg49.pn.check'), t('eg49.pn.source')],
+    surface: { wall: t('eg49.pn.s.wall'), ceiling: t('eg49.pn.s.ceiling'), free: t('eg49.pn.s.free') }, mounting: KW(), check: { same: t('eg49.pn.c.same'), differs: t('eg49.pn.c.differs'), unknown: t('eg49.pn.c.unknown') } });
+  function scheduleBlock(rows) {
+    const head = [t('eg49.pn.h.level'), t('eg49.pn.h.room'), t('eg49.pn.name'), t('eg49.pn.surface'), t('eg49.pn.col.area'), t('eg49.pn.col.mean'), t('eg49.pn.rated'), t('eg49.pn.built'), t('eg49.pn.check'), t('eg49.pn.source')];
+    const body = rows.map((x) => el('tr', { 'data-eg49-pn-sched-row': x.id }, el('td', {}, x.level), el('td', {}, x.room), el('td', {}, x.panel), el('td', {}, t('eg49.pn.s.' + x.surface)), el('td', {}, fmtM2(x.area_m2, getDisplayUnits())),
+      el('td', {}, x.mean == null ? '–' : f2(x.mean)), el('td', {}, mountText(x.rated)), el('td', {}, mountText(x.built)), el('td', {}, checkEl(x.check)), el('td', {}, x.source)));
+    return el('div', { 'data-eg49-pn-schedule': '' }, el('p', { className: 'bc-h' }, t('eg49.pn.sched')),
+      rows.length ? el('div', { style: 'overflow-x:auto' }, el('table', { className: 'bc-qto-table', 'data-eg49-pn-sched': '' }, el('thead', {}, el('tr', {}, ...head.map((h) => el('th', {}, h)))), el('tbody', {}, ...body))) : el('p', { className: 'bc-muted' }, t('eg49.pn.sched.none')),
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-pn-csv': '', disabled: !rows.length, onClick: () => {
+        const nm = String((host.fileName && host.fileName()) || 'model').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_') || 'model';
+        host.download(nm + '-acoustic-panels.csv', scheduleCsv(rows, csvLabels()), 'text/csv;charset=utf-8');
+      } }, t('eg49.pn.csv'))));
   }
 
   async function audioCtx() { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') await ctx.resume(); return ctx; }
@@ -253,19 +337,21 @@ export function mountAcoustics(host) {
     const ed = host.editor();
     if (!ed) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('eg49.nomodel'))); return; }
     const rooms = compute();
-    if (!rooms.length) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('eg49.norooms'))); post([]); return; }
+    if (!rooms.length) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('eg49.norooms'))); post([]); postPanels([]); return; }
     if (!rooms.find((r) => r.id === S.room)) S.room = rooms[0].id;
     const field = (k, text) => { const i = el('input', { className: 'bc-input', value: S[k], 'data-eg49-field': k, 'aria-label': text }); i.addEventListener('change', () => { S[k] = i.value; keep(); render(); }); return label(text, i); };
     const rs = sel({ 'data-eg49-select': '' }, rooms.map((r) => [r.id, r.levelName + ' · ' + r.name]), S.room);
     rs.addEventListener('change', () => { S.room = rs.value; render(); });
     const tgt = num(S.target) > 0 ? num(S.target) : null;
     post(rtProblems(rooms, { target: tgt, t }));
+    const prow = scheduleRows(rooms, S.panels, MATERIALS);
+    postPanels(panelProblems(prow, t));
     const r = rooms.find((x) => x.id === S.room);
     const out = [el('p', { className: 'bc-muted' }, t('eg49.intro')), field('target', t('eg49.target')), field('T', t('eg49.temp')), field('RH', t('eg49.rh')),
       el('div', { style: 'overflow-x:auto' }, el('table', { className: 'bc-qto-table', 'data-eg49-rooms': '' }, el('thead', {}, el('tr', {}, ...[t('eg49.col.room'), t('eg49.col.vol'), t('eg49.col.mid'), t('eg49.col.vs')].map((h) => el('th', {}, h)))),
         el('tbody', {}, ...rooms.map((x) => el('tr', { 'data-eg49-row': x.id }, el('td', {}, x.levelName + ' · ' + x.name), el('td', {}, Q(String(x.volume_m3) + ' m³')), el('td', {}, x.res.ok ? f2(x.res.mid.T) + ' s' : '–'),
           el('td', {}, !x.res.ok || !tgt ? '' : x.res.mid.T > tgt ? '⚠ ' + t('eg49.over') : '✓')))))),
-      label(t('eg49.pick'), rs), ...detail(r)];
+      scheduleBlock(prow), label(t('eg49.pick'), rs), ...detail(r)];
     // listening
     const snd = sel({ 'data-eg49-sound': '' }, [['speech', t('eg49.snd.speech')], ['clap', t('eg49.snd.clap')], ['music', t('eg49.snd.music')], ...(S.dryFile ? [['file', t('eg49.snd.file', { name: S.dryName })]] : [])], S.sound);
     snd.addEventListener('change', () => { S.sound = snd.value; keep(); });

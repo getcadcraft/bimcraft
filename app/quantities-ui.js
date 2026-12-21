@@ -52,7 +52,10 @@ export function mountQuantities(modelUi) {
     let numbers = null; try { numbers = numbersOf(w, [...snap.walls, ...snap.openings].map((x) => x.id)); } catch (e) { numbers = null; }   // MW.492
     // MW.375: volumes cutting solids have taken out (a column each, only when there are some)
     const cut = cutVolumes(w, [...snap.walls.map((x) => x.id), ...out.floors.ids]), fmtVol = (m3) => (isMetric(U) ? m3.toFixed(4) + ' m³' : (m3 * 35.3146667).toFixed(3) + ' ft³');
-    out.walls = { ...schedules(snap, new Map(), { ...opts, numbers, cut: new Map(snap.walls.filter((x) => cut.has(x.id)).map((x) => [x.id, cut.get(x.id)])), fmtVol }).walls, title: A.t('model.sch.walls') };
+    const baseWalls = schedules(snap, new Map(), { ...opts, numbers, cut: new Map(snap.walls.filter((x) => cut.has(x.id)).map((x) => [x.id, cut.get(x.id)])), fmtVol }).walls;
+    out.walls = { ...baseWalls, title: A.t('model.sch.walls') };
+    // MW.1147: a spread leaves out the hidden `part` (a row worked out again for some of its walls): carry it over
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(baseWalls))) if (!d.enumerable && !(k in out.walls)) Object.defineProperty(out.walls, k, d);
     if (out.floors.ids.some((id) => cut.has(id))) {
       out.floors.head.push(A.t('cutter.sch.cut'));
       out.floors.rows.forEach((r, i) => r.push(cut.has(out.floors.ids[i]) ? fmtVol(cut.get(out.floors.ids[i]).cut) : ''));

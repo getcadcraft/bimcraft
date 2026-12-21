@@ -73,11 +73,21 @@ const ownTables = (doc) => (Array.isArray(doc?.meta?.plotStyles?.tables) ? doc.m
 let library = () => [];
 export function setTableLibrary(fn) { library = typeof fn === 'function' ? fn : () => []; }
 /** The library's tables the drawing has none of the same name of. */
-const libTables = (doc) => { const own = ownTables(doc); let lib = []; try { lib = library() || []; } catch { lib = []; } return lib.filter((tb) => tb && !own.some((o) => same(o.name, tb.name))); };
+const libTables = (doc) => {
+  const own = ownTables(doc); let lib = [], sup = [];
+  try { lib = library() || []; } catch { lib = []; }
+  try { sup = support() || []; } catch { sup = []; }   // MW.1177: tables of a support folder: listed, marked with the folder, the folder's wins over this computer's own
+  return [...sup, ...lib.filter((tb) => !sup.some((s) => same(s.name, tb.name)))].filter((tb) => tb && !own.some((o) => same(o.name, tb.name)));
+};
+let support = () => [];
+/** MW.1177: the tables of the support folders (supportfolder-ui.js: fn() → [table with .support = the folder's name]); never copied into the page storage. */
+export function setSupportTables(fn) { support = typeof fn === 'function' ? fn : () => []; }
+/** Every table this computer offers every drawing (the folders', then the page storage's), as the dialog lists them. */
+export function libraryTables(doc = null) { return doc ? libTables(doc) : libTables({}); }
 
 export function tableNames(doc) {
   return [...BUILTIN.map((name) => ({ name, builtin: true })), ...ownTables(doc).map((tb) => ({ name: tb.name, builtin: false })),
-    ...libTables(doc).map((tb) => ({ name: tb.name, builtin: false, library: true }))];
+    ...libTables(doc).map((tb) => ({ name: tb.name, builtin: false, library: true, ...(tb.support ? { support: tb.support } : {}) }))];
 }
 
 export function findTable(doc, name) {
@@ -88,7 +98,8 @@ export function findTable(doc, name) {
 export function tablesWith(doc, name) {
   const lib = libTables(doc).find((tb) => same(tb.name, name));
   if (!lib || ownTables(doc).length >= MAX_TABLES) return null;
-  return [...ownTables(doc), { ...lib, pens: { ...lib.pens } }];
+  const { support: _from, ...copy } = lib;   // the drawing keeps the table, not where it came from
+  return [...ownTables(doc), { ...copy, pens: { ...lib.pens } }];
 }
 
 /** The table a sheet or the model uses when it names none: the last one chosen in the Plot dialog (older prefs: ink). */

@@ -21,6 +21,7 @@
  * points, the text BimCraft shows, the unnamed *D block that draws them, and a Standard dimension style sized for that scale).
  * A view's pen overrides keep their colour (true colour), weight and dash. A set puts every plan in a row at the plans' own
  * coordinates (the first level where the model is), and the elevations and sections in a row under them, each titled.
+ * sheetAsCad (MW.1144): a composed sheet as laid out, at paper size (title block on its own layer).
  * Not written: pictures, the white masks under door and window symbols (a CAD file has no "white"), a crop region's clip (the
  * whole view is written), the sheets' title blocks and schedules (the set PDF has them).
  */
@@ -84,6 +85,10 @@ export const CAD_LAYERS = {
   'A-SECT': { color: 7, lw: 50, desc: 'Cut in a section' },
   'A-SECT-PATT': { color: 8, lw: 9, desc: 'Fills and hatches of what a section cuts' },
   'A-VIEW-TITL': { color: 7, lw: 35, desc: 'View titles in a drawing set' },
+  'A-ANNO-TTLB': { color: 7, lw: 35, desc: 'A sheet\'s border, title block, fields, sheet number and revision rows (sheet as laid out)' },
+  'A-SHEET-LINE': { color: 7, lw: 18, desc: 'Lines of a sheet as laid out: the views, their titles, legends and marks' },
+  'A-SHEET-PATT': { color: 8, lw: 9, desc: 'Fills of a sheet as laid out' },
+  'A-SHEET-TEXT': { color: 7, lw: 18, desc: 'Text of a sheet as laid out' },
 };
 /** A dash on paper (mm, model-pdf.js / pen-colors.js) → a linetype name; others get CC_DASH_n. */
 export const KNOWN_DASH = { '2,1.2': 'HIDDEN', '5,1,0.6,1': 'CENTER', '1.5,1': 'DASHED', '2.5,1.2': 'DASHED2', '0.5,0.9': 'DOT', '1.8,1': 'DEMOLISH', '1.2,0.6': 'MEMBRANE', '4,0.8,0.6,0.8': 'LEVEL' };
@@ -574,6 +579,47 @@ export function sheetCad(entities, { layerOf = () => '0', units = 'mm' } = {}) {
     else if (e.type === 'hatch') out.hatch((e.loops || []).map((l) => { const p = []; for (let i = 0; i + 1 < l.length; i += 2) p.push([l[i], l[i + 1]]); return p; }), layer);
     else if (e.type === 'text') out.text(e.s, [e.x, e.y], e.h, layer, { align: e.ha === 'left' ? 'left' : e.ha === 'right' ? 'right' : 'center', rot: e.rot || 0 });
   }
+  return out.model();
+}
+
+/**
+ * MW.1144: one composed sheet (res-sheets.js composeSheet: items in sheet millimeters, y up) as a model at paper size: one drawing
+ * unit is one paper millimeter (inches for a feet-and-inches project). The frame and title block's items (marked `tb`) go on
+ * A-ANNO-TTLB, a logo as its outline box there; the views' items carry no kind, so they take the two general layers (lines and
+ * text, fills on A-SHEET-PATT). Pictures are counted, white masks and the paper's own fill left out; a rectangular crop clips what
+ * it holds, a turned crop is counted ('crop'). A title block of the person's own SVG design is left out ('svg-title') but the
+ * border is written. Text keeps the size the sheet fitted it to (fitText), so a long value stays inside its cell.
+ */
+export function sheetAsCad(sheet, { units = 'mm', setup = null } = {}) {
+  const out = new CadOut({ units, ratio: 1 }).named(setup);
+  const T = 'A-ANNO-TTLB', [PW, PH] = sheet.size || [0, 0], u = out.u;
+  if (PW > 0 && PH > 0) out.poly([[0, 0], [PW, 0], [PW, PH], [0, PH]], true, T, { lw: 0.18 });   // the paper's edge: the file is as big as the paper
+  const clips = [];
+  let svgBorder = false;
+  for (const it of sheet.items || []) {
+    if (it.t === 'clip') { clips.push({ at: out.ents.length, rect: it.poly ? null : it.rect }); if (it.poly) out.count('crop'); continue; }
+    if (it.t === 'unclip') {
+      const c = clips.pop();
+      if (c?.rect) { const kept = clipCadEntities(out.ents.slice(c.at), c.rect.map((v) => v * u)); out.ents.length = c.at; for (const e of kept) out.ents.push(e); }
+      continue;
+    }
+    if (it.tb === 'svg') {
+      if (!svgBorder) { svgBorder = true; out.count('svg-title'); if (sheet.margin != null) { const m = sheet.margin; out.poly([[m, m], [PW - m, m], [PW - m, PH - m], [m, PH - m]], true, T, { lw: 0.5 }); } }
+      continue;
+    }
+    if (it.t === 'image') {
+      out.count('pictures');
+      if (it.logo && it.m) {
+        const [a, b, c, d, e, f] = it.m, P = (x, y) => [a * x + c * y + e, b * x + d * y + f];
+        out.poly([P(0, 0), P(it.w, 0), P(it.w, it.h), P(0, it.h)], true, T, { lw: 0.18 });
+      }
+      continue;
+    }
+    if (it.t === 'fill' && it.polys?.length === 1 && it.polys[0].length === 4 && it.polys[0].every(([x, y]) => (x === 0 || x === PW) && (y === 0 || y === PH))) continue;   // the palette's paper colour
+    if (it.t === 'fill') { out.item(it, it.tb ? T : 'A-SHEET-PATT'); continue; }
+    out.item(it, it.tb ? T : 'A-SHEET-LINE', it.tb ? T : 'A-SHEET-TEXT');
+  }
+  if (!out.metric) out.count('inches');
   return out.model();
 }
 

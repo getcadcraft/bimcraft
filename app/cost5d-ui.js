@@ -16,10 +16,12 @@ import { priceFromCostBook, IMPORT_LABEL } from './data-packs.js';
 import { matchTasks, dayText, parseDay, groupsOf } from './ifc-4d.js';
 import { readElements } from './carbon-calc.js';
 import { ids } from './ifc-util.js';
-import { cleanCurrency, DEFAULT_CURRENCY, calcCost5d, setCostSettings, valueAt, costCsv, priceCsv, priceJson, readPriceCsv, readPriceJson, fromTakeoff, PROFILES, TIME_UNITS, cleanTimeLine, cleanPriceRow, estimate, estimateRows, estimateCsv, VERSION_LIMIT, makeVersion, monthsVsVersion, referenceCurve, compareVersions, compareCsv } from './cost5d.js';
+import { cleanCurrency, DEFAULT_CURRENCY, calcCost5d, setCostSettings, valueAt, costCsv, priceCsv, priceJson, readPriceCsv, readPriceJson, fromTakeoff, PROFILES, TIME_UNITS, cleanTimeLine, cleanPriceRow, estimate, estimateRows, estimateCsv, estimateByCode, priceCodes, codeParents, VERSION_LIMIT, makeVersion, monthsVsVersion, referenceCurve, compareVersions, compareCsv } from './cost5d.js';
 import { parseDelimited, guessColumns, headingKey, buildRows, rememberMapping, recallMapping, ROLES } from './price-list.js';
 import { readXlsx, writeXlsx } from './assets-bim-xlsx.js';
 import { costPlan, exportPlanBytes } from './cost5d-ifc.js';
+import { readProjectClassification, effectiveCodes } from './classify-model.js';   // MW.1028: the estimate summed by classification code
+import { systemById } from './classify/classify.js';
 import { tidyForExport } from './ifc-export-tidy.js';
 import { fileSchemaName, choicesFor, convertForSave, LABEL_KEY } from './ifc-schema-pick.js';
 
@@ -61,6 +63,9 @@ export const STRINGS = {
   'cost5d.waste': 'Waste %', 'cost5d.chapter': 'Chapter', 'cost5d.article': 'Article', 'cost5d.text': 'Text', 'cost5d.unit': 'Unit', 'cost5d.qty': 'Model quantity', 'cost5d.bought': 'Bought quantity', 'cost5d.cost': 'Cost', 'cost5d.share': 'Share',
   'cost5d.waste.note': 'Waste adds to the material price only: the bought quantity is the model quantity times (1 + waste). Labor is priced on the model quantity. Time lines have no waste.',
   'cost5d.lines': 'By price', 'cost5d.chapters': 'By chapter', 'cost5d.nochapter': 'No chapter', 'cost5d.subtotal': 'Subtotal', 'cost5d.est.csv': 'Export estimate (CSV)', 'cost5d.est.xlsx': 'Export estimate (XLSX)', 'cost5d.est.sheet': 'Estimate', 'cost5d.chapter.note': 'A chapter is a code and a title, for example 03.20 Masonry; a dot or a dash splits the levels (three at most).',
+  // MW.1028: the estimate summed by classification code
+  'cost5d.codes': 'By classification code', 'cost5d.nocode': 'No code', 'cost5d.codes.none': 'Codes come from Project classification: switch a classification system on there to see the estimate by code.', 'cost5d.codes.system': 'Classification system', 'cost5d.codes.sheet': 'By {system}',
+  'cost5d.codes.note': 'An element takes its own code, else its type\'s code, else the project default. Elements with no code, and costs that run with time, are under No code.',
 };
 // i18n-ignore-end
 const tr = (k, v) => { const s = t(k, v); return s === k ? String(STRINGS[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v?.[n] ?? '') : s; };
@@ -116,12 +121,21 @@ export function mountCost5d(pane, app) {
     const r = calcCost5d(items, S.rows, matched, { keyBase: ix.keyBase || 0, profile: S.profile, per: S.per, time: p.time, fixed });
     return { r, p, matched, items, fixed, keyBase: ix.keyBase || 0 };
   }
+  /** The classification systems in use and each one's code per element id, read from the model the lines were just priced from (MW.1028). */
+  function readCodes() {
+    S.codeSys = []; S.codes = {};
+    try {
+      const w = app.w(), systems = readProjectClassification(w).systems;
+      for (const id of systems) { S.codes[id] = effectiveCodes(w, id); S.codeSys.push(id); }
+    } catch { S.codeSys = []; S.codes = {}; }
+  }
   function check() {
     const p = plan(), tasks = app.tasks?.() || [];
     if (!S.rows.length && !p.time.length && !p.fixed.length) { S.last = null; S.said = tr('cost5d.err.noprices'); return null; }
     if (!tasks.length) { S.last = null; S.said = tr('cost5d.err.notasks'); return null; }
     const { r, fixed } = price();
     const day = parseDay(S.date);
+    readCodes();
     S.last = { ...r, at: day === null ? null : { date: S.date, ...valueAt([...r.tasks, ...r.timeLines.filter((l) => l.days.length)], day, { profile: S.profile }) } };
     const said = [];
     if (fixed.length) said.push(tr('cost5d.fixed', { n: fixed.length }));
@@ -254,12 +268,41 @@ export function mountCost5d(pane, app) {
       el('td', { class: 'text-end', 'data-q': 'model' }, it.time ? '' : String(qty(it.qty))), el('td', { class: 'text-end', 'data-q': 'waste' }, it.time ? '' : pct(it.waste)), el('td', { class: 'text-end', 'data-q': 'bought' }, it.time ? '' : String(qty(it.bought))), el('td', { class: 'text-end', 'data-q': 'cost' }, money(it.cost)));
   }
   const itemHead = () => el('thead', {}, el('tr', {}, ...['article', 'text', 'unit', 'qty', 'waste', 'bought', 'cost'].map((k, i) => el('th', i > 2 ? { class: 'text-end' } : {}, tr('cost5d.' + k)))));
-  function chapterNode(n, total) {
-    const label = [n.code, n.title].filter(Boolean).join(' ') || tr('cost5d.nochapter');
+  function chapterNode(n, total, noneWord = tr('cost5d.nochapter')) {
+    const label = [n.code, n.title].filter(Boolean).join(' ') || noneWord;
     const sum = el('summary', { 'data-cost5d-chapter-sum': n.key || 'none' }, el('strong', {}, label), ' · ' + tr('cost5d.subtotal') + ' ', el('span', { 'data-cost5d-chapter-cost': true }, money(n.cost)), ' · ' + (Math.round(n.share * 1000) / 10) + ' %');
     return el('details', { open: true, style: 'margin-left:' + (n.level > 1 ? '0.75rem' : '0'), 'data-cost5d-chapter': n.key || 'none' }, sum,
       n.items.length ? el('table', { class: 'table table-sm', style: 'font-size:0.75rem' }, itemHead(), el('tbody', {}, ...n.items.map(itemRow))) : null,
-      ...n.children.map((c) => chapterNode(c, total)));
+      ...n.children.map((c) => chapterNode(c, total, noneWord)));
+  }
+  const sysName = (id) => systemById(id)?.name || id;
+  const variesWord = () => { const v = t('classify.varies'); return v === 'classify.varies' ? 'varies' : v; };   // i18n-ignore: the fallback of the schedules' word
+  /** The code columns of the estimate sheet and CSV: one per system in use, at the right end; none with no system in use (the exports are as before). */
+  function codeExtras(r) {
+    const sys = S.codeSys || [];
+    if (!sys.length) return {};
+    const by = priceCodes(r, sys, (id) => S.codes[id], variesWord());
+    return { extraHead: sys.map(sysName), extra: (it) => by.get(it.id) || sys.map(() => '') };
+  }
+  const sheetName = (name, used) => {   // a workbook sheet name: at most 31 characters, none of []:*?/\, each once
+    const base = String(name).replace(/[\[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Sheet';   // i18n-ignore: fallback
+    let n = base, i = 2;
+    while (used.has(n.toLowerCase())) n = base.slice(0, 31 - String(i).length - 1) + ' ' + i++;
+    used.add(n.toLowerCase());
+    return n;
+  };
+  function codesSection(r) {
+    const sys = S.codeSys || [];
+    if (!sys.length) return el('p', { class: 'text-muted', 'data-cost5d-codes-none': true }, tr('cost5d.codes.none'));
+    const cur = sys.includes(S.codeSystem) ? S.codeSystem : sys[0];
+    const tree = estimateByCode(r, S.codes[cur], { parentsOf: (c) => codeParents(cur, c), rows: S.rows });
+    S.codeTree = { system: cur, tree };
+    const none = tree.none.items.length ? chapterNode({ ...tree.none, key: '' }, tree.cents, tr('cost5d.nocode')) : null;
+    return el('div', { 'data-cost5d-codes': cur },
+      el('h4', {}, tr('cost5d.codes') + ': ' + money(tree.total)),
+      sys.length > 1 ? field(tr('cost5d.codes.system'), choose({ 'data-cost5d-codes-system': true }, cur, sys.map((id) => [id, sysName(id)]), (v) => { S.codeSystem = v; draw(); })) : null,
+      el('p', { class: 'text-muted' }, tr('cost5d.codes.note')),
+      el('div', { 'data-cost5d-codes-tree': cur }, ...tree.tree.map((n) => chapterNode(n, tree.cents, tr('cost5d.nocode'))), none));
   }
   function estimateSection(r) {
     const est = estimate(r, S.rows);
@@ -270,11 +313,18 @@ export function mountCost5d(pane, app) {
       el('h4', {}, tr('cost5d.lines')), el('table', { class: 'table table-sm', style: 'font-size:0.75rem', 'data-cost5d-lines': true }, itemHead(), el('tbody', {}, ...est.flat.map(itemRow))),
       el('h4', {}, tr('cost5d.chapters') + ': ' + money(est.total)), el('p', { class: 'text-muted' }, tr('cost5d.chapter.note')),
       el('div', { 'data-cost5d-tree': true }, ...est.tree.map((n) => chapterNode(n, est.cents)), noneNode),
+      codesSection(r),
       el('div', { style: 'display:flex;gap:0.25rem;flex-wrap:wrap' },
-        button(tr('cost5d.est.csv'), () => app.save?.('estimate-5d.csv', estimateCsv(est, words())), { 'data-cost5d-est-csv': true }),
+        button(tr('cost5d.est.csv'), () => app.save?.('estimate-5d.csv', estimateCsv(est, { ...words(), ...codeExtras(r) })), { 'data-cost5d-est-csv': true }),
         button(tr('cost5d.est.xlsx'), async () => {
-          const rows = estimateRows(est, words()).map((x) => x.cells.map((c, i) => (x.kind === 'head' ? { v: c, s: 'head' } : c === '' ? null : c)));
-          app.save?.('estimate-5d.xlsx', await writeXlsx([{ name: tr('cost5d.est.sheet'), rows, cols: [16, 14, 36, 8, 14, 10, 14, 12, 14, 10], freeze: 1 }], { title: tr('cost5d.est.sheet') }));
+          const ex = codeExtras(r), sys = S.codeSys || [], cols = [16, 14, 36, 8, 14, 10, 14, 12, 14, 10, ...sys.map(() => 14)];
+          const cells = (list) => list.map((x) => x.cells.map((c) => (x.kind === 'head' ? { v: c, s: 'head' } : c === '' ? null : c)));
+          const used = new Set(), sheets = [{ name: sheetName(tr('cost5d.est.sheet'), used), rows: cells(estimateRows(est, { ...words(), ...ex })), cols, freeze: 1 }];
+          for (const id of sys) {   // one more sheet per system in use: the same columns, the sums by code
+            const tree = estimateByCode(r, S.codes[id], { parentsOf: (c) => codeParents(id, c), rows: S.rows });
+            sheets.push({ name: sheetName(tr('cost5d.codes.sheet', { system: sysName(id) }), used), rows: cells(estimateRows(tree, { ...words(), none: tr('cost5d.nocode'), ...ex })), cols, freeze: 1 });
+          }
+          app.save?.('estimate-5d.xlsx', await writeXlsx(sheets, { title: tr('cost5d.est.sheet') }));
         }, { 'data-cost5d-est-xlsx': true })));
   }
 

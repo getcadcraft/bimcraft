@@ -12,7 +12,7 @@ import { launch, labCookie, BASE, machine } from '../gpu-remote/browser.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(REPO, 'tmp/mw1018pc/shots'); fs.mkdirSync(OUT, { recursive: true });
 let pass = 0, fail = 0;
-const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m); } };
+const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' — ' + d : '')); } };
 const browser = await launch({ webgl: true });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await ctx.addCookies(labCookie());
@@ -87,9 +87,10 @@ try {
   ok((await bad()).length === 0 && near(2 * p[0].rmin, 25.4, 0.01), 'reopened, pipe 25: rebuilt, inside ' + (2 * p[0].rmin).toFixed(3));
   await pc(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await settle();
   ok((await feat()).pipe === 20, 'Undo: pipe ' + (await feat()).pipe);
+  await setField('width', 16);   // the ring's own least width for an M4 nut is 13.2
   await selectBy('pclip', 'ring');
   f = await feat();
-  ok(f.clampStyle === undefined && f.earLen === undefined && (await has('wall')) && (await has('clearance')) && (await bad()).length === 0, 'back to Ring clamp: its fields back');
+  ok(f.clampStyle === undefined && f.earLen === undefined && (await has('wall')) && (await has('clearance')) && (await bad()).length === 0, 'back to Ring clamp: its fields back', JSON.stringify([f.clampStyle, f.earLen, await has('wall'), await has('clearance'), await bad(), (await panel()).slice(0, 300)]));
 
   console.log('== lid that slides on over the box');
   await newPart(); await settle();

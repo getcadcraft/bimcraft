@@ -43,3 +43,5 @@ Each landing of a stair costs a walker one second to turn (an assumption). A str
 ## In the 3D view
 
 Tick {{ui:Show the people in the 3D view}} and the walkers appear as figures in the model, colored by what they are doing, and move as you play the run. Nothing is added to the model.
+
+For the way on foot from one place to another past the furniture in a room, with its length and its narrowest place, see [the Fit check's walking route](topic:furniture-fit-check).
