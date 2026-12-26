@@ -13171,6 +13171,40 @@
   "mep.fu.text": "{n} {unit}: needs {size} at least ({code})",
   "mep.fu.none": "No plumbing fixture drains into it.",
   "mep.fu.toobig": "{n} {unit}: more than the largest size of this pipe carries at this slope.",
+  "mep.sup.title": "Supports",
+  "mep.sup.kind.bracket": "Pipe bracket",
+  "mep.sup.kind.hanger": "Pipe hanger",
+  "mep.sup.kind.floor": "Floor support",
+  "mep.sup.col": "Support",
+  "mep.sup.rod": "Rods and arms",
+  "mep.sup.none": "None yet",
+  "mep.sup.count": {
+    "one": "{n} support",
+    "other": "{n} supports"
+  },
+  "mep.sup.spacing": "Support spacing",
+  "mep.sup.end": "From ends and bends",
+  "mep.sup.reach": "Reach to a surface",
+  "mep.sup.place": "Place supports",
+  "mep.sup.again": "Work out again",
+  "mep.sup.remove": "Remove supports",
+  "mep.sup.all": {
+    "one": "Work out again on {n} run",
+    "other": "Work out again on all {n} runs"
+  },
+  "mep.sup.placed": {
+    "one": "{n} support placed.",
+    "other": "{n} supports placed."
+  },
+  "mep.sup.missed": {
+    "one": "{n} place has no support: see Properties.",
+    "other": "{n} places have no support: see Properties."
+  },
+  "mep.sup.stale": "The run changed since these were worked out.",
+  "mep.sup.at.none": "No wall, floor or ceiling within reach, at {list} along the run.",
+  "mep.sup.at.inside": "The pipe is inside a wall or floor, at {list} along the run.",
+  "mep.sup.basis": "Schematic supports: no load is worked out and no maker's part is chosen. Beams and other services in the way are not checked.",
+  "mep.sup.err.pipe": "Pick a pipe run first.",
   "mep.sizedrains": "Size the drains",
   "mep.sizedrains.label": {
     "one": "{n} drain sized by its fixture units",
@@ -22626,6 +22660,7 @@
   "mep.eq.ports": "Ports",
   "mep.eq.outlets": "{n} outlets",
   "model.sch.mepeq": "MEP equipment",
+  "model.sch.mepsup": "Pipe supports",
   "model.sch.ufh": "Underfloor heating loops",
   "mep.f2d.tool": "Build 3D from drawing",
   "mep.f2d.tool.title": "Place 3D equipment and runs on this level from a CadCraft drawing made with the MEP drafting add-on",

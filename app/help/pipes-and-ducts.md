@@ -3,7 +3,7 @@ title: Pipes and ducts
 summary: Draw pipe and duct runs on the plan by their center lines; the elbows, tees, reducers and transitions are made for you, the runs belong to systems with connected ports in the IFC file, and they show in plans, schedules and the takeoff.
 section: tasks
 order: 36
-keywords: double tee, double wye, sanitary cross, cross, back to back, double sanitary tee, double fixture fitting, flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
+keywords: pipe support, supports, hanger, bracket, floor support, clamp, support spacing, double tee, double wye, sanitary cross, cross, back to back, double sanitary tee, double fixture fitting, flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
 ---
 
 ## What you'll do
@@ -178,6 +178,24 @@ Pick any part of a run, in the plan or the 3D view. In Properties:
 - **Flow** with {{ui:Size it}}: for water, the smallest size that keeps the water at 8 ft/s (2.4 m/s), or 5 ft/s (1.5 m/s) for hot water; at 3 m/s for the Brazilian PVC water pipe (NBR 5626). For ducts, the velocity and friction rate of the duct as drawn. Sanitary drains are sized by their fixture units instead: see **Size the drains by fixture units** below.
 
 Each change is one step of {{ui:Undo}}. {{key:Delete}} removes the whole run.
+
+## Supports along a pipe run
+
+Pick a pipe run. Under **Supports** in Properties, set:
+
+- **Support spacing**: the furthest one support may be from the next, along the pipe.
+- **From ends and bends**: how far in from each end of a straight leg a support goes, so there is one near each end of the run and on each side of a bend.
+- **Reach to a surface**: the furthest a support may stretch, measured from the outside of the pipe or its insulation.
+
+Then click {{ui:Place supports}}. Each support goes to the nearest surface within reach: a **pipe bracket** square off a wall, a **pipe hanger** up to a ceiling, slab or roof, or a **floor support** down to a slab or roof. A riser takes brackets only. No support is put on a valve or a fitting. Where nothing is within reach, or the pipe is inside a wall or floor, no support is made and Properties lists the distances along the run.
+
+Supports are not moved by themselves. After the run or the building changes, click {{ui:Work out again}}; when other runs have supports too, a second button does all of them. Each is one step of {{ui:Undo}}, and so is {{ui:Remove supports}}. Deleting a run takes its supports with it.
+
+Supports are elements of the model: the {{ui:Schedules}} panel counts them under **Pipe supports** (by system, kind and pipe size), the takeoff counts them, and the IFC file holds each as an IfcDiscreteAccessory.
+
+:::note
+The supports are schematic: a clamp, a rod or arm and a plate. No load or span is worked out, no standard's or maker's table is used, and the spacing is the number you type. Only the walls, floors, roofs and ceilings of the open model are used (not those of a linked model), and beams, columns and other services in the way of a rod are not checked.
+:::
 
 ## Plans
 

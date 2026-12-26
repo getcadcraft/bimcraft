@@ -76,6 +76,7 @@ import { CONNECTOR_PSET } from './family-model.js';
 import { drainNetwork, smallestSize, upstreamFirst, MAIN_MIN_DN } from './mep/drainage.js';
 import { reslope } from './mep/slope.js';
 import { planSlope } from './mep/slope-follow.js';   // MW.618
+import { supportIdsOf } from './mep/run-supports.js';   // FX.1406: a run's supports go with it
 // 0.9.1 #1499 / #1493: a person's own pipe specs, more in-line components (butterfly, balancing, control, strainer, dampers), manufacturers' families
 import { specOfMaterial, specStamp, systemSpec, specMaterial, hasFittings, specElbow, specTee, specReducer } from './mep/pipe-specs.js';
 import { syncMepData } from './mep/pipe-specs-model.js';
@@ -889,7 +890,7 @@ export function regenMep(w, storey) {
           else { next.guid = undefined; makeRunElement(w, storey, next); }
         }
         const gone = plan.drop.flatMap((r) => r.parts);
-        if (plan.drop.length) w.dropProduct([...plan.drop.map((r) => r.id), ...gone, ...portsOfParts(w, gone)]);
+        if (plan.drop.length) w.dropProduct([...plan.drop.map((r) => r.id), ...gone, ...portsOfParts(w, gone), ...supportIdsOf(w, plan.drop)]);
         runs = readRuns(w).filter((r) => r.storey === storey);
         const src = plan.items.find((i) => i.ends[0])?.ends[0];
         mepNotes.push({ key: 'mep.move.rerouted', fill: { n: plan.items.length, tag: eqs.find((e) => e.guid === src?.eq)?.tag || '' } });
@@ -1209,7 +1210,7 @@ export function removeRuns(guids) {
     const rs = readRuns(w).filter((r) => guids.includes(r.guid));
     const storeys = new Set(rs.map((r) => r.storey));
     const parts = rs.flatMap((r) => r.parts);
-    if (rs.length) w.dropProduct([...rs.map((r) => r.id), ...parts, ...portsOfParts(w, parts)]);
+    if (rs.length) w.dropProduct([...rs.map((r) => r.id), ...parts, ...portsOfParts(w, parts), ...supportIdsOf(w, rs)]);
     for (const st of storeys) regenMep(w, st);
     return { id: null, ids: [] };
   });
