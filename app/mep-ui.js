@@ -14,7 +14,7 @@
  * a run ended on one goes down or up onto it. The run is connected to the element's port when it is made.
  * Plans: pipes under 150 mm as one line, larger pipes and ducts as two, in their system's colour; rises and drops marked;
  * size and system labels; a drain's fall. Runs show on every level their height range reaches (the plan's view range).
- * Properties edit a run; Delete removes it. A sanitary run shows the fixture units it carries and the size they need (NBR 8160
+ * Properties edit a run and place a pipe run's supports (mep/run-supports-ui.js); Delete removes it. A sanitary run shows the fixture units it carries and the size they need (NBR 8160
  * UHC for the Brazilian pipes, IPC DFU for the others), whether it is a branch or a building drain, and Size the drains. Schedules: pipes, ducts, fittings and valves. The TakeoffCraft hand-off (res-ui.js
  * makeTakeoff) gets them through `takeoffExtra`. Test hook: window.bimcraftMep = { state, api }.
  * 0.7 LC.9 (session `mep-07`): equipment (mep/equip-ui.js, mounted here). A run started or ended on an equipment port snaps to
@@ -24,6 +24,8 @@
  */
 import { gasSettings, calcGas } from './mep-calc.js';   // MW.452: the gas table on schedules and sheets
 import { gasPipeTable } from './mep/gas-table.js';
+import { supportRows } from './mep/run-supports-ui.js';   // FX.1406: supports along a pipe run
+import { readSupports, supportSchedule } from './mep/run-supports-model.js';
 import { inlineFits, readRuns, placeRun, changeRun, setRunSlope, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains, doubleKey,
   PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, DUCT_TYPES, ductTypeOf, ductTypeFields, systemLabel, systemColor, SYSTEM_LOOK, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
 import { MATERIALS, CLASSES, DEFAULT_CLASS, sizesFor, pipeSize, standardOf, stdFor, projectStandard, setProjectStandard, PLUMBING_STANDARDS, BR_MAX_VELOCITY } from './mep/pipes.js';
@@ -106,7 +108,7 @@ export function mountMep(modelUi) {
     ...modelFamilies().filter((f) => f.role === 'inline' && inlineFrame(f).ok).map((f) => ['oem:' + f.id, t('mep.oem.pick', { name: f.name })])];
 
   function read() {
-    R.runs = []; R.lay = new Map(); R.fix = [];
+    R.runs = []; R.lay = new Map(); R.fix = []; R.sups = [];
     if (!A.ed()) return;
     try {
       const w = W();
@@ -114,7 +116,8 @@ export function mountMep(modelUi) {
       // as regenMep writes them (0.7: a spooled run's straight pipe is cut at its welds, so its parts line up with r.parts)
       for (const st of new Set(R.runs.map((r) => r.storey))) { const list = R.runs.filter((r) => r.storey === st); let lay; try { lay = planLayout(list); } catch (e) { lay = mepLayout(list); } R.lay.set(st, lay); }
       R.fix = readFixturePorts(w);
-    } catch (e) { console.error(e); R.runs = []; R.lay = new Map(); R.fix = []; }
+      R.sups = readSupports(w);
+    } catch (e) { console.error(e); R.runs = []; R.lay = new Map(); R.fix = []; R.sups = []; }
   }
   const partsOf = (r) => R.lay.get(r.storey)?.runs.get(r.guid)?.parts || [];
   /** The run whose plan line passes within tol of p (same kind), with where along it. */
@@ -339,6 +342,16 @@ export function mountMep(modelUi) {
       A.host.status(e?.key && /^mep\./.test(e.key) ? t(e.key, e.fill || {}) : why, true);
     } });
   };
+  /** FX.1406: each support this level's range reaches, as a cross on its run. */
+  function supportMarks(sc) {
+    const k = A.kb(), g = rangeHere(), byRun = new Map(R.runs.map((r) => [r.guid, r]));
+    for (const s of R.sups || []) {
+      const r = byRun.get(s.run), z = s.at ? s.at[2] + elevOf(s.storey) : NaN;
+      if (!r || !visible(r) || !(z >= g.lo && z <= g.hi)) continue;
+      const [x, y] = s.at, h = Math.max(60, (r.sec?.od || 0) * 0.8);
+      sc.symbols.push({ key: k + s.id, lines: [[x - h, y - h, x + h, y + h], [x - h, y + h, x + h, y - h]], thin: [], dashed: [], arcs: [], color: systemColor(r.kind, r.system) || PIPE_SYSTEMS[r.system]?.token || '--ink', box: [x - h, y - h, x + h, y + h] });
+    }
+  }
   /** The red marks of R.short (#1989), as one plan symbol of the scene. */
   function shortMarks(sc) {
     const d = R.short, r = d && R.runs.find((x) => x.guid === d.run);
@@ -352,6 +365,7 @@ export function mountMep(modelUi) {
     const k = A.kb();
     R.fanUnit = 0;   // FX.1078: the marks of connectors take the mark size of this drawing's zoom
     shortMarks(sc);
+    supportMarks(sc);
     for (const r of R.runs) {
       if (!visible(r)) continue;
       const parts = partsOf(r), sec = r.sec;
@@ -658,6 +672,7 @@ export function mountMep(modelUi) {
         kit.field(t('mep.sp.count', { n }), kit.button(t('mep.sp.pdf'), 'data-mp-mepspoolpdf', () => spoolFiles(r, 'pdf')), kit.button(t('mep.sp.csv'), 'data-mp-mepspoolcsv', () => spoolFiles(r, 'csv')));
       }
     }
+    if (r.kind === 'pipe') supportRows(r, kit, { A, R, t, L, W, partKeys, commit });
     return { title: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') + ' ' + sizeLabel(r.sec) + ' ' + systemLabel(r.kind, r.system) };
   }
 
@@ -760,7 +775,9 @@ export function mountMep(modelUi) {
     const pipes = S.pipes.sort((a, b) => (a.system + a.mat + a.cls).localeCompare(b.system + b.mat + b.cls) || (a.od - b.od));
     const ducts = S.ducts.sort((a, b) => a.system.localeCompare(b.system) || (b.w * b.h - a.w * a.h));
     const fits = S.fittings.sort((a, b) => (a.kind + a.system + a.what).localeCompare(b.kind + b.system + b.what));
-    R.sched = { pipes, ducts, mepfit: fits, mepeq: eqRows };
+    let sups = [];
+    try { sups = supportSchedule(W()); } catch (e) { console.error(e); }
+    R.sched = { pipes, ducts, mepfit: fits, mepeq: eqRows, mepsup: sups };
     // MW.452: the gas sizing table (zones, pipes, loads, sizes, drops): from the gas settings last used in Calculations → Gas; only when a gas run is drawn
     let gasTable = {};
     try {
@@ -771,6 +788,7 @@ export function mountMep(modelUi) {
     } catch (e) { /* no gas to size */ }
     return {
       ...eqTable, ...gasTable,
+      ...(sups.length ? { mepsup: { head: [t('mep.system'), t('mep.sup.col'), t('mep.size'), t('mep.count'), t('mep.sup.rod')], rows: sups.map((x) => [sys('pipe', x.system), t('mep.sup.kind.' + x.kind), x.label, String(x.n), len(x.length)]), total: ['', '', '', String(sups.reduce((s, x) => s + x.n, 0)), len(sups.reduce((s, x) => s + x.length, 0))] } } : {}),
       pipes: { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces')], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0))] },   // i18n-ignore: size mark
       ducts: { head: [t('mep.system'), t('mep.shape'), t('mep.size'), t('mep.length'), t('mep.surface')], rows: ducts.map((x) => [sys('duct', x.system), t('mep.shape.' + (x.flex ? 'flex' : x.shape)), sizeLabel({ kind: 'duct', round: x.shape === 'round', w: x.w, h: x.h, label: x.label }), len(x.length), area(x.area)]), total: ['', '', '', len(ducts.reduce((s, x) => s + x.length, 0)), area(ducts.reduce((s, x) => s + x.area, 0))] },
       mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + (x.what === 'tee2' ? doubleKey('', x.system) : x.what) + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
@@ -781,7 +799,7 @@ export function mountMep(modelUi) {
     return row ? row.ids.map((id) => A.kb() + id) : [];
   }
 
-  // ---- the TakeoffCraft hand-off (res-ui.js makeTakeoff asks): pipe and duct by size as runs, fittings and valves counted ----
+  // ---- the TakeoffCraft hand-off (res-ui.js makeTakeoff asks): pipe and duct by size as runs; fittings, valves and supports counted ----
   function takeoffExtra(input) {
     if (!R.runs.length) return;
     const FT = 304.8;
@@ -813,6 +831,11 @@ export function mountMep(modelUi) {
           lv.counts.push({ item: key, at: [where[0], where[1]] });
         }
       });
+    }
+    for (const x of R.sups || []) {
+      if (!x.at) continue;
+      const key = def(['sup', x.system, x.kind, x.label].join(':'), { name: t('mep.sup.kind.' + x.kind) + ' ' + x.label + ', ' + systemLabel('pipe', x.system), type: 'count' });
+      level(x.storey).counts.push({ item: key, at: [x.at[0], x.at[1]] });
     }
   }
 
@@ -863,7 +886,7 @@ export function mountMep(modelUi) {
     toolChanged(name) { P3?.toolChanged(name); R.short = null; R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
     refresh() { syncStandard(); read(); bindRows(); P3?.refresh(); },
     picked() { P3?.picked(); },
-    ownKeys(set, k) { for (const r of R.runs) for (const p of r.parts) set.add(k + p); },
+    ownKeys(set, k) { for (const r of R.runs) for (const p of r.parts) set.add(k + p); for (const s of R.sups || []) set.add(k + s.id); },
     snapCtx(ctx) { ctx.points = [...(ctx.points || []), ...R.runs.filter((r) => visible(r)).flatMap((r) => [r.verts[0], r.verts[r.verts.length - 1]].map((v) => [v[0], v[1]]))]; },
     scene,
     overlay(o) {
@@ -896,7 +919,7 @@ export function mountMep(modelUi) {
   });
   // the Schedules panel gets pipes, ducts and fittings
   const schedSel = A.root.querySelector('[data-msched-kind]');
-  if (schedSel && !schedSel.querySelector('option[value="pipes"]')) schedSel.append(el('option', { value: 'pipes' }, t('model.sch.pipes')), el('option', { value: 'ducts' }, t('model.sch.ducts')), el('option', { value: 'mepfit' }, t('model.sch.mepfit')), el('option', { value: 'mepeq' }, t('model.sch.mepeq')));
+  if (schedSel && !schedSel.querySelector('option[value="pipes"]')) schedSel.append(el('option', { value: 'pipes' }, t('model.sch.pipes')), el('option', { value: 'ducts' }, t('model.sch.ducts')), el('option', { value: 'mepfit' }, t('model.sch.mepfit')), el('option', { value: 'mepeq' }, t('model.sch.mepeq')), el('option', { value: 'mepsup' }, t('model.sch.mepsup')));
   if (typeof window !== 'undefined') window.bimcraftMep = { state: R, api: A, commit };   // for tests (commit: a change through the panel's own refusal handling, #1989)
   // Settings > BimCraft > Join pipes of different systems (FX.1078; off by default)
   for (const cb of document.querySelectorAll('[data-mep-joinany]')) { cb.checked = joinAny(); cb.addEventListener('change', () => { setJoinAny(cb.checked); A.host.status(t('mep.fit.setting') + ': ' + t(cb.checked ? 'mep.fit.on' : 'mep.fit.off')); }); }
