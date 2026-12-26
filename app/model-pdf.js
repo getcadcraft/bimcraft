@@ -34,6 +34,7 @@ import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './h
  */
 import { isMetric } from './model-units.js';
 import { lookFor, lookFill } from './looks.js';   // MW.63: the look the plan shows is in its PDF
+import { withoutAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 const PAPER = { letter: [279.4, 215.9], a4: [297, 210], tabloid: [431.8, 279.4], a3: [420, 297] };
 const PT = 72 / 25.4;
 /** Standard scales tried, largest first: architectural (ft-in) or metric. label is drawn in the title strip. */
@@ -295,7 +296,8 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     let rot = Math.atan2(u[1], u[0]);
     if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2 + 1e-9) rot += Math.PI;
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]), up = [-Math.sin(rot), Math.cos(rot)];
-    if (width(d.text, 6) / PT * 1.1 < L * k) text(d.text, mid[0] + up[0] * 0.8, mid[1] + up[1] * 0.8, 6, { rot });
+    const fits = (s) => width(s, 6) / PT * 1.1 < L * k, words = d.alt && !fits(d.text) ? withoutAlt(d.text) : d.text;   // MU.2: the first unit still prints
+    if (fits(words)) text(words, mid[0] + up[0] * 0.8, mid[1] + up[1] * 0.8, 6, { rot });
   }
   // FX.717: angular dimensions, spot levels, plan text and leaders (plan-annos-items.js: one drawing code for screen, PDF, sheets and DXF)
   for (const a of scene.annos || []) {

@@ -141,7 +141,7 @@ export function duplicateOption(set, source, name) {
       try { const id = write(level); if (own) markCopy(id); } catch (e) { if (own) miss(cls); }
     };
     for (const a of annos) note(a, 'IfcAnnotation', (level) => { const { id, guid, storey, geometry, issue, ...spec } = a; return savePlanAnnoIn(w, { ...remap(spec), level }).id; });
-    for (const d of dims) note(d, 'IfcAnnotation', (level) => saveWallDimensionIn(w, { version: 1, refs: remap(d.refs), axis: d.axis, offset: d.offset, ...(d.units ? { units: d.units } : {}), view: d.view, level }).id);
+    for (const d of dims) note(d, 'IfcAnnotation', (level) => saveWallDimensionIn(w, { version: 1, refs: remap(d.refs), axis: d.axis, offset: d.offset, units: d.units, alt: d.alt, view: d.view, level }).id);
     for (const d of drafts) note(d, 'IfcAnnotation', (level) => xformDraftingIn(w, d, IDENTITY, { guid: '', level }));
 
     // what else this run made that has a GlobalId of its own (openings, lintels): the new option's too

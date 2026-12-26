@@ -8,7 +8,7 @@
  * BimCraft's own copy of the part of CadCraft's dxf2000.js that writes a model (an app never imports another app's folder),
  * cut down to what plan-cad.js makes: LINE, CIRCLE, ARC, LWPOLYLINE, TEXT, solid HATCH, DIMENSION (with its unnamed *D block),
  * layers with colour, lineweight and linetype, linetypes, the Standard text style and one more, the Standard dimension style
- * with the variables plan-cad.js sets, one layout. Every object has a handle and its owner, as AutoCAD wants them in R2000.
+ * (and one for each second unit on a dimension, 0.13 MU.2) with the variables plan-cad.js sets, one layout. Every object has a handle and its owner, as AutoCAD wants them in R2000.
  * Written from the public DXF reference.
  */
 
@@ -17,8 +17,10 @@ const f = (n) => (Number.isFinite(n) ? (Math.abs(n) < 1e-12 ? '0.0' : Number(n.t
 /** Text for an R2000 DXF (Windows-1252 file): ASCII as is, everything else as \U+XXXX. */
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (ch) => '\\U+' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
 /** The dimension-style variables plan-cad.js sets → their DXF group codes. */
-const DIM_CODES = { DIMSCALE: 40, DIMASZ: 41, DIMEXO: 42, DIMEXE: 44, DIMTXT: 140, DIMTSZ: 142, DIMGAP: 147, DIMTIH: 73, DIMTOH: 74, DIMTAD: 77, DIMZIN: 78, DIMDEC: 271, DIMLUNIT: 277 };
-const INT_CODES = new Set([73, 74, 77, 78, 271, 277]);
+const DIM_CODES = { DIMSCALE: 40, DIMASZ: 41, DIMEXO: 42, DIMEXE: 44, DIMTXT: 140, DIMTSZ: 142, DIMGAP: 147, DIMTIH: 73, DIMTOH: 74, DIMTAD: 77, DIMZIN: 78, DIMDEC: 271, DIMLUNIT: 277,
+  DIMAPOST: 4, DIMALTF: 143, DIMALTRND: 148, DIMALT: 170, DIMALTD: 171, DIMALTU: 273, DIMALTZ: 285 };   // 0.13 MU.2: alternate units
+const INT_CODES = new Set([73, 74, 77, 78, 170, 171, 271, 273, 277, 285]);
+const TEXT_CODES = new Set([4]);
 
 export function modelDxf(model) {
   const out = [];
@@ -120,7 +122,7 @@ export function modelDxf(model) {
   table('DIMSTYLE', H.dimT, dims.length, () => {
     dims.forEach((d, k) => {
       entry('DIMSTYLE', k ? h() : H.dim, H.dimT, 'AcDbDimStyleTableRecord', enc(d.name));
-      for (const [name, v] of Object.entries(d.vars || {})) { const code = DIM_CODES[name]; if (code) w(code, INT_CODES.has(code) ? v | 0 : f(v)); }
+      for (const [name, v] of Object.entries(d.vars || {})) { const code = DIM_CODES[name]; if (code) w(code, TEXT_CODES.has(code) ? enc(v) : INT_CODES.has(code) ? v | 0 : f(v)); }
       w(340, styleH.get(String(d.vars?.DIMTXSTY).toUpperCase()) || stdH);   // MW.707: the setup's dimension text style
     });
   });

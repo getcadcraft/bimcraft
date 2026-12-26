@@ -6,7 +6,8 @@ import { WALL_REFERENCES, readWallDimensions, referencePoint, resolveDimension, 
 import { planAutoDimensions } from './autodim.js';   // 0.8 EG.20
 import { wallGeom } from './model-arcs.js';
 import { fmtLen, parseTyped, UNITS } from './model-units.js';
-import { readAllDims, setDimUnits, mixedNote, dimFmt } from './dim-units.js';   // 0.13 MU.1: units per dimension
+import { readAllDims, setDimUnits, mixedNote, dimFmt, altFields } from './dim-units.js';   // 0.13 MU.1: units per dimension
+import { altOf, readDrawingAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { dimensionMove } from './walls/modify.js';   // 0.9 WT.3 (walls-09): edit by dimension
 import { addHold, removeHolds, readHolds, makeEqual, setEqShow } from './wall-tools.js';   // 0.9 WT.3: Lock dimension
 import { changeWallsBy } from './model-ops.js';
@@ -16,7 +17,7 @@ import { dimContext, followOf, setPairValue } from './wall-dim-holds.js';
 import { wallFaces, faceLabel } from './wall-faces.js';   // FX.1266: Tab steps through the faces of the wall under the pointer
 export function mountWallDimensions(modelUi) {
   let currentContext=null, currentView=null;
-  let A, items=[], eqDims=new Map(), refs=[], hover=null, at=null, editing=null, tab=null;   // tab: { wall, idx } while Tab chose a face of the wall under the pointer
+  let A, items=[], eqDims=new Map(), drawingAlt='', refs=[], hover=null, at=null, editing=null, tab=null;   // tab: { wall, idx } while Tab chose a face of the wall under the pointer
   let reference='coreExterior', axis='x';
   const t=(k,v)=>A.t('dimension.'+k,v), L=n=>fmtLen(n,A.units());
   const level=()=>A.S.data?.levels.find(l=>l.id===A.S.level);
@@ -76,7 +77,8 @@ export function mountWallDimensions(modelUi) {
     if(d.status!=='ok') return null;
     const n=[-(d.b[1]-d.a[1])/d.value,(d.b[0]-d.a[0])/d.value];
     const off=(p[0]-d.a[0])*n[0]+(p[1]-d.a[1])*n[1];
-    return {...d,off,offset:off,text:L(d.value)};
+    const was=items.find(x=>x.guid===editing), alt=altOf(was,drawingAlt,A.units());   // a rebind previews in its own units
+    return {...d,off,offset:off,alt,text:dimFmt(was?.units,A.units(),alt)(d.value)};
   }
   function hint() {const h=A.root.querySelector('[data-model-hint]');if(h)h.textContent=t(refs.length===2?'hint.offset':refs.length===1?'hint.second':'hint.any');}
   function reset(){refs=[];hover=null;at=null;editing=null;tab=null;}
@@ -100,7 +102,8 @@ export function mountWallDimensions(modelUi) {
       refs.push(r);tab=null;hint();return;
     }
     const d=candidate(p);if(!d) return;
-    const spec={guid:editing,refs:structuredClone(refs),axis:plainPair(refs)?axis:'aligned',offset:d.off,view:view(),level:level().guid};
+    const was=items.find(x=>x.guid===editing);   // rebound to other things: its units and second unit stay
+    const spec={guid:editing,refs:structuredClone(refs),axis:plainPair(refs)?axis:'aligned',offset:d.off,view:view(),level:level().guid,units:was?.units,alt:was?.alt};
     A.commit(saveWallDimension(spec),{label:t('title'),verb:A.t('model.verb.drew')});reset();hint();
   }
   function startEdit(d){A.setTool('wallDimension');editing=d.guid;axis=d.axis;axisSelect.value=axis;hint();}
@@ -142,6 +145,7 @@ export function mountWallDimensions(modelUi) {
         const ed=A.ed(), recs=ed?readAllDims(new ModelWriter(ed.W,ed.api,ed.mid)):[];
         const opts=[['',A.t('mixu.drawing',{u:A.t('model.units.'+A.units())})],...UNITS.map(u=>[u,A.t('model.units.'+u)])];
         k.field(A.t('mixu.units'),k.select(opts,UNITS.includes(d.units)?d.units:'','data-mp-dimunits',v=>setDimUnits({A,t:A.t,recs,rec:d,units:v,save:u=>{const n={...d,level:level().guid};if(u)n.units=u;else delete n.units;A.commit(saveWallDimension(n),k.one(t('title')));}})));
+        altFields({A,t:A.t,k,rec:d,drawingAlt,save:v=>{const n={...d,level:level().guid};if(v)n.alt=v;else delete n.alt;A.commit(saveWallDimension(n),k.one(t('title')));}});   // 0.13 MU.2
         const note=mixedNote({A,t:A.t,el,recs}); if(note) k.field('',note);
       }
       k.field('',k.button(t('rebind'),'data-mp-dimrebind',()=>startEdit(d)));
@@ -154,10 +158,12 @@ export function mountWallDimensions(modelUi) {
       if(q?.kind!=='abs'){A.host.status(t('coordinates'),true);return false;}
       choose([q.x,q.y]);A.drawOverlay();return true;
     },classes:/^IfcAnnotation$/i,
-    refresh(){dctx=null;const context=A.ed()?.model; if(currentContext!==context || currentView!==view()){reset();currentContext=context;currentView=view();}const ed=A.ed();items=ed?readWallDimensions(new ModelWriter(ed.W,ed.api,ed.mid)):[];eqDims=new Map(wallHolds().filter(h=>h.kind==='eq').flatMap(h=>h.dims.map(g=>[g,h])));},
+    refresh(){dctx=null;const context=A.ed()?.model; if(currentContext!==context || currentView!==view()){reset();currentContext=context;currentView=view();}const ed=A.ed();items=ed?readWallDimensions(new ModelWriter(ed.W,ed.api,ed.mid)):[];drawingAlt=ed?readDrawingAlt(new ModelWriter(ed.W,ed.api,ed.mid)):'';eqDims=new Map(wallHolds().filter(h=>h.kind==='eq').flatMap(h=>h.dims.map(g=>[g,h])));},
     ownKeys(set,k){for(const d of items)set.add(k+d.id);},
     scene(scene){if([...(A.viewRange()?.hiddenClasses||[])].some(c=>c.toLowerCase()==='ifcannotation'))return;
-      for(const d of items.filter(d=>d.view===view()&&!itemHidden(d,A.viewRange()?.designHidden))){const r=resolve(d);if(r.status==='ok')(scene.dims ||= []).push({...r,key:A.kb()+d.id,text:eqDims.has(d.guid)?(eqDims.get(d.guid).show==='value-eq'?dimFmt(d.units,A.units())(r.value)+' '+t('eq'):t('eq')):dimFmt(d.units,A.units())(r.value)});}
+      for(const d of items.filter(d=>d.view===view()&&!itemHidden(d,A.viewRange()?.designHidden))){const r=resolve(d);if(r.status!=='ok')continue;
+        const eq=eqDims.get(d.guid), alt=eq&&eq.show!=='value-eq'?'':altOf(d,drawingAlt,A.units()), F=dimFmt(d.units,A.units(),alt);   // 0.13 MU.2: a bare EQ writes no number
+        (scene.dims ||= []).push({...r,key:A.kb()+d.id,alt,text:eq?(eq.show==='value-eq'?F(r.value)+' '+t('eq'):t('eq')):F(r.value)});}
       // Missing hosts remain discoverable in the list; never display a stale numeric measurement.
     },
     pick(key){const d=items.find(d=>A.kb()+d.id===key);return d?{guid:d.guid,label:t('title')}:null;},props,

@@ -13,6 +13,7 @@
  *     text   p [x, y] (the text's left end, on its first baseline), text, rot (degrees), ref P | null (a leader to that point)
  *   dim, chain and spot may carry units (0.13 MU.1): one of display-units.js UNITS; none = the drawing's units. Other units than the
  *   drawing's always print their mark (dim-units.js).
+ *   They may also carry alt (0.13 MU.2): the second unit in brackets, or 'none'; no alt = the drawing's second unit (dim-alt.js).
  * A point ("end") remembers what it was picked on and follows it:
  *   { k: 'p', p }                                  a free point
  *   { k: 'w', wall, reference, station }           a wall's reference line (face, centre line, core), station 0..1 along it (0 and 1: its ends)
@@ -46,6 +47,7 @@ import { readMaterials } from './project-materials.js';
 import { markGeometry, MARK_SHAPES, MARK_OF, markSrcOf } from './plan-marks.js';
 // MW.601: a mark of a stair step ({ of: 'step', ref { k: 's' } }) is a mark too; the stairs come through the readers   // MW.85: door, window and wall marks
 import { fmtLen, isMetric, lenMark, UNITS } from './model-units.js';
+import { cleanAlt, altOf, withAlt, readDrawingAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { t as tr } from './i18n.js';
 import { fillFields, framePoints, TAG_SHAPES } from './tag-style.js';   // MW.638: a note's frame and its fields
 import { symbolLookup, turnGeometry, geometryBounds, FAMILY_KEY_RE } from './anno-symbols.js';   // MW.748
@@ -188,7 +190,7 @@ export function extraContext(w, storey) {
   let columns = [], grids = [];
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
-  return { columns, grids, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), symbolGeom: symbolLookup(w) };
+  return { columns, grids, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), symbolGeom: symbolLookup(w), dimAlt: readDrawingAlt(w) };
 }
 /** What the annotations resolve against: the walls (all levels), doors and windows, columns and the level's grid lines. */
 export function planContext(w, storey) {
@@ -197,7 +199,7 @@ export function planContext(w, storey) {
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
   const propOf = (el, pset, name) => { try { const ps = el && el.id !== undefined ? w.readPset(el.id, pset) : null; const v = ps ? ps[name] : undefined; return v === undefined || v === null || v === '' ? undefined : typeof v === 'object' && 'value' in v ? val(v) : v; } catch (e) { return undefined; } };
-  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), propOf, symbolGeom: symbolLookup(w) };
+  return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), propOf, symbolGeom: symbolLookup(w), dimAlt: readDrawingAlt(w) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- the numbers
@@ -208,6 +210,13 @@ export function fmtSpot(mm, units) {
   const v = Math.abs(mm) < 0.5 ? 0 : mm;
   if (isMetric(units)) return (v === 0 ? '±' : v > 0 ? '+' : '-') + (Math.abs(v) / 1000).toFixed(3);
   return (v === 0 ? '±' : v > 0 ? '+' : '-') + fmtLen(Math.abs(v), units);
+}
+/** A level with its unit: what a spot level writes in another unit than the drawing's (0.13 MU.1). */
+const markedSpot = (v, u) => fmtSpot(v, u) + (isMetric(u) ? ' m' : u === 'ftin' ? '' : ' ' + (u === 'ftdec' ? 'ft' : u));
+/** A spot level's figure: in its own units (`own`, else the drawing's `units`), then the second unit in brackets. Metric levels all read in metres, so one metric unit is not repeated in another. */
+export function spotWords(v, units, own = null, alt = '') {
+  const main = own ? markedSpot(v, own) : fmtSpot(v, units);
+  return alt && !(isMetric(alt) && isMetric(own || units)) ? main + ' [' + markedSpot(v, alt) + ']' : main;
 }
 /** The height a spot level reads: the level's floor (+ its offset), from the project's zero, or relative to the level. */
 export function spotValue(spec, ctx, storey) {
@@ -281,7 +290,9 @@ const textLines = (s) => String(s).split(/\r?\n/);
 export function annoGeometry(rec, ctx, o) {
   // 0.13 MU.1: a dimension with units of its own writes them, with their mark; else the drawing's words as before
   const own = UNITS.includes(rec.units) && rec.units !== o.units ? rec.units : null;
-  const storey = rec.storey, ratio = o.ratio > 0 ? o.ratio : 50, fmt = own ? (mm) => lenMark(mm, own) : o.fmt || ((mm) => fmtLen(mm, o.units));
+  const alt = altOf(rec, ctx.dimAlt, o.units);   // 0.13 MU.2: the second unit, or ''
+  const storey = rec.storey, ratio = o.ratio > 0 ? o.ratio : 50, fmt = withAlt(own ? (mm) => lenMark(mm, own) : o.fmt || ((mm) => fmtLen(mm, o.units)), alt);
+  const altKey = alt ? { alt } : {};   // the dimension entry says it has one: DWG and DXF give it a dimension style that says so
   const key = o.key;
   // MW.246: o.turn = the view's turn (degrees). Marks and words that are level are kept level on the page, so they are laid out in page axes
   const T = o.turn || 0, level = T ? { rot: -T * DEG } : {};
@@ -292,13 +303,13 @@ export function annoGeometry(rec, ctx, o) {
     if (!A || !B) return null;
     const g = dimLine(A, B, rec.axis);
     if (g.value < 0.5) return null;
-    return { dims: [{ ...g, off: rec.offset, text: fmt(g.value), key }], prims: [], pick: [], value: g.value };
+    return { dims: [{ ...g, off: rec.offset, text: fmt(g.value), key, ...altKey }], prims: [], pick: [], value: g.value };
   }
   if (rec.kind === 'chain') {
     const pts = rec.refs.map((r) => asPoint(r, ctx, storey));
     if (pts.some((p) => !p)) return null;
     const gap = (o.gap ?? 7) * ratio;
-    const dims = chainDims(pts, rec.axis, rec.offset, !!rec.overall, gap).map((d) => ({ ...d, text: fmt(d.value), key }));
+    const dims = chainDims(pts, rec.axis, rec.offset, !!rec.overall, gap).map((d) => ({ ...d, text: fmt(d.value), key, ...altKey }));
     return dims.length ? { dims, prims: [], pick: [], value: dims.reduce((s, d) => s + (d.overall ? 0 : d.value), 0) } : null;
   }
   if (rec.kind === 'angle') {
@@ -324,7 +335,7 @@ export function annoGeometry(rec, ctx, o) {
     const P = asPoint(rec.ref, ctx, storey);
     if (!P) return null;
     const v = spotValue(rec, ctx, storey), side = rec.side === -1 ? -1 : 1;
-    const text = (rec.prefix ? rec.prefix + ' ' : '') + (own ? fmtSpot(v, own) + (isMetric(own) ? ' m' : own === 'ftin' ? '' : ' ' + (own === 'ftdec' ? 'ft' : own)) : fmtSpot(v, o.units)) + (rec.suffix ? ' ' + rec.suffix : '');
+    const text = (rec.prefix ? rec.prefix + ' ' : '') + spotWords(v, o.units, own, alt) + (rec.suffix ? ' ' + rec.suffix : '');
     const prims = [
       { t: 'sym', at: P, off: [[-2, 0], [2, 0]], w: 0.13, ...level }, { t: 'sym', at: P, off: [[0, -2], [0, 2]], w: 0.13, ...level },
       { t: 'sym', at: P, off: [[0, 0], [-1.5, 2.6], [1.5, 2.6]], closed: true, fill: true, w: 0.13, ...level },
@@ -432,6 +443,7 @@ export function cleanSpec(input) {
   }
   if (input.kind === 'text' && Number(input.size) > 0 && Math.abs(Number(input.size) - 1) > 1e-6) s.size = Math.min(20, Math.max(0.1, Math.round(Number(input.size) * 1e4) / 1e4));   // MW.612: this note's text height, times the style's
   if (['dim', 'chain', 'spot'].includes(input.kind) && UNITS.includes(input.units)) s.units = input.units;   // 0.13 MU.1: this dimension's own units
+  if (['dim', 'chain', 'spot'].includes(input.kind) && cleanAlt(input.alt)) s.alt = input.alt;   // 0.13 MU.2: its own second unit, or none
   if (!validSpec(s)) throw new Error(tr('annos.err.invalid'));
   return s;
 }

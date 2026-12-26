@@ -192,7 +192,7 @@ function copyAnnotationsIn(w, from, to) {
   for (const d of readWallDimensions(w).filter((x) => x.view === from && !x.issue)) {
     const level = d.storey !== null ? w.guidOf(d.storey) : null;
     if (!level) continue;
-    try { saveWallDimensionIn(w, { version: 1, refs: d.refs, axis: d.axis, offset: d.offset, view: to, level }); dims++; } catch (e) { /* a dimension whose walls are gone is not copied */ }
+    try { saveWallDimensionIn(w, { version: 1, refs: d.refs, axis: d.axis, offset: d.offset, view: to, level, units: d.units, alt: d.alt }); dims++; } catch (e) { /* a dimension whose walls are gone is not copied */ }
   }
   for (const d of readPlanAnnos(w).filter((x) => x.view === from && !x.issue)) {   // 0.12.2 FX.717: dimensions between any points, spot levels, text
     const level = d.storey !== null ? w.guidOf(d.storey) : null;

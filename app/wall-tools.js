@@ -107,7 +107,7 @@ function moveDims(w, wall, parts) {
       return { ...r, wall: p.guid, station: Math.max(0, Math.min(1, (s - p.s0) / (p.s1 - p.s0))) };
     });
     const lv = val(w.api.GetLine(w.mid, d.storey, false)?.GlobalId);
-    if (lv) saveWallDimensionIn(w, { guid: d.guid, refs, axis: d.axis, offset: d.offset, view: d.view, level: lv });
+    if (lv) saveWallDimensionIn(w, { guid: d.guid, refs, axis: d.axis, offset: d.offset, view: d.view, level: lv, units: d.units, alt: d.alt });
   }
 }
 /** Write the parts of a cut wall: the first part (keep) is the wall itself, the others are new walls; doors go with their part. */
@@ -227,7 +227,7 @@ export function rejoinWalls(g1, g2) {
         return { ...r, wall: g1, station: Math.max(0, Math.min(1, s / L)) };
       });
       const lv = val(w.api.GetLine(w.mid, d.storey, false)?.GlobalId);
-      if (lv) saveWallDimensionIn(w, { guid: d.guid, refs, axis: d.axis, offset: d.offset, view: d.view, level: lv });
+      if (lv) saveWallDimensionIn(w, { guid: d.guid, refs, axis: d.axis, offset: d.offset, view: d.view, level: lv, units: d.units, alt: d.alt });
     }
     void Lold; void aStart;
     writeHoldsIn(w, drop(readHolds(w), [g2]));
