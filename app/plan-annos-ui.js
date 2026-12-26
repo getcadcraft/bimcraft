@@ -24,14 +24,15 @@ import { wallGeom } from './model-arcs.js';
 import { locationOffset } from './model-walls.js';
 import { fmtLen, parseLen, parseTyped, UNITS } from './model-units.js';
 import { TAG_SHAPES, NOTE_FIELDS } from './tag-style.js';   // MW.638: note frames and fields
-import { readAllDims, setDimUnits, mixedNote, dimFmt } from './dim-units.js';   // 0.13 MU.1: units per dimension
+import { readAllDims, setDimUnits, mixedNote, dimFmt, altFields } from './dim-units.js';   // 0.13 MU.1: units per dimension
+import { altOf, readDrawingAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { planSymbolScale } from './anno-scale-bim.js';
 import { kindOn } from './snap-core.js';   // 0.12.2 FX.718
 import './plan-annos-ctx.js';
 import { activeTurn } from './plan-turn.js';   // MW.246
 import {
   readPlanAnnos, extraContext, refPoint, annoGeometry, columnPoints, lineCross, savePlanAnno, savePlanAnnos, removePlanAnnos,
-  fmtDeg, fmtSpot,
+  fmtDeg, spotWords,
 } from './plan-annos.js';
 import { markFrame, markText, markRef, refGuid, offsetOf, defaultOffset, defaultShape, markExample, markTargets, markSpecs, markClashes, markNudge, markAllPlan, markSrcOf, srcFor, longestPiece, isRun, MARK_SHAPES, MARK_OF, SERVICE_OF, SERVICE_SRC } from './plan-marks.js';   // MW.85
 import { symbolFamilies, symbolLookup } from './anno-symbols.js';   // MW.748
@@ -63,8 +64,10 @@ export function mountPlanAnnos(modelUi) {
   const writer = () => { const ed = A.ed(); if (!ed || ed.mid === null || ed.mid === undefined) return null; try { return new ModelWriter(ed.W, ed.api, ed.mid); } catch (e) { return null; } };
   const ratio = () => A.viewRange?.()?.scale || planSymbolScale(A.units());
   const onDraft = () => isDraftingId(A.S.callout);   // MW.236: a drafting view has no model to pick: every point is a free one
+  // 0.13 MU.2: a drafting view has no model to read for its context, but the drawing's second unit holds there too
+  const draftAlt = () => { if (!ctxCache.has('alt')) { const w = writer(); ctxCache.set('alt', w ? readDrawingAlt(w) : ''); } return ctxCache.get('alt'); };
   const ctxFor = (storey) => {
-    if (onDraft()) return { storey, walls: [], openings: [], levels: A.S.data?.levels || [], columns: [], grids: [], symbolGeom: symbolLookup(writer()) };
+    if (onDraft()) return { storey, walls: [], openings: [], levels: A.S.data?.levels || [], columns: [], grids: [], symbolGeom: symbolLookup(writer()), dimAlt: draftAlt() };
     if (!ctxCache.has(storey)) {
       const w = writer(), D = A.S.data;
       ctxCache.set(storey, w && D ? { storey, walls: D.walls || [], openings: D.openings || [], levels: D.levels || [], ...extraContext(w, storey) } : { storey, walls: [], openings: [], levels: [], columns: [], grids: [] });
@@ -561,7 +564,7 @@ export function mountPlanAnnos(modelUi) {
       A.S.hover = null; st.preview = r;
     }
   }
-  const spotText = (r) => { const lv = level(); return (opt.prefix ? opt.prefix + ' ' : '') + fmtSpot((opt.spotRel ? 0 : lv?.elevation || 0) + opt.spotZ, A.units()) + (opt.suffix ? ' ' + opt.suffix : ''); };
+  const spotText = (r) => { const lv = level(); return (opt.prefix ? opt.prefix + ' ' : '') + spotWords((opt.spotRel ? 0 : lv?.elevation || 0) + opt.spotZ, A.units(), null, altOf(null, ctxFor(A.S.level).dimAlt, A.units())) + (opt.suffix ? ' ' + opt.suffix : ''); };
   // a preview for the one-click tools
   const baseOverlay = overlay;
   function overlayAll(o) {
@@ -638,6 +641,7 @@ export function mountPlanAnnos(modelUi) {
     const w = writer(); const recs = w ? readAllDims(w) : [];
     const opts = [['', A.t('mixu.drawing', { u: A.t('model.units.' + A.units()) })], ...UNITS.map((u) => [u, A.t('model.units.' + u)])];
     k.field(A.t('mixu.units'), k.select(opts, UNITS.includes(d.units) ? d.units : '', 'data-pa-units', (v) => setDimUnits({ A, t: A.t, recs, rec: d, units: v, save: (u) => resave(d, { units: u || undefined }) })));
+    altFields({ A, t: A.t, k, rec: d, drawingAlt: w ? readDrawingAlt(w) : '', save: (v) => resave(d, { alt: v || undefined }) });   // 0.13 MU.2
     const note = mixedNote({ A, t: A.t, el, recs });
     if (note) k.field('', note);
   }
@@ -649,7 +653,7 @@ export function mountPlanAnnos(modelUi) {
     if (!g) { k.field(t('prop.value'), el('span', {}, t('prop.missing'))); return { title }; }
     if (d.kind === 'dim' || d.kind === 'chain') {
       const segs = g.dims.filter((x) => !x.overall);
-      const F = dimFmt(d.units, A.units());   // 0.13 MU.1: in the dimension's own units
+      const F = dimFmt(d.units, A.units(), altOf(d, ctxFor(d.storey ?? A.S.level).dimAlt, A.units()));   // 0.13 MU.1: in the dimension's own units; MU.2: with its second unit
       k.field(t('prop.value'), el('span', {}, d.kind === 'dim' ? F(g.dims[0].value) : segs.map((x) => F(x.value)).join(' + ')));
       if (d.kind === 'chain' && g.dims.some((x) => x.overall)) k.field(t('prop.overall'), el('span', {}, F(g.dims.find((x) => x.overall).value)));
       unitsFields(d, k);

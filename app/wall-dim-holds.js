@@ -168,7 +168,7 @@ export function renameGridRefs(w, from, to) {
   for (const d of readWallDimensions(w)) {
     if (d.issue || !d.refs.some((r) => r.grid === from)) continue;
     const level = val(w.api.GetLine(w.mid, d.storey, false)?.GlobalId);
-    if (level) saveWallDimensionIn(w, { guid: d.guid, refs: d.refs.map((r) => (r.grid === from ? { ...r, grid: to } : r)), axis: d.axis, offset: d.offset, view: d.view, level, units: d.units });
+    if (level) saveWallDimensionIn(w, { guid: d.guid, refs: d.refs.map((r) => (r.grid === from ? { ...r, grid: to } : r)), axis: d.axis, offset: d.offset, view: d.view, level, units: d.units, alt: d.alt });
   }
 }
 

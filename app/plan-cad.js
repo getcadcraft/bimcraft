@@ -19,6 +19,7 @@
  * colour, lineweight and linetype), solid fills as solid HATCH, door swings as real arcs, text as TEXT (Arial; Arial Bold for room
  * names and grid tags) at the height it prints at on paper times the scale, and dimensions as real aligned DIMENSIONs (their
  * points, the text BimCraft shows, the unnamed *D block that draws them, and a Standard dimension style sized for that scale).
+ * A dimension with a second unit in brackets (0.13 MU.2) takes a style Standard-alt-<unit> with the DXF alternate units set.
  * A view's pen overrides keep their colour (true colour), weight and dash. A set puts every plan in a row at the plans' own
  * coordinates (the first level where the model is), and the elevations and sections in a row under them, each titled.
  * sheetAsCad (MW.1144): a composed sheet as laid out, at paper size (title block on its own layer).
@@ -39,6 +40,7 @@ import { phaseSceneOf } from './phase-scene.js';   // 0.15 MW.548: DWG of a phas
 import { penMm, penRgb, sheetFor } from './model-pdf.js';
 import { annoMm, annoPt, annoK } from './anno-scale-bim.js';
 import { isMetric } from './model-units.js';
+import { altStyleVars } from './dim-alt.js';   // 0.13 MU.2
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 import { outsideMasks } from './drafting.js';   // MW.236
 import { clipCadEntities } from './cad-clip.js';   // MW.656
@@ -109,6 +111,7 @@ class CadOut {
     this.view = ratio;    // the current view's scale (a set's elevations may differ from its plans)
     this.ox = 0; this.oy = 0;
     this.ents = []; this.blocks = []; this.layers = new Set(); this.lts = new Map(); this.nDim = 0; this.counts = {};
+    this.altUnits = new Set();   // 0.13 MU.2: the second units the dimensions written so far carry
     this.bb = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     this.capPerPt = annoMm('text') / annoPt('text');   // a font size in points → cap height on paper (mm)
     this.hatchNames = new Map();   // MW.707: a pattern of BimCraft's → the name the setup writes it under
@@ -212,9 +215,9 @@ class CadOut {
    * An aligned dimension: a, b the measured points (model mm), off how far the dimension line sits from them (model mm, to the
    * left of a→b), witnesses the points its extension lines start from (default a, b), text what BimCraft shows, hPaper its height.
    * Written as DIMENSION + its *D block, drawn as the plan PDF draws it: line, extension lines (0.8 mm gap, 1.5 mm past), 45°
-   * ticks, the text 0.8 mm above the line.
+   * ticks, the text 0.8 mm above the line. alt: the second unit the text carries in brackets (0.13 MU.2), which picks its style.
    */
-  dim({ a, b, off = 0, witnesses = null, text = '' }, layer, hPaper, o = {}) {
+  dim({ a, b, off = 0, witnesses = null, text = '', alt = '' }, layer, hPaper, o = {}) {
     if (!fin(a?.[0], a?.[1], b?.[0], b?.[1])) return;
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (L < 1) return;
@@ -241,7 +244,8 @@ class CadOut {
     const label = String(text ?? '');
     if (label.trim()) { const at = this.pt(base); be.push({ ...own, type: 'TEXT', insert: at, align: at, hAlign: 1, vAlign: 0, height: this.paper(hPaper), rotation: rot, widthFactor: 1, value: label, style: 'Standard' }); }
     this.blocks.push({ name, base: { x: 0, y: 0, z: 0 }, entities: be });
-    this.push({ ...this.base(layer, o), type: 'DIMENSION', dimType: 1, flags: 1 | 32 | 128, block: name, style: 'Standard', attach: 5,
+    if (alt) this.altUnits.add(alt);
+    this.push({ ...this.base(layer, o), type: 'DIMENSION', dimType: 1, flags: 1 | 32 | 128, block: name, style: alt ? 'Standard-alt-' + alt : 'Standard', attach: 5,
       defPoint: this.pt(B), textMid: this.pt(middle), xline1: this.pt(a), xline2: this.pt(b), measurement: L * this.u, text: label, textRotation: rot });
   }
   /** a sheet item (res-sheets.js: line / fill / text in paper mm, P = p → p / ratio) → entities on `layer` (text on `textLayer`) */
@@ -274,6 +278,7 @@ class CadOut {
     })];
     const R = this.ratio * this.u;
     const ok = Number.isFinite(this.bb.x0);
+    const dimVars = { DIMSCALE: R, DIMTXT: annoMm('dimension'), DIMASZ: 1, DIMTSZ: 1, DIMEXO: 0.8, DIMEXE: 1.5, DIMGAP: 0.8, DIMTAD: 1, DIMTIH: 0, DIMTOH: 0, DIMLUNIT: this.metric ? 2 : 4, DIMDEC: this.metric ? 0 : 4, DIMZIN: this.metric ? 8 : 3 };
     return {
       version: 'AC1032', codepage: 'ANSI_1252',
       header: {
@@ -284,7 +289,7 @@ class CadOut {
       tables: {
         layers, linetypes: lts,
         styles: [{ name: 'Standard', font: 'arial.ttf', height: 0, widthFactor: 1 }, { name: 'Bold', font: 'arialbd.ttf', height: 0, widthFactor: 1 }],
-        dimstyles: [{ name: 'Standard', vars: { DIMSCALE: R, DIMTXT: annoMm('dimension'), DIMASZ: 1, DIMTSZ: 1, DIMEXO: 0.8, DIMEXE: 1.5, DIMGAP: 0.8, DIMTAD: 1, DIMTIH: 0, DIMTOH: 0, DIMLUNIT: this.metric ? 2 : 4, DIMDEC: this.metric ? 0 : 4, DIMZIN: this.metric ? 8 : 3 } }],
+        dimstyles: [{ name: 'Standard', vars: dimVars }, ...[...this.altUnits].sort().map((alt) => ({ name: 'Standard-alt-' + alt, vars: { ...dimVars, ...altStyleVars(alt, 1 / this.u) } }))],
       },
       blocks: [{ name: '*Model_Space', entities: this.ents }, { name: '*Paper_Space', entities: [] }, ...this.blocks],
       layouts: [], objects: [],
@@ -413,7 +418,7 @@ function drawPlanAll(out, sc, kindOf) {
   for (const d of sc.dims || []) {
     // offMm: paper mm; offPx: a set distance on screen, about 0.3 mm of paper each, as res-sheets.js planItems prints it (grid spacing dimensions)
     const off = d.offMm !== undefined ? d.offMm * out.view : d.offPx !== undefined ? d.offPx * 0.3 * out.view : d.off || 0;
-    out.dim({ a: d.a, b: d.b, off, witnesses: d.witnesses, text: d.text }, 'A-ANNO-DIMS', annoMm('dimension'), d.pen?.color ? { rgb: rgbInt(penRgb(d.pen.color)) } : {});
+    out.dim({ a: d.a, b: d.b, off, witnesses: d.witnesses, text: d.text, alt: d.alt }, 'A-ANNO-DIMS', annoMm('dimension'), d.pen?.color ? { rgb: rgbInt(penRgb(d.pen.color)) } : {});
   }
   for (const a of sc.annos || []) { const k = 1 / out.view; for (const it of annoItems(a.prims, (p) => [p[0] * k, p[1] * k], k)) out.item(it, 'A-ANNO-DIMS', 'A-ANNO-TEXT'); }   // 0.12.2 FX.717: angular dimensions, spot levels, text, leaders
   for (const r of sc.rooms || []) {

@@ -62,7 +62,16 @@ When a change would make the drawing show a second unit, BimCraft asks {{ui:Use 
 - {{ui:Yes, mix units}}: keep the mix. It is not asked again until you open the file again.
 - {{ui:Leave it as it was}}: the change is not made.
 
-While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensions in N units" and lists them, with a unit list and {{ui:Unify units}}. {{ui:Unify units}} takes every per-dimension setting off in one undo step, so all dimensions show the drawing's units again (or the unit you picked in that list, which also becomes the drawing's {{ui:Entry units}}).
+While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensions in N units" and lists them, with a unit list and {{ui:Unify units}}. {{ui:Unify units}} takes every per-dimension {{ui:Units}} setting off in one undo step (a dimension's {{ui:Second unit}} stays), so all dimensions show the drawing's units again (or the unit you picked in that list, which also becomes the drawing's {{ui:Entry units}}).
+
+## A second unit in brackets
+
+For drawings read in both systems, a dimension can write a second unit after the first: 12'-6" [381 cm]. Pick a dimension (a {{ui:Dimension}}, {{ui:Chained dimension}}, {{ui:Spot level}}, or a wall's own dimension) and use the lists in {{ui:Properties}}:
+
+- {{ui:Second unit, whole drawing}}: every dimension you have put on a plan or drafting view, and every one you add there, shows this unit in brackets. It is saved in the IFC file.
+- {{ui:Second unit}}: this dimension only. {{ui:As the drawing}} (the default), {{ui:None}}, or a unit of its own.
+
+A second unit that is the same as the dimension's own is not written twice. A spot level writes any metric second unit in meters, and one that already reads in meters, centimeters or millimeters shows no metric second unit. Where both do not fit between the extension lines, the plan and its PDF show the first unit alone (a sheet, and a plan printed through a pen table, write both). On a view with no scale of its own, zoom in to see both on screen. The view's own wall dimensions, the figures of elevations and sections, and grid spacing figures do not show it. In a DWG or DXF file each dimension carries its whole text, the second unit included even where the plan leaves it out. At true size, a dimension with a second unit takes a copy of the Standard dimension style with alternate units turned on (for centimeters, Standard-alt-cm); a spot level is written as text.
 
 ## Text and leader
 

@@ -203,7 +203,8 @@ export function applySetup(model, setup) {
     const p = (q) => ({ ...q, x: q.x * k, y: q.y * k });
     header = { ...header, INSUNITS: U.insunits, MEASUREMENT: U.metric, LUNITS: U.lunits, LUPREC: U.prec, LTSCALE: header.LTSCALE * k,
       ...(header.EXTMIN ? { EXTMIN: p(header.EXTMIN), EXTMAX: p(header.EXTMAX) } : {}) };
-    dimstyles = dimstyles.map((d) => ({ ...d, vars: { ...d.vars, DIMSCALE: d.vars.DIMSCALE * k, DIMLUNIT: U.lunits, DIMDEC: U.prec, DIMZIN: U.zin } }));
+    // 0.13 MU.2: the second unit's factor is per unit of the file, so it moves the other way
+    dimstyles = dimstyles.map((d) => ({ ...d, vars: { ...d.vars, DIMSCALE: d.vars.DIMSCALE * k, DIMLUNIT: U.lunits, DIMDEC: U.prec, DIMZIN: U.zin, ...(d.vars.DIMALT ? { DIMALTF: d.vars.DIMALTF / k } : {}) } }));
   }
   return { ...model, header, tables: { ...model.tables, layers: [...table.values()], linetypes, styles, dimstyles }, blocks };
 }

@@ -45,6 +45,7 @@ import { panButton, wheelFactor, wheelAlwaysZoom } from './input-mouse.js';   //
 import { pointInRing as inPoly } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { lookFill } from './looks.js';   // MW.63: the look's colour for an element
 import { turnPt, unturnPt, turnMatrix, northArrow, setActiveTurn } from './plan-turn.js';   // MW.246: a view turned on the page
+import { withoutAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 const WELD_INK = '#e8590c';   // 0.14: weld lines (ifc-welds.js WELD_COLOR)
 const TOKENS = ['--ink', '--ink-2', '--line', '--grid', '--grid-minor', '--sheet', '--sheet-2', '--action', '--poche', '--layer-blue', '--layer-red', '--layer-ochre',
   '--layer-green', '--layer-orange', '--layer-magenta', '--layer-violet', '--layer-cyan'];   // 0.6 DF.29: pipe and duct systems' colours
@@ -728,8 +729,9 @@ export class PlanView {
     g.save(); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2); g.rotate(ang);
     g.textAlign = 'center'; g.textBaseline = 'bottom';
     if (this.scene.anno) g.font = this.annoPx('dimension', 10) + 'px system-ui, sans-serif';   // 0.10 BK.10 // i18n-ignore: a CSS font
-    const tw = g.measureText(d.text).width;
-    if (tw + 6 < Math.hypot(b.x - a.x, b.y - a.y)) { g.fillStyle = this.colors()['--sheet'] || '#fff'; g.globalAlpha = 0.85; const th = this.scene.anno ? this.annoPx('dimension', 10) * 1.3 : 13; g.fillRect(-tw / 2 - 2, -2 - th, tw + 4, th); g.globalAlpha = 1; g.fillStyle = color; g.fillText(d.text, 0, -3); }
+    const room = Math.hypot(b.x - a.x, b.y - a.y), words = d.alt && g.measureText(d.text).width + 6 >= room ? withoutAlt(d.text) : d.text;   // MU.2: the first unit still shows
+    const tw = g.measureText(words).width;
+    if (tw + 6 < room) { g.fillStyle = this.colors()['--sheet'] || '#fff'; g.globalAlpha = 0.85; const th = this.scene.anno ? this.annoPx('dimension', 10) * 1.3 : 13; g.fillRect(-tw / 2 - 2, -2 - th, tw + 4, th); g.globalAlpha = 1; g.fillStyle = color; g.fillText(words, 0, -3); }
     g.restore();
   }
   drawOverlay(g, C, S, path) {
