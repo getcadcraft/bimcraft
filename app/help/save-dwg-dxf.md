@@ -79,7 +79,7 @@ Every plan, the four elevations and every section go into one drawing, each with
 - **Lines keep their weight, dash and color.** A pen you set for the view (see [Pens](topic:trace-pens-stairs-obj)) keeps its weight, dash and color on that object. Solid fills are solid hatches.
 - **Door swings are arcs** and grid bubbles are circles, not short straight lines.
 - **Text is text** (Arial, and Arial Bold for room names and grid tags), as high as it prints on paper times the scale. At 1:100, text 2 mm high on paper is 200 mm high in the drawing.
-- **Dimensions are dimensions.** Each one keeps its two points, where its line sits and the text BimCraft shows. The drawing's Standard dimension style is set for the same scale, with ticks.
+- **Dimensions are dimensions.** Each one keeps its two points, where its line sits and its whole text (a second unit is written even where the plan leaves it out). The drawing's Standard dimension style is set for the same scale, with ticks. A dimension with a [second unit in brackets](topic:plan-dimensions) takes a copy of that style with alternate units on (Standard-alt-cm for centimeters).
 - The scale used for the text is the one the plan prints at ({{ui:Print}} on the plan's bar). The status bar says which, for example *Saved the plan as DWG (AutoCAD 2018), with text and dimensions sized for 1:100.*
 
 ## Sheets as laid out
