@@ -510,6 +510,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
 
   const api = {
     get active() { return docked(); },
+    get tabs() { return tracks(); },   // this layout shows views as tabs (with or without a ribbon)
     attach(e) { engine = e; },
     refresh: soon, stageChanged: soon, opened: () => { if (tracks()) opened(); else soon(); }, state: snapshot,
     propertiesChanged: soon,

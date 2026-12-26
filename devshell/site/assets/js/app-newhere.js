@@ -8,6 +8,10 @@
  *
  * Opens from any [data-newhere-open] button (the Help panel and the Vector Help menu carry one), window event 'cc-newhere-open', or by
  * itself once, as a one-line offer, the first time a person opens any app (unless Settings › Global › First-time tours is off).
+ * An app with more than one way of working lists its answers as window.ccShellWork (then fires 'cc-shell-work'): the card gets that
+ * question as its first step, and on the app's first visit it comes with it, in place of the one-line offer.
+ *   ccShellWork = { app, title(), text(), answers() → [{ id, icon, name, what }], current() → id | '', due?() (ask by itself),
+ *                   choose(id), note?(id) → Node | null }
  * localStorage cc-newhere = 'done' | 'skipped' (shared by every app, like cc-tours); Settings' Reset does not touch it.
  * window.cadcraftNewHere = { open(step?), close(), mark(selector | element), unmark() } (mark/unmark: the same ring for a teacher's step, BK.168). Words: shell.newhere.* in assets/lang/shell. Nothing is sent anywhere.
  */
@@ -85,6 +89,27 @@
     el.click();
     if (!dlg) setTimeout(function () { lift(); }, 60);   // a side panel (Help) stays open beside the card
     return true;
+  }
+
+  /* ---------------- how do you want to work? (an app that lists answers) ---------------- */
+  var ASKED = KEY + '.work.' + APP;   // the question was put to this person in this app: it does not come by itself again
+  function ways() { var w = window.ccShellWork; try { return w && (!w.app || w.app === APP) && w.answers().length ? w : null; } catch (e) { return null; } }
+  /** The card should come by itself for the question: the app says it is owed and this person has not had it here. */
+  function owed() { var w = ways(); return !!w && !get(ASKED) && !w.current() && (!w.due || !!w.due()); }
+  function asked() { if (ways() && STEPS.some(function (s) { return s.id === 'work'; })) put(ASKED, '1'); }
+  function work() {
+    var w = ways(), more = h('div', { 'aria-live': 'polite' });
+    function show(id) { var n = id && w.note ? w.note(id) : null; more.replaceChildren.apply(more, n ? [n] : []); }
+    var list = h('div', { class: 'nh-ways', role: 'radiogroup', 'aria-label': w.title() });
+    w.answers().forEach(function (a) {
+      function pick() { put(ASKED, '1'); w.choose(a.id); show(a.id); setTimeout(lift, 120); }
+      // a click on the answer in force sets its screen up again (no change event then)
+      var input = h('input', { type: 'radio', name: 'nh-way', value: a.id, onchange: pick, onclick: function () { if (w.current() === a.id) pick(); } });
+      input.checked = w.current() === a.id;
+      list.append(h('label', { class: 'nh-way', 'data-way': a.id }, input, icon(a.icon), h('span', {}, h('strong', { text: a.name }), h('small', { text: a.what }))));
+    });
+    show(w.current());
+    return [h('p', { text: w.text() }), list, more];
   }
 
   /* ---------------- the steps ---------------- */
@@ -201,6 +226,9 @@
       // Rail and Focus, where this app offers them (the layout engine knows what the page has)
       var offered = (window.ccWorkspaceEngine && window.ccWorkspaceEngine.layouts ? window.ccWorkspaceEngine.layouts() : []).filter(function (l) { return l.ok; }).map(function (l) { return l.key; });
       ['rail', 'focus'].forEach(function (v) { if (offered.indexOf(v) >= 0) sel.append(h('option', { value: v, selected: ws.get() === v }, T('shell.ws.' + (v === 'rail' ? 'toolrail' : v)))); });
+      // the layout in use when it is none of those (an answer to "how do you want to work" can pick one): by its own name
+      var now = ws.get(), mine = (window.ccWorkspaceEngine && window.ccWorkspaceEngine.layouts ? window.ccWorkspaceEngine.layouts() : []).filter(function (l) { return l.key === now; })[0];
+      if (mine && ['standard', 'docked', 'toolbox', 'rail', 'focus'].indexOf(now) < 0) sel.append(h('option', { value: now, selected: true }, mine.name));
       kids.push(h('label', { class: 'nh-field', for: 'nh-layout' }, h('span', { text: T('shell.newhere.settings.layout') }), sel),
         h('p', { class: 'nh-note', text: T('shell.newhere.settings.layout.what') }));
     }
@@ -238,7 +266,7 @@
     var pick = APPS[task];
     // offered once: the card itself comes once, and taking the tour closes it
     var tour = window.ccScreenTour && window.ccScreenTour.has && window.ccScreenTour.has()
-      ? h('p', {}, h('button', { type: 'button', class: 'nh-btn', 'data-k': 'tour', onclick: function () { close('done'); window.ccScreenTour.open(); } }, icon('signpost-2'), ' ', L('done.tour', 'Tour of the screen')))
+      ? h('p', {}, h('button', { type: 'button', class: 'nh-btn', 'data-k': 'tour', onclick: function () { asked(); close('done'); window.ccScreenTour.open(); } }, icon('signpost-2'), ' ', L('done.tour', 'Tour of the screen')))
       : null;
     return [
       tour,
@@ -251,6 +279,7 @@
     ];
   }
   var ALL = [
+    { id: 'work', make: work, title: function () { return ways().title(); }, has: function () { return !!ways(); } },
     { id: 'welcome', make: welcome },
     { id: 'pick', make: pick, title: function () { return L('pick.h', 'Choose your layout'); }, has: function () { return looks().length > 0; } },
     { id: 'apps', make: apps },
@@ -276,7 +305,7 @@
   }
 
   /* ---------------- open / close ---------------- */
-  function open(step) {
+  function open(step, quiet) {   // quiet: it came by itself, so the keyboard stays where it was
     removeOffer();
     if (root.dataset.open !== '1') returnFocus = document.activeElement;
     root.dataset.open = '1';
@@ -284,7 +313,7 @@
     at = Math.max(0, Math.min(STEPS.length - 1, step | 0));
     var t = parseInt(get(KEY + '.task'), 10); if (t >= 0 && t < APPS.length) task = t; else task = Math.max(0, APPS.indexOf(APP));
     render(); lift();
-    (nextBtn || root).focus({ preventScroll: true });
+    if (!quiet) (nextBtn || root).focus({ preventScroll: true });
   }
   function close(how) {
     firstStart = false;
@@ -292,11 +321,11 @@
     root.dataset.open = '0'; hide();
     try { if (returnFocus && returnFocus.focus) returnFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ }
   }
-  nextBtn.addEventListener('click', function () { if (at >= STEPS.length - 1) close('done'); else { at++; render(); } });
+  nextBtn.addEventListener('click', function () { if (at >= STEPS.length - 1) { asked(); close('done'); } else { at++; render(); } });
   backBtn.addEventListener('click', function () { if (at > 0) { at--; render(); } });
-  skipBtn.addEventListener('click', function () { close('skipped'); });
-  root.querySelector('[data-newhere-close]').addEventListener('click', function () { close(get(KEY) ? null : 'skipped'); });
-  root.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(get(KEY) ? null : 'skipped'); } });   // typing here never reaches the app's keys
+  skipBtn.addEventListener('click', function () { asked(); close('skipped'); });
+  root.querySelector('[data-newhere-close]').addEventListener('click', function () { asked(); close(get(KEY) ? null : 'skipped'); });
+  root.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); asked(); close(get(KEY) ? null : 'skipped'); } });   // typing here never reaches the app's keys
   window.addEventListener('resize', function () { if (shown()) mark(ringFor(at)); });
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-newhere-open]'); if (b) { e.preventDefault(); open(0); } });
   window.addEventListener('cc-newhere-open', function (e) { open(e && e.detail && e.detail.step); });
@@ -309,9 +338,13 @@
   // The first-start card (opened from the offer) leaves too once drawing starts; one opened from Help stays. Nothing is recorded.
   window.addEventListener('cc-work-started', function () { working = true; removeOffer(); });
   window.addEventListener('cc-work-started', function () { if (firstStart && root.dataset.open === '1') { returnFocus = null; close(null); } });
+  var looked = false;
   function maybeOffer() {
-    if (working || get(KEY) || get(TOURS) === 'off' || root.dataset.open === '1') return;
+    looked = true;
+    var question = owed();
+    if (working || (get(KEY) && !question) || get(TOURS) === 'off' || root.dataset.open === '1') return;
     if (document.querySelector('dialog[open], [data-autosave-dialog]')) { setTimeout(maybeOffer, 4000); return; }   // a dialog, or the recovery card at the same corner
+    if (question) { open(0, true); firstStart = true; return; }
     // the question ("New to SuperCad Studio?") in bold: up to the first ? in any locale, so translations keep working (owner 2026-11-12)
     var said = T('shell.newhere.offer', { app: root.dataset.name || '' }), q = said.search(/[?？]/) + 1;
     var line = h('p');
@@ -319,13 +352,17 @@
     offer = h('div', { class: 'nh-offer tour-toast', role: 'region', 'aria-label': T('shell.newhere.title') },
       line,
       h('div', { class: 'nh-offer-bar' },
-        h('button', { type: 'button', class: 'nh-btn nh-quiet', 'data-k': 'no', onclick: function () { put(KEY, 'skipped'); removeOffer(); } }, T('shell.newhere.offer.no')),
+        h('button', { type: 'button', class: 'nh-btn nh-quiet', 'data-k': 'no', onclick: function () { put(KEY, 'skipped'); put(ASKED, '1'); removeOffer(); } }, T('shell.newhere.offer.no')),
         h('button', { type: 'button', class: 'nh-btn', 'data-k': 'start', onclick: function () { open(0); firstStart = true; } }, T('shell.newhere.offer.start'))));   // Show me around far right (owner 2026-11-12)
     offer.setAttribute('popover', 'manual'); document.body.append(offer);
     try { offer.showPopover(); } catch (e) { /* no popover support: it sits in the page */ }
   }
   // after the app has settled; never while the person is in the middle of something modal
-  if (!/[?&]nonewhere\b/.test(location.search)) setTimeout(maybeOffer, 3500);
+  if (!/[?&]nonewhere\b/.test(location.search)) {
+    setTimeout(maybeOffer, 3500);
+    // an app that was slower than that with its answers: look again, after a recovery card or a dialog has had time to show
+    window.addEventListener('cc-shell-work', function () { if (looked) setTimeout(function () { if (owed()) { removeOffer(); maybeOffer(); } }, 1500); });
+  }
 
   window.cadcraftNewHere = { open: open, close: function () { close(null); }, mark: mark, unmark: unmark };
 })();

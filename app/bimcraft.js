@@ -283,6 +283,7 @@ import { mountFixups } from './ifc-fixups-ui.js';   // 0.14 MW.432: IFC fix-ups,
 import { mountIfcOpen } from './ifc-open-ui.js';
 import { mountSettingsFiles } from './settings-files-ui.js';
 import { mountNewBuilding } from './new-building-ui.js';
+import { mountHowWork, showModel } from './how-work.js';
 import { mountLibraryDrop } from './library-drop-ui.js';
 import { safe as safeGfx, setStored as setSafeStored, withoutWord } from './gfx-safe.js';   // MW.1058
 import { setSkipPixels } from './view-motion.js';   // MW.963
@@ -677,13 +678,13 @@ function init(root) {
   });
   const settingsDlg = document.querySelector('[data-app-settings]');
   if (settingsDlg) bindWorkStyle(settingsDlg, t);   // 0.9 D8.12: Settings › BimCraft › Working style (work-style-ui.js)
+  ST.howWork = mountHowWork({ t, settingsDlg, view: (how) => showModel(how, ST), refresh: () => ST.rereadSettings?.() });   // "How do you want to work?" (how-work.js)
   mountMachineCard(settingsDlg);
   if (settingsDlg) {
     syncSettingsForm();
     // The shared dialog has no open event: watch its open attribute, so the fields show what is stored (another tab may
     // have changed it).
-    new MutationObserver(() => {
-      if (!settingsDlg.open) return;
+    const reread = () => {
       try {
         const v = JSON.parse(localStorage.getItem('bimcraft.settings') || '{}') || {};
         if (typeof v.spaces === 'boolean') settings.spaces = v.spaces;
@@ -708,7 +709,9 @@ function init(root) {
       } catch (e) { /* keep what this tab has */ }
       syncSettingsForm();
       applyAssist();
-    }).observe(settingsDlg, { attributes: true, attributeFilter: ['open'] });
+    };
+    new MutationObserver(() => { if (settingsDlg.open) reread(); }).observe(settingsDlg, { attributes: true, attributeFilter: ['open'] });
+    ST.rereadSettings = reread;   // the welcome card changes a setting with the dialog shut (how-work.js)
     settingsDlg.addEventListener('change', (e) => {
       const t = e.target;
       if (t.name === 'bcSpaces') settings.spaces = t.checked;
