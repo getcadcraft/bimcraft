@@ -50,11 +50,10 @@ export function showModel(how, ST, frame = (f) => requestAnimationFrame(f)) {
 
 export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh = () => {}, win = window, used = USED }) {
   const doc = win.document;
-  const read = (k) => { try { return win.localStorage.getItem(k); } catch { return null; } };
-  const keep = (k, v) => { try { if (v === null) win.localStorage.removeItem(k); else win.localStorage.setItem(k, v); } catch { /* private window */ } };
-  const stored = () => answerOf(read(KEY))?.id || '';
-  let held = stored();   // a private window keeps the answer for this visit only
-  const current = () => stored() || held;
+  const unstored = new Map();   // what blocked or full storage did not take: kept for this visit, and newer than what is stored
+  const read = (k) => { if (unstored.has(k)) return unstored.get(k); try { return win.localStorage.getItem(k); } catch { return null; } };
+  const keep = (k, v) => { try { if (v === null) win.localStorage.removeItem(k); else win.localStorage.setItem(k, v); unstored.delete(k); } catch { unstored.set(k, v); } };
+  const current = () => answerOf(read(KEY))?.id || '';
   // a first visit is owed the question, also when this visit ends before the answer
   if (!used) keep(OWED, '1');
   const due = () => !current() && !win.navigator?.webdriver && (!used || read(OWED) === '1');   // not by itself under automation (page tests)
@@ -96,7 +95,6 @@ export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh =
 
   function choose(id) {
     const a = answerOf(id);
-    held = a ? a.id : '';
     keep(KEY, a ? a.id : null);
     if (a) {
       const ws = win.ccShellWorkspace;
@@ -136,6 +134,11 @@ export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh =
   select?.addEventListener('change', () => choose(select.value));
   settingsDlg?.querySelector('[data-bc-howwork-ask]')?.addEventListener('click', () => { settingsDlg.close(); win.cadcraftNewHere?.open(0); });
   sync();
+  // another tab changed something, or the storage was cleared
+  win.addEventListener?.('storage', (e) => {
+    if (e.key === null) unstored.clear(); else unstored.delete(e.key);
+    if (e.key === null || e.key === KEY) sync();
+  });
 
   win.ccShellWork = {
     app: 'bimcraft',

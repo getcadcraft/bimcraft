@@ -17,7 +17,7 @@ The first time BimCraft opens in a browser, a card asks **How do you want to wor
 | In simple 3D | Simple | 3D |
 | In 2D drafting | PRO-cad1 Ribbon | The floor plan; a DWG or DXF opens in 2D |
 
-A new building always opens on its floor plan, ready to draw, whatever the answer. A model without levels stays in 3D. On a phone only the assistant answer changes the screen layout (Rail is made for small screens too); every answer still sets how a model opens.
+A new building always opens on its floor plan, ready to draw, whatever the answer. A model without levels stays in 3D. On a phone only the assistant answer has its own screen layout (Rail is made for small screens too), and the other answers' layouts show on a wider screen. Every answer still sets how a model opens.
 
 With an assistant, the card also says how one connects and has the same tick as Settings for letting assistants use BimCraft. It stays empty until you tick it. See [Let an AI assistant work with your model](topic:assistants).
 

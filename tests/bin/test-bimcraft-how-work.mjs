@@ -206,6 +206,35 @@ section('Settings › BimCraft › How you work');
   ok(asked.length > 8 && missing.length === 0, 'every word it shows is in en.json with its context', missing);
 }
 
+section('another tab, and storage that cannot be written');
+{
+  const v = visit({ 'bimcraft.howwork': 'model' }, { card: false }), m = mount(v);
+  const select = m.dlg.els['[name="bcHowWork"]'], said = m.dlg.els['[data-bc-howwork-what]'];
+  v.store['bimcraft.howwork'] = 'simple';   // as another tab would
+  v.hub.dispatchEvent({ type: 'storage', key: 'bimcraft.howwork' });
+  ok(select.value === 'simple' && said.textContent === t('howwork.simple.what'), 'an answer changed in another tab shows in Settings', [select.value, said.textContent]);
+  delete v.store['bimcraft.howwork'];
+  v.hub.dispatchEvent({ type: 'storage', key: null });
+  ok(select.value === '' && said.textContent === '', 'and so does a cleared storage', select.value);
+
+  const shut = visit({}, { card: false });
+  shut.win.localStorage = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } };
+  const b = mount(shut);
+  b.how.choose('drafting'); b.how.choose('model');
+  ok(b.dlg.dwg === '3d' && b.how.current() === 'model', 'blocked storage: leaving drafting still gives the 3D start of a DWG back', [b.dlg.dwg, b.how.current()]);
+
+  const full = visit({ 'bimcraft.howwork': 'model' }, { card: false });
+  full.win.localStorage = Object.assign(storageOf(full.store), { setItem: () => { throw new Error('full'); } });
+  const u = mount(full), list = u.dlg.els['[name="bcHowWork"]'];
+  list.value = 'drafting'; list.emit('change');
+  ok(list.value === 'drafting' && u.how.current() === 'drafting', 'full storage: a new pick stays for the visit', [list.value, u.how.current()]);
+  list.value = 'simple'; list.emit('change');
+  ok(u.dlg.dwg === '3d', 'and leaving drafting there gives the 3D start back', u.dlg.dwg);
+  full.store['bimcraft.howwork'] = 'assistant';
+  full.hub.dispatchEvent({ type: 'storage', key: 'bimcraft.howwork' });
+  ok(list.value === 'assistant', 'a later change in another tab is the newer one', list.value);
+}
+
 section('the welcome card asks on a first visit');
 {
   const { v, m } = start();
