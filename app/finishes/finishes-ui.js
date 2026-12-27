@@ -19,6 +19,7 @@ import { el } from '../ui-util.js';
 import { ModelWriter } from '../model-write.js';
 import { lenMark, fmtArea, fmtLen, unitMark, parseLen } from '../model-units.js';
 import * as F from './wall-finishes.js';
+import { objectUnits, unitFmt } from '../object-units.js';   // 0.13 MU.3: units per object
 import * as M from './lib/model.js';
 import { MATERIAL_DEFAULTS } from './lib/schedule.js';
 import { WORDS } from './words.js';
@@ -45,6 +46,7 @@ export function mountWallFinishes(modelUi) {
     return { w, doc, rows, S };
   };
   const wall = (D) => { const g = picked()[0]; return g ? D.rows.walls.find((x) => x.guid === g) || null : null; };
+  const lenAt = (D, g) => unitFmt(objectUnits(D.w).byGuid.get(g), units(), len);   // MU.3: a wall's or opening's own units
   const errText = (e) => (e?.key ? t(e.key) : String(e?.message || e));
   /** Run a change of the document as ONE undo step; a refusal says why and changes nothing. */
   function change(fn, label, okNote = '') {
@@ -74,7 +76,8 @@ export function mountWallFinishes(modelUi) {
     if (!picked().length) return [el('p', { className: 'bc-wf-note', 'data-wf-pick': '' }, t('wfin.pick'))];
     if (!wl) return [el('p', { className: 'bc-wf-err' }, t('wfin.curved'))];
     const info = F.wallFaceInfo(D.w, wl.guid, R.face, D.rows);
-    out.push(el('p', { className: 'bc-wf-note' }, t('wfin.wall', { name: wl.name || wl.guid.slice(0, 6), len: len(wl.len), height: len(wl.height) })));
+    const L = lenAt(D, wl.guid);
+    out.push(el('p', { className: 'bc-wf-note' }, t('wfin.wall', { name: wl.name || wl.guid.slice(0, 6), len: L(wl.len), height: L(wl.height) })));
     const seg = el('div', { className: 'bc-wf-seg', role: 'group', 'aria-label': t('wfin.tab.face') });
     for (const f of ['left', 'right']) seg.append(btn(t('wfin.face.' + f), () => { R.face = f; R.zone = null; render(); }, { 'data-wf-face': f, 'aria-pressed': String(R.face === f) }));
     out.push(seg);
@@ -89,7 +92,7 @@ export function mountWallFinishes(modelUi) {
       const r = rows.find((x) => x.zone === z.id);
       if (!r) continue;
       const li = el('li', { className: 'bc-wf-zone', 'data-wf-zone': z.id, 'aria-current': String(R.zone === z.id) },
-        el('span', {}, (z.name || z.id) + ' · ' + r.typeName, el('small', {}, r.lost ? t('wfin.zone.lost') : t('wfin.zone.line', { area: area(r.net), size: len(r.rect.s1 - r.rect.s0) + ' × ' + len(r.rect.v1 - r.rect.v0) }) + (r.clipped ? ' · ' + t('wfin.zone.clipped') : ''), r.tiles ? el('small', {}, r.tiles.estimated ? t('wfin.count.est', r.tiles) : t('wfin.count', r.tiles)) : null)),
+        el('span', {}, (z.name || z.id) + ' · ' + r.typeName, el('small', {}, r.lost ? t('wfin.zone.lost') : t('wfin.zone.line', { area: area(r.net), size: L(r.rect.s1 - r.rect.s0) + ' × ' + L(r.rect.v1 - r.rect.v0) }) + (r.clipped ? ' · ' + t('wfin.zone.clipped') : ''), r.tiles ? el('small', {}, r.tiles.estimated ? t('wfin.count.est', r.tiles) : t('wfin.count', r.tiles)) : null)),
         el('span', {}, btn('↑', () => change((d) => M.withZoneMoved(d, wl.guid, R.face, z.id, 'up')), { className: 'bc-wf-mini', title: t('wfin.zone.up'), 'aria-label': t('wfin.zone.up') }),
           btn('↓', () => change((d) => M.withZoneMoved(d, wl.guid, R.face, z.id, 'down')), { className: 'bc-wf-mini', title: t('wfin.zone.down'), 'aria-label': t('wfin.zone.down') }),
           btn('×', () => { if (R.zone === z.id) R.zone = null; change((d) => M.withoutZone(d, wl.guid, R.face, z.id), t('wfin.title'), t('wfin.removed')); }, { className: 'bc-wf-mini', title: t('wfin.zone.remove'), 'aria-label': t('wfin.zone.remove'), 'data-wf-remove': z.id })));
@@ -141,7 +144,7 @@ export function mountWallFinishes(modelUi) {
     if (startKind === 'corner') blk.push(field(t('wfin.setout.start'), select('so.corner', ['bl', 'br', 'tl', 'tr'].map((x) => [x, t('wfin.corner.' + x)]), k('corner', so.start.corner || 'bl'))));
     if (startKind === 'opening') {
       if (!wl.openings.length) blk.push(el('p', { className: 'bc-wf-note' }, t('wfin.opening.none')));
-      else blk.push(el('div', { className: 'bc-wf-row' }, field(t('wfin.opening'), select('so.opening', wl.openings.map((o) => [o.id, o.kind + ' ' + len(o.offset) + ' / ' + len(o.width)]), k('opening', so.start.opening || wl.openings[0].id))),
+      else blk.push(el('div', { className: 'bc-wf-row' }, field(t('wfin.opening'), select('so.opening', wl.openings.map((o) => [o.id, o.kind + ' ' + lenAt(D, o.id)(o.offset) + ' / ' + lenAt(D, o.id)(o.width)]), k('opening', so.start.opening || wl.openings[0].id))),
         field(t('wfin.setout.start'), select('so.edge', ['left', 'right', 'top', 'bottom'].map((x) => [x, t('wfin.edge.' + x)]), k('edge', so.start.edge || 'right')))));
     }
     if (startKind === 'point') blk.push(el('div', { className: 'bc-wf-row' }, field(t('wfin.along'), input('so.s', k('s', len(so.start.s ?? row.rect.s0)))), field(t('wfin.up'), input('so.v', k('v', len(so.start.v ?? row.rect.v0))))));
@@ -228,7 +231,8 @@ export function mountWallFinishes(modelUi) {
     const wl = wall(D);
     if (wl) {
       const th = (f) => D.S.rows.filter((r) => r.wall === wl.guid && r.face === f && !r.lost).reduce((m, r) => Math.max(m, r.thickness), 0), l = th('left'), r = th('right');
-      out.push(el('p', { className: 'bc-wf-note', 'data-wf-finished': '' }, t('wfin.finished', { raw: len(wl.t), left: len(l), right: len(r), total: len(M.finishedWall(wl, l, r).finished) })));
+      const L = lenAt(D, wl.guid);
+      out.push(el('p', { className: 'bc-wf-note', 'data-wf-finished': '' }, t('wfin.finished', { raw: L(wl.t), left: L(l), right: L(r), total: L(M.finishedWall(wl, l, r).finished) })));
     }
     return out;
   }
