@@ -111,7 +111,14 @@ export function mountWalkMeasure(ctx) {
     if (!ST.viewer || (ST.mode !== 'ifc' && !ST.pc?.has())) return;
     if (ST.placing) stopPlacing();
     ST.meas = { mode: kind, a: null, items: [], hover: null };
-    ST.viewer.measuring = { move: (x, y) => { ST.meas.hover = measureHit(x, y); redrawMeasure(); }, click: measureClick };
+    // on a large element the viewer builds what snapping needs in a worker (PERF.81): look again when it is there
+    let at = null;
+    const look = (x, y) => {
+      at = [x, y];
+      ST.meas.hover = measureHit(x, y, () => { if (ST.viewer?.measuring?.move === look && ST.meas) look(...at); });
+      redrawMeasure();
+    };
+    ST.viewer.measuring = { move: look, click: measureClick };
     ui.canvasWrap.classList.add('is-measuring');
     ctx.um.bar.hidden = false;
     syncMeasureBar();
@@ -170,7 +177,7 @@ export function mountWalkMeasure(ctx) {
     syncMeasureBar();
     redrawMeasure();
   }
-  function measureHit(x, y) {
+  function measureHit(x, y, later = null) {
     if (ST.meas?.mode === 'runends') {   // the pointer snaps to the nearest run end on screen (the same snap call, another source)
       const all = runEnds();
       const shown = ST.viewer.explode ? all.map((e) => ({ ...e, p: drawn(e.p, endKey(e)), of: e })) : all;
@@ -179,7 +186,7 @@ export function mountWalkMeasure(ctx) {
       const end = f.end.of || f.end;
       return { key: endKey(end), point: f.end.p, home: end.p, snap: 'runend', end, face: null };
     }
-    const hit = ST.viewer.measureAt(x, y);
+    const hit = ST.viewer.measureAt(x, y, later);
     if (!hit) return hit;
     const h = { ...hit, home: hit.snap === 'cloud' ? hit.point : home(hit.point, hit.key) };
     if (!ST.meas?.a || ST.meas.mode !== 'distance' || h.snap === 'vertex') return h;

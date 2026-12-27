@@ -3,7 +3,8 @@
 /**
  * test-bimcraft-measure-first.mjs — the tables Measure builds the first time the pointer goes onto an element (PERF.81):
  * positions welded by number give what the string keys they replaced gave — the same feature edges, corners, triangle
- * under the pointer and flat face, in the same order.
+ * under the pointer and flat face, in the same order — and a worker of the shared pool, given one element on its own,
+ * sends back the same tables the page builds.
  *
  *   node bin/test-bimcraft-measure-first.mjs [--build dev|x.y] [--verbose]
  *
@@ -117,6 +118,42 @@ for (const [name, b] of cases) {
     }
     ok(differ === 0 && largest > 2, `element ${r}: ${faces} flat faces the same as before (up to ${largest} triangles)`);
   }
+}
+
+console.log('\n== one element on its own, and in a worker');
+{
+  const { createPool } = await import(pathToFileURL(path.join(APP, 'compute/pool.js')).href);
+  const { nodeMakeWorker } = await import(pathToFileURL(path.join(REPO, 'tools/compute-test/node-pool.mjs')).href);
+  const pool = createPool({ workerUrl: pathToFileURL(path.join(APP, 'compute/pool-worker.js')).href, size: 1, makeWorker: nodeMakeWorker });
+  const matrix = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 5.5, 2, -3, 1];   // turned a quarter and moved
+  const place = (p) => [p[2] + 5.5, p[1] + 2, -p[0] - 3];
+  for (const [name, b] of cases) {
+    const { positions: P, indices: I, elems: E } = b, r = 1, t0 = E.t0[r], tn = E.tn[r];
+    const here = M.hoverTables({ positions: P, indices: I, matrix, t0, tn });
+    const plain = V.runEdges(P, I, t0, tn, 30), placed = [];
+    for (let i = 0; i < plain.length; i += 3) placed.push(...place([plain[i], plain[i + 1], plain[i + 2]]));
+    const copy = M.elementCopy(P, I, t0, tn), lo = copy.lo;
+    ok(lo > 0 && copy.indices.length === tn * 3 && copy.positions.length < P.length, `${name}: the copy holds only the element`);
+    const there = await pool.run(pathToFileURL(path.join(APP, 'measure.js')).href, 'hoverTables', { positions: copy.positions, indices: copy.indices, matrix },
+      { transfer: [copy.positions.buffer, copy.indices.buffer] });
+    there.corners.lo += lo;
+    ok(here.edges.length > 0 && same(here.edges, placed), `${name}: the edges are placed by the element's matrix`);
+    ok(same(there.edges, here.edges) && same(there.points, here.points) && there.corners.lo === here.corners.lo
+      && same(there.corners.head, here.corners.head) && same(there.corners.next, here.corners.next)
+      && ['eid', 'start', 'list'].every((k) => same(there.faces[k], here.faces[k])), `${name}: the worker's tables are the page's`);
+    const fresh = { ...b, positions: P.slice() };   // its own tables, so the worker's can be taken
+    M.adoptFaces(fresh, r, there.faces);
+    let differ = 0;
+    for (let t = t0; t < t0 + tn; t += 11) {
+      const got = M.faceRegion(fresh, r, t), want = M.faceRegionSlow(fresh, r, t);
+      if (!Object.is(got.area, want.area) || !same(got.tris, want.tris)) differ++;
+    }
+    const find = M.cornerTable(I, t0, tn, there.corners), want = M.cornerTable(I, t0, tn);
+    let wrong = 0;
+    for (let t = t0; t < t0 + tn; t++) if (find(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]) !== want(I[t * 3], I[t * 3 + 1], I[t * 3 + 2])) wrong++;
+    ok(differ === 0 && wrong === 0, `${name}: flat faces and the triangle under the pointer from the worker's tables`);
+  }
+  pool.close();
 }
 
 console.log('\n== weld');

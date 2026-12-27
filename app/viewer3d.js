@@ -49,7 +49,7 @@ import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies, thinCopy } 
 import { watchMotion, skipPixels } from './view-motion.js';   // MW.963
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
 import { KEY_SPAN } from './ifc-model.js';
-import { runOf, runEdges, faceRegion, snapTo, cornerTable, corners } from './measure.js';
+import { runOf, faceRegion, snapTo, cornerTable, adoptFaces, hoverTables, elementCopy } from './measure.js';
 import { BvhWorkers } from './bvh-build.js';   // picking trees built off the page's thread
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
@@ -66,6 +66,7 @@ const CLIP_EPS = 0.0005;   // m: section planes sit this far outside the kept pa
 
 const EDGE_LIMIT = 1500000;   // skip edge lines above this many triangles (memory)
 const SLOW_HIT = 1000000;   // triangles still without a picking tree above which a look under a moving pointer waits (hitsPending)
+const LARGE = 20000;   // an element with this many triangles has its Measure tables built in a worker while the pointer moves (measureAt0)
 const GHOST_OPACITY = 0.12;   // see-through elements (isolate with see-through others)
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** Section presets in viewer space (web-ifc hands us Y up): the axis the plane is across. */
@@ -1487,7 +1488,7 @@ export class Viewer3D {
    * within 10 px, else a point on one of its feature edges within 8 px, else the point on the face — and the flat face
    * the pointer is on (its area and triangles, for Face area). Skips see-through elements and what a section cuts away.
    */
-  measureAt(clientX, clientY) {
+  measureAt(clientX, clientY, later = null) {
     this.flatten();
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -1499,14 +1500,48 @@ export class Viewer3D {
     // model is in front of it; a model corner or edge in reach still wins over the cloud
     const cp = this.cloudSnap?.(clientX, clientY) || null;
     if (cp && (!h || cp.dist <= h.distance + 0.02)) {
-      const r = h ? this.measureAt0(h, clientX, clientY) : null;
+      const r = h ? this.measureAt0(h, clientX, clientY, later) : null;
       if (r && r.snap !== 'face') return r;
       return { key: r?.key ?? null, point: cp.point, snap: 'cloud', face: r?.face ?? null };
     }
     if (!h) return null;
-    return this.measureAt0(h, clientX, clientY);
+    return this.measureAt0(h, clientX, clientY, later);
   }
-  measureAt0(h, clientX, clientY) {
+  /** Keep what hoverTables made for element `run` of batch `b`, placed as `ck` names it. */
+  keepTables(b, run, ck, got) {
+    let tb = this._triOf.get(b);
+    if (!tb || tb.I !== b.indices) { tb = { I: b.indices, runs: new Map(), faces: new Map() }; this._triOf.set(b, tb); }
+    tb.runs.set(run, cornerTable(b.indices, b.elems.t0[run], b.elems.tn[run], got.corners));
+    adoptFaces(b, run, got.faces);
+    const points = [];
+    for (let i = 0; i < got.points.length; i += 3) points.push([got.points[i], got.points[i + 1], got.points[i + 2]]);
+    if (this._edgeCache.size > 64) this._edgeCache.clear();
+    this._edgeCache.set(ck, { edges: got.edges, points });
+  }
+  /** hoverTables as a job in the shared pool; one job per element and placement, and the newest `later` is the one called. */
+  tablesInWorker(b, run, matrix, ck, later) {
+    this._tablesWanted ||= new Map();
+    const asked = this._tablesWanted.has(ck);
+    this._tablesWanted.set(ck, later);
+    if (asked) return;
+    const { positions: P, indices: I } = b;
+    const { positions, indices, lo } = elementCopy(P, I, b.elems.t0[run], b.elems.tn[run]);
+    import('./compute/runtime.js')
+      .then(({ pagePool }) => pagePool())
+      .then((pool) => pool.run(new URL('./measure.js', import.meta.url).href, 'hoverTables', { positions, indices, matrix: [...matrix] },
+        { priority: 10, transfer: [positions.buffer, indices.buffer] }))
+      .then((got) => {
+        got.corners.lo += lo;
+        if (b.indices === I && b.positions === P) this.keepTables(b, run, ck, got);
+      })
+      .catch(() => { this._tablesHere = true; })   // no Worker: on the page from now on, as before
+      .then(() => {
+        const call = this._tablesWanted.get(ck);
+        this._tablesWanted.delete(ck);
+        call();
+      });
+  }
+  measureAt0(h, clientX, clientY, later = null) {
     const m = h.object, b = m.userData.batch, key = m.userData.triIds[h.faceIndex];
     const run = runOf(b, key);
     if (run < 0) return null;
@@ -1516,22 +1551,24 @@ export class Viewer3D {
     this._triOf ||= new WeakMap();
     let tb = this._triOf.get(b);
     if (!tb || tb.I !== I) { tb = { I, runs: new Map(), faces: new Map() }; this._triOf.set(b, tb); }
-    let find = tb.runs.get(run);
-    if (!find) tb.runs.set(run, (find = cornerTable(I, b.elems.t0[run], b.elems.tn[run])));
-    const tri = find(cur[f], cur[f + 1], cur[f + 2]);
-    const M = m.matrixWorld, w = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(M).toArray();
-    // the element's corners and feature edges, cached per element and placement
+    const M = m.matrixWorld;
+    // the element's corners, feature edges and triangle tables, cached per element and placement
     this._edgeCache = this._edgeCache || new Map();
     const ck = key + '|' + M.elements.join(',');
-    let fe = this._edgeCache.get(ck);
-    if (!fe) {
-      const local = runEdges(b.positions, I, b.elems.t0[run], b.elems.tn[run], 30);
-      const edges = new Float64Array(local.length);
-      for (let i = 0; i < local.length; i += 3) edges.set(w(local[i], local[i + 1], local[i + 2]), i);
-      fe = { edges, points: corners(edges) };
-      if (this._edgeCache.size > 64) this._edgeCache.clear();
-      this._edgeCache.set(ck, fe);
+    let tm = tb.runs.get(run), fe = this._edgeCache.get(ck);
+    if (!tm || !fe) {
+      const t0 = b.elems.t0[run], tn = b.elems.tn[run];
+      // PERF.81: a moving pointer does not wait for a large element's tables. They are built in a worker; until then the point is the one
+      // under the pointer, and `later` is called when they are here. A click (no `later`) builds them now.
+      if (later && tn >= LARGE && !this._tablesHere) {
+        this.tablesInWorker(b, run, M.elements, ck, later);
+        return { key, point: h.point.toArray(), snap: 'face', face: null };
+      }
+      this.keepTables(b, run, ck, hoverTables({ positions: b.positions, indices: I, matrix: M.elements, t0, tn }));
+      tm = tb.runs.get(run);
+      fe = this._edgeCache.get(ck);
     }
+    const tri = tm(cur[f], cur[f + 1], cur[f + 2]);
     const s = snapTo(fe.points, fe.edges, [clientX, clientY], (p) => { const q = this.project(p); return q ? [q.x, q.y] : null; });
     let face = null;
     if (tri >= 0) {
@@ -1540,8 +1577,15 @@ export class Viewer3D {
       face = tb.faces.get(fk);
       if (!face) {
         const reg = faceRegion(b, run, tri);
-        const tris = new Float32Array(reg.tris.length * 9);
-        reg.tris.forEach((t, j) => { for (let k = 0; k < 3; k++) tris.set(w(...[0, 1, 2].map((c) => b.positions[I[t * 3 + k] * 3 + c])), j * 9 + k * 3); });
+        // placed with plain sums: a flat face can be most of a large element, and an object for each corner held the page
+        const tris = new Float32Array(reg.tris.length * 9), e = M.elements, P = b.positions;
+        let o = 0;
+        for (const t of reg.tris) for (let k = 0; k < 3; k++) {
+          const v = I[t * 3 + k] * 3, x = P[v], y = P[v + 1], z = P[v + 2], d = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+          tris[o++] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * d;
+          tris[o++] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * d;
+          tris[o++] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * d;
+        }
         face = { area: reg.area * Math.abs(M.determinant()) ** (2 / 3), normal: reg.normal, tris };
         if (tb.faces.size > 64) tb.faces.clear();
         tb.faces.set(fk, face);
