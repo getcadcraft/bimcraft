@@ -6670,6 +6670,7 @@
   "edges.title.off": "Edges are off for very large models",
   "storey.none": "Not on a storey",
   "place.err.write": "Could not write {what} to the IFC model.",
+  "place.err.named_sets": "This element gets library data through a named set of property sets (IfcPropertySetDefinitionSet), so its item cannot be swapped or updated.",
   "place.err.no_context": "This IFC file has no 3D representation context to place geometry in.",
   "place.err.not_placed": "Only placed library items can be copied.",
   "place.err.no_type": "This placement has lost its type, so it cannot be copied.",
