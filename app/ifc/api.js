@@ -245,6 +245,7 @@ export class IfcAPI {
     if (prim && typeof prim === 'object' && !Array.isArray(prim) && 'value' in prim) prim = prim.value;
     const asRaw = (x, base) => {
       if (Array.isArray(x)) return x.map((y) => asRaw(y, base));
+      if (x && typeof x === 'object' && 'bin' in x) return x;   // IfcBinary: written back as read, not as the text of the object
       if (base === 'b' || base === 'l' || v.type === ENUM) {
         if (x === true || x === 'T' || x === '.T.') return { enum: 'T' };
         if (x === false || x === 'F' || x === '.F.') return { enum: 'F' };
