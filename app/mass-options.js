@@ -71,8 +71,10 @@ function floorSpaces(w) {
 }
 
 export function readOptionSets(w) {
+  const masses = readMasses(w);
+  if (!masses.length) return [];
   const sets = new Map(), spaces = floorSpaces(w);
-  for (const m of readMasses(w)) {
+  for (const m of masses) {
     if (m.neighbor) continue;   // 0.15 MW.695: a neighboring building from the map is context, not a design option
     const ps = w.readPset(m.id, MASS_PSET) || {};
     const set = clean(ps.OptionSet) || DEFAULT_SET;

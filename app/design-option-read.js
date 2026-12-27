@@ -3,7 +3,7 @@
  * design-option-read.js: what reads design options (design-options.js, which re-exports all of it, writes them). Its own file so the room
  * finder (model-slabs.js) can ask without importing the writers. No DOM.
  */
-import { ids, val } from './ifc-util.js';
+import { ids, val, readOwnPset } from './ifc-util.js';
 
 export const SETS_PSET = 'CadCraft_DesignOptions', MEMBER_PSET = 'CadCraft_DesignOption';
 export const LIMITS = { sets: 50, options: 50, name: 60, copy: 5000 };   // copy: the most elements one Duplicate takes
@@ -14,7 +14,7 @@ const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 
 export function rawSets(w) {
   const out = new Map(), pj = project(w);
-  const ps = pj ? w.readPset(pj, SETS_PSET) : null;
+  const ps = pj ? readOwnPset(w.api, w.mid, pj, SETS_PSET) : null;
   for (const [name, v] of Object.entries(ps || {})) {
     if (!v) continue;
     try {

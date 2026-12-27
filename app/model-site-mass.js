@@ -20,7 +20,7 @@ import { op, settleFor } from './model-ops.js';
 import { readLevels } from './model-levels.js';
 import { buildShellIn, gableEnds } from './building-from-numbers.js';   // MW.966: Develop uses the generator
 import { addBuilding, buildingsOf, storeyNames, uniqueBuildingName } from './building-add.js';
-import { ids, val, apply4 } from './ifc-util.js';
+import { ids, val, apply4, readOwnPset } from './ifc-util.js';
 import { scaleT } from './model-write.js';
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -60,10 +60,11 @@ function solidOfPset(ps) {
 
 export function readMasses(w) {
   const out = [];
-  const levels = readLevels(w);
+  let levels = null;   // read once there is a mass: a model with none is not gone through for them (FX.1315)
   for (const id of ids(w.api, w.mid, 'IFCBUILDINGELEMENTPROXY')) {
-    const ps = w.readPset(id, MASS_PSET);
+    const ps = readOwnPset(w.api, w.mid, id, MASS_PSET);
     if (!ps) continue;
+    levels ||= readLevels(w);
     let pts = footprintOf(w, id);
     const solid = solidOfPset(ps);   // 0.14 MW.594: a mass whose faces were pulled (a faceted BREP) says its bodies here
     if (solid) pts = solid[0].pts.map((q) => q.slice());
