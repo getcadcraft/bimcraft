@@ -131,6 +131,13 @@ console.log('== the layers of a drawn wall');
   const typed = J.elementLayers(ed.api, ed.mid, [made.id], { lambdas: Object.fromEntries(el.layers.map((l) => [l.name.trim().toLowerCase(), 0.2])) })[0];
   ok(typed.layers.every((l) => l.k === 0.2), 'a typed conductivity wins over the typical one');
   ok(J.elementLayers(ed.api, ed.mid, [999999]).length === 0, 'something that is not there is left out');
+  // the same file with the layers set out upward, as a slab has them: listed bottom first, so read the other way round
+  const step = new TextDecoder().decode(ed.save()), upward = step.replace(/\.AXIS2\.,\.(POSITIVE|NEGATIVE)\./g, '.AXIS3.,.POSITIVE.');
+  const other = await quiet(IfcModel.create)(WebIFC, null);
+  await quiet((b) => other.load(b))(new TextEncoder().encode(upward));
+  const ed2 = new IfcEditor(WebIFC, other);
+  const [turned] = J.elementLayers(ed2.api, ed2.mid, [made.id]);
+  ok(upward !== step && turned?.layers.map((l) => l.name).join() === el.layers.map((l) => l.name).reverse().join(), 'layers set out upward are listed top first', JSON.stringify(turned?.layers));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
