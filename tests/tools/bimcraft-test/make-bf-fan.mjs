@@ -2,9 +2,10 @@
 /** FX.1215 (bf-fan-point): a small ventilation model for browser-bf-fan-1213b.mjs and the unit test: an air handler, a 300 x 200 main with two
  *  tee branches and three diffusers (150, 100 and 120 L/s), supply system. Writes tmp/shots/msg1213b-bf/bf.ifc.   node tools/bimcraft-test/make-bf-fan.mjs */
 import { register } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-const ROOT = '/var/www/CADCRAFT/getcadcraft.com', APP = ROOT + '/public_html/assets/apps/bimcraft/dev', V = ROOT + '/public_html/assets/vendor/';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), APP = ROOT + '/public_html/assets/apps/bimcraft/dev', V = ROOT + '/public_html/assets/vendor/';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(spec, ctx, next) {
   const m = { 'manifold-3d': 'manifold-3d/current/manifold.js', proj4: 'proj4/current/proj4.esm.min.js', delaunator: 'delaunator/current/index.js', 'robust-predicates': 'robust-predicates/current/index.js' };
   return m[spec] ? { url: ${JSON.stringify(pathToFileURL(V).href)} + m[spec], shortCircuit: true } : next(spec, ctx);
