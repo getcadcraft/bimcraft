@@ -97,10 +97,11 @@ export function elementLayers(api, mid, idList, { lambdas = {} } = {}) {
   const typeOf = new Map(), matOf = new Map();
   for (const rid of tryIds('IFCRELDEFINESBYTYPE')) { const r = api.GetLine(mid, rid, false); for (const h of r?.RelatedObjects || []) typeOf.set(h.value, r.RelatingType?.value); }
   for (const rid of tryIds('IFCRELASSOCIATESMATERIAL')) { const r = api.GetLine(mid, rid, false); for (const h of r?.RelatedObjects || []) matOf.set(h.value, r.RelatingMaterial?.value); }
-  const mm = lengthUnitMm(api, mid), out = [];
-  for (const id of idList) {
-    const e = api.GetLine(mid, id, false), m = matOf.get(id) ?? matOf.get(typeOf.get(id));
-    if (!e || !m) continue;
+  const mm = lengthUnitMm(api, mid), out = new Map();
+  const classOf = (e) => String(e?.constructor?.name || '').toUpperCase();
+  const layersOf = (id) => {
+    const m = matOf.get(id) ?? matOf.get(typeOf.get(id));
+    if (!m) return [];
     let set = api.GetLine(mid, m, false), upward = false;
     if (set?.ForLayerSet) {
       // a slab's layers set out upward are listed bottom first
@@ -112,9 +113,27 @@ export function elementLayers(api, mid, idList, { lambdas = {} } = {}) {
       const name = String(val(mat?.Name) ?? val(layer?.Name) ?? '');
       return { name, d: Number(val(layer?.LayerThickness)) * mm, k: lambdaOf(name, lambdas).lambda };
     }).filter((l) => l.d > 0);
-    if (!layers.length) continue;
-    const cls = String(e.constructor?.name || '').toUpperCase();
-    out.push({ id, cls, kind: kindOf(cls, String(val(e.PredefinedType) ?? '')), name: String(val(e.Name) ?? ''), layers: upward ? layers.reverse() : layers });
+    return upward ? layers.reverse() : layers;
+  };
+  // a click on a roof picks one of its planes, which has no layers of its own: they are the whole roof's
+  let roofs = null;
+  const roofOf = (part) => {
+    if (!roofs) {
+      roofs = new Map();
+      for (const rid of tryIds('IFCRELAGGREGATES')) {
+        const r = api.GetLine(mid, rid, false), whole = r?.RelatingObject?.value;
+        if (whole && classOf(api.GetLine(mid, whole, false)) === 'IFCROOF') for (const h of r.RelatedObjects || []) roofs.set(h.value, whole);
+      }
+    }
+    return roofs.get(part);
+  };
+  for (const picked of idList) {
+    let id = picked, layers = layersOf(id);
+    if (!layers.length && roofOf(id) !== undefined) { id = roofOf(id); layers = layersOf(id); }
+    const e = api.GetLine(mid, id, false);
+    if (!e || !layers.length) continue;
+    const cls = classOf(e);
+    out.set(id, { id, cls, kind: kindOf(cls, String(val(e.PredefinedType) ?? '')), name: String(val(e.Name) ?? ''), layers });
   }
-  return out;
+  return [...out.values()];
 }

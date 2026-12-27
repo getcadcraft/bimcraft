@@ -207,6 +207,25 @@ console.log('== wall to roof, with a roof that has layers');
   d.close();
 }
 
+console.log('== a roof picked in the 3D view is one of its planes');
+{
+  const planes = [];
+  const { ids } = await imp('ifc-util.js');
+  for (const rid of ids(ed.api, ed.mid, 'IFCRELAGGREGATES')) {
+    const rel = ed.api.GetLine(ed.mid, rid, false);
+    if (rel.RelatingObject?.value === roof) planes.push(...rel.RelatedObjects.map((x) => x.value));
+  }
+  ok(planes.length >= 2, 'the roof is made of planes', planes.length);
+  const one = J.elementLayers(ed.api, ed.mid, planes);
+  ok(one.length === 1 && one[0].id === roof && one[0].kind === 'roof', 'its planes are read as the one roof', JSON.stringify(one.map((e) => [e.id, e.kind])));
+  const h = host([walls[0], planes[0]]);
+  h.model = () => ({ keyBase: KEY, classOf: new Map([walls[0], planes[0]].map((id) => [id, 'x'])) });
+  const d = openFrom(h, true);
+  type($(d, '[data-psi-junction]'), 'roof');
+  ok(!$(d, '[data-psi-need]') && Number($(d, '[data-psi-element="1"]').value) === roof && layers(d, 1).length === 3, 'with a plane selected, the junction has its roof', layers(d, 0).join());
+  d.close();
+}
+
 console.log('== nothing to work with');
 {
   const h = host([]), d = openFrom(h, true);
