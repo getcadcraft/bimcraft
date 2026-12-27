@@ -21,8 +21,10 @@ export function mountProjecting(modelUi) {
   let A = null, said = 0, pending = null, own = null;
   const U = () => A.units();
   const L = (mm) => fmtLen(mm, U());
+  const drawn = L;   // 0.13 MU.3: the drawing's units; L below is the window's own
   /** The refusal as a sentence in the project's units. */
-  function words(no) {
+  function words(no, F = drawn) {
+    const L = F;
     if (no.why === 'out') return t('proj.no.out', { min: L(no.min), max: L(Math.floor(no.max)) });
     if (no.why === 'front') return no.max ? t('proj.no.front', { front: L(LIMITS.front), max: L(Math.floor(no.max + 1e-6)) }) : t('proj.no.narrow');
     if (no.why === 'bow') return t('proj.no.bow', { max: L(Math.floor(no.max + 1e-6)) });
@@ -69,6 +71,7 @@ export function mountProjecting(modelUi) {
     openingProps(o, kit) {
       if (o.kind !== 'window' || !A.S.data) return;   // a file opened without Draw has no drawn walls: no projecting part to offer
       const { rows, field, select } = kit;
+      const L = kit.len || drawn;   // 0.13 MU.3: the window's own units
       const wide = (attr, key, text) => rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', [attr]: key }, text));
       const head = () => rows.push(el('dt', { className: 'bc-mp-wide bc-mp-head', 'data-mp-proj-head': '' }, t('proj.title')), el('dd', { className: 'bc-mp-wide' }, ''));
       if (o.library) { head(); wide('data-mp-proj-why', 'library', t('proj.r.library')); return; }
@@ -80,7 +83,7 @@ export function mountProjecting(modelUi) {
       /** Check, then one undo step; a refusal is said and the field put back. */
       const run = (next, input) => {
         const no = next ? refusal(next, o) : null;
-        if (no) { A.host.status(words(no), true); if (input) input.value = input.defaultValue; return false; }
+        if (no) { A.host.status(words(no, L), true); if (input) input.value = input.defaultValue; return false; }
         kit.run({ project: next });
         return true;
       };
@@ -91,7 +94,7 @@ export function mountProjecting(modelUi) {
         const keep = p ? { seat: p.seat, seatIn: p.seatIn, head: p.head, over: p.over, frame: p.frame, glass: p.glass } : { seat: d.seat, seatIn: d.seatIn, head: d.head, over: d.over, frame: d.frame, glass: d.glass };
         const want = { kind: v, ...d[v], ...keep };
         const fit = fitProject(want, o);
-        if (!fit.project) { A.host.status(words(refusal(want, o)), true); kindSel.value = p ? p.kind : 'none'; return; }
+        if (!fit.project) { A.host.status(words(refusal(want, o), L), true); kindSel.value = p ? p.kind : 'none'; return; }
         kit.run({ project: fit.project });
         if (fit.cut) A.host.status(t('proj.cut', { v: L(fit.project.out) }), true);
       });
@@ -138,11 +141,12 @@ export function mountProjecting(modelUi) {
   };
   /** The Style row and its buttons: none and the names, Save as a style, Update, Rename, Delete (each one undo step). */
   function styleRows(o, p, field, select, kit) {
+    const L = kit.len || drawn;   // MU.3
     const list = pstyles(), cur = p ? list.find((x) => x.id === p.style) || null : null;
     const sel = select([['', t('pstyle.none')], ...list.map((x) => [x.id, x.name])], cur ? cur.id : '', 'data-mp-pstyle', (v) => {
       if (!v) { if (p) kit.run({ project: { ...p, style: '' } }); return; }
       const st = list.find((x) => x.id === v), r = applyPStyle(st, o, null);
-      if (!r.project) { A.host.status(t('pstyle.nofit', { name: st.name, why: r.why ? words(r.why) : '' }), true); sel.value = cur ? cur.id : ''; return; }
+      if (!r.project) { A.host.status(t('pstyle.nofit', { name: st.name, why: r.why ? words(r.why, L) : '' }), true); sel.value = cur ? cur.id : ''; return; }
       go(applyProjectingStyle(o.guid, v), t('pstyle.label.apply', { name: st.name }));
       if (r.cut.length) A.host.status(t('pstyle.cut', { name: st.name, cut: r.cut.map((k, i) => t('pstyle.fig.' + k, { from: k === 'out' ? L(r.from[i]) : r.from[i], to: k === 'out' ? L(r.project[k]) : r.project[k] })).join('; ') }), true);
     });

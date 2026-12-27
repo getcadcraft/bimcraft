@@ -28,6 +28,7 @@ import { readColumns } from './model-columns.js';
 import { readBeams } from './model-beams.js';
 import { readRuns, addRunIn, regenMep, planLayout } from './mep-model.js';
 import { val } from './ifc-util.js';
+import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { makeElements, levelsUp } from './element-specs.js';   // MW.813: the elements are made from their specs there
 
 export { wallAtSamePlace } from './element-specs.js';
@@ -50,7 +51,8 @@ export function copyToLevels(spec) {
     const ceilings = D.ceilings.filter((x) => s.ceilings.includes(x.guid));
     const pickedRuns = s.runs.length ? readRuns(w).filter((r) => s.runs.includes(r.guid)) : [];
     const out = { perLevel: [], skipped: [], kept: 0, id: null, ids: [], made: new Map() };
-    out.note = (guid, id) => { out.made.set(guid, id); out.ids.push(id); out.id ??= id; };
+    const copies = [];   // MU.3: [from, to], so a copy keeps the element's own units
+    out.note = (guid, id, from) => { out.made.set(guid, id); out.ids.push(id); out.id ??= id; if (from) copies.push([from, guid]); };
     const up = (list) => list.map((x) => ({ ...x, up: levelsUp(levels, x) }));
     const hooks = wallShapeHooks();
     const specs = { walls: up(walls), hosted, niches, columns: up(columns), beams: up(beams), floors, ceilings, loose,
@@ -61,6 +63,7 @@ export function copyToLevels(spec) {
       const nr = pickedRuns.length ? copyRuns(w, pickedRuns, lv, out) : 0;
       out.perLevel.push({ guid: lv.guid, name: lv.name, ...n, runs: nr });
     }
+    carryObjectUnits(w, copies);
     out.srcLevels = [...new Set(pickedRuns.map((r) => r.storey))];
     if (!out.ids.length) throw Object.assign(new Error('copylv.err.nothing'), { key: 'copylv.err.nothing', report: out });
     return out;
@@ -78,9 +81,9 @@ function copyRuns(w, picked, lv, out) {
     out.skipped.push({ level: lv.name, kind: 'run', why: 'layout', reason: { key: e.key || e.message, fill: e.fill || {} } });
     return 0;
   }
-  for (const c of copies) {
+  for (const [i, c] of copies.entries()) {
     const { id, parts, ...def } = c;
-    out.note(c.guid, addRunIn(w, lv.id, def));
+    out.note(c.guid, addRunIn(w, lv.id, def), mine[i].guid);
   }
   regenMep(w, lv.id);
   return copies.length;

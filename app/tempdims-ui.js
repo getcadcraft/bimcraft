@@ -16,6 +16,7 @@
  */
 import { el } from './ui-util.js';
 import { fmtLen, parseLen } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { changeWallsBy } from './model-ops.js';
 import { setLengthGrow, squareMove, lengthFrom, MEASURE_FROM } from './wall-square.js';
 
@@ -59,7 +60,7 @@ export function mountTempDims(modelUi) {
     const out = [], key = A.kb() + w.id, px = A.pv().pxToMm(1);
     if (!A.S.dims) {
       const side = w.extSide === 'right' ? -1 : 1, len = lengthFrom(all, w, from);
-      out.push({ id: 'len', a: w.a, b: w.b, off: side * (w.t / 2 + 18 * px), text: L(len), value: len, min: 10, apply: (mm) => run(changeWallsBy(w.guid, (ws) => setLengthGrow(ws, w.guid, mm, from, 'start')), key) });
+      out.push({ id: 'len', a: w.a, b: w.b, off: side * (w.t / 2 + 18 * px), text: unitFmt(w.ownUnits, A.units(), L)(len), units: w.ownUnits, value: len, min: 10, apply: (mm) => run(changeWallsBy(w.guid, (ws) => setLengthGrow(ws, w.guid, mm, from, 'start')), key) });
     }
     for (const s of [1, -1]) {
       let best = null;
@@ -78,7 +79,8 @@ export function mountTempDims(modelUi) {
       if (!(value > 0)) continue;
       const m = (best.lo + best.hi) / 2, start = [w.a[0] + u[0] * m + n[0] * s * (from === 'inside' ? w.t / 2 : from === 'outside' ? -w.t / 2 : 0), w.a[1] + u[1] * m + n[1] * s * (from === 'inside' ? w.t / 2 : from === 'outside' ? -w.t / 2 : 0)];
       const end = [start[0] + n[0] * s * value, start[1] + n[1] * s * value];
-      out.push({ id: 'side' + s, a: start, b: end, off: 0, text: L(value), value, min: 1, apply: (mm) => run(changeWallsBy(w.guid, (ws) => squareMove(ws, w.guid, -s * (mm - value))), key) });
+      const both = w.ownUnits === best.x.ownUnits ? w.ownUnits : undefined;   // MU.3: two walls, their units when the same
+      out.push({ id: 'side' + s, a: start, b: end, off: 0, text: unitFmt(both, A.units(), L)(value), units: both, value, min: 1, apply: (mm) => run(changeWallsBy(w.guid, (ws) => squareMove(ws, w.guid, -s * (mm - value))), key) });
     }
     return out;
   }
@@ -92,7 +94,7 @@ export function mountTempDims(modelUi) {
       const w = all.find((x) => x.guid === d.wall);
       if (!w || w.bulge) continue;
       const value = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), from = d.from || fromOf(), key = A.kb() + w.id;
-      out.push({ id: 'shown:' + w.guid, a: d.a, b: d.b, off: d.offPx / pv.scale, text: d.text, value, min: 10, apply: (mm) => run(changeWallsBy(w.guid, (ws) => setLengthGrow(ws, w.guid, mm, from, 'start')), key), shown: true });
+      out.push({ id: 'shown:' + w.guid, a: d.a, b: d.b, off: d.offPx / pv.scale, text: d.text, units: d.units, value, min: 10, apply: (mm) => run(changeWallsBy(w.guid, (ws) => setLengthGrow(ws, w.guid, mm, from, 'start')), key), shown: true });
     }
     return out;
   }
@@ -129,9 +131,10 @@ export function mountTempDims(modelUi) {
     input.style.left = Math.max(4, Math.min(window.innerWidth - W - 4, c.x - W / 2)) + 'px';
     input.style.top = Math.max(4, Math.min(window.innerHeight - H - 4, c.y - H / 2)) + 'px';
     const apply = () => {
-      const mm = parseLen(input.value, A.units());
+      if (input.value === d.text) { close(); done?.(); return; }   // left as shown: the field holds a rounded figure, nothing moves
+      const mm = parseLen(input.value, d.units || A.units());
       if (!Number.isFinite(mm)) { A.host.status(A.t('model.err.length'), true); input.select(); return; }
-      if (!(mm >= d.min)) { A.host.status(t('toosmall', { min: L(d.min) }), true); input.select(); return; }
+      if (!(mm >= d.min)) { A.host.status(t('toosmall', { min: unitFmt(d.units, A.units(), L)(d.min) }), true); input.select(); return; }
       close();
       done?.();
       if (Math.abs(mm - d.value) < 0.05) return;   // the same figure: nothing to do
@@ -146,7 +149,7 @@ export function mountTempDims(modelUi) {
     document.body.append(input);
     R.input = input;
     input.focus(); input.select();
-    A.host.status(t(A.units() === 'ftin' ? 'hint.inches' : 'hint'));   // FX.1169: in feet and inches a bare 1050 is 1050 inches (too tall for a wall): say so before the typing
+    A.host.status(t((d.units || A.units()) === 'ftin' ? 'hint.inches' : 'hint'));   // FX.1169: in feet and inches a bare 1050 is 1050 inches (too tall for a wall): say so before the typing
   }
 
   // ---- MW.276: the switch, one button with three boxes (beside the plan's Dimensions button, and in the 3D view's toolbar) ----

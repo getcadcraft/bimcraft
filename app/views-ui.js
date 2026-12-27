@@ -82,6 +82,7 @@ import { readSets as readDesignSets } from './design-options.js';   // MW.286
 import { readLimits } from './model-site-limits.js';   // MW.577
 import { mul4, inv4 } from './ifc-util.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { labelPapers } from './paper-labels.js';
 import { el } from './ui-util.js';
 
@@ -1754,14 +1755,14 @@ export function mountViewsBim(modelUi, o = {}) {
         const y = stretchLayout(lp.poly, lp.holes || [], stretchSpecOf(c)), dashed = [];
         if (y) for (let i = 0; i + 3 < y.seams.length; i += 4) dashed.push([y.seams[i], y.seams[i + 1], y.seams[i + 2], y.seams[i + 3]]);
         scene.symbols.push({ key: k + c.id, thin: [], lines: [], dashed, poly: lp.poly });
-        scene.rooms.push({ key: k + c.id, at: labelPoint(lp.poly), label: [t('model.rcp.tag', { h: L(c.height) })] });
+        scene.rooms.push({ key: k + c.id, at: labelPoint(lp.poly), label: [t('model.rcp.tag', { h: unitFmt(c.ownUnits, A.units(), L)(c.height) })] });
         continue;
       }
       const pn = ceilingPanels(lp.poly, lp.holes || [], gridSpecOf(c));
       const thin = [];
       for (const g of [pn.lines, pn.cuts]) for (let i = 0; i + 3 < g.length; i += 4) thin.push([g[i], g[i + 1], g[i + 2], g[i + 3]]);
       if (thin.length) scene.symbols.push({ key: k + c.id, thin, poly: lp.poly });
-      scene.rooms.push({ key: k + c.id, at: labelPoint(lp.poly), label: [t('model.rcp.tag', { h: L(c.height) })] });
+      scene.rooms.push({ key: k + c.id, at: labelPoint(lp.poly), label: [t('model.rcp.tag', { h: unitFmt(c.ownUnits, A.units(), L)(c.height) })] });
     }
   }
 

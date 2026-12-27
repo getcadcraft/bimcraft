@@ -43,9 +43,9 @@ export function mountRsuPlanting(ctx) {
   const speciesOptions = (cur) => [el('option', { value: 'tree', selected: cur === 'tree' }, t('trp.plain.tree')), el('option', { value: 'shrub', selected: cur === 'shrub' }, t('trp.plain.shrub')), ...R.pl.species.map((s) => el('option', { value: s.key, selected: s.key === cur }, s.name))];
 
   // ---- small controls ----
-  const lenBox = (value, attr, on, { min = 100 } = {}) => {
-    const i = el('input', { type: 'text', className: 'bc-input bc-num', size: '7', value: L(value), [attr]: '' });
-    i.addEventListener('change', () => { const v = mm(i.value); if (!Number.isFinite(v) || v < min) { status(t('model.err.length'), true); i.value = L(value); return; } on(v); });
+  const lenBox = (value, attr, on, { min = 100, F = L, units = '' } = {}) => {   // F, units (0.13 MU.3): a picked planting's own
+    const i = el('input', { type: 'text', className: 'bc-input bc-num', size: '7', value: F(value), [attr]: '' });
+    i.addEventListener('change', () => { const v = units ? parseLen(i.value, units) : mm(i.value); if (!Number.isFinite(v) || v < min) { status(t('model.err.length'), true); i.value = F(value); return; } on(v); });
     return i;
   };
   const numBox = (value, attr, on, { min = 0, max = 1e9, int = false } = {}) => {
@@ -58,7 +58,7 @@ export function mountRsuPlanting(ctx) {
   const shapeOpts = () => SHAPES.map((s) => [s, t('trp.shape.' + s)]);
 
   /** The mix table: species or a plain Tree / Shrub, share, size range. mix = array (changed in place), onChange() after any edit. */
-  function mixEditor(mix, onChange, attr) {
+  function mixEditor(mix, onChange, attr, own = {}) {
     const box = el('div', { className: 'bc-pl-mix', [attr]: '' });
     const draw = () => {
       box.replaceChildren(el('div', { className: 'bc-sub' }, t('trp.mix.title')));
@@ -71,8 +71,8 @@ export function mountRsuPlanting(ctx) {
           draw(); onChange();
         });
         const share = numBox(m.share, 'data-pl-mixshare', (v) => { m.share = v; onChange(); }, { min: 0, max: 1000 });
-        const lo = lenBox(m.minWidth, 'data-pl-mixmin', (v) => { m.minWidth = v; if (m.maxWidth < v) m.maxWidth = v; draw(); onChange(); }, { min: 200 });
-        const hi = lenBox(m.maxWidth, 'data-pl-mixmax', (v) => { m.maxWidth = Math.max(v, m.minWidth); draw(); onChange(); }, { min: 200 });
+        const lo = lenBox(m.minWidth, 'data-pl-mixmin', (v) => { m.minWidth = v; if (m.maxWidth < v) m.maxWidth = v; draw(); onChange(); }, { min: 200, ...own });
+        const hi = lenBox(m.maxWidth, 'data-pl-mixmax', (v) => { m.maxWidth = Math.max(v, m.minWidth); draw(); onChange(); }, { min: 200, ...own });
         const del = el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-pl-mixdel': String(i), title: t('trp.mix.remove') }, t('trp.mix.remove'));
         del.addEventListener('click', () => { if (mix.length > 1) { mix.splice(i, 1); draw(); onChange(); } });
         box.append(el('div', { className: 'bc-modelbar-row', 'data-pl-mixrow': String(i) }, sp, labelled(t('trp.mix.share'), share), labelled(t('trp.mix.min'), lo), labelled(t('trp.mix.max'), hi), del));
@@ -258,7 +258,7 @@ export function mountRsuPlanting(ctx) {
       nb(t('planting.f.seed'), 'data-mp-plseed', 'seed', 0, 1e9, true);
       kit.field(t('planting.f.margin'), kit.lenInput(rec.margin, 'data-mp-plmargin', (v) => run({ margin: v }), { allowZero: true }));
       const mix = rec.mix.map((m) => ({ ...m }));
-      kit.field(t('trp.mix.title'), mixEditor(mix, () => run({ mix: mix.map((m) => ({ ...m })) }), 'data-mp-plmix'));
+      kit.field(t('trp.mix.title'), mixEditor(mix, () => run({ mix: mix.map((m) => ({ ...m })) }), 'data-mp-plmix', { F: kit.len || L, units: kit.units }));
       kit.rows.push(el('dt', {}, t('trp.list.title', { n: mine.length })), el('dd', { 'data-mp-plspecies': '' }, Object.entries(mine.reduce((a, x) => { const k2 = x.speciesName || kindName(x.kind); a[k2] = (a[k2] || 0) + 1; return a; }, {})).map(([k2, n]) => k2 + ' ' + n).join(', ')));
       kit.field(t('planting.f.release'), kit.button(t('planting.release'), 'data-mp-plrelease', () => ctx.A.commit(releasePlanting(pl.guid), { label: t('planting.name'), verb: t('model.verb.changed') })), el('span', { className: 'bc-sub' }, ' ' + t('planting.release.note')));
       return { title: pl.name || t('planting.name') };

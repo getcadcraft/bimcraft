@@ -274,6 +274,7 @@ export function mountRsuStairs(ctx) {
     b.textContent = check.label();
   }
   function stairProps(items, kit) {
+    const len = kit.len || L;   // 0.13 MU.3: the picked element's own units
     if (items.length !== 1) return null;
     const st = R.stairs.find((x) => x.guid === items[0].guid);
     if (!st) return null;
@@ -321,10 +322,10 @@ export function mountRsuStairs(ctx) {
     kit.field(t('res.st.well'), el('label', {}, wl, ' ' + t('res.st.well.on')));
     const Lt = st.layout;
     if (Lt) {
-      kit.rows.push(el('dt', {}, t('res.st.risers')), el('dd', { 'data-mp-strisers': '' }, t('res.st.risers.v', { n: Lt.n, r: L(Lt.riser) })), el('dt', {}, t('res.st.treads')), el('dd', {}, t('res.st.risers.v', { n: Lt.treads, r: L(Lt.tread) })));
-      if (Lt.built?.gap != null) kit.rows.push(el('dt', {}, t('res.st.opengap')), el('dd', { 'data-mp-stopengap': '' }, L(Lt.built.gap)));   // 0.14 MW.523: the clear gap between open treads
-      if (Lt.winders) kit.rows.push(el('dt', {}, t('res.st.w.going')), el('dd', { 'data-mp-stwgoing': '' }, L(Lt.winders.going)), el('dt', {}, t('res.st.w.narrow')), el('dd', { 'data-mp-stwnarrow': '' }, L(Lt.winders.narrow)));   // MW.877: the winders' going on the walk line and narrow end
-      if (st.kind === 'curved' && Lt.curved) kit.rows.push(el('dt', {}, t('res.st.curved.going')), el('dd', { 'data-mp-stgoing': '' }, L(Lt.tread)), el('dt', {}, t('res.st.curved.narrow')), el('dd', { 'data-mp-stnarrow': '' }, L(Lt.curved.narrow)), el('dt', {}, t('res.st.curved.inner')), el('dd', { 'data-mp-stinner': '' }, L(Lt.curved.inner)));
+      kit.rows.push(el('dt', {}, t('res.st.risers')), el('dd', { 'data-mp-strisers': '' }, t('res.st.risers.v', { n: Lt.n, r: len(Lt.riser) })), el('dt', {}, t('res.st.treads')), el('dd', {}, t('res.st.risers.v', { n: Lt.treads, r: len(Lt.tread) })));
+      if (Lt.built?.gap != null) kit.rows.push(el('dt', {}, t('res.st.opengap')), el('dd', { 'data-mp-stopengap': '' }, len(Lt.built.gap)));   // 0.14 MW.523: the clear gap between open treads
+      if (Lt.winders) kit.rows.push(el('dt', {}, t('res.st.w.going')), el('dd', { 'data-mp-stwgoing': '' }, len(Lt.winders.going)), el('dt', {}, t('res.st.w.narrow')), el('dd', { 'data-mp-stwnarrow': '' }, len(Lt.winders.narrow)));   // MW.877: the winders' going on the walk line and narrow end
+      if (st.kind === 'curved' && Lt.curved) kit.rows.push(el('dt', {}, t('res.st.curved.going')), el('dd', { 'data-mp-stgoing': '' }, len(Lt.tread)), el('dt', {}, t('res.st.curved.narrow')), el('dd', { 'data-mp-stnarrow': '' }, len(Lt.curved.narrow)), el('dt', {}, t('res.st.curved.inner')), el('dd', { 'data-mp-stinner': '' }, len(Lt.curved.inner)));
       const sp = st.kind === 'spiral';   // 0.6 round 2: a spiral stair's labelled defaults are its own
       const bad = Object.entries(Lt.checks).filter(([, ok]) => !ok).map(([k2]) => t((sp ? 'comforts.st.check.' : 'res.st.check.') + k2));
       const packLine = sp ? null : regsStairLine(st, Lt);   // 0.8 REG.1: worded from the active pack's own numbers
@@ -333,6 +334,7 @@ export function mountRsuStairs(ctx) {
     return { title: t('res.stair') };
   }
   function railProps(items, kit) {
+    const len = kit.len || L;   // 0.13 MU.3: the picked element's own units
     if (items.length !== 1) return null;
     const r = R.rails.find((x) => x.guid === items[0].guid);
     if (!r) return null;
@@ -356,7 +358,7 @@ export function mountRsuStairs(ctx) {
     const path = r.points.map(([x, y]) => [x, y, r.base]);
     const typed = spec ? typedRailingParts(path, { ...spec, height: r.height }) : null;
     const parts = typed || railingParts(path, { height: r.height });
-    kit.rows.push(el('dt', {}, t('res.rl.length')), el('dd', {}, L(parts.length)));
+    kit.rows.push(el('dt', {}, t('res.rl.length')), el('dd', {}, len(parts.length)));
     if (typed) {
       const c = typed.counts;
       for (const [key, n, attr] of [['res.rt.posts', c.posts, 'data-mp-rlposts'], ['res.rl.balusters', c.balusters, 'data-mp-rlbal'], ['res.rt.panels', c.panels, 'data-mp-rlpanels'], ['res.rt.infillrails', c.infillRails, 'data-mp-rlbars'], ['res.rt.brackets', c.brackets, 'data-mp-rlbrackets']]) {

@@ -91,9 +91,9 @@ export function filterTree(tree, text) {
 export function treeCsvRows(tree, fmtLen = (x) => String(Math.round(x * 100) / 100)) {
   const rows = [['Kind', 'System', 'Row', 'Item', 'Count', 'Length', 'Elements']];
   for (const k of tree.kinds) for (const s of k.systems) {
-    rows.push([k.kind, s.name, 'system', s.key, s.ids.length, fmtLen(s.total), s.ids.join(' ')]);
+    rows.push([k.kind, s.name, 'system', s.key, s.ids.length, fmtLen(s.total, s.ids), s.ids.join(' ')]);
     for (const x of s.source) rows.push([k.kind, s.name, 'source', x.name, 1, '', x.id]);
-    for (const r of s.runs) rows.push([k.kind, s.name, 'run', r.size, r.n, fmtLen(r.length), r.ids.join(' ')]);
+    for (const r of s.runs) rows.push([k.kind, s.name, 'run', r.size, r.n, fmtLen(r.length, r.ids), r.ids.join(' ')]);
     for (const f of s.fittings) rows.push([k.kind, s.name, f.valve ? 'valve' : 'fitting', f.what, f.n, '', f.ids.join(' ')]);
     for (const v of s.served) rows.push([k.kind, s.name, 'serves', v.name, 1, '', v.id]);
     for (const m of s.marks) rows.push([k.kind, s.name, 'mark', m.type + (m.name ? ': ' + m.name : ''), '', '', m.id ?? '']);

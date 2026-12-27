@@ -277,13 +277,14 @@ export function mountRsuTerrain(ctx) {
     ensureTin().then(() => ctx.A.commit(placeRegion({ points: world, kind, depth }), { label: t('res.rg.name.' + kind), verb: t('model.verb.placed') }));
   }
   function terrainProps(items, kit) {
+    const len = kit.len || L;   // 0.13 MU.3: the picked element's own units
     const it = items[0], w = writer();
     if (it.kind === 'terrain') {
       const trn = R.terrain;
       if (!trn) return null;
       const run = (ch) => ensureTin().then(() => ctx.A.commit(changeTerrain(trn.guid, ch), { ...kit.one(t('res.terrain')), reselect: () => (R.terrain ? [ctx.A.kb() + R.terrain.id] : null) }));
       kit.rows.push(el('dt', {}, t('res.tr.source')), el('dd', { 'data-mp-trsource': '' }, t('res.tr.src.' + trn.source)), el('dt', {}, t('res.tr.points')), el('dd', {}, String(trn.pts.length)));
-      if (trn.read) kit.rows.push(el('dt', {}, t('res.tr.read')), el('dd', { 'data-mp-trread': '' }, trn.kept >= trn.read ? t('res.tr.kept.all', { n: trn.kept.toLocaleString('en-US') }) : t('res.tr.thinned', { kept: trn.kept.toLocaleString('en-US'), read: trn.read.toLocaleString('en-US'), rms: L(trn.thinRms), max: L(trn.thinMax) })));
+      if (trn.read) kit.rows.push(el('dt', {}, t('res.tr.read')), el('dd', { 'data-mp-trread': '' }, trn.kept >= trn.read ? t('res.tr.kept.all', { n: trn.kept.toLocaleString('en-US') }) : t('res.tr.thinned', { kept: trn.kept.toLocaleString('en-US'), read: trn.read.toLocaleString('en-US'), rms: len(trn.thinRms), max: len(trn.thinMax) })));
       kit.field(t('res.tr.body'), kit.select([['below', t('res.tr.body.below')], ['thickness', t('res.tr.body.thick')]], trn.baseMode, 'data-mp-trbody', (v) => run(v === 'thickness' ? { baseMode: v, thickness: trn.thickness > 0 ? trn.thickness : 300 } : { baseMode: v })));
       if (trn.baseMode === 'thickness') kit.field(t('res.tr.thickness'), kit.lenInput(trn.thickness, 'data-mp-trthick', (mm) => run({ thickness: mm }), { min: 10 }));
       else kit.field(t('res.tr.depth'), kit.lenInput(trn.baseDepth, 'data-mp-trdepth', (mm) => run({ baseDepth: mm }), { allowZero: true }));

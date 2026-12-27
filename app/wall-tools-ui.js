@@ -467,9 +467,10 @@ export function mountWallTools(modelUi) {
 
   // ---- Properties of one wall: its locks, and lock to a grid line ----
   function wallProps(w, k) {
+    const F = k.len || L;   // 0.13 MU.3: the wall's own units
     const holds = (R.holds || []).filter((h) => h.wall === w.guid || h.to?.wall === w.guid);
     const desc = (h) => h.kind === 'end' ? t('walls.hold.end', { end: t(h.end === 'a' ? 'walls.end.start' : 'walls.end.end'), grid: h.to.grid })
-      : h.to.grid !== undefined ? t('walls.hold.grid', { grid: h.to.grid, off: L(h.off || 0) }) : t('walls.hold.wall', { off: L(Math.abs(h.off || 0)) });
+      : h.to.grid !== undefined ? t('walls.hold.grid', { grid: h.to.grid, off: F(h.off || 0) }) : t('walls.hold.wall', { off: F(Math.abs(h.off || 0)) });
     const list = el('ul', { className: 'bc-wall-holds', 'data-mp-holds': '' }, ...holds.map((h) => el('li', {}, el('span', {}, desc(h) + ' '), k.button(t('walls.unlock'), 'data-mp-unlock', () => A.commit(removeHolds([h.id]), k.one(k.title))))));
     if (holds.length) k.field(t('walls.holds'), list);
     if (w.bulge) return;
@@ -477,7 +478,7 @@ export function mountWallTools(modelUi) {
     const axes = gridAxes(), u = unitV([w.b[0] - w.a[0], w.b[1] - w.a[1]]);
     const par = axes.filter((g) => { const gu = unitV([g.b[0] - g.a[0], g.b[1] - g.a[1]]); return Math.abs(u[0] * gu[1] - u[1] * gu[0]) < 0.009; });
     const onEnd = (end) => axes.filter((g) => { const gu = unitV([g.b[0] - g.a[0], g.b[1] - g.a[1]]); return Math.abs((w[end][0] - g.a[0]) * -gu[1] + (w[end][1] - g.a[1]) * gu[0]) <= 1; });
-    const opts = [['', t('walls.lockgrid.pick')], ...par.map((g) => ['line:' + g.tag, t('walls.lockgrid.line', { grid: g.tag, off: L(Math.abs(sdist(w.a, { p: g.a, u: [g.b[0] - g.a[0], g.b[1] - g.a[1]] }))) })]),
+    const opts = [['', t('walls.lockgrid.pick')], ...par.map((g) => ['line:' + g.tag, t('walls.lockgrid.line', { grid: g.tag, off: F(Math.abs(sdist(w.a, { p: g.a, u: [g.b[0] - g.a[0], g.b[1] - g.a[1]] }))) })]),
       ...['a', 'b'].flatMap((end) => onEnd(end).map((g) => [end + ':' + g.tag, t('walls.lockgrid.end', { end: t(end === 'a' ? 'walls.end.start' : 'walls.end.end'), grid: g.tag })]))];
     if (opts.length > 1) k.field(t('walls.lockgrid'), k.select(opts, '', 'data-mp-lockgrid', (v) => {
       if (!v) return;

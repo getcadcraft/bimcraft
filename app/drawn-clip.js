@@ -43,6 +43,7 @@ import { familyIndex, readFamily } from './family-model.js';
 import { STARTER_KEYS } from './family-starters.js';
 import { readStyles, writeStyles, cleanStyle, freeName } from './opening-styles.js';
 import { val } from './ifc-util.js';
+import { objectUnits, carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const BESIDE_GAP = 100;   // mm, as clipboard.js GAP_MM
 
@@ -115,6 +116,8 @@ export function collectDrawn(w, picks) {
   const styleIds = new Set(openings.map((o) => o.style).filter(Boolean));
   if (styleIds.size) data.styles = readStyles(w).filter((x) => styleIds.has(x.id));
   if (!data.stacks.length) delete data.stacks;   // the clip's check keeps no empty list
+  const units = objectUnits(w).byGuid;   // MU.3: an element's own units go with it
+  if (units.size) for (const row of [...data.walls, ...data.hosted, ...data.loose, ...data.columns, ...data.beams, ...data.floors, ...data.ceilings, ...data.stairs, ...data.ramps, ...data.railings, ...data.roofs]) if (units.has(row.guid)) row.ownUnits = units.get(row.guid);
   return JSON.parse(JSON.stringify(data));   // the same plain data a clip read back from storage gives
 }
 
@@ -278,6 +281,7 @@ export function pasteDrawnIn(w, data, { mode = 'place', levels: chosen = [], sam
       tally.note = (guid, id, from) => { if (from) copied.set(from, guid); note(guid, id, from); };
       const n = makeElements(w, at, to, { levels, allWalls, out: tally, shift: [dx + (shift[0] || 0), shift[1] || 0], tolerant: true, replaces });
       carryStacks(w, at.walls, copied);   // MW.823
+      carryObjectUnits(w, [...copied], new Map(Object.values(at).flat().filter((x) => x?.ownUnits).map((x) => [x.guid, x.ownUnits])));   // MU.3
       out.keptHeight += tally.kept;
       const had = out.perLevel.find((x) => x.guid === to.guid);
       if (had) for (const [k, v] of Object.entries(n)) had[k] += v; else out.perLevel.push({ guid: to.guid, name: to.name, ...n });

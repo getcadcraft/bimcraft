@@ -11,6 +11,7 @@
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { fmtLen, parseLen } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { fitNiche, nicheSymbol, clampDepth, NICHE_DEFAULT, NICHE_MIN_DEPTH, NICHE_MIN_BACK } from './model-openings.js';
 import { placeNiche, changeNiche, removeOpenings } from './model-ops.js';
 
@@ -120,7 +121,8 @@ export function mountNiche(modelUi) {
       const levels = A.S.data.levels, U = A.units(), L = (mm) => fmtLen(mm, U);
       const sorted = [...list].sort((a, b) => (levels.findIndex((l) => l.id === a.storey) - levels.findIndex((l) => l.id === b.storey)) || a.wall - b.wall || a.offset - b.offset);
       R.sched = sorted;
-      const rows = sorted.map((n) => [t('niche.name'), L(n.width), L(n.height), L(n.depth), L(n.sill), (wallOf(n)?.typeName || t('model.wall')) + ' ' + L(wallOf(n)?.len || 0), levels.find((l) => l.id === n.storey)?.name || '', t('niche.side.' + n.face)]);
+      // 0.13 MU.3: a niche's sizes in its own units, its wall's length in the wall's
+      const rows = sorted.map((n) => { const F = unitFmt(n.ownUnits, U, L), w = wallOf(n); return [t('niche.name'), F(n.width), F(n.height), F(n.depth), F(n.sill), (w?.typeName || t('model.wall')) + ' ' + unitFmt(w?.ownUnits, U, L)(w?.len || 0), levels.find((l) => l.id === n.storey)?.name || '', t('niche.side.' + n.face)]; });
       return { niches: { title: t('niche.sch.title'), head: [t('niche.sch.kind'), t('niche.width'), t('niche.height'), t('niche.depth'), t('niche.sill'), t('niche.sch.wall'), t('model.level'), t('niche.side')], rows, total: [t('model.sch.count', { n: rows.length }), '', '', '', '', '', '', ''], note: t('niche.sch.note') } };
     },
     scheduleKeys(kind, i) { return kind === 'niches' && R.sched?.[i] ? [A.kb() + R.sched[i].id] : []; },
@@ -179,9 +181,10 @@ export function mountNiche(modelUi) {
     props(list, kit) {
       if (list.length !== 1 || list[0].kind !== 'niche') return null;
       const n = list[0].n, w = wallOf(n), meta = { label: t('niche.name'), verb: t('model.verb.changed'), select: kit.keys };
+      const F = kit.len || ((mm) => fmtLen(mm, A.units()));   // 0.13 MU.3: the niche's own units
       const run = (ch) => {
         const r = A.commit(changeNiche(n.guid, ch), meta);
-        if (ch.depth !== undefined && w) { try { const c = clampDepth(w.t, ch.depth); if (c.held) say(t('niche.held', { depth: fmtLen(c.depth, A.units()), back: fmtLen(NICHE_MIN_BACK, A.units()) })); } catch (e) { say(t(e.key || 'model.err.nichethin'), true); } }
+        if (ch.depth !== undefined && w) { try { const c = clampDepth(w.t, ch.depth); if (c.held) say(t('niche.held', { depth: F(c.depth), back: F(NICHE_MIN_BACK) })); } catch (e) { say(t(e.key || 'model.err.nichethin'), true); } }
         return r;
       };
       kit.field(t('niche.width'), kit.lenInput(n.width, 'data-mp-nwidth', (mm) => run({ width: mm }), { min: 50 }));
@@ -190,7 +193,7 @@ export function mountNiche(modelUi) {
       kit.field(t('niche.depth'), kit.lenInput(n.depth, 'data-mp-ndepth', (mm) => run({ depth: mm }), { min: 1 }));
       kit.field(t('niche.offset'), kit.lenInput(n.offset, 'data-mp-noffset', (mm) => run({ offset: mm }), { allowZero: true }));
       kit.field(t('niche.side'), kit.button(t('niche.flip') + ' (' + t('niche.side.' + n.face) + ')', 'data-mp-nflip', () => run({ face: n.face === 'left' ? 'right' : 'left' })));
-      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub' }, t('niche.rule', { min: fmtLen(NICHE_MIN_DEPTH, A.units()), back: fmtLen(NICHE_MIN_BACK, A.units()) })));
+      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub' }, t('niche.rule', { min: F(NICHE_MIN_DEPTH), back: F(NICHE_MIN_BACK) })));
       return { title: t('niche.name') };
     },
     remove(list) { const guids = list.filter((x) => x.kind === 'niche').map((x) => x.guid); return removeOpenings(guids); },

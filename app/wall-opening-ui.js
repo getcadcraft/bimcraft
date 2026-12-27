@@ -6,18 +6,19 @@
  *     ctx = { t (wshape.*), units(), run(opFn), say(text), change(guid, kind) }
  *   mountOpeningChange(modelUi) → Change to door / window / opening as commands ([data-op-change]) and in the right-click menu:
  *     window.bimcraftOpeningChange = { rclick(event, where) → command ids, run(kind, guid) }
- *   lintelSchedule(walls, levels, { fmtLen, t, unit }) → the Lintels schedule, or null when no opening has one
+ *   lintelSchedule(walls, levels, { fmtLen, units, t }) → the Lintels schedule, or null when no opening has one
  * The model is wall-shape.js (changeWallOpening, openingToElement, elementsToOpenings); the shapes are opening-heads.js.
  */
 import { changeWallOpening, openingToElement, elementsToOpenings } from './wall-shape.js';
 import { HEAD_KINDS } from './opening-heads.js';
 import { fmtLen, parseLen } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 
 const START = { rise: 200, radius: 150, bearing: 150 };   // mm: what a new arch, corner or lintel bearing starts at, to be typed over
 
-export function openingFields({ t, units, run, say, change }, wall, o) {
-  const L = (mm) => fmtLen(mm, units());
+export function openingFields({ t, units, fmt, run, say, change }, wall, o) {
+  const L = fmt || ((mm) => fmtLen(mm, units()));   // 0.13 MU.3: fmt = the wall's own units, when it has some
   const set = (ch) => run(changeWallOpening(o.guid, ch));
   const field = (label, node) => el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), node);
   const text = (attr, value, label, onSet, size = 6) => {
@@ -122,7 +123,7 @@ export function mountOpeningChange(modelUi) {
   A = modelUi.extend({
     tools: [],
     schedules() {
-      const s = lintelSchedule(walls(), A.S.data?.levels || [], { fmtLen: (mm) => fmtLen(mm, A.units()), t: A.t });
+      const s = lintelSchedule(walls(), A.S.data?.levels || [], { fmtLen: (mm) => fmtLen(mm, A.units()), units: A.units(), t: A.t });
       return s ? { lintels: s } : {};
     },
     scheduleKeys(kind, i) { const s = kind === 'lintels' && lintelSchedule(walls(), A.S.data?.levels || [], { fmtLen: (mm) => String(mm), t: A.t }); return s?.ids[i] ? s.ids[i].map((id) => A.kb() + id) : []; },
@@ -155,12 +156,13 @@ export function mountOpeningChange(modelUi) {
   return {};
 }
 
-export function lintelSchedule(walls, levels, { fmtLen: L, t }) {
+export function lintelSchedule(walls, levels, { fmtLen: drawn, units = '', t }) {   // units (MU.3): the drawing's, so a wall in its own units is written in them
   const rows = [], ids = [];
   for (const lv of levels) {
     for (const w of walls.filter((x) => x.storey === lv.id)) {
       for (const o of w.holes || []) {
         if (!o.lintel) continue;
+        const L = units ? unitFmt(o.ownUnits || w.ownUnits, units, drawn) : drawn;   // an opening with no door is part of its wall
         rows.push([lv.name, t('wshape.head.' + (o.head?.kind || 'flat')), L(o.width), L(o.width + 2 * o.lintel.bearing), L(o.lintel.height), L(o.lintel.bearing), o.lintel.material || '']);
         ids.push([w.id]);
       }

@@ -22,12 +22,15 @@ import { wallSide } from './quantities/rules.js';
 import { headArea } from './opening-heads.js';   // MW.266
 import { cutFor } from './quantities/junctions.js';   // 0.10 BK.42 (bk-measure-10)
 import { thicknessText, thicknessKey } from './wall-taper.js';   // FX.1069: a tapered wall says "300 to 450" in the walls schedule
+import { lenFor, unitKey, unitOfMark } from './object-units.js';   // 0.13 MU.3: units per object
 
 export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null, numbers = null, cut = null, fmtVol = null }) {   // numbers (MW.492): Map(element id → element number); the walls schedule gets the column   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
   // 0.9 D8.12-C: a wall reported as another class (a panel, a covering) is counted as that, not as a wall (unless the working style counts the drawn class)
   const away = (x, re) => countBy !== 'drawn' && snap.reported?.get(x.id) && !re.test(snap.reported.get(x.id).cls);
   snap = { ...snap, walls: snap.walls.filter((w) => !away(w, /^IfcWall/)), openings: snap.openings.filter((o) => !away(o, /^Ifc(Door|Window)/)) };
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);   // GH.3-A: a length column says its unit when the cells do not (every unit but feet-inches)
+  // 0.13 MU.3: an element's lengths are written in its own units; a row or total of several in theirs when they are all the same
+  const drawing = unitOfMark(unit), lenOf = lenFor(snap.ownUnits, drawing, fmtLen);
   const levelName = (id) => snap.levels.find((l) => l.id === id)?.name || '';
   const levelIx = (id) => snap.levels.findIndex((l) => l.id === id);
   const byMark = (a, b) => String(a.mark).localeCompare(String(b.mark), undefined, { numeric: true });
@@ -38,7 +41,7 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     const proj = (o) => (kind === 'window' && o.project && !wallOf.get(o.wall)?.bulge ? o.project : null);
     const projecting = list.some(proj);
     const head = [t('model.sch.mark'), t('model.ot.type'), H(t('model.ot.width')), H(t('model.ot.height')), ...(kind === 'window' ? [H(t('model.ot.sill'))] : []), t('model.level'), t('model.sch.wall'), ...(projecting ? [t('proj.title'), H(t('proj.f.out'))] : [])];
-    const rows = list.map((o) => [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), fmtLen(o.width), fmtLen(o.height), ...(kind === 'window' ? [fmtLen(o.sill)] : []), levelName(o.storey), o.roofWindow ? t('model.roof') : wallTypeName(wallOf.get(o.wall)), ...(projecting ? [proj(o) ? t('proj.kind.' + proj(o).kind) : '', proj(o) ? fmtLen(proj(o).out) : ''] : [])]);
+    const rows = list.map((o) => { const f = lenOf([o.id]); return [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), f(o.width), f(o.height), ...(kind === 'window' ? [f(o.sill)] : []), levelName(o.storey), o.roofWindow ? t('model.roof') : wallTypeName(wallOf.get(o.wall)), ...(projecting ? [proj(o) ? t('proj.kind.' + proj(o).kind) : '', proj(o) ? f(proj(o).out) : ''] : [])]; });
     const nums = list.map((o) => [o.width, o.height, o.sill, ...(proj(o) ? [proj(o).out] : [])]);
     if (numbers && numbers.size) { head.push(t('schedule.col.elnum')); rows.forEach((r, i) => r.push(numbers.get(list[i].id) || '')); }   // MW.492: the Element number column, last
     return { head, rows, nums, total: [t('model.sch.count', { n: list.length })], ids: list.map((o) => [o.id]) };   // ids: the elements of each row (BK.94: optional classification columns)
@@ -47,8 +50,9 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   // quantities/rules.js 'wall.side', the same function the IFC Qto values and TakeoffCraft use; the rule is the schedule's note)
   const types = new Map(), perWall = new Map();
   for (const w of snap.walls) {
-    const k = w.typeKey + (w.ts ? '|' + thicknessKey(w) : '');   // FX.1069: a tapered wall is its own line ("300 to 450"), never merged with a one-thickness wall
-    if (!types.has(k)) types.set(k, { n: 0, len: 0, area: 0, gross: 0, ded: 0, t: w.t, tText: w.ts ? thicknessText(w, fmtLen) : null, name: wallTypeName(w), ids: [] });
+    const uk = unitKey(snap.ownUnits, drawing, w.id);   // MU.3: walls in other units are a line of their own
+    const k = w.typeKey + (w.ts ? '|' + thicknessKey(w) : '') + (uk ? '|' + uk : '');   // FX.1069: a tapered wall is its own line ("300 to 450"), never merged with a one-thickness wall
+    if (!types.has(k)) types.set(k, { n: 0, len: 0, area: 0, gross: 0, ded: 0, t: w.t, tText: w.ts ? thicknessText(w, lenOf([w.id])) : null, name: wallTypeName(w), ids: [] });
     const g = types.get(k);
     g.ids.push(w.id);
     const side = wallSideOf(w, snap.openings, sideOf, measure);
@@ -60,9 +64,9 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   const sum = (k) => wl.reduce((s, g) => s + g[k], 0);
   const walls = {
     head: [t('model.wall.type'), H(t('model.prop.thickness')), t('model.sch.count.h'), H(t('model.prop.length')), t('model.sch.grossarea'), t('model.sch.deductions'), t('model.sch.netarea')],
-    rows: wl.map((g) => [g.name, g.tText || fmtLen(g.t), String(g.n), fmtLen(g.len), fmtArea(g.gross), fmtArea(g.ded), fmtArea(g.area)]),
+    rows: wl.map((g) => [g.name, g.tText || lenOf(g.ids)(g.t), String(g.n), lenOf(g.ids)(g.len), fmtArea(g.gross), fmtArea(g.ded), fmtArea(g.area)]),
     nums: wl.map((g) => [g.n, g.len, g.area, g.gross, g.ded]),   // count, length, net, then gross and deductions (mm, mm²)
-    total: [t('model.sch.total'), '', String(sum('n')), fmtLen(sum('len')), fmtArea(sum('gross')), fmtArea(sum('ded')), fmtArea(sum('area'))],
+    total: [t('model.sch.total'), '', String(sum('n')), lenOf(wl.flatMap((g) => g.ids))(sum('len')), fmtArea(sum('gross')), fmtArea(sum('ded')), fmtArea(sum('area'))],
     note: measure?.note ? measure.note('wall.side') : t('qty.rule.wall.side'), rule: 'wall.side', ids: wl.map((g) => g.ids),
   };
   // MW.492: the Element number column (appended, so the columns before it keep their places): the numbers of the walls of the row, in order
@@ -89,7 +93,7 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     const g = wl[i], set = new Set(ids), own = ids.map((id) => perWall.get(id)).filter(Boolean);
     const sm = (k) => own.reduce((s, x) => s + x[k], 0);
     const row = walls.rows[i].slice(), n = own.length;
-    row[2] = String(n); row[3] = fmtLen(sm('len')); row[4] = fmtArea(sm('gross')); row[5] = fmtArea(sm('ded')); row[6] = fmtArea(sm('area'));
+    row[2] = String(n); row[3] = lenOf(ids)(sm('len')); row[4] = fmtArea(sm('gross')); row[5] = fmtArea(sm('ded')); row[6] = fmtArea(sm('area'));
     if (elnumAt >= 0) { const nn = ids.map((x) => numbers?.get(x)).filter(Boolean).sort((a, b) => Number(a) - Number(b)); row[elnumAt] = nn.length > 6 ? nn.slice(0, 6).join(', ') + ' +' + (nn.length - 6) : nn.join(', '); }
     if (cutAt >= 0 && cut && fmtVol) { const has = ids.some((id) => cut.has(id)); row[cutAt] = has ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.cut || 0), 0)) : ''; row[cutAt + 1] = has ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.net || 0), 0)) : ''; }
     return { cells: row, vals: { count: n, length: sm('len'), net: sm('area'), gross: sm('gross'), deductions: sm('ded') }, deductIds: snap.openings.filter((o) => set.has(o.wall)).map((o) => o.id), };
@@ -105,7 +109,7 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   rl.sort((a, b) => String(a.sp.number).localeCompare(String(b.sp.number), undefined, { numeric: true }));
   const rooms = {
     head: [t('model.room.number'), t('model.room.longname'), t('model.level'), t('model.room.area'), H(t('model.room.perimeter'))],
-    rows: rl.map(({ sp, loop }) => [sp.number, sp.name, levelName(sp.storey), fmtArea(loop.area), fmtLen(loop.perimeter)]),
+    rows: rl.map(({ sp, loop }) => [sp.number, sp.name, levelName(sp.storey), fmtArea(loop.area), lenOf([sp.id])(loop.perimeter)]),
     nums: rl.map(({ loop }) => [loop.area, loop.perimeter]),
     total: [t('model.sch.total'), '', '', fmtArea(rl.reduce((s, r) => s + r.loop.area, 0)), ''], ids: rl.map(({ sp }) => [sp.id]),
   };

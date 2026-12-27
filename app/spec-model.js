@@ -11,7 +11,7 @@
  * Stored on IfcProject as the property set CadCraft_Specification: Format 'cadcraft-specification 1', Sections (IfcText, JSON
  * { format, version, sections: { <section id>: { text } } }).
  *
- *   specSections(w, snap, { t, fmtLen, fmtArea, finishes, sideOf, measure }) → [{ id, group, title, code, facts: [text…], text, count, ids, inUse }…]
+ *   specSections(w, snap, { t, fmtLen, fmtArea, units, finishes, sideOf, measure }) → [{ id, group, title, code, facts: [text…], text, count, ids, inUse }…]
  *   readSpecTexts(w) → { id: text } · saveSpecTextsOp(texts) → op (one undo step; '' removes a section's text)
  *   specMarkdown(sections, { t, title }) → Markdown for Documents from the model ({{specification}})
  */
@@ -20,6 +20,7 @@ import { ModelWriter } from './model-write.js';
 import { wallType, typeName } from './model-walls.js';
 import { openingType, openingTypeName } from './model-openings.js';
 import { wallSideOf } from './model-schedule.js';
+import { lenFor } from './object-units.js';   // 0.13 MU.3: units per object
 import { addMeasures } from './quantities/rules.js';
 import { readProjectClassification, effectiveCodes } from './classify-model.js';
 
@@ -59,8 +60,10 @@ export function saveSpecTextsOp(texts) {
   };
 }
 
-export function specSections(w, snap, { t, fmtLen, fmtArea, finishes = null, finishRows = null, sideOf = null, measure = null, matName = null } = {}) {
+export function specSections(w, snap, { t, fmtLen, fmtArea, units = '', finishes = null, finishRows = null, sideOf = null, measure = null, matName = null } = {}) {
   const texts = readSpecTexts(w), out = [];
+  // 0.13 MU.3: a size is written in the element's own units, a total of several in theirs when all agree (`units`: the drawing's)
+  const lenOf = units ? lenFor(snap.ownUnits, units, fmtLen) : () => fmtLen;
   // the classification codes the elements of a section share, per system the project uses ("Uniclass Pr_25_71; …")
   let systems = [], maps = [];
   try { const rec = readProjectClassification(w); systems = rec.systems || []; maps = systems.map((s) => effectiveCodes(w, s) || new Map()); } catch (e) { systems = []; }
@@ -75,7 +78,7 @@ export function specSections(w, snap, { t, fmtLen, fmtArea, finishes = null, fin
     const layers = (ty?.layers || []).map((l, i) => t('spec.fact.layer', { n: i + 1, mat: (matName && matName(l)) || l.mat || t('spec.fact.cavity'), t: fmtLen(l.t), fn: t('assembly.function.' + (l.function || 'structure')) }) + (l.core ? ' ' + t('spec.fact.core') : ''));
     add('wall:' + key, 'wall', ty ? typeName(ty) : (list[0].typeName || key), list.map((x) => x.id), [
       t('spec.fact.thickness', { t: fmtLen(list[0].t) }), ty?.lod != null ? t('spec.fact.lod', { lod: ty.lod }) : '', ...layers,
-      t('spec.fact.walls', { n: list.length, len: fmtLen(list.reduce((s, x) => s + x.len, 0)), area: fmtArea(m.net) })]);
+      t('spec.fact.walls', { n: list.length, len: lenOf(list.map((x) => x.id))(list.reduce((s, x) => s + x.len, 0)), area: fmtArea(m.net) })]);
   }
   // ---- door and window types
   for (const kind of ['door', 'window']) {
@@ -83,7 +86,7 @@ export function specSections(w, snap, { t, fmtLen, fmtArea, finishes = null, fin
     for (const o of snap.openings.filter((x) => x.kind === kind)) { if (!by.has(o.typeKey)) by.set(o.typeKey, []); by.get(o.typeKey).push(o); }
     for (const [key, list] of by) {
       const sizes = new Map();
-      for (const o of list) { const k = fmtLen(o.width) + ' x ' + fmtLen(o.height); sizes.set(k, (sizes.get(k) || 0) + 1); }
+      for (const o of list) { const F = lenOf([o.id]), k = F(o.width) + ' x ' + F(o.height); sizes.set(k, (sizes.get(k) || 0) + 1); }
       add(kind + ':' + key, kind, openingTypeName(openingType(key) || { key }), list.map((o) => o.id), [
         t('spec.fact.count.' + kind, { n: list.length }), ...[...sizes].map(([s, n]) => t('spec.fact.size', { size: s, n })),
         t('spec.fact.marks', { list: list.map((o) => o.mark).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })).join(', ') || '—' })]);

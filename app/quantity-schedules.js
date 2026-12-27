@@ -34,6 +34,7 @@ import { junctionCuts } from './quantities/junctions.js';
 import { masonryOf, lintelsOf, LINTEL_BEARING } from './quantities/masonry.js';
 import { isDefault, methodRule, methodRuleText, methodLine, methodMasonry, methodMasonryText, revealsOf, QUANTITIES } from './quantities/methods.js';
 import { MM } from './quantity-method.js';
+import { lenFor, unitOfMark } from './object-units.js';   // 0.13 MU.3: units per object
 
 /** The words of a method through the app's language file: methods.js TEXT keys live under 'qty.m.'; the default's rules under 'qty.rule.'. */
 export const methodWords = (t) => (key, params) => (key.startsWith('default.') ? t('qty.rule.' + key.slice(8)) : t('qty.m.' + key, params));
@@ -158,6 +159,8 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const levelIx = (id) => snap.levels.findIndex((l) => l.id === id);
   const G = t('model.sch.grossarea'), D = t('model.sch.deductions'), N = t('model.sch.netarea'), TOTAL = t('model.sch.total');
   const { walls, openings } = keep(snap, countBy);
+  // 0.13 MU.3: a length about one element is written in its units; a total of several in theirs when they are all the same
+  const lenOf = lenFor(snap.ownUnits, unitOfMark(unit), fmtLen), allWalls = walls.map((w) => w.id);
 
   // MW.375: what cutting solids take right through a floor (mm²) is one more deduction
   const less = (m, a = 0) => (a > 0 ? { ...m, deductions: m.deductions + Math.min(a, m.net), net: m.net - Math.min(a, m.net) } : m);
@@ -167,7 +170,7 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const floorSch = {
     title: t('qty.sch.floors'),
     head: [t('model.level'), t('qty.sch.floor'), H(t('model.prop.thickness')), G, D, N],
-    rows: fl.map(({ f, m }) => [levelName(f.storey), t('qty.floor.' + (f.kind === 'concrete' ? 'concrete' : 'wood')) + ' (' + t('qty.floor.src.' + f.source) + ')', fmtLen(f.thickness), fmtArea(m.gross), fmtArea(m.deductions), fmtArea(m.net)]),
+    rows: fl.map(({ f, m }) => [levelName(f.storey), t('qty.floor.' + (f.kind === 'concrete' ? 'concrete' : 'wood')) + ' (' + t('qty.floor.src.' + f.source) + ')', lenOf([f.id])(f.thickness), fmtArea(m.gross), fmtArea(m.deductions), fmtArea(m.net)]),
     nums: fl.map(({ m }) => [m.gross, m.deductions, m.net]),
     ids: fl.map(({ f }) => f.id),
     total: [TOTAL, '', '', fmtArea(flSum.gross), fmtArea(flSum.deductions), fmtArea(flSum.net)],
@@ -198,10 +201,10 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const finSch = {
     title: t('qty.sch.finishes'),
     head: [t('qty.sch.finish'), t('qty.sch.on'), t('qty.sch.faces'), G, D, N, ...(REV ? [t('qty.sch.reveals.area'), H(t('qty.sch.reveals.length'))] : [])],
-    rows: finRows.map((r) => [r.name, r.on, String(r.n), fmtArea(r.m.gross), fmtArea(r.m.deductions), fmtArea(r.m.net), ...(REV ? [fmtArea(r.ra), fmtLen(r.rl)] : [])]),
+    rows: finRows.map((r) => [r.name, r.on, String(r.n), fmtArea(r.m.gross), fmtArea(r.m.deductions), fmtArea(r.m.net), ...(REV ? [fmtArea(r.ra), lenOf(r.ids)(r.rl)] : [])]),
     nums: finRows.map((r) => [r.n, r.m.gross, r.m.deductions, r.m.net, ...(REV ? [r.ra, r.rl] : [])]),
     ids: finRows.map((r) => r.ids),
-    total: [TOTAL, '', String(finRows.reduce((s, r) => s + r.n, 0)), fmtArea(finSum.gross), fmtArea(finSum.deductions), fmtArea(finSum.net), ...(REV ? [fmtArea(finRows.reduce((s, r) => s + r.ra, 0)), fmtLen(finRows.reduce((s, r) => s + r.rl, 0))] : [])],
+    total: [TOTAL, '', String(finRows.reduce((s, r) => s + r.n, 0)), fmtArea(finSum.gross), fmtArea(finSum.deductions), fmtArea(finSum.net), ...(REV ? [fmtArea(finRows.reduce((s, r) => s + r.ra, 0)), lenOf(finRows.flatMap((r) => r.ids))(finRows.reduce((s, r) => s + r.rl, 0))] : [])],
     note: measure ? measure.note('finish.wall') + ' ' + t('qty.rule.finish.ceiling.lead') + ' ' + methodRuleText(measure.method, 'finish.ceiling', methodWords(t))
       : t('qty.rule.finish.wall') + ' ' + t('qty.rule.finish.ceiling.lead') + ' ' + t('qty.rule.finish.ceiling'), rule: 'finish.wall',
   };
@@ -217,16 +220,17 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const anyMs = ta.filter((r) => r.masonry);
   const curs = [...new Set(ta.filter((r) => r.amount !== null).map((r) => r.data.rate.currency))];
   const anyLintel = ta.some((r) => r.lintels && r.lintels.count > 0);   // two more columns, only when a wall type with unit data has an opening to span
+  const ofType = (key) => walls.filter((w) => w.typeKey === key).map((w) => w.id);
   const takeoffSch = {
     title: t('qty.sch.walltakeoff'),
     head: [t('model.wall.type'), t('qty.to.unit'), t('qty.to.mortar'), t('model.sch.count.h'), H(t('model.prop.length')), N, t('qty.to.rate'), t('qty.to.amount'), t(metric ? 'qty.ms.perm2' : 'qty.ms.perft2'), t('qty.ms.units'), t('qty.ms.mortar'), ...(anyLintel ? [t('qty.ms.lintels'), H(t('qty.ms.lintellength'))] : [])],
-    rows: ta.map((r) => [r.name, unitText(r.data, lenU), mortarText(r.data, lenU), String(r.n), fmtLen(r.length), fmtArea(r.net), rateText(r.data?.rate), r.amount === null ? '' : amountText(r.amount, r.data.rate.currency), ...MS(r), ...(anyLintel ? [r.lintels ? String(r.lintels.count) : '', r.lintels ? fmtLen(r.lintels.length) : ''] : [])]),
+    rows: ta.map((r) => [r.name, unitText(r.data, lenU), mortarText(r.data, lenU), String(r.n), lenOf(ofType(r.key))(r.length), fmtArea(r.net), rateText(r.data?.rate), r.amount === null ? '' : amountText(r.amount, r.data.rate.currency), ...MS(r), ...(anyLintel ? [r.lintels ? String(r.lintels.count) : '', r.lintels ? lenOf(ofType(r.key))(r.lintels.length) : ''] : [])]),
     nums: ta.map((r) => [r.n, r.length, r.net, r.amount, r.masonry ? r.masonry.unitsOrder : null, r.masonry ? r.masonry.mortar : null, r.lintels ? r.lintels.count : null, r.lintels ? r.lintels.length : null]),
     masonry: ta.map((r) => r.masonry),
     keys: ta.map((r) => r.key),
-    total: [TOTAL, '', '', String(ta.reduce((s, r) => s + r.n, 0)), fmtLen(ta.reduce((s, r) => s + r.length, 0)), fmtArea(ta.reduce((s, r) => s + r.net, 0)), '',
+    total: [TOTAL, '', '', String(ta.reduce((s, r) => s + r.n, 0)), lenOf(allWalls)(ta.reduce((s, r) => s + r.length, 0)), fmtArea(ta.reduce((s, r) => s + r.net, 0)), '',
       curs.length === 1 ? amountText(Math.round(ta.reduce((s, r) => s + (r.amount || 0), 0) * 100) / 100, curs[0]) : (curs.length > 1 ? t('qty.to.mixed') : ''),
-      '', anyMs.length ? whole(anyMs.reduce((s, r) => s + r.masonry.unitsOrder, 0)) : '', anyMs.some((r) => r.masonry.mortar !== null) ? fmtVol(anyMs.reduce((s, r) => s + (r.masonry.mortar || 0), 0)) : '', ...(anyLintel ? [String(ta.reduce((s, r) => s + (r.lintels?.count || 0), 0)), fmtLen(ta.reduce((s, r) => s + (r.lintels?.length || 0), 0))] : [])],
+      '', anyMs.length ? whole(anyMs.reduce((s, r) => s + r.masonry.unitsOrder, 0)) : '', anyMs.some((r) => r.masonry.mortar !== null) ? fmtVol(anyMs.reduce((s, r) => s + (r.masonry.mortar || 0), 0)) : '', ...(anyLintel ? [String(ta.reduce((s, r) => s + (r.lintels?.count || 0), 0)), lenOf(allWalls)(ta.reduce((s, r) => s + (r.lintels?.length || 0), 0))] : [])],
     note: t('qty.to.note') + ' ' + t('qty.ms.note') + (anyMs.some((r) => r.masonry.assumedLeaves) ? ' ' + t('qty.ms.assumed') : '') + (anyLintel ? ' ' + t('qty.ms.lintelnote', { bearing: fmtLen(measure?.masonry?.lintelBearing ?? LINTEL_BEARING) }) : '') + ' ' + (measure ? measure.masonryNote : t('qty.m.masonry.count')) + ' ' + noteOf('wall.side'), rule: 'wall.side',
   };
   // ---- MW.55 stretch ceilings: one row a ceiling (stretch-read.js stretchTakeoff); the rules are in stretch-ceiling.js
@@ -238,10 +242,10 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const stretchSch = {
     title: t('qty.sch.stretch'),
     head: [t('model.level'), t('qty.st.room'), t('qty.st.strips'), H(t('qty.st.seams')), t('qty.st.film'), H(t('qty.st.profile')), t('qty.st.bars'), t('qty.st.inside'), t('qty.st.outside'), t('qty.st.platforms'), H(t('qty.st.finished'))],
-    rows: st.map((x, i) => [levelName(x.c.storey), roomName(x), String(sNums[i][0]), fmtLen(sNums[i][1]), fmtArea(sNums[i][2]), fmtLen(sNums[i][3]), String(sNums[i][4]), String(sNums[i][5]), String(sNums[i][6]), String(sNums[i][7]), fmtLen(sNums[i][8])]),
+    rows: st.map((x, i) => { const f = lenOf([x.c.id]); return [levelName(x.c.storey), roomName(x), String(sNums[i][0]), f(sNums[i][1]), fmtArea(sNums[i][2]), f(sNums[i][3]), String(sNums[i][4]), String(sNums[i][5]), String(sNums[i][6]), String(sNums[i][7]), f(sNums[i][8])]; }),
     nums: sNums,
     ids: st.map((x) => x.c.id),
-    total: [TOTAL, '', String(sSum(0)), fmtLen(sSum(1)), fmtArea(sSum(2)), fmtLen(sSum(3)), String(sSum(4)), String(sSum(5)), String(sSum(6)), String(sSum(7)), ''],
+    total: [TOTAL, '', String(sSum(0)), lenOf(st.map((x) => x.c.id))(sSum(1)), fmtArea(sSum(2)), lenOf(st.map((x) => x.c.id))(sSum(3)), String(sSum(4)), String(sSum(5)), String(sSum(6)), String(sSum(7)), ''],
     note: t('qty.st.note'), rule: 'stretch',
   };
   // ---- MW.108 beam-and-block floors: one row a floor; a second table of beams by length to order over the project (beam-block.js)
@@ -252,20 +256,21 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const beamblockSch = {
     title: t('qty.sch.beamblock'),
     head: [t('model.level'), t('qty.sch.floor'), N, t('qty.bb.col.beams'), H(t('qty.bb.col.beamlen')), t('qty.bb.col.whole'), t('qty.bb.col.cut'), t('qty.bb.col.top')],
-    rows: bb.map((x, i) => [levelName(x.storey), t('floorframe.cons.beamblock'), fmtArea(bNums[i][0]), String(bNums[i][1]), fmtLen(bNums[i][2]), String(bNums[i][3]), String(bNums[i][4]), m3(bNums[i][5])]),
+    rows: bb.map((x, i) => [levelName(x.storey), t('floorframe.cons.beamblock'), fmtArea(bNums[i][0]), String(bNums[i][1]), lenOf([x.id])(bNums[i][2]), String(bNums[i][3]), String(bNums[i][4]), m3(bNums[i][5])]),
     nums: bNums, ids: bb.map((x) => x.id),
-    total: [TOTAL, '', fmtArea(bSum(0)), String(bSum(1)), fmtLen(bSum(2)), String(bSum(3)), String(bSum(4)), m3(bSum(5))],
+    total: [TOTAL, '', fmtArea(bSum(0)), String(bSum(1)), lenOf(bb.map((x) => x.id))(bSum(2)), String(bSum(3)), String(bSum(4)), m3(bSum(5))],
     note: t('qty.bb.note'), rule: 'beamblock',
   };
   const byLen = new Map();
   for (const x of bb) for (const b of x.lay.beamLengths) byLen.set(b.orderLength, (byLen.get(b.orderLength) || 0) + b.count);
   const lens = [...byLen.entries()].sort((a, b) => a[0] - b[0]);
+  const withLen = (len) => bb.filter((x) => x.lay.beamLengths.some((b) => b.orderLength === len)).map((x) => x.id);
   const beamLensSch = {
     title: t('qty.bb.lengths'),
     head: [H(t('qty.bb.col.len')), t('qty.bb.col.count'), H(t('qty.bb.col.beamlen'))],
-    rows: lens.map(([len, n]) => [fmtLen(len), String(n), fmtLen(len * n)]),
-    nums: lens.map(([len, n]) => [len, n, len * n]), ids: lens.map(([len]) => bb.filter((x) => x.lay.beamLengths.some((b) => b.orderLength === len)).map((x) => x.id)),
-    total: [TOTAL, String(lens.reduce((n, [, c]) => n + c, 0)), fmtLen(lens.reduce((n, [l, c]) => n + l * c, 0))],
+    rows: lens.map(([len, n]) => { const f = lenOf(withLen(len)); return [f(len), String(n), f(len * n)]; }),
+    nums: lens.map(([len, n]) => [len, n, len * n]), ids: lens.map(([len]) => withLen(len)),
+    total: [TOTAL, String(lens.reduce((n, [, c]) => n + c, 0)), lenOf(bb.map((x) => x.id))(lens.reduce((n, [l, c]) => n + l * c, 0))],
     note: t('qty.bb.note'), rule: 'beamblock',
   };
   // ---- MW.113 sunshades: one row for each window that carries one (noon of the longest day, sunshade.js)
@@ -284,7 +289,7 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
     const fill = n && n.fill !== undefined ? n.fill : null;
     sunNums.push([o.width, size(o), fill, inf ? inf.sun.altitude : null]);
     const yn = !n ? '' : n.reaches === null ? '' : n.reaches ? t('shade.yes') : t('shade.no');
-    return [o.mark || o.name || '', levelName(o.storey), t('shade.kind.' + o.shade.kind), fmtLen(o.width), fmtLen(size(o)), fill !== null ? fmtLen(fill) : (n && n.why === 'not-lit' ? t('shade.sch.notlit') : ''), yn, inf ? Math.round(inf.sun.altitude * 10) / 10 + '°' : ''];
+    const f = lenOf([o.id]); return [o.mark || o.name || '', levelName(o.storey), t('shade.kind.' + o.shade.kind), f(o.width), f(size(o)), fill !== null ? f(fill) : (n && n.why === 'not-lit' ? t('shade.sch.notlit') : ''), yn, inf ? Math.round(inf.sun.altitude * 10) / 10 + '°' : ''];
   });
   const sunshadeSch = {
     title: t('shade.sch.title'),
@@ -301,7 +306,7 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const floorFallsSch = {
     title: t('falls.sch.title'),
     head: [t('qty.sch.floor'), t('model.level'), t('falls.sch.drains'), t('falls.fall'), H(t('falls.atdrain')), H(t('falls.thickest')), N, t('falls.volume')],
-    rows: ff.map((x, i) => [x.name, levelName(x.storey), drainsText(x), ratioText(x.fall), fmtLen(ffNums[i][0]), fmtLen(ffNums[i][1]), fmtArea(ffNums[i][2]), fmtVol(ffNums[i][3])]),
+    rows: ff.map((x, i) => [x.name, levelName(x.storey), drainsText(x), ratioText(x.fall), lenOf([x.id])(ffNums[i][0]), lenOf([x.id])(ffNums[i][1]), fmtArea(ffNums[i][2]), fmtVol(ffNums[i][3])]),
     nums: ffNums, ids: ff.map((x) => x.id),
     total: [TOTAL, '', '', '', '', '', fmtArea(ffSum(2)), fmtVol(ffSum(3))],
     note: t('falls.note'), rule: 'floorfalls',

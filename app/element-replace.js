@@ -32,6 +32,7 @@ import { familyFor, forgetFamilyIndex } from './family-model.js';
 import { openingFamilies, readFamilyElements, placeInto, elementPorts, familyWriter } from './family-ops.js';
 import { STARTER_FURNITURE } from './family-starters.js';
 import { val } from './ifc-util.js';
+import { objectUnits, carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 
 const fail = (key, fill = {}) => { throw Object.assign(new Error(key), { key, fill }); };
 const KINDS = ['door', 'window', 'opening'];
@@ -114,6 +115,7 @@ export function replaceOpenings(guids, { kind, typeKey = null } = {}) {
       const hit = (q) => q.wall === p.wall.id && overlap(p.to.offset, p.to.offset + p.to.width, q.offset, q.offset + q.width) && overlap(p.to.sill, p.to.sill + p.to.height, q.sill, q.sill + q.height);
       if (others.some(hit) || plan.some((q, j) => j > i && q.wall.id === p.wall.id && hit({ wall: q.wall.id, ...q.to }))) fail('model.err.replaceoverlap');
     });
+    const units = objectUnits(w).byGuid;   // MU.3: read before the old ones go
     deleteOpenings(w, mine.map((o) => o.guid));
     fresh ||= mine.map(() => ({ guid: val(w.guid()), openingGuid: val(w.guid()) }));
     const made = new Map(), ids = [], replaced = [];
@@ -130,6 +132,7 @@ export function replaceOpenings(guids, { kind, typeKey = null } = {}) {
           ...(same ? { detail: o.detail, style: o.style } : {}),
         });
       }
+      carryObjectUnits(w, [[o.guid, r.guid]], units);
       made.set(r.guid, r.id); ids.push(r.id);
       replaced.push({ from: o.guid, to: r.guid, kind, typeKey: res.type?.key || '', name: res.type ? (res.family ? familyFor(w, res.family)?.name : openingTypeName(res.type)) || res.type.key : '', ...to, wasKind: o.kind });
     });
@@ -152,6 +155,7 @@ export function replaceFurniture(guids, familyKey) {
     if (!mine.length) fail('fam.err.noelement');
     const specs = mine.map((e) => ({ e, storey: val(w.api.GetLine(w.mid, e.storey, false)?.GlobalId) }));
     if (specs.some((s) => !s.storey)) fail('model.err.nolevel');
+    const units = objectUnits(w).byGuid;   // MU.3: read before the old ones go
     w.dropProduct(mine.flatMap((e) => [e.id, ...elementPorts(w, e.id)]));
     forgetFamilyIndex(w);
     const ids = [], made = new Map(), replaced = [];
@@ -162,6 +166,7 @@ export function replaceFurniture(guids, familyKey) {
       for (const [g, id] of r.made) made.set(g, id);
       ids.push(r.id);
       replaced.push({ from: e.guid, to: val(w.api.GetLine(w.mid, r.id, false).GlobalId), family: familyKey, was: e.family, x: e.x, y: e.y, rot: e.rot });
+      carryObjectUnits(w, [[e.guid, replaced.at(-1).to]], units);
     });
     return { id: ids[0] ?? null, ids, made, replaced };
   });

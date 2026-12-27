@@ -20,6 +20,7 @@ import { el } from './ui-util.js';
 import { typeName } from './model-walls.js';
 import { materialBackground } from './project-materials.js';
 import { mergeSchedules } from './imported-docs.js';   // #1993
+import { lenFor } from './object-units.js';   // 0.13 MU.3: units per object
 import { openedSchedules, openedSizes } from './imported-host.js';
 import { furnitureSchedule, withModelColumns } from './schedule-model-cells.js';   // MW.860
 import { envelopeFor, decorateEnvelope, ENV } from './envelope-schedule-ui.js';   // 0.14 MW.326
@@ -70,13 +71,14 @@ export function mountMuiSchedules(mc) {
       const sc = rules()?.schedule?.({ snap: S.data, loops, stairs: exts.flatMap((x) => x.ruleStairs?.() || []), levelName, stairWord: t('res.stair'), fmtLen: (mm) => fmtLen(mm, S.units) });
       if (sc && typeof sc.key === 'string') all[sc.key] = sc;
     }
-    try { const gs = gutterSchedule(S.data?.derived?.roofs, S.data?.levels || [], { fmtLen: (mm) => fmtLen(mm, S.units), t }); if (gs) all.gutters = gs; } catch (e) { console.error(e); }   // 0.15 MW.613: the Gutters and downpipes schedule
+    try { const gs = gutterSchedule(S.data?.derived?.roofs, S.data?.levels || [], { fmtLen: (mm) => fmtLen(mm, S.units), units: S.units, t }); if (gs) all.gutters = gs; } catch (e) { console.error(e); }   // 0.15 MW.613: the Gutters and downpipes schedule
     for (const x of exts) Object.assign(all, x.schedules?.() || {});   // extensions' schedules (res-ui.js: the lumber cut list)
     // #1993 (after the extensions: quantities-ui.js gives its own Walls by type): a model opened from another program has its own doors, windows, walls and rooms (IfcSpace): they are listed too (imported-docs.js)
     try {
       const skip = new Set([...(S.data?.walls || []), ...(S.data?.openings || []), ...(S.data?.derived?.spaces || [])].map((x) => x.id));
       const L = (mm) => fmtLen(mm, S.units), A2 = (mm2) => fmtArea(mm2, S.units);
-      mergeSchedules(all, openedSchedules(host, { skip, levels: S.data?.levels || [], fmtLen: L, fmtArea: A2, units: S.units }), { fmtLen: L, fmtArea: A2, t });
+      const own = S.data?.ownUnits;   // MU.3
+      mergeSchedules(all, openedSchedules(host, { skip, levels: S.data?.levels || [], fmtLen: L, fmtArea: A2, units: S.units, own }), { fmtLen: L, fmtArea: A2, t, lenOf: lenFor(own, S.units, L) });
     } catch (e) { console.error(e); }
     // MW.860: the furniture schedule, then the material and size columns (after the opened file's rows are in)
     if (ed() && ed().mid != null && S.data) {

@@ -24,6 +24,7 @@ import { ids, val } from './ifc-util.js';
 import { chainLoops } from './model-plan.js';
 import { area as ringArea, perim, labelPoint } from './model-rooms.js';
 import { pointInRing } from './geom2d.js';
+import { lenFor, unitKey } from './object-units.js';   // 0.13 MU.3: units per object
 
 const SPACE_CUT = 1000;   // mm above the space's own floor
 const SI_PREFIX = { KILO: 1e3, HECTO: 1e2, DECA: 1e1, DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3 };
@@ -88,7 +89,7 @@ export function quantityIndex(api, mid) {
 /** expressIDs of the elements BimCraft wrote (any property set named CadCraft_…): the drawn model's own schedules list them, never these. */
 export function cadcraftIds(api, mid) {
   const own = new Set(), sets = new Set(), dome = new Set();
-  for (const id of safeIds(api, mid, 'IFCPROPERTYSET')) { const l = api.GetLine(mid, id, false), nm = String(val(l?.Name) || ''); if (/^CadCraft_/.test(nm) && !/^CadCraft_ElementNumbers?$/.test(nm)) { sets.add(id); if (nm === 'CadCraft_Dome') dome.add(id); } }
+  for (const id of safeIds(api, mid, 'IFCPROPERTYSET')) { const l = api.GetLine(mid, id, false), nm = String(val(l?.Name) || ''); if (/^CadCraft_/.test(nm) && !/^CadCraft_(ElementNumbers?|ObjectUnits)$/.test(nm)) { sets.add(id); if (nm === 'CadCraft_Dome') dome.add(id); } }
   if (!sets.size) return own;
   const onlyDome = new Set();   // 0.12 DOME.7: the elements whose only CadCraft_ set is the Dome generator's
   for (const rid of safeIds(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
@@ -252,7 +253,8 @@ function sillOf(api, mid, l, storeyZ, unitMm) {
 }
 
 export function importedSchedules(ctx) {
-  const { model, api, mid, unitMm = 1000, levels = [], planM, skip = new Set(), fmtLen = String, fmtArea = String } = ctx;
+  const { model, api, mid, unitMm = 1000, levels = [], planM, skip = new Set(), fmtLen = String, fmtArea = String, own = null, units = '' } = ctx;
+  const lenOf = lenFor(own, units, fmtLen);   // MU.3: an element's own units
   const kb = model.keyBase || 0, so = model.storeyOf || new Map();
   const levelName = (id) => levels.find((l) => l.id === id)?.name || '';
   const levelIx = (id) => { const i = levels.findIndex((l) => l.id === id); return i < 0 ? 1e9 : i; };
@@ -288,9 +290,9 @@ export function importedSchedules(ctx) {
       rows.push({ id, storey: st, mark: String(val(l.Tag) || val(l.Name) || ''), type: types.get(id) || String(val(l.ObjectType) || ''), width, height, sill, wall: hl ? wallTypeName(hl, types, host) : '', from });
     }
     rows.sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || String(a.mark).localeCompare(String(b.mark), undefined, { numeric: true }));
-    const L = (mm) => (mm === null || !Number.isFinite(mm) ? '' : fmtLen(mm));
+    const L = (o) => (mm) => (mm === null || !Number.isFinite(mm) ? '' : lenOf([o.id])(mm));
     return {
-      rows: rows.map((o) => [o.mark, o.type, L(o.width), L(o.height), ...(kind === 'window' ? [L(o.sill)] : []), levelName(o.storey), o.wall]),
+      rows: rows.map((o) => [o.mark, o.type, L(o)(o.width), L(o)(o.height), ...(kind === 'window' ? [L(o)(o.sill)] : []), levelName(o.storey), o.wall]),
       nums: rows.map((o) => [o.width ?? 0, o.height ?? 0, o.sill ?? 0]), ids: rows.map((o) => [o.id]), from: rows.map((o) => o.from), list: rows,
     };
   };
@@ -311,14 +313,14 @@ export function importedSchedules(ctx) {
     const gross = typeof q.GrossSideArea === 'number' && q.GrossSideArea > 0 ? q.GrossSideArea * areaMm2 : height !== null ? len * height : 0;
     const ded = inWall.get(id) || 0;
     const net = typeof q.NetSideArea === 'number' && q.NetSideArea > 0 ? q.NetSideArea * areaMm2 : Math.max(0, gross - ded);
-    const name = wallTypeName(l, types, id), k = name + '|' + Math.round(thick || 0);
+    const name = wallTypeName(l, types, id), uk = unitKey(own, units, id), k = name + '|' + Math.round(thick || 0) + (uk ? '|' + uk : '');
     if (!groups.has(k)) groups.set(k, { name, t: thick || 0, n: 0, len: 0, gross: 0, ded: 0, area: 0, ids: [] });
     const g = groups.get(k);
     g.n++; g.len += len; g.gross += gross; g.ded += ded; g.area += net; g.ids.push(id);
   }
   const wl = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name) || a.t - b.t);
   const walls = {
-    rows: wl.map((g) => [g.name, g.t ? fmtLen(g.t) : '', String(g.n), fmtLen(g.len), fmtArea(g.gross), fmtArea(g.ded), fmtArea(g.area)]),
+    rows: wl.map((g) => [g.name, g.t ? lenOf(g.ids)(g.t) : '', String(g.n), lenOf(g.ids)(g.len), fmtArea(g.gross), fmtArea(g.ded), fmtArea(g.area)]),
     nums: wl.map((g) => [g.n, g.len, g.area, g.gross, g.ded]), ids: wl.map((g) => g.ids),
   };
 
@@ -331,14 +333,14 @@ export function importedSchedules(ctx) {
   }
   rl.sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }) || levelIx(a.storey) - levelIx(b.storey));
   const rooms = {
-    rows: rl.map((r) => [r.number, r.name, levelName(r.storey), fmtArea(r.area), fmtLen(r.perimeter)]),
+    rows: rl.map((r) => [r.number, r.name, levelName(r.storey), fmtArea(r.area), lenOf([r.id])(r.perimeter)]),
     nums: rl.map((r) => [r.area, r.perimeter]), ids: rl.map((r) => [r.id]), list: rl,
   };
   return { doors, windows, walls, rooms };
 }
 
 /** Append the opened file's rows to model-schedule.js's schedules and total them again (the drawn rows first, as before). */
-export function mergeSchedules(all, imp, { fmtLen = String, fmtArea = String, t = (k) => k } = {}) {
+export function mergeSchedules(all, imp, { fmtLen = String, fmtArea = String, t = (k) => k, lenOf = null } = {}) {   // lenOf (MU.3): object-units.js lenFor
   if (!all || !imp) return all;
   const add = (k) => {
     const s = all[k], x = imp[k];
@@ -350,7 +352,7 @@ export function mergeSchedules(all, imp, { fmtLen = String, fmtArea = String, t 
   for (const k of ['doors', 'windows']) if (add(k)) all[k].total = [t('model.sch.count', { n: all[k].rows.length })];
   if (add('walls')) {
     const n = all.walls.nums, sum = (i) => n.reduce((s, r) => s + (Number(r[i]) || 0), 0);
-    all.walls.total = [t('model.sch.total'), '', String(sum(0)), fmtLen(sum(1)), fmtArea(sum(3)), fmtArea(sum(4)), fmtArea(sum(2))];
+    all.walls.total = [t('model.sch.total'), '', String(sum(0)), (lenOf ? lenOf(all.walls.ids.flat()) : fmtLen)(sum(1)), fmtArea(sum(3)), fmtArea(sum(4)), fmtArea(sum(2))];
   }
   if (add('rooms')) all.rooms.total = [t('model.sch.total'), '', '', fmtArea(all.rooms.nums.reduce((s, r) => s + (Number(r[0]) || 0), 0)), ''];
   return all;

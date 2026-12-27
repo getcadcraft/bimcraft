@@ -11,6 +11,7 @@ import { edgeAngle } from './drafting-pattern.js';
 import { insideLoops, viewToFace } from './surface-pattern.js';
 import { changeSurfaceOp } from './surface-readers.js';
 import { placeFields } from './surface-pattern-ui.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 
 const NS = 'http://www.w3.org/2000/svg';
 export function mountElevSurface(EV) {
@@ -52,11 +53,12 @@ export function mountElevSurface(EV) {
     T.row.hidden = !has;
     if (!has) { T.holder.replaceChildren(); T.sig = ''; return; }
     const f = current();
-    const sig = f ? [f.guid, f.side, JSON.stringify(f.at)].join('|') : '';
+    const own = f ? A().S.data?.ownUnits?.byGuid.get(f.guid) || '' : '';   // 0.13 MU.3: the face's element's own units
+    const sig = f ? [f.guid, f.side, JSON.stringify(f.at), own].join('|') : '';
     if (sig === T.sig || T.holder.contains(document.activeElement)) return;
     T.sig = sig;
     T.holder.replaceChildren(...(f ? [el('span', { className: 'bc-sub', 'data-evsf-face': f.side }, t('surf.side.' + f.side) + ' ' + String(f.pattern).replace(/^pat:/, '')),
-      ...placeFields({ at: f.at, units: A().units(), run: (c) => commit(f.guid, f.side, c), say, attr: 'data-evsf' })] : [el('span', { className: 'bc-sub' }, t('surf.pick'))]));
+      ...placeFields({ at: f.at, units: own || A().units(), fmt: unitFmt(own, A().units()), run: (c) => commit(f.guid, f.side, c), say, attr: 'data-evsf' })] : [el('span', { className: 'bc-sub' }, t('surf.pick'))]));
   }
   function panel() {
     const btn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-tool': 'sface', 'aria-pressed': 'false', onClick: () => K.setTool('sface') }, el('i', { className: 'bi bi-grid-3x3-gap', 'aria-hidden': 'true' }), ' ' + t('surf.tool'));

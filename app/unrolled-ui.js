@@ -11,7 +11,8 @@ import { readLimits } from './model-site-limits.js';   // MW.577
 import { bulgeThrough, arcPoints } from './model-arcs.js';
 import { readBeams } from './model-beams.js';   // MW.870
 import { cutInput } from './unrolled-cut.js';
-import { readUnrolled, saveUnrolled, deleteUnrolled, unrolled, chainRun, isUnrolledKey, SPACING_METRIC, SPACING_IMPERIAL, DEPTH_DEFAULT } from './unrolled-model.js';
+import { readUnrolled, saveUnrolled, deleteUnrolled, unrolled, unrolledUnits, chainRun, isUnrolledKey, SPACING_METRIC, SPACING_IMPERIAL, DEPTH_DEFAULT } from './unrolled-model.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 
 const TOOL = 'unpath';
 const NS = 'http://www.w3.org/2000/svg';
@@ -200,7 +201,8 @@ export function mountUnrolled(modelUi) {
     g.append(ln);
     queueMicrotask(tidy);   // after the editor and the other plug-ins have set up their bars
     const h2 = K.R.dlg?.querySelector('#bc-ev-h');
-    if (h2) h2.textContent = t('model.un.title', { name: nameOf(F.view), length: U.ok ? L(U.length) : '—' });
+    const F2 = unitFmt(unrolledUnits(F.view, A.S.data?.ownUnits?.byGuid), A.units(), L);   // MU.3: the picked walls' own units
+    if (h2) h2.textContent = t('model.un.title', { name: nameOf(F.view), length: U.ok ? F2(U.length) : '—' });
   }
   /** MW.870: one element's cut: paper under it, each material's fill and hatch, the outline. */
   function cutShape(c, Y) {

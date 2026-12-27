@@ -125,7 +125,7 @@ function serviceText(rec, frame) {
   return src === 'type' ? ty || mk : mk || ty;
 }
 export function markText(rec, frame, units = 'ftin') {
-  if (frame && frame.of === 'step') return frame.gone ? '?' : stepText(frame.el, rec, units);
+  if (frame && frame.of === 'step') return frame.gone ? '?' : stepText(frame.el, rec, frame.el?.ownUnits || units);
   if (frame && frame.el && srcFor(frame.of, rec.src) === 'keynote') return String(frame.el.keynote || '');   // MW.1093: none = no words (the mark then draws a dash)
   if (frame && frame.svc) return serviceText(rec, frame) || String(rec.text || '');
   const e = frame && frame.el, mk = e ? String(e.mark || '').trim() : '', ty = e ? String(e.typeName || e.name || '').trim() : '';
@@ -159,7 +159,8 @@ function stepFrame(rec, ctx) {
   }
   const mean = (p) => [p.reduce((q, v) => q + v[0], 0) / p.length, p.reduce((q, v) => q + v[1], 0) / p.length];
   const C = st.poly ? mean(st.poly) : [(st.a[0] + st.b[0]) / 2, (st.a[1] + st.b[1]) / 2];
-  return { C, u: st.into, n: [-st.into[1], st.into[0]], el: { k: st.k, n: S.n, going: S.going, rise: S.rise, tread: st.tread }, wall: null, of: 'step', width: S.width, names: {} };
+  const units = ctx.ownUnits?.byGuid.get(R.el);   // 0.13 MU.3: the stair's own units
+  return { C, u: st.into, n: [-st.into[1], st.into[0]], el: { k: st.k, n: S.n, going: S.going, rise: S.rise, tread: st.tread, ...(units ? { ownUnits: units } : {}) }, wall: null, of: 'step', width: S.width, names: {} };
 }
 export const defaultShape = (of) => (of === 'step' ? 'none' : of === 'door' ? 'circle' : of === 'window' ? 'hex' : SERVICE_OF.includes(of) ? (isRun(of) ? 'none' : of === 'terminal' ? 'circle' : 'box') : 'box');
 
@@ -214,7 +215,7 @@ export function markGeometry(rec, ctx, o = {}) {
 
 /** MW.748: the mark drawn as a tag head: the same leader and grips as a shaped mark, its box the head's own. */
 function headMark(rec, frame, head, { Q, T, ratio, cap, units, text }) {
-  const e = frame.el, info = secondText({ width: e.width, height: e.height, sill: e.sill, mark: e.mark, typeName: e.typeName, props: e.guid ? tagProps(e.guid) : null }, tagStyle()[frame.of], units);
+  const e = frame.el, info = secondText({ width: e.width, height: e.height, sill: e.sill, mark: e.mark, typeName: e.typeName, ownUnits: e.ownUnits, props: e.guid ? tagProps(e.guid) : null }, tagStyle()[frame.of], units);
   const geom = turnGeometry(fillTagFields(head, { ...tagWords(e, info, units), Label: text }), -T), [bx0, by0, bx1, by1] = geometryBounds(geom);
   const pg = (p, dx, dy) => { const d = unturnPt([dx, dy], T); return [p[0] + d[0], p[1] + d[1]]; };
   const mid = [(bx0 + bx1) / 2 * ratio, (by0 + by1) / 2 * ratio], hw = (bx1 - bx0) / 2 * ratio, hh = (by1 - by0) / 2 * ratio;

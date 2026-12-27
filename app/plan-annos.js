@@ -35,6 +35,7 @@ import { turnPt, unturnPt, textRot } from './plan-turn.js';   // MW.246
 import { ids, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { readWalls, locationOffset } from './model-walls.js';
+import { objectUnits, tagUnits, refUnits } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { readOpenings } from './model-openings.js';
 import { readLevels } from './model-levels.js';
 import { wallGeom, BULGE_MAX } from './model-arcs.js';
@@ -96,6 +97,7 @@ export function refElement(R, ctx, storey) {
   if (!e) return null;
   const lv = (ctx.levels || []).find((l) => l.id === (src.storey ?? storey));
   e.level = lv ? lv.name : '';
+  e.ownUnits = ctx.ownUnits?.byGuid.get(src.guid) || '';   // 0.13 MU.3
   e.props = new Proxy({}, { get: (_, k) => { const dot = String(k).indexOf('.'); return dot > 0 && ctx.propOf ? ctx.propOf(src, k.slice(0, dot), k.slice(dot + 1)) : undefined; } });
   return e;
 }
@@ -192,6 +194,12 @@ export function extraContext(w, storey) {
 }
 /** What the annotations resolve against: the walls (all levels), doors and windows, columns and the level's grid lines. */
 export function planContext(w, storey) {
+  const ctx = planContextOf(w, storey);
+  ctx.ownUnits = objectUnits(w);   // 0.13 MU.3: elements with units of their own, for their dimensions, marks and notes
+  tagUnits(ctx.ownUnits, ctx.walls, ctx.openings);
+  return ctx;
+}
+function planContextOf(w, storey) {
   const walls = readWalls(w), levels = readLevels(w);
   let columns = [], grids = [];
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
@@ -279,6 +287,29 @@ const textLines = (s) => String(s).split(/\r?\n/);
  *   pick   segments [[x1, y1, x2, y2]] a click can land on
  */
 export function annoGeometry(rec, ctx, o) {
+  const g = annoShape(rec, ctx, o);
+  return g && ownUnitDims(g, rec, ctx, o);
+}
+/** 0.13 MU.3: a dimension with no units of its own is written in those of the elements at its two ends (object-units.js endsUnits). */
+function ownUnitDims(g, rec, ctx, o) {
+  const byGuid = ctx.ownUnits?.byGuid;
+  if (!byGuid?.size || rec.units || (rec.kind !== 'dim' && rec.kind !== 'chain')) return g;
+  const ends = rec.kind === 'dim' ? [[rec.refs[0], rec.refs[1]]] : chainEnds(rec, ctx);
+  const shaped = new Map();   // unit → the same record written in it
+  const dims = g.dims.map((d, i) => {
+    const u = ends[i] ? refUnits(ends[i][0], ends[i][1], ctx, byGuid) : '';
+    if (!u || u === o.units) return d;
+    if (!shaped.has(u)) shaped.set(u, annoShape({ ...rec, units: u }, ctx, o));
+    return { ...shaped.get(u).dims[i], units: u };
+  });
+  return { ...g, dims };
+}
+/** The refs at the two ends of each dimension of a chain, in the order chainDims gives them. */
+function chainEnds(rec, ctx) {
+  const pts = rec.refs.map((r) => asPoint(r, ctx, rec.storey));
+  return chainDims(pts, rec.axis, rec.offset, !!rec.overall, 0).map((d) => d.witnesses.map((p) => rec.refs[pts.indexOf(p)]));
+}
+function annoShape(rec, ctx, o) {
   // 0.13 MU.1: a dimension with units of its own writes them, with their mark; else the drawing's words as before
   const own = UNITS.includes(rec.units) && rec.units !== o.units ? rec.units : null;
   const storey = rec.storey, ratio = o.ratio > 0 ? o.ratio : 50, fmt = own ? (mm) => lenMark(mm, own) : o.fmt || ((mm) => fmtLen(mm, o.units));

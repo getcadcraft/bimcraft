@@ -30,7 +30,7 @@ export const TOL = 1;   // mm
 export const REASONS = ['missing', 'kind', 'pinned', 'level', 'parts', 'noBody', 'faceted', 'clipSolid', 'curved', 'sloped', 'opening', 'mismatch'];
 const PROPS_UNSHARE = ['Pset_SlabCommon', 'Qto_SlabBaseQuantities'];
 // property sets the app puts on ANY element it opens (numbers, pins, keynotes, notes): they do not make a slab ours
-const MINE = /^CadCraft_(?!(ElementNumbers?|Pin|Keynote|SourceAttributes|Render|Class\w*|Phase\w*|Option\w*|Comment\w*|Tag\w*|Mark\w*|Link\w*)$)/;
+const MINE = /^CadCraft_(?!(ElementNumbers?|ObjectUnits|Pin|Keynote|SourceAttributes|Render|Class\w*|Phase\w*|Option\w*|Comment\w*|Tag\w*|Mark\w*|Link\w*)$)/;
 const FLOORISH = /^(FLOOR|BASESLAB|NOTDEFINED|USERDEFINED)?$/i;
 
 const cls = (o) => String(o?.constructor?.name || '').toUpperCase();

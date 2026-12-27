@@ -59,14 +59,15 @@ export function mountFloorFrame(modelUi) {
     c3.addEventListener('change', () => set({ beams3d: c3.checked }));
     kit.field(t('beamblock.3d'), el('label', {}, c3, ' ' + t('beamblock.3d.on')));
     if (!shape.poly) return;
-    const L = bbLayout(shape.poly, shape.holes || [], fr), U = A.units(), put = (k, v, attr) => kit.rows.push(el('dt', {}, t(k)), el('dd', attr ? { [attr]: '' } : {}, v));
+    const F = kit.len || ((mm) => fmtLen(mm, A.units()));   // 0.13 MU.3: the floor's own units
+    const L = bbLayout(shape.poly, shape.holes || [], fr), put = (k, v, attr) => kit.rows.push(el('dt', {}, t(k)), el('dd', attr ? { [attr]: '' } : {}, v));
     if (L.error) { put('beamblock.count', t('beamblock.err.outline'), 'data-mp-bbcount'); return; }
-    put('beamblock.count', t('beamblock.count.is', { n: L.beamCount, len: fmtLen(L.beamLength, U) }) + (L.capped ? ' ' + t('beamblock.capped') : ''), 'data-mp-bbcount');
-    put('beamblock.lengths', L.beamLengths.map((b) => b.count + ' × ' + fmtLen(b.orderLength, U)).join(', '), 'data-mp-bblengths');
+    put('beamblock.count', t('beamblock.count.is', { n: L.beamCount, len: F(L.beamLength) }) + (L.capped ? ' ' + t('beamblock.capped') : ''), 'data-mp-bbcount');
+    put('beamblock.lengths', L.beamLengths.map((b) => b.count + ' × ' + F(b.orderLength)).join(', '), 'data-mp-bblengths');
     put('beamblock.blocks', t('beamblock.blocks.is', { w: L.blocksWhole, c: L.blocksCut }), 'data-mp-bbblocks');
     put('beamblock.topvol', t('beamblock.topvol.is', { v: (Math.round(L.toppingVolume / 1e6) / 1000).toFixed(3) }), 'data-mp-bbtopvol');
     put('beamblock.weight', t('beamblock.weight.is', { w: String(Math.round(L.weightPerM2)) }), 'data-mp-bbweight');
-    if (fr.maxSpan) put('beamblock.span', L.overSpan ? t('beamblock.span.over', { n: L.overSpan, len: fmtLen(fr.maxSpan, U) }) : t('beamblock.span.ok', { len: fmtLen(fr.maxSpan, U) }), 'data-mp-bbspan');
+    if (fr.maxSpan) put('beamblock.span', L.overSpan ? t('beamblock.span.over', { n: L.overSpan, len: F(fr.maxSpan) }) : t('beamblock.span.ok', { len: F(fr.maxSpan) }), 'data-mp-bbspan');
   };
 
   /** Rows for one floor. x = { thickness, frame, kind }, shape = { poly, holes }, run(change) = the change op (thickness, frame, kind). */
@@ -91,7 +92,7 @@ export function mountFloorFrame(modelUi) {
     kit.field(t('floorframe.3d'), el('label', {}, c3, ' ' + t('floorframe.3d.on')));
     if (shape.poly) {
       const L = layout(shape.poly, shape.holes || [], fr);
-      kit.rows.push(el('dt', {}, t('floorframe.count')), el('dd', { 'data-mp-ffcount': '' }, t('floorframe.count.is', { n: L.count, len: fmtLen(L.length, A.units()) }) + (L.capped ? ' ' + t('floorframe.capped') : '')));
+      kit.rows.push(el('dt', {}, t('floorframe.count')), el('dd', { 'data-mp-ffcount': '' }, t('floorframe.count.is', { n: L.count, len: (kit.len || ((mm) => fmtLen(mm, A.units())))(L.length) }) + (L.capped ? ' ' + t('floorframe.capped') : '')));
     }
   }
 

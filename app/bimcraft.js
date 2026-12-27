@@ -161,6 +161,7 @@ import { mountCloudSlice } from './cloud-slice-ui.js';   // 0.6 DF.22 (bim-draw)
 import { mountTrace } from './model-trace-ui.js';   // 0.6 DF.23 (bim-draw): Build › From a drawing…
 import { mountLinks } from './links-ui.js';   // 0.6 DF.21 (bim-draw): linked models (the Links section)
 import { getDisplayUnits, fmtLen, parseLen, parseTyped, fmtCoord, lenMark, unitMark, localizeLengths, localizeQuantities, crsUnitNote } from './model-units.js';
+import { objectUnits, markLengthRows } from './object-units.js';   // 0.13 MU.3: units per object
 import { readLevels } from './model-levels.js';
 import { ModelWriter } from './model-write.js';
 import { mountBimShell, scheduleHours } from './shell-mount.js';   // 0.8 EG.18 / EG.23 / EG.34 / AC.8: the shell's seven modules (docs/apps/shell-modules.md § Mounting)
@@ -1322,20 +1323,15 @@ function init(root) {
   }
 
   /** GH.3-A: a length in Properties (a quantity, or a property typed as a length) is shown in the display unit; r.raw keeps the file's own number. */
-  function lengthRows(p) {
+  function lengthRows(p, ifc) {
     if (!p?.unitMm) return p;
-    const u = getDisplayUnits();
-    for (const s of p.sets) for (const r of s.rows) {
-      const n = Number(r.value);
-      if (!r.len || r.raw !== undefined || r.value === '' || !Number.isFinite(n)) continue;
-      r.raw = r.value; r.value = lenMark(n * p.unitMm, u);
-    }
-    return p;
+    // 0.13 MU.3: an element with units of its own, or of its run or roof, writes its lengths in them
+    return markLengthRows(p, objectUnits({ api: ifc.api, mid: ifc.modelID }).byId.get(p.id), getDisplayUnits());
   }
   /** What a person typed into a length row, back in the file's own unit (the editor writes the file's number). */
   function lengthToFile(r, p, text) {
     if (r.raw === undefined) return text;
-    const mm = parseLen(String(text).trim(), getDisplayUnits());
+    const mm = parseLen(String(text).trim(), r.units || getDisplayUnits());
     if (!Number.isFinite(mm)) throw new Error(t('ifcedit.err.number'));
     return String(Math.round(mm / p.unitMm * 1e9) / 1e9);
   }

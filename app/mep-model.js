@@ -1435,10 +1435,10 @@ export function setCalcProps(guid, rows) {
 }
 
 /** Schedules from the parts as written: pipe and duct by size with their lengths, fittings and valves by kind and size. */
-export function runSchedules(w) {
+export function runSchedules(w, split = () => '') {   // split (MU.3): what else keeps two pieces on different rows
   const pipes = new Map(), ducts = new Map(), fits = new Map();
   const so = w.storeyOf();
-  const bump = (m, k, row, by) => { if (!m.has(k)) m.set(k, { ...row, n: 0, length: 0, area: 0, ids: [] }); const x = m.get(k); x.n++; x.length += by.length || 0; x.area += by.area || 0; x.ids.push(by.id); };
+  const bump = (m, key, row, by) => { const k = key + split(by.id); if (!m.has(k)) m.set(k, { ...row, n: 0, length: 0, area: 0, ids: [] }); const x = m.get(k); x.n++; x.length += by.length || 0; x.area += by.area || 0; x.ids.push(by.id); };
   for (const r of readRuns(w)) {
     const sec = sectionOf(r);
     if (!sec) continue;

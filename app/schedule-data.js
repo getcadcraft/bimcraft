@@ -72,7 +72,7 @@ function addReveals(sc, snap, { fmtArea, t }) {
 export function finishSet(w, snap, loopsFor, { units, t, measure = null }) {
   const doc = readFinishes(w);
   const r = finishSchedules(doc, snap, loopsFor, { fmtLen: (mm) => fmtLen(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), fmtVol: (mm3) => fmtVol(mm3, units), t, unit: unitMark(units), measure, faces: tiledFaces(w, t) });
-  try { const c = curtainSchedule(readCurtains(w), r.data.rooms, { fmtLen: (mm) => fmtLen(mm, units), t, unit: unitMark(units) }); if (c) r.curtains = c; } catch (e) { console.error(e); }
+  try { const c = curtainSchedule(readCurtains(w), r.data.rooms, { fmtLen: (mm) => fmtLen(mm, units), t, unit: unitMark(units), own: snap.ownUnits }); if (c) r.curtains = c; } catch (e) { console.error(e); }
   addReveals(r.finishtotals, snap, { fmtArea: (mm2) => fmtArea(mm2, units), t });   // MW.266
   const out = {};
   for (const k of FINISH_KEYS) if (r[k]) out[k] = r[k];
@@ -149,7 +149,7 @@ export function fillSetup(all, setup, { w, units, t, project = '', standard = of
   const p = withProps(split, setup.props, w, { yes: t('sched.yes'), no: t('sched.no'), varies: t('sched.varies'), units, words: { units: t('sched.fx.cell.units'), zero: t('sched.fx.cell.zero'), value: t('sched.fx.cell.value'), error: t('sched.fx.cell.error') } });
   const f = formulaColumns(p.table, setup.formulas, { units, t });   // MW.203
   const layout = setup.layout?.columns && setup.formulas?.length ? { ...setup.layout, columns: withFormulaIds(setup.layout.columns, f.table, p.table.cols.length) } : setup.layout;
-  const r = layOut(f.table, layout, { units, t, project, standard });
+  const r = layOut(f.table, layout, { units, t, project, standard, w });
   return { laid: r.laid, from: r.from, layout: r.layout, table: f.table, empty: p.empty, read: p.read, formulaErrors: f.errors };
 }
 export function withSetups(all, setups, ctx) {
@@ -163,12 +163,12 @@ export function withSetups(all, setups, ctx) {
   return all;
 }
 /** With an office standard set, the plain schedules take it too (whoever opens them): head, rows and total become the laid-out ones. */
-export function underStandard(all, { units, t, project = '', standard = officeStandard() }) {
+export function underStandard(all, { units, t, project = '', standard = officeStandard(), w = null }) {
   for (const [k, sc] of Object.entries(all)) {
     if (!sc || !sc.table || k.startsWith('setup:')) continue;
     if (sc.plain) { Object.assign(sc, sc.plain); hide(sc, 'plain', null); hide(sc, 'laid', null); hide(sc, 'standard', null); }   // a schedule kept from the last reading: as it was first
     if (!Object.keys(standard).length) continue;
-    const r = layOut(sc.table, {}, { units, t, project, standard });
+    const r = layOut(sc.table, {}, { units, t, project, standard, w });
     if (!Object.keys(r.from).length) continue;
     const f = flat(r.laid);
     hide(sc, 'plain', { head: sc.head, rows: sc.rows, total: sc.total, ids: sc.ids, nums: sc.nums, csvHead: sc.csvHead, csvRows: sc.csvRows });

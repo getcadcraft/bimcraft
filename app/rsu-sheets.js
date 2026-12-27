@@ -518,7 +518,7 @@ export function mountRsuSheets(mc) {
         if (this._view) return this._view;
         const c = ctx(), loop = loopAt(c.loops.rooms, sp.seed);
         const v = loop ? interiorView(c.els, { poly: loop.poly, name }, side, { height }) : { bounds: null };
-        if (loop) v.notes = noted(v, { kind: 'interior', openings: facts.filter((o) => o.storey === lv.id).map((o) => { const dz = lv.elevation - g.elevation; return { ...o, z0: o.z0 - dz, z1: o.z1 - dz }; }), niches: nicheFacts((mc.A.S.data.niches || []).filter((n) => n.storey === lv.id), mc.A.S.data.walls || [], wallGeom), items: c.its });
+        if (loop) v.notes = noted(v, { kind: 'interior', roomUnits: sp.ownUnits, openings: facts.filter((o) => o.storey === lv.id).map((o) => { const dz = lv.elevation - g.elevation; return { ...o, z0: o.z0 - dz, z1: o.z1 - dz }; }), niches: nicheFacts((mc.A.S.data.niches || []).filter((n) => n.storey === lv.id), mc.A.S.data.walls || [], wallGeom), items: c.its });
         if (loop) v.hand = handForView(hands, 'plan:' + lv.guid);   // MW.1143: a room's elevations are drawn as its level's plan is (ruled when the plan is)
         return (this._view = v);
       } });

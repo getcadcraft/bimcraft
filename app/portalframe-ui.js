@@ -9,6 +9,7 @@
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen } from './model-units.js';
+import { unitFmt, assemblyUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { familyRows } from './shapes/sections.js';
 import { readPortals, placePortal, changePortal, releasePortal, removePortals, sectionSpec, startSections } from './portalframe-bim.js';
 import { defaults, clean, build, outline, slopeFromText, RULE } from './portalframe.js';
@@ -40,7 +41,7 @@ export function mountPortal(A, MU = null) {
 
     function list() {
       const rows = list0.map((p) => el('li', { 'data-pf-row': p.guid },
-        el('span', {}, t('pf.dlg.row', { span: L(p.rec.span), bays: p.rec.bays, n: p.parts.length })),
+        el('span', {}, t('pf.dlg.row', { span: unitFmt(assemblyUnits(A.S.data?.ownUnits?.byGuid, p), A.units(), L)(p.rec.span), bays: p.rec.bays, n: p.parts.length })),
         el('button', { type: 'button', className: 'bc-btn btn-line btn-sm-cc', 'data-pf-edit': p.guid, onclick: () => form(p) }, t('pf.dlg.edit')),
         el('button', { type: 'button', className: 'bc-btn btn-line btn-sm-cc', 'data-pf-release': p.guid, onclick: () => { A.commit(releasePortal(p.guid), { label: t('pf.dlg.tool'), verb: t('pf.verb.released') }); dlg.close(); } }, t('pf.dlg.release')),
         el('button', { type: 'button', className: 'bc-btn btn-line btn-danger btn-sm-cc', 'data-pf-delete': p.guid, onclick: () => { A.commit(removePortals([p.guid]), { label: t('pf.dlg.tool'), verb: t('model.verb.deleted') }); dlg.close(); } }, t('pf.dlg.delete'))));
@@ -54,13 +55,14 @@ export function mountPortal(A, MU = null) {
       if (!cur) Object.assign(rec, startFor(rec.span, rec.material));
       R.state = rec;
       let edited = !!cur;   // the sections were typed over: do not replace them when the span changes
-      const units = A.units();
+      // 0.13 MU.3: a building with units of its own is read and typed in them
+      const units = assemblyUnits(A.S.data?.ownUnits?.byGuid, cur) || A.units(), F = unitFmt(units, A.units(), L);
       const out = el('div', { className: 'bc-plant-out', 'data-pf-out': '' });
       const applyBtn = el('button', { type: 'button', className: 'bc-btn btn-plot btn-sm-cc', 'data-pf-apply': '' }, t(cur ? 'pf.dlg.apply' : 'pf.dlg.place'));
       const field = (key, input) => el('label', { className: 'bc-dlg-field' }, t(key), input);
       const lenIn = (key, get, set, attr) => {
-        const i = el('input', { type: 'text', className: 'bc-input', value: L(get()), 'data-pf-field': attr });
-        i.addEventListener('change', () => { const v = parseLen(i.value, units); if (Number.isFinite(v)) set(v); i.value = L(get()); update(); });
+        const i = el('input', { type: 'text', className: 'bc-input', value: F(get()), 'data-pf-field': attr });
+        i.addEventListener('change', () => { const v = parseLen(i.value, units); if (Number.isFinite(v)) set(v); i.value = F(get()); update(); });
         return field(key, i);
       };
       const numIn = (key, get, set, attr) => {
@@ -106,7 +108,7 @@ export function mountPortal(A, MU = null) {
         try { for (const k of SECTION_FIELDS) sectionSpec(r[k], r.material, W()); } catch (e) { bad = e.key === 'portal.err.size' ? t('pf.prob.size') : t('pf.prob.section'); }
         const g = build(r);
         applyBtn.disabled = !!bad;
-        out.replaceChildren(el('p', { 'data-pf-count': String(g.stats.members) }, t('pf.dlg.count', { n: g.stats.members, c: g.stats.columns, b: g.stats.beams, m: g.stats.braces, f: g.stats.frames, h: L(g.stats.ridge) })), ...(bad ? [el('p', { className: 'bc-err' }, bad)] : []));
+        out.replaceChildren(el('p', { 'data-pf-count': String(g.stats.members) }, t('pf.dlg.count', { n: g.stats.members, c: g.stats.columns, b: g.stats.beams, m: g.stats.braces, f: g.stats.frames, h: F(g.stats.ridge) })), ...(bad ? [el('p', { className: 'bc-err' }, bad)] : []));
       }
       applyBtn.addEventListener('click', () => {
         for (const i of body.querySelectorAll('input[type="text"]')) i.dispatchEvent(new Event('change'));

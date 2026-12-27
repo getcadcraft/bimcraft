@@ -11,6 +11,7 @@ import { dimensionMove } from './walls/modify.js';   // 0.9 WT.3 (walls-09): edi
 import { addHold, removeHolds, readHolds, makeEqual, setEqShow } from './wall-tools.js';   // 0.9 WT.3: Lock dimension
 import { changeWallsBy } from './model-ops.js';
 import { squareMove } from './wall-square.js';
+import { refUnits, unitFmt, dimUnitsOf } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { refKind, plainPair, refPoint, refLine } from './wall-dim-refs.js';   // MW.542: grid lines, columns, openings, wall ends
 import { dimContext, followOf, setPairValue } from './wall-dim-holds.js';
 import { wallFaces, faceLabel } from './wall-faces.js';   // FX.1266: Tab steps through the faces of the wall under the pointer
@@ -116,6 +117,7 @@ export function mountWallDimensions(modelUi) {
       // 0.9 WT.3 Edit by dimension (spec test 4, FX.58): typing the value moves the wall of the second reference square to itself, the
       // first reference holds and the joined walls follow; Lock dimension (the Hold block) keeps the value through later edits
       const holds=wallHolds(), eqHold=holds.find(h=>h.kind==='eq'&&h.dims.includes(d.guid)), lock=holds.find(h=>h.kind==='dim'&&h.dim===d.guid)||eqHold, same=plain&&d.refs[0].wall===d.refs[1].wall;
+      const given=dimUnitsOf({refs:d.refs},A.S.data), du=d.units?'':given;   // 0.13 MU.3: the units of what it measures; du = they apply
       if(r.status==='ok' && !d.issue){
         const v=k.lenInput(r.value,'data-mp-dimvalue',mm=>{
           if(lock){A.host.status(A.t('walls.err.held'),true);A.renderProps();return;}
@@ -124,7 +126,7 @@ export function mountWallDimensions(modelUi) {
           const mover=walls().find(w=>w.guid===d.refs[1].wall), dd=mover?dimensionMove(r,mm,mover):null;
           if(dd===null||!Number.isFinite(dd)){A.host.status(A.t('walls.dim.nomove'),true);A.renderProps();return;}
           A.commit(changeWallsBy(mover.guid,ws=>squareMove(ws,mover.guid,dd)),{...k.one(t('title')),verb:A.t('model.verb.moved')});
-        },{min:1});
+        },{min:1,units:du||undefined});
         v.title=A.t('walls.dim.edit'); if(lock) v.disabled=true;
         if(eqHold){k.field(t('eq.state'),el('span',{},t('eq.note')));k.field(t('eq.show'),k.select([['eq',t('eq.show.eq')],['value-eq',t('eq.show.valueeq')]],eqHold.show==='value-eq'?'value-eq':'eq','data-mp-eqshow',v=>A.commit(setEqShow(eqHold.id,v),k.one(t('title')))));k.field('',k.button(t('eq.remove'),'data-mp-eqremove',()=>A.commit(removeHolds([eqHold.id]),k.one(t('title')))));}
         k.field(t('value'),v);
@@ -134,13 +136,13 @@ export function mountWallDimensions(modelUi) {
         k.field('',el('label',{},c,' '+A.t('walls.dim.lock')));
         if(!plain){const ed=A.ed(), f=lock?.pair?{follow:lock.follow}:ed?followOf(new ModelWriter(ed.W,ed.api,ed.mid),d):{};
           k.field('',el('p',{'data-mp-dimfollow':''},f.err?A.t(f.err):t(lock?'follows':'wouldfollow',{el:describe(d.refs[f.follow])})));}
-      } else k.field(t('value'),el('span',{},r.status==='ok'?L(r.value):t('status.'+r.status)));
+      } else k.field(t('value'),el('span',{},r.status==='ok'?unitFmt(du,A.units(),L)(r.value):t('status.'+r.status)));
       if(d.issue || ['unsupported','corrupt'].includes(r.status)){k.field('',el('p',{role:'alert'},A.t('contract.recovery')));return {title:t('title')};}
       for(let i=0;i<2;i++)k.field(t(i?'second':'first'),el('span',{},describe(d.refs[i])));
       k.field(t('offset'),k.lenInput(d.offset,'data-mp-dimoffset',mm=>A.commit(saveWallDimension({...d,offset:mm,level:level().guid}),k.one(t('title'))),{any:true}));
       { // 0.13 MU.1: this dimension's own units; asks first when the drawing would start mixing units
         const ed=A.ed(), recs=ed?readAllDims(new ModelWriter(ed.W,ed.api,ed.mid)):[];
-        const opts=[['',A.t('mixu.drawing',{u:A.t('model.units.'+A.units())})],...UNITS.map(u=>[u,A.t('model.units.'+u)])];
+        const opts=[['',given?A.t('objunits.follow'):A.t('mixu.drawing',{u:A.t('model.units.'+A.units())})],...UNITS.map(u=>[u,A.t('model.units.'+u)])];
         k.field(A.t('mixu.units'),k.select(opts,UNITS.includes(d.units)?d.units:'','data-mp-dimunits',v=>setDimUnits({A,t:A.t,recs,rec:d,units:v,save:u=>{const n={...d,level:level().guid};if(u)n.units=u;else delete n.units;A.commit(saveWallDimension(n),k.one(t('title')));}})));
         const note=mixedNote({A,t:A.t,el,recs}); if(note) k.field('',note);
       }
@@ -159,6 +161,11 @@ export function mountWallDimensions(modelUi) {
     scene(scene){if([...(A.viewRange()?.hiddenClasses||[])].some(c=>c.toLowerCase()==='ifcannotation'))return;
       for(const d of items.filter(d=>d.view===view()&&!itemHidden(d,A.viewRange()?.designHidden))){const r=resolve(d);if(r.status==='ok')(scene.dims ||= []).push({...r,key:A.kb()+d.id,text:eqDims.has(d.guid)?(eqDims.get(d.guid).show==='value-eq'?dimFmt(d.units,A.units())(r.value)+' '+t('eq'):t('eq')):dimFmt(d.units,A.units())(r.value)});}
       // Missing hosts remain discoverable in the list; never display a stale numeric measurement.
+      // 0.13 MU.3: a dimension with no units of its own is written in those of the elements at its two ends
+      const byGuid=A.S.data?.ownUnits?.byGuid;
+      if(byGuid?.size) for(const x of scene.dims||[]){const d=items.find(i=>A.kb()+i.id===x.key); if(!d||d.units)continue;
+        const u=refUnits(d.refs[0],d.refs[1],A.S.data,byGuid), eq=eqDims.get(d.guid); if(!u||u===A.units()||(eq&&eq.show!=='value-eq'))continue;
+        x.units=u; x.text=x.text.replace(L(x.value),dimFmt(u,A.units())(x.value));}
     },
     pick(key){const d=items.find(d=>A.kb()+d.id===key);return d?{guid:d.guid,label:t('title')}:null;},props,
     remove(selected){return removeWallDimensions(selected.map(s=>s.guid));},
@@ -222,7 +229,7 @@ export function mountWallDimensions(modelUi) {
     if(!list.length)dlg.append(el('p',{},t('empty')));
     for(const d of list){const r=resolve(d);
       if(d.issue || ['unsupported','corrupt'].includes(r.status)){dlg.append(el('p',{role:'alert'},d.guid+' · '+t('status.'+r.status)+' '+A.t('contract.recovery')));continue;}
-      dlg.append(el('p',{},el('span',{},describe(d.refs[0])+' → '+describe(d.refs[1])+' · '+(r.status==='ok'?L(r.value):t('status.'+r.status))+' '),
+      dlg.append(el('p',{},el('span',{},describe(d.refs[0])+' → '+describe(d.refs[1])+' · '+(r.status==='ok'?unitFmt(dimUnitsOf(d,A.S.data),A.units(),L)(r.value):t('status.'+r.status))+' '),
       el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>{dlg.close();A.setTool('select');A.host.select([A.kb()+d.id]);}},t('properties')),
       el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>{dlg.close();startEdit(d);}},t('rebind')),
       el('button',{type:'button',className:'btn-line btn-danger btn-sm-cc',onClick:()=>{A.commit(removeWallDimensions([d.guid]),{label:t('title'),verb:A.t('model.verb.changed')});dlg.close();}},t('delete'))));}

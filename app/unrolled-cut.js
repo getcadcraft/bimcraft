@@ -295,7 +295,7 @@ function cutWalls(path, snap, input, { base, X }) {
           if (x1 - x0 < 1) continue;
           const first = !seenOpening.has(o.guid);
           seenOpening.add(o.guid);
-          openings.push({ guid: o.guid, wall: wall.guid, kind: o.kind, x0, x1, y0: oy, y1: oy + o.height, mark: first ? o.mark || '' : '', width: o.width, height: o.height, sill: o.sill || 0, typeName: o.typeName || '' });
+          openings.push({ guid: o.guid, wall: wall.guid, kind: o.kind, x0, x1, y0: oy, y1: oy + o.height, mark: first ? o.mark || '' : '', width: o.width, height: o.height, sill: o.sill || 0, typeName: o.typeName || '', ...(o.ownUnits ? { ownUnits: o.ownUnits } : {}) });
         }
       }
     }

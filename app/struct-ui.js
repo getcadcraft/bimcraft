@@ -22,6 +22,7 @@ import { hiddenFor } from './design-options.js';   // MW.286
 import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord, memberProfiles } from './struct-types.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { objectUnits, lenFor, unitKey } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 import { portalSchedule } from './portalframe-bim.js';   // 0.14 MW.393: the portal frame's columns and beams in the schedules below
 import { mountPortal } from './portalframe-ui.js';   // 0.14 MW.393: Structure > Portal frame building
@@ -169,9 +170,9 @@ export function mountStructure(modelUi) {
   const vol = (mm3) => (isMetric(A.units()) ? (mm3 / 1e9).toFixed(2) + ' m³' : (mm3 / 304.8 ** 3).toFixed(1) + ' ft³');
   const mass = (kg) => (kg > 0 ? (isMetric(A.units()) ? Math.round(kg) + ' kg' : Math.round(kg / 0.45359237) + ' lb') : '');
   const matWord = (m) => t('struct.mat.' + m);
-  function byType(list, nameOf, more) {
+  function byType(list, nameOf, more, split = () => '') {   // split (MU.3): what else keeps two elements on different rows
     const g = new Map();
-    for (const x of list) { const k = nameOf(x); if (!g.has(k)) g.set(k, { name: k, n: 0, len: 0, vol: 0, kg: 0, ids: [], first: x, all: [] }); const r = g.get(k); r.n++; r.ids.push(x.id); r.all.push(x); more(r, x); }
+    for (const x of list) { const name = nameOf(x), k = name + split(x); if (!g.has(k)) g.set(k, { name, n: 0, len: 0, vol: 0, kg: 0, ids: [], first: x, all: [] }); const r = g.get(k); r.n++; r.ids.push(x.id); r.all.push(x); more(r, x); }
     return [...g.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   }
   function structSchedules() {
@@ -179,20 +180,24 @@ export function mountStructure(modelUi) {
     let gone = new Set();
     try { gone = hiddenFor(wr, {}, {}); } catch (e) { gone = new Set(); }   // MW.286: the members of an option that is not primary are not counted
     const kept = (list) => (gone.size ? list.filter((x) => !gone.has(x.guid)) : list);
+    // 0.13 MU.3: a member's lengths are written in its own units; members in different units are on different rows
+    let own = null;
+    try { own = objectUnits(wr); } catch (e) { console.error(e); }
+    const F = lenFor(own, A.units(), L), split = (x) => { const u = unitKey(own, A.units(), x.id); return u ? '|' + u : ''; };
     const members = (list, lenOf, ready = []) => {   // ready: rows that carry their section already (portal frame pieces)
-      const rows = byType([...list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), ...ready], (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; });
+      const rows = byType([...list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), ...ready], (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; }, split);
       return {
         head: [t('struct.sch.type'), t('struct.sch.material'), t('model.sch.count.h'), t('struct.sch.length'), t('struct.sch.volume'), t('struct.sch.weight')],
-        rows: rows.map((r) => [r.name, matWord(r.first._s.material), String(r.n), L(r.len), vol(r.vol), mass(r.kg)]),
+        rows: rows.map((r) => [r.name, matWord(r.first._s.material), String(r.n), F(r.ids)(r.len), vol(r.vol), mass(r.kg)]),
         nums: rows.map((r) => [r.n, r.len, r.vol, r.kg]),
-        total: [t('model.sch.total'), '', String(rows.reduce((s, r) => s + r.n, 0)), L(rows.reduce((s, r) => s + r.len, 0)), vol(rows.reduce((s, r) => s + r.vol, 0)), mass(rows.reduce((s, r) => s + r.kg, 0))],
+        total: [t('model.sch.total'), '', String(rows.reduce((s, r) => s + r.n, 0)), F(rows.flatMap((r) => r.ids))(rows.reduce((s, r) => s + r.len, 0)), vol(rows.reduce((s, r) => s + r.vol, 0)), mass(rows.reduce((s, r) => s + r.kg, 0))],
         ids: rows.map((r) => r.ids), keys: rows.map((r) => r.ids.map((id) => k + id)),
       };
     };
-    const oneOf = (r, f) => (r.all.every((x) => Math.abs(f(x) - f(r.first)) < 0.5) ? L(f(r.first)) : t('model.prop.mixed'));   // a type's rows that differ say so
+    const oneOf = (r, f) => (r.all.every((x) => Math.abs(f(x) - f(r.first)) < 0.5) ? F(r.ids)(f(r.first)) : t('model.prop.mixed'));   // a type's rows that differ say so
     const fr = [
-      ...byType(kept(R.foots), (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += f.width * f.length * f.thickness; }).map((r) => ({ ...r, kind: t(r.first.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad'), size: L(r.first.width) + ' × ' + L(r.first.length) + ' × ' + L(r.first.thickness), top: oneOf(r, (f) => f.top) })),
-      ...byType(kept(R.piles), (p) => p.typeName || t('struct.pile'), (r, p) => { r.vol += Math.PI * (p.diameter / 2) ** 2 * p.length; }).map((r) => ({ ...r, kind: t('struct.pile'), size: '⌀ ' + L(r.first.diameter) + (r.all.every((p) => Math.abs(p.length - r.first.length) < 0.5) ? ' × ' + L(r.first.length) : ''), top: oneOf(r, (p) => p.top) })),
+      ...byType(kept(R.foots), (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += f.width * f.length * f.thickness; }, split).map((r) => ({ ...r, kind: t(r.first.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad'), size: F(r.ids)(r.first.width) + ' × ' + F(r.ids)(r.first.length) + ' × ' + F(r.ids)(r.first.thickness), top: oneOf(r, (f) => f.top) })),
+      ...byType(kept(R.piles), (p) => p.typeName || t('struct.pile'), (r, p) => { r.vol += Math.PI * (p.diameter / 2) ** 2 * p.length; }, split).map((r) => ({ ...r, kind: t('struct.pile'), size: '⌀ ' + F(r.ids)(r.first.diameter) + (r.all.every((p) => Math.abs(p.length - r.first.length) < 0.5) ? ' × ' + F(r.ids)(r.first.length) : ''), top: oneOf(r, (p) => p.top) })),
     ];
     const footings = {
       head: [t('struct.sch.type'), t('struct.sch.kind'), t('struct.sch.size'), t('struct.ft.top'), t('model.sch.count.h'), t('struct.sch.volume')],
@@ -296,6 +301,7 @@ export function mountStructure(modelUi) {
       return null;
     },
     props(items, kit) {
+      const F = kit.len || L;   // 0.13 MU.3: the picked members' own units
       const kind = items[0]?.kind;
       if (!items.every((x) => x.kind === kind)) return null;
       const one = items.length === 1;
@@ -350,8 +356,8 @@ export function mountStructure(modelUi) {
           kit.field(t(label), kit.select(opts([['auto', t('struct.cuts.auto')], ['on', t('struct.cuts.cut')], ['off', t('struct.cuts.keep')]], sameC), sameC ? b0[key] || 'auto' : '', 'data-mp-beam' + key.toLowerCase(),
             (v) => { if (v) run({ [key]: v === 'auto' ? '' : v }); }));
         }
-        if (one && Math.abs(b0.netLen - b0.len) > 0.5) kit.rows.push(el('dt', {}, t('struct.cuts.centers')), el('dd', { 'data-mp-beamcenters': '' }, L(b0.len)));
-        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, L(b0.netLen))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); }
+        if (one && Math.abs(b0.netLen - b0.len) > 0.5) kit.rows.push(el('dt', {}, t('struct.cuts.centers')), el('dd', { 'data-mp-beamcenters': '' }, F(b0.len)));
+        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, F(b0.netLen))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); }
         return { title };
       }
       if (kind === 'footing') {
@@ -390,7 +396,7 @@ export function mountStructure(modelUi) {
         const p0 = ps[0];
         if (ps.some((p) => p.cap)) {   // a pile cap's own piles are changed on the cap
           kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-pilecapnote': '' }, t('struct.pile.ofcap')));
-          kit.rows.push(el('dt', {}, t('struct.pile.dia')), el('dd', {}, L(p0.diameter)), el('dt', {}, t('struct.pile.len')), el('dd', {}, L(p0.length)), el('dt', {}, t('struct.ft.top')), el('dd', {}, L(p0.top)));
+          kit.rows.push(el('dt', {}, t('struct.pile.dia')), el('dd', {}, F(p0.diameter)), el('dt', {}, t('struct.pile.len')), el('dd', {}, F(p0.length)), el('dt', {}, t('struct.ft.top')), el('dd', {}, F(p0.top)));
           return { title: one ? t('struct.pile') : t('model.elements', { n: ps.length }) };
         }
         const run = (ch) => A.commit(several(ps.map((p) => changePile(p.guid, ch))), kit.one(t('struct.pile')));

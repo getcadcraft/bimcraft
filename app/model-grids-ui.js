@@ -460,6 +460,7 @@ export function mountGrids(modelUi) {
       return c ? { kind: 'column', guid: c.guid, label: t('model.col') } : null;
     },
     props(items, kit) {
+      const F = kit.len || L;   // 0.13 MU.3: the picked element's own units
       if (items.every((x) => x.kind === 'grid')) return gridProps(items, kit);
       if (!items.every((x) => x.kind === 'column')) return null;
       const cs = items.map((x) => R.cols.find((c) => c.guid === x.guid)).filter(Boolean);
@@ -501,7 +502,7 @@ export function mountGrids(modelUi) {
       }
       kit.field(t('struct.col.baseoffset'), kit.lenInput(same((c) => c.baseOffset || 0) ? (c0.baseOffset || 0) : NaN, 'data-mp-colbase', (mm) => run({ baseOffset: mm, onGround: false }), { any: true }));
       if (sameTop && c0.topLevel) kit.field(t('struct.col.topoffset'), kit.lenInput(same((c) => c.topOffset || 0) ? (c0.topOffset || 0) : NaN, 'data-mp-coltopoffset', (mm) => run({ topOffset: mm }), { any: true }));
-      if (one) kit.rows.push(el('dt', {}, t('model.col.at')), el('dd', {}, L(c0.at[0]) + ', ' + L(c0.at[1])));
+      if (one) kit.rows.push(el('dt', {}, t('model.col.at')), el('dd', {}, F(c0.at[0]) + ', ' + F(c0.at[1])));
       if (one && c0.typeName) kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-coltype': '' }, c0.typeName));
       return { title: one ? t('model.col') : t('model.elements', { n: cs.length }) };
     },

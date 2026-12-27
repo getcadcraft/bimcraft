@@ -9,12 +9,15 @@
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen } from './model-units.js';
+import { unitFmt, assemblyUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { sectionFamilies, sectionNames, sectionLabel, sectionRecord } from './struct-types.js';
 import { readPlants, placePlant, changePlant, removePlants, generate } from './plantsteel-bim.js';
 import { defaults, clean } from './plantsteel/plantsteel.js';
 
 const familyOf = (name) => sectionRecord(name)?.family || 'IPE';
 const spanList = (text, units) => { const out = []; for (const tk of String(text).trim().split(/[\s,;]+/).filter(Boolean)) { const m = /^(\d+)\s*[x*]\s*(.+)$/i.exec(tk); if (m) { const v = parseLen(m[2], units); for (let i = 0; i < Math.min(+m[1], 40); i++) out.push(v); } else out.push(parseLen(tk, units)); } return out; };
+// MU.3: a number and its mark are one length ("600 cm 600 cm" is two)
+const marked = (text) => String(text).replace(/(\d)\s+(mm|cm|m|in|ft)\b/g, '$1$2');
 
 export function mountRack(A) {
   const t = (...a) => A.t(...a);
@@ -53,15 +56,16 @@ export function mountRack(A) {
       const rec = cur ? JSON.parse(JSON.stringify(cur.rec)) : defaults('rack', { code: 'EN' });
       if (!cur) { rec.origin = [0, 0, 0]; rec.baseZ = 0; }
       R.state = rec;
-      const units = A.units();
+      // 0.13 MU.3: a rack with units of its own is read and typed in them
+      const units = assemblyUnits(A.S.data?.ownUnits?.byGuid, cur) || A.units(), F = unitFmt(units, A.units(), L);
       const lenIn = (key, get, set, attr) => {
-        const i = el('input', { type: 'text', className: 'bc-input', value: L(get()), 'data-plant-field': attr });
-        i.addEventListener('change', () => { const v = parseLen(i.value, units); if (Number.isFinite(v)) set(v); i.value = L(get()); update(); });
+        const i = el('input', { type: 'text', className: 'bc-input', value: F(get()), 'data-plant-field': attr });
+        i.addEventListener('change', () => { const v = parseLen(i.value, units); if (Number.isFinite(v)) set(v); i.value = F(get()); update(); });
         return el('label', { className: 'bc-dlg-field' }, t(key), i);
       };
       const listIn = (key, get, set, attr) => {
-        const i = el('input', { type: 'text', className: 'bc-input', value: get().map((v) => L(v)).join(' '), 'data-plant-field': attr });
-        i.addEventListener('change', () => { const a = spanList(i.value, units); if (a.length && a.every(Number.isFinite)) set(a); i.value = get().map((v) => L(v)).join(' '); update(); });
+        const i = el('input', { type: 'text', className: 'bc-input', value: get().map((v) => F(v)).join(' '), 'data-plant-field': attr });
+        i.addEventListener('change', () => { const a = spanList(marked(i.value), units); if (a.length && a.every(Number.isFinite)) set(a); i.value = get().map((v) => F(v)).join(' '); update(); });
         return el('label', { className: 'bc-dlg-field' }, t(key), i);
       };
       const secIn = (key, get, set, attr) => {
@@ -104,9 +108,9 @@ export function mountRack(A) {
         A.commit(cur ? changePlant(cur.guid, r) : placePlant({ storey: guid, rec: r }), { label: t('rack.dlg.tool'), verb: t(cur ? 'model.verb.changed' : 'model.verb.placed') });
         dlg.close();
       });
-      const tierText = rec.tiers.map((x) => L(x.z)).join(' ');
+      const tierText = rec.tiers.map((x) => F(x.z)).join(' ');
       const tiers = el('input', { type: 'text', className: 'bc-input', value: tierText, 'data-plant-field': 'tiers' });
-      tiers.addEventListener('change', () => { const a = spanList(tiers.value, units); if (a.length && a.every((v) => Number.isFinite(v) && v >= 500)) { const sec = rec.tiers[0].beamSection; rec.tiers = a.sort((x, y) => x - y).map((z, i) => ({ z, beamSection: rec.tiers[i]?.beamSection || sec, load: rec.tiers[i]?.load || 0 })); } tiers.value = rec.tiers.map((x) => L(x.z)).join(' '); update(); });
+      tiers.addEventListener('change', () => { const a = spanList(marked(tiers.value), units); if (a.length && a.every((v) => Number.isFinite(v) && v >= 500)) { const sec = rec.tiers[0].beamSection; rec.tiers = a.sort((x, y) => x - y).map((z, i) => ({ z, beamSection: rec.tiers[i]?.beamSection || sec, load: rec.tiers[i]?.load || 0 })); } tiers.value = rec.tiers.map((x) => F(x.z)).join(' '); update(); });
       body.replaceChildren(
         el('p', { className: 'bc-sub' }, t('rack.dlg.level', { level: A.S.data.levels.find((l) => l.id === A.S.level)?.name || '' })),
         el('div', { className: 'bc-plant-grid' },

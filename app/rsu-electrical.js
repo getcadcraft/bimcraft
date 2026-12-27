@@ -7,6 +7,7 @@
 import { GROUPS as EL_GROUPS, SYMBOLS as EL_SYMBOLS } from './res-elec-symbols.js';
 import { el } from './ui-util.js';
 import { parseLen, isMetric } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { DEVICES, wallSpot, placeDevice, symbolPlan, symbolScale, isSwitch, changeDevice, isBoard, isLight, deviceSchedule, circuitSchedule } from './res-elec.js';
 import { loadedLinks, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): wall devices on the walls of a loaded linked model
 import { ModelWriter } from './model-write.js';
@@ -143,12 +144,13 @@ export function mountRsuElectrical(ctx) {
     kit.field(t('eps.prop.bottom'), kit.lenInput(bottomOf(d), 'data-mp-elbottom', (mm) => run({ height: heightForBottom(d.kind, mm) }), { allowZero: true }));
     const ed = ctx.A.ed?.();
     const project = ed ? readElecSettings(new ModelWriter(ed.W, ed.api, ed.mid)).workDepth : 0;
-    const dp = el('input', { type: 'text', className: 'bc-input bc-num', value: d.workDepth > 0 ? L(d.workDepth) : '', placeholder: project ? L(project) : '', 'data-mp-elworkdepth': '', 'aria-label': t('eps.prop.depth') });
+    const F = kit.len || L, U = kit.units || ctx.A.units();   // 0.13 MU.3: the panel's own units
+    const dp = el('input', { type: 'text', className: 'bc-input bc-num', value: d.workDepth > 0 ? F(d.workDepth) : '', placeholder: project ? F(project) : '', 'data-mp-elworkdepth': '', 'aria-label': t('eps.prop.depth') });
     dp.addEventListener('change', () => {
       const v = dp.value.trim();
       if (!v) return run({ workDepth: 0 });
-      const mm = parseLen(v, ctx.A.units());
-      if (mm >= 300 && mm <= 5000) run({ workDepth: mm }); else { ctx.A.host.status(t('eps.err.depth', { min: L(300), max: L(5000) }), true); dp.value = d.workDepth > 0 ? L(d.workDepth) : ''; }
+      const mm = parseLen(v, U);
+      if (mm >= 300 && mm <= 5000) run({ workDepth: mm }); else { ctx.A.host.status(t('eps.err.depth', { min: F(300), max: F(5000) }), true); dp.value = d.workDepth > 0 ? F(d.workDepth) : ''; }
     });
     kit.field(t('eps.prop.depth'), dp);
     const off = el('input', { type: 'text', className: 'bc-input', value: d.spaceOff, maxLength: 120, placeholder: t('eps.prop.off.eg'), 'data-mp-elspaceoff': '', 'aria-label': t('eps.prop.off') });
@@ -195,7 +197,8 @@ export function mountRsuElectrical(ctx) {
   }
   function elSchedules() {
     if (!ctx.A.S.on || !R.devs.length) return {};
-    const out = { devices: deviceSchedule(R.devs, ctx.A.S.data?.levels || [], { fmtLen: L, t }), circuits: circuitSchedule(R.devs, { units: ctx.A.units(), t }) };
+    const own = ctx.A.S.data?.ownUnits, lenOf = (d) => unitFmt(own?.byGuid.get(d.guid), ctx.A.units(), L);   // MU.3: each device's height in its own units
+    const out = { devices: deviceSchedule(R.devs, ctx.A.S.data?.levels || [], { fmtLen: L, lenOf, t }), circuits: circuitSchedule(R.devs, { units: ctx.A.units(), t }) };
     const ps = elPanelSchedule();
     if (ps) out.panels = ps;
     return out;

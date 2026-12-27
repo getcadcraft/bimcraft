@@ -9,6 +9,7 @@
  */
 import { el } from './ui-util.js';
 import { fmtLen, parseLen } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { roomInputs } from './finishes-model.js';
 import { readCurtains, saveCurtainsOp } from './curtains-model.js';
 import { cleanCurtains, cleanCurtainSettings, choiceFor, CHOICES, ENDS, FITS } from './quantities/curtains.js';
@@ -58,7 +59,8 @@ export function openCurtainsDialog({ A, t, status, writer }) {
         el('tbody', {}, list.map((o) => {
           const sel = pick(CHOICES.map((c) => [c, t('cur.choice.' + c)]), choiceFor({ windows: S.windows }, o), { 'data-cur-choice': o.key, 'aria-label': t('cur.h.choice') });
           sel.addEventListener('change', () => { S.windows[o.key] = sel.value; });
-          return el('tr', { 'data-cur-window': o.key }, el('td', {}, (o.door ? t('cur.door') + ' ' : '') + (o.mark || t('cur.unmarked'))), el('td', {}, fmtLen(o.width, U) + ' × ' + fmtLen(o.height, U)), el('td', {}, fmtLen(o.sill, U)), el('td', {}, sel));
+          const F = unitFmt(A.S.data?.ownUnits?.byId.get(o.id), U);   // MU.3: each window in its own units
+          return el('tr', { 'data-cur-window': o.key }, el('td', {}, (o.door ? t('cur.door') + ' ' : '') + (o.mark || t('cur.unmarked'))), el('td', {}, F(o.width) + ' × ' + F(o.height)), el('td', {}, F(o.sill)), el('td', {}, sel));
         }))));
     }
     return blocks.length ? blocks : [el('p', { className: 'bc-muted' }, t('cur.none'))];

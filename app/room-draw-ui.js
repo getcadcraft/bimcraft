@@ -21,6 +21,7 @@ import { startFloor } from './floor-frame.js';
 import { elementType } from './element-types.js';   // MW.686: the type's name beside a room's floor and ceiling
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, parseTyped, fmtArea, isMetric } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { askFirst } from './delete-guard-ui.js';
 import { el } from './ui-util.js';
 
@@ -37,6 +38,7 @@ export function mountRoomDraw(modelUi) {
   const tool = () => A.S.tool;
   const writer = () => { const ed = A.ed(); return new ModelWriter(ed.W, ed.api, ed.mid); };
   const L = (mm) => fmtLen(mm, A.units());
+  const lenOf = (guid) => unitFmt(A.S.data?.ownUnits?.byGuid.get(guid), A.units(), L);
   const say = (k, v, err = false) => A.host.status(t(k, v), err);
   const reset = () => { R.pts = []; R.press = null; R.first = null; R.finRoom = null; R.picked = new Set(); };
   const level = () => A.level();
@@ -97,7 +99,7 @@ export function mountRoomDraw(modelUi) {
     const stand = openingsIn(plan, [...(A.S.data.openings || []), ...readWallOpenings(writer(), A.S.data.walls)]);
     reset(); hintNow();
     if (stand.length) {
-      const names = stand.map((o) => [o.name || A.t('model.opening'), o.mark].filter(Boolean).join(' ') + ' (' + L(o.width) + ' x ' + L(o.height) + ')');
+      const names = stand.map((o) => [o.name || A.t('model.opening'), o.mark].filter(Boolean).join(' ') + ' (' + lenOf(o.guid)(o.width) + ' x ' + lenOf(o.guid)(o.height) + ')');
       if (!(await askFirst({ title: t('ask.title'), lines: [t('ask.lead', { n: stand.length }), ...names], yes: t('ask.yes') }))) return;
     }
     A.commit(joinRooms(go), { label: t('tool.joinrooms'), verb: A.t('model.verb.joined'), select: [] });
@@ -199,7 +201,7 @@ export function mountRoomDraw(modelUi) {
     for (const kind of ['floor', 'ceiling']) {
       const { state, el: x } = has[kind];
       const type = x?.typeKey ? elementType(kind, x.typeKey, w)?.name : '';
-      const name = !x ? '' : [kind === 'ceiling' ? t('link.ceiling', { h: L(x.height ?? 0) }) : t('link.floor', { t: L(x.thickness) }), type].filter(Boolean).join(', ');
+      const name = !x ? '' : [kind === 'ceiling' ? t('link.ceiling', { h: lenOf(x.guid)(x.height ?? 0) }) : t('link.floor', { t: lenOf(x.guid)(x.thickness) }), type].filter(Boolean).join(', ');
       const dd = kit.el('dd', { ['data-mp-link' + kind]: state }, kit.el('div', {}, x ? name + ' · ' + t('link.state.' + state) : t('link.state.none')));
       if (state === 'linked' || state === 'held') {
         const box = kit.el('input', { type: 'checkbox', checked: state === 'linked', ['data-mp-keep' + kind]: '' });

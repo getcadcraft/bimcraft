@@ -323,7 +323,7 @@ export function planChanges(ed, file, { units } = {}) {
     }
   }
   if (cellEdits.length) {
-    const c = editCells(ed, cellEdits, { units, scope: 'element' });
+    const c = editCells(ed, cellEdits, { units, scope: 'element', imported: true });
     out.changes.push(...c.changes); out.cellOps = c.ops; out.same += c.same; out.skipped.push(...c.skipped);
     for (const x of c.changes) touched.add(x.guid);
   }

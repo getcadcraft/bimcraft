@@ -38,6 +38,7 @@ import { op, settleFor, afterWallMove } from './model-ops.js';
 import { wholeStackGuids, carryStacks } from './wall-stack-model.js';   // MW.823: a stacked wall moves and copies as one
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: walls locked to others or to grid lines
 import { val } from './ifc-util.js';
+import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { pinGuard } from './pin-core.js';
 import { copyKindIn, kindWord } from './model-xform.js';
 import { translation } from './xform.js';
@@ -189,6 +190,7 @@ export function moveElements(moves, { copy = false } = {}) {
       afterWallMove(w, walls, ops1, touched.filter((g) => !wallMoves.has(g)), false);   // doors of the walls that were carried keep their place; the moved walls take theirs along
     }
     carryStacks(w, walls, copied);
+    if (copy) carryObjectUnits(w, [...copied, ...gids]);   // MU.3: a copy keeps the element's own units
     if (items.length) moveItemsIn(w, items);
     if (lines.length) moveLinesIn(w, lines);
     // MW.819: after the plan moves, so a copy (made level with its original) and a moved element are raised from where they now are

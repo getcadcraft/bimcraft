@@ -18,6 +18,7 @@ import { el } from './ui-util.js';
 import { spellable } from './spelling.js';   // MW.404
 import { isDraftingId } from './drafting-views.js';   // MW.236
 import { ModelWriter } from './model-write.js';
+import { measuresOwn } from './object-units.js';   // 0.13 MU.3: units per object
 import { WALL_REFERENCES, referencePoint } from './wall-dimensions.js';
 import { wallFaces, faceLabel } from './wall-faces.js';   // FX.1266: Tab steps through the faces of the wall under the pointer
 import { wallGeom } from './model-arcs.js';
@@ -67,7 +68,7 @@ export function mountPlanAnnos(modelUi) {
     if (onDraft()) return { storey, walls: [], openings: [], levels: A.S.data?.levels || [], columns: [], grids: [], symbolGeom: symbolLookup(writer()) };
     if (!ctxCache.has(storey)) {
       const w = writer(), D = A.S.data;
-      ctxCache.set(storey, w && D ? { storey, walls: D.walls || [], openings: D.openings || [], levels: D.levels || [], ...extraContext(w, storey) } : { storey, walls: [], openings: [], levels: [], columns: [], grids: [] });
+      ctxCache.set(storey, w && D ? { storey, walls: D.walls || [], openings: D.openings || [], levels: D.levels || [], ownUnits: D.ownUnits, ...extraContext(w, storey) } : { storey, walls: [], openings: [], levels: [], columns: [], grids: [] });
     }
     return ctxCache.get(storey);
   };
@@ -636,10 +637,16 @@ export function mountPlanAnnos(modelUi) {
   /** 0.13 MU.1: Units for one dimension (asks first when the drawing would start mixing units) and the drawing's mixed-units line. */
   function unitsFields(d, k) {
     const w = writer(); const recs = w ? readAllDims(w) : [];
-    const opts = [['', A.t('mixu.drawing', { u: A.t('model.units.' + A.units()) })], ...UNITS.map((u) => [u, A.t('model.units.' + u)])];
+    const opts = [['', measuresOwn(d, A.S.data) ? A.t('objunits.follow') : A.t('mixu.drawing', { u: A.t('model.units.' + A.units()) })], ...UNITS.map((u) => [u, A.t('model.units.' + u)])];   // MU.3
     k.field(A.t('mixu.units'), k.select(opts, UNITS.includes(d.units) ? d.units : '', 'data-pa-units', (v) => setDimUnits({ A, t: A.t, recs, rec: d, units: v, save: (u) => resave(d, { units: u || undefined }) })));
     const note = mixedNote({ A, t: A.t, el, recs });
     if (note) k.field('', note);
+  }
+  // 0.13 MU.3: a dimension written in the units of what it measures: its value rows say the figures as drawn
+  function ownUnitKit(k, g) {
+    const words = (list) => list.map((x) => x.text).join(' + ');
+    const rows = { [t('prop.value')]: words(g.dims.filter((x) => !x.overall)), [t('prop.overall')]: words(g.dims.filter((x) => x.overall)) };
+    return { ...k, field: (label, node) => k.field(label, rows[label] ? el('span', {}, rows[label]) : node) };
   }
   function props(selected, k) {
     const ds = selected.map((s) => items.find((d) => d.guid === s.guid)).filter(Boolean);
@@ -647,6 +654,7 @@ export function mountPlanAnnos(modelUi) {
     const d = ds[0], g = geomOf(d), title = t('title.' + d.kind);
     const text = (attr, value, onChange, tag = 'input') => { const i = el(tag, { className: 'bc-input', [attr]: '' }); if (tag === 'textarea') i.rows = 3; spellable(i, tag === 'textarea' ? 'words' : 'code'); i.value = value; i.addEventListener('change', () => onChange(i.value)); return i; };
     if (!g) { k.field(t('prop.value'), el('span', {}, t('prop.missing'))); return { title }; }
+    if (g.dims?.some((x) => x.units)) k = ownUnitKit(k, g);   // 0.13 MU.3
     if (d.kind === 'dim' || d.kind === 'chain') {
       const segs = g.dims.filter((x) => !x.overall);
       const F = dimFmt(d.units, A.units());   // 0.13 MU.1: in the dimension's own units

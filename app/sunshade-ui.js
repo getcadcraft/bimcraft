@@ -29,6 +29,7 @@ export function mountSunshade(modelUi) {
   }
   const ext = {
     openingProps(o, kit) {
+      const F = kit.len || L;   // 0.13 MU.3: the window's own units
       if (o.kind !== 'window' || o.library) return;
       const data = A.S.data, sh = o.shade, { rows, field, select, button } = kit;
       const run = (shade) => kit.run({ shade });
@@ -66,7 +67,7 @@ export function mountSunshade(modelUi) {
         if (n?.why === 'not-lit') note('notlit', t('shade.r.notlit', { day: t(june ? 'shade.day.june' : 'shade.day.dec') }));
         else if (n?.why === 'fins') note('fins', t('shade.r.fins'));
         else if (n && n.fill !== undefined) {
-          note('need', t('shade.r.need', { v: L(n.fill) }));
+          note('need', t('shade.r.need', { v: F(n.fill) }));
           note('shaded', t('shade.r.shaded', { v: n.reaches ? t('shade.yes') : t('shade.no') }));
         }
         if (n?.why === 'ok' || n?.why === 'fins') {

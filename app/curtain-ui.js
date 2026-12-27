@@ -21,6 +21,7 @@
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, fmtArea, unitMark } from './model-units.js';
+import { lenFor } from './object-units.js';   // 0.13 MU.3: units per object
 import { inv4, apply4 } from './ifc-util.js';
 import { drawWalls } from './model-ops.js';
 import { wallType, typeThickness } from './model-walls.js';
@@ -258,16 +259,16 @@ export function mountCurtain(modelUi, wpUi) {
     if (!snap || !R.list.length) return null;
     const levelName = (id) => snap.levels.find((l) => l.id === id)?.name || '';
     const H = (s) => (unitMark(U) ? s + ' (' + unitMark(U) + ')' : s);
-    const rows = [], nums = [], ids = [];
+    const rows = [], nums = [], ids = [], lenOf = lenFor(snap.ownUnits, U, L);   // MU.3: each curtain wall in its own units
     R.list.forEach((c, i) => {
-      const tt = c.totals;
-      rows.push([String(i + 1), levelName(c.storey), t(c.source === 'face' ? 'sch.face' : 'sch.line'), L(tt.uMax - tt.uMin), L(tt.vMax - tt.vMin), String(tt.panels), fmtArea(tt.area, U), fmtArea(tt.net, U), String(tt.mullions), L(tt.mullionLength)]);
+      const tt = c.totals, F = lenOf([c.id]);
+      rows.push([String(i + 1), levelName(c.storey), t(c.source === 'face' ? 'sch.face' : 'sch.line'), F(tt.uMax - tt.uMin), F(tt.vMax - tt.vMin), String(tt.panels), fmtArea(tt.area, U), fmtArea(tt.net, U), String(tt.mullions), F(tt.mullionLength)]);
       nums.push([tt.uMax - tt.uMin, tt.vMax - tt.vMin, tt.panels, tt.area, tt.net, tt.mullions, tt.mullionLength]);
       ids.push(c.id);
     });
     const sum = (k) => R.list.reduce((s, c) => s + c.totals[k], 0);
     return { title: t('sch.title'), head: [t('sch.no'), A.t('model.level'), t('sch.made'), H(t('sch.length')), H(t('sch.height')), t('sch.panes'), t('sch.gross'), t('sch.glass'), t('sch.pieces'), H(t('sch.mlen'))], rows, nums, ids,
-      total: [A.t('model.sch.count', { n: R.list.length }), '', '', '', '', String(sum('panels')), fmtArea(sum('area'), U), fmtArea(sum('net'), U), String(sum('mullions')), L(sum('mullionLength'))], note: t('sch.note') };
+      total: [A.t('model.sch.count', { n: R.list.length }), '', '', '', '', String(sum('panels')), fmtArea(sum('area'), U), fmtArea(sum('net'), U), String(sum('mullions')), lenOf(R.list.map((c) => c.id))(sum('mullionLength'))], note: t('sch.note') };
   }
 
   A = modelUi.extend({
@@ -330,6 +331,7 @@ export function mountCurtain(modelUi, wpUi) {
       return c ? { kind: 'curtain', guid: c.guid, label: t('system') } : null;
     },
     props(items, kit) {
+      const F = kit.len || L;   // 0.13 MU.3: the system's own units
       if (!items.length || !items.every((x) => x.kind === 'curtain')) return null;
       if (items.length > 1) {   // MW.1027: several systems picked: the three material lists change them together, one undo step
         const sel = items.map((x) => R.list.find((c) => c.guid === x.guid)).filter(Boolean);
@@ -341,7 +343,7 @@ export function mountCurtain(modelUi, wpUi) {
       const one = kit.one(t('system')), tt = c.totals;
       const grid = (g) => A.commit(gridChange(c.guid, g), one), mull = (m) => A.commit(mullionChange(c.guid, m), one);
       const ro = (label, text, attr) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
-      ro(t('prop.size'), L(tt.uMax - tt.uMin) + ' x ' + L(tt.vMax - tt.vMin) + (c.source === 'face' ? ' (' + t('sch.face') + ')' : ''), 'data-mp-cwsize');
+      ro(t('prop.size'), F(tt.uMax - tt.uMin) + ' x ' + F(tt.vMax - tt.vMin) + (c.source === 'face' ? ' (' + t('sch.face') + ')' : ''), 'data-mp-cwsize');
       if (c.source === 'line') kit.field(t('row.height'), kit.lenInput(tt.vMax - tt.vMin, 'data-mp-cwheight', (mm) => A.commit(changeCurtain(c.guid, { outline: [[0, 0], [tt.uMax, 0], [tt.uMax, mm], [0, mm]] }), one)));
       for (const dir of ['u', 'v']) {
         const lines = dir === 'u' ? c.linesU : c.linesV, lo = dir === 'u' ? tt.uMin : tt.vMin, sp = dir === 'u' ? c.spacingU : c.spacingV;
@@ -376,7 +378,7 @@ export function mountCurtain(modelUi, wpUi) {
       materialFields(kit, [c], one);
       ro(t('sch.panes'), String(tt.panels), 'data-mp-cwpanes');
       ro(t('sch.glass'), fmtArea(tt.net, A.units()) + ' / ' + fmtArea(tt.area, A.units()), 'data-mp-cwglass');
-      ro(t('sch.mlen'), L(tt.mullionLength) + ' (' + tt.mullions + ')', 'data-mp-cwmlen');
+      ro(t('sch.mlen'), F(tt.mullionLength) + ' (' + tt.mullions + ')', 'data-mp-cwmlen');
       return { title: t('system') };
     },
     remove(items) { return removeCurtains(items.filter((x) => x.kind === 'curtain').map((x) => x.guid)); },

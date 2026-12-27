@@ -21,6 +21,7 @@ import { addCove, changeCove, deleteCove, readCoves } from './coves.js';   // MW
 import { DROP_MIN, KELVIN_MIN, KELVIN_MAX } from './coves-shape.js';
 import { placeSofa, changeSofa, readSofas, sofaRows, sofaValues, sofaSize, MAX_SEATS, MODULE_KINDS } from './sofa.js';   // MW.878
 import { removeFamilyElements } from './family-ops.js';
+import { objectUnits, unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 
 const CSS = `.bc-sw{position:fixed;top:64px;right:12px;width:min(1040px,96vw);max-height:calc(100vh - 90px);overflow:auto;z-index:60;background:var(--bs-body-bg,Canvas);color:var(--bs-body-color,CanvasText);border:1px solid var(--bs-border-color,#8886);border-radius:8px;box-shadow:0 8px 28px #0005;padding:10px 14px}
 .bc-sw[hidden]{display:none}.bc-sw-head{display:flex;align-items:center;gap:8px}.bc-sw-head h2{font-size:1.05rem;margin:0;flex:1}
@@ -376,13 +377,14 @@ export function mountSweeps(modelUi) {
       el('label', {}, el('input', { type: 'checkbox', checked: SO.ottoman, 'data-so-ottoman': '', onChange: (e) => { SO.ottoman = e.target.checked; } }), ' ' + t('sofa.ottoman')),
       btn(t('sofa.place'), () => doSofa(D), { 'data-so-place': '', className: 'btn-cc btn-sm-cc' })));
     out.push(el('p', { className: 'bc-sw-note' }, t('sofa.note')));
-    const list = readSofas(D.w);
+    const list = readSofas(D.w), own = objectUnits(D.w).byGuid;
     if (!list.length) out.push(el('p', { className: 'bc-sw-note' }, t('sofa.none')));
     else out.push(el('ul', { className: 'bc-sw-list', 'data-so-list': '' }, list.map((s) => {
       const E = SO.edit[s.guid] ||= {};
       const m = s.modules, desc = MODULE_KINDS.filter((k) => m[k]).map((k) => m[k] + ' ' + t('sofa.kind.' + k)).join(', ');
+      const F = unitFmt(own.get(s.guid), U(), len);   // MU.3: a sofa picked and given units reads in them
       return el('li', { 'data-so-item': s.guid },
-        el('span', {}, t('sofa.item', { shape: t('sofa.shape.' + s.shape), n: m.total, w: len(s.w), d: len(s.d) }) + ' · ' + desc),
+        el('span', {}, t('sofa.item', { shape: t('sofa.shape.' + s.shape), n: m.total, w: F(s.w), d: F(s.d) }) + ' · ' + desc),
         el('span', {},
           field(t('sofa.seats'), input(E.seats ?? m.seat, (v) => { E.seats = v; }, { 'data-so-eseats': s.guid, size: 3 })),
           el('label', {}, el('input', { type: 'checkbox', checked: E.ottoman ?? !!m.ottoman, 'data-so-eottoman': s.guid, onChange: (e) => { E.ottoman = e.target.checked; } }), ' ' + t('sofa.ottoman')), ' ',

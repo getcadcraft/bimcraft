@@ -15,7 +15,7 @@
  *                              own hover marks). Test hook: window.bimcraftRollover = { at(clientX, clientY) }.
  */
 import { offSquare } from './wall-square.js';
-import { fmtLen } from './model-units.js';
+import { fmtLen, lenMark } from './model-units.js';
 import { openingType, openingTypeName } from './opening-types.js';
 import { typeName } from './model-walls.js';
 import { thicknessText } from './wall-taper.js';   // FX.1069
@@ -33,6 +33,7 @@ export function wallShape(walls, wall) {
 export function infoFor(hit, ctx) {
   if (!hit || hit.key === null || hit.key === undefined) return null;
   const { t, units, keyBase = 0 } = ctx, len = (mm) => fmtLen(mm, units, { unit: true });
+  const lenOf = (x) => (x.ownUnits && x.ownUnits !== units ? (mm) => lenMark(mm, x.ownUnits) : len);   // 0.13 MU.3: its own units
   const levelLine = (storey) => { const l = (ctx.levels || []).find((x) => x.id === storey); return l ? t('rollover.level', { name: l.name }) : null; };
   const title = (kind, name) => (name ? t('rollover.title', { kind, name }) : kind);
   if (hit.dim) {
@@ -43,14 +44,14 @@ export function infoFor(hit, ctx) {
   const w = (ctx.walls || []).find((x) => keyBase + x.id === hit.key);
   if (w) {
     const s = wallShape(ctx.walls, w);
-    return { key: hit.key, title: title(t('model.wall'), ctx.wallName(w)), lines: [levelLine(w.storey), t('rollover.wall.size', { len: len(w.len), t: w.ts ? thicknessText(w, len) : len(w.t) }),
+    return { key: hit.key, title: title(t('model.wall'), ctx.wallName(w)), lines: [levelLine(w.storey), t('rollover.wall.size', { len: lenOf(w)(w.len), t: w.ts ? thicknessText(w, lenOf(w)) : lenOf(w)(w.t) }),
       s.kind === 'curved' ? t('rollover.wall.curved') : s.kind === 'skew' ? t('rollover.wall.skew', { deg: s.deg }) : t('rollover.wall.straight')].filter(Boolean) };
   }
   const o = (ctx.openings || []).find((x) => keyBase + x.id === hit.key);
   if (o) {
     const host = (ctx.walls || []).find((x) => x.id === o.wall);
-    return { key: hit.key, title: title(t(o.kind === 'door' ? 'model.tool.door' : 'model.tool.window'), ctx.openingName(o)), lines: [levelLine(o.storey), t('rollover.opening.size', { w: len(o.width), h: len(o.height) }),
-      o.kind === 'window' && Number.isFinite(o.sill) ? t('rollover.opening.sill', { h: len(o.sill) }) : null, host ? t('rollover.opening.in', { name: ctx.wallName(host) }) : null].filter(Boolean) };
+    return { key: hit.key, title: title(t(o.kind === 'door' ? 'model.tool.door' : 'model.tool.window'), ctx.openingName(o)), lines: [levelLine(o.storey), t('rollover.opening.size', { w: lenOf(o)(o.width), h: lenOf(o)(o.height) }),
+      o.kind === 'window' && Number.isFinite(o.sill) ? t('rollover.opening.sill', { h: lenOf(o)(o.sill) }) : null, host ? t('rollover.opening.in', { name: ctx.wallName(host) }) : null].filter(Boolean) };
   }
   const sp = (ctx.spaces || []).find((x) => keyBase + x.id === hit.key);
   if (sp) {
