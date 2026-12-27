@@ -48,7 +48,7 @@ function cornerModel(a, b, roof, size) {
   for (const x of axis(a)) for (const y of axis(roof, true)) for (const z of axis(b)) {
     const box = { x0: x.lo, x1: x.hi, y0: y.lo, y1: y.hi, z0: z.lo, z1: z.hi };
     if (x.air || y.air || z.air) { spaces.push({ ...box, side: 'out' }); continue; }
-    const here = [x.band, y.band, z.band].filter(Boolean);
+    const here = [x.band, z.band, y.band].filter(Boolean);   // on a tie a wall wins over the roof, as in the 2D junctions
     if (!here.length) spaces.push({ ...box, side: 'in' });
     else solids.push({ ...box, k: here.reduce((best, p) => (wraps(p, best) < 0 ? p : best)).k });
   }
