@@ -14,7 +14,7 @@ This is **a design aid**. The section is idealized and drawn from layer thicknes
 
 ## Work one out
 
-1. Turn on {{ui:Draw}} and select the elements that meet. Hold {{key:Mod}} and click to add to the selection. They need **material layers**.
+1. Turn on {{ui:Draw}} and select the elements that meet. Hold {{key:Mod}} and click to add to the selection. They need **material layers**. A floor or roof has them when it has a layered type: see [Floors, ceilings and roofs](topic:floors-and-roofs).
 2. In the Schedules list, choose the **Envelope** schedule and click {{ui:Junction heat loss (psi)…}}. You do not need to work out the heating and cooling loads first.
 3. Choose the {{ui:Junction}}, and check which element is which.
 4. Check the **order of the layers**. {{ui:Reverse the order}} turns a list round if the outside is at the wrong end.
