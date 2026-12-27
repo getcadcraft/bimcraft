@@ -19,7 +19,8 @@
  *   w.rep(ctxKey, ident, type, items)    an IfcShapeRepresentation in the Body / Axis / FootPrint sub-context
  *   w.readPset(id, name) → { prop: value } · w.upsertPset(id, name, rows) · w.upsertQto(id, name, rows)
  *   w.contain(id, storey) (IfcPlacer)    w.relateType(id, type) (IfcPlacer)
- *   w.dropProduct(id)                     deletes an element the tools made: relations, placement, shape, own sets
+ *   w.dropProduct(id)                     deletes an element the tools made: relations, placement, shape, own sets (a set, or a
+ *                                        line under it, that something else still names stays)
  *
  * Everything the tools write is the element's OWN lines (no sharing of points, directions or profiles between
  * products), so replacing a shape can delete the old one without asking who else points at it. Lengths in mm in, file
@@ -34,6 +35,13 @@ import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
 const isH = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
+/** The lines a line names, as dropTree walks them. */
+function namedBy(line) {
+  const out = [];
+  const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (isH(v)) out.push(v.value); };
+  for (const k of Object.keys(line)) if (k !== 'expressID' && k !== 'type') walk(line[k]);
+  return out;
+}
 /** Lines dropTree never deletes: shared by every product (contexts, owner history) or not geometry (placements). */
 const KEEP = /^IFC(GEOMETRICREPRESENTATION(SUB)?CONTEXT|OWNERHISTORY|LOCALPLACEMENT|REPRESENTATIONMAP|MATERIAL.*|PRESENTATIONLAYERASSIGNMENT|PRESENTATIONSTYLEASSIGNMENT|SURFACESTYLE.*|COLOURRGB)$/;
 /** Classes the tools look up by GlobalId. */
@@ -243,14 +251,48 @@ export class ModelWriter extends IfcPlacer {
     if (!line) return;
     const cls = String(line.constructor?.name || '').toUpperCase();
     if (KEEP.test(cls)) return;
-    const kids = [];
-    const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (isH(v)) kids.push(v.value); };
-    for (const k of Object.keys(line)) if (k !== 'expressID' && k !== 'type') walk(line[k]);
+    const kids = namedBy(line);
     this.touch(id);
     deleteLine(this.api, this.mid, id);
     // a colour given to this item (IfcStyledItem points at it, not the other way round) goes with it
     for (const st of this.styledOf(id)) { if (!seen.has(st)) { seen.add(st); this.touch(st); deleteLine(this.api, this.mid, st); } }
     for (const k of kids) this.dropTree(k, seen);
+  }
+  /** Of the lines dropTree would delete under these property sets, the ones that have to stay: named by something outside them
+   *  (another element's relation, a type's HasPropertySets, another set sharing a property, a unit or an enumeration), and
+   *  whatever those name in turn. → a set to hand to dropTree as already seen. */
+  heldElsewhere(sets) {
+    const under = new Map();   // line → the lines it names
+    const collect = (id) => {
+      if (under.has(id)) return;
+      let line;
+      try { line = this.api.GetLine(this.mid, id, false); } catch (e) { return; }
+      if (!line || KEEP.test(String(line.constructor?.name || '').toUpperCase())) return;
+      const named = namedBy(line);
+      under.set(id, named);
+      named.forEach(collect);
+    };
+    sets.forEach(collect);
+    const held = new Set();
+    const hold = (id) => { if (under.has(id) && !held.has(id)) { held.add(id); under.get(id).forEach(hold); } };
+    // one pass for all the sets together, before any of them goes
+    if (under.size) for (const id of this.namedFromOutside(under)) hold(id);
+    return held;
+  }
+  /** The ids in `group` that a line outside it names (IfcFile.namedFromOutside). An engine without `file` (web-ifc: the tests'
+   *  --web-ifc oracle, older builds) has no such pass: there every line is read through the engine instead, slower, same answer. */
+  namedFromOutside(group) {
+    const file = this.api.file?.(this.mid);
+    if (file) return file.namedFromOutside(group);
+    const out = new Set(), all = this.api.GetAllLines(this.mid);
+    const walk = (v) => { if (isH(v)) { if (group.has(v.value)) out.add(v.value); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    for (let i = 0; i < all.size(); i++) {
+      const id = all.get(i);
+      if (group.has(id)) continue;
+      let line; try { line = this.api.GetLine(this.mid, id, false); } catch (e) { continue; }
+      if (line) for (const [k, v] of Object.entries(line)) if (k !== 'expressID' && k !== 'type') walk(v);
+    }
+    return out;
   }
   /** IfcStyledItems naming a representation item (an index read once per writer, kept up to date by styleItem). */
   styledOf(id) {
@@ -442,7 +484,8 @@ export class ModelWriter extends IfcPlacer {
         if (l.ConnectionGeometry?.value && l.RelatingSpace) this.dropTree(l.ConnectionGeometry.value);   // 0.12 #1987: a space boundary's face goes with it
       } else if (changed) { this.touch(rid); this.write(line); }
     }
-    for (const def of own) this.dropTree(def);
+    const kept = this.heldElsewhere(own);
+    for (const def of own) this.dropTree(def, kept);
     for (const id of gone) {
       const l = api.GetLine(mid, id, false);
       if (!l) continue;
