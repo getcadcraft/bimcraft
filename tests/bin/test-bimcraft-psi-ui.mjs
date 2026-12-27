@@ -3,7 +3,7 @@
 /**
  * test-bimcraft-psi-ui.mjs — the Junction heat loss dialog (FX.854, psi-junction-ui.js), driven the way a person drives it: opened from
  * the Envelope schedule's button, the layers of the selected walls, floor and roof, the order reversed, a conductivity and the depth
- * typed, a material with no conductivity, and the result on screen. The building is a real model; the page is a small stand-in for the
+ * typed, a material with no conductivity, a parapet, a three-way corner, a fixing, and the result on screen. The building is a real model; the page is a small stand-in for the
  * DOM with only what the dialog uses (the browser draws nothing here: the picture's canvas only counts what is drawn on it).
  *
  *   node bin/test-bimcraft-psi-ui.mjs [--verbose]     (npm test; or node tests/bin/test-bimcraft-psi-ui.mjs from the clone)
@@ -58,6 +58,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
 (await imp('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
 const { t } = await imp('i18n.js');
 const J = await imp('psi-junction.js');
+const P = await imp('psi-junction-3d.js');
 const SCHEDULE = await imp('envelope-schedule-ui.js');
 
 let pass = 0, fail = 0;
@@ -102,7 +103,7 @@ const fillEmpty = (d) => { for (;;) { const b = boxes(d).find((x) => x.value ===
 const shown = async (d) => {
   for (let i = 0; i < 1200; i++) {
     const r = $(d, '[data-psi-result]');
-    if ($(r, '[data-psi-int]') || $(r, '[data-psi-error]')) return r;
+    if ($(r, '[data-psi-int]') || $(r, '[data-psi-chi]') || $(r, '[data-psi-error]')) return r;
     await new Promise((res) => setTimeout(res, 50));
   }
   throw new Error('no result');
@@ -110,10 +111,9 @@ const shown = async (d) => {
 const workOut = async (d) => { click($(d, '[data-psi-run]')); return shown(d); };
 const fix = (x, n) => (Math.abs(x) < 0.5 * 10 ** -n ? 0 : x).toFixed(n);
 /** What the engine says for the layers the dialog was given, with the typed figure where there is none. */
-const engine = (junction, idA, idB, { reach = null, reverse = false } = {}) => {
-  const [a, b] = [idA, idB].map((id) => J.elementLayers(ed.api, ed.mid, [id])[0].layers.map((l) => ({ ...l, k: l.k ?? Number(LAMBDA_TYPED) })));
-  return J.junctionPsi(junction, reverse ? a.reverse() : a, b, { reach });
-};
+const filled = (id) => J.elementLayers(ed.api, ed.mid, [id])[0].layers.map((l) => ({ ...l, k: l.k ?? Number(LAMBDA_TYPED) }));
+const engine = (junction, idA, idB, { reach = null, height = null } = {}) => J.junctionPsi(junction, filled(idA), filled(idB), { reach, height });
+const element = (d, n) => Number($(d, `[data-psi-element="${n}"]`).value);
 const openFrom = (h, noloads) => {
   const panel = new Node('div');
   const sc = noloads ? { noloads: true, note: 'x' } : { options: { levels: [], kinds: [], facings: [], rooms: [] }, byFacing: [], byRoom: [], data: [], line: '' };
@@ -223,6 +223,55 @@ console.log('== a roof picked in the 3D view is one of its planes');
   const d = openFrom(h, true);
   type($(d, '[data-psi-junction]'), 'roof');
   ok(!$(d, '[data-psi-need]') && Number($(d, '[data-psi-element="1"]').value) === roof && layers(d, 1).length === 3, 'with a plane selected, the junction has its roof', layers(d, 0).join());
+  d.close();
+}
+
+console.log('== a parapet');
+{
+  const h = host(picked), d = openFrom(h, true);
+  type($(d, '[data-psi-junction]'), 'parapet');
+  ok(element(d, 1) === roof && layers(d, 1).length === 3, 'its wall and its roof', layers(d, 1).join());
+  fillEmpty(d);
+  const wall = element(d, 0), height = $(d, '[data-psi-in="height"]');
+  ok(height.placeholder === '300' && $(d, '[data-psi-in="reach"]').placeholder !== '', 'left empty, the height and depth it would use are shown');
+  const low = $((await workOut(d)), '[data-psi-ext]').textContent;
+  ok(low === t('env.psi.res.ext', { psi: fix(engine('parapet', wall, roof).psiExternal, 3) }), 'the result', low);
+  type(height, '0');
+  ok($(d, '[data-psi-result]').textContent === '', 'a typed height takes the old result off the screen');
+  const flat = $((await workOut(d)), '[data-psi-ext]').textContent;
+  ok(flat !== low && flat === t('env.psi.res.ext', { psi: fix(engine('parapet', wall, roof, { height: 0 }).psiExternal, 3) }), 'with no parapet above the roof', flat);
+  d.close();
+}
+
+console.log('== the corner of two walls and a roof');
+{
+  const h = host(picked), d = openFrom(h, true);
+  type($(d, '[data-psi-junction]'), 'corner3');
+  const a = element(d, 0), b = element(d, 1);
+  ok($$(d, '[data-psi-slot]').length === 3 && a !== b && element(d, 2) === roof, 'two walls and the roof', [a, b, element(d, 2)].join());
+  fillEmpty(d);
+  const r = await workOut(d), want = P.cornerChi(filled(a), filled(b), filled(roof));
+  ok($(r, '[data-psi-int]').textContent === t('env.psi.res.chi.int', { chi: fix(want.chiInternal, 3) }), 'chi on inside dimensions', $(r, '[data-psi-int]').textContent);
+  ok($(r, '[data-psi-ext]').textContent === t('env.psi.res.chi.ext', { chi: fix(want.chiExternal, 3) }), 'chi on outside dimensions', $(r, '[data-psi-ext]').textContent);
+  ok($(r, '[data-psi-edges]').textContent === t('env.psi.res.edges', { walls: fix(want.psi.ab.internal, 3), a: fix(want.psi.ar.internal, 3), b: fix(want.psi.br.internal, 3) }), 'the edges it goes with');
+  ok($(r, '[data-psi-frsi]').textContent === t('env.psi.res.frsi', { f: fix(want.fRsi, 2) }) && !$(r, '[data-psi-picture]'), 'fRsi, and no picture');
+  d.close();
+}
+
+console.log('== a fixing');
+{
+  const h = host([roof]), d = openFrom(h, true);
+  ok($(d, '[data-psi-junction]').value === 'fixing' && element(d, 0) === roof, 'only a roof picked: it starts at a fixing');
+  fillEmpty(d);
+  const whole = filled(roof).reduce((s, l) => s + l.d, 0), box = (k) => $(d, `[data-psi-in="${k}"]`);
+  ok(box('d').value === '8' && box('k').value === '50' && box('from').value === '0' && box('to').placeholder === String(Math.round(whole)) && box('count').value === '4', 'a steel fixing through the whole of it to start with', box('to').placeholder);
+  const r = await workOut(d), want = P.pointBridge(filled(roof), { d: 8, k: 50, from: 0, to: whole }, { rsi: J.RSI.up });
+  ok($(r, '[data-psi-chi]').textContent === t('env.psi.res.chi.fix', { chi: fix(want.chi, 4) }), 'chi of one fixing, with the roof\'s surface resistance', $(r, '[data-psi-chi]').textContent);
+  ok($(r, '[data-psi-du]').textContent === t('env.psi.res.chi.u', { n: '4', u: fix(want.u, 3), with: fix(want.u + 4 * want.chi, 3) }), 'the U-value with four of them', $(r, '[data-psi-du]').textContent);
+  type(box('count'), '0');
+  ok(!$((await workOut(d)), '[data-psi-du]'), 'no number of fixings: no corrected U');
+  type(box('d'), '0');
+  ok($((await workOut(d)), '[data-psi-error]').textContent === t('env.psi.err.fixing'), 'no diameter is refused');
   d.close();
 }
 
