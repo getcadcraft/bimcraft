@@ -12,6 +12,7 @@
  *       chi (W/K) = what the corner adds beyond U × area of the three faces and ψ × length of the three edges. size = how far (mm)
  *       each element is modelled from the corner (1 m, or three thicknesses). The edges' ψ are worked out on the block's own grid
  *       lines, so the grid's error leaves chi with them.
+ *   The coldest point comes from the second run (inside resistance 0.25), so the first counts as settled on its heat flow alone.
  */
 import { solveBlock } from './thermal-bridge-3d.js';
 import { bands, wraps, usable, thicknessOf, uOfLayers, RSI, RSE, RSI_SURFACE } from './psi-junction.js';
@@ -30,7 +31,7 @@ export function pointBridge(layers, fixing, { rsi = RSI.side, tol = 0.01, maxNod
   const run = solveBlock({ solids, spaces, rsi, rse: RSE, tol, maxNodes });
   const surface = solveBlock({ solids, spaces, rsi: RSI_SURFACE, rse: RSE, tol, maxNodes });
   const u = uOfLayers(layers, rsi), area = (2 * W / 1000) ** 2;   // a quarter is solved: two cut planes through the fixing's axis
-  return { chi: 4 * run.l3d - u * area, l3d: 4 * run.l3d, u, area, fRsi: surface.fRsi, converged: run.converged && surface.converged };
+  return { chi: 4 * run.l3d - u * area, l3d: 4 * run.l3d, u, area, fRsi: surface.fRsi, converged: run.change < tol && surface.converged };
 }
 
 /**
@@ -77,5 +78,5 @@ export function cornerChi(a, b, roof, { size = null, tol = 0.01, maxNodes = 4000
   const chiExternal = run.l3d
     - Ua * (l + B) * (l + R) - Ub * (l + A) * (l + R) - Ur * (l + A) * (l + B)
     - psi.ab.external * (l + R) - psi.ar.external * (l + B) - psi.br.external * (l + A);
-  return { chiInternal, chiExternal, l3d: run.l3d, psi, fRsi: surface.fRsi, size: L, converged: run.converged && surface.converged };
+  return { chiInternal, chiExternal, l3d: run.l3d, psi, fRsi: surface.fRsi, size: L, converged: run.change < tol && surface.converged };
 }
