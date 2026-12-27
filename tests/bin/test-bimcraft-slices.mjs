@@ -11,6 +11,10 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// Node on Windows can wait about 15 ms for a zero-delay timer, and slices of 0 ms set thousands: they run as immediates here.
+const nodeTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...args) => (ms ? nodeTimeout(fn, ms, ...args) : setImmediate(fn, ...args));
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const load = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const WebIFC = await load('app/ifc/api.js');
