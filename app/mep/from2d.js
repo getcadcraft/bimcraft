@@ -22,13 +22,17 @@
  *     equipment spec = placeEquipment's, plus `tag2d`, `eq2d`; run spec = placeRun's (without `storey`), `joined` = [bool, bool]
  *     z: the record's own `z` (mm) when it has one, else zDuct / zPipe for runs and each kind's usual height for equipment
  *     (wall-hung boiler 1200, radiator 150, manifold 1200 here, ceiling terminals 2700, grille / register 2100, fan coil 2400).
- *   buildFrom2d(plan, storeyGuid) → op   every piece in ONE undo step
+ *   readBuilt(w, storeyGuid) → what earlier builds placed on the level · matchBuilt(plan, built, drawingName) → the plan with each piece
+ *     'new', 'changed' or 'same' against it, and `changes` = { place, update, same, gone, others }
+ *   buildFrom2d(plan, storeyGuid, drawingName) → op   in ONE undo step: new pieces placed, changed ones updated in place (same
+ *     GlobalId), the rest left as they are; nothing is removed
  *   MAP_EQ · SERVICE_SYSTEM
  */
 import './hvac.js';   // registers fan coil and the chillers; equip-more.js (radiators, wall-hung boiler, manifold) comes with mep-ui.js, imported here too
 import './equip-more.js';
-import { EQUIPMENT, equipmentDefaults, portsAt, placeEquipment } from './equipment.js';
-import { runDefaults, planLayout, placeRun, sectionOf, DUCT_SYSTEMS, PIPE_SYSTEMS } from '../mep-model.js';
+import { EQUIPMENT, equipmentDefaults, portsAt, placeEquipment, changeEquipment, readEquipment } from './equipment.js';
+import { runDefaults, planLayout, placeRun, changeRun, readRuns, sectionOf, DUCT_SYSTEMS, PIPE_SYSTEMS } from '../mep-model.js';
+import { op } from '../model-ops.js';
 import { sizesFor, pipeSize } from './pipes.js';
 import { inlineLength } from './inline.js';
 import { mergeJournals } from '../model-ui.js';
@@ -89,9 +93,11 @@ export function entitiesFromModel(model) {
   for (const e of ms?.entities || []) {
     const mep = recordOf(e);
     if (!mep) continue;
+    // the object's handle, only when the file gives one (DXF R12 has none; dxf-model.js then numbers them in reading order)
+    const handle = /^[0-9A-F]+$/.test(e.handle || '') ? e.handle : '';
     if (e.type === 'LINE') out.push({ type: 'line', x1: e.start.x, y1: e.start.y, x2: e.end.x, y2: e.end.y, mep });
     else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE_2D' || e.type === 'POLYLINE_3D') out.push({ type: 'poly', pts: (e.vertices || []).map((v) => ({ x: v.x ?? 0, y: v.y ?? 0, b: v.bulge || 0 })), mep });
-    else if (e.type === 'INSERT') out.push({ type: 'insert', x: e.insert.x, y: e.insert.y, rot: e.rotation || 0, mep });
+    else if (e.type === 'INSERT') out.push({ type: 'insert', x: e.insert.x, y: e.insert.y, rot: e.rotation || 0, ...(handle ? { handle } : {}), mep });
   }
   return out;
 }
@@ -236,7 +242,7 @@ export function planFrom2d(entities, o = {}) {
       const rot = num(e.rot), c = Math.cos(rot), s = Math.sin(rot);
       const at = map.at ? map.at(a, b) : [0, 0];
       const x = num(e.x) * k + (at[0] * c - at[1] * s), y = num(e.y) * k + (at[0] * s + at[1] * c);
-      const spec = { kind: map.kind, values: { ...equipmentDefaults(map.kind), ...values }, x, y, rot: rot * R2D + (map.turn || 0), z: Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : (zEquip[m.eq] ?? EQUIPMENT[map.kind].z ?? MOUNT[m.eq] ?? 0), tag: String(m.tag || '').slice(0, 40), ...(String(m.ref ?? '').trim() ? { ref: String(m.ref).trim() } : {}), guid: ifcGuid(), eq2d: m.eq, map, c2d: [num(e.x) * k, num(e.y) * k], rot2d: rot, ab: [a, b] };
+      const spec = { kind: map.kind, values: { ...equipmentDefaults(map.kind), ...values }, x, y, rot: rot * R2D + (map.turn || 0), z: Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : (zEquip[m.eq] ?? EQUIPMENT[map.kind].z ?? MOUNT[m.eq] ?? 0), tag: String(m.tag || '').slice(0, 40), ...(String(m.ref ?? '').trim() ? { ref: String(m.ref).trim() } : {}), guid: ifcGuid(), drawn: values, ...(e.handle ? { handle: String(e.handle) } : {}), ...(m.uid ?? m.id ?? m.u ? { uid: String(m.uid ?? m.id ?? m.u) } : {}), eq2d: m.eq, map, c2d: [num(e.x) * k, num(e.y) * k], rot2d: rot, ab: [a, b] };
       if (!(spec.kind in EQUIPMENT)) { skip(m.eq, 'mep.f2d.why.nokind'); continue; }
       try { spec.ports = portsAt(spec); } catch (x) { skip(m.eq, 'mep.f2d.why.size'); continue; }
       equipment.push(spec);
@@ -364,24 +370,103 @@ export function planFrom2d(entities, o = {}) {
     if (e.kind !== 'diffuser_round' && e.kind !== 'diffuser') continue;
     const r = all.find((x) => x.kind === 'duct' && x.shape === 'round' && x.ends.some((en) => en && en.eq === e.guid && en.port === 'neck'));
     const lim = e.kind === 'diffuser' ? e.values.face : e.values.diameter;
-    if (r && r.w + 50 <= lim) e.values = { ...e.values, neck: r.w };
+    if (r && r.w + 50 <= lim) { e.values = { ...e.values, neck: r.w }; e.drawn = { ...e.drawn, neck: r.w }; }
   }
   const joined = all.reduce((n, r) => n + r.joined.filter(Boolean).length, 0);
   return {
-    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), runs: all.map(({ r2d, syms, joined: j, ...s }) => ({ ...s, joined: j })), skipped: [...skipped.values()],
+    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), runs: all.map(({ r2d, syms, joined: j, ...s }) => ({ ...s, ...(r2d ? { run: r2d } : {}), joined: j })), skipped: [...skipped.values()],
     summary: { equipment: equipment.length, runs: all.length, joined, valves: all.reduce((n, r) => n + r.valves.length, 0), flex: all.filter((r) => r.flex).length, pipes: all.filter((r) => r.kind === 'pipe').length, ducts: all.filter((r) => r.kind === 'duct').length, skipped: [...skipped.values()].reduce((n, x) => n + x.n, 0) },
   };
 }
 
+// ---- building again from the same drawing ----
+/** What a build notes on each piece, so that the next one from the same drawing changes only what the drawing changed. */
+export const FROM_PSET = 'CadCraft_FromDrawing';
+const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+/** What the drawing says of a piece, as text: the same text next time means the drawing has not changed it. */
+const saysEquipment = (e) => JSON.stringify([e.kind, r1(e.x), r1(e.y), r1(e.z), r1(((e.rot % 360) + 360) % 360) % 360, e.drawn || e.values, e.tag || '', e.ref || '']);
+const saysRun = (r, keyOf) => JSON.stringify([r.system, r.mat || '', r.cls || '', r.size || '', r.shape || '', r1(r.w), r1(r.h), !!r.flex, r.points.map((q) => q.map(r1)),
+  (r.valves || []).map((v) => [v.kind, r1(v.s)]), (r.ends || []).map((en) => (en ? [keyOf.get(en.eq) || '', en.port] : null))]);
+
+/** The pieces on a level that an earlier build from a drawing placed. */
+export function readBuilt(w, storeyGuid) {
+  const level = w.byGuid(storeyGuid);
+  const read = (list, what) => list.filter((x) => x.storey === level).flatMap((x) => {
+    const p = w.readPset(x.id, FROM_PSET);
+    return p ? [{ what, guid: x.guid, kind: x.kind, drawing: String(p.Drawing || ''), handle: String(p.Handle || ''), uid: String(p.Uid || ''), run: String(p.Run || ''), says: String(p.Says || ''), valves: Number(p.Valves) || 0 }] : [];
+  });
+  return [...read(readEquipment(w), 'equipment'), ...read(readRuns(w), 'run')];
+}
+
+/**
+ * A plan set against what was built before from the drawing of this name: each piece gets `state` 'new', 'changed' or 'same', and a
+ * matched one takes the built piece's GlobalId. Equipment is known by its record's id where only one piece has it, else by its
+ * object's DXF handle (a copy takes its original's id, not its handle); a run by its run number.
+ */
+export function matchBuilt(plan, built, drawing = '') {
+  const mine = built.filter((b) => b.drawing === drawing), used = new Set(), found = new Map();
+  const equipment = plan.equipment.map((e) => ({ ...e }));
+  const find = (what, kind, test) => mine.find((b) => !used.has(b) && b.what === what && b.kind === kind && test(b));
+  const take = (e, b) => { if (b) { used.add(b); found.set(e, b); } };
+  const once = (list, uid) => list.filter((o) => o.uid === uid).length === 1;
+  for (const e of equipment) if (e.uid && once(equipment, e.uid) && once(mine, e.uid)) take(e, find('equipment', e.kind, (b) => b.uid === e.uid));
+  for (const e of equipment) if (!found.has(e) && e.handle) take(e, find('equipment', e.kind, (b) => b.handle === e.handle));
+  const keyOf = new Map(), guidOf = new Map(), fresh = new Set();
+  for (const e of equipment) {
+    const b = found.get(e), key = e.uid && once(equipment, e.uid) ? e.uid : e.handle || '';
+    if (b) { guidOf.set(e.guid, b.guid); e.guid = b.guid; } else fresh.add(e.guid);
+    keyOf.set(e.guid, key);
+    e.says = saysEquipment(e);
+    e.state = !b ? 'new' : b.says === e.says ? 'same' : 'changed';
+  }
+  const runs = plan.runs.map((r0) => {
+    const r = { ...r0, ends: (r0.ends || [null, null]).map((en) => (en ? { ...en, eq: guidOf.get(en.eq) || en.eq } : null)) };
+    r.says = saysRun(r, keyOf);
+    const b = r.run ? find('run', r.kind, (x) => x.run === r.run) : null;
+    if (!b) return { ...r, guid: ifcGuid(), state: 'new' };
+    used.add(b);
+    const rejoin = r.ends.some((en) => en && fresh.has(en.eq));   // its equipment is being placed again: join it again
+    return { ...r, guid: b.guid, had: b.valves, state: b.says === r.says && !rejoin ? 'same' : 'changed' };
+  });
+  const n = (state) => [...equipment, ...runs].filter((x) => x.state === state).length;
+  return { ...plan, equipment, runs, changes: { place: n('new'), update: n('changed'), same: n('same'), gone: mine.length - used.size, others: [...new Set(built.filter((b) => b.drawing !== drawing).map((b) => b.drawing))] } };
+}
+
 /** The plan as ONE undo step: the equipment first (their GlobalIds fixed in the plan), then the runs fixed to their ports. */
-export function buildFrom2d(plan, storey) {
-  const ops = [
-    ...plan.equipment.map((e) => placeEquipment({ storey, kind: e.kind, values: e.values, x: e.x, y: e.y, z: e.z, rot: e.rot, tag: e.tag, ref: e.ref, guid: e.guid })),
-    ...plan.runs.map((r) => { const { joined, ...spec } = r; return placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: spec.valves || [] }); }),
-  ];
+export function buildFrom2d(plan, storey, drawing = '') {
+  const p = plan.changes ? plan : matchBuilt(plan, [], drawing);
+  const ops = [], notes = [];
+  const note = (guid, rows, ref) => notes.push({ guid, ref, rows: [['Drawing', 'IFCLABEL', drawing.slice(0, 255)], ...rows] });
+  for (const e of p.equipment) {
+    if (e.state === 'same') continue;
+    if (e.state === 'changed') ops.push(changeEquipment(e.guid, { x: e.x, y: e.y, z: e.z, rot: e.rot, values: e.drawn || e.values, ...(e.tag ? { tag: e.tag } : {}) }));
+    else ops.push(placeEquipment({ storey, kind: e.kind, values: e.values, x: e.x, y: e.y, z: e.z, rot: e.rot, tag: e.tag, ref: e.ref, guid: e.guid }));
+    note(e.guid, [['Handle', 'IFCLABEL', e.handle || ''], ['Uid', 'IFCLABEL', e.uid || ''], ['Says', 'IFCTEXT', e.says]], e.state === 'changed' ? e.ref : undefined);
+  }
+  for (const r of p.runs) {
+    const { joined, says, state, had, run, ...spec } = r;
+    if (state === 'same') continue;
+    if (state === 'changed') {
+      // what the drawing gives; insulation, slope, flow and the rest set in the model stay, and so do valves added there
+      const keys = spec.kind === 'duct' ? ['system', 'points', 'ends', 'shape', 'w', 'h', 'flex'] : ['system', 'points', 'ends', 'mat', 'cls', 'size'];
+      const change = Object.fromEntries(keys.filter((key) => spec[key] !== undefined).map((key) => [key, spec[key]]));
+      if (spec.valves?.length || had) change.valves = spec.valves || [];
+      ops.push(changeRun(spec.guid, change));
+    } else ops.push(placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: spec.valves || [] }));
+    if (run) note(spec.guid, [['Run', 'IFCLABEL', run], ['Says', 'IFCTEXT', says], ['Valves', 'IFCINTEGER', (spec.valves || []).length]]);
+  }
+  if (notes.length) ops.push(op((w) => {
+    for (const x of notes) {
+      const id = w.productByGuid(x.guid);
+      if (id === null || id === undefined) continue;
+      w.upsertPset(id, FROM_PSET, x.rows);
+      if (x.ref) w.upsertPset(id, 'Pset_ManufacturerTypeInformation', [['ModelReference', 'IFCLABEL', String(x.ref).slice(0, 255)]]);
+    }
+    return { id: null, ids: [] };
+  }));
   return (ed) => {
     let r = null;
-    for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, ids: [...r.ids, ...(r2.ids || [])], made: new Map([...(r.made || []), ...(r2.made || [])]), journal: mergeJournals(r.journal, r2.journal) } : r2; }
+    for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, id: r2.id ?? r.id, ids: [...r.ids, ...(r2.ids || [])], made: new Map([...(r.made || []), ...(r2.made || [])]), journal: mergeJournals(r.journal, r2.journal) } : r2; }
     return r || { id: null, ids: [] };
   };
 }
