@@ -49,7 +49,7 @@ import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies, thinCopy } 
 import { watchMotion, skipPixels } from './view-motion.js';   // MW.963
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
 import { KEY_SPAN } from './ifc-model.js';
-import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
+import { runOf, runEdges, faceRegion, snapTo, cornerTable, corners } from './measure.js';
 import { BvhWorkers } from './bvh-build.js';   // picking trees built off the page's thread
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
@@ -1516,13 +1516,9 @@ export class Viewer3D {
     this._triOf ||= new WeakMap();
     let tb = this._triOf.get(b);
     if (!tb || tb.I !== I) { tb = { I, runs: new Map(), faces: new Map() }; this._triOf.set(b, tb); }
-    let tm = tb.runs.get(run);
-    if (!tm) {
-      tm = new Map();
-      for (let t = b.elems.t0[run], end = t + b.elems.tn[run]; t < end; t++) { const k = I[t * 3] + ',' + I[t * 3 + 1] + ',' + I[t * 3 + 2]; if (!tm.has(k)) tm.set(k, t); }
-      tb.runs.set(run, tm);
-    }
-    const tri = tm.get(cur[f] + ',' + cur[f + 1] + ',' + cur[f + 2]) ?? -1;
+    let find = tb.runs.get(run);
+    if (!find) tb.runs.set(run, (find = cornerTable(I, b.elems.t0[run], b.elems.tn[run])));
+    const tri = find(cur[f], cur[f + 1], cur[f + 2]);
     const M = m.matrixWorld, w = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(M).toArray();
     // the element's corners and feature edges, cached per element and placement
     this._edgeCache = this._edgeCache || new Map();
@@ -1532,9 +1528,7 @@ export class Viewer3D {
       const local = runEdges(b.positions, I, b.elems.t0[run], b.elems.tn[run], 30);
       const edges = new Float64Array(local.length);
       for (let i = 0; i < local.length; i += 3) edges.set(w(local[i], local[i + 1], local[i + 2]), i);
-      const seen = new Map();
-      for (let i = 0; i < edges.length; i += 3) { const p = [edges[i], edges[i + 1], edges[i + 2]]; seen.set(p.map((v) => Math.round(v * 1e4)).join(), p); }
-      fe = { edges, points: [...seen.values()] };
+      fe = { edges, points: corners(edges) };
       if (this._edgeCache.size > 64) this._edgeCache.clear();
       this._edgeCache.set(ck, fe);
     }

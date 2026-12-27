@@ -143,10 +143,11 @@ export async function batchEdgesAsync(batch, angle = 30, { sliceMs = 12, yieldFn
 
 /** One element's feature edges (triangles t0 … t0 + tn of an indexed batch): appended to `out` as x y z x y z. */
 export function runEdges(P, I, t0, tn, angle = 30, out = []) {
-  const cos = Math.cos(angle * Math.PI / 180), q = 1e4;
+  const cos = Math.cos(angle * Math.PI / 180);
   const n = [0, 0, 0];
   {
-    const seen = new Map();   // "a|b" (quantised vertices, sorted) → [i0, i1, nx, ny, nz]
+    const { ids, count } = weld(P, tn * 3, I, t0 * 3), K = count + 1;
+    const seen = new Map();   // edge (its two welded vertex ids, sorted) → [i0, i1, nx, ny, nz]
     for (let t = t0, tEnd = t0 + tn; t < tEnd; t++) {
       const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
@@ -155,11 +156,12 @@ export function runEdges(P, I, t0, tn, angle = 30, out = []) {
       const l = Math.hypot(n[0], n[1], n[2]);
       if (!(l > 0)) continue;   // a degenerate triangle has no normal and no edges of its own
       n[0] /= l; n[1] /= l; n[2] /= l;
-      const v = [a, b, c], h = v.map((o) => Math.round(P[o] * q) + ',' + Math.round(P[o + 1] * q) + ',' + Math.round(P[o + 2] * q));
+      const at = (t - t0) * 3;
       for (let k = 0; k < 3; k++) {
-        const i0 = v[k], i1 = v[(k + 1) % 3], h0 = h[k], h1 = h[(k + 1) % 3];
+        const h0 = ids[at + k], h1 = ids[at + (k + 1) % 3];
         if (h0 === h1) continue;
-        const key = h0 < h1 ? h0 + '|' + h1 : h1 + '|' + h0;
+        const i0 = k === 0 ? a : k === 1 ? b : c, i1 = k === 0 ? b : k === 1 ? c : a;
+        const key = h0 < h1 ? h0 * K + h1 : h1 * K + h0;
         const other = seen.get(key);
         if (!other) { seen.set(key, [i0, i1, n[0], n[1], n[2]]); continue; }
         seen.delete(key);
@@ -169,6 +171,31 @@ export function runEdges(P, I, t0, tn, angle = 30, out = []) {
     for (const [i0, i1] of seen.values()) out.push(P[i0], P[i0 + 1], P[i0 + 2], P[i1], P[i1 + 1], P[i1 + 2]);
   }
   return out;
+}
+
+/**
+ * One number for each distinct position, to 0.1 mm, in the order first seen: → { ids: Int32Array(n), count }. Corner i is
+ * the point I[from + i] of P (x y z …), or the point from + i without an index. A hash table of numbers: making a string
+ * of every corner was most of the time of an element's edges (PERF.81).
+ */
+export function weld(P, n, I = null, from = 0) {
+  let size = 8;
+  while (size < n * 2) size *= 2;
+  const mask = size - 1, table = new Int32Array(size), xyz = new Float64Array(n * 3), ids = new Int32Array(n);
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const o = (I ? I[from + i] : from + i) * 3;
+    const x = Math.round(P[o] * 1e4), y = Math.round(P[o + 1] * 1e4), z = Math.round(P[o + 2] * 1e4);
+    let h = Math.imul(x | 0, 0x9e3779b1);
+    h = Math.imul(h ^ (h >>> 15) ^ (y | 0), 0x85ebca77);
+    h = Math.imul(h ^ (h >>> 13) ^ (z | 0), 0xc2b2ae3d);
+    for (let s = (h ^ (h >>> 16)) & mask; ; s = (s + 1) & mask) {
+      const id = table[s] - 1;
+      if (id < 0) { xyz[count * 3] = x; xyz[count * 3 + 1] = y; xyz[count * 3 + 2] = z; ids[i] = count; table[s] = ++count; break; }
+      if (xyz[id * 3] === x && xyz[id * 3 + 1] === y && xyz[id * 3 + 2] === z) { ids[i] = id; break; }
+    }
+  }
+  return { ids, count };
 }
 
 /** Line-segment vertex pairs in draw order (solid first, see-through after), like batchIndex. */

@@ -12,7 +12,7 @@
  *   distance(a, b) / ifcDelta(a, b)          metres; the difference in IFC axes [ΔX, ΔY, ΔZ] (viewer is Y up: IFC Y = −z)
  *   fmtLength(m) / fmtArea(m2)               "3.25 m", "1.20 m²"
  */
-import { runEdges } from './ifc-vis.js';
+import { runEdges, weld } from './ifc-vis.js';
 import { fmtLen, fmtArea as fmtModelArea, getDisplayUnits } from './model-units.js';
 import { cross3 as cross, dot3 as dot, len3 as len, sub3 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -37,21 +37,9 @@ function adjacency(batch, r) {
   let a = b.runs.get(r);
   if (a) return a;
   const t0 = E.t0[r], tEnd = t0 + E.tn[r];
-  // one id per distinct quantised position (the old code made a string per triangle corner: 3 per triangle)
-  const ids = new Map(), idOf = new Map();
-  const vid = (i) => {
-    let v = idOf.get(i);
-    if (v === undefined) {
-      const k = Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4);
-      v = ids.get(k);
-      if (v === undefined) { v = ids.size; ids.set(k, v); }
-      idOf.set(i, v);
-    }
-    return v;
-  };
-  const tv = new Int32Array((tEnd - t0) * 3);
-  for (let t = t0; t < tEnd; t++) for (let j = 0; j < 3; j++) tv[(t - t0) * 3 + j] = vid(I[t * 3 + j]);
-  const K = ids.size + 1;
+  // one id per distinct quantised position
+  const { ids: tv, count } = weld(P, (tEnd - t0) * 3, I, t0 * 3);
+  const K = count + 1;
   const byEdge = new Map();
   for (let t = t0; t < tEnd; t++) {
     for (let j = 0; j < 3; j++) {
@@ -65,6 +53,23 @@ function adjacency(batch, r) {
   a = { tv, t0, K, byEdge, out: new Map() };
   b.runs.set(r, a);
   return a;
+}
+
+/** The triangle of t0 … t0 + tn with these corner indices, the first one as a scan finds it, else −1. → (a, b, c) => t */
+export function cornerTable(I, t0, tn) {
+  const head = new Map(), next = new Int32Array(tn);   // by first corner; each chain in the element's order
+  for (let t = t0 + tn - 1; t >= t0; t--) { next[t - t0] = head.get(I[t * 3]) ?? -1; head.set(I[t * 3], t); }
+  return (a, b, c) => {
+    for (let t = head.get(a) ?? -1; t >= 0; t = next[t - t0]) if (I[t * 3 + 1] === b && I[t * 3 + 2] === c) return t;
+    return -1;
+  };
+}
+
+/** The distinct corners of edges (x y z …), to 0.1 mm: in the order first seen, each as last seen. → [[x, y, z]] */
+export function corners(edges) {
+  const n = edges.length / 3, { ids, count } = weld(edges, n), last = new Int32Array(count);
+  for (let i = 0; i < n; i++) last[ids[i]] = i;
+  return Array.from(last, (i) => [edges[i * 3], edges[i * 3 + 1], edges[i * 3 + 2]]);
 }
 
 export function faceRegion(batch, r, seedTri, tolDeg = 1) {
@@ -82,18 +87,31 @@ export function faceRegion(batch, r, seedTri, tolDeg = 1) {
   if (!seed.area) return { area: 0, tris: [], normal: seed.n };
   const cos = Math.cos(tolDeg * Math.PI / 180), d0 = dot(seed.n, tri(seedTri)[0]);
   const span = len(sub(v(I[t0 * 3]), v(I[(tEnd - 1) * 3]))) + 1;
-  const flat = (t) => { const x = nrm(t); return x.area > 0 && dot(x.n, seed.n) >= cos && tri(t).every((p) => Math.abs(dot(seed.n, p) - d0) <= 1e-4 * span + 1e-6); };
-  const out = new Set([seedTri]), todo = [seedTri], { tv, K, byEdge } = A;
+  // the flood looks at every triangle of a big face: the same sums as nrm and dot, without an array for each
+  const [sx, sy, sz] = seed.n, tol = 1e-4 * span + 1e-6;
+  const near = (o) => Math.abs(sx * P[o] + sy * P[o + 1] + sz * P[o + 2] - d0) <= tol;
+  let lastArea = 0;   // of the triangle flat() looked at
+  const flat = (t) => {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz);
+    lastArea = l / 2;
+    return l / 2 > 0 && (nx / l) * sx + (ny / l) * sy + (nz / l) * sz >= cos && near(a) && near(b) && near(c);
+  };
+  const { tv, K, byEdge } = A, got = new Uint8Array(tEnd - t0), out = [seedTri], todo = [seedTri], areas = [seed.area];
+  got[seedTri - t0] = 1;
   let area = 0;
   while (todo.length) {
     const t = todo.pop();
-    area += nrm(t).area;
+    area += areas.pop();
     for (let j = 0; j < 3; j++) {
       const x = tv[(t - t0) * 3 + j], y = tv[(t - t0) * 3 + (j + 1) % 3];
-      for (const u of byEdge.get(x < y ? x * K + y : y * K + x) || []) if (!out.has(u) && flat(u)) { out.add(u); todo.push(u); }
+      for (const u of byEdge.get(x < y ? x * K + y : y * K + x) || []) if (!got[u - t0] && flat(u)) { got[u - t0] = 1; out.push(u); todo.push(u); areas.push(lastArea); }
     }
   }
-  const res = { area, tris: [...out], normal: seed.n };
+  const res = { area, tris: out, normal: seed.n };
   if (A.out.size > 256) A.out.clear();
   A.out.set(ck, res);
   return { area, tris: res.tris.slice(), normal: seed.n.slice() };
