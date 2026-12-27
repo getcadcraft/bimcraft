@@ -115,6 +115,8 @@ export function openJunction(host) {
     for (const box of form.querySelectorAll('[data-psi-k]')) if (box !== from) box.value = byId.get(S.ids[box.getAttribute('data-psi-k')]).layers[box.getAttribute('data-psi-layer')].k ?? '';
     const go = form.querySelector('[data-psi-run]'), reach = form.querySelector('[data-psi-in="reach"]');
     if (go) go.disabled = !known();
+    const note = form.querySelector('[data-psi-need-k]');
+    if (note) note.hidden = known();
     if (reach) reach.placeholder = reachDefault();
   }
 
@@ -156,7 +158,8 @@ export function openJunction(host) {
       ...(full ? [el('div', { className: 'as-form' },
         ...(member ? [number('reach', t('env.psi.reach'), { min: 0, placeholder: reachDefault() })] : []),
         number('ti', t('env.psi.ti')), number('te', t('env.psi.te'))),
-        el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-psi-run': '', disabled: !known(), onclick: workOut }, t('env.psi.run')))] : []));
+        el('p', { className: 'fa-warn', 'data-psi-need-k': '', hidden: known() }, t('env.psi.need.k')),
+        el('div',{ className: 'fa-head' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-psi-run': '', disabled: !known(), onclick: workOut }, t('env.psi.run')))] : []));
   }
 
   const dialog = el('dialog', { className: 'bc-dialog bc-dialog-wide', 'data-psi-dialog': '', 'aria-label': t('env.psi.title') },
