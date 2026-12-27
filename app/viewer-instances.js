@@ -6,11 +6,15 @@
  * turn them into merged meshes first (Viewer3D.flatten).
  *
  *   copy = a THREE.InstancedMesh; userData { rec: [{ b, i, key }], keys: instance → element key, nSolid: triangles, open }
+ *
+ * While the view moves, a frame leaves out the placements a few pixels large (MW.963, thinCopy): it moves them to the end of the
+ * lists, keys alongside, and lowers the counts for that frame only. So an instance number names a placement for one frame at most.
  */
 import * as THREE from 'three';
 import { SOLID, GHOST, runEdges } from './ifc-vis.js';
 import { openElements } from './caps-closed.js';
 import { instRunBox, instRunGeometry } from './ifc-instances.js';
+import { drawnPlacements, MIN_PIXELS, EVERY_MS } from './view-motion.js';
 
 function shapeGeometry(shape) {
   const g = new THREE.BufferGeometry();
@@ -82,6 +86,7 @@ export function buildCopies(viewer, L, batches, drawEdges) {
 /** Write the placements shown now (hidden elements and storeys left out, see-through ones in a faint second mesh). */
 export function refreshCopy(viewer, L, copy) {
   const u = copy.userData, vis = viewer.vis;
+  delete u.judged;   // the lists are written anew: sizes are judged again
   const solid = copy.instanceMatrix.array, ghost = [], ghostKeys = [];
   let n = 0;
   for (const rec of u.rec) {
@@ -114,6 +119,55 @@ export function disposeCopy(copy) {
     o.material.dispose();
     if (o !== u.lines) o.dispose();
   }
+}
+
+const spare = new Float32Array(16);
+function swap(list, size, a, b) {
+  spare.set(list.subarray(a * size, (a + 1) * size));
+  list.copyWithin(a * size, b * size, (b + 1) * size);
+  list.set(spare.subarray(0, size), b * size);
+}
+/** Moves the placements to draw to the front of a mesh's lists (matrices, and any colours and keys alongside). → how many */
+function toFront(draw, mesh, keys) {
+  const m = mesh.instanceMatrix.array, col = mesh.instanceColor?.array;
+  let a = 0, b = draw.length - 1, moved = false;
+  for (;;) {
+    while (a <= b && draw[a]) a++;
+    while (a < b && !draw[b]) b--;
+    if (a >= b) break;
+    swap(m, 16, a, b);
+    if (col) swap(col, 3, a, b);
+    if (keys) { const k = keys[a]; keys[a] = keys[b]; keys[b] = k; }
+    a++; b--; moved = true;
+  }
+  if (moved) { mesh.instanceMatrix.needsUpdate = true; if (col) mesh.instanceColor.needsUpdate = true; }
+  return a;
+}
+
+/**
+ * For one frame of a moving view, leaves out the placements of a copy (and of its see-through twin) smaller than `min` pixels
+ * (view-motion.js): they go to the end of the lists, and the counts, the edge lines' too, drop. Sizes are judged again at most
+ * every EVERY_MS. → a function that draws them all again (`left` on it: something was left out): call it right after the frame,
+ * so everything else sees them all.
+ */
+export function thinCopy(copy, camera, height, { min = MIN_PIXELS, now = performance.now() } = {}) {
+  const u = copy.userData, full = [];
+  const cut = (o, n) => { if (o && n < o.count) { full.push([o, o.count]); o.count = n; } };
+  copy.updateWorldMatrix(true, false);
+  for (const mesh of [copy, u.ghost]) {
+    if (!mesh) continue;
+    if (!mesh.boundingSphere) mesh.computeBoundingSphere();   // around all of them: culling must not go by the shortened lists
+    if (mesh.userData.min !== min || !(now - mesh.userData.judged < EVERY_MS)) {
+      const draw = drawnPlacements(true, { m: mesh.instanceMatrix.array, n: mesh.count, sphere: copy.geometry.boundingSphere, world: copy.matrixWorld.elements }, camera, height, min);
+      mesh.userData.kept = toFront(draw, mesh, mesh === copy ? u.keys : null);
+      mesh.userData.judged = now; mesh.userData.min = min;
+    }
+    cut(mesh, mesh.userData.kept);
+  }
+  cut(u.lines, copy.count);   // the edge lines share the matrices and keep their own count
+  const undo = () => { for (const [o, n] of full) o.count = n; };
+  undo.left = full.length > 0;
+  return undo;
 }
 
 /** Is the shape of a copy closed (its section cut face can be filled)? */

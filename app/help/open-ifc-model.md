@@ -124,9 +124,11 @@ Turn the line off with {{ui:Offer to make imported walls and floors editable}} i
 
 This is in the lab build.
 
-When a large model holds many elements of the same shape (the same window placed again and again), BimCraft keeps the shape once and draws it at each place. The model opens sooner and takes less memory. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was.
+When a large model holds many elements of the same shape (the same window placed again and again), BimCraft keeps the shape once and draws it at each place. The model opens sooner and takes less memory. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was. Keeping a shape once is automatic; there is no setting for it.
 
-Measuring, walking, {{ui:Color}} by a property, the exploded view and renders need every triangle. The first time you use one, BimCraft builds them, and the model then uses as much memory as before until you open it again. There is no setting.
+While you orbit, pan or zoom such a model, copies that would show only a few pixels large are left out. They are drawn again as soon as the view stands still. In Settings, {{ui:Skip small parts while the view moves}} turns this off or makes it leave out parts under 8 pixels.
+
+Measuring, walking, {{ui:Color}} by a property, the exploded view and renders need every triangle. The first time you use one, BimCraft builds them, and the model then uses as much memory as before until you open it again.
 
 ## Moving around
 

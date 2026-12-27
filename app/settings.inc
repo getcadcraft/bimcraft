@@ -20,6 +20,7 @@
  *   bcSpelling  Check spelling as I type: the browser's underlines in boxes for words (MW.404; spelling.js, localStorage bimcraft.spelling)   default on
  *   bcSelbar  Show the edit bar beside the selection (MW.1077; selbar.js, localStorage bimcraft.selbar)   default on
  *   bcSafeGraphics  start with safe graphics (MW.1058; its own key bimcraft.safeGraphics, takes effect on the next load)   default off
+ *   bcSkipTiny  while the 3D view moves, leave out repeated parts smaller than 4 or 8 pixels, or none (MW.963)   default 4
  *   bcIfcx    IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882)   default off
  *   bcIdsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; off: only a reference, the text stays in this browser)
  *   bcAuthor  your name on BCF issues (localStorage bimcraft.author; 0.5 SI.9): signed in, [data-bc-author-account] says
@@ -193,6 +194,16 @@
     <span class="bc-set-margin"><input type="number" id="bc-set-box-margin" class="bc-input" name="bcBoxMargin" min="0" max="5000" step="50" inputmode="numeric"> <?= Lang::e('set.box.mm') ?></span>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.box.hint') ?></p>
+</fieldset>
+<?php /* MW.963: small repeated parts left out while the 3D view moves (view-motion.js) */ ?>
+<fieldset data-sec-group="views" class="shell-set" data-bc-skip-tiny-settings>
+  <legend title="<?= Lang::e('set.skiptiny.keys') ?>"><?= Lang::e('set.skiptiny.legend') ?></legend>
+  <div class="shell-seg" role="radiogroup" aria-label="<?= Lang::e('set.skiptiny.legend') ?>">
+    <label><input type="radio" name="bcSkipTiny" value="0"> <?= Lang::e('set.skiptiny.off') ?></label>
+    <label><input type="radio" name="bcSkipTiny" value="4"> <?= Lang::e('set.skiptiny.4') ?></label>
+    <label><input type="radio" name="bcSkipTiny" value="8"> <?= Lang::e('set.skiptiny.8') ?></label>
+  </div>
+  <p class="shell-hint-text"><?= Lang::e('set.skiptiny.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="views" class="shell-set" data-bc-safegfx-settings>
   <legend title="<?= Lang::e('safegfx.set.keys') ?>"><?= Lang::e('safegfx.set.legend') ?></legend>

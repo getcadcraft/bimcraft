@@ -45,7 +45,8 @@
 import { isGlowRgb } from './coves-shape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies } from './viewer-instances.js';   // MW.962
+import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies, thinCopy } from './viewer-instances.js';   // MW.962
+import { watchMotion, skipPixels } from './view-motion.js';   // MW.963
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
@@ -130,7 +131,8 @@ export class Viewer3D {
     }, { capture: true, passive: false });
     // GH.3: while walking OrbitControls is off and leaves the wheel alone; Walk takes it (after the turned-round copy above)
     canvas.addEventListener('wheel', (e) => this.walkWheel(e), { passive: false });
-    this.controls.addEventListener('change', () => this.render());
+    this.motion = watchMotion({ rest: () => this.rested() });   // MW.963: draw() leaves tiny copies out while the view moves
+    this.controls.addEventListener('change', () => { this.motion.moved(); this.render(); });
     this.controls.addEventListener('start', () => this.onUserMove?.());   // e.g. stop a view-cube turn
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2);
@@ -953,7 +955,7 @@ export class Viewer3D {
         stencilFail: THREE.InvertStencilOp, stencilZFail: THREE.InvertStencilOp, stencilZPass: THREE.InvertStencilOp });
       for (const { m, geo, copies } of parts) {
         const sm = copies ? new THREE.InstancedMesh(geo, flip, copies.count) : new THREE.Mesh(geo, flip);
-        if (copies) { sm.instanceMatrix = copies.instanceMatrix; sm.userData.shared = true; }   // one stencil geometry per batch, shared by every plane's pass
+        if (copies) { sm.instanceMatrix = copies.instanceMatrix; sm.userData.shared = true; sm.userData.copy = copies; }   // one stencil geometry per batch, shared by every plane's pass
         sm.userData.capStencil = true;
         sm.renderOrder = order;
         sm.frustumCulled = false;
@@ -1159,12 +1161,28 @@ export class Viewer3D {
     const pass = PASS_LOOKS.includes(this.look);
     if (pass && (force || !this.moving || this.triangles() <= TRI_BUDGET)) {
       this.pass ||= new LookPass(this.renderer);
-      if (this.pass.render(this.scene, this.camera, this.look)) { this.lookDrawn = this.look; return; }
+      if (this.withoutTiny(force, () => this.pass.render(this.scene, this.camera, this.look))) { this.lookDrawn = this.look; return; }
       this.look = 'shaded'; this.applyDisplayMode(); this.onLookFail?.();   // no render targets here: Shaded
     }
     this.lookDrawn = 'shaded';
-    this.renderer.render(this.scene, this.camera);
+    this.withoutTiny(force, () => this.renderer.render(this.scene, this.camera));
   }
+  /** MW.963: paints a frame; one of a moving view (not a picture) without the copies a few pixels large, unless Settings turns that off. */
+  withoutTiny(force, paint) {
+    this.leftOut = false;   // whether the frame on screen lacks anything
+    if (force) return paint();
+    this.motion.painting();
+    const min = skipPixels();   // Settings › BimCraft; 0 = off
+    if (!min || !this.motion.moving || !this._copies?.length) return paint();
+    this.camera.updateMatrixWorld();
+    const back = this._copies.map((c) => thinCopy(c, this.camera, this.canvas.clientHeight, { min }));
+    this.leftOut = back.some((undo) => undo.left);
+    const caps = this.caps.filter((o) => o.userData.copy).map((o) => [o, o.count]);
+    for (const [o] of caps) o.count = o.userData.copy.count;   // a cut face is worked out from what is drawn
+    try { return paint(); } finally { for (const undo of back) undo(); for (const [o, n] of caps) o.count = n; }
+  }
+  /** MW.963: the view stands still again: draw it whole, if the frame on screen left anything out. */
+  rested() { if (this.leftOut) this.render(); }
   setLook(name) {
     const look = this.safe ? 'shaded' : cleanLook(name);   // MW.1058: safe graphics holds the plainest look
     if (look === 'wireframe') { this.look = 'shaded'; this.applyClay(); this.setDisplayMode('wireframe'); this.setTime(this.time); this.onLookChange?.(); return; }

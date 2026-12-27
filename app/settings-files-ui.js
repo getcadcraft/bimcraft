@@ -55,6 +55,7 @@ export function mountSettingsFiles(ctx) {
     f('bcDwgStart').forEach((i) => { i.checked = i.value === ctx.settings.dwgStart; });
     f('bcPlanDrag').forEach((i) => { i.checked = i.value === (ctx.settings.planDrag || 'pan'); });   // m-1711
     f('bcWheel2d').forEach((i) => { i.checked = i.value === (ctx.settings.wheel2d || 'auto'); });   // m-2739
+    f('bcSkipTiny').forEach((i) => { i.checked = Number(i.value) === (ctx.settings.skipPixels ?? 4); });   // MW.963
     f('bcExportReview').forEach((i) => { i.checked = ctx.settings.exportReview !== false; });   // MW.329
     f('bcSaveRoomCheck').forEach((i) => { i.checked = ctx.settings.saveRoomCheck !== false; });   // MW.1008
     f('bcOfferAdopt').forEach((i) => { i.checked = ctx.settings.offerAdopt !== false; });   // MW.1097

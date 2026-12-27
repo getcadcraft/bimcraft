@@ -1681,6 +1681,15 @@
   </div>
   <p class="shell-hint-text">How much space Section box round the pick leaves on every side of the picked elements.</p>
 </fieldset>
+<fieldset data-sec-group="views" class="shell-set" data-bc-skip-tiny-settings>
+  <legend title="graphics, performance, speed, large model, smooth, orbit, small parts">Skip small parts while the view moves</legend>
+  <div class="shell-seg" role="radiogroup" aria-label="Skip small parts while the view moves">
+    <label><input type="radio" name="bcSkipTiny" value="0"> Off</label>
+    <label><input type="radio" name="bcSkipTiny" value="4"> Under 4 pixels</label>
+    <label><input type="radio" name="bcSkipTiny" value="8"> Under 8 pixels</label>
+  </div>
+  <p class="shell-hint-text">Graphics, for large models with repeated elements: while you orbit, pan or zoom, copies smaller than this on screen are not drawn, and they return when the view stands still. Off draws everything.</p>
+</fieldset>
 <fieldset data-sec-group="views" class="shell-set" data-bc-safegfx-settings>
   <legend title="safe graphics, safe mode, driver, black view, flicker, broken view, graphics card">Start with safe graphics</legend>
   <label class="shell-check"><input type="checkbox" name="bcSafeGraphics"> Start with safe graphics</label>

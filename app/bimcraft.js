@@ -285,6 +285,7 @@ import { mountSettingsFiles } from './settings-files-ui.js';
 import { mountNewBuilding } from './new-building-ui.js';
 import { mountLibraryDrop } from './library-drop-ui.js';
 import { safe as safeGfx, setStored as setSafeStored, withoutWord } from './gfx-safe.js';   // MW.1058
+import { setSkipPixels } from './view-motion.js';   // MW.963
 import { mountFoldersIfcx } from './folders-ifcx-ui.js';
 import { mountTreeAccess } from './tree-access-ui.js';
 import { mountChecksPanels } from './checks-panels-ui.js';
@@ -516,7 +517,8 @@ function init(root) {
   //   wheel2d   mouse wheel in 2D views: auto (a trackpad swipe pans) / zoom (always zoom at the pointer; m-2739)   default auto
   //   planDrag  with Select, a left drag on empty plan: pan / select (window or crossing pick; m-1711, owner 2026-11-29)   default pan
   //   idsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; a client's IDS may be confidential)   default off
-  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', wheel2d: 'auto', exportReview: true, saveRoomCheck: true, offerAdopt: true };   // exportReview (MW.329): a model export shows its review before it is downloaded · saveRoomCheck (MW.1008): Save as IFC lists rooms and areas not enclosed first
+  //   skipPixels  while the 3D view moves, leave out repeated parts smaller than this on screen (MW.963): 0 (off) / 4 / 8   default 4
+  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', wheel2d: 'auto', exportReview: true, saveRoomCheck: true, offerAdopt: true, skipPixels: 4 };   // exportReview (MW.329): a model export shows its review before it is downloaded · saveRoomCheck (MW.1008): Save as IFC lists rooms and areas not enclosed first
   const { picks, classOfId, currentClip, whyNot, syncEdit, act, redo, copyText, commitPaste, rememberItem } = mountEditMenu({
     ST, libItems, status, guard, clearProps, showMany,
     get clsMemo() { return clsMemo; },
@@ -697,6 +699,7 @@ function init(root) {
         if (typeof v.exportReview === 'boolean') settings.exportReview = v.exportReview;
         if (typeof v.saveRoomCheck === 'boolean') settings.saveRoomCheck = v.saveRoomCheck;
         if (typeof v.offerAdopt === 'boolean') settings.offerAdopt = v.offerAdopt;   // MW.1097
+        if ([0, 4, 8].includes(v.skipPixels)) { settings.skipPixels = v.skipPixels; setSkipPixels(v.skipPixels); }   // MW.963
         if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
         if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
         if (v.planDrag === 'pan' || v.planDrag === 'select') { settings.planDrag = v.planDrag; setDragSelect(v.planDrag === 'select'); }
@@ -730,6 +733,7 @@ function init(root) {
       else if (t.name === 'bcExportReview') settings.exportReview = t.checked;   // MW.329
       else if (t.name === 'bcSaveRoomCheck') settings.saveRoomCheck = t.checked;   // MW.1008
       else if (t.name === 'bcOfferAdopt') settings.offerAdopt = t.checked;   // MW.1097: the line offered when a file from another program opens
+      else if (t.name === 'bcSkipTiny') { const px = Number(t.value); if (![0, 4, 8].includes(px)) return; settings.skipPixels = px; setSkipPixels(px); }   // MW.963
       else if (t.name === 'bcSafeGraphics') {   // MW.1058: kept on this computer; counts when the page is loaded again
         setSafeStored(t.checked);
         const hint = settingsDlg.querySelector('[data-safe-reload]'); if (hint) hint.hidden = false;
@@ -746,7 +750,7 @@ function init(root) {
       else return;
       saveSettings();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); setWheelAlwaysZoom(false); setSpelling(true); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); setWheelAlwaysZoom(false); setSkipPixels(4); setSpelling(true); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
   }
   // ---- Corner indicator (Settings › BimCraft): the view cube or an X/Y/Z axis icon in each 3D view (m3d/viewcube.js,
   // byte-identical copies of ModelCraft's). Never on the 2D drawing: the hosts are the 3D views' own wrappers. ----
