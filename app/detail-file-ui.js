@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * detail-file-ui.js — "Save as a detail file" of a callout (FX.854; views-ui.js has the buttons in the callout's dialog). The
+ * detail-file-ui.js — "Save as a detail file" of a callout (FX.854; views-ui.js has the button in the callout's dialog). The
  * elements that reach into the callout's rectangle, from just under its level to just over the next one, are written to their
- * own IFC file (detail-file.js) and saved, or handed to DetailCraft in a new tab. The open model is not changed.
+ * own IFC file (detail-file.js) and saved. The open model is not changed.
  *
  *   calloutDetail(A, callout, level, turn = 0) → { name, bytes, count }   A = model-ui's api; level = the callout's level;
  *       turn = degrees its view is turned on the page. Throws with a key: detailfile.err.none | detailfile.err.model
