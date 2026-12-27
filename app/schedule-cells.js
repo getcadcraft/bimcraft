@@ -15,7 +15,7 @@
  *   writeProperty(w, id, { name, value, hint, yes, no }) → 'Set.Property' written
  */
 import { op, changeOpening, changeDerived, snapshotModel } from './model-ops.js';
-import { ids as idsOf, val } from './ifc-util.js';
+import { ids as idsOf, val, isTextType } from './ifc-util.js';
 import { parseLen, fmtLen } from './model-units.js';
 import { propReader, ALIASES } from './schedule-layouts.js';
 import { writeLoadBearingIn } from './load-bearing.js';   // MW.623
@@ -91,7 +91,7 @@ export function editOf(cell, text, { units = 'mm', shown = '', yes = 'Yes', no =
   if (cell.kind === 'prop') {
     const type = cell.hint?.type || '';
     if (type === 'IFCBOOLEAN' || type === 'IFCLOGICAL') { if (value && booleanOf(value, yes, no) === null) return { error: 'ifcedit.err.yesno' }; }
-    else if (NUMERIC.test(type) && value) { const n = Number(value); if (!Number.isFinite(n)) return { error: 'ifcedit.err.number' }; if (/INTEGER|COUNT/.test(type) && !Number.isInteger(n)) return { error: 'ifcedit.err.whole' }; }
+    else if (!isTextType(type) && NUMERIC.test(type) && value) { const n = Number(value); if (!Number.isFinite(n)) return { error: 'ifcedit.err.number' }; if (/INTEGER|COUNT/.test(type) && !Number.isInteger(n)) return { error: 'ifcedit.err.whole' }; }
     return { edit: { ...edit, value, prop: cell.prop, hint: cell.hint, yes, no } };
   }
   return { edit: { ...edit, value } };
@@ -158,7 +158,7 @@ export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no
   const words = ALIASES[want] || [want];
   const typed = (type) => {
     if (type === 'IFCBOOLEAN' || type === 'IFCLOGICAL') { const b = booleanOf(value, yes, no); if (b === null) throw fail('ifcedit.err.yesno'); return b; }
-    if (NUMERIC.test(type)) { const n = Number(value); if (String(value).trim() === '' || !Number.isFinite(n)) throw fail('ifcedit.err.number'); return n; }
+    if (!isTextType(type) && NUMERIC.test(type)) { const n = Number(value); if (String(value).trim() === '' || !Number.isFinite(n)) throw fail('ifcedit.err.number'); return n; }
     return String(value);
   };
   // the property the schedule reads on this element's own sets

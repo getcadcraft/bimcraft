@@ -57,6 +57,10 @@ export function retypeLine(api, mid, line) {
   return line;
 }
 
+/** Value types that are text although their names read like a number's: IFCDURATION and IFCTEXTDECORATION hold "RATIO",
+ *  IFCDESCRIPTIVEMEASURE holds "MEASURE". The number tests that go by name ask this first. */
+export const isTextType = (type) => /^IFC(DURATION|TEXTDECORATION|DESCRIPTIVEMEASURE)$/.test(type);
+
 export function val(v) {
   if (v === null || v === undefined) return null;
   if (typeof v === 'object' && 'value' in v) return v.value;

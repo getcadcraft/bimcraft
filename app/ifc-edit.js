@@ -46,7 +46,7 @@ import { IfcPlacer, undoJournal } from './ifc-place.js';
 import { IfcElements } from './ifc-elements.js';
 import { ModelWriter, atomic } from './model-write.js';
 import { pinGuard } from './pin-core.js';
-import { ids } from './ifc-util.js';
+import { ids, isTextType } from './ifc-util.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
 import { t } from "./i18n.js";
 
@@ -343,7 +343,7 @@ export class IfcEditor {
       const s = String(raw).trim().toLowerCase();
       value = ['yes', 'true', 't', '1'].includes(s) ? true : ['no', 'false', 'f', '0'].includes(s) ? false : null;
       if (value === null) throw new Error(t('ifcedit.err.yesno'));
-    } else if (NUMERIC.test(name)) {
+    } else if (!isTextType(name) && NUMERIC.test(name)) {
       value = Number(String(raw).trim());
       if (!Number.isFinite(value) || String(raw).trim() === '') throw new Error(t('ifcedit.err.number'));
       if (/INTEGER|COUNT/.test(name) && !Number.isInteger(value)) throw new Error(t('ifcedit.err.whole'));

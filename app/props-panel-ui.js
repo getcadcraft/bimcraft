@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { PSETS } from './ifc-place.js';
+import { isTextType } from './ifc-util.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { spellable } from './spelling.js';   // MW.404
@@ -124,7 +125,7 @@ export function mountPropsPanel(ctx) {
 
   /** The Properties grid of one element: { node, g } (data only; the file's values never become markup). */
   function propsGrid(id, p, label, edited) {
-    const numeric = (vt) => /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(vt || '');
+    const numeric = (vt) => !isTextType(vt) && /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(vt || '');
     const rows = [];
     const cat0 = p.cls.replace(/^Ifc/, '');
     const fail = (e) => { status(e.message, true); ST.gridFocus = null; setTimeout(() => { if (ST.selected === id) showProps(id); }, 0); };
@@ -182,7 +183,7 @@ export function mountPropsPanel(ctx) {
       const bool = valueType === 'IFCBOOLEAN' || valueType === 'IFCLOGICAL';
       const input = bool
         ? el('select', { className: 'bc-input', 'aria-label': name }, el('option', { value: 'Yes', selected: shown === 'Yes' }, t('prop.yes')), el('option', { value: 'No', selected: shown !== 'Yes' }, t('prop.no')))
-        : el('input', { className: 'bc-input', type: 'text', value: shown, 'aria-label': name, inputMode: /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(valueType || '') ? 'decimal' : 'text' });
+        : el('input', { className: 'bc-input', type: 'text', value: shown, 'aria-label': name, inputMode: !isTextType(valueType) && /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(valueType || '') ? 'decimal' : 'text' });
       if (!bool) spellable(input, kind || propKind(name, valueType));
       const err = el('span', { className: 'bc-input-err', role: 'alert' });
       let done = false;
