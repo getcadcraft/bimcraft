@@ -152,6 +152,7 @@ A callout shows part of a plan larger, at its own scale, as a view of its own: a
 4. Click the tag with {{ui:Select}}, or the callout in the browser, to open it: the plan shows only that area, at the callout's scale. The bar says {{ui:Callout:}} and its name; {{ui:Up}} goes back to the view it is drawn on.
 5. The slider button beside it (in the browser or on the bar) renames it, changes its scale, draws its rectangle again or deletes it.
 6. To rename it on the plan, double-click its tag with {{ui:Select}} and type the name there ({{key:Enter}} keeps it, {{key:Esc}} leaves it as it was; {{key:F2}} works too). A name another callout already has is refused.
+7. To detail what is in it on its own, open its slider button and choose {{ui:Save as a detail file}}. Every element that reaches into the rectangle, from just under the level to just over the next one, goes into a new IFC file with its types, materials and openings, at the same coordinates as in the model. Elements go whole (a wall keeps its full length), and the model is not changed. Where DetailCraft opens in the same place, a button opens the file there.
 
 A callout shows what its view shows: the same cut, the same categories, a ceiling plan's ceilings. A callout of a callout works the same way. Put a callout on a sheet like a plan; its tag then says where it is (`1 / A-501`: the first view on sheet A-501). {{ui:Print}} in a callout prints just that area at its scale.
 
