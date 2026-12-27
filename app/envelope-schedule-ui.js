@@ -6,12 +6,14 @@
  *
  *   ENV = { filter: { level, kind, facing, room }, showUa }     what the panel shows (this visit)
  *   envelopeFor(host, { fmtArea, levelName?, units }) → the schedule for scheduleData(): rows when the loads were worked out, else an empty one with `noloads`
- *   decorateEnvelope(sc, root, { host, fmtArea, rerender }) → adds to what the panel drew in `root`: filters, the missing line, typed U cells, totals
+ *   decorateEnvelope(sc, root, { host, fmtArea, rerender }) → adds to what the panel drew in `root`: filters, the missing line, typed U cells, totals,
+ *       and the button that opens Junction heat loss (psi-junction-ui.js, FX.854)
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { envelopeInput, setEnvelopeU, setEnvelopeUs, loadsGoButton } from './energy-bim-ui.js';
 import { envelopeSchedule } from './envelope-schedule.js';
+import { openJunction } from './psi-junction-ui.js';   // FX.854
 
 export const ENV = { filter: { level: '', kind: '', facing: '', room: '' }, showUa: false };
 
@@ -21,8 +23,10 @@ export function envelopeFor(host, { fmtArea }) {
   return envelopeSchedule(src.rooms, { t, fmtArea, levelName: src.levelName, northDeg: src.northDeg, filter: ENV.filter, showUa: ENV.showUa });
 }
 
+const junctionButton = (host) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-psi-open': '', onclick: () => openJunction(host) }, t('env.psi.btn'));   // FX.854: needs no loads
+
 export function decorateEnvelope(sc, root, { host, fmtArea, rerender }) {
-  if (sc.noloads) { root.replaceChildren(el('p', { className: 'bc-muted', 'data-env-none': '' }, sc.note), loadsGoButton()); return; }
+  if (sc.noloads) { root.replaceChildren(el('p', { className: 'bc-muted', 'data-env-none': '' }, sc.note), loadsGoButton(), junctionButton(host)); return; }
   const pick = (name, label, values) => el('label', { className: 'bc-lv-units' }, el('span', { className: 'visually-hidden' }, label),
     el('select', { className: 'bc-mb-select field-cc', 'data-env-filter': name, 'aria-label': label, onchange: (ev) => { ENV.filter[name] = ev.target.value; rerender(); } },
       el('option', { value: '' }, label), ...values.map(([v, text]) => el('option', { value: v, selected: String(ENV.filter[name]) === String(v) }, text))));
@@ -30,7 +34,7 @@ export function decorateEnvelope(sc, root, { host, fmtArea, rerender }) {
   const bar = el('div', { className: 'bc-mb-row', 'data-env-bar': '' },
     pick('level', t('env.f.level'), o.levels.map((x) => [x, x])), pick('kind', t('env.f.kind'), o.kinds.map((x) => [x, t('env.kind.' + x)])),
     pick('facing', t('env.f.facing'), o.facings.map((x) => [x, x])), pick('room', t('env.f.room'), o.rooms.map((r) => [String(r.id), r.name])),
-    el('label', { className: 'bc-check' }, el('input', { type: 'checkbox', 'data-env-ua': '', checked: ENV.showUa, onchange: (ev) => { ENV.showUa = ev.target.checked; rerender(); } }), ' ' + t('env.show-ua')));
+    el('label', { className: 'bc-check' }, el('input', { type: 'checkbox', 'data-env-ua': '', checked: ENV.showUa, onchange: (ev) => { ENV.showUa = ev.target.checked; rerender(); } }), ' ' + t('env.show-ua')), junctionButton(host));
   // the table is whatever the panel drew (the plain one or the laid-out one of the schedule layouts): its U-value column becomes a box
   const tbl = root.querySelector('table');
   if (tbl) {
