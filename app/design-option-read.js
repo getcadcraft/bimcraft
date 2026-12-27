@@ -46,7 +46,9 @@ export function membership(w) {
 }
 
 export function readSets(w) {
-  const raw = rawSets(w), mem = membership(w), n = new Map();
+  const raw = rawSets(w);
+  if (!raw.size) return [];   // no sets: no element's membership needs reading (FX.1315)
+  const mem = membership(w), n = new Map();
   for (const m of mem.values()) { const k = m.set + '\u0000' + m.option; n.set(k, (n.get(k) || 0) + 1); }
   return [...raw].map(([set, s]) => {
     const options = s.options.map((name) => ({ name, primary: name === s.primary, count: n.get(set + '\u0000' + name) || 0 }));

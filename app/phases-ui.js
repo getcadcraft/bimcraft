@@ -23,6 +23,7 @@ const VIEWS = ['all', 'result', 'demo', 'existing'];
 export function mountPhases(host) {
   const box = host.root?.querySelector('[data-eg59]');
   if (!box) return null;
+  const details = host.root.querySelector('[data-eg59-details]');
   const S = { version: 0, ixAt: -1, ix: null, view: 'all', pale: false, mapAt: -1, map: null };
   const ed = () => host.editor();
   function index() {
@@ -80,6 +81,7 @@ export function mountPhases(host) {
     host.download((host.fileName() || 'model').replace(/\.ifc$/i, '') + '-demolition.csv', tableCsv(head, s.rows.map((r) => r.values)), 'text/csv');
   }
   function render() {
+    if (details && !details.open) return;   // FX.1315: built when opened (the index reads every element), as Find and Quantities are
     const ix = index();
     if (!ix) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('eg59.nomodel'))); return; }
     const s = summary(ix);
@@ -99,6 +101,7 @@ export function mountPhases(host) {
     S.version++;
     if (S.view !== 'all') view(S.view); else render();
   }
+  details?.addEventListener('toggle', () => { if (details.open) render(); });
   render();
   /** Apply a view's own phase view; the same mode again does nothing, so an isolate or a section box is not undone. */
   function setView(mode, pale = false) { const m = VIEWS.includes(mode) ? mode : 'all'; if (m !== S.view || (m !== 'all' && (pale === true) !== S.pale)) view(m, pale === true); }

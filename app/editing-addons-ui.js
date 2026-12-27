@@ -4,7 +4,7 @@
  * mountEditingAddons(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { el } from './ui-util.js';
+import { el, followRounds } from './ui-util.js';
 import { t } from './i18n.js';
 import { elementText, elementCsv } from './clipboard.js';
 import { handoverBundleFiles } from './handover-docs.js';
@@ -91,16 +91,20 @@ export function mountEditingAddons(ctx) {
     if (ST.selected !== null) ctx.showProps(ST.selected);
   }
 
+  const followRound = followRounds();
+  const LARGE_MODEL = 1000;   // elements
   function renderChanges() {
+    // FX.1315: on a large model the readers that go through the whole file take a task each
+    const follow = followRound(ST.model?.elements > LARGE_MODEL);
     ctx.undoHook.settle();
     ST.adviceSrc?.invalidate();   // 0.10 BK.73: a file just opened (or changed): its drawing advice is worked out again
-    ctx.syncAccepted();
+    follow(() => ctx.syncAccepted());
     if (root.querySelector('[data-eg44-details]')?.open) window.bimcraftPermit?.render();   // 0.10 BK.109: the supporting-documents list follows an edit, undo or redo while its section is open
     if (root.querySelector('[data-issues-details]')?.open) window.bimcraftIssueLog?.render();   // 0.10 BK.46 / BK.48: the issue history follows an edit, undo or redo while its section is open
-    window.bimcraftMassOptions?.changed();   // 0.10 BK.44: the massing options list (and what is hidden) follows an edit, undo, redo or open
+    follow(() => window.bimcraftMassOptions?.changed());   // 0.10 BK.44: the massing options list (and what is hidden) follows an edit, undo, redo or open
     window.bimcraftSiteConstraints?.invalidate();   // 0.10 BK.104: walls against building lines and servitudes, re-checked after any edit, undo, redo or open (the plan need not be showing)
-    ST.bimShell?.changed();   // calc sheets and reasons live in the IFC: an edit, undo, redo, open or save may have moved them   // 0.7.1 → 0.8: the IFC's accepted problems after an edit, undo or redo
-    ST.idsUi?.changed();   // 0.7.1 71.25: re-check against the IDS (and read it again: an undo may have changed it)
+    follow(() => ST.bimShell?.changed());   // calc sheets and reasons live in the IFC: an edit, undo, redo, open or save may have moved them   // 0.7.1 → 0.8: the IFC's accepted problems after an edit, undo or redo
+    follow(() => ST.idsUi?.changed());   // 0.7.1 71.25: re-check against the IDS (and read it again: an undo may have changed it)
     const list = ST.editor ? ST.editor.changes : [];
     ui.changes.hidden = !ST.editor;
     const VERB = { place: t('changes.verb.place'), swap: t('changes.verb.swap'), update: t('changes.verb.update'), remove: t('edit.verb.removed'), paste: t('edit.verb.pasted') };
@@ -146,7 +150,7 @@ export function mountEditingAddons(ctx) {
     ST.pc?.cropFollow?.();         // 0.15 MW.627: an Undo or Redo moved the point cloud's crop box kept in the file
     ST.assetsUi?.changed();        // 0.6 LC.12: assets read again
     ST.phasesUi?.changed();        // 0.8 EG.59: phases and a phase view read again
-    ST.designOptionsUi?.changed(); // 0.14 MW.286: design options read again
+    follow(() => ST.designOptionsUi?.changed()); // 0.14 MW.286: design options read again
     if (document.querySelector('[data-eg60-details]')?.open) window.bimcraftFurnish?.render();   // 0.8 EG.60: the rooms may have changed
     ST.tagsUi?.changed();          // 0.8 SU.915 / SU.889 (sx-tags): tags and documents read again
     ST.findTableUi?.changed();     // MW.610: an open Table of Find reads its rows again
