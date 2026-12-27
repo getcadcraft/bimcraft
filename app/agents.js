@@ -34,6 +34,8 @@
  *   furniture_add   edit    starter furniture in a room by rules, clear of doors and windows; what does not fit is listed (EG.60)
  *   element_set     edit    an element's Name / Description / ObjectType / Tag, or one property value (its own set; a type's
  *                           set only with type: true — every element of the type follows); IfcEditor's copy-on-write
+ *   property_add    edit    FX.1407: a property the element lacks; documents_list (read), document_add / document_remove (edit):
+ *                           its documents as IfcDocumentReference (data-agents.js)
  *   classification_candidates (read) · classification_propose (edit; changes no element, no undo step) · classification_proposals (read)   0.14 MW.517 (classify-agents.js)
  *   elements_set    edit    0.14 MW.511: element_set for many elements (guids or an elements_find filter), dryRun, one undo step, `skipped` with reasons
  *   elements_delete edit    elements by GlobalId: BimCraft-drawn walls / doors / windows / derived floors through the Draw
@@ -124,6 +126,7 @@ import { withUnverified, trustTools, mergeJournals } from './trust-agents.js';  
 import { placeTools } from './place-agents.js';   // 0.12 #1981 (sg-1981): the placing tools the Draw tools have, for assistants and scripts (both paths)
 import { checkTools } from './check-tools.js';   // 0.12 AC.22: clash_check, ids_check
 import { classifyTools } from './classify-agents.js';   // 0.14 MW.517: classification_candidates, classification_propose, classification_proposals
+import { dataTools } from './data-agents.js';   // FX.1407: property_add, documents_list, document_add, document_remove
 import { lineTools } from './line-agents.js';   // 0.15 MW.603: lines_describe, lines_trim_extend, lines_align
 import { siteTools } from './site-agents.js';   // 0.14 MW.571: site_describe, site_place_building
 import { elementsSetTool } from './elements-set.js';   // 0.14 MW.511: elements_set, one change on many elements, one undo step
@@ -495,6 +498,7 @@ export function modelTools(env) {
       },
     },
     ...classifyTools({ env, E }),   // 0.14 MW.517: an assistant proposes classification codes, the person accepts them (nothing changes in the model until then)
+    ...dataTools({ env, E, productIds }),   // FX.1407: a missing property, and an element's documents (data-agents.js)
     ...siteTools({ env, E }),   // 0.14 MW.571: read the lot, place the building on it
     elementsSetTool({ env, E, productIds, FILTERS: FIND_FILTERS }),   // 0.14 MW.511 lane 1: a name or one property on many elements (guids or a filter), dryRun, one undo step, skipped with reasons
     {

@@ -350,8 +350,8 @@ export class IfcEditor {
     } else {
       value = String(raw);
     }
-    const t = this.W[name];
-    return t !== undefined ? this.api.CreateIfcType(this.mid, t, value) : { ...current, value };
+    const code = this.W[name];   // not `t`: that hid the t() the refusals above call, so they threw a ReferenceError
+    return code !== undefined ? this.api.CreateIfcType(this.mid, code, value) : { ...current, value };
   }
 
   /** Reference counts and pset → relation map, built once per model. */
