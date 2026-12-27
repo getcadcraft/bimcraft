@@ -3,7 +3,7 @@ title: Dimensions and notes on the plan
 summary: Dimension between any two points, in a chain or around an angle, put a spot level on the plan, and write text with an arrow. Each one remembers what it was picked on and follows it when that moves.
 section: tasks
 order: 28
-keywords: dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, note frame, frame, box, pill, insert field, field code, autotext, grid line, column centre, window edge, door edge, wall face, column center
+keywords: dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, note frame, frame, box, pill, insert field, field code, autotext, grid line, column centre, window edge, door edge, wall face, column center, units of one object, units per element
 ---
 
 ## What you'll do
@@ -52,6 +52,22 @@ Choose {{ui:Angular dimension}} (`DIMANGLE`), click two walls, then click inside
 
 Choose {{ui:Spot level}} (`SPOT`) and click a point. The mark reads the floor height of the level the plan is on plus the {{ui:Offset}} you typed in the bar, from the project's zero or from the level ({{ui:Read from}}), with any text before and after it, in the project's units: metric reads +2.700, ±0.000, -0.150 in meters. Change any of it later in {{ui:Properties}}. (A spot level that reads the height of a stair landing or the ground is not built, and none can be put in an elevation or a section yet.)
 
+## Units of one object
+
+An element can have units of its own, such as a wall, a door or window, a room, a floor, a ceiling, a roof, a column, a beam, a placed object or a pipe run. Pick it and choose from the {{ui:Units}} list in {{ui:Properties}}: {{ui:Drawing units}} (the default), Feet and inches, Inches, Decimal feet, Millimeters, Centimeters or Meters. Pick several to set them together. One element can then always read in feet and inches and another in centimeters: the lengths written about each use its units, with the unit after the figure when it is not the drawing's (600 cm, 20'-1"). That is its {{ui:Properties}} (where you also type in those units; a number without a unit in a spreadsheet you import is still in the drawing's), its tags and marks, the dimensions that measure it, the schedules with their CSV files and sheets, the sizes in the specification, the names of the wall and foundation items handed to TakeoffCraft, and the text the plan writes to PDF, DXF and DWG. The choice is saved in the IFC file with the element (property set CadCraft_ObjectUnits). The model stays in millimeters. Copies of the element keep its units (not those of a niche, of an opening without a door or window, or of a library item pasted into another model or after the original is deleted), and so do the pieces of a wall you split or divide; each instance of a group keeps its own; the rooms of a copied level are found anew and follow the drawing.
+
+A figure about more than one thing is written like this:
+
+- A dimension between a door or window and the wall that holds it uses the door's or window's units.
+- In a dimension, a door or window with no units of its own counts as part of its wall, except for its own width: along a wall in centimeters the dimensions read centimeters, and the widths of such doors and windows stay in the drawing's.
+- A dimension between two different elements uses their units when both have the same ones, else the drawing's. An end on a grid line or a free point gives the drawing's units.
+- A dimension given units of its own (below) keeps them.
+- A schedule line or total about several elements, and the length in the title of an unrolled view of walls, uses their units when all have the same ones, else the drawing's. Schedules that gather alike elements into one row (walls by type, furniture, equipment, structural members, pipes and ducts) give elements in different units rows of their own. The takeoff data schedule of wall types keeps one row per type.
+
+Choosing a unit that nothing else on the drawing shows asks first, as for one dimension, and {{ui:Unify units}} takes every element and dimension back to one unit in one undo step.
+
+These stay in the drawing's units: areas, volumes, angles, slopes and counts; types and their layers; nominal pipe and duct sizes; sweeps and coves; spot levels, level dimensions, grid dimensions and the dimensions you place on elevations; the stock lengths of a lumber or purchase list; the number cells of an XLSX file (in a feet-and-inches drawing length cells are text, so there they show as on screen); the figures shown while you draw or drag; and the fields of the tools themselves.
+
 ## Units on one dimension
 
 By default every dimension shows the drawing's units. To show one in other units, pick it (a {{ui:Dimension}}, {{ui:Chained dimension}}, {{ui:Spot level}}, or a wall's own dimension) and choose from the {{ui:Units}} list in {{ui:Properties}}: {{ui:Drawing units}} (the default), Feet and inches, Inches, Decimal feet, Millimeters, Centimeters or Meters. A dimension in other units than the drawing always prints its unit (for example 600 cm or 20'-1"), so nobody misreads a mixed sheet. The model stays in millimeters and the scale does not change. The choice is saved with the dimension, in the IFC file.
@@ -63,6 +79,8 @@ When a change would make the drawing show a second unit, BimCraft asks {{ui:Use 
 - {{ui:Leave it as it was}}: the change is not made.
 
 While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensions in N units" and lists them, with a unit list and {{ui:Unify units}}. {{ui:Unify units}} takes every per-dimension setting off in one undo step, so all dimensions show the drawing's units again (or the unit you picked in that list, which also becomes the drawing's {{ui:Entry units}}).
+
+Elements with units of their own (above) count in that line and in the question, as far as the dimensions show them. While there are such elements, the first answer reads **Use <unit> for everything**, and it and {{ui:Unify units}} also take the elements' units off, in the same undo step.
 
 ## Text and leader
 
