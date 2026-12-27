@@ -9,6 +9,7 @@ import { readLoops, ufhAreas, planUnderfloor, placeLoops, removeLoops, loopSched
 import { filletPath } from './ufh-geom.js';
 import { ModelWriter } from '../model-write.js';
 import { fmtLen, isMetric } from '../model-units.js';
+import { unitFmt, commonUnits } from '../object-units.js';   // 0.13 MU.3: units per object
 import { el } from '../ui-util.js';
 
 const STORE = 'bimcraft.ufh';
@@ -64,7 +65,7 @@ export function mountUnderfloor(modelUi) {
 
     const sizes = kit.select(UFH_SIZES.map((k) => [k, sizeText(k)]), s.size, 'data-mp-ufhsize', (v) => {
       s.size = v; s.radius = Math.round(pipeOfSize(v).od * 5 * 10) / 10; keep();
-      radius.value = L(s.radius); radius.defaultValue = radius.value;
+      radius.value = (kit.len || L)(s.radius); radius.defaultValue = radius.value;   // MU.3: as its input reads it
     });
     kit.field(t('mep.ufh.size'), sizes);
     const len = (key, attr, opts) => { const i = kit.lenInput(s[key], attr, (mm) => { s[key] = mm; i.defaultValue = i.value; keep(); }, opts); return i; };
@@ -85,7 +86,7 @@ export function mountUnderfloor(modelUi) {
     });
     kit.rows.push(el('dt', {}, ''), el('dd', {}, go, out));
     if (mine.length) {
-      kit.rows.push(el('dt', {}, t('mep.ufh.loops')), el('dd', { 'data-mp-ufhsum': '' }, t('mep.ufh.sum', { n: mine.length, length: long(mine.reduce((n, l) => n + l.length, 0)) })));
+      kit.rows.push(el('dt', {}, t('mep.ufh.loops')), el('dd', { 'data-mp-ufhsum': '' }, t('mep.ufh.sum', { n: mine.length, length: unitFmt(commonUnits(mine.map((l) => A.S.data?.ownUnits?.byGuid.get(l.guid) || '')), A.units(), long)(mine.reduce((n, l) => n + l.length, 0)) })));
       kit.field('', kit.button(t('mep.ufh.remove'), 'data-mp-ufhremove', () => A.commit(removeLoops(mine.map((l) => l.guid)), { ...meta, label: t('mep.ufh.title') })));
     }
   }
@@ -135,6 +136,7 @@ export function mountUnderfloor(modelUi) {
     A.host.status(t('mep.ufh.outline.added', { n: U.outlines.length }));
   };
   function props(items, kit) {
+    const F = kit.len || L;   // 0.13 MU.3: the picked element's own units
     if (items.length !== 1) return null;
     const l = U.loops.find((x) => x.guid === items[0].guid);
     if (!l) return null;
@@ -144,10 +146,10 @@ export function mountUnderfloor(modelUi) {
     info(t('mep.ufh.col.outlet'), (row?.found ? (row.tag || t('mep.eq.kind.manifold')) + ', ' : t('mep.ufh.nomanifold') + ', ') + l.outlet, 'data-mp-ufhoutlet');
     info(t('mep.ufh.col.room'), l.roomName, 'data-mp-ufhroom');
     info(t('mep.ufh.col.area'), areaText(l.area), 'data-mp-ufhlarea');
-    info(t('mep.ufh.spacing'), L(l.spacing), 'data-mp-ufhlspacing');
+    info(t('mep.ufh.spacing'), F(l.spacing), 'data-mp-ufhlspacing');
     info(t('mep.ufh.size'), sizeText(l.size), 'data-mp-ufhlsize');
-    info(t('mep.ufh.radius'), L(l.radius), 'data-mp-ufhlradius');
-    info(t('mep.ufh.col.length'), long(l.length), 'data-mp-ufhllength');
+    info(t('mep.ufh.radius'), F(l.radius), 'data-mp-ufhlradius');
+    info(t('mep.ufh.col.length'), unitFmt(kit.units, A.units(), long)(l.length), 'data-mp-ufhllength');
     info(t('mep.ufh.covered'), Math.round(l.covered * 100) + '%', 'data-mp-ufhlcovered');
     kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t('mep.ufh.nocalc')));
     return { title: t('mep.ufh.loopname', { n: l.number, room: l.roomName }) };
@@ -159,8 +161,8 @@ export function mountUnderfloor(modelUi) {
     return {
       ufh: {
         head: [t('mep.ufh.col.loop'), t('mep.ufh.col.outlet'), t('mep.ufh.col.room'), t('mep.ufh.col.area'), t('mep.ufh.spacing'), t('mep.ufh.size'), t('mep.ufh.col.length')],
-        rows: rows.map((x) => [String(x.number), (x.found ? x.tag || t('mep.eq.kind.manifold') : t('mep.ufh.nomanifold')) + ', ' + x.outlet, x.roomName, areaText(x.area), L(x.spacing), sizeText(x.size), long(x.length)]),
-        total: ['', '', '', areaText(rows.reduce((n, x) => n + x.area, 0)), '', '', long(rows.reduce((n, x) => n + x.length, 0))],
+        rows: rows.map((x) => { const u = A.S.data?.ownUnits?.byGuid.get(x.guid); return [String(x.number), (x.found ? x.tag || t('mep.eq.kind.manifold') : t('mep.ufh.nomanifold')) + ', ' + x.outlet, x.roomName, areaText(x.area), unitFmt(u, A.units(), L)(x.spacing), sizeText(x.size), unitFmt(u, A.units(), long)(x.length)]; }),
+        total: ['', '', '', areaText(rows.reduce((n, x) => n + x.area, 0)), '', '', unitFmt(commonUnits(rows.map((x) => A.S.data?.ownUnits?.byGuid.get(x.guid) || '')), A.units(), long)(rows.reduce((n, x) => n + x.length, 0))],
       },
     };
   }
