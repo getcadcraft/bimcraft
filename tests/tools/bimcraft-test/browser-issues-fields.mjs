@@ -38,6 +38,7 @@ export async function fieldsPart({ page, ok, TMP, BASE, REPO, shot, noOffer }) {
     await page.waitForTimeout(1200); await noOffer(); await noRecover();
     await page.evaluate(async () => { const OPS = await import('/assets/apps/bimcraft/dev/model-ops.js'); const A = window.bimcraftRes.api; const L = OPS.snapshotModel(A.ed()).levels[0]; A.commit(OPS.drawWalls({ storey: L.guid, segs: [{ a: [0, 0], b: [6000, 0] }, { a: [6000, 0], b: [6000, 4000] }, { a: [6000, 4000], b: [0, 4000] }], typeKey: 'ext-2x6', height: 2700 }), { label: 'Walls' }); });
     await page.waitForTimeout(1500);
+    await page.evaluate(() => document.querySelector('[data-model-layout="3d"]').click()); await page.waitForTimeout(500);   // the views here are 3D cameras: with the plan alone on screen a view is the plan (MW.1659)
   };
   const tab = async () => { await noRecover(); await page.evaluate(() => document.querySelector('[data-rtab="issues"]').click()); await page.waitForSelector('[data-bcf-new]'); };
   const view = async (name) => { await page.evaluate((n) => document.querySelector('[data-view="' + n + '"]')?.click(), name); await page.waitForTimeout(500); };

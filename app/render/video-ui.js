@@ -11,7 +11,11 @@
  *                                                      settings (sky, sun, materials, brightness: one look for both)
  *     video, saveVideo(v)                              this dialog's remembered choices {size, fps, quality, format}
  *     download(blob, name), fileBase() → string, parent, onClose()
- *   }) → {dialog, close()}
+ *     extra? (MW.1333) {el (more controls under the form), sync(format) → note ('' = none), block(format) → true to hold Render,
+ *             audio(format, seconds) → Promise<audio for createVideoSink | null>, busy(on)}
+ *     noQueue? true hides the path traced render queue (it draws the camera only)
+ *   }) → {dialog, close(), sync()}
+ *     frameAt may answer draw(ctx2d, w, h): words drawn over that frame; skip: true = the picture is already there (render-core.js)
  *
  * Each frame is rendered by render-core's renderFrames (the fast renderer: the path tracer is far too slow for hundreds of
  * frames), then handed to video.js. Stop keeps the frames done so far: Save writes them as a shorter video.
@@ -89,7 +93,7 @@ export function openVideoDialog(o) {
   const queueFs = el('fieldset', { dataset: { videoQueueFs: '' } }, el('legend', {}, t('render.queue')),
     el('p', { className: 'cc-render-note' }, t('render.queue.video.hint')), el('label', { className: 'cc-render-check' }, blurIn, t('render.queue.blur')), queueAdd, queueBox);
   let queueUi = null;
-  import('./queue-ui.js').then(({ mountQueue }) => { queueUi = mountQueue({ el, t, box: queueBox, o, getSettings: () => cleanSettings(o.settings) }); }).catch(() => { queueFs.hidden = true; });
+  if (!o.noQueue) import('./queue-ui.js').then(({ mountQueue }) => { queueUi = mountQueue({ el, t, box: queueBox, o, getSettings: () => cleanSettings(o.settings) }); }).catch(() => { queueFs.hidden = true; });
   queueAdd.addEventListener('click', async () => {
     if (!queueUi || v.format === 'png') { status.textContent = t('render.queue.video.format'); return; }
     queueAdd.disabled = true;
@@ -104,7 +108,8 @@ export function openVideoDialog(o) {
     el('label', {}, t('render.video.format'), fmtSel), fmtNote,
     est,
     el('p', { className: 'cc-render-note' }, t('render.video.look')),
-    queueFs);
+    o.noQueue ? null : queueFs,
+    o.extra?.el);
   form.addEventListener('submit', (e) => e.preventDefault());
   const dlg = el('dialog', { className: 'cc-render', 'aria-labelledby': 'cc-video-h', dataset: { videoDialog: '' } },
     el('div', { className: 'cc-render-head' }, el('h2', { id: 'cc-video-h' }, t('render.video.title'))),
@@ -118,7 +123,9 @@ export function openVideoDialog(o) {
     est.textContent = t('render.video.estimate', { n, s: Math.round(o.length() * 10) / 10, w: z.w, h: z.h, passes: VIDEO_QUALITY[v.quality] });
     const can = v.format === 'webm' ? canWebm : v.format === 'mp4' ? canMp4 : true;
     fmtNote.textContent = v.format === 'png' ? t('render.video.format.png.note') : can ? '' : t(v.format === 'mp4' ? 'render.video.format.nomp4' : 'render.video.format.none');
-    if (!running) goBtn.disabled = !gl.ok || !can;
+    const held = o.extra?.block?.(v.format) === true;
+    o.extra?.sync?.(v.format);
+    if (!running) goBtn.disabled = !gl.ok || !can || held;
   };
   form.addEventListener('change', () => { sync(); o.saveVideo?.(v); });
   videoSupport(1280, 720, 30).then((s) => { canWebm = !!s.webm; canMp4 = !!s.mp4; sync(); });
@@ -126,6 +133,7 @@ export function openVideoDialog(o) {
 
   const setRunning = (on) => {
     for (const x of form.querySelectorAll('select')) x.disabled = on;
+    o.extra?.busy?.(on);
     goBtn.textContent = on ? t('render.stop') : t('render.video.go');
     goBtn.className = (on ? 'btn-line' : 'btn-plot') + ' btn-sm-cc';
     saveBtn.disabled = on || !lastBlob;
@@ -142,9 +150,11 @@ export function openVideoDialog(o) {
     let scene;
     try { scene = o.scene(settings); } catch (e) { status.textContent = t('render.failed', { error: String(e?.message || e) }); return; }
     if (!scene.items.some((it) => !it.lines)) { scene.dispose?.(); status.textContent = t('render.empty'); return; }
-    let sink;
-    try { sink = await createVideoSink({ kind: v.format, w, h, fps: v.fps }); }
-    catch { scene.dispose?.(); status.textContent = t('render.video.format.none'); return; }
+    let sink, audio = null;
+    try {
+      audio = v.format === 'png' ? null : (await o.extra?.audio?.(v.format, n / v.fps)) || null;
+      sink = await createVideoSink({ kind: v.format, w, h, fps: v.fps, audio });
+    } catch { scene.dispose?.(); status.textContent = t('render.video.format.none'); return; }
     running = new AbortController();
     lastBlob = null;
     setRunning(true);
@@ -156,10 +166,18 @@ export function openVideoDialog(o) {
     const snd = await startSound();
     status.textContent = t('render.video.progress', { i: 1, n, left: '…' });
     try {
+      let words = null, over = null;   // MW.1333: the app's words for the frame in hand, drawn on a copy (the render stays clean)
       const r = await renderFrames(scene, settings, {
         w, h, frames: n, passes, signal: running.signal,
-        frameAt: (i) => scene.frameAt(Math.min(L, i / v.fps)),
+        frameAt: (i) => { const f = scene.frameAt(Math.min(L, i / v.fps)); words = f?.draw || null; return f; },
         onFrame: async (i, canvas) => {
+          if (words) {
+            over = over || el('canvas', { width: w, height: h });
+            const g = over.getContext('2d');
+            g.drawImage(canvas, 0, 0, w, h);
+            words(g, w, h);
+            canvas = over;
+          }
           shown.getContext('2d').drawImage(canvas, 0, 0, w, h);
           await sink.add(canvas, i);
           made = i + 1;
@@ -198,5 +216,5 @@ export function openVideoDialog(o) {
   (o.parent || document.body).append(dlg);
   dlg.showModal();
   (gl.ok ? goBtn : closeBtn).focus();
-  return { dialog: dlg, close };
+  return { dialog: dlg, close, sync };
 }

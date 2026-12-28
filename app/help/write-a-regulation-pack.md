@@ -32,6 +32,9 @@ A rule BimCraft knows keeps its own operator and unit; a pack that writes anothe
 - `access.door.width.min`: the clear width of every door, estimated as the leaf less 51 mm.
 - `access.threshold.max`: a door's threshold height. A sill over 600 mm is read as a door on an upper floor and is not checked.
 - `access.ramp.gradient.max`: the steepest ramp gradient in percent. 1 in 12 is 8.33.
+- `room.occupant.area.min` (in the lab): the smallest floor area per person, in square meters (`m2`, `>=`, `"applies": "room"`). It is not a finding of the regulations check: the [Occupancy table](topic:people-in-the-building#occupancy) uses it.
+
+In the lab, a click on a door or ramp row in the {{ui:Building regulations}} schedule brings the plan to it.
 
 ## Figures a new railing or ramp starts from
 

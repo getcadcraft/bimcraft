@@ -3,7 +3,7 @@ title: Settle clashes with each discipline's fixes
 summary: From the clash results, Propose fixes lists for every clash what each discipline could do about it — a duct detoured under a beam, a pipe moved aside, a column moved, an opening in a beam — each tried on a copy of the model with its trade-offs, for you to accept or reject. Accepted fixes go in as one undo step.
 section: tasks
 order: 31
-keywords: clash, clash fix, resolve clashes, settle clashes, coordination, propose fixes, reroute, detour, offset, duct, pipe, tray, beam, column, opening, sleeve, trade-off, discipline, structure, mechanical, plumbing, electrical, architecture, assistant, fix all, fix all like this, batch
+keywords: clash, clash fix, resolve clashes, settle clashes, coordination, propose fixes, reroute, detour, offset, duct, pipe, tray, beam, column, opening, sleeve, trade-off, discipline, structure, mechanical, plumbing, electrical, architecture, assistant, fix all, fix all like this, batch, order of services, priority, ceiling void, jog, crossover, system and size, valve
 ---
 
 ## What you'll do
@@ -16,9 +16,32 @@ Turn a list of clashes into decisions. Each discipline (structure, mechanical, p
 2. Under the results, click {{ui:Propose fixes}}. The **Proposed fixes** panel opens beside the model.
 3. For each clash you see each discipline's proposals, the best first. Each line says what it does and its trade-offs: whether it settles the clash, how many new clashes it makes, which rules it breaks, how much run it adds or how far it moves, how many fittings and a cost score.
 4. Click {{ui:Show}} to see the elements in 3D. Click {{ui:Accept}} on the fix you want (one per clash), or {{ui:Reject}}.
-5. To settle many alike at once, click {{ui:Fix all like this}} on a fix. It takes the same fix for every other clash like that one and applies them, with any fixes you had already accepted, as one undo step. The number on the button is how many others it found. A line then says how many were fixed, and how many were skipped and why.
+5. To settle many alike at once, click {{ui:Fix all like this}} on a fix (on a run it reads {{ui:Fix all of this system and size}}, see below). It takes the same fix for every other clash like that one and applies them, with any fixes you had already accepted, as one undo step. The number on {{ui:Fix all like this}} is how many others it found. A line then says how many were fixed, and how many were skipped and why.
 6. The line at the bottom says what all your accepted fixes do together: how many clashes are settled, how many are left and whether anything new clashes.
 7. Click {{ui:Apply accepted fixes (one undo step)}}. The clash check runs again. {{ui:Undo}} takes all of them back at once.
+
+## Which run gives way (in the lab build)
+
+Where two runs clash, only one of them is offered a jog (a detour over or under): the lower one in the **Order of services** shown in the panel. Highest first, it starts as drains and any run with a slope, ducts, pipes under pressure (heating, cooling, water, gas, sprinkler), cable trays, conduits. A system that is none of these sits last.
+
+- Change the order with the up and down buttons beside each line, or choose {{ui:Reset to default}}. The fixes are worked out again at once. The order is kept in the project, so changing it is one undo step.
+- Two runs of the same kind: the smaller section jogs (insulation counted), then the newer run.
+- A run with a slope never moves, and neither does a run fixed at both ends right beside the clash. The other run is offered instead, and the line under the clash says why.
+- The run that does not jog can still be offered the other moves, such as raising or lowering the whole run.
+
+## Jogs inside the ceiling void (in the lab build)
+
+Where a room has a ceiling, a jog has to fit between the top of the ceiling and the underside of the slab above, with its insulation, a 25 mm gap and its bends. Over is offered when it fits, else under. When neither fits, no jog is offered and the line under the clash gives the two heights. Where no ceiling void is found (no room, or no ceiling), the headroom rule applies and the line says so.
+
+Between two runs, raising or lowering a whole run is also offered only where it stays in the void. The void limit does not apply to moving a run sideways, resizing a duct, or a whole-run move that clears a wall, floor or other solid: check the height of those yourself. Under a sloped ceiling the check is not exact: check the jog on a section.
+
+## Fix all of a system and size (in the lab build)
+
+On a fix that moves a run, {{ui:Fix all of this system and size}} takes the same fix for every clash with a run of that system and size. The number on the button is how many fixes that is; one {{ui:Undo}} takes them all back.
+
+- One run can take several jogs in one pass. Two that nearly touch become one longer jog. No more than two detours are made within 3 m of a run.
+- A valve stays at its place in the plan. No jog is offered where a valve would sit inside it.
+- A branch that joins inside a jog follows it where its last piece is long enough; otherwise no jog is offered.
 
 ## What each discipline may do
 

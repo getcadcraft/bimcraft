@@ -19,6 +19,7 @@ export function mountPeople3d(host) {
     const v = host.viewer();
     if (group && v) { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); v.scene.remove(group); v.render(); }
     group = null; mesh = null; cap = 0;
+    globalThis.bimcraftSimWalkers = null;   // MW.1600: a driven vehicle stops for these
   };
   function show(frame, N) {
     const v = host.viewer();
@@ -38,11 +39,13 @@ export function mountPeople3d(host) {
     }
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     let n = 0;
+    const feet = globalThis.bimcraftSimWalkers = [];   // MW.1600: where they stand, for a driven vehicle
     for (let i = 0; i < N; i++) {
       const st = frame.st[i];
       if (st === STATES.done || st === STATES.pending) continue;
       const p = host.place([frame.x[i], frame.y[i], (frame.z ? frame.z[i] : 0) + 850]);
       pos.set(p[0], p[1], p[2]);
+      feet.push([p[0] - up.x * 850 * per, p[1] - up.y * 850 * per, p[2] - up.z * 850 * per]);
       m.compose(pos, q, one); mesh.setMatrixAt(n, m);
       mesh.setColorAt(n, c.setHex(COLOR[st] ?? 0x2a6fdb));
       n++;

@@ -32,15 +32,35 @@ function faceSetOf(api, mid, id) {
   }
   return out;
 }
+/** The upward triangles with no other upward triangle above their middle (found through a grid of cells). */
+function uppermost(tris) {
+  const ups = tris.filter((t) => t[3]);
+  if (!ups.length) return tris;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const t of ups) for (let k = 0; k < 3; k++) { x0 = Math.min(x0, t[k].x); x1 = Math.max(x1, t[k].x); y0 = Math.min(y0, t[k].y); y1 = Math.max(y1, t[k].y); }
+  const cell = Math.max(1, Math.sqrt((x1 - x0) * (y1 - y0) / ups.length) * 2), grid = new Map();
+  const at = (v, o) => Math.floor((v - o) / cell);
+  for (const t of ups) for (let i = at(Math.min(t[0].x, t[1].x, t[2].x), x0); i <= at(Math.max(t[0].x, t[1].x, t[2].x), x0); i++) for (let j = at(Math.min(t[0].y, t[1].y, t[2].y), y0); j <= at(Math.max(t[0].y, t[1].y, t[2].y), y0); j++) { const key = i + ',' + j; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t); }
+  return ups.filter((t) => {
+    const x = (t[0].x + t[1].x + t[2].x) / 3, y = (t[0].y + t[1].y + t[2].y) / 3, z = (t[0].z + t[1].z + t[2].z) / 3;
+    return !(grid.get(at(x, x0) + ',' + at(y, y0)) || []).some((u) => {
+      if (u === t) return false;
+      const [a, b, c] = u, d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+      const l1 = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / d, l2 = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / d, l3 = 1 - l1 - l2;
+      return l1 >= -1e-9 && l2 >= -1e-9 && l3 >= -1e-9 && l1 * a.z + l2 * b.z + l3 * c.z > z + 0.5;
+    });
+  });
+}
 export function surfacesFromModel(api, mid) {
   const notes = [], surfaces = [];
   const unitMm = lengthUnitMm(api, mid);
   let els = [];
-  try { els = ids(api, mid, 'IFCGEOGRAPHICELEMENT'); } catch (e) { els = []; }
+  try { els = ids(api, mid, 'IFCGEOGRAPHICELEMENT').concat(ids(api, mid, 'IFCSLAB')); } catch (e) { els = []; }
   let n = 0;
   for (const id of els) {
     const l = api.GetLine(mid, id, false);
-    if (val(l.PredefinedType) !== 'TERRAIN') continue;
+    // MW.1535: a BimCraft ground saved as a slab is a ground too
+    if (val(l.PredefinedType) !== 'TERRAIN' && !(val(l.ObjectType) === 'Terrain' && val(l.PredefinedType) === 'USERDEFINED')) continue;
     n++;
     const name = val(l.Name) || tr('res.lx.surface', { n });
     const sets = faceSetOf(api, mid, id);
@@ -63,9 +83,10 @@ export function surfacesFromModel(api, mid) {
         tris.push([a, b, c, nz > 0]);
       }
     }
+    const top = sets.length > 1 ? uppermost(tris) : tris;   // MW.1535: a layered ground is one solid per layer: only what lies on top is the ground
     const wantUp = up > 0;   // closed bodies: the top; a network wound the other way: its only faces, turned over
     const idx = (p) => { const k = Math.round(p.x) + ',' + Math.round(p.y) + ',' + Math.round(p.z); let i = key.get(k); if (i === undefined) { i = pts.length; key.set(k, i); pts.push({ x: p.x, y: p.y, z: p.z }); } return i; };
-    for (const [a, b, c, isUp] of tris) {
+    for (const [a, b, c, isUp] of top) {
       if (isUp !== wantUp) continue;
       const i = idx(a), j = idx(b), k = idx(c);
       if (i === j || j === k || i === k) continue;

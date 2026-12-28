@@ -12,21 +12,30 @@ import { readColumns } from './model-columns.js';
 import { readLimits, floodLines } from './model-site-limits.js';   // MW.577
 import { elevationMarkerOf, sectionDir, changeSectionLine, sectionTitle, PAPERS, buildSet, setPdf, sheetSvg } from './res-sheets.js';
 import { el } from './ui-util.js';
-import { readIssues } from './issue-set.js';   // MW.1029
+import { readIssues } from './issue-set.js';
+import { lw } from './sheet-legend-words.js';   // MW.1609
+import { readDrawnFloors } from './model-floors.js';
+import { readDerived } from './model-slabs.js';
+import { readAssemblies } from './wall-assemblies.js';   // MW.1029
 import { isMetric } from './model-units.js';
 import { projectName, schedNameKey } from './schedule-data.js';
 import { readProjectInfo, infoMap } from './project-info.js';   // 0.13 MW.83: the project's information words for title blocks
 import { officeStrip } from './office-bim.js';
 import { viewerToPlan } from './model-plan.js';
 import { modelTriangles, elevationDirs, projectView } from './res-views.js';
+import { onlySet, overallNotes, readElementSheets, axonElements, partItems, partsTable, partsWords, categoryWords, linePart } from './element-sheet.js';   // MW.1649
+import { drawnInput } from './sheet-drawn-data.js';   // MW.1507
 import { viewSun } from './sun-shadows-views.js';   // MW.760
 import { readMaterials } from './project-materials.js';
+import { groundViewLayers } from './res-terrain.js';
 import { toPlan as gridsToPlan, readGrids, gridsInView } from './model-grids.js';
 import { openingFacts, nicheFacts, viewNotes, ROOM_SIDES, interiorView, openingTag } from './comforts-views.js';
 import { wallGeom } from './model-arcs.js';
 import { readDrafting } from './drafting.js';
 import { viewItemsDrafting } from './elev-draft.js';   // MW.689
 import { readViewNotes, readViewDims, frameOf as viewFrame } from './elev-edit.js';
+import { readCallouts } from './views-model.js';   // MW.1486
+import { projectedRoot, calloutMarks, framedOnly } from './view-callouts.js';   // MW.1486
 import { markContext, readViewMarks, seenElements, placeMarks, viewMarkNotes, ratioOf } from './elev-marks.js';   // MW.712
 import { projectedBox } from './projected-views.js';
 import { viewContext, viewSettings, limitView, matchNotes } from './scope-views.js';   // MW.701: scope boxes, dependent views
@@ -84,7 +93,7 @@ export function mountRsuSheets(mc) {
       (scene.heads ||= []).push({ key: k + sl.id, at, dir, head, fields: { Label: sl.name, Sheet: ref?.sheet ?? '', View: ref?.n ?? '' }, ...extra });
     };
     for (const sl of R.secs) {
-      if (sl.storey !== mc.A.S.level) continue;
+      if (sl.storey !== mc.A.S.level || sl.hidden) continue;   // MW.1649: a line made for a sheet of chosen elements draws no mark
       const style = book?.section(sl.guid) || null;
       if (sl.kind === 'elevation') {   // 0.10 BT.10: an elevation marker — a circle with its number and a pointer the way it looks
         const { at: m, dir: d } = elevationMarkerOf(sl), n = [-d[1], d[0]], r = 300, ring = [];
@@ -211,8 +220,11 @@ export function mountRsuSheets(mc) {
   function makeSet(paper, tb = null) {
     const input = setInput();
     if (!input) return [];
-    return sheetOrder(buildSet(input, withProject(setOpts(paper), tb)), orderNow());
+    return sheetOrder(buildSet(input, { ...withProject(setOpts(paper), tb), legend: legendOn() }), orderNow());
   }
+  // MW.1609: the legend sheet of the made set, on unless switched off in this browser
+  const LEGEND_KEY = 'bimcraft-set-legend';
+  const legendOn = () => { try { return localStorage.getItem(LEGEND_KEY) !== '0'; } catch (e) { return true; } };
   const orderNow = () => { try { const w = writer(); return w ? readSheetOrder(w) : null; } catch (e) { return null; } };   // MW.269
   /** #1995: makeSet a view at a time, giving the page back between views (a frame can paint, a click is heard); `progress({ done, total })`
    *  after each. The same steps in the same order as makeSet (setInputSteps), so the same sheets. `alive()` false: stop (→ null). */
@@ -226,7 +238,7 @@ export function mountRsuSheets(mc) {
     }
     if (!r.value) return [];
     if (own) return mc.A.ask('composeOwnSheets', r.value, withProject(setOpts(paper), null)) || [];   // MW.269 (already in the project's order)
-    return sheetOrder(buildSet(r.value, withProject(setOpts(paper), null)), orderNow());
+    return sheetOrder(buildSet(r.value, { ...withProject(setOpts(paper), null), legend: legendOn() }), orderNow());
   }
   /** The project's title block (SC.7; `tb` = { use, project, client, drawnBy, revision, date, labels } from SuperCad Studio's export set) put into the set's own strip:
    *  with `use` the project's name and date take the place of the model's; without it they only fill what the model leaves empty. Client, drawn by and revision join the strip. */
@@ -269,6 +281,7 @@ export function mountRsuSheets(mc) {
     if (!model || !ifc || !w || !levels.length) return null;
     const C = ifc.api.GetCoordinationMatrix(model.modelID);
     const k = mc.A.kb();
+    model.groundLayers = R.terrain ? groundViewLayers(w, R.terrain, k + R.terrain.id) : null;   // MW.1535
     const skip = new Set();
     for (const fr of R.frames) for (const p of fr.parts) skip.add(k + p);   // framing has its own sheets; inside walls it only clutters
     const g = groundLevel() || levels[0];
@@ -288,7 +301,13 @@ export function mountRsuSheets(mc) {
     };
     const opt = (set) => {
       const mode = cleanPhaseView(set.phase), pale = set.pale === true;
-      const at = JSON.stringify([set.designChoice || {}, mode, pale]);
+      const at = JSON.stringify([set.designChoice || {}, mode, pale, set.only || null]);
+      if (!optOf.has(at) && set.only?.length) {   // MW.1649: a view of chosen elements alone: everything else is left out BEFORE projection
+        let mine = { ids: new Set(), guids: new Set() };
+        try { mine = onlySet(w, set.only); } catch (e) { console.error(e); }
+        const has = (key) => mine.ids.has(key - k), keys = new Set(els.filter((e) => !has(e.key)).map((e) => e.key));
+        optOf.set(at, { only: true, guids: { size: 1, has: (g) => !mine.guids.has(g) }, keys, skip: new Set([...skip, ...keys]), els: els.filter((e) => has(e.key)) });
+      }
       if (!optOf.has(at)) {
         let guids = new Set();
         try { guids = viewHidden(w, set.designChoice); } catch (e) { console.error(e); }
@@ -305,9 +324,29 @@ export function mountRsuSheets(mc) {
     const sunSig = (set) => JSON.stringify([set.designChoice || {}, set.phase || '', set.pale === true]);
     const shownModel = (storey, set) => withoutHidden(sectionModel(w, storey, k), opt(set).guids);
     // MW.491: the section view of a line; a jogged line is made piece by piece (section-jog-view.js), each piece cut at its own start
+    // MW.1609: the materials of the floors and roofs a section cuts, for the sheet's legend
+    let matByKey = null;
+    const cutMaterialNames = (view) => {
+      if (!view?.cuts?.length) return view;
+      if (!matByKey) {
+        matByKey = new Map();
+        try {
+          const names = new Map((cutMaterials || []).map((m) => [m.id, m.name]));
+          const put = (kind, list) => {
+            const types = new Map(readAssemblies(w, kind).map((r) => [r.key, r.layers || []]));
+            for (const e of list) { const used = [...new Set((types.get(e.typeKey) || []).map((l) => names.get(l.materialId)).filter(Boolean))].join(', '); if (used) for (const id of [e.id, ...(e.parts || [])]) matByKey.set(k + id, used); }
+          };
+          let drawnF = [], derived = { floors: [], roofs: [] };
+          try { drawnF = readDrawnFloors(w); } catch (e) { /* none */ }
+          try { derived = readDerived(w); } catch (e) { /* none */ }
+          put('floor', [...drawnF, ...derived.floors]); put('roof', derived.roofs);
+        } catch (e) { console.error(e); }
+      }
+      return matByKey.size ? { ...view, cuts: view.cuts.map((c) => (matByKey.has(c.key) && !c.layers ? { ...c, mat: matByKey.get(c.key) } : c)) } : view;
+    };
     const secView = (sl, M, dir, o, set) => {
       const one = (at) => projectView(modelTriangles(model, M, { skip: opt(set).skip }), { dir, cut: { o: at }, far: sl.depth, ...shownModel(sl.storey, set), materials: cutMaterials, cutUse: set.cutPriority, detail: set.detail, scale: set.scale || 50, box: projectedBox(set), cue: set.depthCue });
-      return (sl.points && jogView(sl, one, dir)) || one(o);
+      return cutMaterialNames((sl.points && jogView(sl, one, dir)) || one(o));
     };
     // MW.623: a view's Structure switch (kept in the file per view key): what carries no load is faded or left out of its lines and cut
     let structKeys = null;
@@ -330,7 +369,7 @@ export function mountRsuSheets(mc) {
         const look = L.look(key);
         if (!look.show) continue;
         let lv = null;
-        try { lv = projectView(modelTriangles(L.model, mul4(Mx, L.rel)), { ...opts, res: 1000 }); } catch (e) { continue; }
+        try { lv = projectView(modelTriangles(L.model, mul4(Mx, L.rel), { skip: L.skip?.(key) }), { ...opts, res: 1000 }); } catch (e) { continue; }
         if (!opts.box && lv?.bounds) bb = bb ? { x0: Math.min(bb.x0, lv.bounds.x0), y0: Math.min(bb.y0, lv.bounds.y0), x1: Math.max(bb.x1, lv.bounds.x1), y1: Math.max(bb.y1, lv.bounds.y1) } : { ...lv.bounds };   // a model with nothing in this view: the link's own box frames it
         const g = linkViewGroups({ id: L.id, name: L.name }, look, lv, { classOf: L.model.classOf, keyBase: L.model.keyBase || 0, bounds: opts.box ? view.bounds : null });
         lg.push(...g.lines); lc.push(...g.cuts);
@@ -395,7 +434,7 @@ export function mountRsuSheets(mc) {
       const list = allMarks.filter((m) => m.view === key);
       if (!list.length) return [];
       try {
-        const F = viewFrame(key, { levels: mc.A.S.data.levels, sections: R.secs }), gone = opt(set).guids;
+        const F = viewFrame(key, { levels: mc.A.S.data.levels, sections: R.secs, callouts: viewCallouts }), gone = opt(set).guids;
         const seen = seenElements(F, mc.A.S.data, (markCtx ||= markContext(w)), { bounds: view.bounds }).filter((e) => !gone.has(e.guid));
         return viewMarkNotes(placeMarks(list, seen, markCtx, ratioOf(view)));
       } catch (e) { console.error(e); return []; }
@@ -405,6 +444,14 @@ export function mountRsuSheets(mc) {
     try { sv = viewContext(w); } catch (e) { console.error(e); }
     const settingsOf = (key) => viewSettings(w, key, sv || undefined);
     let placed = null;
+    // MW.1486: the callouts drawn on sections and elevations, and the sheets that name them
+    const viewCallouts = (() => { try { return readCallouts(w); } catch (e) { console.error(e); return []; } })();
+    const sheetsNow = () => { if (!placed) { try { placed = readSheets(w); } catch (e) { placed = []; } } return placed; };
+    const calloutsOn = (view, key, set) => {
+      const marks = calloutMarks(viewCallouts, key, sheetsNow(), set.noSheetRef === true, (n, sheet) => t('model.co.ref', { n, sheet }));
+      if (marks.length) view.callouts = marks;
+      return view;
+    };
     const partName = (id) => {
       if (!placed) { try { placed = readSheets(w); } catch (e) { placed = []; } }
       const s = placed.find((x) => (x.views || []).some((v) => (v.kind === 'elevation' || v.kind === 'section') && v.ref === id));
@@ -430,6 +477,7 @@ export function mountRsuSheets(mc) {
       const marked = ownMarks('elevation:' + side, view, settings);
       view.notes = [...noted(view, { kind: 'elevation', dir, base: g.elevation, floods: floodsIn(settings), openings: unmarked(factsOf(opt(settings).guids), marked), width: straightElevationWidth(shownModel(g.id,settings).walls,dir)||widthOn(dir, opt(settings).guids) }), ...ownNotes('elevation:' + side), ...marked];   // 0.9 SU.1123: notes written in the view
       scoped(view, 'elevation:' + side, 'elevation:' + side, settings);
+      calloutsOn(view, 'elevation:' + side, settings);
       return sunOn(displayed(structured(withLinks(view, view.lookKey, Mg, { dir, box: projectedBox(settings) }), view.lookKey), settings), { key: 'elevation:' + side, M: Mg, dir, skip: opt(settings).skip, sig: sunSig(settings) });
       };
       const own = settingsOf('elevation:' + side);
@@ -454,16 +502,32 @@ export function mountRsuSheets(mc) {
       view.drafting = viewItemsDrafting(w, 'section:' + sl.guid, projectedBox(settings), drafted);   // MW.689
       view.notes = [...noted(view, { kind: 'section', dir, base: levels.find((l) => l.id === sl.storey)?.elevation || 0, floods: floodsIn(settings) }), ...ownNotes('section:' + sl.guid), ...ownMarks('section:' + sl.guid, view, settings)];   // 0.9 SU.1123
       scoped(view, 'section:' + sl.guid, 'section:' + sl.guid, settings);
+      calloutsOn(view, 'section:' + sl.guid, settings);
+      // MW.1649: a view of chosen elements alone: no grids, pictures, level marks or linked models; their overall sizes
+      if (settings.only) return displayed({ ...view, grids: [], images: [], drafting: [], notes: [...(settings.overall ? overallNotes(view.bounds, fmtN) : []), ...ownNotes('section:' + sl.guid)] }, settings);
       return sunOn(displayed(structured(sl.points ? view : withLinks(view, view.lookKey, M, { dir, cut: { o }, far: sl.depth, box: projectedBox(settings) }), view.lookKey), settings), { key: 'section:' + sl.guid, M, dir, skip: opt(settings).skip, sig: sunSig(settings), line: { o, depth: sl.depth, jog: sl.points ? sl : null } });
       };
       const own = settingsOf('section:' + sl.guid);
-      input.sections.push({ ref: sl.guid, title: sectionTitle(sl), view: make(own), viewFor: (phase, pale) => make({ ...own, phase, pale }) , uncropped: () => make({ ...own, crop: null, box: null, miss: false }) });   // MW.1043
+      input.sections.push({ ref: sl.guid, ...(own.only && sl.hidden ? { placeOnly: true } : {}), title: (own.only && sl.hidden && { front: t('model.es.front'), side: t('model.es.side'), section: t('model.es.section') }[linePart(sl.name)]) || sectionTitle(sl), view: make(own), viewFor: (phase, pale) => make({ ...own, phase, pale }) , uncropped: () => make({ ...own, crop: null, box: null, miss: false }) });   // MW.1043
       yield { done: ++done, total };
     }
+    // MW.1649: the angled line views and parts lists of the sheets of chosen elements (placed as a section and as a schedule)
+    try {
+      for (const rec of readElementSheets(w).values()) {
+        if (rec.axon) input.sections.push({ ref: 'axon:' + rec.id, placeOnly: true, title: t('model.es.axon', { name: rec.title }), axon: rec.id, get view() {
+          if (this._view) return this._view;
+          const mine = opt({ only: rec.only }).els;
+          return (this._view = { ...projectView(axonElements(mine, rec.down, rec.round), { dir: [0, 1] }), grids: [], notes: [], groundY: -1e12 });   // seen from above: no ground line
+        } });
+        if (rec.parts) input.schedules.push({ ref: 'parts:' + rec.id, placeOnly: true, ...partsTable(partItems(w, rec.only, els, { keyBase: k, fmt: fmtN, categoryName: categoryWords(t) }), partsWords(t)) });
+      }
+    } catch (e) { console.error(e); }
     // 0.9 D8.12-A: duplicated elevations and sections — the same drawing; an own copy with its own detail, scale and crop
     try {
-      for (const cp of readCopies(w).filter((c) => /^(elevation|section):/.test(c.base))) {
-        const [kind, ref] = cp.base.split(':');
+      input.projCallouts = [];
+      const pseudo = viewCallouts.map((c) => { const root = projectedRoot(viewCallouts, c.id, new Set(R.secs.map((s) => s.guid))); return root ? { id: c.id, name: c.name, base: root.key, mode: 'callout', crop: c.crop } : null; }).filter(Boolean);   // MW.1486
+      for (const cp of [...readCopies(w).filter((c) => /^(elevation|section):/.test(c.base)), ...pseudo]) {
+        const [kind, ref] = cp.base.split(':'), co = cp.mode === 'callout', mine = co ? 'callout:' + cp.id : null;
         const set = settingsOf('callout:' + cp.id), dep = cp.mode === 'dependent';
         const shared = dep && sv ? annotationKey(sv.copies, cp.id) : null;   // MW.701: a dependent shows its parent's notes, look and line style
         if (kind === 'elevation') {
@@ -471,16 +535,16 @@ export function mountRsuSheets(mc) {
           if (!dir) continue;
           const make = (set) => {
           const view = { ...projectView(opt(set).els, { dir, box: projectedBox(set), cue: set.depthCue, scale: set.scale || 50, ...shownModel(g.id, set) }), scale: set.scale, grids: gridsInView(gAxes, dir) };
-          view.drafting = viewItemsDrafting(w, cp.base, projectedBox(set), drafted);   // MW.689: a duplicate shows its source's drafting
-          const marked = dep ? ownMarks(cp.base, view, set) : [];
+          view.drafting = viewItemsDrafting(w, mine || cp.base, projectedBox(set), drafted);   // MW.689: a duplicate shows its source's drafting
+          const marked = dep || co ? ownMarks(mine || cp.base, view, set) : [];
           view.notes = noted(view, { kind: 'elevation', dir, base: g.elevation, floods: floodsIn(set), openings: unmarked(factsOf(opt(set).guids), marked), width: straightElevationWidth(shownModel(g.id, set).walls, dir) || widthOn(dir, opt(set).guids) });
-          if (dep) view.notes.push(...ownNotes(cp.base), ...marked);
+          if (dep || co) view.notes.push(...ownNotes(mine || cp.base), ...marked);
           view.hand = handForView(hands, shared || 'callout:' + cp.id);
           view.lookKey = shared || (cp.mode === 'own' ? 'callout:' + cp.id : cp.base);   // MW.63: an own copy has its own look; a linked one shows its source's
-          scoped(view, 'callout:' + cp.id, cp.base, set);
+          if (co) { framedOnly(view, cp.crop); calloutsOn(view, mine, set); } else scoped(view, 'callout:' + cp.id, cp.base, set);
           return sunOn(displayed(structured(withLinks(view, view.lookKey, Mg, { dir, box: projectedBox(set) }), view.lookKey), set), { key: 'elevation:' + cp.id, M: Mg, dir, skip: opt(set).skip, sig: sunSig(set) });
           };
-          input.elevations.push({ ref: cp.id, title: cp.name, view: make(set), viewFor: (phase, pale) => make({ ...set, phase, pale }) });
+          (co ? input.projCallouts : input.elevations).push({ ref: cp.id, title: cp.name, ...(co ? { projected: 'elevation' } : {}), view: make(set), viewFor: (phase, pale) => make({ ...set, phase, pale }) });
         } else {
           const sl = R.secs.find((x) => x.guid === ref);
           if (!sl || !levels.some((l) => l.id === sl.storey)) continue;
@@ -488,15 +552,15 @@ export function mountRsuSheets(mc) {
           const { o, dir } = sectionDir(sl);
           const make = (set) => {
           const view = { ...secView(sl, M, dir, o, set), scale: set.scale, groundY: g.elevation - (levels.find((l) => l.id === sl.storey)?.elevation ?? g.elevation), grids: sl.points ? jogGrids(sl, dir, gridsInView(gridsOn(sl.storey), dir)) : gridsInView(gridsOn(sl.storey), dir) };
-          view.drafting = viewItemsDrafting(w, cp.base, projectedBox(set), drafted);   // MW.689
+          view.drafting = viewItemsDrafting(w, mine || cp.base, projectedBox(set), drafted);   // MW.689
           view.notes = noted(view, { kind: 'section', dir, base: levels.find((l) => l.id === sl.storey)?.elevation || 0, floods: floodsIn(set) });
-          if (dep) view.notes.push(...ownNotes(cp.base), ...ownMarks(cp.base, view, set));
+          if (dep || co) view.notes.push(...ownNotes(mine || cp.base), ...ownMarks(mine || cp.base, view, set));
           view.hand = handForView(hands, shared || 'callout:' + cp.id);
           view.lookKey = shared || (cp.mode === 'own' ? 'callout:' + cp.id : cp.base);   // MW.63: an own copy has its own look; a linked one shows its source's
-          scoped(view, 'callout:' + cp.id, cp.base, set);
+          if (co) { framedOnly(view, cp.crop); calloutsOn(view, mine, set); } else scoped(view, 'callout:' + cp.id, cp.base, set);
           return sunOn(displayed(structured(sl.points ? view : withLinks(view, view.lookKey, M, { dir, cut: { o }, far: sl.depth, box: projectedBox(set) }), view.lookKey), set), { key: 'section:' + cp.id, M, dir, skip: opt(set).skip, sig: sunSig(set), line: { o, depth: sl.depth, jog: sl.points ? sl : null } });
           };
-          input.sections.push({ ref: cp.id, title: cp.name, view: make(set), viewFor: (phase, pale) => make({ ...set, phase, pale }) });
+          (co ? input.projCallouts : input.sections).push({ ref: cp.id, title: cp.name, ...(co ? { projected: 'section' } : {}), view: make(set), viewFor: (phase, pale) => make({ ...set, phase, pale }) });
         }
       }
     } catch (e) { console.error(e); }
@@ -534,10 +598,12 @@ export function mountRsuSheets(mc) {
     if (sch.gas?.rows?.length) input.schedules.push({ ref: 'gas', ...sch.gas, title: sch.gas.title || t(schedNameKey('gas')), placeOnly: true });
     // 0.14 MW.326: the Envelope schedule (worked out from the loads) can be placed on a sheet (placeOnly: the made set of sheets stays as it was)
     if (sch.envelope?.rows?.length) input.schedules.push({ ref: 'envelope', ...sch.envelope, title: sch.envelope.title || t(schedNameKey('envelope')), placeOnly: true });
+    // MW.1288: the two Room loads schedules can be placed on a sheet, made from the loads as last worked out (placeOnly: the made set of sheets stays as it was)
+    for (const kind of ['roomloads', 'roomloadsdetail']) if (sch[kind]?.rows?.length) input.schedules.push({ ref: kind, ...sch[kind], title: sch[kind].title || t(schedNameKey(kind)), placeOnly: true });
     // 0.14 MW.339: the deliverables list and matrix can be placed on a sheet (placeOnly)
     for (const kind of ['deliverables', 'deliverablesmatrix']) if (sch[kind]?.rows?.length) input.schedules.push({ ref: kind, ...sch[kind], placeOnly: true });
     // MW.203: a saved set-up with formula columns can be placed on a sheet (placeOnly: the made set of sheets stays as it was)
-    for (const [kind, sc] of Object.entries(sch)) if (kind.startsWith('setup:') && sc.setup?.formulas?.length && sc.rows.length) input.schedules.push({ ref: kind, ...sc, placeOnly: true });
+    for (const [kind, sc] of Object.entries(sch)) if (kind.startsWith('setup:') && (sc.setup?.formulas?.length && sc.rows.length || sc.setup?.layout?.filters?.length)) input.schedules.push({ ref: kind, ...sc, ...(sc.setup?.layout?.filters?.length ? { foot: sc.note } : {}), placeOnly: true });   // MW.1259: and one with a filter (also when it lists no row now), said under the table
     for (const [kind,key] of [['assemblies','assemblies'],['materialLegend','materials']]) if(sch[kind]) input.schedules.push(...documentPages(sch[kind],key));
     // the Library credits: a schedule like the others, so it is on the set's schedule sheet and can be placed on any sheet, and it is made again from the model each time
     try {
@@ -550,7 +616,7 @@ export function mountRsuSheets(mc) {
       const canvas = [...mc.A.root.querySelectorAll('canvas')].find((c) => c.viewer);
       let pix = null;
       const phased = (v) => { try { pix = pix || propertyIndex(WebIFC, ifc.api, model.modelID, model); const r = phaseView(pix, v.phase); return { show: r.show, ghost: v.pale === true || r.ghost.length > 0 }; } catch (e) { console.error(e); return null; } };   // MW.548
-      input.views3d = views3dSheet({ phased, viewer: canvas?.viewer, views: readViews(w.api, w.mid).views.map(((kt) => (v) => overlayView3d(v, kt))(readKindTemplates(w))), C: canvas?.frameC?.() || [...ifc.api.GetCoordinationMatrix(model.modelID)], crop: typeof window !== 'undefined' ? window.bimcraftCloudPreview : null, explode: canvas?.explodePicture, section: canvas?.viewer ? sectionPicture(canvas.viewer) : null });
+      input.views3d = views3dSheet({ phased, viewer: canvas?.viewer, views: readViews(w.api, w.mid).views.map(((kt) => (v) => overlayView3d(v, kt))(readKindTemplates(w))), C: canvas?.frameC?.() || [...ifc.api.GetCoordinationMatrix(model.modelID)], crop: typeof window !== 'undefined' ? window.bimcraftCloudPreview : null, explode: canvas?.explodePicture, section: canvas?.viewer ? sectionPicture(canvas.viewer) : null, design: (v) => hiddenInModel(w, viewHidden(w, v.designChoice), model.keyBase || 0) });   // MW.1631
     } catch (e) { console.error(e); input.views3d = []; }
     // MW.565: a calculation block's lines worked out against this model by the document calc function, each time a sheet is drawn
     let calcIx = null;   // built the first time a block needs it, from the model as it is now (a new sheet input is made on every open and print)
@@ -562,9 +628,35 @@ export function mountRsuSheets(mc) {
       return calcRows(text, docSource({ ixs: calcIx, defs, units: projectUnits(ifc.api, model.modelID), unitMm: w.unitMm || 1, calc }));
     };
     try { input.issues = readIssues(w).issues; } catch (e) { input.issues = []; }   // MW.1029: the title block's revision rows read the recorded issues
+    try { drawnInput(w, mc.A.ed(), input, { t, units: mc.A.units() }, { fromAbove: (keys) => fromAbove(model, pm, levels, keys) }); } catch (e) { console.error(e); }   // MW.1507: site and roof plans, build-ups, building data
     return input;
   }
+  /** MW.1507: the rooms with their level's name, for the stage list's ticks. */
+  const roomList = async () => { await modelReady(); const w = writer(), ed = mc.A.ed(); if (!w || !ed) return []; const out = drawnInput(w, ed, { schedules: [] }, { t, units: mc.A.units() }, { roomsOnly: true }); return out.rooms.map((r) => ({ ...r, level: out.levelNames[r.level] })); };
   let shs = null;
+  /** MW.1507: some elements (chimneys) seen from above, as flat line segments [x1, y1, x2, y2, …] for the roof plan. */
+  function fromAbove(model, pm, levels, keys) {
+    const want = new Set(keys.map((id) => id + (model.keyBase || 0))), out = [];
+    for (const lv of levels) {
+      const skip = new Set();
+      let mine = false;
+      for (const b of model.batches || []) if (b.storey === lv.id) for (const key of b.elems?.ids || []) { if (want.has(key)) mine = true; else skip.add(key); }
+      const M = mine && pm(lv.id);
+      if (M) for (const segs of planCut(model, { M, storey: lv.id, cutZ: 1e7, skip, bottom: -1e7, depth: 0 }).below.values()) for (const v of segs) out.push(v);
+    }
+    return out;
+  }
+  // MW.1300: a saved set or line reloads the model. Drawing waits for it, and starts again when the model changes under it (a writer of the old one reads nothing).
+  const reloading = () => mc.A.S.busy || mc.A.S.reloading || mc.A.S.queue?.length || !mc.A.ed();
+  const modelReady = async () => { for (let i = 0; i < 1200 && reloading(); i++) await new Promise((ok) => setTimeout(ok, 100)); };
+  const drawOwnSheets = async () => {
+    for (let n = 0; n < 12; n++) {
+      await modelReady();
+      const mid = mc.A.ed()?.mid, made = await makeSetAsync(paperNow(), { own: true, alive: () => !reloading() && mc.A.ed().mid === mid });
+      if (made) return made;
+    }
+    return [];
+  };
   function openSheets() {
     const dlg = mc.A.root.querySelector('[data-res-sheets-dlg]');
     if (!dlg) return;
@@ -575,9 +667,31 @@ export function mountRsuSheets(mc) {
       // MW.301: the Sets and Publish page of this dialog
       shs = mountSheetSets({ dlg, t, R, host: mc.A.host, writer, paperNow, units: () => mc.A.units(),
         commit: (op, label) => mc.A.commit(op, { label, verb: t('model.verb.changed') }),
+        // MW.1790: the drawings check of the page: where "Go to" and "Place the view on a sheet" lead
+        ed: () => mc.A.ed(),
+        problems: () => window.ccProblems,
+        goTo: async (f) => {
+          dlg.close();
+          const api = window.bimcraftViews?.api;
+          if (!api) return;
+          if (f.rule === 'scale-differs') { api.openSheet(f.sheet, { flash: f.viewIndex }); return; }
+          api.openPlacedView(f.sheet, f.viewIndex);
+          await modelReady();
+          setTimeout(() => {
+            try {
+              const w = writer(), keys = f.about.map((g) => w.byGuid(g)).filter(Boolean).map((id) => mc.A.kb() + id);
+              if (keys.length) mc.A.host.select(keys);
+            } catch (e) { console.error(e); }
+          }, 150);
+        },
+        placeSheet: (f) => { dlg.close(); window.bimcraftViews?.api?.openSheet(f.fix.sheet); },
         openingKinds: () => new Map((mc.A.S.data?.openings || []).map((o) => [o.guid, o.kind])),
+        ready: () => modelReady(),
+        ownSheets: () => drawOwnSheets(),
+        rooms: () => roomList(),
+        refill: () => dlg.querySelector('[data-res-shwhich]')?.onchange?.(),
         setups: () => projectSetups(mc.A).list(),   // MW.707: a CAD publish takes an export setup too
-        input: async () => { const steps = setInputSteps(); let r; while (!(r = steps.next()).done) await new Promise((ok) => setTimeout(ok, 0)); return r.value; } });
+        input: async () => { const steps = setInputSteps(); let r; while (!(r = steps.next()).done) await new Promise((ok) => setTimeout(ok, 0)); if (r.value) mc.A.ask('sheetExtras', r.value); return r.value; } });
       dlg.querySelector('[data-res-shsets]')?.addEventListener('click', () => shs.show(!shs.shown()));
       dlg.addEventListener('close', () => shs.show(false));
       paperSel?.addEventListener('change', () => { try { localStorage.setItem(mc.PAPER_KEY, paperSel.value); } catch (e) { /* this tab */ } fill(); });
@@ -631,13 +745,22 @@ export function mountRsuSheets(mc) {
           const f = cadFile(setCad({ ...input, plans: [...(input.plans || []), ...deps] }, { units: mc.A.units(), kindOf: (g) => kinds.get(g) || null, setup, frameOf: sharedOf }), fmt, setup);
           const base = String(mc.A.host.fileName?.() || 'model').replace(/\.ifc$/i, '');
           mc.A.host.download(base + ' — ' + t('res.sh.set') + '.' + f.ext, f.bytes, f.mime);   // i18n-ignore: a file name
-          const c = f.report.counts, n = (input.plans || []).length + deps.length + (input.elevations || []).length + (input.sections || []).length - (c['views-skipped'] || 0);
+          const c = f.report.counts, n = (input.plans || []).length + deps.length + (input.elevations || []).length + (input.sections || []).filter((v) => !v.placeOnly).length - (c['views-skipped'] || 0);
           const left = [c.pictures && t('cad.left.pictures', { n: c.pictures }), c.crop && t('cad.left.crop'), c['views-skipped'] && t('cad.left.views', { n: c['views-skipped'] })].filter(Boolean);
           mc.A.host.status(t('cad.set.done', { n, format: CAD_FORMATS[fmt].label }) + (left.length ? ' ' + t('cad.left', { what: left.join(', ') }) : '') + (unmoved ? ' ' + t('cadset.coords.none') : ''));
         } catch (e) { console.error(e); mc.A.host.status(t('cad.failed', { msg: e.message }), true); }
       });
     }
     if (paperSel) { labelPapers(paperSel, mc.A.units()); paperSel.value = paperNow(); }   // GH.3-A: names kept, sizes in the display unit
+    // MW.1609: the switch of the set's legend sheet, beside the choice of sheets
+    let legendBox = dlg.querySelector('[data-res-shlegend]');
+    const whichLabel = dlg.querySelector('[data-res-shwhich]')?.closest('label');
+    if (!legendBox && whichLabel) {
+      legendBox = el('input', { type: 'checkbox', 'data-res-shlegend': '' });
+      whichLabel.after(el('label', { className: 'bc-shs-legend', title: lw('sleg.opt.setsheet.tip') }, legendBox, ' ' + lw('sleg.opt.setsheet')));
+      legendBox.addEventListener('change', () => { try { localStorage.setItem(LEGEND_KEY, legendBox.checked ? '1' : '0'); } catch (e) { /* this tab */ } dlg.dispatchEvent(new Event('bc-legend-switch')); });
+    }
+    if (legendBox) legendBox.checked = legendOn();
     // MW.269: the set is the sheets made from the model, or the ones you arranged. With the project ordered by number or discipline it opens on yours.
     const which = dlg.querySelector('[data-res-shwhich]');
     if (which) {
@@ -646,6 +769,9 @@ export function mountRsuSheets(mc) {
       which.value = mine && orderNow()?.by && orderNow().by !== 'made' ? 'own' : 'made';
       which.onchange = () => fill();
     }
+    dlg.removeEventListener('bc-legend-switch', R.legendRefill);
+    R.legendRefill = () => fill();
+    dlg.addEventListener('bc-legend-switch', R.legendRefill);
     const own = () => which?.value === 'own';
     const show = (i) => {
       const sh = R.sheets[i];
@@ -654,7 +780,7 @@ export function mountRsuSheets(mc) {
     };
     const fill = () => {
       const run = (R.sheetRun = (R.sheetRun || 0) + 1), alive = () => R.sheetRun === run && dlg.open;
-      R.sheets = []; if (paperSel) paperSel.disabled = own();   // MW.269: your own sheets each keep their paper   // a newer fill (another paper) or a closed dialog stops this one
+      R.sheets = []; if (paperSel) paperSel.disabled = own(); if (legendBox) legendBox.disabled = own();   // MW.269: your own sheets each keep their paper   // a newer fill (another paper) or a closed dialog stops this one
       list.replaceChildren(el('li', { className: 'bc-sub', 'data-res-shprogress': '' }, t('res.sh.making')));
       setTimeout(async () => {
         try { await window.bimcraftPicture?.prepareSheet?.(); } catch (e) { /* the sheets go on without pictures */ }

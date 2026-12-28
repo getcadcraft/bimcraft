@@ -8,6 +8,8 @@
  * leaves it. Nothing here edits by itself: each figure carries the call that does the work, so the numbers come from the same code as
  * the Properties fields (wall-square.js setLengthGrow / squareMove, model-grids.js gridSpacingMove), pins and locks refuse the same way.
  *
+ * MW.1784: select one door or window and its distances along the wall appear (tempdims-elev.js alongWall, as in an elevation).
+ *
  * Other modules add figures: registerTempDims(fn), fn(A) -> [{ id, a, b, off, text, value, apply(mm) }] (plan mm; `off` is how far from
  * a-b the line is drawn, along the left of a to b, in mm). The picked grid line does it (model-grids-ui.js).
  *
@@ -15,9 +17,12 @@
  * module's field (openAt). One switch per kind of view [data-tdim-switch] › Plan, Elevations and sections, 3D, kept in this browser.
  */
 import { el } from './ui-util.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { unitFmt } from './object-units.js';   // 0.13 MU.3: an element's own units
-import { changeWallsBy } from './model-ops.js';
+import { changeWallsBy, changeOpening } from './model-ops.js';
+import { alongWall } from './tempdims-elev.js';
+import { wallGeom } from './model-arcs.js';
+import { openingType, openingTypeName } from './opening-types.js';
 import { setLengthGrow, squareMove, lengthFrom, MEASURE_FROM } from './wall-square.js';
 
 const providers = [];
@@ -40,6 +45,35 @@ export function setTempDimsShown(kind, on) {
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], dot = (a, b) => a[0] * b[0] + a[1] * b[1], cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const unit = (v) => { const l = Math.hypot(v[0], v[1]); return l > 0 ? [v[0] / l, v[1] / l] : [1, 0]; };
 const PARALLEL = Math.sin(1 * Math.PI / 180);
+
+// the plan redraws often and the distances need the walls' joined outlines: worked out once per model snapshot and opening
+const measured = new WeakMap();
+function distancesOf(data, w, o) {
+  let per = measured.get(data);
+  if (!per) measured.set(data, per = new Map());
+  if (!per.has(o.guid)) per.set(o.guid, alongWall(data, w, o));
+  return per.get(o.guid);
+}
+
+/** MW.1784: the one picked door or window's distances along its wall, on the side the wall's own figures use. */
+function openingItems(A) {
+  if (A.S.tool !== 'select' || A.S.drag || !A.S.on || A.S.kind === 'rcp' || A.ask('elevationKey')) return [];
+  const keys = A.selectedKeys(), data = A.S.data, pv = A.pv();
+  if (keys.length !== 1 || !data || !pv) return [];
+  const o = data.openings.find((x) => A.kb() + x.id === keys[0]);
+  const w = o && A.wallsHere().find((x) => x.id === o.wall);
+  if (!w) return [];
+  const G = wallGeom(w), side = w.extSide === 'right' ? -1 : 1, px = pv.pxToMm(1);
+  const at = (s) => G.at(s, side * w.t / 2);
+  // a distance too short on screen to be drawn has no figure to click (Properties › From the start still reads it)
+  return distancesOf(data, w, o).filter((d) => d.value >= 18 * px).map((d) => ({ id: d.id, a: at(d.s0), b: at(d.s1), off: side * 18 * px, text: fmtLen(d.value, A.units()), value: d.value, min: 0,
+    apply: (mm) => {
+      const offset = d.offset(mm);
+      if (!d.fits(offset)) { A.host.status(A.t('model.err.nofit'), true); return; }
+      A.commit(changeOpening(o.guid, { offset }), { label: o.name || openingTypeName(openingType(o.typeKey)), verb: A.t('model.verb.moved'), select: keys });
+    } }));
+}
+registerTempDims(openingItems);
 
 export function mountTempDims(modelUi) {
   let A = null;
@@ -133,7 +167,7 @@ export function mountTempDims(modelUi) {
     const apply = () => {
       if (input.value === d.text) { close(); done?.(); return; }   // left as shown: the field holds a rounded figure, nothing moves
       const mm = parseLen(input.value, d.units || A.units());
-      if (!Number.isFinite(mm)) { A.host.status(A.t('model.err.length'), true); input.select(); return; }
+      if (!Number.isFinite(mm)) { A.host.status(lenWhy(A.t), true); input.select(); return; }
       if (!(mm >= d.min)) { A.host.status(t('toosmall', { min: unitFmt(d.units, A.units(), L)(d.min) }), true); input.select(); return; }
       close();
       done?.();

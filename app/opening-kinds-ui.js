@@ -7,7 +7,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
-import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
 import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { openingType, ROOF_WINDOW } from './opening-types.js';
 import { hasGlass, BAR_WIDTH, PIVOT_OFFSET, BLADE_PITCH, PANELS, TRACK_BEYOND, GARAGE_WIDTHS } from './opening-kinds.js';
@@ -46,7 +46,7 @@ export function mountOpeningKinds(modelUi) {
     const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, value: f.kind === 'len' ? unitFmt(units, U(), L)(v) : String(v), [attr]: f.k, 'aria-label': t(f.label) });
     i.addEventListener('change', () => {
       const n = f.kind === 'len' ? parseLen(i.value, units) : Number(i.value.trim() === '' ? NaN : i.value);
-      if (!Number.isFinite(n) || n < (f.min ?? 0) || n > (f.max ?? 1e5) || (f.kind === 'count' && !Number.isInteger(n))) { A.host.status(t('model.err.length'), true); i.value = i.defaultValue; return; }
+      if (!Number.isFinite(n) || n < (f.min ?? 0) || n > (f.max ?? 1e5) || (f.kind === 'count' && !Number.isInteger(n))) { A.host.status(lenWhy(t), true); i.value = i.defaultValue; return; }
       i.defaultValue = i.value;
       set(n);
     });

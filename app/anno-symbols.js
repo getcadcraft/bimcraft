@@ -22,6 +22,8 @@ import { fmtLen, lenMark } from './display-units.js';
 
 export const SYMBOL_CATEGORY = 'annotation_symbol';
 export const TAG_CATEGORY = 'annotation_tag';
+export const SYMBOL_TEXT = 'Text';   // the instance text parameter a placed symbol can say its own words with
+export const SYMBOL_TEXT_MAX = 40;
 export const TAG_FIELDS = ['Mark', 'Type', 'Width', 'Height', 'Size', 'Info'];
 export const VIEW_SYMBOLS_PSET = 'CadCraft_ViewSymbols';
 export const FAMILY_KEY_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
@@ -35,23 +37,31 @@ export const tagHeadFamilies = (w) => familiesOf(w, TAG_CATEGORY);
 export function symbolLookup(w) {
   const seen = new Map();
   let idx = null;
-  return (key) => {
-    if (!seen.has(key)) {
+  return (key, words) => {
+    const id = words ? key + '\n' + words : key;
+    if (!seen.has(id)) {
       let g = null;
-      try { idx ||= familyIndex(w); g = headGeometry(idx.groups.get(key)?.fam); } catch (e) { g = null; }
-      seen.set(key, g);
+      try { idx ||= familyIndex(w); g = headGeometry(idx.groups.get(key)?.fam, words ? { [SYMBOL_TEXT]: words } : {}); } catch (e) { g = null; }
+      seen.set(id, g);
     }
-    return seen.get(key);
+    return seen.get(id);
   };
+}
+/** The text a family's symbol says when the placed symbol has none of its own, or null: the family has no text of its own to type. */
+export function symbolTextOf(w, key) {
+  const p = familyIndex(w).groups.get(key)?.fam?.params?.find((x) => x.key === SYMBOL_TEXT && x.kind === 'text' && x.instance);
+  return p ? String(p.value ?? '') : null;
 }
 
 const mapGeometry = (geom, point, text) => (geom || []).map((it) => (it.kind === 'text' ? { ...it, ...text(it), at: point(it.at) } : { ...it, pts: it.pts.map(point) }));
+/** A text's angle kept readable from the bottom or the right of the sheet: never upside down (texts are centred, so they stay put). */
+const readable = (a) => { const n = ((a % 360) + 360) % 360; return n > 90.001 && n <= 270.001 ? n - 180 : n > 180 ? n - 360 : n; };
 /** The geometry turned anticlockwise about its origin. */
 export function turnGeometry(geom, degrees) {
   const d = Number(degrees) || 0;
   if (!d) return geom;
   const a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  return mapGeometry(geom, (p) => [p[0] * c - p[1] * s, p[0] * s + p[1] * c], (it) => ({ rot: (it.rot || 0) + d }));
+  return mapGeometry(geom, (p) => [p[0] * c - p[1] * s, p[0] * s + p[1] * c], (it) => ({ rot: readable((it.rot || 0) + d) }));
 }
 export const scaleGeometry = (geom, k) => mapGeometry(geom, (p) => [p[0] * k, p[1] * k], (it) => ({ h: it.h * k }));
 /** The box round the drawing, paper mm; a text counts by about its drawn width. Never empty: at least 2 mm round the origin. */

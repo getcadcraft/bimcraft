@@ -10,6 +10,7 @@
  *   wallSpot(walls, p, reach) → { wall, side, offset, at, angle } | null   the nearest wall face (devices sit on it)
  *   readDevices(w) → [{ id, guid, storey, level, kind, tag, circuit, load, height, wall, side, offset, at, angle, controls }]
  *   placeDevice(spec) · changeDevice(guid, ch) · linkLight(switchGuid, lightGuid) · removeDevices(guids) → ops
+ *   planSeat(w, guids, opts) · seatDevices(guids, opts)   MW.1294: placed devices onto the walls of one linked model
  *   syncElectrical(w, storey)   devices on walls follow their wall (res-follow.js); a wall deleted leaves them where they were
  *   deviceSchedule(devs, levels, opts) · circuitSchedule(devs, opts) → { head, rows, total }
  *
@@ -28,7 +29,7 @@ import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readWalls } from './model-walls.js';
 import { ids, val } from './ifc-util.js';
-import { pinGuardGuid } from './pin-core.js';
+import { pinGuard, pinGuardGuid } from './pin-core.js';
 import { t as tr } from './i18n.js';
 import { SYMBOLS } from './res-elec-symbols.js';
 import { isMetric } from './model-units.js';
@@ -141,6 +142,8 @@ function spotOn(w, s, side) {
 
 // ------------------------------------------------------------------------------------------------------------ reading
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+/** A yes/no property as a file reader hands it back (true, "T", ".T."). */
+const yes = (v) => v === true || /^(\.?T\.?|true)$/i.test(String(v));
 export function readDevices(w) {
   const out = [];
   const so = w.storeyOf();
@@ -159,6 +162,7 @@ export function readDevices(w) {
         wall: ps.Wall || '', side: num(ps.Side, 1) < 0 ? -1 : 1, offset: num(ps.Offset) * mm, at: [num(ps.X) * mm, num(ps.Y) * mm], angle: num(ps.Angle) * Math.PI / 180,
         controls: String(ps.Controls || '').split(',').map((x) => x.trim()).filter(Boolean),
         workDepth: num(ps.WorkDepth) * mm, spaceOff: String(ps.SpaceOff || '').trim(),   // a panel's own working-space depth (0 = the project's) and why it has no spaces
+        emergency: yes(ps.Emergency), emergencySet: ps.Emergency !== undefined && ps.Emergency !== null, standby: yes(ps.Standby), standbySet: ps.Standby !== undefined && ps.Standby !== null, standbyKind: String(ps.StandbyKind || '').trim(),   // MW.1299: an emergency load (a device); a standby supply (a panel)
         link: String(ps.HostLink || '').trim(),   // FX.481: the linked model whose wall it sits on ('' = a wall of this model, or none)
         room: readLocation(w, id)?.room || '' });   // BK.22: the room it stands in, as the file holds it (room-lookup.js keeps it up to date)
     }
@@ -264,6 +268,10 @@ export function changeDevice(guid, ch) {
     // a panel's own working-space figure and the reason it has no spaces; 0 and '' put the project's back
     if (Number.isFinite(ch.workDepth) && isBoard(d.kind)) rows.push(['WorkDepth', 'IFCLENGTHMEASURE', round(w.u(ch.workDepth > 0 ? Math.min(5000, Math.max(300, ch.workDepth)) : 0))]);
     if (typeof ch.spaceOff === 'string' && isBoard(d.kind)) rows.push(['SpaceOff', 'IFCLABEL', ch.spaceOff.trim().slice(0, 120) || ' ']);
+    // MW.1299: written only once set, so a file from before stays as it was; unticking writes false
+    if (typeof ch.emergency === 'boolean' && !isBoard(d.kind) && (ch.emergency || d.emergencySet)) rows.push(['Emergency', 'IFCBOOLEAN', ch.emergency]);
+    if (typeof ch.standby === 'boolean' && isBoard(d.kind) && (ch.standby || d.standbySet)) rows.push(['Standby', 'IFCBOOLEAN', ch.standby]);
+    if (typeof ch.standbyKind === 'string' && isBoard(d.kind) && (ch.standbyKind.trim() || d.standbyKind)) rows.push(['StandbyKind', 'IFCLABEL', ch.standbyKind.trim().slice(0, 60)]);
     if (Array.isArray(ch.controls)) {
       if (!isSwitch(d.kind)) fail('res.err.elnotswitch');
       const lights = new Set(readDevices(w).filter((x) => isLight(x.kind)).map((x) => x.guid));
@@ -413,6 +421,54 @@ export function syncLinkedDevices(wallsOf) {
     for (const { d, wall } of offLinked(w, wallsOf)) { writeDevice(w, d, [wall]); idl.push(d.id); }
     return { id: idl[0] ?? null, ids: idl, moved: idl.length };
   });
+}
+
+/**
+ * MW.1294: devices already placed, seated on the walls of ONE chosen linked model. wallsOf(storey, linkId) → that link's walls at the level
+ * (link-source.js linkWallsAt). Each device goes to the nearest face within `reach` mm, on the side it is on now; its mounting height and
+ * circuit stay. Walls of this model and of other links are not looked at. Nothing is written here.
+ * → { writes: [{ d, wall, sp }], seated: [{ guid, moved_mm, wall }], left: [{ guid, why }] }   why: 'reach' | 'ceiling' | 'pinned' | 'gone' | 'level'
+ */
+export const SEAT_REACH = { min: 50, max: 5000, start: 600 };
+export function planSeat(w, guids, { link, reach = SEAT_REACH.start, wallsOf }) {
+  const far = Math.min(SEAT_REACH.max, Math.max(SEAT_REACH.min, Number(reach) || SEAT_REACH.start));
+  const byGuid = new Map(readDevices(w).map((d) => [d.guid, d])), per = new Map(), writes = [], seated = [], left = [];
+  for (const guid of new Set(guids)) {
+    const d = byGuid.get(guid);
+    const why = !d ? 'gone' : DEVICES[d.kind].mount !== 'wall' ? 'ceiling' : !d.storey ? 'level' : '';
+    if (why) { left.push({ guid, why }); continue; }
+    if (!per.has(d.storey)) per.set(d.storey, (wallsOf(d.storey, link) || []).filter((x) => okHostWall(x) && x.link === link));
+    const walls = per.get(d.storey);
+    // already on a wall of this link, within 1 mm of where its side and offset put it: left as it is
+    const host = d.link === link ? walls.find((x) => x.guid === d.wall) : null;
+    if (host) {
+      const L = Math.hypot(host.b[0] - host.a[0], host.b[1] - host.a[1]), q = spotOn(host, Math.min(Math.max(0, d.offset), L), d.side);
+      if (Math.hypot(q[0] - d.at[0], q[1] - d.at[1]) <= 1) { seated.push({ guid, moved_mm: 0, wall: host.guid }); continue; }
+    }
+    const sp = wallSpot(walls, d.at, far);
+    if (!sp) { left.push({ guid, why: 'reach' }); continue; }
+    const id = w.productByGuid(guid);
+    try { if (id !== null && id !== undefined) pinGuard(w, id); } catch (e) { left.push({ guid, why: 'pinned' }); continue; }
+    writes.push({ d, wall: walls.find((x) => x.guid === sp.wall), sp });
+    seated.push({ guid, moved_mm: round(Math.hypot(sp.at[0] - d.at[0], sp.at[1] - d.at[1]), 1), wall: sp.wall });
+  }
+  return { writes, seated, left };
+}
+/** MW.1294: planSeat written in ONE change (one undo step). The result carries `seated` and `left`. */
+export function seatDevices(guids, opts) {
+  return op((w) => {
+    const { writes, seated, left } = planSeat(w, guids, opts);
+    const ids = writeSeatedDevicesIn(w, writes, opts.link);
+    return { id: ids[0] ?? null, ids, seated, left };
+  });
+}
+/** planSeat's writes inside a running writer (res-seat.js writes them with the other parts, MW.1482). → their ids */
+export function writeSeatedDevicesIn(w, writes, link) {
+  for (const { d, wall, sp } of writes) {
+    w.upsertPset(d.id, ELEC_PSET, [['Wall', 'IFCIDENTIFIER', sp.wall], ['Side', 'IFCINTEGER', sp.side], ['Offset', 'IFCLENGTHMEASURE', round(w.u(sp.offset))], ['HostLink', 'IFCIDENTIFIER', String(link)]]);
+    writeDevice(w, { ...d, at: sp.at, angle: sp.angle, wall: sp.wall, side: sp.side, offset: sp.offset }, [wall]);
+  }
+  return writes.map((x) => x.d.id);
 }
 
 // ------------------------------------------------------------------------------------------------------------ schedules

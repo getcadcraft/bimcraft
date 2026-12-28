@@ -95,7 +95,7 @@ export function mountCrop(o) {
 
   // ---- panel ----
   const fmt = (m) => lenMark(m * 1000, getDisplayUnits());
-  const parse = (s) => { const mm = parseLen(String(s).replace(',', '.'), getDisplayUnits()); return Number.isFinite(mm) ? mm / 1000 : NaN; };
+  const parse = (s) => { const mm = parseLen(String(s), getDisplayUnits()); return Number.isFinite(mm) ? mm / 1000 : NaN; };
   function show() {
     const has = !!crop;
     makeBtn.setAttribute('aria-pressed', has && crop.on ? 'true' : 'false');

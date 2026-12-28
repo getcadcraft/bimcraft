@@ -15,7 +15,7 @@ import { ModelWriter } from './model-write.js';
 import { placedItems, moveItems } from './model-move.js';
 import { readBlocks, pullFor, joinOp, releaseOp, rowOf, joinedTo } from './block-connect.js';   // 0.14 MW.447: connectors on placed blocks
 import { current as snapNow } from './snap-core.js';
-import { fmtLen, parseLen, parsePitch, fmtPitch, isMetric } from './model-units.js';
+import { fmtLen, parseLen, parsePitch, fmtPitch, isMetric, lenWhy } from './model-units.js';
 import { interiorView, viewNotes, openingFacts, nicheFacts, interiorSheet, ROOM_SIDES } from './comforts-views.js';
 import { modelTriangles } from './res-views.js';
 import { setPdf, sheetSvg } from './res-sheets.js';   // read only: the drawing set's own PDF and preview writers
@@ -139,7 +139,7 @@ export function mountComforts(modelUi) {
     if (!row.dataset.bound) {
       row.dataset.bound = '1';
       kind?.addEventListener('change', () => { C.dm.kind = DORMER_KINDS.includes(kind.value) ? kind.value : 'gable'; C.dm.pitch = null; show(); A.drawOverlay(); });
-      for (const [inp, k, min] of [[wd, 'width', 600], [ht, 'height', 300], [ov, 'overhang', 0]]) inp?.addEventListener('change', () => { const mm = parseLen(inp.value, A.units()); if (mm >= min) C.dm[k] = mm; else A.host.status(t('model.err.length'), true); show(); A.drawOverlay(); });
+      for (const [inp, k, min] of [[wd, 'width', 600], [ht, 'height', 300], [ov, 'overhang', 0]]) inp?.addEventListener('change', () => { const mm = parseLen(inp.value, A.units()); if (mm >= min) C.dm[k] = mm; else A.host.status(lenWhy(t), true); show(); A.drawOverlay(); });
       pi?.addEventListener('change', () => { const d = parsePitch(pi.value); if (d > 1 && d < 80) C.dm.pitch = d; else A.host.status(t('model.err.pitch'), true); show(); A.drawOverlay(); });
     }
     show();

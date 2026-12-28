@@ -11,7 +11,8 @@
  * Drawn floors and ramps get plan symbols (outline; a ramp's flights, landings and an arrow up with its slope) and
  * Properties; Delete removes them. IFC: model-floors.js, model-ramps.js. Test hook: window.bimcraftFloors = { state }.
  */
-import { readDrawnFloors, placeDrawnFloor, changeDrawnFloor, addFloorOpening, removeFloorOpenings, removeDrawnFloors, polyProblem, FLOOR_USES } from './model-floors.js';
+import { GROUND_MEASURES, gapUnderCorner, readDrawnFloors, placeDrawnFloor, changeDrawnFloor, addFloorOpening, removeFloorOpenings, removeDrawnFloors, polyProblem, FLOOR_USES } from './model-floors.js';
+import { say } from './outside-words.js';   // 0.16 MW.1586
 const useName = (u) => (FLOOR_USES[u] || FLOOR_USES.floor)[0];   // 0.12 (#1987): floor | landing | flat roof
 import { placeFloorArea, changeFloorArea, AREA_DEFAULTS } from './floor-areas.js';   // 0.12.1 DOME.20: raised and sunk areas
 import { cutsOfOwner } from './headroom-cut.js';
@@ -23,25 +24,22 @@ import { rules, onRules } from './rules-hook.js';   // MW.1084: a new ramp start
 import { RULE_SETS, OWN_START, KINDS, DRIVE_START, RULE_FIELDS, ruleSetOf, rulesFor, rampVerdict, handrailsNeeded } from './ramp-rules.js';   // 0.14 MW.344
 import { reshapeRamp } from './model-ramp-curve.js';   // 0.12.1 DOME.13: Properties can turn a straight ramp into a curved one and back
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, fmtArea } from './model-units.js';
+import { fmtLen, parseLen, fmtArea, lenWhy } from './model-units.js';
 import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 import { fallsPart } from './floor-falls-ui.js';   // 0.14 MW.152: falls to drains
+import { mountFloorShape } from './floor-shape-ui.js';   // MW.1655: the slab shaped by points
 import { mountRampGrips } from './ramp-grips-ui.js';   // 0.14 MW.344: grips on a picked straight ramp
 import { mountFloorGrips } from './floor-grips-ui.js';   // 0.12.1 DOME.13 (floorgrips): corner and edge grips on a picked floor
 import { simplify, reshapeDrawnFloor, outlineProblem } from './model-floor-edit.js';
-import { outlineOf, checkOutline } from './floor-outline.js';   // 0.14 MW.490: picked walls and the check on finish
+import { outlineSketch } from './outline-sketch.js';   // the three ways, the arc edge and the check on finish, shared with the other outline tools
+import { outlineRedraw, word } from './outline-redraw.js';   // MW.1642: draw a placed outline again
 
 export function mountFloors(modelUi) {
   const R = {
     floors: [], ramps: [], cuts: [],
     falls: [], drainFor: null,   // 0.14 MW.152: floor-falls-ui.js
     fa: { dir: 'sunk', by: -AREA_DEFAULTS.step },
-    pts: [],            // the outline being drawn (the corners of `items` joined: model-ui keeps this one for the plan and the tests)
-    items: [],          // 0.14 MW.490: what was clicked, in order: { p } a corner | { wall, face } a picked wall
-    way: 'corners', face: 'inner',   // 0.14 MW.490: Corners | Rectangle | Pick walls; the face a picked wall gives
-    rectA: null,        // Rectangle: the first corner
-    problems: [], open: false,   // 0.14 MW.490: what the check found at Finish, drawn on the plan until the next change
     holeFor: null,      // the drawn floor an outline is an opening of
     hover: null,
     rampStart: null,    // the foot of a straight ramp; the CENTRE of a curved one
@@ -52,6 +50,7 @@ export function mountFloors(modelUi) {
   };
   let A = null;
   const t = (...a) => A.t(...a);
+  const rd = outlineRedraw(modelUi);
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
   const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return Math.abs(s / 2); };
@@ -80,44 +79,25 @@ export function mountFloors(modelUi) {
     R.rampFrom = r.kind === 'wheelchair' && has ? rules()?.startTag?.('ramp') || '' : '';
     bindRows();
   }
-  const hintNow = () => hint(R.drainFor && A.S.tool === 'drawfloor' ? FL.hintKey() : A.S.tool === 'ramp' ? (curved() ? (R.rampFoot ? 'model.hint.ramp.c3' : R.rampStart ? 'model.hint.ramp.c2' : 'model.hint.ramp.c1') : R.rampStart ? 'model.hint.ramp2' : 'model.hint.ramp') : R.way === 'pick' ? 'model.hint.fl.pick' : R.way === 'rectangle' ? (R.rectA ? 'model.hint.fl.rect2' : 'model.hint.fl.rect') : R.holeFor ? 'model.hint.flhole' : R.fl.use === 'area' ? 'model.hint.floorarea' : 'model.hint.drawfloor');
+  const hintNow = () => (rd.hintText(A.S.tool) && !sk.hintKey() ? (A.root.querySelector('[data-model-hint]') || {}).textContent = rd.hintText(A.S.tool) : hint((A.S.tool === 'drawfloor' && !R.drainFor && R.way === 'corners' && (R.arcEnd || (R.arcOn && R.pts.length)) && sk.hintKey()) || (R.shapeFor && A.S.tool === 'drawfloor' ? SH.hintKey() : R.drainFor && A.S.tool === 'drawfloor' ? FL.hintKey() : A.S.tool === 'ramp' ? (curved() ? (R.rampFoot ? 'model.hint.ramp.c3' : R.rampStart ? 'model.hint.ramp.c2' : 'model.hint.ramp.c1') : R.rampStart ? 'model.hint.ramp2' : 'model.hint.ramp') : R.way === 'pick' ? 'model.hint.fl.pick' : R.way === 'rectangle' ? (R.rectA ? 'model.hint.fl.rect2' : 'model.hint.fl.rect') : R.holeFor ? 'model.hint.flhole' : R.fl.use === 'area' ? 'model.hint.floorarea' : 'model.hint.drawfloor')));
   const nameOf = (f) => (f.fa ? (f.fa.step > 0 ? 'model.fa.raised' : 'model.fa.sunk') : useName(f.use));
   const thick = () => R.fl.thickness > 0 ? R.fl.thickness : (R.fl.kind === 'wood' ? 12 * 25.4 : 6 * 25.4);
 
   const FL = fallsPart({ R, api: () => A, W, L, hint: () => hintNow() });
+  let SH = null;
   function read() {
     if (!A.ed()) { R.floors = []; R.ramps = []; R.cuts = []; FL.read(); return; }
     try { const w = W(); R.floors = readDrawnFloors(w); R.ramps = readRamps(w); R.cuts = R.ramps.length ? cutsOfOwner(w, RAMPCUT_PSET, 'Ramp', null).map((c) => ({ ...c, storey: w.storeyOf().get(c.host) })) : []; } catch (e) { R.floors = []; R.ramps = []; R.cuts = []; }
     FL.read();
   }
   const at = (p, e) => A.snapFrom(p, e, R.pts.length ? R.pts[R.pts.length - 1] : (A.S.tool === 'ramp' ? (R.rampFoot || R.rampStart) : null)).p;
-  /** 0.14 MW.490: the corners of the items (picked walls joined at their crossings), and what is wrong with them. */
-  function rebuild() {
-    const o = outlineOf(R.items, A.S.data?.walls || []);
-    R.pts = o.points; R.open = !!o.open && !o.closed && R.items.every((i) => i.wall); R.joinErrors = o.errors;
-    R.problems = [];
-  }
-  const rectOf = (a, q) => [a, [q[0], a[1]], q, [a[0], q[1]]];
-  const PROBLEM_KEY = { open: 'model.fl.chk.open', crosses: 'model.fl.chk.crosses', overlap: 'model.fl.chk.overlap', small: 'model.fl.chk.small', parallel: 'model.fl.chk.parallel', far: 'model.fl.chk.far', wall: 'model.fl.pick.curved' };
-  /** Run the check; true when the outline is clean. Problems stay on the plan, the points stay, the status line says which. */
-  function checkNow() {
-    const o = outlineOf(R.items, A.S.data?.walls || []);
-    const open = !!o.open && R.items.every((i) => i.wall);
-    const probs = [...o.errors.map((e) => (e.kind === 'wall' ? { kind: 'wall', key: e.key } : e)), ...checkOutline(o.points, { closed: !open })];
-    R.pts = o.points; R.open = open;
-    R.problems = probs;
-    modelUi.redrawOverlay?.();
-    if (!probs.length) return true;
-    const p = probs[0];
-    A.host.status(t(PROBLEM_KEY[p.kind] || 'model.err.fl.shape', { a: p.edges?.[0] ?? '', b: p.edges?.[1] ?? '' }) + (probs.some((x) => x.kind !== p.kind) ? ' ' + t('model.fl.chk.more', { n: probs.filter((x) => x.kind !== p.kind).length }) : ''), true);
-    return false;
-  }
-  function clear() { R.items = []; R.pts = []; R.problems = []; R.open = false; R.rectA = null; }
+  // 0.14 MW.490: the ways to give the outline, and the check on finish (outline-sketch.js; it keeps items, pts, way, face in R)
+  const sk = outlineSketch({ api: () => A, state: R, done: () => finish(), smallKey: 'model.fl.chk.small', pickHint: 'model.hint.fl.pick', cornersHint: '', rule: (pts) => rd.problem('drawfloor', pts) });
+  const clear = () => sk.clear();
   function finish() {
-    if (R.items.length < 1 || (R.way !== 'pick' && R.pts.length < 3 && !R.items.some((i) => i.wall))) { clear(); hintNow(); return; }
-    if (!checkNow()) { hintNow(); return; }   // stays in the drawing, the points kept
-    const pts = R.pts.slice();
-    clear();
+    const pts = sk.take();   // null: nothing to make, or a problem is marked and the points are kept
+    if (!pts) { hintNow(); return; }
+    if (rd.active('drawfloor')) { rd.finish(A, pts); return; }
     const pr = polyProblem(pts);
     if (pr) { A.host.status(t(pr), true); hintNow(); return; }
     if (R.holeFor) {
@@ -126,19 +106,9 @@ export function mountFloors(modelUi) {
     } else if (R.fl.use === 'area') {   // 0.12.1 DOME.20
       A.commit(placeFloorArea({ storey: levelGuid(), points: pts, step: R.fa.dir === 'raised' ? R.fa.by : -R.fa.by, thickness: R.fl.thickness, kind: '' }), { label: t(R.fa.dir === 'raised' ? 'model.fa.raised' : 'model.fa.sunk'), verb: t('model.verb.drew') });
     } else {
-      A.commit(placeDrawnFloor({ storey: levelGuid(), points: pts, kind: R.fl.kind, use: R.fl.use, thickness: thick(), offset: R.fl.top, typeKey: A.ask('newElementType', 'floor') || '' }), { label: t(useName(R.fl.use)), verb: t('model.verb.drew') });
+      A.commit(placeDrawnFloor({ storey: levelGuid(), points: pts, kind: R.fl.kind, use: R.fl.use, thickness: thick(), offset: R.fl.top, typeKey: A.ask('newElementType', 'floor') || '' }), { label: say(useName(R.fl.use)), verb: t('model.verb.drew') });
     }
     hintNow();
-  }
-  /** Pick walls: the wall under the click, by its own line. */
-  function pickWall(p) {
-    const walls = A.S.data?.walls || [], tol = A.pv().pxToMm(6);
-    const dist = (x) => { const d = [x.b[0] - x.a[0], x.b[1] - x.a[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1, u = Math.max(0, Math.min(1, ((p[0] - x.a[0]) * d[0] + (p[1] - x.a[1]) * d[1]) / L2)); return Math.hypot(p[0] - x.a[0] - d[0] * u, p[1] - x.a[1] - d[1] * u); };
-    const wall = walls.filter((x) => x.storey === A.S.level && dist(x) <= x.t / 2 + tol).sort((x, y) => dist(x) - dist(y))[0] || null;
-    if (!wall) { A.host.status(t('model.fl.pick.nowall'), true); return; }
-    if (wall.bulge) { A.host.status(t('model.fl.pick.curved'), true); return; }
-    if (R.items.some((i) => i.wall === wall.guid)) { A.host.status(t('model.fl.pick.have'), true); return; }
-    R.items.push({ wall: wall.guid, face: R.face }); rebuild(); hintNow();
   }
   /** The ramp spec for a second point q (the way up; its distance in length mode). */
   function rampSpec(q) {
@@ -168,9 +138,11 @@ export function mountFloors(modelUi) {
       k.dataset.bound = '1';
       k.addEventListener('change', () => { R.fl.kind = k.value; R.fl.thickness = 0; bindRows(); });
       // 0.14 MW.490: the three ways to give the outline, the face a picked wall gives, and Finish
-      root.querySelector('[data-fl-way]')?.addEventListener('change', (e) => { R.way = e.target.value; R.rectA = null; if (R.items.length === 1 && R.items[0].p && R.pts.length === 1) clear(); R.problems = []; bindRows(); hintNow(); });
+      root.querySelector('[data-fl-way]')?.addEventListener('change', (e) => { sk.setWay(e.target.value); bindRows(); hintNow(); });
       root.querySelector('[data-fl-face]')?.addEventListener('change', (e) => { R.face = e.target.value; });
       root.querySelector('[data-fl-finish]')?.addEventListener('click', () => { if (A.S.tool === 'drawfloor') finish(); });
+      // 0.16 MW.1586: the uses Balcony and Canopy in the Floor tool's list (added here: their words are not in the language files yet)
+      { const sel = root.querySelector('[data-fl-use]'), area = sel?.querySelector('option[value="area"]'); if (area) for (const u of ['balcony', 'canopy']) if (!sel.querySelector('option[value="' + u + '"]')) area.before(Object.assign(document.createElement('option'), { value: u, textContent: say('model.fl.use.' + u) })); }
       root.querySelector('[data-fl-use]')?.addEventListener('change', (e) => { R.fl.use = e.target.value; R.fl.thickness = 0; bindRows(); hintNow(); });
       root.querySelector('[data-fa-dir]')?.addEventListener('change', (e) => { R.fa.dir = e.target.value; });
       root.querySelector('[data-ramp-cut]')?.addEventListener('change', (e) => { R.ramp.cut = e.target.checked; bindRows(); });
@@ -180,7 +152,7 @@ export function mountFloors(modelUi) {
         e.stopImmediatePropagation(); e.target.value = 'room';
         R.fl.use = 'area'; R.fl.thickness = 0; A.setTool('drawfloor'); bindRows(); hintNow();
       }, true);
-      const len = (sel, fn) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm)) fn(mm); else A.host.status(t('model.err.length'), true); bindRows(); }); };
+      const len = (sel, fn) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm)) fn(mm); else A.host.status(lenWhy(t), true); bindRows(); }); };
       len('[data-fl-thick]', (mm) => { if (mm >= 10) R.fl.thickness = mm; });
       len('[data-fl-top]', (mm) => { R.fl.top = mm; });
       len('[data-ramp-width]', (mm) => { if (mm >= 300) { R.ramp.width = mm; (R.ramp.typed ||= {}).width = true; } });
@@ -205,6 +177,7 @@ export function mountFloors(modelUi) {
     set('[data-fa-dir]', R.fa.dir); set('[data-fa-by]', L(R.fa.by));
     { const i = root.querySelector('[data-ramp-cut]'); if (i) i.checked = !!R.ramp.cut; const h = root.querySelector('[data-ramp-headroom]'); if (h) { h.closest('label').hidden = !R.ramp.cut; set('[data-ramp-headroom]', L(R.ramp.headroom)); h.closest('label').setAttribute('data-bs-toggle', 'tooltip'); h.closest('label').setAttribute('title', t('model.ramp.headroom.tip')); } }
     set('[data-fl-way]', R.way); set('[data-fl-face]', R.face);
+    { const b = root.querySelector('[data-fl-finish]'); if (b && !b.parentElement.querySelector('[data-ol-arc]')) b.before(sk.arcControl()); sk.sync(); }
     { const f = root.querySelector('[data-fl-face]'); if (f) f.closest('label').hidden = R.way !== 'pick'; const b = root.querySelector('[data-fl-finish]'); if (b) b.hidden = R.way === 'rectangle'; }
     set('[data-fl-kind]', R.fl.kind); set('[data-fl-use]', R.fl.use); set('[data-fl-thick]', isArea && !(R.fl.thickness > 0) ? '' : L(thick())); { const i = root.querySelector('[data-fl-thick]'); if (i) i.placeholder = isArea ? t('model.fa.same') : ''; } set('[data-fl-top]', L(R.fl.top));
     set('[data-ramp-width]', L(R.ramp.width)); set('[data-ramp-rise]', L(R.ramp.rise)); set('[data-ramp-top]', R.ramp.top); set('[data-ramp-by]', R.ramp.by || 'slope'); set('[data-ramp-slope]', '1:' + R.ramp.slope);
@@ -301,6 +274,7 @@ export function mountFloors(modelUi) {
     move(p, e) { R.hover = at(p, e); },
     click(p, e) {
       const q = at(p, e);
+      if (A.S.tool === 'drawfloor' && R.shapeFor) { SH.click(q); return; }
       if (A.S.tool === 'drawfloor' && R.drainFor) { FL.click(q); return; }
       if (A.S.tool === 'ramp') {
         if (!R.rampStart) { R.rampStart = q; hintNow(); return; }
@@ -314,58 +288,28 @@ export function mountFloors(modelUi) {
         A.commit(placeRamp(spec), { label: t('model.ramp'), verb: t('model.verb.placed') });
         return;
       }
-      if (R.way === 'pick') { pickWall(p); return; }
-      if (R.way === 'rectangle') {   // two clicks: opposite corners
-        if (!R.rectA) { clear(); R.rectA = q; R.items = [{ p: q }]; rebuild(); hintNow(); return; }
-        if (Math.abs(q[0] - R.rectA[0]) < 1 || Math.abs(q[1] - R.rectA[1]) < 1) { A.host.status(t('model.err.fl.shape'), true); return; }
-        R.items = rectOf(R.rectA, q).map((x) => ({ p: x })); R.rectA = null; rebuild(); finish(); return;
-      }
-      if (R.pts.length >= 3 && R.items.every((i) => i.p) && Math.hypot(q[0] - R.pts[0][0], q[1] - R.pts[0][1]) < A.pv().pxToMm(8)) { finish(); return; }
-      R.items.push({ p: q }); rebuild(); hintNow();
+      sk.click(p, q); if (R.items.length) hintNow();
     },
-    dbl() { if (A.S.tool === 'drawfloor' && !R.drainFor) finish(); },
+    dbl() { if (A.S.tool === 'drawfloor' && !R.drainFor && !R.shapeFor) finish(); },
     key(e) {
       if (A.S.tool === 'drawfloor' && e.key === 'Enter' && R.items.length && !R.drainFor) { finish(); return true; }
-      if (A.S.tool === 'drawfloor' && e.key === 'Backspace' && R.items.length) { R.items.pop(); if (!R.items.length) R.rectA = null; else if (R.rectA) { R.items = []; R.rectA = null; } rebuild(); hintNow(); return true; }
+      if (A.S.tool === 'drawfloor' && e.key === 'Backspace' && R.items.length) { sk.backspace(); hintNow(); return true; }
       return false;
     },
     escape() {
-      if (A.S.tool === 'drawfloor' && (R.items.length || R.holeFor || R.drainFor)) { clear(); R.holeFor = null; R.drainFor = null; hintNow(); return true; }
+      if (A.S.tool === 'drawfloor' && sk.dropArc()) { hintNow(); return true; }
+      if (rd.active('drawfloor')) { clear(); rd.cancel(A); return true; }
+      if (A.S.tool === 'drawfloor' && (R.items.length || R.holeFor || R.drainFor || R.shapeFor)) { clear(); R.holeFor = null; R.drainFor = null; R.shapeFor = null; hintNow(); return true; }
       if (A.S.tool === 'ramp' && R.rampStart) { if (R.rampFoot) R.rampFoot = null; else R.rampStart = null; hintNow(); return true; }
       return false;
     },
-    toolChanged(name) { if (name === 'ramp') applyRampPack(); R.drainFor = null; clear(); R.rampStart = null; R.rampFoot = null; R.hover = null; if (name !== 'drawfloor') R.holeFor = null; bindRows(); for (const m of A.root.querySelectorAll('[data-res-tools], [data-stair-ramp-tools]')) if (m.open) m.open = false; },   // 0.12 DOME.30: the Stairs and ramps menu closes too
+    toolChanged(name) { if (name === 'ramp') applyRampPack(); R.drainFor = null; R.shapeFor = null; clear(); R.arcOn = false; R.rampStart = null; R.rampFoot = null; R.hover = null; if (name !== 'drawfloor') R.holeFor = null; bindRows(); for (const m of A.root.querySelectorAll('[data-res-tools], [data-stair-ramp-tools]')) if (m.open) m.open = false; },   // 0.12 DOME.30: the Stairs and ramps menu closes too
     refresh() { read(); bindRows(); },
     ownKeys(set, k) { for (const r of R.ramps) for (const p of r.parts) set.add(k + p); for (const f of R.floors) set.add(k + f.id); FL.ownKeys(set, k); },
     scene(sc) { scene(sc); FL.scene(sc); },
     overlay(o) {
       if (A.S.tool === 'drawfloor') {
-        const hov = R.way === 'pick' ? null : R.hover;
-        if (hov) o.snap = { p: hov, kind: 'free' };
-        if (R.way === 'rectangle' && R.rectA && hov) {   // 0.14 MW.490: the rectangle follows the pointer
-          const rc = rectOf(R.rectA, hov);
-          o.walls.push(rc); o.points.push(R.rectA);
-          o.hud = { p: hov, text: L(Math.abs(hov[0] - R.rectA[0])) + ' × ' + L(Math.abs(hov[1] - R.rectA[1])) + '\n' + fmtArea(area(rc), A.units()) };
-        } else if (R.pts.length) {
-          const pts = hov ? [...R.pts, hov] : R.pts;
-          o.walls.push(pts.length >= 3 ? pts : []);
-          for (let i = 0; i + 1 < pts.length; i++) o.lines.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
-          for (const q of R.pts) o.points.push(q);
-          if (hov) o.hud = { p: hov, text: L(Math.hypot(hov[0] - R.pts[R.pts.length - 1][0], hov[1] - R.pts[R.pts.length - 1][1])) + (pts.length >= 3 ? '\n' + fmtArea(area(pts), A.units()) : '') };
-          else if (R.way === 'pick' && R.pts.length >= 3 && !R.open) o.hud = { p: R.pts[0], text: fmtArea(area(R.pts), A.units()) };
-        }
-        // what the check found: a ring at each place, and the two edges of an overlap drawn heavy
-        if (R.problems.length) {
-          const r = A.pv().pxToMm(11), hv = A.pv().pxToMm(2.5), P = R.pts;
-          o.symbols = o.symbols || [];
-          for (const pr of R.problems) {
-            if (pr.at) o.symbols.push({ lines: [], lw: 2.5, arcs: [{ c: pr.at, r, a0: 0, a1: 2 * Math.PI }] });
-            if (pr.kind === 'overlap' && pr.edges) for (const n of pr.edges) {
-              const a = P[n - 1], b = P[n % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * hv, ny = (b[0] - a[0]) / l * hv;
-              o.walls.push([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]);
-            }
-          }
-        }
+        sk.overlay(o, R.hover, L);
       } else if (A.S.tool === 'ramp' && curved() && R.rampStart && R.hover && !R.rampFoot) {
         o.lines.push([R.rampStart[0], R.rampStart[1], R.hover[0], R.hover[1]]);
         o.points.push(R.rampStart);
@@ -388,7 +332,7 @@ export function mountFloors(modelUi) {
     pick(key) {
       const k = A.kb();
       const f = R.floors.find((x) => k + x.id === key);
-      if (f) return { kind: 'drawnfloor', guid: f.guid, label: t(nameOf(f)) };
+      if (f) return { kind: 'drawnfloor', guid: f.guid, label: say(nameOf(f)) };
       const ff = FL.pick(key);
       if (ff) return ff;
       const r = R.ramps.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
@@ -402,9 +346,9 @@ export function mountFloors(modelUi) {
       if (it.kind === 'drawnfloor') {
         const f = R.floors.find((x) => x.guid === it.guid);
         if (!f) return null;
-        const run = (ch) => A.commit(changeDrawnFloor(f.guid, ch), kit.one(t(nameOf(f))));
+        const run = (ch) => A.commit(changeDrawnFloor(f.guid, ch), kit.one(say(nameOf(f))));
         if (f.fa) {   // 0.12.1 DOME.20: a raised or sunk area
-          const area0 = (ch) => A.commit(changeFloorArea(f.guid, ch), kit.one(t(nameOf(f))));
+          const area0 = (ch) => A.commit(changeFloorArea(f.guid, ch), kit.one(say(nameOf(f))));
           const sgn = f.fa.step > 0 ? 1 : -1;
           kit.field(t('model.fa.dir'), kit.select([['sunk', t('model.fa.dir.sunk')], ['raised', t('model.fa.dir.raised')]], sgn > 0 ? 'raised' : 'sunk', 'data-mp-fadir', (v) => area0({ step: (v === 'raised' ? 1 : -1) * Math.abs(f.fa.step) })));
           kit.field(t('model.fa.by'), kit.lenInput(Math.abs(f.fa.step), 'data-mp-faby', (mm) => area0({ step: sgn * Math.abs(mm) }), { min: 1 }));
@@ -412,12 +356,23 @@ export function mountFloors(modelUi) {
         A.ask('drawnFloorFrame', f, kit, run);   // 0.12 DOME.30: Construction (floor-frame-ui.js)
         A.ask('drawnFloorType', f, kit, run);   // 0.10 BK.24 (bk-r3-types-10): the floor's layered type (element-types-ui.js)
         kit.field(t('model.fl.kind'), kit.select([['concrete', t('model.floor.concrete')], ['wood', t('model.floor.wood')]], f.kind, 'data-mp-flkind', (v) => run({ kind: v })));
-        if (!f.fa) kit.field(t('model.fl.use'), kit.select([['floor', t('model.fl.use.floor')], ['landing', t('model.fl.use.landing')], ['roof', t('model.fl.use.roof')]], f.use, 'data-mp-fluse', (v) => run({ use: v })));
+        if (!f.fa) kit.field(t('model.fl.use'), kit.select([['floor', t('model.fl.use.floor')], ['landing', t('model.fl.use.landing')], ['roof', t('model.fl.use.roof')], ['balcony', say('model.fl.use.balcony')], ['canopy', say('model.fl.use.canopy')]], f.use, 'data-mp-fluse', (v) => run({ use: v })));
         kit.field(t('model.fl.thick'), kit.lenInput(f.thickness, 'data-mp-flthick', (mm) => run({ thickness: mm }), { min: 10 }));
-        if (!f.fa) kit.field(t('model.fl.top'), kit.lenInput(f.offset, 'data-mp-fltop', (mm) => run({ offset: mm }), { any: true }));
+        if (!f.fa) {   // MW.1182 Top: at the level (with its offset) or on the site's ground
+          kit.field(t('model.fl.topmode'), kit.select([['level', t('model.fl.topmode.level')], ['ground', t('model.fl.topmode.ground')]], f.ground ? 'ground' : 'level', 'data-mp-fltopmode', (v) => run({ ground: v === 'ground' ? {} : null })));
+          if (!f.ground) kit.field(t('model.fl.top'), kit.lenInput(f.offset, 'data-mp-fltop', (mm) => run({ offset: mm }), { any: true }));
+          else {
+            const set = (ch) => run({ ground: ch });
+            kit.field(t('model.fl.ground.at'), kit.select(GROUND_MEASURES.map((m) => [m, t('model.fl.ground.at.' + m)]), f.ground.measure, 'data-mp-flgroundat', (v) => set({ measure: v })));
+            kit.field(t('model.fl.ground.above'), kit.lenInput(f.ground.above, 'data-mp-flgroundabove', (mm) => set({ above: mm }), { any: true }));
+            kit.rows.push(el('dt', {}, t('model.fl.ground.top')), el('dd', { 'data-mp-fltopnow': '' }, L(f.offset)));
+            const gap = f.ground.state === 'noground' ? null : gapUnderCorner(W(), f);
+            kit.rows.push(el('dt', {}, t('model.fl.ground.corner')), el('dd', { 'data-mp-flcorner': '' }, gap === null ? t('advice.floor.noground') : t(gap >= 0 ? 'model.fl.ground.below' : 'model.fl.ground.buried', { d: L(Math.abs(gap)) })));
+          }
+        }
         else {
           const host = R.floors.find((x) => x.guid === f.fa.host) || (A.S.data.derived?.floors || []).find((x) => x.guid === f.fa.host);
-          kit.field(t('model.fa.edge'), kit.lenInput(f.fa.edge, 'data-mp-faedge', (mm) => A.commit(changeFloorArea(f.guid, { edge: mm }), kit.one(t(nameOf(f)))), { min: 3 }));
+          kit.field(t('model.fa.edge'), kit.lenInput(f.fa.edge, 'data-mp-faedge', (mm) => A.commit(changeFloorArea(f.guid, { edge: mm }), kit.one(say(nameOf(f)))), { min: 3 }));
           kit.rows.push(el('dt', {}, t('model.fa.cutfrom')), el('dd', { 'data-mp-fahost': '' }, t(host ? 'model.fa.cutfrom.yes' : 'model.fa.cutfrom.gone')));
           // a guard round the edge, as a rail or a half wall (the Rail or half wall tool's own elements): round the area's surface when raised, round the pit at the floor's when sunk
           const ring = [...f.points, f.points[0]], base = Math.max(f.offset, f.fa.hostTop), storey = A.S.data.levels.find((l) => l.id === f.storey)?.guid;
@@ -439,11 +394,16 @@ export function mountFloors(modelUi) {
           go.setAttribute('data-bs-toggle', 'tooltip'); go.setAttribute('title', t('model.fl.simplify.tip'));
           kit.field(t('model.fl.simplify'), kit.lenInput(R.simpTol, 'data-mp-flsimptol', (mm) => { if (mm > 0) R.simpTol = mm; }, { min: 1 }), go);
         }
+        kit.field('', kit.button(t('model.ce.redraw'), 'data-mp-olredraw', () => rd.start(A, {
+          tool: 'drawfloor', guid: f.guid, key: A.kb() + f.id, points: f.points, levelId: f.storey, hint: 'model.redraw.hint.floor',
+          rule: (pts) => outlineProblem(pts, f.points, f.openings), op: (pts) => reshapeDrawnFloor(f.guid, pts), label: () => say(useName(f.use)),
+        })));
         kit.field(t('model.fl.openings'), kit.button(t('model.fl.addhole'), 'data-mp-flhole', () => { A.setTool('drawfloor'); R.holeFor = f.guid; hintNow(); }));
         kit.field(t('model.fa.mode'), kit.button(t('model.fa.add'), 'data-mp-faadd', () => { R.fl.use = 'area'; R.fl.thickness = 0; A.setTool('drawfloor'); bindRows(); hintNow(); }));
         f.openings.forEach((o, i) => kit.field(t('model.fl.openingn', { n: i + 1, a: fmtArea(area(o.points), A.units()) }), kit.button(t('model.fl.delhole'), 'data-mp-fldelhole', () => A.commit(removeFloorOpenings([o.guid]), kit.one(t('model.fl.opening'))))));
+        SH.props(f, kit);   // MW.1655
         FL.props(f, kit);   // 0.14 MW.152
-        return { title: t(nameOf(f)) };
+        return { title: say(nameOf(f)) };
       }
       if (it.kind === 'ramp') {
         const r = R.ramps.find((x) => x.guid === it.guid);
@@ -501,6 +461,7 @@ export function mountFloors(modelUi) {
   });
   onRules(() => { applyRampPack(); });   // MW.1084
   mountRampGrips(modelUi, R);   // 0.14 MW.344
+  SH = mountFloorShape(modelUi, R, { W, L, hint: () => hintNow() });   // MW.1655: before the outline grips, so a shape point's grip is the point's
   mountFloorGrips(modelUi, R);   // 0.12.1 DOME.13: after the floors' own extension, so its picks and plan symbols come first
   if (typeof window !== 'undefined') window.bimcraftFloors = { state: R };   // for tests
   return { state: R };

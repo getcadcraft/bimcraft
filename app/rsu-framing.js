@@ -4,6 +4,7 @@
  * mountRsuFraming(ctx) is called once by mountRes(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountRes() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { loopAt, labelPoint } from './model-rooms.js';
 import { wallType } from './model-walls.js';
 import { frameHosts, changeFraming, keepPiece, LUMBER, lumberList } from './res-framing.js';
@@ -28,7 +29,7 @@ export function mountRsuFraming(ctx) {
     if (best) return best;
     const D = ctx.A.S.data?.derived;
     for (const rf of (D?.roofs || []).filter((x) => x.storey === ctx.A.S.level || (ctx.A.S.data.levels.find((l) => l.guid === x.walls)?.id === ctx.A.S.level))) {
-      const lv = ctx.A.S.data.levels.find((l) => l.guid === rf.walls), loops = lv && ctx.A.loopsOf(lv.id), o = loops && loopAt(loops.outlines, rf.seed);
+      const lv = ctx.A.S.data.levels.find((l) => l.guid === rf.walls), loops = lv && ctx.A.loopsOf(lv.id), o = loops && roofOutline(rf, loops);
       if (o && ctx.inRun(p, o.poly) && rf.storey === ctx.A.S.level) return { kind: 'roof', guid: rf.guid, poly: o.poly, label: t('res.fr.of.roof') };
     }
     for (const fl of (D?.floors || []).filter((x) => x.storey === ctx.A.S.level)) {

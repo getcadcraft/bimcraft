@@ -21,7 +21,7 @@
  * Kind, Type, Storey, quantities, lists, enumerations and the building tools' own CadCraft_ sets are read only.
  */
 import { ModelWriter } from './model-write.js';
-import { ids, val } from './ifc-util.js';
+import { ids, val, isTextType } from './ifc-util.js';
 import { tableCsv } from './ifc-qto.js';
 import { readCsv, readXlsx } from './interop/tabular.js';
 import { writeXlsx } from './tables/xlsx.js';
@@ -44,7 +44,7 @@ const SKIP_CLASS = /^Ifc(OpeningElement|OpeningStandardCase|VoidingFeature|Proje
 const baseClass = (c) => c.replace(/(StandardCase|ElementedCase)$/, '');
 const classOf = (api, mid, line) => String(line?.constructor?.name || api.GetNameFromTypeCode(line?.type) || '');
 const textOf = (v) => (v === null || v === undefined ? '' : String(v?.value ?? v));
-const kindOfType = (type) => (/BOOLEAN|LOGICAL/.test(type) ? 'yes-no' : type !== 'IFCDESCRIPTIVEMEASURE' && /REAL|INTEGER|MEASURE|NUMERIC|COUNT|RATIO|TIMESTAMP/.test(type) ? 'number' : 'text');
+const kindOfType = (type) => (/BOOLEAN|LOGICAL/.test(type) ? 'yes-no' : !isTextType(type) && /REAL|INTEGER|MEASURE|NUMERIC|COUNT|RATIO|TIMESTAMP/.test(type) ? 'number' : 'text');
 const isInternal = (set) => set.startsWith('CadCraft_') && set !== TAGS_PSET;
 const colName = (set, prop) => set + '.' + prop;
 

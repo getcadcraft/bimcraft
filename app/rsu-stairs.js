@@ -6,7 +6,7 @@
  */
 import { rules } from './rules-hook.js';
 import { steelPreview } from './steelstair-bim.js';
-import { stairLayout, changeStair, STAIR_KINDS, stairErrorKey, BUILT_AS, BUILT_DEFAULT, STRINGER_DEPTH, U_TURNS } from './res-stair.js';
+import { canFootOnGround, stairLayout, changeStair, STAIR_KINDS, stairErrorKey, BUILT_AS, BUILT_DEFAULT, STRINGER_DEPTH, U_TURNS } from './res-stair.js';
 import { libraryTypes, typeFromItem as fenceTypeFromItem } from './fence/index.js';
 import { placeFenceParts, pathPieces, radiusThrough } from './fence-bim.js';
 import { bulgeThrough } from './model-arcs.js';
@@ -286,6 +286,15 @@ export function mountRsuStairs(ctx) {
     // 0.12.1 DOME.13: Top and Rise as the Ramp's Properties have them (to the level above | up a rise)
     kit.field(t('model.ramp.top'), kit.select([['level', t('model.ramp.top.level')], ['rise', t('model.ramp.top.rise')]], st.top === 'rise' ? 'rise' : 'level', 'data-mp-sttop', (v) => run(v === 'rise' ? { top: 'rise', rise: Lt0?.height || st.rise || 610 } : { top: 'level' })));
     if (st.top === 'rise') kit.field(t('model.ramp.rise'), kit.lenInput(st.rise, 'data-mp-strise', (mm) => run({ top: 'rise', rise: mm }), { min: 100 }));
+    // MW.1182 Bottom: at the level, or on the site's ground (the top stays where it is)
+    {
+      const can = canFootOnGround(st.kind);
+      const sel = kit.select([['level', t('res.st.bottom.level')], ['ground', t('res.st.bottom.ground')]], st.groundFoot ? 'ground' : 'level', 'data-mp-stbottom', (v) => run({ groundFoot: v === 'ground' }));
+      if (!can) sel.disabled = true;
+      kit.field(t('res.st.bottom'), sel);
+      if (!can) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-stbottomwhy': '' }, t('res.err.groundfoot.kind')));
+      else if (st.groundFoot && st.footState !== 'ok') kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-stfootstate': st.footState }, t('advice.stair.' + (st.footState === 'buried' ? 'buried' : 'noground'))));
+    }
     kit.field(t('res.st.risermax'), kit.lenInput(st.riserMax, 'data-mp-strisermax', (mm) => run({ riserMax: mm }), { min: 100 }));
     kit.field(t('res.st.tread'), kit.lenInput(st.tread, 'data-mp-sttread', (mm) => run({ tread: mm }), { min: st.kind === 'spiral' ? 100 : 150 }), st.kind === 'spiral' ? el('span', { className: 'bc-sub' }, ' ' + t('comforts.st.onwalk')) : null);
     if (st.kind === 'curved') {

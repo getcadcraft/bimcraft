@@ -301,6 +301,11 @@ export async function autorouteMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
     fs.writeFileSync(path.join(dir, 'autoroute-ahu-3-terminals-plan.svg'), svg);
     console.log('  wrote fixtures/mep-route/autoroute-ahu-3-terminals.ifc (' + bytes.length + ' bytes) and its plan .svg');
   }
+  // MW.1601: ducts have no routing choices; a pipe system's choice is not written on them
+  {
+    const B = await import(path.join(APP, 'mep/bearings-model.js'));
+    ok(B.BEARING_DEFAULT.runs === 'grid' && B.systemRows({}).map((r) => r[2]).join() === 'GRID,ONE90', 'MW.1601: the pipe choices default to the grid and one 90 degree elbow');
+  }
   console.log((bad ? 'FAILED ' : 'passed ') + good + ' / ' + (good + bad));
   return bad ? 1 : 0;
 }

@@ -36,6 +36,7 @@ try {
     await T.planClick(-6000, 0); await T.planClick(6000, 0); await page.keyboard.press('Escape'); await T.settled(); await page.waitForTimeout(1500);
     const b = await outside(); console.log('   with the straight wall across: ' + JSON.stringify(b));
     await shot('1b-across');
+    console.log('   wall types: ' + await page.evaluate(() => window.bimcraftPlan.state.data.walls.map((w) => w.typeKey + (w.bulge ? ' (arc)' : '')).join(', ')));
     ok(!a.err && !b.err && b.n === a.n, 'the interior wall across the circle does not add an outside wall', a.n + ' -> ' + b.n);
   }
   if (want(3)) {
@@ -78,6 +79,11 @@ try {
     // where the run labels are: the overlay's room labels (size + system) at the middle of each run, to the left of its longest piece
     const labels = await page.evaluate(() => { const o = window.bimcraftPlan.view.overlay; return (window.bimcraftMep?.labels?.() || []); }).catch(() => []);
     console.log('   run labels: ' + JSON.stringify(labels));
+    // FX.1381: both runs were drawn so that their label stands on the left: the marks go to the other side
+    const pipes = M.filter((m) => m.of === 'pipe');
+    ok(pipes.length === 2 && pipes.every((m) => m.offset[1] < 0), 'each pipe mark stands on the other side of its run than the run label', pipes.map((m) => m.offset));
+    await page.evaluate(() => { const pv = window.bimcraftPlan.view; pv.fit({ x0: 1500, y0: 1500, x1: 4500, y1: 4500 }); pv.render(); });
+    await shot('4c-close');
   }
 } catch (e) { ok(false, 'script error: ' + e.message); }
 await T.finish();

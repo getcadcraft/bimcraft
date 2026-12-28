@@ -12,6 +12,14 @@ With a scan open (a point cloud such as PLY, E57 or LAS, or a mesh such as OBJ),
 
 Nothing is drawn until you accept it. The walls and doors come as a list of proposals (they are Suggest-mode changes): keep the ones that are right, reject the others, and everything you keep is drawn in one undo step. The rooms appear by themselves.
 
+## Draw a wall on a scanned face
+
+In the lab build (0.16). With a point cloud open, the slice is shown on the plan ({{ui:Scan}} › {{ui:Show the slice on the plan}}). Start the Wall tool and move near a wall in the scan: the pointer catches on the face line fitted through the points ({{ui:Scan wall face}}). Two clicks on one face draw a wall that lies on that line. Switch the catch off under {{ui:Settings}} › {{ui:BimCraft}} › {{ui:Snapping}}, row {{ui:Scan wall faces}}, or untick it in the list from the arrow beside {{ui:Object snaps}}. The line is a fit through the points, not a survey: a diagonal or curved wall gives none.
+
+## Levels from a scan: three ways
+
+In the lab build (0.16), with the Point clouds and Scan to BIM add-ons on: levels from the floors a scan shows ({{ui:Make levels}}), levels at its ceilings (tick {{ui:Level at the ceiling}}), or a level picked by a click on the scan in 3D ({{ui:Pick a level in 3D}}). The steps are in the help of the Scan to BIM add-on.
+
 ## What it checks
 
 Walls that do not close, wall runs shorter than a wall is thick, and a door-sized gap with no wall around it are reported as Problems with a position, so you can look at the scan there.

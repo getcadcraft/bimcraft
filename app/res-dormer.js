@@ -28,6 +28,7 @@
  * through the slab; CadCraft_DormerCut (Dormer = its GlobalId). When the roof is made again (its walls moved), the dormer is
  * made again on the new face; a roof that is gone takes its dormers with it.
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readDerived, storeyLoops } from './model-slabs.js';
@@ -56,7 +57,7 @@ export function roofPlans(w, storey = null, ctx = {}) {
     const wallsLv = levels.find((l) => l.guid === r.walls);
     if (!wallsLv) continue;
     const L = storeyLoops(w, wallsLv.id);
-    const outline = loopAt(L.outlines, r.seed);
+    const outline = roofOutline(r, L);
     if (!outline) continue;
     const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wallsLv.height;
     const plate = Number.isFinite(r.plate) && r.plate > 0 ? r.plate : top;

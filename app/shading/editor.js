@@ -235,8 +235,20 @@ export class NodeEditor {
   paramField(n, p, key) {
     const { el, t, words } = this;
     const fid = 'cc-ne-' + n.id + '-p-' + p.id, v = n.params[p.id];
-    const set = (val) => this.commit('shading.ed.undo_setting', () => { this.node(n.id).params[p.id] = val; });
-    const row = (ctrl) => el('div', { className: 'cc-ne-row is-param' }, el('label', { for: fid }, words.param(p.id)), ctrl);
+    // MW.1585: a `group` of fields stays equal while the node's link switch is on; the switch makes them equal to the first when it goes on
+    const set = (val) => this.commit('shading.ed.undo_setting', () => {
+      const node = this.node(n.id), params = this.types.get(n.type).params, mates = (g) => params.filter((q) => q.group === g);
+      node.params[p.id] = val;
+      if (p.group && params.some((q) => q.link === p.group && node.params[q.id])) for (const q of mates(p.group)) node.params[q.id] = val;
+      if (p.link && val) { const m = mates(p.link); for (const q of m) node.params[q.id] = node.params[m[0].id]; }
+    });
+    const off = p.off && n.params[p.off[0]] === p.off[1];
+    const row = (ctrl) => {
+      const r = el('div', { className: 'cc-ne-row is-param' }, el('label', { for: fid }, words.param(p.id)), ctrl);
+      if (!off) return r;
+      ctrl.disabled = true;
+      return [r, el('p', { className: 'mc-note cc-ne-off', dataset: { neOff: p.id } }, words.off(p.id))];
+    };
     if (p.kind === 'enum') {
       const s = el('select', { id: fid, className: 'mc-select cc-ne-sel', dataset: { neKey: key } }, p.options.map((o) => el('option', { value: o }, words.option(o))));
       s.value = v; s.addEventListener('change', () => set(s.value));

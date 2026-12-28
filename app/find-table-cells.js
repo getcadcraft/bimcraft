@@ -254,7 +254,7 @@ export function editCells(ed, edits, { units = getDisplayUnits(), scope = null, 
     if (text === now || (now && still(text, e.guid, cell.mm))) { out.same++; continue; }
     if (!cell) { skip(e, 'nosize'); continue; }
     if (cell.why) { skip(e, cell.why); continue; }
-    const mm = text ? parseLen(text, unitsFor(e.guid)) : NaN;
+    const mm = text ? parseLen(text, unitsFor(e.guid), { math: false }) : NaN;
     if (!Number.isFinite(mm)) { skip(e, 'length'); continue; }
     const kind = s.kinds.get(e.guid)?.kind;
     const min = kind === 'opening' || (kind === 'wall' && e.colId === 'Size.Height') ? 100 : 10;
@@ -339,7 +339,7 @@ export function editCells(ed, edits, { units = getDisplayUnits(), scope = null, 
   for (const [key, g] of shared) {
     if (g.values.size > 1) { for (const { e } of g.items) skip(e, 'conflict'); continue; }
     const b = g.build();
-    const cellsNow = () => g.items.map(({ e, old }) => change(e, old, e.colId === 'Material' ? b.material.name : fmtFor(e.guid)(parseLen(String(e.value).trim(), unitsFor(e.guid)))));
+    const cellsNow = () => g.items.map(({ e, old }) => change(e, old, e.colId === 'Material' ? b.material.name : fmtFor(e.guid)(parseLen(String(e.value).trim(), unitsFor(e.guid), { math: false }))));
     if (key.startsWith('thick|')) add(b.fn, cellsNow());
     else if (b.family !== undefined) {
       if (!sizeOfType.has(b.family)) sizeOfType.set(b.family, { values: { ...b.values }, peers: b.peers, cells: [] });

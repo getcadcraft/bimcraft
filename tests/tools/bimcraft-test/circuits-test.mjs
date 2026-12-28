@@ -221,8 +221,8 @@ export async function circuitsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.modelChange(C.setElecSettings({ loadFactor: 1 }), { label: 'factor back to 1' });
   const env = { ed: () => ed, apply: async (label, op) => ed.modelChange(op, { label: 'Assistant: ' + label }) };
   const tools = AG.circuitTools(env), T = Object.fromEntries(tools.map((x) => [x.name, x]));
-  const names = ['circuits_list', 'circuits_check', 'panel_schedule_get', 'circuit_add', 'circuit_change', 'circuit_devices_set', 'circuits_delete', 'circuits_convert', 'circuit_settings_set'];
-  ok(tools.length === 9 && names.every((n) => T[n]), 'nine tools');
+  const names = ['circuits_list', 'circuits_check', 'panel_schedule_get', 'circuit_add', 'circuit_change', 'circuit_devices_set', 'circuits_delete', 'circuits_convert', 'circuit_settings_set', 'electrical_outage'];
+  ok(tools.length === 10 && names.every((n) => T[n]), 'ten tools');
   const checks = tools.map((x) => [x.name, CT.checkTool(x, { app: 'bimcraft' })]);
   ok(checks.every(([, r]) => !r.errors.length && !r.warnings.length), 'the contract checker finds no error or warning', checks.map(([n, r]) => n + ': ' + [...r.errors, ...r.warnings].join('; ')).filter((s) => s.length > 24).join(' | '));
   ok(tools.filter((x) => x.group === 'edit').every((x) => x.rollbackPreview) && tools.filter((x) => x.group === 'read').every((x) => x.untrusted === true), 'every edit has a preview, every read is marked as content');

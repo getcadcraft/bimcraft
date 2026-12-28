@@ -13,6 +13,7 @@
  *   conduitFor(type, cables, limits) → the smallest trade size that holds them, or null
  *   trayFill({ widthMm, depthMm, cables, mode: 'area' | 'layer', maxPct, layers }) → { pct, usedMm2, limitPct, layerMm, ok, ... }
  *   routeCables(graph, carriers, cables, points) → per cable { runs: [{ run, mm }], lengthMm, found }
+ *   pathOf(graph, route, ends) → the routed cable's points, bends and runs
  *   fillByRun(cables, routes, runInfo) → per run { cables, fill }
  *   scheduleRows(cables, routes, opts) + scheduleCsv(rows)  ·  parseCablesCsv(text) → cables
  */
@@ -104,6 +105,50 @@ export function routeCables(graph, cables, nodeOf = graph.nodeOf) {
     out.set(c.tag, { found: true, lengthMm: p.length, runs: [...byRun].map(([run, mm]) => ({ run, mm })), segs: p.segs.map((s) => s.id) });
   }
   return out;
+}
+
+const gap3 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0));
+/**
+ * The path a routed cable takes, walked through the graph it was routed on. ends = { from: [x, y, z], to: [x, y, z], fromKey } (mm; fromKey
+ * is the key `from` had among the graph's points). → { points: [{ p, hop? }], bends: [{ p, angleDeg }], runs: [{ run, mm }], hopsMm } or null
+ * when the route was not found. The first and last points are the cable's own ends; a short hop from an end to its carrier is marked `hop`.
+ * A bend is a turn of more than 1 degree between two legs that lie in carriers: the hops, and the small step where two runs do not quite
+ * meet, are not bends of a tray or conduit.
+ */
+export function pathOf(graph, route, ends) {
+  if (!route?.found) return null;
+  const segOf = new Map(graph.segs.map((s) => [s.id, s]));
+  const points = [], legs = [];   // legs: the pieces that lie inside a carrier
+  let node = graph.nodeOf?.[ends.fromKey], last = null;
+  const push = (p) => { if (last && gap3(last, p) <= 0.5) return false; points.push({ p: [p[0], p[1], p[2] || 0] }); last = points[points.length - 1].p; return true; };
+  push(ends.from);
+  for (const id of route.segs) {
+    const s = segOf.get(id);
+    if (!s) continue;
+    // entered at `b` → walk its points backwards; a fixed list of runs need not chain, so the nearer end is the way in
+    const back = s.b === node && s.a !== node ? true : s.a === node ? false : !!last && gap3(last, s.verts[s.verts.length - 1]) < gap3(last, s.verts[0]);
+    const verts = back ? s.verts.slice().reverse() : s.verts;
+    node = back ? s.a : s.b;
+    push(verts[0]);
+    for (let i = 1; i < verts.length; i++) { const a = last; if (push(verts[i])) legs.push([a, last]); }
+  }
+  const pushed = push(ends.to);
+  // a hop is what lies between an end and the first or last carrier point
+  let hopsMm = 0;
+  const hop = (end, near) => { if (!end.hop) hopsMm += gap3(end.p, near.p); end.hop = true; };
+  if (points.length > 1) {
+    if (!legs.length || legs[0][0] !== points[0].p) hop(points[0], points[1]);
+    if (pushed && legs.length) hop(points[points.length - 1], points[points.length - 2]);
+  }
+  const bends = [];
+  for (let i = 1; i < legs.length; i++) {
+    const [a, b] = legs[i - 1], [c, d] = legs[i];
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+    const cos = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v));
+    const angleDeg = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+    if (angleDeg > 1) bends.push({ p: b, angleDeg });
+  }
+  return { points, bends, runs: route.runs.map((r) => ({ ...r })), hopsMm };
 }
 
 /** Fill of every carrier run: runInfo[run] = { kind: 'tray' | 'conduit', widthMm, depthMm, type, size, label, mode?, maxPct? }. */

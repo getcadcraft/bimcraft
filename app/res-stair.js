@@ -33,6 +33,8 @@ import { syncCut, floorsAbove } from './headroom-cut.js';
 import { t as tr } from './i18n.js';
 import { FLOOR, CEIL, stairAdvice, spiralAdvice, advise } from './draw-advice.js';   // 0.10 BK.73: unusual sizes are advised, not refused
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { groundLookup, readTerrain } from './res-terrain.js';   // 0.16 MW.1182: a stair whose foot ends on the ground
+import { addGroundFollower } from './ground-followers.js';
 
 const IN = 25.4;
 export const STAIR_PSET = 'CadCraft_Stair', WELL_PSET = 'CadCraft_StairWell';
@@ -72,12 +74,22 @@ export function stairLayout(spec0) {
   const L = stairLayoutBase(spec0);
   const built = spec0.kind === 'spiral' || L.error ? 'solid' : BUILT_AS.includes(spec0.built) ? spec0.built : 'solid';
   if (built !== 'solid') L.built = builtSolids(L, built, spec0);
+  if (!L.error && spec0.baseOffset) raiseLayout(L, spec0.baseOffset);   // MW.1182: a foot on the ground starts below (or above) the level
   return L;
+}
+/** Every height of a layout moved by `dz`, so plans, sections, the stairwell and the file read them from the stair's level. */
+function raiseLayout(L, dz) {
+  for (const pc of L.pieces) {
+    if (pc.kind === 'post') { pc.z0 += dz; pc.z1 += dz; continue; }
+    for (const e of pc.kind === 'landing' ? [pc] : pc.treads || []) { e.z += dz; if (e.solids) e.solids = e.solids.map((b) => ({ ...b, z0: b.z0 + dz })); }
+  }
+  L.sides = L.sides.map((side) => side.map((q) => [q[0], q[1], q[2] + dz]));
+  L.base = dz;
 }
 function stairLayoutBase(spec0) {
   const s = { ...STAIR_DEFAULTS, ...(spec0.kind === 'spiral' ? SPIRAL_DEFAULTS : {}), ...spec0 };
   const H = s.height, w = s.width, d = s.tread;
-  const n = Math.max(2, Math.ceil(H / s.riserMax - 1e-9)), r = H / n, T = n - 1;
+  const n = Math.max(2, Math.ceil(H / s.riserMax - 1e-9), s.minRisers || 0), r = H / n, T = n - 1;   // minRisers: MW.1182, the count the ground foot search settled on
   const a0 = (s.angle || 0) * Math.PI / 180, u = [Math.cos(a0), Math.sin(a0)], nl = [-u[1], u[0]];
   const tSide = s.turn === 'right' ? -1 : 1;   // the turn's side, in the stair's own t (left = +t)
   const P = (si, ti) => [s.start[0] + u[0] * si + nl[0] * ti, s.start[1] + u[1] * si + nl[1] * ti];
@@ -102,7 +114,9 @@ function stairLayoutBase(spec0) {
   } else {
     const uw = s.kind === 'u' && s.uturn === 'winders';   // MW.877: a U stair turned by two quarter turns of three winders
     const turnTreads = uw ? 6 : s.kind === 'winder' ? 3 : 1;
-    const before = Math.max(1, Math.min(T - turnTreads - 1, Math.round((T - turnTreads) * s.split)));
+    // MW.1182: with the foot on the ground the flight above the turn keeps its treads (keepAfter), so the top end does not move
+    const before = s.keepAfter > 0 ? T - turnTreads - s.keepAfter : Math.max(1, Math.min(T - turnTreads - 1, Math.round((T - turnTreads) * s.split)));
+    if (before < 1) return { error: 'res.err.stairshort', n, riser: r, tread: d };
     const after = T - before - turnTreads;
     if (after < 1) return { error: 'res.err.stairshort', n, riser: r, tread: d };
     const S0 = before * d;
@@ -408,6 +422,7 @@ function curvedLayout(s, { n, r, T, w, ins, pieces, sides, walk, flight }) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ reading
+const isTrue = (v) => v === true || /^(\.?T\.?|true)$/i.test(String(v ?? ''));
 const NUM = ['StartX', 'StartY', 'Width', 'Height', 'RiserMax', 'Tread', 'Gap', 'RailHeight', 'Post', 'Plate', 'Embed', 'SDepth'];
 export function readStairs(w) {
   const out = [];
@@ -425,6 +440,8 @@ export function readStairs(w) {
       railings: ['both', 'left', 'right', 'none'].includes(ps.Railings) ? ps.Railings : 'both', railHeight: num('RailHeight'), post: num('Post') || SPIRAL_DEFAULTS.post, through: ps.ThroughX !== undefined ? [num('ThroughX'), num('ThroughY')] : null, end: ps.EndX !== undefined ? [num('EndX'), num('EndY')] : null, land: Number(ps.Land || 0), well: ps.Well === true || /^(\.?T\.?|true)$/i.test(String(ps.Well ?? '')), key: ps.ShapeKey || '', parts: partsOf(w, id), built: BUILT_AS.includes(ps.Built) ? ps.Built : 'solid', plate: num('Plate'), wallSide: ps.WallSide === 'right' ? 'right' : 'left', embed: num('Embed') || STAIR_DEFAULTS.embed, sdepth: num('SDepth'), open: ps.Open === true || /^(\.?T\.?|true)$/i.test(String(ps.Open ?? '')), uturn: ps.UTurn === 'winders' ? 'winders' : 'landing',
       top: ps.Top === 'rise' ? 'rise' : 'level', rise: num('Rise'),   // 0.12.1 DOME.13: 'rise' = up a typed height, not to the level above
       ...(ps.ShowOn || ps.ShowAs ? { showOn: cleanShowOn(ps.ShowOn), showAs: cleanShowAs(ps.ShowAs) } : {}),   // MW.711
+      ...(isTrue(ps.GroundFoot) ? { groundFoot: true, levelStart: [num('LevelStartX'), num('LevelStartY')], baseOffset: num('BaseOffset'), minRisers: Number(ps.FootRisers || 0), keepAfter: Number(ps.FootAfter || 0), footState: String(ps.FootState || '') }
+        : ps.GroundFoot !== undefined ? { hadFoot: true } : {}),   // MW.1182
     });
   }
   return out;
@@ -435,11 +452,12 @@ function partsOf(w, id) {
 }
 /** Floor to floor: the bottom level to the level above it (else the stair's own height). */
 export function stairHeight(w, st, levels = readLevels(w)) {
-  if (st.top === 'rise' && st.rise > 0) return { height: st.rise, top: null };   // 0.12.1 DOME.13: up a rise: no level above to follow, no stairwell
+  if (st.top === 'rise' && st.rise > 0) return { height: st.rise - (st.groundFoot ? st.baseOffset || 0 : 0), top: null };   // 0.12.1 DOME.13: up a rise: no level above to follow, no stairwell
   const i = levels.findIndex((l) => l.id === st.storey);
   const top = st.topLevel ? levels.find((l) => l.guid === st.topLevel) : levels[i + 1];
-  if (i >= 0 && top && top.elevation > levels[i].elevation + 100) return { height: top.elevation - levels[i].elevation, top };
-  return { height: st.fixedHeight > 0 ? st.fixedHeight : (levels[i]?.height || 2743), top: null };
+  const off = st.groundFoot ? st.baseOffset || 0 : 0;
+  if (i >= 0 && top && top.elevation > levels[i].elevation + 100) return { height: top.elevation - levels[i].elevation - off, top };
+  return { height: (st.fixedHeight > 0 ? st.fixedHeight : (levels[i]?.height || 2743)) - off, top: null };
 }
 function wellsOf(w, guid) {
   const out = [];
@@ -469,14 +487,78 @@ function floorsOf(w, storey) {
   return out;
 }
 
+// ------------------------------------------------------------------------------------------------------------ the foot on the ground (MW.1182)
+/** A spiral or curved stair has no straight foot to move. */
+export const canFootOnGround = (kind) => kind !== 'spiral' && kind !== 'curved';
+const RISER_LEAST = 100;   // mm: a buried stair keeps its fewest steps, each at least this high
+const turnTreadsOf = (s) => (s.kind === 'u' && s.uturn === 'winders' ? 6 : s.kind === 'winder' ? 3 : 1);
+/** The stair as it would be with its bottom at the level: the same settings, the start it had there, no foot figures. */
+function atLevel(st) {
+  return { ...st, groundFoot: false, start: st.levelStart || st.start, baseOffset: 0, minRisers: 0, keepAfter: 0 };
+}
+/**
+ * The foot of a stair that ends on the ground. The top stays where the stair at the level has it; going down from it, one more step is
+ * added until the ground under the front of the bottom tread is at or above that tread's height less one riser. → { start, baseOffset,
+ * minRisers, keepAfter, footState: 'ok' | 'buried' | 'noground' } or null (the ground cannot be read now, or the stair cannot be laid
+ * out: keep what it has). `ground(x, y)` = height from the stair's level, or null outside the ground; topHeight = level to the top.
+ */
+export function findStairFoot(spec, topHeight, ground) {
+  const s = { ...STAIR_DEFAULTS, ...atLevel(spec) };
+  const lv = stairLayout({ ...s, height: topHeight });
+  if (lv.error) return null;
+  const none = { start: s.start.slice(), baseOffset: 0, minRisers: 0, keepAfter: 0, footState: 'noground' };
+  const straight = s.kind === 'straight', tt = straight ? 0 : turnTreadsOf(s);
+  const before = straight ? lv.treads : lv.pieces.find((pc) => pc.kind === 'flight').treads.length;
+  const after = straight ? 0 : lv.treads - before - tt;
+  const a = (s.angle || 0) * Math.PI / 180, u = [Math.cos(a), Math.sin(a)];
+  const anchor = [s.start[0] + u[0] * before * s.tread, s.start[1] + u[1] * before * s.tread];
+  const least = straight ? 2 : tt + after + 2;
+  for (let n = least; n <= 400; n++) {
+    const b = straight ? n - 1 : n - 1 - tt - after;
+    const start = [anchor[0] - u[0] * b * s.tread, anchor[1] - u[1] * b * s.tread];
+    const g = ground(start[0], start[1]);
+    if (g === null || !Number.isFinite(g)) return none;
+    let height = topHeight - g;
+    if (height > n * s.riserMax + 1e-6) continue;
+    const buried = n === least && height <= (least - 1) * s.riserMax + 1e-6;
+    height = Math.max(height, n * RISER_LEAST);
+    return { start, baseOffset: Math.round((topHeight - height) * 100) / 100, minRisers: n, keepAfter: after, footState: buried ? 'buried' : 'ok' };
+  }
+  return none;
+}
+function fitFoot(w, st, levels) {
+  const base = atLevel(st);
+  const ground = groundLookup(w, st.storey);
+  if (!ground) {
+    let has = false;
+    try { has = !!readTerrain(w); } catch (e) { has = false; }
+    if (has) return null;   // there is ground but it cannot be read on this page yet
+    return { start: base.start.slice(), baseOffset: 0, minRisers: 0, keepAfter: 0, footState: 'noground' };
+  }
+  return findStairFoot(st, stairHeight(w, base, levels).height, ground);
+}
+
 // ------------------------------------------------------------------------------------------------------------ writing
-function writeStair(w, st, ctx = {}) {
+function footRows(w, s) {
+  const L = (k, v) => [k, 'IFCLENGTHMEASURE', round(w.u(v || 0))];
+  return [['GroundFoot', 'IFCBOOLEAN', true], L('LevelStartX', s.levelStart[0]), L('LevelStartY', s.levelStart[1]), L('BaseOffset', s.baseOffset || 0), ['FootRisers', 'IFCINTEGER', s.minRisers || 0], ['FootAfter', 'IFCINTEGER', s.keepAfter || 0], ['FootState', 'IFCLABEL', s.footState || 'ok']];
+}
+function writeStair(w, st0, ctx = {}) {
   const levels = ctx.levels || readLevels(w);
+  let st = st0;
+  if (st.groundFoot) {
+    const fit = fitFoot(w, st, levels);
+    if (fit) {
+      const same = Math.hypot(fit.start[0] - st.start[0], fit.start[1] - st.start[1]) < 0.01 && Math.abs(fit.baseOffset - (st.baseOffset || 0)) < 0.01 && fit.minRisers === (st.minRisers || 0) && fit.keepAfter === (st.keepAfter || 0) && fit.footState === st.footState;
+      st = { ...st, ...fit };
+      if (!same) w.upsertPset(st.id, STAIR_PSET, [['StartX', 'IFCLENGTHMEASURE', round(w.u(st.start[0]))], ['StartY', 'IFCLENGTHMEASURE', round(w.u(st.start[1]))], ...footRows(w, st)]);
+    }
+  }
   const { height, top } = stairHeight(w, st, levels);
   const floors = top ? floorsOf(w, top.id) : [];
   const L = stairLayout({ ...st, height });
   if (L.error) return false;
-  const key = shapeKey(st.kind, st.turn, st.start, st.angle, st.width, height, st.riserMax, st.tread, st.split, st.gap, st.railings, st.railHeight, st.well, floors.map((f) => [f.id, f.thickness, f.offset]), ...(st.kind === 'spiral' ? [st.post] : []), ...(st.kind === 'curved' ? [st.through, st.end, st.land] : []), ...(st.built && st.built !== 'solid' && st.kind !== 'spiral' ? [st.built, st.plate, st.wallSide, st.embed, ...(st.built === 'stringers' ? [st.sdepth, !!st.open] : [])] : []), ...(st.kind === 'u' && st.uturn === 'winders' ? ['winders'] : []));
+  const key = shapeKey(st.kind, st.turn, st.start, st.angle, st.width, height, st.riserMax, st.tread, st.split, st.gap, st.railings, st.railHeight, st.well, floors.map((f) => [f.id, f.thickness, f.offset]), ...(st.kind === 'spiral' ? [st.post] : []), ...(st.kind === 'curved' ? [st.through, st.end, st.land] : []), ...(st.built && st.built !== 'solid' && st.kind !== 'spiral' ? [st.built, st.plate, st.wallSide, st.embed, ...(st.built === 'stringers' ? [st.sdepth, !!st.open] : [])] : []), ...(st.kind === 'u' && st.uturn === 'winders' ? ['winders'] : []), ...(st.groundFoot ? ['foot', st.baseOffset, st.minRisers, st.keepAfter] : []));
   if (st.key === key && st.parts.length) return false;
   if (st.parts.length) w.dropProduct(st.parts);
   const stLine = w.api.GetLine(w.mid, st.storey, false);
@@ -566,6 +648,7 @@ function rowsOf(w, s) {
     ['Built', 'IFCLABEL', s.kind !== 'spiral' && BUILT_AS.includes(s.built) ? s.built : 'solid'], ...(s.built && s.built !== 'solid' ? [L('Plate', s.plate), ['WallSide', 'IFCLABEL', s.wallSide === 'right' ? 'right' : 'left'], L('Embed', s.embed)] : []),
     ...(s.built === 'stringers' ? [L('SDepth', s.sdepth || 0), ['Open', 'IFCBOOLEAN', !!s.open]] : []), ['UTurn', 'IFCLABEL', s.kind === 'u' && s.uturn === 'winders' ? 'winders' : 'landing'],
     ...(s.showOn !== undefined ? [['ShowOn', 'IFCTEXT', showOnText(s.showOn)]] : []), ...(s.showAs !== undefined ? [['ShowAs', 'IFCLABEL', cleanShowAs(s.showAs)]] : []),   // MW.711
+    ...(s.groundFoot ? footRows(w, { ...s, levelStart: s.levelStart || s.start }) : s.hadFoot ? [['GroundFoot', 'IFCBOOLEAN', false]] : []),   // MW.1182: not written for a stair that never had it
     ['Top', 'IFCLABEL', s.top === 'rise' ? 'rise' : 'level'], ...(s.top === 'rise' ? [L('Rise', s.rise)] : [])];   // written always: a set is updated by name, so "level" must replace "rise"
 }
 function check(s) {
@@ -597,6 +680,7 @@ export function writeStairNew(w, spec) {
     if (!storey) fail('model.err.nolevel');
     const st = { ...s, storey, id: null, key: '', parts: [] };
     const levels = readLevels(w);
+    if (s.groundFoot) { if (!canFootOnGround(s.kind)) fail('res.err.groundfoot.kind'); s.levelStart = st.levelStart = (s.levelStart || s.start).slice(); }
     const L = stairLayout({ ...s, height: stairHeight(w, st, levels).height });
     if (L.error) fail(stairErrorKey(L.error, s.top));
     const sl = w.api.GetLine(w.mid, storey, false);
@@ -655,8 +739,21 @@ export function changeStairIn(w, guid, ch) {
   if (Number.isFinite(ch.rise)) nx.rise = ch.rise;
   if (typeof ch.topLevel === 'string') nx.topLevel = ch.topLevel;   // MW.515: the level a stair runs up to (a drag in an elevation or a section)
   if (nx.kind === 'curved' && !(nx.through && nx.end)) Object.assign(nx, defaultArc(nx));   // a stair turned into a curved one starts as a 120° arc along its own direction
+  if (st.groundFoot) {   // MW.1182: the start at the level goes where the stair is moved or turned
+    if (Array.isArray(ch.start)) nx.levelStart = [st.levelStart[0] + ch.start[0] - st.start[0], st.levelStart[1] + ch.start[1] - st.start[1]];
+    if (Number.isFinite(ch.angle)) {
+      const a0 = (st.angle || 0) * Math.PI / 180, a1 = ch.angle * Math.PI / 180, s0 = nx.start, dx = nx.levelStart[0] - s0[0], dy = nx.levelStart[1] - s0[1], k = dx * Math.cos(a0) + dy * Math.sin(a0);
+      nx.levelStart = [s0[0] + k * Math.cos(a1), s0[1] + k * Math.sin(a1)];
+    }
+  }
+  const off = ch.groundFoot === false || (ch.groundFoot !== true && ch.kind && !canFootOnGround(nx.kind));
+  if (st.groundFoot && off) Object.assign(nx, { start: nx.levelStart, groundFoot: false, baseOffset: 0, minRisers: 0, keepAfter: 0, hadFoot: true });
+  if (ch.groundFoot === true && !st.groundFoot) {
+    if (!canFootOnGround(nx.kind)) fail('res.err.groundfoot.kind');
+    Object.assign(nx, { groundFoot: true, levelStart: nx.start.slice(), baseOffset: 0, minRisers: 0, keepAfter: 0, footState: '' });
+  }
   check(nx);
-  const L = stairLayout({ ...nx, height: stairHeight(w, nx).height });
+  const L = stairLayout({ ...(nx.groundFoot ? atLevel(nx) : nx), height: stairHeight(w, nx.groundFoot ? atLevel(nx) : nx).height });
   if (L.error) fail(stairErrorKey(L.error, nx.top));
   w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
   writeStair(w, { ...nx, key: '' });
@@ -667,11 +764,11 @@ export function changeStairIn(w, guid, ch) {
 export function xformStairIn(w, guid, f, newGuid = null) {
   const st = readStairs(w).find((x) => x.guid === guid);
   if (!st) fail('model.err.gone');
-  const nx = { ...st, start: f.pt(st.start), angle: f.ang(st.angle || 0), ...(st.kind === 'curved' ? { through: f.pt(st.through), end: f.pt(st.end) } : {}) };
+  const nx = { ...st, ...(st.groundFoot ? { levelStart: f.pt(st.levelStart) } : {}), start: f.pt(st.start), angle: f.ang(st.angle || 0), ...(st.kind === 'curved' ? { through: f.pt(st.through), end: f.pt(st.end) } : {}) };
   if (f.flip) { nx.wallSide = st.wallSide === 'right' ? 'left' : 'right'; nx.turn = st.turn === 'right' ? 'left' : 'right'; nx.railings = st.railings === 'left' ? 'right' : st.railings === 'right' ? 'left' : st.railings; }
   if (newGuid) {
     const spec = { level: w.guidOf(st.storey), guid: newGuid };
-    for (const k of ['kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'topLevel', 'top', 'rise', 'post', 'through', 'end', 'land', 'built', 'plate', 'wallSide', 'embed', 'sdepth', 'open', 'uturn', 'showOn', 'showAs']) spec[k] = nx[k];
+    for (const k of ['kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'topLevel', 'top', 'rise', 'post', 'through', 'end', 'land', 'built', 'plate', 'wallSide', 'embed', 'sdepth', 'open', 'uturn', 'showOn', 'showAs', 'groundFoot', 'levelStart']) spec[k] = nx[k];
     const r = writeStairNew(w, spec);
     return { id: r.id, guid: newGuid };
   }
@@ -683,7 +780,7 @@ export function xformStairIn(w, guid, f, newGuid = null) {
 export function moveStairIn(w, guid, dx, dy) {
   const st = readStairs(w).find((x) => x.guid === guid);
   if (!st) fail('model.err.gone');
-  const nx = { ...st, start: [st.start[0] + dx, st.start[1] + dy], ...(st.kind === 'curved' ? { through: [st.through[0] + dx, st.through[1] + dy], end: [st.end[0] + dx, st.end[1] + dy] } : {}) };
+  const nx = { ...st, start: [st.start[0] + dx, st.start[1] + dy], ...(st.groundFoot ? { levelStart: [st.levelStart[0] + dx, st.levelStart[1] + dy] } : {}), ...(st.kind === 'curved' ? { through: [st.through[0] + dx, st.through[1] + dy], end: [st.end[0] + dx, st.end[1] + dy] } : {}) };
   w.upsertPset(st.id, STAIR_PSET, rowsOf(w, nx));
   writeStair(w, { ...nx, key: '' });
   return st.id;
@@ -696,6 +793,17 @@ export function removeStairs(guids) {
     return { id: null, ids: [] };
   });
 }
+/** MW.1182: stairs whose foot is on the ground are fitted again after the ground or a pad changed (res-terrain.js, same undo step). */
+export function rebuildStairsOnGround(w) {
+  let n = 0;
+  let list = [];
+  try { list = readStairs(w).filter((x) => x.groundFoot); } catch (e) { return 0; }
+  if (!list.length) return 0;
+  const levels = readLevels(w);
+  for (const st of list) if (writeStair(w, st, { levels })) n++;
+  return n;
+}
+addGroundFollower(rebuildStairsOnGround);
 /** Stairs starting on this level or arriving at it: made again when the floor-to-floor height or the floor above changed. */
 export function syncStairs(w, storey, ctx = {}) {
   let n = 0;

@@ -5,6 +5,7 @@
  * DOM-free.
  *
  *   toScene(model, { mode: 'cached-first' | 'ours', tol, maxTriangles }) → {
+ *     userText [{ key, value }] (the document's),
  *     units { name, metres }, layers [{ index, name (path "Parent::Child"), color '#rrggbb', visible }],
  *     items [Item], blocks Map(id → { id, name, items [Item] }),
  *     report { meshes, faces, curves, instances, blocks, hidden,
@@ -135,7 +136,7 @@ export function toScene(model, { mode = 'cached-first', tol = null, maxTriangles
   if (report.missingBlocks) notes.push({ key: 'ccdm.note.missing_block', vars: { n: report.missingBlocks } });
   if (report.linkedBlocks) notes.push({ key: 'ccdm.note.linked_block', vars: { n: report.linkedBlocks } });
   if (report.capped) notes.push({ key: 'ccdm.note.capped', vars: { n: report.capped } });
-  return { units: { name: model.units.name, metres: model.units.metres }, layers, items: top, blocks, report, notes };
+  return { units: { name: model.units.name, metres: model.units.metres }, layers, items: top, blocks, report, notes, userText: (model.userText || []).map((t) => ({ key: t.key, value: t.value })) };
 }
 
 const sum = (o) => Object.values(o).reduce((a, n) => a + n, 0);

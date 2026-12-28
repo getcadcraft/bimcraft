@@ -14,6 +14,7 @@
  *   VPS: flock tmp/pf11-browser.lock nice -n 10 node tools/bimcraft-test/browser-perf81-measure.mjs [--file <ifc>]
  * Ends with "N passed, M failed".
  */
+import fs from 'node:fs';
 import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const FILE = arg('--file') || '/var/www/CADCRAFT/getcadcraft.com/fixtures/showcase/bimcraft-water-treatment.ifc';
@@ -37,6 +38,8 @@ async function run(browser, old) {
       await r.fulfill({ response: resp, body });
     });
   }
+  // --prev <folder>: serve an earlier measure.js and ifc-vis.js, to time the first visit to an element before and after a change
+  if (!old && arg('--prev') && !run.current) for (const f of ['measure.js', 'ifc-vis.js']) await ctx.route(`**/assets/apps/bimcraft/dev/${f}*`, (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(`${arg('--prev')}/${f}`, 'utf8') }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 300)));
@@ -92,15 +95,20 @@ async function run(browser, old) {
   const lt = await page.evaluate((n) => { const a = window.__lt.slice(n); return { tasks: a.length, block: Math.round(a.reduce((x, y) => x + y, 0)), longest: Math.round(Math.max(0, ...a)) }; }, n0);
   await ctx.close();
   const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
-  return { answers, eq, moves: { wall: Date.now() - t0, ...lt }, p50: q(answers.ms, 0.5), p95: q(answers.ms, 0.95), tot: answers.ms.reduce((a, b) => a + b, 0), tot2: answers.ms2.reduce((a, b) => a + b, 0), errors };
+  return { answers, eq, moves: { wall: Date.now() - t0, ...lt }, p50: q(answers.ms, 0.5), p95: q(answers.ms, 0.95), max: Math.max(...answers.ms), tot: answers.ms.reduce((a, b) => a + b, 0), tot2: answers.ms2.reduce((a, b) => a + b, 0), errors };
 }
 
 const browser = await launch({ webgl: true, args: ['--js-flags=--max-old-space-size=8000'] });
 try {
+  if (arg('--prev')) {
+    const prev = await run(browser, false);
+    console.log(`PREVIOUS code: 60 measureAt calls: total ${(prev.tot / 1000).toFixed(2)} s, median ${prev.p50.toFixed(1)} ms, longest (a first visit to a large element) ${prev.max.toFixed(0)} ms; 40 pointer moves: ${prev.moves.block} ms blocked, longest task ${prev.moves.longest} ms`);
+    run.current = true;
+  }
   const before = await run(browser, true);
   console.log(`BEFORE: measureAt at 60 points: median ${before.p50.toFixed(1)} ms, 95th ${before.p95.toFixed(0)} ms, total ${(before.tot / 1000).toFixed(1)} s; 40 pointer moves in Measure: ${before.moves.tasks} long tasks, ${before.moves.block} ms blocked, longest ${before.moves.longest} ms`);
   const after = await run(browser, false);
-  console.log(`AFTER:  measureAt at 60 points: median ${after.p50.toFixed(1)} ms, 95th ${after.p95.toFixed(0)} ms, total ${(after.tot / 1000).toFixed(1)} s (again: ${(after.tot2 / 1000).toFixed(2)} s); 40 pointer moves in Measure: ${after.moves.tasks} long tasks, ${after.moves.block} ms blocked, longest ${after.moves.longest} ms`);
+  console.log(`AFTER:  measureAt at 60 points: median ${after.p50.toFixed(1)} ms, 95th ${after.p95.toFixed(0)} ms, total ${(after.tot / 1000).toFixed(1)} s (again: ${(after.tot2 / 1000).toFixed(2)} s; longest single call ${after.max.toFixed(0)} ms); 40 pointer moves in Measure: ${after.moves.tasks} long tasks, ${after.moves.block} ms blocked, longest ${after.moves.longest} ms`);
   const hits = after.answers.out.filter(Boolean).length;
   check(hits >= 10, `the 60 points hit ${hits} elements (enough to compare)`);
   const same = after.answers.out.every((a, i) => JSON.stringify(a) === JSON.stringify(before.answers.out[i]));

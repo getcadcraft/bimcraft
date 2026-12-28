@@ -32,6 +32,7 @@ async function type(id, text, where = 'elev', key = 'Enter') {
 }
 /** A real click in the middle of (fx, fy of) an element of the open view. */
 async function evClick(sel, fx = 0.5, fy = 0.5) {
+  await page.locator(sel).first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400);   // the drawing can stand below the view's toolbars
   const b = await page.locator(sel).first().boundingBox();
   await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
   await page.waitForTimeout(500);

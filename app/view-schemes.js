@@ -116,6 +116,12 @@ export function deleteScheme(id) {
 /** Set discipline, tag and/or stage on several views (or sheets, key "sheet:<id>") at once; '' clears. */
 export function setViewProps(keys, fields) {
   return op((w) => {
+    writeViewProps(w, keys, fields);
+    return { id: project(w), ids: [], scheme: null };
+  });
+}
+/** MW.1300: setViewProps' write, for an op that does more in the same undo step. */
+export function writeViewProps(w, keys, fields) {
     const cur = readSchemes(w), props = JSON.parse(JSON.stringify(cur.props));
     for (const k of keys) {
       if (!KEY_OK.test(String(k))) refuse('model.err.vs.view');
@@ -124,8 +130,6 @@ export function setViewProps(keys, fields) {
       if (Object.keys(e).length) props[k] = e; else delete props[k];
     }
     w.upsertPset(project(w), SCHEMES_PSET, [['props', 'IFCTEXT', JSON.stringify(cleanProps(props))]]);
-    return { id: project(w), ids: [], scheme: null };
-  });
 }
 export function addReadyMade() {
   return op((w) => {

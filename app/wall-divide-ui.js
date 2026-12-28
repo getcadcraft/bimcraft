@@ -8,7 +8,7 @@
 import { dividePlan, coursePlan, crossingOpenings, hostedOn, divideWall, courseWall, rejoinPieces, rejoinOrder, divideLine, pathLength, pointAlong } from './wall-divide.js';
 import { wallLength, station } from './walls/cut.js';
 import { wallGeom } from './model-arcs.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhyKey } from './model-units.js';
 import { isMetric } from './display-units.js';
 import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
@@ -93,9 +93,9 @@ export function mountDivide(modelUi, { free = () => false, wallAt, otherAt = () 
       const count = Number(n.value.trim());
       if (Number.isInteger(count) && count >= 2) O.n = count; else status('walls.err.div.count', null, true);
       const mm = size.value.trim() ? parseLen(size.value, A.units()) : NaN;
-      if (mm > 0) { if (size.dataset.of === 'courses') O.course = mm; else O.panel = mm; } else if (size.value.trim()) status('model.err.length', null, true);
+      if (mm > 0) { if (size.dataset.of === 'courses') O.course = mm; else O.panel = mm; } else if (size.value.trim()) status(lenWhyKey().key, lenWhyKey().vars, true);
       const g = gap.value.trim() ? parseLen(gap.value, A.units()) : 0;
-      if (g >= 0) O.gap = g; else status('model.err.length', null, true);
+      if (g >= 0) O.gap = g; else status(lenWhyKey().key, lenWhyKey().vars, true);
       show(); A.drawOverlay();
     };
     for (const x of [mode, rem, stack, n, size, gap]) x.addEventListener('change', read);
@@ -164,7 +164,7 @@ export function mountDivide(modelUi, { free = () => false, wallAt, otherAt = () 
       const s = String(text).trim();
       if (!s) { accept(); return true; }
       if (O.mode === 'count') { const n = Number(s); if (!Number.isInteger(n) || n < 2) { status('walls.err.div.count', null, true); return false; } O.n = n; }
-      else { const mm = parseLen(s, A.units()); if (!(mm > 0)) { status('model.err.length', null, true); return false; } if (O.mode === 'courses') O.course = mm; else O.panel = mm; }
+      else { const mm = parseLen(s, A.units()); if (!(mm > 0)) { status(lenWhyKey().key, lenWhyKey().vars, true); return false; } if (O.mode === 'courses') O.course = mm; else O.panel = mm; }
       show(); A.drawOverlay(); return true;
     },
     key(e) { if (!mine() || e.key !== 'Enter' || !(R.guid || R.other)) return false; accept(); return true; },

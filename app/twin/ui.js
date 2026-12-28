@@ -388,7 +388,7 @@ export function mountTwin(el, host) {
   }
   function viewCompare() {
     const r = R.cmp, b = built(), st = stations()[0];
-    const area = h('textarea', { 'data-tw': 'variants', style: 'min-height:4rem', value: S.variants, spellcheck: 'false', onchange: (e) => { S.variants = e.target.value; save(); } });
+    const area = h('textarea', { 'data-tw': 'variants', 'data-comma-settings': '', style: 'min-height:4rem', value: S.variants, spellcheck: 'false', onchange: (e) => { S.variants = e.target.value; save(); } });
     const fmtMH = (m) => (m && Number.isFinite(m.mean) ? num3(m.mean) + (Number.isFinite(m.half) ? ' ± ' + num3(m.half) : '') : '-');
     const rank = r && r.rows[0] && r.rows[0].last ? bottlenecks(r.rows[0].last).slice(0, 3) : [];
     const pushVariant = (b0) => { const p = suggestPatch(b0, L()); if (p) { S.variants = (S.variants ? S.variants.trimEnd() + '\n' : '') + `+1 at ${b0.id}: ${p}`; save(); render(); } };

@@ -23,6 +23,7 @@ import { readDrawnFloors } from './model-floors.js';
 import { bbLayout } from './beam-block.js';   // 0.13 MW.108
 import { readFalls, fallsOf } from './floor-falls-model.js';   // 0.14 MW.152
 import { ratioText } from './floor-falls.js';
+import { readRegions, rgQuantities } from './res-terrain-regions.js';   // MW.1655: the ground regions
 import { noonSun, needed as shadeNeeded, wallOutAzimuth } from './sunshade.js';   // 0.13 MW.113
 import { wallType, typeName } from './model-walls.js';
 import { val } from './ifc-util.js';
@@ -92,6 +93,10 @@ export function floorFallsInputs(w) {
     return { id: f.id, guid: f.guid, storey: f.storey, name: String(val(line.Tag) || val(line.Name) || ''), fall: x.falls.fall, points: n, channels: h ? 0 : x.falls.drains.length - n, heightPoints: h ? x.falls.points.length : 0, atDrain: s.atDrain, thickest: s.thickest, area: s.area, volume: s.volume };
   }).filter(Boolean);
 }
+/** MW.1655: the ground's regions: [{ id, guid, name, kind, material, area (mm²), slope (mm² | null), volume (mm³) }]. */
+export function regionInputs(w) {
+  return readRegions(w).map((rg) => { const q = rgQuantities(w, rg); return { id: rg.id, guid: rg.guid, name: rg.name, kind: rg.kind, material: rg.material, area: q.area * 1e6, slope: q.area3d === null ? null : q.area3d * 1e6, volume: q.volume * 1e9 }; });
+}
 export function ceilingInputs(w, snap, loopsFor) {
   const out = [];
   for (const c of snap.derived?.ceilings || []) {
@@ -139,7 +144,7 @@ export function wallTypeAmounts(snap, { sideOf = null, countBy = 'reported', mea
     const g = by.get(w.typeKey);
     g.n++; g.length += w.len; g.sides.push(wallSideOf(w, openings, sideOf, measure));
     // the openings that need a lintel: doors and windows of the wall, and its wall openings (a round one gets none; one with its own lintel uses it)
-    if (g.data?.unit) g.lintelOpenings.push(...openings.filter((o) => o.wall === w.id).map((o) => ({ id: o.id, width: o.width })), ...(w.holes || []).map((h) => ({ id: h.id, width: h.width, lintel: h.lintel || null, round: h.kind === 'circle' })));
+    if (g.data?.unit) g.lintelOpenings.push(...openings.filter((o) => o.wall === w.id).map((o) => ({ id: o.id, width: o.width })), ...(w.holes || []).filter((h) => !h.from).map((h) => ({ id: h.id, width: h.width, lintel: h.lintel || null, round: h.kind === 'circle' })));
   }
   return [...by.values()].map((g) => {
     const m = addMeasures(g.sides);
@@ -151,7 +156,7 @@ export function wallTypeAmounts(snap, { sideOf = null, countBy = 'reported', mea
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = [], beamblock = [], floorfalls = [], sideOf = null, matName = null, fmtLen, fmtArea, t, unit = '', countBy = 'reported', measure = null, metric = true }) {
+export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = [], beamblock = [], floorfalls = [], groundregions = [], sideOf = null, matName = null, fmtLen, fmtArea, t, unit = '', countBy = 'reported', measure = null, metric = true }) {
   const R = (q) => measure?.rules?.[q] || null;
   const noteOf = (q) => (measure ? measure.note(q) : t('qty.rule.' + q));
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
@@ -311,5 +316,17 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
     total: [TOTAL, '', '', '', '', '', fmtArea(ffSum(2)), fmtVol(ffSum(3))],
     note: t('falls.note'), rule: 'floorfalls',
   };
-  return { floors: floorSch, finishes: finSch, walltakeoff: takeoffSch, stretch: stretchSch, beamblock: beamblockSch, beamlengths: beamLensSch, sunshades: sunshadeSch, floorfalls: floorFallsSch };
+  // ---- MW.1655 ground regions: one row for each region of the ground
+  const gr = groundregions.slice().sort((a, b) => a.id - b.id);
+  const grNums = gr.map((x) => [x.area, x.slope ?? x.area, x.volume]);
+  const grSum = (j) => grNums.reduce((n, r) => n + r[j], 0);
+  const regionsSch = {
+    title: t('sched.title.groundregions'),
+    head: [t('res.rg.name'), t('res.rg.kind'), t('res.rg.material'), t('res.rg.area'), t('sched.col.areaslope'), t('falls.volume')],
+    rows: gr.map((x, i) => [x.name, t('res.rg.kind.' + x.kind), x.material, fmtArea(grNums[i][0]), fmtArea(grNums[i][1]), fmtVol(grNums[i][2])]),
+    nums: grNums, ids: gr.map((x) => x.id),
+    total: [TOTAL, '', '', fmtArea(grSum(0)), fmtArea(grSum(1)), fmtVol(grSum(2))],
+    note: '', rule: 'groundregions',
+  };
+  return { floors: floorSch, finishes: finSch, walltakeoff: takeoffSch, stretch: stretchSch, beamblock: beamblockSch, beamlengths: beamLensSch, sunshades: sunshadeSch, floorfalls: floorFallsSch, groundregions: regionsSch };
 }

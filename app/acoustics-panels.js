@@ -91,7 +91,7 @@ export function scheduleRows(rooms, panelsByRoom, MATERIALS) {
 
 export const mountingWord = (m, w) => (m.kind === 'gap' || m.kind === 'hung' ? w[m.kind] + ' ' + m.mm + ' mm' : w[m.kind]);
 
-const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+export const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** L: { head: [level, room, panel, surface, area, 125…4000 (six), mean, rated, built, check, source], surface:{wall,ceiling,free}, mounting:{direct,gap,hung,unknown}, check:{same,differs,unknown} } */
 export function scheduleCsv(rows, L) {
   const out = [L.head];

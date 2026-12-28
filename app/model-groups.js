@@ -28,6 +28,7 @@ import { ids, val, isDeleted } from './ifc-util.js';
 import { objectUnits, carryObjectUnits, writeObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { round } from './model-write.js';
 import { readWalls, addWall, deleteWalls } from './model-walls.js';
+import { carryHosts } from './wall-host.js';   // MW.1653
 import { carryStacks } from './wall-stack-model.js';
 import { readOpenings, addOpening } from './model-openings.js';
 import { readColumns, copyColumn } from './model-columns.js';
@@ -85,7 +86,7 @@ export function describe(w, memberIds, ctx = {}) {
   for (const f of floors) {
     if (!set.has(f.id)) continue;
     known++;
-    members.push({ kind: 'floor', guid: f.guid, id: f.id, storey: f.storey, points: f.points, floorKind: f.kind, use: f.use, thickness: f.thickness, offset: f.offset });
+    members.push({ kind: 'floor', guid: f.guid, id: f.id, storey: f.storey, points: f.points, floorKind: f.kind, use: f.use, thickness: f.thickness, offset: f.offset, shape: f.shape });
     pts.push(...f.points);
   }
   const box = pts.length ? [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))] : null;
@@ -161,11 +162,12 @@ function copyMembers(w, d, dx, dy, handOut) {
       made.push(copyColumn(w, d.columnsFull.find((c) => c.guid === m.guid), dx, dy, gid(m.guid)));
     } else if (m.kind === 'floor') {
       const g = gid(m.guid);
-      made.push(writeDrawnFloor(w, { storey: val(w.api.GetLine(w.mid, m.storey, false).GlobalId), points: m.points.map((q) => [q[0] + dx, q[1] + dy]), kind: m.floorKind, use: m.use, thickness: m.thickness, offset: m.offset, guid: g }).id);
+      made.push(writeDrawnFloor(w, { storey: val(w.api.GetLine(w.mid, m.storey, false).GlobalId), points: m.points.map((q) => [q[0] + dx, q[1] + dy]), kind: m.floorKind, use: m.use, thickness: m.thickness, offset: m.offset, guid: g, shape: m.shape }).id);
     }
   }
   carryStacks(w, before, copied);   // MW.823
   carryObjectUnits(w, pairs);   // 0.13 MU.3: a copy keeps the element's own units
+  carryHosts(w, before, copied);   // MW.1653
   return { ids: made, storeys, pairs };
 }
 /** Where each member of a group stands, and each door and window of its walls, moved by (dx, dy): → [{ kind, guid, at }]. */

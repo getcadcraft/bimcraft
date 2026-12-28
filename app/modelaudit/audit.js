@@ -5,22 +5,28 @@
  * No DOM. A host gathers plain data from its model (a thin adapter) and hands the result to the shared Problems store
  * (assets/js/problems.js): nothing here blocks anything, every finding can be accepted with a reason like any other problem.
  *
- *   RULE_SETS                         ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification', 'roofcover', 'roomarea']
+ *   RULE_SETS                         ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification', 'roofcover', 'roomarea', 'likely']
  *   unnamedRooms(rooms, { isAutoName })           rooms = [{ id, number, name, level }] → those with no name, or a name the program gave
  *   missingTags(items)                            items = [{ id, kind: 'door' | 'window' | 'room' | 'device', tag, label, level }] → those with no tag
  *   clashPairs(clashes)                           clashes = [{ a: { id, label, discipline }, b: {…}, depth (mm) }] → Map 'a|b' (sorted) → [clash]
  *   auditProblems(input, { t, sets, cap }) → { problems, summary }
  *       input = { rooms, isAutoName, tagged, elements, stage, stageName, table, clashes, findings (interfaces.js), unverified: [{ id, label, source }],
  *                 attached (spatial.js roofCover walls), floorLevels (spatial.js roomArea levels, each with name and where(pt) → [x, y, z] in the
- *                 3D view | null), roomMin (mm²), fmtLen(mm), fmtArea(mm²) }
+ *                 3D view | null), roomMin (mm²), fmtLen(mm), fmtArea(mm²), likely (0.16 MW.1781, likelyMistakes' input) }
+ *   likelyMistakes(likely, { say, fmtLen }) → { problems (worst first), meant }   the "Likely mistakes" set, limits in likely-limits.js:
+ *       likely = { limits (the project's own), isMeant(id, rule) → bool, outsideMeant, parts: [{ id, label, group: wall|slab|roof|door|
+ *                  window|column|beam|stair|room|proxy|other, also (ids picked with it: a stair's flights), glass, thickness (mm, true), sizes: { width, height, thickness, side, sideMax,
+ *                  depth, riser, going }, volume (m³ | null: not for this kind), fill: { pct, room } | null }],
+ *                  outside: [{ id, label, title, guids }] (outside-shell's findings) }
  *       summary = [{ set, checked, found }] for the sets that ran (the report's rule-set table)
  *   words(key, vars)                              the English sentences (a host with its own catalog passes t; keys are 'audit.*')
  */
 import { lodGaps, requiredLod } from './stagelod.js';
 import { interfaceProblems } from './interfaces.js';
 import { roofCover, roomArea, ROOM_MIN_AREA } from './spatial.js';
+import { cleanLikelyLimits } from './likely-limits.js';
 
-export const RULE_SETS = ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification', 'roofcover', 'roomarea'];
+export const RULE_SETS = ['rooms', 'tags', 'lod', 'clashes', 'interfaces', 'verification', 'roofcover', 'roomarea', 'likely'];
 export const AUDIT_CAP = 400;
 
 const EN = {
@@ -43,6 +49,23 @@ const EN = {
   'audit.floor.overlap': '{a} and {b} claim the same floor: {area} ({level}).',
   'audit.floor.unclaimed': '{area} of {slab} belongs to no room.',
   'audit.floor.multi': '{room} stands on {n} slabs; it is checked against each of them.',
+  'audit.likely.glass': '{label} is solid glass {size} thick. Glass parts are usually {limit} or less.',
+  'audit.likely.mass.wall': '{label} is a wall {size} thick, solid where a room may be meant. Walls are usually {limit} or less.',
+  'audit.likely.mass.slab': '{label} is {size} thick and solid. Floors and roofs are usually {limit} or less.',
+  'audit.likely.mass.volume': '{label} is one solid of {size}. One part is usually {limit} or less.',
+  'audit.likely.mass.room': '{label} is solid and fills {size} of {room}. A part usually fills {limit} of a room or less.',
+  'audit.likely.below': '{label}: {what} {size}, below the usual {low} to {high}.',
+  'audit.likely.above': '{label}: {what} {size}, above the usual {low} to {high}.',
+  'audit.likely.what.width': 'width',
+  'audit.likely.what.height': 'height',
+  'audit.likely.what.thickness': 'thickness',
+  'audit.likely.what.side': 'side',
+  'audit.likely.what.depth': 'depth',
+  'audit.likely.what.riser': 'riser height',
+  'audit.likely.what.going': 'going',
+  'audit.likely.outside': '{title} (Design check: Outside the shell)',
+  'audit.likely.meant': 'Meant',
+  'audit.likely.flight': 'flight {n}',
 };
 export function words(key, vars = {}) { return String(EN[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m)); }
 
@@ -56,6 +79,64 @@ export function clashPairs(clashes) {
   const by = new Map();
   for (const c of clashes || []) { const k = pairKey(c.a?.discipline, c.b?.discipline); if (!by.has(k)) by.set(k, []); by.get(k).push(c); }
   return by;
+}
+
+const SIZE_ROWS = { wall: ['wall.height', 'wall.thickness'], slab: ['slab.thickness'], roof: ['slab.thickness'], door: ['door.width', 'door.height'],
+  window: ['window.width'], column: ['column.side'], beam: ['beam.depth'], stair: ['stair.riser', 'stair.going'], room: ['room.height'] };
+const WORST = { error: 0, warning: 1, note: 2 };
+
+/** MW.1781: glass as a block, solid masses, parts of an unlikely size and parts outside the building. Advice only. */
+export function likelyMistakes(likely = {}, { say = words, fmtLen = (mm) => Math.round(mm) + ' mm' } = {}) {
+  const L = cleanLikelyLimits(likely.limits), out = [], isMeant = likely.isMeant || (() => false);
+  let meant = 0;
+  const show = (mm) => fmtLen(mm);
+  const add = (x, rule, severity, key, vars, found, limit, op = '<=') => {
+    if (isMeant(x.id, rule)) { meant++; return; }
+    out.push({ code: key.startsWith('audit.likely.mass') ? key : 'audit.likely.' + (rule === 'glass' ? 'glass' : 'size'), severity, msg: { key, vars }, text: say(key, vars),
+      about: [x.id, ...(x.also || [])].map((id, i) => ({ kind: 'element', id: String(id), label: i ? say('audit.likely.flight', { n: i }) : String(x.label || x.id) })), source: { name: 'audit' }, part: rule, ...(found ? { found, req: { op, value: limit, unit: found.unit } } : {}),
+      fixes: [{ id: 'meant', action: 'likely.meant', text: say('audit.likely.meant'), msg: { key: 'audit.likely.meant' }, args: { id: String(x.id), rule } }] });
+  };
+  const mm = (v) => ({ value: Math.round(v), unit: 'mm' });
+  for (const x of likely.parts || []) {
+    const label = x.label || String(x.id);
+    let glass = false, mass = false;
+    if (x.glass && x.thickness > L['glass.thickness'].high) {
+      glass = true;
+      add(x, 'glass', 'warning', 'audit.likely.glass', { label, size: show(x.thickness), limit: show(L['glass.thickness'].high) }, mm(x.thickness), L['glass.thickness'].high);
+    }
+    if (!glass) {
+      const thick = x.group === 'wall' ? L['mass.wall'].high : x.group === 'slab' || x.group === 'roof' ? L['mass.slab'].high : null;
+      if (thick !== null && x.thickness > thick) {
+        mass = true;
+        const k = x.group === 'wall' ? 'wall' : 'slab';
+        add(x, 'mass', 'warning', 'audit.likely.mass.' + k, { label, size: show(x.thickness), limit: show(thick) }, mm(x.thickness), thick);
+      } else if (x.fill && x.fill.pct > L['mass.roomfill'].high) {
+        mass = true;
+        add(x, 'mass', 'warning', 'audit.likely.mass.room', { label, size: Math.round(x.fill.pct) + ' %', room: x.fill.room, limit: L['mass.roomfill'].high + ' %' }, { value: Math.round(x.fill.pct), unit: '%' }, L['mass.roomfill'].high);
+      } else if (x.volume > L['mass.volume'].high) {
+        mass = true;
+        const v = Math.round(x.volume * 10) / 10;
+        add(x, 'mass', 'warning', 'audit.likely.mass.volume', { label, size: v + ' m³', limit: L['mass.volume'].high + ' m³' }, { value: v, unit: 'm³' }, L['mass.volume'].high);
+      }
+    }
+    for (const id of SIZE_ROWS[x.group] || []) {
+      const dim = id.split('.')[1], v = x.sizes?.[dim], vHigh = dim === 'side' ? x.sizes?.sideMax ?? v : v;
+      if (!(v > 0)) continue;
+      const { low, high } = L[id];
+      const side = v < low - 0.5 ? 'below' : vHigh > high + 0.5 ? 'above' : '';
+      if (!side || (side === 'above' && dim === 'thickness' && (mass || glass))) continue;   // said already, in other words
+      const got = side === 'below' ? v : vHigh;
+      add(x, 'size.' + id, side === 'below' ? 'note' : 'warning', 'audit.likely.' + side, { label, what: say('audit.likely.what.' + dim), size: show(got), low: show(low), high: show(high) }, mm(got), side === 'below' ? low : high, side === 'below' ? '>=' : '<=');
+    }
+  }
+  for (const o of likely.outside || []) {
+    const vars = { title: o.title };
+    out.push({ code: 'audit.likely.outside', severity: 'note', msg: { key: 'audit.likely.outside', vars }, text: say('audit.likely.outside', vars),
+      about: [{ kind: 'element', id: String(o.id), label: String(o.label || o.id) }], source: { name: 'audit' }, part: o.part || 'outside',
+      fixes: [{ id: 'meant', action: 'likely.meantout', text: say('audit.likely.meant'), msg: { key: 'audit.likely.meant' }, args: { guids: o.guids || [String(o.id)] } }] });
+  }
+  out.sort((a, b) => WORST[a.severity] - WORST[b.severity]);   // the cap drops notes before warnings
+  return { problems: out, meant: meant + (likely.outsideMeant || 0) };
 }
 
 export function auditProblems(input = {}, { t = null, sets = RULE_SETS, cap = AUDIT_CAP } = {}) {
@@ -129,6 +210,11 @@ export function auditProblems(input = {}, { t = null, sets = RULE_SETS, cap = AU
     for (const x of r.multi) push(mk('audit.floor.multi', 'note', 'audit.floor.multi', { room: x.room.label, n: x.slabs.length }, [ref(x.room)]));
     const checked = levels.reduce((s, L) => s + (L.rooms || []).length + (L.slabs || []).length, 0);
     summary.push({ set: 'roomarea', checked, found: r.overlaps.length + r.unclaimed.length + r.multi.length });
+  }
+  if (sets.includes('likely')) {
+    const r = likelyMistakes(input.likely || {}, { say, fmtLen: len });
+    for (const p of r.problems) push(p);
+    summary.push({ set: 'likely', checked: (input.likely?.parts || []).length, found: r.problems.length, meant: r.meant });
   }
   return { problems: out, summary };
 }

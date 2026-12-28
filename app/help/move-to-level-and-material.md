@@ -3,7 +3,7 @@ title: Move elements to another level and set their material
 summary: Move picked walls, columns, beams, floors, placed items, stairs, ramps, railings and roof planes to another level, keeping their height in the building or their offset from the level, give them a project material, and change sizes of many at once from an assistant. In the lab build.
 section: tasks
 order: 158
-keywords: level, move to level, change level, storey, floor, height in the building, offset, material, set material, project materials, properties, assistant, bulk, many elements, pinned, undo
+keywords: with its branch, move fixture, basin, drain branch, level, move to level, change level, storey, floor, height in the building, offset, material, set material, project materials, properties, assistant, bulk, many elements, pinned, undo
 ---
 
 ## What you'll do
@@ -12,7 +12,7 @@ Elements you drew on the wrong level, or that must go up a floor, can change lev
 
 ## Move to another level
 
-1. Pick the elements on the plan or in the 3D view: walls, columns, beams, drawn floors, placed library items, railings and roof planes can be in one pick, and so can stairs and ramps (see the note below).
+1. Pick the elements on the plan or in the 3D view: walls, columns, beams, drawn floors, placed library items and families, railings and roof planes can be in one pick, and so can stairs and ramps (see the note below).
 2. In {{ui:Properties}}, find {{ui:Level and material}}. Choose the level in the {{ui:Level}} list.
 3. Choose what stays the same:
    - {{ui:Keep the height in the building}}: each element stays where it is in space. Its offset from the new level changes, so a wall moved up a floor has a base offset of minus one floor height.
@@ -23,6 +23,19 @@ Elements you drew on the wrong level, or that must go up a floor, can change lev
 It is one undo step. A wall takes its doors and windows with it, and the rooms, floors and ceilings that follow the walls are brought up to date.
 
 When something cannot be moved, the message after the count says why: already on that level, pinned, not found, or not an element this can move. The others are still moved.
+
+## With its branch
+
+A basin or another fixture that has a pipe or duct connected to it can take that branch along.
+
+1. Pick it. {{ui:Level and material}} then shows {{ui:With its branch}}.
+2. Choose the level, tick {{ui:With its branch}} and choose {{ui:Move}}.
+
+The fixture, the pipes or ducts from its connectors up to the first tee or piece of equipment, and their elbows go to the new level, at the same heights above its floor. A fixture that stands against a wall is seated on the wall at the same place on the new level. The tee stays where it was: a short stub is left in it, and its open end is listed by {{ui:Check connections}} and named in the message. The moved branch also ends open on the new level until you connect it. One {{ui:Undo}} brings everything back.
+
+The move is refused, with the reason, and nothing changes when there is no wall at that place on the new level, the branch ends with nothing connected, another run joins it on the way, it already leaves its level, or it has more than 200 parts.
+
+Sockets, switches and lights are not moved by this: they are not connected to conduit runs, so there is no branch to follow.
 
 ## Set the material
 

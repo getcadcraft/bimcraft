@@ -1,11 +1,18 @@
+import { activeEnds, endShape, applyDashes } from './dim-ends.js';
 import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
 import { onPaper, fillLegendLayout, legendAnchor } from './area-schemes.js';   // MW.1024
 import { sunFrame } from './sun-shadows-study.js';   // MW.320
+import { placedSunTime } from './sun-shadows-state.js';   // MW.1411
 import { clockText } from './sun-shadows.js';
 import { legendItems, legendHeight, legendLayout, LEGEND_COLUMN_GAP } from './keynotes.js';
+import { typeOf, cropBounds } from './viewport-types.js';   // MW.1529
 import { turnScene, turnPt, northArrow, normDeg, turnedSize, turnSheetItems, turnMatrix } from './plan-turn.js';   // MW.246
-import { layOutNotes, ownNotesItems, COLUMN_W, layOutCalc, calcItems, CALC_W } from './sheet-own-notes.js';   // MW.222: general notes of your own
-import { collectSymbols, symbolLegend } from './sheet-legend.js';   // MW.222: the symbol legend
+import { scalesOf } from './sheet-drawn.js';   // MW.1507
+import { layOutNotes, ownNotesItems, COLUMN_W, MAX_COLUMNS, MAX_PLACED, layOutCalc, calcItems, CALC_W } from './sheet-own-notes.js';   // MW.222: general notes of your own
+import { collectSymbols, symbolLegend, collectDrawn, sectionLegend } from './sheet-legend.js';   // MW.222: the symbol legend; MW.1609: lines and hatches
+import { LINE_KINDS as LK_, pen } from './line-kinds.js';   // MW.1609: the line table
+import { layerMark, cutMark, draftMark } from './legend-hatches.js';   // MW.1609: what a drawn fill or hatch is
+import { lw } from './sheet-legend-words.js';   // MW.1609: what a drawn fill or hatch is
 import { cloudItems, revisionRows, revisionTable, scaleBar, scaleBarItems, northItems, keyPlan, hull } from './sheet-marks.js';   // MW.318
 import { notesItems, notesHeight } from './sheet-notes.js';   // 0.10 BK.157: standard notes from a regulation pack
 import { documentItems } from './assembly-schedule-layout.js';
@@ -19,6 +26,7 @@ import { penHex, penMm, penDash, drawingPalette } from './pen-colors.js';
 import { cueColor } from './depth-cue.js';   // MW.685
 import { paleItem } from './view-display.js';   // MW.486
 import { FADE_GREY } from './anno-only.js';
+import { sheetMarkups, toSheet } from './issue-markups.js';   // MW.1659: the issues' markups
 import { phaseSceneOf } from './phase-scene.js';
 import { layerSceneOf } from './layer-scene.js';   // MW.876: a Hidden view filter leaves elements out of a placed plan
 const filterHidden = (sc) => { const g = sc?.lookKey ? globalThis.bimcraftViewFilters?.hiddenGuids?.(sc.lookKey) : null; return g && g.size ? layerSceneOf(sc, g, wallPlanEdges) : sc; };
@@ -70,11 +78,14 @@ import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './h
 import { logoImageFor, prepareSheetLogos } from './logo-image.js';
 import * as PDFI from './picture-pdf.js';   // 0.8 D8.8 round 5: pictures in section / elevation views
 import { removeDraftingInViews } from './drafting.js';   // MW.689
+import { removeCalloutsOf } from './views-model.js';   // MW.1486
+import { tagSpot } from './view-callouts.js';   // MW.1486
 import { sheetItems } from './elev-draft.js';
 import { noteItems } from './comforts-views.js';   // 0.6 round 2 (bim-comforts_PART_2): dimensions, level marks and tags on views
 import { pointsFromText, pointsToText, normalizePoints } from './section-jog.js';   // 0.14 MW.491: jogged section lines
 import { advance } from './font.js';   // 0.15 FX.1293: the width of a schedule's text on paper
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: text, dimensions, tags, room names, grid bubbles and view titles sized from paper heights (the one rule: annoscale.js)
+import { placeGridHeads } from './grid-head-jog.js';   // MW.1248
 
 export const SECTION_PSET = 'CadCraft_SectionLine';
 export const PAPERS = { letter: [279.4, 215.9], tabloid: [431.8, 279.4], archd: [914.4, 609.6], a3: [420, 297], a1: [841, 594], a4: [297, 210], a2: [594, 420], a0: [1189, 841], archc: [609.6, 457.2], arche: [1219.2, 914.4], ansic: [558.8, 431.8], ansid: [863.6, 558.8], ansie: [1117.6, 863.6] };   // MW.269: ANSI C, D, E (ANSI A and B are letter and tabloid)   // 0.9: A4 (the plan Print's paper); SU.1123 adds the library's formats at run time (sheet-formats.js)
@@ -104,6 +115,11 @@ const SCALES = {
   ftin: [[16, '3/4" = 1\'-0"'], [24, '1/2" = 1\'-0"'], [32, '3/8" = 1\'-0"'], [48, '1/4" = 1\'-0"'], [64, '3/16" = 1\'-0"'], [96, '1/8" = 1\'-0"'], [192, '1/16" = 1\'-0"'], [384, '1/32" = 1\'-0"']],   // i18n-ignore: drawing scales
   mm: [[20, '1:20'], [25, '1:25'], [50, '1:50'], [100, '1:100'], [200, '1:200'], [500, '1:500'], [1000, '1:1000']],   // i18n-ignore: drawing scales
   eng: [10, 20, 30, 40, 50, 60, 100].map((ft) => [ft * 12, '1" = ' + ft + "'"]),   // i18n-ignore: drawing scales (MW.269)
+};
+/** MW.1649: the larger scales a sheet of a few chosen elements can take. */
+const SMALL_SCALES = {
+  ftin: [[4, '3" = 1\'-0"'], [8, '1 1/2" = 1\'-0"'], [12, '1" = 1\'-0"']],   // i18n-ignore: drawing scales
+  mm: [[5, '1:5'], [10, '1:10'], [20, '1:20']],   // i18n-ignore: drawing scales
 };
 export function scaleFor(w, h, room, units = 'ftin', minRatio = 0) {
   const list = SCALES[isMetric(units) ? 'mm' : 'ftin'].filter(([r]) => r >= minRatio);
@@ -145,7 +161,9 @@ export function cloudDots(out, cloud, P, k) {
 function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: noNorth = a north mark placed on the sheet stands in for the automatic one
   const scene = turnScene(modelScene);   // MW.246: drawn as the view shows it
   const LK = lookFor(modelScene.lookKey), lk = (key) => lookFill(LK, key);   // MW.63: null when this view shows no look
-  const out = [], seg = (a, w, g, dash) => { for (let i = 0; i < a.length; i += 4) out.push({ t: 'line', pts: [P([a[i], a[i + 1]]), P([a[i + 2], a[i + 3]])], w, g, dash }); };
+  const out = [], seg = (a, w, g, dash, lk) => { for (let i = 0; i < a.length; i += 4) out.push({ t: 'line', pts: [P([a[i], a[i + 1]]), P([a[i + 2], a[i + 3]])], w, g, dash, ...(lk ? { lk } : {}) }); };
+  const segK = (a, kind) => seg(a, LK_[kind].w, LK_[kind].g, LK_[kind].dash, kind);
+  const scaleR = k > 0 ? 1 / k : modelScene.scale || 50;   // MW.1609: the view's ratio, for the hatch of a legend swatch
   // MW.69: a view drawn by hand: the same model lines the screen draws by hand, sized in this sheet's millimetres (k)
   // 0.16 MW.1125: the map under this plan (rsu-sheets.js puts scene.overlays there when the level has one): first, clipped to the view, turned as the view is; its credit in the view's corner, once
   const maps = modelScene.overlays || [];
@@ -164,58 +182,62 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
   const H = scene.hand ? { ...scene.hand, paper: k } : null;
   const byHand = (strokes, look) => handItems(out, strokes, P, H.hand, look);
   // 0.9 D8.12-B: segments in a view pen { w (screen px), dash, color (token) }
-  const segPen = (a, pen, w0) => { const w = pen.w ? penMm(pen.w) : w0, color = pen.color ? penHex(pen.color) : undefined, dash = penDash(pen.dash) || undefined; for (let i = 0; i < a.length; i += 4) out.push({ t: 'line', pts: [P([a[i], a[i + 1]]), P([a[i + 2], a[i + 3]])], w, g: 0, color, dash }); };
+  const segPen = (a, p, w0, lk) => { const w = p.w ? penMm(p.w) : w0, color = p.color ? penHex(p.color) : undefined, dash = penDash(p.dash) || undefined; for (let i = 0; i < a.length; i += 4) out.push({ t: 'line', pts: [P([a[i], a[i + 1]]), P([a[i + 2], a[i + 3]])], w, g: 0, color, dash, ...(lk ? { lk } : {}) }); };
   if (LK && LK.kind === 'scale') for (const r of scene.rooms || []) { const c = r.poly?.length ? LK.colorOf.get(r.key) : null; if (c) out.push({ t: 'fill', polys: [r.poly.map(P)], color: c, look: true }); }   // MW.350: a number scale fills the rooms, under the walls
   for (const f of scene.fills || []) out.push({ t: 'fill', polys: [f.poly, ...(f.holes || [])].map((r) => r.map(P)), color: onPaper(f.color), look: true });   // MW.1024: color fill, under the drawing
-  if (scene.underlay?.segs?.length) seg(scene.underlay.segs, 0.13, 0.72);   // 0.6 DC.117: another level, light, under everything
+  if (scene.underlay?.segs?.length) segK(scene.underlay.segs, 'under');   // 0.6 DC.117: another level, light, under everything
   if (scene.cloud?.n) cloudDots(out, scene.cloud, P, k);   // 0.15 MW.627: a point cloud's slice at the cut, as dots (already cut by the crop box)
   if (scene.sunShadow?.pieces?.length) out.push({ t: 'fill', polys: scene.sunShadow.pieces.map((p) => p.map(P)), g: 1 - scene.sunShadow.tone / 100 });   // MW.320: the sun's shadow, under the drawing
   for (const b of scene.below || []) {
-    if (!b.ll) { seg(b.segs, 0.13, 0.45); continue; }
-    const n0 = out.length; seg(b.segs, b.ll.mm || 0.13, b.ll.pale ? 0.75 : 0.45);   // MW.322: a linked model's look
+    if (!b.ll) { segK(b.segs, 'below'); continue; }
+    const n0 = out.length; seg(b.segs, b.ll.mm || LK_.below.w, b.ll.pale ? 0.75 : LK_.below.g, undefined, 'link');   // MW.322: a linked model's look
     if (!b.ll.pale && /^#[0-9a-f]{6}$/i.test(b.ll.color || '')) for (let i = n0; i < out.length; i++) out[i].color = b.ll.color;
   }
-  for (const b of scene.above || []) seg(b.segs, 0.13, 0.45, [2, 1.2]);   // 0.6 DF.19: above the cut, under the range's top
+  for (const b of scene.above || []) segK(b.segs, 'above');   // 0.6 DF.19: above the cut, under the range's top
   for (const c of scene.cut || []) {
-    if (c.loops?.length) out.push({ t: 'fill', polys: c.loops.map((l) => { const pts = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push(P([l[i], l[i + 1]])); return pts; }), g: 0.75, ...(lk(c.key) ? { color: lk(c.key), look: true } : {}) });
-    if (H) byHand(handSegStrokes(c.segs, H), { w: c.pen?.w ? penMm(c.pen.w) : 0.25, color: c.pen?.color ? penHex(c.pen.color) : undefined, dash: penDash(c.pen?.dash) || undefined });
-    else if (c.pen) segPen(c.segs, c.pen, 0.25); else seg(c.segs, 0.25, 0);   // 0.9 D8.12-B: printed as shown
+    if (c.loops?.length) out.push({ t: 'fill', polys: c.loops.map((l) => { const pts = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push(P([l[i], l[i + 1]])); return pts; }), g: 0.75, ...(lk(c.key) ? { color: lk(c.key), look: true } : { lh: cutMark(c, 0.75) }) });
+    if (H) byHand(handSegStrokes(c.segs, H), { w: c.pen?.w ? penMm(c.pen.w) : LK_.cut.w, color: c.pen?.color ? penHex(c.pen.color) : undefined, dash: penDash(c.pen?.dash) || undefined });
+    else if (c.pen) segPen(c.segs, c.pen, LK_.cut.w, 'cut'); else segK(c.segs, 'cut');   // 0.9 D8.12-B: printed as shown
   }
   for (const w of scene.walls || []) {
-    if (w.pale) { for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: 0.13, g: 0.7 }); continue; }   // 0.14 MW.548: another phase, pale: the thin grey outline
+    if (w.pale) { for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'line', pts: [...p.map(P), P(p[0])], ...pen('pale') }); continue; }   // 0.14 MW.548: another phase, pale: the thin grey outline
     const wl = lk(w.key);   // MW.63: a look on: one colour for the wall; the layers' fills give way, their lines stay
-    if (w.layers) for (const it of layerPrimitives(w)) { if (wl && it.t === 'fill') continue; out.push(it.t === 'fill' ? { ...it, polys: it.polys.map(p => p.map(P)) } : { ...it, pts: it.pts.map(P) }); }
-    if (!w.layers || wl) for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'fill', polys: [p.map(P)], g: 0.55, ...(wl ? { color: wl, look: true } : {}) });
+    if (w.layers) for (const it of layerPrimitives(w, (l) => (wl ? null : layerMark(l, scaleR, w.sketch)))) { if (wl && it.t === 'fill') continue; out.push(it.t === 'fill' ? { ...it, polys: it.polys.map(p => p.map(P)) } : { ...it, pts: it.pts.map(P) }); }
+    if (!w.layers || wl) for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'fill', polys: [p.map(P)], g: 0.55, ...(wl ? { color: wl, look: true } : w.layers ? {} : { lh: { g: 0, key: 'cut:wall', nameKey: 'fill.wall', gray: 0.55 } }) });
+    if (w.joinFill) { const c = wl || w.layers?.find((l) => l.fill !== 'none' && l.polys.length)?.color; for (const p of w.joinFill) out.push({ t: 'fill', polys: [p.map(P)], ...(c ? { color: c } : { g: 0.55 }) }); }   // MW.1531
   }
-  if (H) { if (!scene.wallEdges) for (const w of scene.walls || []) for (const p of w.pieces || [w.poly]) if (p?.length) byHand(handStrokes(p, true, H), { w: 0.5 }); }
-  for (const p of scene.wallEdges || []) if (H) byHand(handStrokes(p, true, H), { w: 0.5 }); else out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: 0.5, g: 0 });
+  if (H) { if (!scene.wallEdges) for (const w of scene.walls || []) for (const p of w.pieces || [w.poly]) if (p?.length) byHand(handStrokes(p, true, H), { w: LK_['cut-wall'].w }); }
+  // MW.1609: where a pen covers every wall's outline with a line as heavy or heavier, the plain outline under it is not a line of the legend
+  const covered = (scene.walls || []).length && (scene.walls || []).every((w) => w.pale || (w.pen && penMm(w.pen.w || 1.75) >= LK_['cut-wall'].w));
+  for (const p of scene.wallEdges || []) if (H) byHand(handStrokes(p, true, H), { w: LK_['cut-wall'].w }); else out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: LK_['cut-wall'].w, g: 0, ...(covered ? {} : { lk: 'cut-wall' }) });
   // 0.8 EG.59 on a sheet (0.14 MW.548): the wall's outline in its phase's pen: existing light grey, to demolish red dashed, new heavy
   for (const w of scene.walls || []) {
     const ph = !w.pale && w.phase && PHASE_PLAN[w.phase];
     if (!ph) continue;
     const color = '#' + ph.rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
-    for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: ph.mm, g: 0, color, ...(ph.mmDash ? { dash: ph.mmDash } : {}) });
+    for (const p of w.pieces || [w.poly]) if (p?.length) out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: ph.mm, g: 0, color, ...(ph.mmDash ? { dash: ph.mmDash } : {}), lk: w.phase === 'demolish' || w.phase === 'new' ? w.phase : 'existing' });
   }
   // 0.9 D8.12-B: a view's pen override on a wall, printed as the screen shows it: the outline again in that weight, line and colour
-  for (const w of scene.walls || []) if (w.pen) for (const p of w.pieces || [w.poly]) if (p?.length) if (H) byHand(handStrokes(p, true, H), { w: penMm(w.pen.w || 1.75), color: w.pen.color ? penHex(w.pen.color) : undefined, dash: penDash(w.pen.dash) || undefined }); else out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: penMm(w.pen.w || 1.75), g: 0, color: w.pen.color ? penHex(w.pen.color) : undefined, dash: penDash(w.pen.dash) || undefined });
+  for (const w of scene.walls || []) if (w.pen) for (const p of w.pieces || [w.poly]) if (p?.length) if (H) byHand(handStrokes(p, true, H), { w: penMm(w.pen.w || 1.75), color: w.pen.color ? penHex(w.pen.color) : undefined, dash: penDash(w.pen.dash) || undefined }); else out.push({ t: 'line', pts: [...p.map(P), P(p[0])], w: penMm(w.pen.w || 1.75), g: 0, color: w.pen.color ? penHex(w.pen.color) : undefined, dash: penDash(w.pen.dash) || undefined, lk: 'cut-wall' });
   for (const s of scene.symbols || []) {
-    if (s.pale) { for (const l of s.lines || []) seg(l, 0.13, 0.7); for (const l of s.thin || []) seg(l, 0.13, 0.7); continue; }   // 0.14 MW.548: another phase, pale
-    if (s.demo) { for (const l of s.lines || []) segPen(l, { dash: 'dash' }, 0.25); for (const l of s.thin || []) segPen(l, { dash: 'dash' }, 0.13); continue; }   // 0.14 MW.548: comes out, dashed
-    if (H) byHand(handSegStrokes((s.lines || []).flat(), H), { w: s.lw ? penMm(s.lw) : 0.35, color: s.color ? penHex(s.color) : undefined });
-    else if (s.lw || s.color) { for (const l of s.lines || []) segPen(l, { w: s.lw, color: s.color }, 0.35); } else   // 0.9 D8.12-B: a door / window pen
-    for (const l of s.lines || []) seg(l, 0.35, 0);
-    for (const a of s.arcs || []) { if (H) { byHand(handArcStrokes(a, H), { w: 0.18 }); continue; } const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push(P([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)])); } out.push({ t: 'line', pts, w: 0.18, g: 0 }); }
-    for (const l of s.thin || []) seg(l, 0.18, 0);
-    for (const l of s.dashed || []) seg(l, 0.18, 0, [1.5, 1]);
+    if (s.pale) { for (const l of s.lines || []) segK(l, 'pale'); for (const l of s.thin || []) segK(l, 'pale'); continue; }   // 0.14 MW.548: another phase, pale
+    if (s.demo) { for (const l of s.lines || []) segPen(l, { dash: 'dash' }, LK_.demolish.w, 'demolish'); for (const l of s.thin || []) segPen(l, { dash: 'dash' }, 0.13, 'demolish'); continue; }   // 0.14 MW.548: comes out, dashed
+    if (H) byHand(handSegStrokes((s.lines || []).flat(), H), { w: s.lw ? penMm(s.lw) : LK_.symbol.w, color: s.color ? penHex(s.color) : undefined });
+    else if (s.lw || s.color) { for (const l of s.lines || []) segPen(l, { w: s.lw, color: s.color }, LK_.symbol.w, 'symbol'); } else   // 0.9 D8.12-B: a door / window pen
+    for (const l of s.lines || []) segK(l, 'symbol');
+    for (const a of s.arcs || []) { if (H) { byHand(handArcStrokes(a, H), { w: LK_.thin.w }); continue; } const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push(P([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)])); } out.push({ t: 'line', pts, ...pen('thin') }); }
+    for (const l of s.thin || []) segK(l, 'thin');
+    for (const l of s.dashed || []) segK(l, 'hidden');
     if (s.printText) for (const tx of s.texts || []) { const q = P(tx.p); out.push({ t: 'text', s: String(tx.text ?? ''), x: q[0], y: q[1] - tx.h * k * 0.35, size: tx.h * k * 72 / 25.4, rot: (tx.rot || 0) * Math.PI / 180 }); }   // MW.564: a room or area tag's words
   }
   // 0.6 DC.117 (d): drafting lines and hatch regions drawn in this view
   for (const d of scene.drafting || []) {
     const col = d.pen?.color ? penHex(d.pen.color) : undefined;   // 0.9 D8.12-B: a drafting pen
-    if (d.solid && d.rings) out.push({ t: 'fill', polys: d.rings.map((r) => r.map(P)), g: 0.6, color: col });
+    const dm = draftMark(d, col); if (d.solid && d.rings) out.push({ t: 'fill', polys: d.rings.map((r) => r.map(P)), g: 0.6, color: col, ...(dm ? { lh: dm } : {}) });
     if (d.mask) out.push({ t: 'fill', polys: d.rings.map((r) => r.map(P)), g: 1 });   // MW.236: a masking region: the paper colour over what is under it
-    if (d.segs?.length) { if (col) segPen(d.segs, { color: d.pen.color }, 0.13); else seg(d.segs, 0.13, 0); }
-    if (!d.noEdge) for (const l of d.lines || []) if (l.length > 1) if (H) byHand(handStrokes(l, !!d.closed, H), { w: d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, color: col, dash: penDash(d.pen?.dash) || undefined }); else out.push({ t: 'line', pts: [...l.map(P), ...(d.closed ? [P(l[0])] : [])], w: d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, g: 0, color: col, dash: penDash(d.pen?.dash) || undefined });
+    if (d.segs?.length) { const n0 = out.length; if (col) segPen(d.segs, { color: d.pen.color }, 0.13); else seg(d.segs, 0.13, 0); if (dm && out.length > n0) out[n0].lh = dm; }
+    const dk = d.kind === 'hatch' ? 'region' : 'draft';
+    if (!d.noEdge) for (const l of d.lines || []) if (l.length > 1) if (H) byHand(handStrokes(l, !!d.closed, H), { w: d.pen?.w ? penMm(d.pen.w) : LK_[dk].w, color: col, dash: penDash(d.pen?.dash) || undefined }); else out.push({ t: 'line', pts: [...l.map(P), ...(d.closed ? [P(l[0])] : [])], w: d.pen?.w ? penMm(d.pen.w) : LK_[dk].w, g: 0, color: col, dash: penDash(d.pen?.dash) || undefined, ...(d.insul ? { lh: dm } : d.mask ? {} : { lk: dk }) });
   }
   // BK.104: labels along lines (scene.labels [{ p, rot (degrees), text }]: building lines and servitudes)
   for (const lb of scene.labels || []) { const q = P(lb.p); out.push({ t: 'text', s: String(lb.text || ''), x: q[0], y: q[1], size: annoPt('text'), rot: (lb.rot || 0) * Math.PI / 180 }); }
@@ -224,28 +246,34 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
     if (L < 1) continue;
     const u = [(d.b[0] - d.a[0]) / L, (d.b[1] - d.a[1]) / L], n = [-u[1], u[0]], off = d.offPx !== undefined ? d.offPx * 0.3 / k : d.off || 0;   // screen px → about 0.3 mm of paper
     const A = [d.a[0] + n[0] * off, d.a[1] + n[1] * off], B = [d.b[0] + n[0] * off, d.b[1] + n[1] * off];
-    out.push({ t: 'line', pts: [P(A), P(B)], w: 0.13, g: 0, color: d.pen?.color ? penHex(d.pen.color) : undefined });
+    out.push({ t: 'line', pts: [P(A), P(B)], w: LK_.dim.w, g: 0, color: d.pen?.color ? penHex(d.pen.color) : undefined, lk: 'dim' });
     if (d.witnesses) for (const [i, q] of [A, B].entries()) out.push({ t: 'line', pts: [P(d.witnesses[i]), P(q)], w: 0.13, g: 0 });
-    const tk = 1 / k, tick = [(u[0] - n[0]) * tk, (u[1] - n[1]) * tk];
-    for (const q of [A, B]) out.push({ t: 'line', pts: [P([q[0] - tick[0], q[1] - tick[1]]), P([q[0] + tick[0], q[1] + tick[1]])], w: 0.13, g: 0 });
+    const ends = activeEnds();   // MW.1687
+    for (const [i, q] of [A, B].entries()) {
+      const sh = endShape(ends.kind, ends.size, q, u, n, i ? -1 : 1, 1 / k);
+      for (const l of sh.lines) out.push({ t: 'line', pts: l.map(P), w: 0.13, g: 0 });
+      if (sh.fills.length) out.push({ t: 'fill', polys: sh.fills.map((poly) => poly.map(P)), g: 0 });
+    }
     let rot = Math.atan2(u[1], u[0]);
     if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2) rot += Math.PI;
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
     const dg = 0.8 * annoK('dimension');   // 0.10 BK.10: the text's gap above the line grows with its paper height
     out.push({ t: 'text', s: d.text, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
   }
-  for (const a of scene.annos || []) out.push(...annoItems(a.prims, P, k));   // 0.12.2 FX.717: angular dimensions, spot levels, text and leaders
+  for (const a of scene.annos || []) if (!a.noprint) out.push(...annoItems(a.prims, P, k));   // MW.1639: private notes are not printed   // 0.12.2 FX.717: angular dimensions, spot levels, text and leaders
   for (const r of scene.rooms || []) {
     if (!r.at || !r.label) continue;
     const q = P(r.at);
     r.label.forEach((s, i) => out.push({ t: 'text', s, x: q[0], y: q[1] - (i - (r.label.length - 1) / 2) * 3.4 * annoK('room'), size: i ? annoPt('tag') : annoPt('room'), bold: !i }));   // 0.10 BK.10
   }
   // grid lines (0.6 DF.16): thin dash-dot, a 7 mm bubble beyond each end the grid shows them at
-  for (const x of scene.grids || []) {
-    const a = P(x.a), b = P(x.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
-    out.unshift(...gridLines(a, b, x.style));
+  const gridAt = placeGridHeads(scene.grids, 1 / k, { radius: 3.5 * annoK('grid'), crop: scene.crop || null });   // MW.1248: at the placed view's scale
+  for (const [i, x] of (scene.grids || []).entries()) {
+    const a = P(x.a), b = P(x.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], moved = gridAt[i];
+    const angled = [[moved.a, moved.start], [moved.b, moved.end]].filter((s) => s[1]).flatMap(([p, q]) => gridLines(P(p), P(q), x.style && { ...x.style, gap: 0 }));
+    out.unshift(...gridLines(P(moved.a), P(moved.b), x.style), ...angled);
     const br = 3.5 * annoK('grid'), ends = gridEnds(x);   // 0.10 BK.10: the bubble grows with its letter; MW.698: or the grid type's heads
-    for (const [head, at, s] of [[ends.start, a, -1], [ends.end, b, 1]]) {
+    for (const [head, at, s] of [[ends.start, moved.start ? P(moved.start) : a, -1], [ends.end, moved.end ? P(moved.end) : b, 1]]) {
       const d = [u[0] * s, u[1] * s];
       if (head === 'builtin') out.push(...bubble([at[0] + d[0] * br, at[1] + d[1] * br], x.tag, br));
       else if (head) out.push(...headItems(head, at, d, { Label: x.tag }, { color: x.style?.color }));
@@ -258,8 +286,10 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
     const A = northArrow(scene.north), R = 2.5, c = P([nb.x1, nb.y1]), cx = c[0] - 5, cy = c[1] + 5, at = ([x, y]) => [cx + x * R, cy + y * R];
     mark.push({ t: 'line', pts: A.shaft.map(at), w: 0.35, g: 0 }, { t: 'fill', polys: [A.head.map(at)], g: 0 },
       { t: 'text', s: 'N', x: at(A.letter)[0], y: at(A.letter)[1] - 1, size: 7, bold: true });   // i18n-ignore: the north mark of a drawing
+    for (const it of mark) it.northMark = true;   // MW.1529: a cropped placement keeps the mark at its corner
   }
   // 0.6 DC.117: a crop region clips the whole view
+  applyDashes(out);   // MW.1687: the project's line types
   if (scene.crop) { const a = P([scene.crop[0], scene.crop[1]]), b = P([scene.crop[2], scene.crop[3]]); return [{ t: 'clip', rect: [a[0], a[1], b[0], b[1]] }, ...out, { t: 'unclip' }, ...mark]; }
   // MW.1024: the legend of the color fill, on white, beside the drawing
   if (scene.fillLegend?.rows?.length) {
@@ -274,7 +304,7 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
 /** A grid line (sheet mm): thin dash-dot, or its grid type's pattern, color and middle gap (MW.698). */
 function gridLines(a, b, style) {
   const dash = style ? PATTERNS[style.pattern] : PATTERNS.dashdot, color = style?.color;
-  return gapSegments(a, b, style?.gap).map((pts) => ({ t: 'line', pts, w: 0.13, g: color ? 0 : 0.35, ...(dash ? { dash } : {}), ...(color ? { color } : {}) }));
+  return gapSegments(a, b, style?.gap).map((pts) => ({ t: 'line', pts, w: LK_.grid.w, g: color ? 0 : LK_.grid.g, ...(dash ? { dash } : {}), ...(color ? { color } : {}), lk: 'grid', ...(style ? { ownDash: true } : {}) }));   // MW.1687: a grid type keeps its pattern
 }
 /** A grid bubble (sheet mm): a white circle, its outline, the label. */
 function bubble(c, tag, r = 3.5 * annoK('grid')) {
@@ -283,9 +313,21 @@ function bubble(c, tag, r = 3.5 * annoK('grid')) {
   return [{ t: 'fill', polys: [pts], g: 1 }, { t: 'line', pts, w: 0.25, g: 0 }, { t: 'text', s: tag, x: c[0], y: c[1] - 1.1 * annoK('grid'), size: annoPt('grid') * (tag.length > 2 ? 5 / 6.5 : 1), bold: true }];
 }
 const LAYER_REASONS = ['unsupported-cut', 'unavailable-layers', 'end-cut'];   // wall-section-graphics.js: layered cut faces that fell back to the envelope
+/** MW.1486: callouts drawn on a section or elevation: the frame, a leader and the tag, at the size plans use (5 mm on paper). */
+export function calloutItems(callouts, P, k) {
+  const out = [];
+  for (const c of callouts) {
+    const [x0, y0, x1, y1] = c.crop, { at, lead } = tagSpot(c.crop, 5 / k), q = P(at);
+    const ring = Array.from({ length: 49 }, (_, i) => [q[0] + 5 * Math.cos((i % 48) * Math.PI / 24), q[1] + 5 * Math.sin((i % 48) * Math.PI / 24)]);
+    out.push({ t: 'line', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(P), w: 0.25, g: 0 }, { t: 'line', pts: lead.map(P), w: 0.18, g: 0 }, { t: 'line', pts: ring, w: 0.25, g: 0 });
+    c.label.forEach((s, i) => out.push({ t: 'text', s, x: q[0], y: q[1] - (i - (c.label.length - 1) / 2) * 3.4 * annoK('room'), size: i ? annoPt('tag') : annoPt('room'), bold: !i }));
+  }
+  return out;
+}
 const DEMO_INK = '#' + PHASE_PLAN.demolish.rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
 export function viewItems(view, P, k = 0) {
   const out = [];
+  const scaleR = k > 0 ? 1 / k : view.scale || 50;   // MW.1609: the view's ratio, for the hatch of a legend swatch
   // 0.8 D8.8 round 5: pictures standing on a plane square to this view (res-ui.js attaches them as view.images), under all the lines
   if (view.images?.length) {
     const o = P([0, 0]), ex = P([1, 0]), kk = ex[0] - o[0], b = view.bounds;
@@ -309,27 +351,31 @@ export function viewItems(view, P, k = 0) {
   }
   if (view.sunShadow?.loops?.length) out.push({ t: 'fill', polys: view.sunShadow.loops.map((p) => p.map(P)), g: 1 - view.sunShadow.tone / 100 });   // MW.760: the sun's shadow on the faces seen, under the lines
   // MW.706: a material's surface pattern on the faces this view sees (surface-pattern.js), under the lines
-  for (const sp of view.surfaces || []) for (let i = 0; i + 3 < sp.segs.length; i += 4) out.push({ t: 'line', pts: [P([sp.segs[i], sp.segs[i + 1]]), P([sp.segs[i + 2], sp.segs[i + 3]])], w: 0.1, g: 0, color: sp.color });
+  for (const sp of view.surfaces || []) {
+    const n0 = out.length;
+    for (let i = 0; i + 3 < sp.segs.length; i += 4) out.push({ t: 'line', pts: [P([sp.segs[i], sp.segs[i + 1]]), P([sp.segs[i + 2], sp.segs[i + 3]])], w: 0.1, g: 0, color: sp.color });
+    if (out.length > n0 && sp.fam?.length) out[n0].lh = { g: 1, key: 'surf:' + [sp.name, sp.pattern, sp.color].join('|'), name: sp.name, nameKey: 'fill.surface', ink: sp.color, w: 0.1, pat: { lines: sp.fam, s: 1 }, k: 1 / scaleR };
+  }
   for (const l of view.lines || []) {
     // MW.685: a cued line (l[5] = shade) is drawn paler; with the model's own ink or paper colour (MW.345) it is mixed from them
     const sh = l[5] ?? 1, g = l[6] ? 1 - 0.22 * sh : 1 - sh, color = l[6] ? cueColor(sh, FADE_GREY, drawingPalette.paper || '#ffffff') : sh < 1 && (drawingPalette.ink || drawingPalette.paper) ? cueColor(sh, drawingPalette.ink || '#000000', drawingPalette.paper || '#ffffff') : undefined;   // MW.486: l[6] = halftone in this view
-    if (H) handItems(out, handSegStrokes(l.slice(0, 4), H), P, H.hand, { w: 0.18, g, color }); else out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: 0.18, g, ...(color ? { color } : {}) });
+    if (H) handItems(out, handSegStrokes(l.slice(0, 4), H), P, H.hand, { w: LK_.beyond.w, g, color }); else out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: LK_.beyond.w, g, ...(color ? { color } : {}), lk: 'beyond' });
   }
   // MW.622: linked models as their look says (link-look.js linkViewGroups): lines, then cut outlines (a link's cut is not filled)
-  for (const g of view.linkLines || []) for (const l of g.lines) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: g.mm || (g.pale ? 0.13 : 0.18), g: g.pale ? 0.7 : 0, ...(g.color && !g.pale ? { color: g.color } : {}) });
-  for (const g of view.linkCuts || []) for (const lp of g.loops) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: g.mm || (g.pale ? 0.13 : 0.35), g: g.pale ? 0.7 : 0, ...(g.color && !g.pale ? { color: g.color } : {}) }); }
+  for (const g of view.linkLines || []) for (const l of g.lines) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: g.mm || (g.pale ? 0.13 : LK_.link.w), g: g.pale ? 0.7 : 0, ...(g.color && !g.pale ? { color: g.color } : {}), lk: 'link' });
+  for (const g of view.linkCuts || []) for (const lp of g.loops) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: g.mm || (g.pale ? 0.13 : 0.35), g: g.pale ? 0.7 : 0, ...(g.color && !g.pale ? { color: g.color } : {}), lk: 'link' }); }
   // MW.623: Structure, fade others: what carries no load is a thin grey outline, no fill (load-bearing.js applyStructureView)
-  for (const l of view.fadedLines || []) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: 0.13, g: 0.7 });
-  for (const c of view.fadedCuts || []) for (const lp of c.loops || []) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: 0.13, g: 0.7 }); }
+  for (const l of view.fadedLines || []) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], ...pen('pale') });
+  for (const c of view.fadedCuts || []) for (const lp of c.loops || []) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], ...pen('pale') }); }
   for (const c of view.cuts || []) {
-    const items = cutFaceItems(c,P,k>0?1/k:c.scale, c.ht || c.seeAlpha != null ? null : lookFill(LV, c.key)).map((it) => paleItem(it, c.ht, c.seeAlpha));   // its last items are the outlines, one a loop; MW.486
+    const items = cutFaceItems(c,P,k>0?1/k:c.scale, c.ht || c.seeAlpha != null ? null : lookFill(LV, c.key), true).map((it) => paleItem(it, c.ht, c.seeAlpha));   // its last items are the outlines, one a loop; MW.486
     if (H) items.length -= c.loops.length;
     for (const it of items) out.push(it);
-    if (H) for (const l of c.loops) handItems(out, handStrokes(l, true, H), P, H.hand, paleItem({ t: 'line', w: 0.45, g: 0 }, c.ht, c.seeAlpha));
+    if (H) for (const l of c.loops) handItems(out, handStrokes(l, true, H), P, H.hand, paleItem({ t: 'line', w: LK_['cut-section'].w, g: 0 }, c.ht, c.seeAlpha));
   }   // #1995: a loop, not push(...a): a view of a big model has more items than a call takes arguments ("Maximum call stack size exceeded")
   // 0.14 MW.548: what comes out, in a section or elevation: dashed in the demolition pen
-  for (const l of view.demoLines || []) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: 0.25, g: 0, color: DEMO_INK, dash: PHASE_PLAN.demolish.mmDash });
-  for (const c of view.demoCuts || []) for (const lp of c.loops || []) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: PHASE_PLAN.demolish.mm, g: 0, color: DEMO_INK, dash: PHASE_PLAN.demolish.mmDash }); }
+  for (const l of view.demoLines || []) out.push({ t: 'line', pts: [P([l[0], l[1]]), P([l[2], l[3]])], w: LK_.demolish.w, g: 0, color: DEMO_INK, dash: PHASE_PLAN.demolish.mmDash, lk: 'demolish' });
+  for (const c of view.demoCuts || []) for (const lp of c.loops || []) { const q = Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]); if (q.length > 2) out.push({ t: 'line', pts: [...q.map(P), P(q[0])], w: PHASE_PLAN.demolish.mm, g: 0, color: DEMO_INK, dash: PHASE_PLAN.demolish.mmDash, lk: 'demolish' }); }
   // grid lines seen end on (0.6 DF.16): from under the ground line to above the top, the bubble on top
   const b = view.bounds;
   if (b) for (const g of view.grids || []) {
@@ -340,15 +386,16 @@ export function viewItems(view, P, k = 0) {
   }
   // the ground line under it all, past both ends — unless the model has its ground (terrain draws itself)
   const groundY=view.groundY??b?.y0;
-  if (b && !view.ground && groundY>=b.y0 && groundY<=b.y1) { if (H) handItems(out, handSegStrokes([b.x0 - 450, groundY, b.x1 + 450, groundY], H), P, H.hand, { w: 0.6 }); else out.push({ t: 'line', pts: [P([b.x0 - 450, groundY]), P([b.x1 + 450, groundY])], w: 0.6, g: 0 }); }
+  if (b && !view.ground && groundY>=b.y0 && groundY<=b.y1) { if (H) handItems(out, handSegStrokes([b.x0 - 450, groundY, b.x1 + 450, groundY], H), P, H.hand, { w: LK_.ground.w }); else out.push({ t: 'line', pts: [P([b.x0 - 450, groundY]), P([b.x1 + 450, groundY])], ...pen('ground') }); }
   // 0.6 round 2 (bim-comforts_PART_2): the view's notes — level marks, dimensions, door / window / item tags (comforts-views.js)
   for (const it of sheetItems(view.drafting, P)) out.push(it);   // MW.689: drafting lines, hatch and masks drawn in this view
   if (view.notes?.length && k > 0) for (const it of noteItems(view.notes, P, k)) out.push(it);
+  if (view.callouts?.length && k > 0) for (const it of calloutItems(view.callouts, P, k)) out.push(it);   // MW.1486
   // 0.10 BK.4 (the small-house run): at coarse detail the cut is the plain envelope by design, so a wall whose LAYERS could not be
   // drawn (joined walls, a cut at a wall's end) is not a fault of the drawing: the line is printed only when layers were asked for.
   const said = (view.warnings || []).filter((w) => (view.detail && view.detail !== 'coarse') || !LAYER_REASONS.includes(w.reason));
   if(b && said.length)out.push({t:'text',s:tr('proj.diagnostic')+' '+[...new Set(said.map(w=>w.reason))].join(', '),x:P([b.x0,b.y1])[0],y:P([b.x0,b.y1])[1]+4,size:annoPt('text'),align:'left'});
-  return out;
+  return applyDashes(out);
 }
 /** MW.350: the legend of a number scale on a sheet: a line with the ends and unit, then a swatch and the count per band, under (y) the view. [] when the view shows no scale. */
 function scaleLegendItems(lg, x, y, width) {
@@ -418,13 +465,16 @@ function tableLayout(sc, width) {
   const lineH = pt * MM_PT * 1.15, at = cw.map((_, i) => cw.slice(0, i).reduce((a, b) => a + b, 0));
   const lay = (cells, bold) => { const lines = cells.map((c, i) => wrapCell(c, cw[i] - CELL_PAD, pt, bold)), n = Math.max(1, ...lines.map((l) => l.length)); return { lines, h: n === 1 ? rowH : rowH + (n - 1) * lineH }; };
   const head = lay(sc.head, true), rows = sc.rows.map((r) => lay(r, false)), total = sc.total ? lay(sc.total, true) : null;
-  return { cw, at, head, rows, total, K, pt, lineH, h: head.h + rows.reduce((a, r) => a + r.h, 0) + (total ? total.h : 0), rowH };
+  const foot = sc.foot ? wrapCell(sc.foot, width - CELL_PAD, pt, false) : null;   // MW.1259: a line under the table (what a filter left out)
+  const lead = sc.lead ? wrapCell(sc.lead, width - CELL_PAD, pt, true) : null;   // MW.1473: a line over the table (who checked these figures)
+  return { cw, at, head, rows, total, foot, lead, K, pt, lineH, h: (lead ? lead.length * lineH + 1.5 : 0) + head.h + rows.reduce((a, r) => a + r.h, 0) + (total ? total.h : 0) + (foot ? foot.length * lineH + 1.5 : 0), rowH };
 }
 /** A table's height on paper when it is `width` wide. */
 const tableHeight = (sc, width) => tableLayout(sc, width).h;
 function tableItems(sc, x, yTop, width) {
   const out = [], L = tableLayout(sc, width);
   const row = (r, y, bold) => r.lines.forEach((ls, i) => ls.forEach((s, k) => out.push({ t: 'text', s, x: x + L.at[i] + 1.5, y: y - L.rowH + 1.6 * L.K - k * L.lineH, size: L.pt, align: 'left', bold })));
+  if (L.lead) { L.lead.forEach((s, k) => out.push({ t: 'text', s, x: x + 1.5, y: yTop - (k + 1) * L.lineH, size: L.pt, align: 'left', bold: true })); yTop -= L.lead.length * L.lineH + 1.5; }
   out.push({ t: 'line', pts: [[x, yTop], [x + width, yTop]], w: 0.35, g: 0 });
   row(L.head, yTop, true);
   out.push({ t: 'line', pts: [[x, yTop - L.head.h], [x + width, yTop - L.head.h]], w: 0.25, g: 0 });
@@ -432,6 +482,7 @@ function tableItems(sc, x, yTop, width) {
   for (const r of L.rows) { row(r, y, false); y -= r.h; out.push({ t: 'line', pts: [[x, y], [x + width, y]], w: 0.1, g: 0.6 }); }
   if (L.total) { row(L.total, y, true); y -= L.total.h; }
   out.push({ t: 'line', pts: [[x, y], [x + width, y]], w: 0.35, g: 0 });
+  if (L.foot) { L.foot.forEach((s, k) => out.push({ t: 'text', s, x: x + 1.5, y: y - (k + 1) * L.lineH, size: L.pt, align: 'left', bold: false })); y -= L.foot.length * L.lineH + 1.5; }
   return { items: out, bottom: y };
 }
 /** The width a table wants on one line, and the least it can be (its widest word in each column). */
@@ -514,7 +565,7 @@ function drawCell(title, bb, units, drawWith, forced = null, minRatio = 0) {
   return cell;
 }
 
-export function buildSet(input, { paper = 'tabloid', units = 'ftin', project = '', date = '', strip = [] } = {}) {
+export function buildSet(input, { paper = 'tabloid', units = 'ftin', project = '', date = '', strip = [], legend = false } = {}) {
   const [PW, PH] = PAPERS[paper] || PAPERS.tabloid;
   const roomFor = (n) => [(PW - 20) / n - 12, PH - 20 - 18 - 22];
   const opts = { paper, project, date, strip };
@@ -550,7 +601,7 @@ export function buildSet(input, { paper = 'tabloid', units = 'ftin', project = '
     }
   }
   // sections: two a sheet
-  const secs = (input.sections || []).filter((e) => e.view?.bounds);
+  const secs = (input.sections || []).filter((e) => !e.placeOnly && e.view?.bounds);   // MW.1649: a view of chosen elements is only on its own sheet
   for (let i = 0; i < secs.length; i += 2) {
     const cells = secs.slice(i, i + 2).map((e) => drawCell(e.title, withFloods(pad(e.view.bounds, e.view.crop?0:500), e.view), units, (P, k) => viewItems(e.view, P, k), e.view.scale || null, BUILDING));
     sheets.push(sheet('A-3' + String(i / 2 + 1).padStart(2, '0'), tr('res.sh.sections'), cells, opts));
@@ -607,9 +658,22 @@ export function buildSet(input, { paper = 'tabloid', units = 'ftin', project = '
     sheets.push(sheet('S-1' + String(i / 3 + 1 + framePlans).padStart(2, '0'), tr('res.sh.framing'), cells, opts));
   }
   // every sheet drawn once now (cells pick their scales as they draw)
+  if (legend && sheets.length) legendSheet(sheets, input, opts);
   return sheets;
 }
 const pad = (b, p) => ({ x0: b.x0 - p, y0: b.y0 - p, x1: b.x1 + p, y1: b.y1 + p });
+/** MW.1609: one legend for the whole set, in front of the plans, with the next free number of the documents series (A-6xx): the symbols,
+ *  lines and hatches of every sheet. Added only when something is drawn. */
+function legendSheet(sheets, input, opts) {
+  const entries = collectSymbols([...(input.plans || []), ...(input.elevations || []), ...(input.sections || [])]), drawn = collectDrawn(sheets.flatMap((s) => s.items));
+  if (!entries.length && !drawn.lines.length && !drawn.hatches.length) return;
+  const have = new Set(sheets.map((s) => s.number));
+  let n = 1;
+  while (have.has('A-6' + String(n).padStart(2, '0'))) n++;
+  const title = lw('sleg.set.title');
+  const draw = (x, y, w, h) => sectionLegend(entries, drawn, { x, y: y + h, width: LEGEND_W - 4, words: (k) => lw('sleg.' + k), measure: measureMm, floor: y, dir: 1, right: x + w }).items;
+  sheets.unshift(sheet('A-6' + String(n).padStart(2, '0'), title, [{ title: '', scale: null, draw }], opts));
+}
 
 /** 0.6 DF.19: a sheet arranged by hand (views-model.js CadCraft_Sheets): each view at its place (its middle, sheet mm) and
  *  scale (1:ratio; 0 = the plan's own scale (DC.117), else the largest standard scale that fits a third of the sheet), drawn from `input` as buildSet's (plans,
@@ -623,7 +687,7 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
   const s = sheet(spec.number || '', spec.title || '', [], { paper, project, date, titleBlock: spec.titleBlockSpec || null, fields: spec.fields || {}, margin: spec.margin ?? null, info, revisions: titleRevisions(input.issues, spec) });   // 0.9 SU.1123   // 0.13 MW.83: info = the project's information words
   s.views = []; s.missing = []; s.uncut = [];
   const label = (r) => scaleLabel(units, r);
-  const find = (kind, ref) => ((kind === 'view3d' ? [] : kind === 'plan' ? input.plans : kind === 'rcp' ? input.rcps : kind === 'callout' ? input.callouts : kind === 'drafting' ? input.draftings : kind === 'elevation' ? input.elevations : kind === 'interior' ? input.interiors : kind === 'section' ? input.sections : kind === 'unrolled' ? input.unrolled : input.schedules) || []).find((x) => x.ref === ref);
+  const find = (kind, ref) => ((kind === 'view3d' ? [] : kind === 'plan' ? input.plans : kind === 'rcp' ? input.rcps : kind === 'callout' ? input.callouts : kind === 'drafting' ? input.draftings : kind === 'elevation' ? input.elevations : kind === 'interior' ? input.interiors : kind === 'section' ? input.sections : kind === 'unrolled' ? input.unrolled : kind === 'site' ? input.sites : kind === 'roofplan' ? input.roofplans : kind === 'buildup' ? input.buildups : input.schedules) || []).find((x) => x.ref === ref);
   const planLike = (kind) => kind === 'plan' || kind === 'rcp' || kind === 'callout' || kind === 'drafting';   // MW.236   // 0.6 DC.117: a ceiling plan and a callout draw as a plan
   const northPlaced = new Set((spec.marks || []).filter((m) => m.type === 'north').map((m) => m.view)), viewInfo = [];   // MW.318
   (spec.views || []).forEach((v, i) => {
@@ -631,27 +695,42 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
     let src = find(v.kind, v.ref);
     if (!src) { s.missing.push(i); return; }
     // MW.320: a view with a sun time of its own (a shadow study's frame): that time's shadow, the study's common extent, the date and time in its title
-    const sun = v.sun && planLike(v.kind) ? sunFrame(v.sun) : null;
+    // MW.1411: a view that keeps a named sun (or the project's) stands at that sun's date and time as it is now
+    const named = v.sunId ? placedSunTime(v.sunId) : null, sunText = v.sunId ? (named ? named.date + '|' + named.minutes : '') : v.sun;
+    const sun = sunText && planLike(v.kind) && !src.projected ? sunFrame(sunText) : null;
     // MW.760: an elevation or a section with a sun time of its own (a study's frame)
-    const sunV = v.sun && (v.kind === 'elevation' || v.kind === 'section') ? sunFrame(v.sun) : null;
+    const sunV = sunText && (v.kind === 'elevation' || v.kind === 'section' || src.projected) ? sunFrame(sunText) : null;
+    const flat = planLike(v.kind) && !src.projected;   // MW.1486: a callout of a section or elevation draws as they do
     if (sunV && src.view?.sunAt) src = { ...src, view: { ...src.view, sunShadow: src.view.sunAt(sunV) }, title: src.title + ' · ' + sunV.date + ' ' + clockText(sunV.minutes) };
     if (sun && src.sunScene) src = { ...src, scene: src.sunScene(sun), title: src.title + ' · ' + sun.date + ' ' + clockText(sun.minutes) };
-    let w, h, draw, ratio = 0;
+    let placeP = null;   // MW.1659: where a point of the view falls (what a markup of the view is placed with)
+    let w, h, draw, ratio = 0, full = null, part = null, cut = null;   // MW.1529: the placement's own crop: `part` is what is drawn of `full`
     if (v.kind === 'schedule') {
       w = src.document?.width || Math.min(PW - 32, Math.max(130, tableWants(src).nat)); h = src.document?.height || tableHeight(src, w);   // 0.15 FX.1293: 130 mm as before, wider when its text wants it (it wraps past the paper)
       draw = (x0, y0) => src.document ? documentItems(src,x0,y0+h) : tableItems(src, x0, y0 + h, w).items;
+    } else if (src.items) {   // MW.1507: the site plan, the roof plan and a build-up detail (sheet-drawn.js) bring their own extent and scales
+      const fit = (r) => { const b = src.boundsAt(r); return (b.x1 - b.x0) / r <= PW - 60 && (b.y1 - b.y0) / r <= PH - 80; };
+      ratio = v.ratio > 0 ? v.ratio : src.scales.find(fit) || src.scales[src.scales.length - 1];
+      full = src.boundsAt(ratio); cut = cropBounds(full, v.crop);
+      const bb = part = cut || full, k = 1 / ratio;
+      w = (bb.x1 - bb.x0) * k; h = (bb.y1 - bb.y0) * k;
+      draw = (x0, y0) => src.items(at(k, x0 - bb.x0 * k, y0 - bb.y0 * k), k);
     } else {
-      const bb = sun?.box || (planLike(v.kind) ? boundsOfScene(src.scene) : src.view?.bounds ? withFloods(pad(src.view.bounds, src.view.crop?0:500), src.view) : null);
+      const bb = sun?.box || (flat ? boundsOfScene(src.scene) : src.view?.bounds ? withFloods(pad(src.view.bounds, src.view.crop?0:500), src.view) : null);
       if (!bb) { s.missing.push(i); return; }
-      const W = bb.x1 - bb.x0, H = bb.y1 - bb.y0;
+      let W = bb.x1 - bb.x0, H = bb.y1 - bb.y0;
       // 1:ratio as placed; else the view's own scale (0.6 DC.117); else the largest standard scale that fits a third of the sheet
       ratio = v.ratio > 0 ? v.ratio : src.scene?.scale > 0 ? src.scene.scale : src.view?.scale > 0 ? src.view.scale : scaleFor(W, H, [PW / 3, PH / 3], units, isMetric(units) ? 50 : 48).ratio;
       const k = 1 / ratio;
+      full = bb; cut = cropBounds(full, v.crop); part = cut || full;
+      W = part.x1 - part.x0; H = part.y1 - part.y0;
       w = W * k; h = H * k;
-      draw = (x0, y0) => { const P = at(k, x0 - bb.x0 * k, y0 - bb.y0 * k); return planLike(v.kind) ? planItems(filterHidden(phaseSceneOf(src.scene, v.phase || src.scene?.phaseView, { pale: v.phase ? v.pale === true : src.scene?.phasePale === true, edges: wallPlanEdges })), P, k, { noNorth: northPlaced.has(i) }) : viewItems(v.phase && src.viewFor ? src.viewFor(v.phase, v.pale === true) : src.view, P, k); };
+      draw = (x0, y0) => { const bb = part, P = at(k, x0 - bb.x0 * k, y0 - bb.y0 * k); placeP = flat && src.scene?.turn ? (q) => P(turnPt(q, src.scene.turn)) : P; return flat ? planItems(filterHidden(phaseSceneOf(src.scene, v.phase || src.scene?.phaseView, { pale: v.phase ? v.pale === true : src.scene?.phasePale === true, edges: wallPlanEdges })), P, k, { noNorth: northPlaced.has(i) }) : viewItems(v.phase && src.viewFor ? src.viewFor(v.phase, v.pale === true) : src.view, P, k); };
     }
     // MW.669: a view turned on this sheet is drawn upright about its middle, then turned; its title, scale and marks follow the turned outline
-    const turn = v.kind === 'schedule' ? 0 : normDeg(v.turn || 0), drawn = draw(v.x - w / 2, v.y - h / 2);
+    const turn = v.kind === 'schedule' ? 0 : normDeg(v.turn || 0);
+    let drawn = draw(v.x - w / 2, v.y - h / 2);
+    if (cut) drawn = croppedItems(drawn, [v.x - w / 2, v.y - h / 2, v.x + w / 2, v.y + h / 2], [(cut.x1 - full.x1) / ratio, (cut.y1 - full.y1) / ratio]);
     if (turn) ({ w, h } = turnedSize(w, h, turn));
     const x0 = v.x - w / 2, y0 = v.y - h / 2;
     for (const it of turnSheetItems(drawn, [v.x, v.y], turn)) s.items.push(it);   // #1995: a loop, not push(...a): a view of a big model has more items than a call takes arguments ("Maximum call stack size exceeded")
@@ -660,12 +739,15 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
       if(omitted.length)s.items.push({t:'text',s:tr('asched.omitted',{n:omitted.length}),x:x0,y:y0-12,size:8,align:'left'});
     }
     // its title under it, underlined, the scale under that (as the set's cells)
-    s.items.push({ t: 'text', s: src.title, x: x0, y: y0 - 6, size: annoPt('title'), align: 'left', bold: true });   // 0.10 BK.10
-    s.items.push({ t: 'line', pts: [[x0, y0 - 7], [x0 + Math.min(w, 90), y0 - 7]], w: 0.35, g: 0 });
-    if (ratio) s.items.push({ t: 'text', s: label(ratio), x: x0, y: y0 - 10, size: annoPt('title') * 7 / 9, align: 'left', g: 0.25 });
-    if (planLike(v.kind)) for (const it of scaleLegendItems(lookFor(src.scene?.lookKey), x0, y0 - 14, Math.max(w, 60))) s.items.push(it);   // MW.350: the number scale's legend under the plan it colours
-    s.views.push({ i, kind: v.kind, ref: v.ref, title: src.title || v.ref, box: [x0, y0, x0 + w, y0 + h], ratio, label: ratio ? label(ratio) : '', ...(turn ? { turn } : {}) });
-    viewInfo[i] = { src, ratio, turn, planLike: planLike(v.kind), box: [x0, y0, x0 + w, y0 + h] };   // MW.318
+    const look = typeOf(input.viewportTypes, v.type);   // MW.1529: the viewport type says what is drawn round the view
+    if (look.frame) s.items.push({ t: 'line', pts: [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h], [x0, y0]], w: 0.35, g: 0 });
+    if (look.title) s.items.push({ t: 'text', s: src.title, x: x0, y: y0 - 6, size: annoPt('title'), align: 'left', bold: true });   // 0.10 BK.10
+    if (look.line) s.items.push({ t: 'line', pts: [[x0, y0 - 7], [x0 + Math.min(w, 90), y0 - 7]], w: 0.35, g: 0 });
+    if (ratio && look.scale) s.items.push({ t: 'text', s: src.label?.(ratio) || label(ratio), x: x0, y: y0 - (look.title || look.line ? 10 : 6), size: annoPt('title') * 7 / 9, align: 'left', g: 0.25 });
+    if (flat) for (const it of scaleLegendItems(lookFor(src.scene?.lookKey), x0, y0 - 14, Math.max(w, 60))) s.items.push(it);   // MW.350: the number scale's legend under the plan it colours
+    s.views.push({ i, kind: v.kind, ref: v.ref, title: src.title || v.ref, box: [x0, y0, x0 + w, y0 + h], ratio, label: ratio ? src.label?.(ratio) || label(ratio) : '', ...(turn ? { turn } : {}), ...(part ? { bb: part, full, flat: planLike(v.kind) && !src.projected } : {}) });
+    if (placeP) Object.defineProperty(s.views[s.views.length - 1], 'place', { value: { P: placeP, turn, about: [v.x, v.y], clip: cut ? [v.x - w / 2, v.y - h / 2, v.x + w / 2, v.y + h / 2] : null } });   // MW.1659: not listed among the view's own fields
+    viewInfo[i] = { src, ratio, turn, planLike: flat, box: [x0, y0, x0 + w, y0 + h] };   // MW.318
   });
   const fit = legendFitOpts(spec, paper), title = spec.legendTitle || 'Keynotes';   // i18n-ignore: the default heading; the editor passes the translated one
   if (spec.legend?.length) {
@@ -686,6 +768,8 @@ export function composeSheet(spec, input, { paper = 'tabloid', units = 'ftin', p
     if (onDark) for (const it of s.items) if (it.t === 'fill' && !it.color) it.color = ink || '#ffffff';
     if (drawingPalette.paper) s.items.unshift({ t: 'fill', polys: [[[0, 0], [PW, 0], [PW, PH], [0, PH]]], color: drawingPalette.paper });
   }
+  for (const it of sheetMarkups(spec, s, input)) s.items.push(it);   // MW.1659: last, over everything
+  applyDashes(s.items);   // MW.1687
   return s;
 }
 /** MW.318: revision clouds with their letters, and the marks: revision table, key plan (the right-hand column, or where dragged), scale bar and north mark (by their view). */
@@ -731,6 +815,18 @@ function sheetMarks(s, spec, input, { paper, units, viewInfo }) {
     }
   });
 }
+/** MW.1529: a cropped placement: everything of the view clipped to `rect`; its north mark moves by `d` to the crop's corner, outside the clip. */
+function croppedItems(items, rect, d) {
+  const out = [{ t: 'clip', rect }], marks = [];
+  for (const it of items) {
+    if (!it.northMark) { out.push(it); continue; }
+    const move = (p) => [p[0] + d[0], p[1] + d[1]];
+    marks.push(it.t === 'line' ? { ...it, pts: it.pts.map(move) } : it.t === 'fill' ? { ...it, polys: it.polys.map((q) => q.map(move)) } : { ...it, x: it.x + d[0], y: it.y + d[1] });
+  }
+  out.push({ t: 'unclip' });
+  for (const m of marks) out.push(m);
+  return out;
+}
 const northArrowOf = (north) => northArrow(north);
 const measureMm = (text, size, bold) => textW(text, size) / PT * (bold ? 1.08 : 1);
 /** MW.222: the wrap of a sheet's keynote legend: {} for a sheet without one (one line an entry, as before). */
@@ -758,10 +854,13 @@ function ownBlocks(s, spec, input, { paper, project, date, info, find }) {
   s.blocks = []; s.overflow = []; s.unfilled = [];
   if (spec.symbolLegend) {
     const entries = collectSymbols(s.views.map((v) => find(v.kind, v.ref)).filter(Boolean));
-    const free = spec.symbolLegend.x !== undefined, width = LEGEND_W - 4, x = free ? spec.symbolLegend.x : at.x, y = free ? spec.symbolLegend.y : cursor;
-    const lg = symbolLegend(entries, { x, y, width, words: (k) => tr('sleg.' + k), measure: measureMm });
+    const sym = spec.symbolLegend, free = sym.x !== undefined, width = LEGEND_W - 4, x = free ? sym.x : at.x, y = free ? sym.y : cursor, words = (k) => lw('sleg.' + k);
+    // MW.1609: with lines or hatches on, the legend has sections and wraps into columns; a record saved without them draws as before
+    const lg = sym.lines || sym.fills
+      ? sectionLegend(entries, collectDrawn(s.items), { x, y, width, words, measure: measureMm, floor: Math.max(floor - 4, (s.area?.[1] || 0) + 2), columns: sym.columns || 0, dir: free ? 1 : -1, right: PW - 12, lines: !!sym.lines, fills: !!sym.fills })
+      : symbolLegend(entries, { x, y, width, words, measure: measureMm });
     for (const it of lg.items) s.items.push(it);
-    if (lg.height) { s.blocks.push({ key: 'symbols', box: [x, y - lg.height, x + width, y] }); if (!free) cursor -= lg.height + 6; }
+    if (lg.height) { const x0 = lg.x0 ?? x; s.blocks.push({ key: 'symbols', box: [x0, y - lg.height, x0 + lg.width, y] }); if (!free) cursor -= lg.height + 6; }
   }
   const values = { ...info, date, 'sheet.number': spec.number || '', 'sheet.title': spec.title || '' };
   if (!values['project.name'] && project) values['project.name'] = project;
@@ -769,7 +868,7 @@ function ownBlocks(s, spec, input, { paper, project, date, info, find }) {
     const set = (input.noteSets || []).find((x) => x.id === p.set);
     if (!set) return;
     const free = p.x !== undefined, width = p.width || p.columns * COLUMN_W, x = free ? p.x : PW - 12 - width, y = free ? p.y : cursor;
-    const lay = layOutNotes(set, { width: width - 2, height: Math.max(0, y - floor), columns: p.columns, size: annoPt('text'), measure: measureMm, values });
+    const lay = layOutNotes(set, { width: width - 2, height: Math.max(0, y - floor), columns: p.columns, size: annoPt('text'), measure: measureMm, values, skip: p.from || 0 });
     for (const it of ownNotesItems(lay, { x, y })) s.items.push(it);
     s.blocks.push({ key: 'notes:' + i, box: [x, y - Math.max(6, lay.height), x + width, y] });
     if (lay.overflow) s.overflow.push({ i, name: set.name, n: lay.overflow });
@@ -794,14 +893,26 @@ function ownBlocks(s, spec, input, { paper, project, date, info, find }) {
 }
 /** 0.14 MW.353: the box of a placed 3D view, mm (no scale: the box has a size of its own). */
 export const view3dBox = (v, [PW, PH]) => { const size = (x, d, max) => Math.min(max - 20, Math.max(20, Number(x) > 0 ? Number(x) : d)); return [size(v.w, 160, PW), size(v.h, 110, PH)]; };
+/** MW.1631: the line drawing as sheet items: cut faces, then the pale lines, the creases (light) and the outlines and cuts (heavier). */
+export function view3dLineItems({ lines, fills }, x, y) {
+  const out = fills.map((loops) => ({ t: 'fill', polys: loops.map((l) => l.map((q) => [x + q[0], y + q[1]])), g: 0.82 }));
+  for (const [pen, w, g] of [[2, 0.13, 0.65], [0, 0.18, 0.2], [1, 0.35, 0]]) for (const l of lines) if (l[4] === pen) out.push({ t: 'line', pts: [[x + l[0], y + l[1]], [x + l[2], y + l[3]]], w, g });
+  return out;
+}
+const WORDS_3D = { 'model.sh.3d.toobig': 'Too many faces for lines: the picture is shown' };
+const tr3d = (k) => { const s = tr(k); return s === k ? WORDS_3D[k] : s; };
 /** 0.14 MW.353: the picture of the saved 3D view (input.views3d, sheet-3d.js) in a framed box with its name under it; a view that was deleted or renamed leaves the box, saying so. */
 function view3dItems(s, v, i, input, paperSize) {
   const [w, h] = view3dBox(v, paperSize), x0 = v.x - w / 2, y0 = v.y - h / 2, src = (input.views3d || []).find((x) => x.ref === v.ref);
-  const pic = src ? src.picture(w, h) : null;
-  if (pic) s.items.push({ t: 'image', image: pic.image, w: pic.w, h: pic.h, opacity: 1, href: pic.href, name: src.title, m: [w / pic.w, 0, 0, -h / pic.h, x0, y0 + h] });
+  // 0.16 MW.1631: Lines = the view as line work; above the triangle limit, or when it cannot be made, the picture stays and the box says so
+  const drawing = v.draw === 'lines' && src?.lines ? src.lines(w, h) : null, asLines = !!drawing?.lines;
+  const pic = src && !asLines ? src.picture(w, h) : null;
+  if (asLines) s.items.push(...view3dLineItems(drawing, v.x, v.y));
+  else if (pic) s.items.push({ t: 'image', image: pic.image, w: pic.w, h: pic.h, opacity: 1, href: pic.href, name: src.title, m: [w / pic.w, 0, 0, -h / pic.h, x0, y0 + h] });
   else s.items.push({ t: 'text', s: tr(src ? 'model.sh.3d.nopicture' : 'model.sh.3d.gone', { name: v.ref }), x: v.x, y: v.y, size: annoPt('text'), align: 'center' });
+  if (drawing?.tooBig) s.items.push({ t: 'text', s: tr3d('model.sh.3d.toobig'), x: v.x, y: y0 + 3, size: annoPt('text'), align: 'center' });
   if (!src) s.missing.push(i);
-  if (pic?.uncut) s.uncut.push(v.ref);   // MW.911: the sheet's problems line names the view
+  if (pic?.uncut || (asLines && drawing.uncut)) s.uncut.push(v.ref);   // MW.911: the sheet's problems line names the view
   s.items.push({ t: 'line', pts: [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h], [x0, y0]], w: 0.25, g: 0 });
   s.items.push({ t: 'text', s: v.ref, x: x0, y: y0 - 6, size: annoPt('title'), align: 'left', bold: true });
   s.items.push({ t: 'line', pts: [[x0, y0 - 7], [x0 + Math.min(w, 90), y0 - 7]], w: 0.35, g: 0 });
@@ -812,16 +923,45 @@ function view3dItems(s, v, i, input, paperSize) {
  *  view fits the free area) and shelf-packs them: tallest first, left to right, each row's views sharing a baseline, a label strip under every view.
  *  Schedules keep their size. → { views (the spec's views with new x, y, ratio), ratio, label, fits, rows }. Nothing is dropped: if even the smallest scale
  *  does not fit, `fits` is false and the views run past the top (the person changes the paper). */
-export function arrangeSheet(spec, input, { paper = 'tabloid', units = 'ftin', gap = 8 } = {}) {
+/** MW.1507: note sets in columns that fill the page, going on over next sheets. → [{ ownNotes: [{ set, columns, x, y, width, from? }] }] */
+export function noteFlow(sets, { paper = 'tabloid', values = {} } = {}) {
+  const [PW, PH] = PAPERS[paper] || PAPERS.tabloid, floor = 10 + 18 + 4, x = 16, top = PH - 18, width = PW - 32;
+  const columns = Math.max(1, Math.min(MAX_COLUMNS, Math.floor(width / COLUMN_W)));
+  const pages = [];
+  let page = null, y = top;
+  const turn = () => { page = { ownNotes: [] }; pages.push(page); y = top; };
+  for (const set of sets) {
+    let from = 0;
+    for (let n = 0; n < 40; n++) {
+      if (!page || y - floor < 30 || page.ownNotes.length >= MAX_PLACED) turn();
+      const lay = layOutNotes(set, { width: width - 2, height: y - floor, columns, size: annoPt('text'), measure: measureMm, values, skip: from });
+      if (lay.more && lay.next === from && page.ownNotes.length) { turn(); continue; }
+      page.ownNotes.push({ set: set.id, columns, x, y, width, ...(from ? { from } : {}) });
+      y -= lay.height + 8;
+      if (!lay.more || lay.next === from) break;
+      from = lay.next; y = floor;
+    }
+  }
+  return pages;
+}
+export function arrangeSheet(spec, input, { paper = 'tabloid', units = 'ftin', gap = 8, small = false, ratio: asked = 0 } = {}) {
   const [PW, PH] = PAPERS[paper] || PAPERS.tabloid;
-  const side = sideWidth(spec, paper);
+  let side = sideWidth(spec, paper);
+  if ((spec.symbolLegend?.lines || spec.symbolLegend?.fills) && spec.symbolLegend.x === undefined && (spec.views || []).length) {   // MW.1609: a legend that wraps needs the width of all its columns
+    const probe = composeSheet({ ...spec, views: spec.views.map((v) => ({ ...v, x: PW / 3, y: PH / 2, ratio: v.kind === 'schedule' || v.kind === 'view3d' ? 0 : v.ratio })) }, input, { paper, units });
+    const box = probe.blocks?.find((b) => b.key === 'symbols')?.box;
+    if (box) side = Math.max(side, box[2] - box[0] + 4);
+  }
   let left = 16, right = PW - 16 - side, bottom = 10 + 18 + 6, top = PH - 14;
   const strip = 14;
   if (spec.titleBlockSpec?.place === 'svg') {   // 0.9 D8.17: the person's own design says where the views go (its drawing-area rectangle, else inside the border)
     const p = parseTitleSvg(spec.titleBlockSpec.svg);
     if (p.ok) { const r = svgTitleItems(p, { PW, PH }).room; left = r[0] + 6; right = r[2] - 6 - side; bottom = r[1] + 6; top = r[3] - 4; }
   }
-  const list = SCALES[isMetric(units) ? 'mm' : 'ftin'].map(([r, l]) => ({ ratio: r, label: l })).filter((x) => x.ratio >= (isMetric(units) ? 50 : 48)).sort((a, b) => a.ratio - b.ratio);
+  // MW.1507: a sheet of one of these kinds alone has its own scales (the 1:48 / 1:50 cap is lifted for enlarged plans and build-ups)
+  const metric = isMetric(units), kinds = new Set((spec.views || []).map((v) => v.kind)), one = kinds.size === 1 ? [...kinds][0] : '';
+  const own = one === 'site' ? scalesOf('site', metric) : one === 'buildup' ? scalesOf('buildup', metric) : one === 'callout' ? (metric ? [20, 25, 50, 100, 200] : [24, 32, 48, 64, 96]) : one === 'roofplan' ? scalesOf('roof', metric) : null;
+  const list = own ? own.map((r) => ({ ratio: r, label: scaleLabel(units, r) })) : (small ? [...(metric ? SMALL_SCALES.mm : SMALL_SCALES.ftin), ...SCALES[metric ? 'mm' : 'ftin']] : SCALES[metric ? 'mm' : 'ftin']).map(([r, l]) => ({ ratio: r, label: l })).filter((x) => x.ratio >= (small ? 1 : metric ? 50 : 48)).filter((x, i, all) => all.findIndex((y) => y.ratio === x.ratio) === i).sort((a, b) => a.ratio - b.ratio);
   const attempt = (ratio) => {
     const v2 = (spec.views || []).map((v) => ({ ...v, ratio: v.kind === 'schedule' || v.kind === 'view3d' ? 0 : ratio }));
     const c = composeSheet({ ...spec, views: v2 }, input, { paper, units });
@@ -835,6 +975,7 @@ export function arrangeSheet(spec, input, { paper = 'tabloid', units = 'ftin', g
     for (const it of items) { const v = v2[it.i]; v.x = Math.round((it.x0 + it.w / 2) * 10) / 10; v.y = Math.round((it.y0 + it.h / 2) * 10) / 10; }
     return { views: v2, fits: used <= top && items.every((it) => it.w <= right - left), rows };
   };
+  if (asked > 0) return { ...attempt(asked), ratio: asked, label: scaleLabel(units, asked) };   // MW.1649: a scale the person chose
   let pick = null;
   for (const sc of list) { const r = attempt(sc.ratio); if (r.fits) { pick = { ...r, ratio: sc.ratio, label: sc.label }; break; } }
   if (!pick) { const sc = list[list.length - 1] || { ratio: 100, label: '1:100' }; pick = { ...attempt(sc.ratio), ratio: sc.ratio, label: sc.label }; }
@@ -853,6 +994,7 @@ export function planSheet(number, title, scene, { paper = 'tabloid', units = 'ft
   const s = sheet(number, title, [c], { paper, project, date });
   const at0 = s.views[0].place;
   s.place = T ? { ...at0, P: (q) => at0.P(turnPt(q, T)) } : at0;
+  if (scene.markups?.length) { const a = s.place.P([0, 0]), b = s.place.P([1000, 0]); for (const it of toSheet(scene.markups, s.place.P, Math.hypot(b[0] - a[0], b[1] - a[1]) / 1000)) s.items.push(it); }   // MW.1659
   return s;
 }
 
@@ -874,7 +1016,9 @@ const num = (v) => { const s = (Math.abs(v) < 5e-5 ? 0 : v).toFixed(3); return s
 const coord = v => String(Number(v.toFixed(6)));
 function pageOps(items, names = new Map()) {
   const ops = ['1 J 1 j'];
+  let layer = false;
   for (const it of items) {
+    if (!!it.markup !== layer) { layer = !!it.markup; ops.push(layer ? '/OC /MK BDC' : 'EMC'); }   // MW.1659
     if (it.t === 'image') { const nm = names.get(it); if (nm) ops.push(PDFI.drawOps({ im: nm.im, gs: nm.gs, cm: PDFI.unitMatrix(it.m, it.w, it.h).map((v) => v * PT) })); continue; }
     if (it.t === 'fill') { ops.push(it.color ? colorRgb(it.color).map(coord).join(' ') + ' rg' : num(it.g) + ' g'); for (const p of it.polys) { p.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('h'); } ops.push('f*'); }
     else if (it.t === 'line') { ops.push(num(it.w * PT) + ' w ' + (it.color ? colorRgb(it.color).map(coord).join(' ') + ' RG ' : num(it.g || 0) + ' G ') + (it.dash ? '[' + it.dash.map((d) => num(d * PT)).join(' ') + '] 0 d' : '[] 0 d')); it.pts.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('S'); }
@@ -886,6 +1030,7 @@ function pageOps(items, names = new Map()) {
       ops.push('BT /' + (it.bold ? 'F2' : 'F1') + ' ' + num(it.size) + ' Tf ' + (it.color ? colorRgb(it.color).map(coord).join(' ') + ' rg ' : num(it.g || 0) + ' g ') + [c, sn, -sn, c, it.x * PT + dx * c, it.y * PT + dx * sn].map(num).join(' ') + ' Tm ' + lit(it.s) + ' Tj ET');   // i18n-ignore: PDF text operators
     }
   }
+  if (layer) ops.push('EMC');
   return ops.join('\n');
 }
 export function setPdf(sheets, { paper = 'tabloid', title = '', attach = null, outline = false } = {}) {   // MW.301: outline = a bookmark per sheet, 'number title'
@@ -918,7 +1063,7 @@ export function setPdf(sheets, { paper = 'tabloid', title = '', attach = null, o
   const streams = [], streamHead = [];
   sheets.forEach((s, i) => {
     const [pw, ph] = PAPERS[s.paper] || [PW, PH];   // MW.269: a sheet that names its own paper is printed on it (your own sheets in one set)
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pw * PT)} ${num(ph * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${pageRes[i]} >> /Contents ${7 + 2 * i} 0 R >>`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pw * PT)} ${num(ph * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${pageRes[i]}${s.items.some((x) => x.markup) ? ' /Properties << /MK ##OCG## 0 R >>' : ''} >> /Contents ${7 + 2 * i} 0 R >>`);
     const body = enc(pageOps(s.items, names));
     objs.push(null); streams[objs.length - 1] = body;
   });
@@ -937,6 +1082,12 @@ export function setPdf(sheets, { paper = 'tabloid', title = '', attach = null, o
     objs.push('<< /Type /Outlines /First ' + (root + 1) + ' 0 R /Last ' + (root + n) + ' 0 R /Count ' + n + ' >>');
     sheets.forEach((s, i) => objs.push('<< /Title ' + lit(String(s.number || '') + (s.number && s.title ? ' ' : '') + String(s.title || '')) + ' /Parent ' + root + ' 0 R /Dest [' + pageNo(i) + ' 0 R /Fit]' + (i ? ' /Prev ' + (root + i) + ' 0 R' : '') + (i < n - 1 ? ' /Next ' + (root + i + 2) + ' 0 R' : '') + ' >>'));
   }
+  if (sheets.some((x) => x.items.some((it) => it.markup))) {   // MW.1659: one "Markups" layer for the document, on by default
+    objs.push('<< /Type /OCG /Name (Markups) >>');   // i18n-ignore: the PDF layer's name
+    const ocg = objs.length;
+    objs[0] = objs[0].slice(0, -3) + ` /OCProperties << /OCGs [${ocg} 0 R] /D << /Order [${ocg} 0 R] /ON [${ocg} 0 R] >> >> >>`;
+    for (let i = 0; i < n; i++) objs[5 + 2 * i] = objs[5 + 2 * i].replace('##OCG##', String(ocg));
+  }
   const parts = [], offs = [];
   let size = 0;
   const put = (b) => { parts.push(b); size += b.length; };
@@ -953,6 +1104,7 @@ export function setPdf(sheets, { paper = 'tabloid', title = '', attach = null, o
   for (const b of parts) { out.set(b, p); p += b.length; }
   return out;
 }
+let cropIds = 0;
 export function sheetSvg(s, { paper = 'tabloid' } = {}) {
   const [PW, PH] = PAPERS[paper] || PAPERS.tabloid;
   prepareSheetLogos([s]).catch(() => {});   // the preview is on screen before a PDF is asked for: have the logos ready for it
@@ -960,10 +1112,9 @@ export function sheetSvg(s, { paper = 'tabloid' } = {}) {
   const Y = (y) => coord(PH - y), X = coord;
   const grey = (g) => { const v = Math.round((g || 0) * 255); return 'rgb(' + v + ',' + v + ',' + v + ')'; };
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PW} ${PH}" width="${PW}mm" height="${PH}mm"><rect width="${PW}" height="${PH}" fill="#fff"/>`];
-  let clips = 0;
   for (const it of s.items) {
     if (it.t === 'clip') {
-      const [x0, y0, x1, y1] = it.rect, id = 'cc-crop-' + (clips++);
+      const [x0, y0, x1, y1] = it.rect, id = 'cc-crop-' + (cropIds++);   // MW.1507: one count for the page: several sheets' previews share one document
       const shape = it.poly ? `<polygon points="${it.poly.map((q) => X(q[0]) + ',' + Y(q[1])).join(' ')}"/>` : `<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1 - x0).toFixed(2)}" height="${(y1 - y0).toFixed(2)}"/>`;   // MW.669: a turned crop
       out.push(`<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">`); continue;
     }
@@ -978,6 +1129,16 @@ export function sheetSvg(s, { paper = 'tabloid' } = {}) {
   }
   out.push('</svg>');
   return out.join('');
+}
+
+/** MW.1290: a plan-like view alone, drawn as a sheet draws it (at its own scale), for a small picture of it. '' when nothing is drawn. */
+export function viewPreviewSvg(scene) {
+  const bb = boundsOfScene(scene);
+  if (!bb) return '';
+  const k = 1 / (scene.scale > 0 ? scene.scale : 10), w = (bb.x1 - bb.x0) * k, h = (bb.y1 - bb.y0) * k, PH = PAPERS.tabloid[1];
+  const svg = sheetSvg({ items: planItems(scene, at(k, -bb.x0 * k, -bb.y0 * k), k, { noNorth: true }) });
+  const box = `viewBox="0 ${(PH - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}"`;
+  return svg.replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"><rect [^>]*\/>/, box + '>');
 }
 
 // ------------------------------------------------------------------------------------------------------- section lines
@@ -995,7 +1156,7 @@ export function readSectionLines(w) {
     const ps = w.readPset(id, SECTION_PSET);
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
-    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', name: ps.Name || 'A', a: [Number(ps.AX) * w.unitMm, Number(ps.AY) * w.unitMm], b: [Number(ps.BX) * w.unitMm, Number(ps.BY) * w.unitMm], look: ps.Look === 'right' ? 'right' : 'left', depth: Number(ps.Depth || 0) * w.unitMm, kind: ps.Kind === 'elevation' ? 'elevation' : 'section', ...jogPoints(ps) });
+    out.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, level: ps.Level || '', name: ps.Name || 'A', a: [Number(ps.AX) * w.unitMm, Number(ps.AY) * w.unitMm], b: [Number(ps.BX) * w.unitMm, Number(ps.BY) * w.unitMm], look: ps.Look === 'right' ? 'right' : 'left', depth: Number(ps.Depth || 0) * w.unitMm, kind: ps.Kind === 'elevation' ? 'elevation' : 'section', ...jogPoints(ps), ...(ps.Hidden && !/^(false|\.?f\.?)$/i.test(String(ps.Hidden)) ? { hidden: true } : {}) });
   }
   return out;
 }
@@ -1015,9 +1176,13 @@ export const ELEVATION_MARK = 500;   // half the length of the line an elevation
 const op = (fn) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid).run(fn);
 const fail = (key) => { throw Object.assign(new Error(key), { key }); };
 export function placeSectionLine(spec) {
+  let guid = spec.guid;   // Redo runs the op again: it keeps the GlobalId the first run made
+  return op((w) => { const r = placeSectionLineIn(w, guid ? { ...spec, guid } : spec); guid = r.guid; return r; });
+}
+/** MW.1649: the same inside a larger step. spec.hidden: the line draws no mark in a plan (a view made for a sheet of chosen elements). */
+export function placeSectionLineIn(w, spec) {
   const s = { look: 'left', depth: 0, kind: 'section', ...spec };
   const elev = s.kind === 'elevation';
-  return op((w) => {
     if (Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < 100) fail('res.err.sectionshort');
     if (!s.guid) s.guid = val(w.guid());
     const storey = w.byGuid(s.level);
@@ -1029,9 +1194,8 @@ export function placeSectionLine(spec) {
     const id = w.make('IFCANNOTATION', s.guid, w.ownerHistory(), nm, null, w.L(elev ? 'Elevation marker' : 'Section line'), w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));   // i18n-ignore: IFC ObjectType (IFC4X3 adds PredefinedType)
     w.noteGuid(s.guid, id);
     w.contain(id, storey);
-    w.upsertPset(id, SECTION_PSET, [['Level', 'IFCIDENTIFIER', s.level], ['Name', 'IFCLABEL', s.name], ['AX', 'IFCLENGTHMEASURE', round(w.u(s.a[0]))], ['AY', 'IFCLENGTHMEASURE', round(w.u(s.a[1]))], ['BX', 'IFCLENGTHMEASURE', round(w.u(s.b[0]))], ['BY', 'IFCLENGTHMEASURE', round(w.u(s.b[1]))], ['Look', 'IFCLABEL', s.look], ['Depth', 'IFCLENGTHMEASURE', round(w.u(s.depth))], ...(elev ? [['Kind', 'IFCLABEL', 'elevation']] : []), ...(!elev && s.points && normalizePoints(s.points)?.length > 2 ? [['Points', 'IFCTEXT', pointsToText(normalizePoints(s.points))]] : [])]);
-    return { id, ids: [id], made: new Map([[s.guid, id]]) };
-  });
+    w.upsertPset(id, SECTION_PSET, [['Level', 'IFCIDENTIFIER', s.level], ['Name', 'IFCLABEL', s.name], ['AX', 'IFCLENGTHMEASURE', round(w.u(s.a[0]))], ['AY', 'IFCLENGTHMEASURE', round(w.u(s.a[1]))], ['BX', 'IFCLENGTHMEASURE', round(w.u(s.b[0]))], ['BY', 'IFCLENGTHMEASURE', round(w.u(s.b[1]))], ['Look', 'IFCLABEL', s.look], ['Depth', 'IFCLENGTHMEASURE', round(w.u(s.depth))], ...(elev ? [['Kind', 'IFCLABEL', 'elevation']] : []), ...(!elev && s.points && normalizePoints(s.points)?.length > 2 ? [['Points', 'IFCTEXT', pointsToText(normalizePoints(s.points))]] : []), ...(s.hidden ? [['Hidden', 'IFCBOOLEAN', true]] : [])]);
+    return { id, ids: [id], made: new Map([[s.guid, id]]), guid: s.guid };
 }
 /** An elevation marker at `at` looking towards `toward` (both in the level's plan, mm): the view is what is in front of it. */
 export function placeElevationMarker(spec) {
@@ -1066,6 +1230,7 @@ export function removeSectionLines(guids) {
     const list = readSectionLines(w).filter((x) => guids.includes(x.guid));
     if (list.length) w.dropProduct(list.map((x) => x.id));
     removeDraftingInViews(w, new Set(list.map((x) => 'section:' + x.guid)));   // MW.689: the section's own drafting goes with it
+    removeCalloutsOf(w, new Set(list.map((x) => 'section:' + x.guid)));   // MW.1486: and its callouts
     return { id: null, ids: [] };
   });
 }
@@ -1073,5 +1238,5 @@ export function removeSectionLines(guids) {
 /** MW.572: the model-units box a placed view draws (the same one composeSheet maps onto its box on the sheet), for a picture's `region`. kind as in a sheet's views; src = input.plans[] / sections[] / … entry. null when it has none. */
 export function viewBoxOf(kind, src) {
   const planLike = kind === 'plan' || kind === 'rcp' || kind === 'callout' || kind === 'drafting';
-  return planLike ? (src?.scene ? boundsOfScene(src.scene) : null) : src?.view?.bounds ? pad(src.view.bounds, src.view.crop ? 0 : 500) : null;
+  return planLike && !src?.projected ? (src?.scene ? boundsOfScene(src.scene) : null) : src?.view?.bounds ? pad(src.view.bounds, src.view.crop ? 0 : 500) : null;
 }

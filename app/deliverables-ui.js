@@ -13,11 +13,13 @@
  *   Each change is one undo step; Ctrl+Z / Ctrl+Y work in the dialog. Nothing is sent to anyone.
  */
 import { ModelWriter } from './model-write.js';
+import { ids } from './ifc-util.js';
 import { readSheets, saveSheet } from './views-model.js';
 import { readProjectInfo } from './project-info.js';
 import { readIssues } from './issue-set.js';
 import { readResponsibilities, newId } from './responsibilities.js';
 import { KINDS, STATUSES, LIMITS, MARK, readDeliverables, saveOp, today, isLate, isDone, addFromModel, liveOf, matrix, moveTo, listCsv, readCsv, firstStages, firstParties, tieableSchedules } from './deliverables.js';
+import { mountDateSchedules } from './date-schedules-ui.js';   // MW.1417
 
 const sayStatus = (t, s) => t('dlv.status.' + s.replace(/ /g, ''));
 
@@ -148,6 +150,9 @@ export function mountDeliverables({ ST, el, t, status, afterEdit = () => {}, ren
   const kindOpts = (blank) => [...(blank ? [['', blank]] : []), ...KINDS.map((k) => [k, t('dlv.kind.' + k)])];
 
   const body = el('div', { className: 'bc-dl-body', 'data-dl-body': '' });
+  const dates = mountDateSchedules({ el, t, download, writer, editor, sayText, sayErr, ifcName: () => ST.ifcName || '',   // MW.1417: the Date schedules view
+    changed: () => { renderChanges(); afterEdit(); load(); }, rerender: (focus = null) => { if (focus) focusSel = focus; render(); } });
+  const projectSeed = () => { const w = writer(); if (!w) return ''; const id = ids(w.api, w.mid, 'IFCPROJECT')[0]; return id === undefined ? '' : String(w.api.GetLine(w.mid, id)?.GlobalId?.value || ''); };
 
   function listView(now, live) {
     let rows = data.deliverables.filter((d) => (!filter.party || d.party === filter.party) && (!filter.stage || d.stage === filter.stage) && (!filter.status || d.status === filter.status) && (!filter.kind || d.kind === filter.kind));
@@ -289,7 +294,9 @@ export function mountDeliverables({ ST, el, t, status, afterEdit = () => {}, ren
     if (!dlg) return;
     const now = today(), cx = ctx(), live = (d) => liveOf(d, cx);
     const sc = dlg.querySelector('.bc-dl-scrollhost'), keepY = body.querySelector('.bc-dl-scroll')?.scrollTop || 0, keepX = body.querySelector('.bc-dl-scroll')?.scrollLeft || 0;
-    body.replaceChildren(...(view === 'list' ? listView(now, live) : matrixView(now, live)).filter(Boolean));
+    const isDates = view === 'dates';
+    body.replaceChildren(...(isDates ? dates.view({ deliverables: data.deliverables, parties, now, seed: projectSeed(), labelOf: (d) => live(d).label }) : view === 'list' ? listView(now, live) : matrixView(now, live)).filter(Boolean));
+    for (const n of dlg.querySelectorAll('[data-dl-csv], [data-dl-csvin], .bc-dl-placebar')) n.hidden = isDates;   // these three work on the list of deliverables, not on a schedule
     const n = data.deliverables.length, done = data.deliverables.filter(isDone).length, late = data.deliverables.filter((d) => isLate(d, now)).length;
     lines.count.textContent = t('dlv.count', { n, done, late });
     lines.count.classList.toggle('is-alert', late > 0);
@@ -311,12 +318,12 @@ export function mountDeliverables({ ST, el, t, status, afterEdit = () => {}, ren
   function open() {
     if (!editor()) { status(t('model.needs.ifc'), true); return null; }
     if (dlg) return dlg;
-    load(); view = 'list'; pending = null; picked.clear();
+    load(); view = 'list'; pending = null; picked.clear(); dates.reset();
     say = el('p', { className: 'bc-input-err', role: 'alert', 'data-dl-say': '' });
     lines.count = el('p', { className: 'bc-dl-count', role: 'status', 'data-dl-count': '' });
     const file = el('input', { type: 'file', accept: '.csv,text/csv', hidden: true, 'data-dl-csvfile': '' });
     file.addEventListener('change', () => { if (file.files?.[0]) csvIn(file.files[0]); file.value = ''; });
-    const viewSel = choice('data-dl-view', t('dlv.view'), [['list', t('dlv.view.list')], ['stage', t('dlv.view.stage')], ['party', t('dlv.view.party')]], 'list', (v) => { view = v; render(); });
+    const viewSel = choice('data-dl-view', t('dlv.view'), [['list', t('dlv.view.list')], ['stage', t('dlv.view.stage')], ['party', t('dlv.view.party')], ['dates', t('dlv.view.dates')]], 'list', (v) => { view = v; render(); });
     const placeSheet = el('select', { className: 'select-cc', 'data-dl-place-sheet': '', 'aria-label': t('dlv.place.sheet') });
     const placeForm = choice('data-dl-place-form', t('dlv.place.form'), [['list', t('dlv.place.list')], ['matrix', t('dlv.place.matrix')]], 'list', () => {});
     dlg = el('dialog', { className: 'bc-dialog bc-dl-dialog', 'data-dl-dialog': '', 'aria-labelledby': 'bc-dl-h' },
@@ -344,5 +351,5 @@ export function mountDeliverables({ ST, el, t, status, afterEdit = () => {}, ren
     dlg.showModal();
     return dlg;
   }
-  return { open, read, csvPreview, setView: (v) => { view = v; render(); } };
+  return { open, read, csvPreview, setView: (v) => { view = v; render(); }, datesPrintHtml: (which) => dates.printHtml(which), setDatesPrintHook: (fn) => dates.setPrintHook(fn) };
 }

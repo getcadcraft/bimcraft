@@ -1,0 +1,5 @@
+{
+  "maps": "GetFeatureInfo results:\n\nLayer 'ch.bafu.aquaprotect_050'\n  Feature 1866: \n\nLayer 'ch.bafu.aquaprotect_100'\n  Feature 1599: \n\nLayer 'ch.bafu.aquaprotect_250'\n  Feature 1546: \n\nLayer 'ch.bafu.aquaprotect_500'\n  Feature 1533: \n\nLayer 'ch.bafu.gefaehrdungskarte-oberflaechenabfluss'\n  Feature 43915: \n",
+  "maps2": "GetFeatureInfo results:\n\nLayer 'ch.bafu.aquaprotect_050'\n  Feature 1866: \n\nLayer 'ch.bafu.aquaprotect_100'\n  Feature 1599: \n\nLayer 'ch.bafu.aquaprotect_250'\n  Feature 1546: \n\nLayer 'ch.bafu.aquaprotect_500'\n  Feature 1533: \n",
+  "country": "{\"results\": [{\"layerBodId\": \"ch.swisstopo.swissboundaries3d-land-flaeche.fill\", \"layerName\": \"National boundaries\", \"featureId\": \"CH\", \"id\": \"CH\", \"attributes\": {\"flaeche\": 4129069, \"displayname\": \"Schweiz 2\", \"bez\": \"Schweiz\", \"label\": \"Schweiz 2\"}}]}"
+}

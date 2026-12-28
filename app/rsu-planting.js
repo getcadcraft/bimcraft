@@ -7,7 +7,7 @@
  */
 import { placeTree, changeTree, placePlanting, changePlanting, releasePlanting, removeTrees, removePlantings, readTrees, readPlantings, plantList, plantListRows, MIX_DEFAULT, PLANTING_DEFAULTS } from './planting-model.js';
 import { SHAPES, treeSpec, treePlan } from './tree-mesh.js';
-import { parseLen } from './model-units.js';
+import { parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 import { tableCsv } from './ifc-qto.js';
 
@@ -45,7 +45,7 @@ export function mountRsuPlanting(ctx) {
   // ---- small controls ----
   const lenBox = (value, attr, on, { min = 100, F = L, units = '' } = {}) => {   // F, units (0.13 MU.3): a picked planting's own
     const i = el('input', { type: 'text', className: 'bc-input bc-num', size: '7', value: F(value), [attr]: '' });
-    i.addEventListener('change', () => { const v = units ? parseLen(i.value, units) : mm(i.value); if (!Number.isFinite(v) || v < min) { status(t('model.err.length'), true); i.value = F(value); return; } on(v); });
+    i.addEventListener('change', () => { const v = units ? parseLen(i.value, units) : mm(i.value); if (!Number.isFinite(v) || v < min) { status(lenWhy(t), true); i.value = F(value); return; } on(v); });
     return i;
   };
   const numBox = (value, attr, on, { min = 0, max = 1e9, int = false } = {}) => {

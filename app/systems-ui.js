@@ -7,6 +7,8 @@
  *   Click a row: its elements are selected in every view. Double-click (or Z): the views zoom to it. Isolate / Show all: the 3D view
  *   shows only that system and the plan draws only its runs. Rename and Colour sit on the system row, one undo step each, written to
  *   the system's own record (its Name and CadCraft_MepSystem Label / Color); the plan labels, run colours and schedules read them.
+ *   A pipe system row also has Straight runs and Turns (mep/bearings-model.js): the next Route systems, Connect or route alternatives uses
+ *   them; nothing is routed again by the change itself.
  *   Save as CSV writes the tree. Keys: arrows move, Right / Left open and close, Enter selects, Z zooms, F2 renames.
  */
 import { ModelWriter } from './model-write.js';
@@ -17,6 +19,7 @@ import { fmtLen } from './model-units.js';
 import { objectUnits, lenFor } from './object-units.js';   // 0.13 MU.3: units per object
 import { download } from './util.js';
 import { el } from './ui-util.js';
+import { bearingsOf, saveBearings, BEARING_DEFAULT } from './mep/bearings-model.js';
 
 const SYS_PSET = 'CadCraft_MepSystem';
 
@@ -24,6 +27,9 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
   const S = { tree: null, input: null, filter: '', open: new Set(['kind:pipe', 'kind:duct', 'kind:electrical', 'nis']), cur: null, isolated: null, sig: '', panel: null };
   let A = null;
   const t = (...a) => A.t(...a);
+  /** A string with its English here: the language files get the key later. */
+  const tx = (k, en) => { const s = A.t(k); return s && s !== k ? s : en; };
+  S.bear = new Map();
   const kb = () => A.kb();
   const keysOf = (ids) => [...new Set(ids)].map((i) => kb() + i);
 
@@ -46,6 +52,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
       const w = new ModelWriter(ed.W, ed.api, ed.mid);
       const inp = readSystemsInput(w, { lengthOf: (mm) => mm });
       look(w, inp);
+      S.bear = new Map(inp.systems.filter((s) => s.kind === 'pipe').map((s) => [s.key, bearingsOf(w, s.key.slice(5))]));
       const e = readElectricalInput(w);
       S.input = { systems: [...inp.systems, ...e.systems], runs: [...inp.runs, ...e.runs], fittings: inp.fittings, served: [...inp.served, ...e.served], loose: inp.loose };
       for (const s of S.input.systems) if (SYSTEM_LOOK.has(s.key)) s.color = SYSTEM_LOOK.get(s.key).color || s.color;
@@ -134,6 +141,30 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
   }
   const rename = (s, name) => { name = String(name || '').trim(); if (name && name !== s.name) change(s, t('sysb.rename'), { name }); };
   const recolor = (s, color) => { if (/^#[0-9a-f]{6}$/i.test(color)) change(s, t('sysb.color'), { color }); };
+  /** Straight runs / Turns of a pipe system, one undo step. */
+  function setBearing(s, patch) {
+    A.commit((ed) => {
+      const w = new ModelWriter(ed.W, ed.api, ed.mid);
+      return w.run(() => { saveBearings(w, s.key.slice(5), patch); return { id: s.groupId ?? null, ids: [] }; });
+    }, { label: tx('sysb.bearing.label', 'Routing choices'), verb: t('model.verb.changed') });
+  }
+  function bearingBox(s) {
+    const c = S.bear.get(s.key) || BEARING_DEFAULT;
+    const box = el('div', { className: 'bc-sysb-bear', 'data-sysb-bear': s.key });
+    const pick = (field, label, choices) => {
+      const sel = el('select', { className: 'field-cc', ['data-sysb-' + field]: '', 'aria-label': label + ': ' + s.name }, ...choices.map(([value, text]) => el('option', { value }, text)));
+      sel.value = c[field];
+      sel.addEventListener('change', () => setBearing(s, { [field]: sel.value }));
+      return el('label', {}, el('span', {}, label), sel);
+    };
+    box.append(
+      pick('runs', tx('sysb.bearing.runs', 'Straight runs'), [['grid', tx('sysb.bearing.grid', 'Along the grid only')], ['grid45', tx('sysb.bearing.grid45', 'Also at 45 degrees')]]),
+      pick('turns', tx('sysb.bearing.turns', 'Turns'), [['one90', tx('sysb.bearing.one90', 'One 90 degree elbow')], ['two45', tx('sysb.bearing.two45', 'Two 45 degree elbows')]]),
+      el('p', { className: 'bc-sub' }, tx('sysb.bearing.note', 'A change moves no pipe by itself: the next Route systems or Connect ports uses it.')),
+    );
+    for (const type of ['click', 'dblclick', 'keydown']) box.addEventListener(type, (e) => e.stopPropagation());
+    return box;
+  }
   function saveCsv() {
     const tree = shown(); if (!tree) return;
     const f = lenOf();
@@ -172,6 +203,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
       col.addEventListener('click', (e) => e.stopPropagation());
       col.addEventListener('change', () => recolor(s, col.value));
       b.append(iso, ren, col);
+      if (s.kind === 'pipe') { b.classList.add('is-pipe'); b.append(bearingBox(s)); }
     }
     return b;
   }
@@ -195,7 +227,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     S.panel.querySelector('[data-sysb-showall]').disabled = !S.isolated;
   }
   function onKey(e) {
-    if (e.target.matches('input')) return;
+    if (e.target.matches('input, select')) return;
     const rows = S.rows || [], i = Math.max(0, rows.findIndex((r) => r.id === S.cur)), r = rows[i];
     if (!r) return;
     const go = (j) => { const n = rows[Math.max(0, Math.min(rows.length - 1, j))]; S.cur = n.id; draw(); focusCur(); };
@@ -231,7 +263,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
       const lk = JSON.stringify([...SYSTEM_LOOK]);
       if (lk !== S.lookSig) { S.lookSig = lk; setTimeout(() => { try { A.refresh(); } catch (e) { /* closed */ } }, 0); }
       if (S.panel && !S.panel.hidden) {
-        const sig = JSON.stringify(S.tree) + (S.isolated ? 'i' : '');
+        const sig = JSON.stringify(S.tree) + (S.isolated ? 'i' : '') + JSON.stringify([...S.bear]);
         if (sig !== S.sig) { S.sig = sig; draw(); }
       }
     },

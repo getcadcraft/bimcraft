@@ -135,5 +135,46 @@ import fsGif from 'node:fs';
   ok(bytes[ns + 15] === 1 && bytes[ns + 16] === 0 && bytes[ns + 17] === 0, 'loop count 0 (for ever)');
   ok(gifPalette(frames).length === 3, 'a three color palette');
 }
+// MW.1411: named suns — the list check, the time of each view, the stored text there and back, removal
+import * as ST from '../../public_html/assets/apps/bimcraft/dev/sun-shadows-state.js';
+{
+  const good = { id: 'sun-1', name: 'Summer noon', date: '2026-06-21', minutes: 720 };
+  const clean = ST.cleanSuns([good, { ...good, id: 'sun-2' }, { ...good, id: 'sun-3', name: '   ' }, { ...good, id: 'sun-4', name: 'x'.repeat(41) }, { ...good, id: 'sun-5', name: 'Bad date', date: '2026-02-31' }, { ...good, id: 'sun-6', name: 'Bad time', minutes: 1440 }, { ...good, id: 'other', name: 'Bad id' }, null]);
+  ok(clean.length === 1 && clean[0].name === 'Summer noon', 'only the sound sun stays (a name twice, empty, 41 letters, no such day, 24:00, a bad id go): ' + JSON.stringify(clean));
+  ok(ST.cleanSuns(Array.from({ length: 30 }, (_, i) => ({ ...good, id: 'sun-' + (i + 1), name: 'n' + i }))).length === ST.MAX_SUNS && ST.MAX_SUNS === 24, 'at most 24');
+  ok(ST.cleanSuns('nonsense').length === 0 && ST.sunNameError('x'.repeat(40), []) === null, 'not a list is empty; 40 letters fit');
+  // a file without '_suns' reads as before
+  const store = { CadCraft_ViewSun: { 'plan:a': '1|40', _when: '2026-03-20|600' } };
+  const w = { api: { GetTypeCodeFromName: () => 1, GetLineIDsWithType: () => ({ size: () => 1, get: () => 7 }) }, mid: 0, readPset: (id, name) => store[name] || null, upsertPset: (id, name, rows) => { store[name] = { ...(store[name] || {}), ...Object.fromEntries(rows.map(([k, , v]) => [k, v])) }; } };
+  let seen = {};
+  ok(ST.loadSunStored(w, seen) === true && ST.sunList().length === 0 && ST.sunTime('plan:a').minutes === 600 && ST.sunView('plan:a').on, 'an older file: every view on the project sun');
+  const a = ST.addSun('Summer noon', { date: '2026-06-21', minutes: 720 }).sun, b = ST.addSun('Winter 3 pm', { date: '2026-12-21', minutes: 900 }).sun;
+  ok(a.id === 'sun-1' && b.id === 'sun-2' && ST.addSun('summer NOON').error === 'taken' && ST.addSun('').error === 'empty', 'add, and names are unique');
+  ST.setSunView('plan:a', { sun: a.id }); ST.setSunView('plan:b', { on: true, sun: b.id });
+  ok(ST.sunTime('plan:a').date === '2026-06-21' && ST.sunTime('plan:b').date === '2026-12-21' && ST.sunTime().date === '2026-03-20' && ST.sunTime('plan:none').minutes === 600, 'each view its own time; no view: the project sun');
+  ST.setSunTime({ minutes: 840 }, 'plan:b');
+  ok(ST.sunTime('plan:b').minutes === 840 && ST.sunTime('plan:a').minutes === 720 && ST.sunTime().minutes === 600, 'a change under a named sun changes that sun only');
+  const text = ST.sunStoredText(['plan:a', 'plan:b']);
+  ok(text['plan:a'] === '1|40|sun-1' && text['plan:b'] === '1|40|sun-2' && JSON.parse(text._suns).length === 2 && text._when === '2026-03-20|600', 'stored text: ' + JSON.stringify(text));
+  store.CadCraft_ViewSun = { ...text };
+  seen = {};
+  ST.loadSunStored(w, seen);
+  ok(ST.sunList().map((x) => x.name + ' ' + x.minutes).join() === 'Summer noon 720,Winter 3 pm 840' && ST.sunTime('plan:b').minutes === 840 && ST.sunView('plan:a').sun === 'sun-1', 'stored text there and back');
+  ok(ST.changeSun(b.id, { name: 'Summer noon' }).error === 'taken' && ST.changeSun(b.id, { date: 'x' }).error === 'date' && ST.changeSun('sun-9', {}).error === 'gone', 'change refuses');
+  ok(ST.placedSunTime('sun-2').minutes === 840 && ST.placedSunTime('project').minutes === 600 && ST.placedSunTime('sun-9') === null, 'what a placed view keeps');
+  const reset = ST.removeSun(a.id);
+  ok(reset.join() === 'plan:a' && !ST.sunView('plan:a').sun && ST.sunTime('plan:a').minutes === 600 && ST.sunView('plan:b').sun === b.id, 'removal resets the views that used it, and only them');
+  // the placed views on the sheets follow
+  const { placedSunTime } = ST;
+  ok(placedSunTime(a.id) === null, 'gone');
+  // undo: a text the file no longer has goes back to nothing
+  delete store.CadCraft_ViewSun._suns;
+  ST.loadSunStored(w, seen);
+  ok(ST.sunList().length === 0, 'the list undone away is gone from the session');
+  // another file: nothing of the last one stays
+  store.CadCraft_ViewSun = { _when: '2026-06-21|900' };
+  ST.loadSunStored(w, {});
+  ok(ST.sunList().length === 0 && !ST.sunView('plan:b').sun && ST.sunTime('plan:b').minutes === 900, 'another file');
+}
 console.log(`sun-shadows: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

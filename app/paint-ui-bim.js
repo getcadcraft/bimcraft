@@ -10,6 +10,8 @@
  *                photo?: { make(file, {size}) → Promise<{name}>, remove(id) → Promise<name> } }) → { open(), close(), isOpen() }
  * 0.8 EG.62: with `photo`, the palette also lists the file's own photo materials (photo-materials.js) and a "From a photo…" button.
  */
+import { lenBox } from './render/len-box.js';
+import { boxReader } from './model-units.js';
 import { t } from "./i18n.js";
 import { MATERIALS, CATEGORIES, material, documentMaterials, onMaterialsChanged } from './render/materials.js';
 import { swatchPixels } from './render/three-mats.js';
@@ -157,6 +159,9 @@ export function mountPaint(o) {
       mark();
     };
     const size = el('input', { type: 'number', className: 'field-cc', min: '0.01', max: '100', step: '0.05', value: '1', dataset: { paintPhotoSize: '' }, 'aria-label': t('paint.photo.size') });
+    const why = el('p', { className: 'bc-input-err', role: 'alert', hidden: true });
+    lenBox(size, { read: boxReader(t), unit: 'm', refuse: (w) => { why.textContent = w; why.hidden = false; } });   // MW.1780
+    size.addEventListener('change', () => { why.hidden = true; });
     const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, dataset: { paintPhotoFile: '' } });
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { paintPhotoAdd: '' } }, t('paint.photo.add'));
     add.addEventListener('click', () => file.click());

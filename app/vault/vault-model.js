@@ -26,7 +26,7 @@ import { titleBlockValues } from './vault-links.js';
 export const ACTIONS = ['open', 'checkout', 'checkin', 'undo', 'newrev', 'submit', 'approve', 'reject', 'obsolete', 'archive', 'unarchive', 'breaklock', 'propose', 'review'];
 export const CODES = ['no_user', 'not_found', 'exists', 'missing_file', 'outside', 'locked', 'not_locked', 'not_holder', 'released', 'in_review',
   'obsolete', 'state', 'checked_out', 'nothing_to_submit', 'no_approver', 'not_approver', 'approver_is_author', 'no_reason', 'not_admin', 'no_rev', 'busy', 'archived', 'not_archived', 'copy_failed', 'bad_folder', 'same_folder',
-  'bad_proposal', 'too_big', 'too_many', 'no_proposal', 'proposal_closed'];
+  'bad_proposal', 'no_cloud', 'too_big', 'too_many', 'no_proposal', 'proposal_closed'];
 
 export const stateKey = (state) => 'sx.vault.state.' + state;
 export const errorKey = (code) => (CODES.includes(code) ? 'sx.vault.err.' + code : 'sx.vault.err.other');

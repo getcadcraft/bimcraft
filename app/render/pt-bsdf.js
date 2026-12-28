@@ -41,11 +41,11 @@ const v3 = () => [0, 0, 0];
 
 /** Record (§ 6.4) → params. The derived words (14.z eta, 14.w coat E_F, 15 μt + Cauchy B) are filled by pt-pack.js. */
 export function params(rec, o = 0, p = null) {
-  p = p || { base: v3(), spec: v3(), tcol: v3(), emis: v3(), coatCol: v3(), fuzzCol: v3(), sssCol: v3(), mut: v3() };
+  p = p || { base: v3(), spec: v3(), tcol: v3(), emis: v3(), coatCol: v3(), fuzzCol: v3(), sssCol: v3(), mut: v3(), fogCol: v3() };
   const r = (i) => rec[o + i];
   for (let k = 0; k < 3; k++) {
     p.base[k] = r(k) * r(3); p.spec[k] = r(4 + k); p.tcol[k] = r(12 + k); p.emis[k] = r(20 + k) * r(23);
-    p.coatCol[k] = r(24 + k); p.fuzzCol[k] = r(32 + k); p.sssCol[k] = r(40 + k); p.mut[k] = r(60 + k);
+    p.coatCol[k] = r(24 + k); p.fuzzCol[k] = r(32 + k); p.sssCol[k] = r(40 + k); p.mut[k] = r(60 + k); p.fogCol[k] = r(48 + k);
   }
   p.sw = r(7); p.rough = Math.min(1, Math.max(0, r(8))); p.ior = Math.max(1.0001, r(9)); p.metal = Math.min(1, Math.max(0, r(10)));
   p.trans = Math.min(1, Math.max(0, r(11))); p.flags = r(15) | 0; p.thin = (p.flags & MAT_FLAG.THIN) !== 0;
@@ -58,6 +58,8 @@ export function params(rec, o = 0, p = null) {
   p.disp = Math.max(0, r(53)); p.opacity = Math.min(1, Math.max(0, r(56))); p.coatAniso = Math.min(1, Math.max(0, r(57)));
   p.eta = Math.max(1e-4, r(58) || p.ior); p.coatEF = r(59); p.cauchyB = r(63);
   p.beer = p.mut[0] > 0 || p.mut[1] > 0 || p.mut[2] > 0;
+  // inside the body: scattering (1/m) and the back light through thin parts (pt-ref.js)
+  p.fogS = Math.max(0, r(69)); p.glow = Math.min(1, Math.max(0, r(70))); p.glowD = Math.max(1e-6, r(71));
   return p;
 }
 

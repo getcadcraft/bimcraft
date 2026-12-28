@@ -53,7 +53,16 @@ export async function inputMode({ APP, ROOT }) {
   eq(fixed, ['edit.delete', 'edit.select-none'], 'Delete and Esc are fixed');
 
   console.log('== built-in styles');
-  eq(STYLE_ORDER, ['cadcraft', 'home', 'ribbon', 'drafting', 'viewer', 'bldgkeys', 'pushpullkeys', 'draftkeys', 'meshkeys'], 'nine styles in order (two key sets each from 0.14 and 0.16)');
+  eq(STYLE_ORDER, ['cadcraft', 'home', 'ribbon', 'drafting', 'viewer', 'bldgkeys', 'pushpullkeys', 'draftkeys', 'meshkeys', 'modbldgkeys'], 'ten styles in order (two key sets from 0.14, three from 0.16)');
+  {   // 0.16 MW.1786: mostly Ctrl and F keys, so its ids and clashes are checked here as a whole
+    const s = STYLES.modbldgkeys;
+    ok(Object.keys(s.keys).every((c) => ids.includes(c)), 'modbldgkeys: every id is a command');
+    eq(IP.conflicts(s, COMMANDS), [], 'modbldgkeys: no clashing keys');
+    eq([s.keys['modify.move'], s.keys['edit.duplicate'], s.keys['view.3d'], s.keys['app.palette'], s.keys.osnap, s.keys['model.wall']], [['Ctrl+D'], ['Ctrl+Alt+D'], ['F3'], ['Ctrl+Alt+K'], undefined, ['W']], 'modbldgkeys: Move, Duplicate, 3D, Find, snaps and Wall');
+    const km = new IP.KeyMatcher(s, COMMANDS);
+    eq(['Ctrl+D', 'Ctrl+E', 'Ctrl+M', 'Ctrl+K', 'F2', 'F3', "Ctrl+'"].map((k) => km.press(k)?.run), ['modify.move', 'modify.rotate', 'modify.mirror', 'modify.scale', 'view.plan', 'view.3d', 'view.fit'], 'modbldgkeys: the keys run their commands');
+    ok(s.layout === 'toolbar' && !s.menus, 'modbldgkeys: menus stay the default style\'s');
+  }
   for (const id of ['draftkeys', 'meshkeys']) {   // 0.16 MW.1155
     const own = Object.fromEntries(Object.entries(STYLES[id].keys).filter(([, k]) => !k.every((x) => /^(Ctrl|F\d)/.test(x))));
     ok(Object.keys(own).every((c) => ids.includes(c)), id + ': only known command ids');

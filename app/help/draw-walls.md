@@ -41,6 +41,8 @@ Choose **Centerline**, **Inside face** or **Outside face** before the first clic
 
 Changing the wall type, reference or outside side ends the current chain. Near a reversing corner, long miters are capped by leaving square ends.
 
+While you draw, the preview is the wall that will be built: it follows the reference line, the outside side and the {{ui:Offset}} of the Wall row. A thin dash-dot line in the preview is the location line. It runs through the points you click (moved sideways by the Offset, on straight walls).
+
 While drawing, an endpoint across empty space can align horizontally or vertically with a wall endpoint or an earlier corner. A dashed guide joins that point to the snapped pointer. Shift keeps the drawing direction square; alignment then stops along that direction. Nearby endpoints, midpoints and wall intersections keep priority over distant alignment.
 
 ## Track from a corner
@@ -58,6 +60,8 @@ Up to seven points are kept until you change tools. {{key:Shift}} keeps the dire
 ## Location line
 
 With **Reference** on **Outside face** or **Inside face**, the wall keeps that face as its location line. Later, if the wall gets thicker or its outside is flipped, that face stays where it is and the wall grows or flips around it. A straight wall that meets it at a corner follows, so the corner still closes. You can change the location line afterwards in **Properties**: see [Change a wall, door or window](topic:change-a-wall-or-door).
+
+The docked and toolbox layouts also offer the three core lines (core center, exterior core face and interior core face) for a type with a core. A curved wall drawn by a core line runs through your three points on that line; choose the line there, then switch to the standard layout, which draws curved walls.
 
 ## Draw a curved wall
 
@@ -103,6 +107,8 @@ After the first click, type and press {{key:Enter}}:
 
 Typing a number while the Wall tool is on goes straight into the {{ui:Length}} box. In feet and inches a plain number is inches; in millimeters it is millimeters. You can always type the unit: `3.5 m`, `10 ft`, `6 1/2"`.
 
+The box reads units, a sign and sums, such as `2400/3` or `1200 + 45mm`: see [Typing a length](topic:menus-keys-and-mouse#typing-a-length).
+
 ## Snaps
 
 Every tool that picks a point on the plan (Wall, {{ui:Move}}, {{ui:Rotate}}, {{ui:Mirror}}, {{ui:Array}}, the dimension and text tools, drafting lines, columns, beams, floors) snaps by one list. See [Snapping](topic:snapping) for every kind, its marker and the settings. For walls:
@@ -111,13 +117,15 @@ Every tool that picks a point on the plan (Wall, {{ui:Move}}, {{ui:Rotate}}, {{u
 - Where two walls cross, center line to center line or face to face, the pointer snaps to the crossing (a cross in a square). The crossing wins over a wall's middle and over the nearest point on a wall.
 - From the last point, the pointer snaps to the foot of the perpendicular on a wall, so a new wall meets it at 90 degrees (a right angle).
 - The pointer snaps to a wall's center line or either face (a cross).
+- With the {{ui:Wall}} tool, the lines inside a wall are caught too: both faces of its structural core, the core's center line, each boundary between layers and the wall's own location line, with their ends, middles and crossings. The middle of each face is caught as well. The word beside the marker says what was caught: **Core face**, **Core center**, **Location line**, **Layer line** or **Midpoint of face**.
+- When several of these lie within reach, the Wall tool takes first the same kind of line as your reference (drawing by the exterior core face catches exterior core faces first, by the centerline centerlines, by a finish face faces), then the existing wall's location line, then the nearest of the rest. A point (an end, a middle, a crossing) still comes before the nearest point on a line. A wall without a core has no core lines, so a core reference catches its face or centerline instead.
 - From the last point, the direction holds at every 15 degrees when it is close (change the step in {{ui:Settings}}, {{ui:Snapping}}); hold {{key:Shift}} to keep it at 0, 90, 180 or 270 degrees.
 - Free directions round the length to 1/2" (or 10 mm); set your own step in {{ui:Settings}}, {{ui:Snapping}}.
 
 ## Change, undo, delete
 
 - Every wall is one step in **Changes**: {{ui:Undo}} and {{ui:Redo}} take walls back and put them back.
-- With {{ui:Select}} on, click a wall in the plan to pick it; the 3D view and **Properties** follow. {{key:Delete}} deletes the picked walls, and the walls they joined are cleaned up again.
+- With {{ui:Select}} on, click a wall in the plan to pick it; the 3D view and **Properties** follow. {{key:Delete}} deletes the picked walls, and the walls they joined are cleaned up again. A wall can be hosted on another wall so that it follows it: see [A wall hosted on another wall](topic:wall-tools#a-wall-hosted-on-another-wall) (in the lab build).
 
 ## Levels
 
@@ -144,3 +152,5 @@ Click {{ui:Save as IFC}}. Each wall is an IFC wall with its center line, its joi
 - Walls made by other programs show in the plan but can't be changed with these tools yet.
 
 For endless construction lines that tools snap to and that never print, see [Guide lines](topic:guide-lines).
+
+To cut a column, floor or beam out of a wall, or a wall out of them, see [Join walls, floors, columns and beams](topic:join-elements).

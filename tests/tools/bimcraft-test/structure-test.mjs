@@ -251,6 +251,112 @@ export async function structureMode({ APP, WebIFC, IfcModel, quiet }) {
     if (process.env.STRUCT_KEEP) { fs.copyFileSync(tmp, process.env.STRUCT_KEEP); console.log('  kept ' + process.env.STRUCT_KEEP); }
     fs.rmSync(path.dirname(tmp), { recursive: true, force: true }); }
 
+  console.log('== MW.1227: blockouts, box openings through a beam');
+  { const BB = await import(path.join(APP, 'beam-blockouts.js')), PC = await import(path.join(APP, 'precast-shapes.js'));
+    const SM = await import(path.join(APP, 'sweeps-model.js')), K = await import(path.join(APP, 'clash.js')), X = await import(path.join(APP, 'model-xform.js')), CL = await import(path.join(APP, 'copy-to-levels.js'));
+    const e = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => e.load(b))(new TextEncoder().encode(N.newBuilding({ name: 'Blockouts', levels: N.stackLevels(3, 3000, (i) => 'Level ' + (i + 1)), fileName: 'b.ifc', now: new Date('2026-12-22T12:00:00Z') })));
+    const d = new IfcEditor(WebIFC, e), w = () => new ModelWriter(WebIFC, d.api, d.mid);
+    const lv = OPS.snapshotModel(d).levels, text3 = () => new TextDecoder().decode(d.save());
+    const count = (re) => (text3().match(re) || []).length;
+    const nOpen = () => count(/=\s*IFCOPENINGELEMENT\(/g), nVoid = () => count(/=\s*IFCRELVOIDSELEMENT\(/g);
+    const dt = { ...PC.precastProfile('doubletee', { width: 2400, depth: 600, flange: 50, stemfoot: 120, stemtop: 200, spacing: 1200 }, 'Double tee'), id: 'dt1' };
+    d.modelChange(SM.saveProfilesOp([...SM.readProfiles(w()), dt]));
+    d.modelChange(MB.placeBeams({ storey: lv[0].guid, segs: [{ a: [0, 0], b: [12000, 0] }], shape: 'profile', profileId: 'dt1', material: 'concrete' }));
+    d.modelChange(MC.placeColumns({ storey: lv[0].guid, points: [[6000, 600]], width: 300, depth: 300, topLevel: lv[1].guid }));
+    const beam = () => MB.readBeams(w()).find((x) => x.storey === lv[0].id);
+    const col = MC.readColumns(w())[0];
+    const clash = async () => {
+      const e3 = await quiet(IfcModel.create)(WebIFC, null), m = await quiet((b) => e3.load(b))(d.save());
+      return K.clashes(K.elementsOf(m.batches, [beam().id]), K.elementsOf(m.batches, [col.id])).length;
+    };
+    const qtyVol = () => { const m = [...text3().matchAll(/IFCQUANTITYVOLUME\('NetVolume',\$,\$,([0-9.E+-]+)/g)].map((q) => Number(q[1])); return m; };
+    const before = await clash();
+    ok(before === 1, 'the column through a stem of the double tee clashes (' + before + ')');
+    const bv = async () => { const e3 = await quiet(IfcModel.create)(WebIFC, null), m = await quiet((b) => e3.load(b))(d.save()); let v = 0; for (const el of K.elementsOf(m.batches, [beam().id])) { const T = el.tris; let s6 = 0; for (let i = 0; i < T.length; i += 9) s6 += T[i] * (T[i + 4] * T[i + 8] - T[i + 5] * T[i + 7]) - T[i + 1] * (T[i + 3] * T[i + 8] - T[i + 5] * T[i + 6]) + T[i + 2] * (T[i + 3] * T[i + 7] - T[i + 4] * T[i + 6]); v += s6 / 6; } return Math.abs(v); };
+    const hole = { along: 6000, length: 400, width: 400, depth: 0, across: 600, down: 0 };
+    d.modelChange(MB.changeBeam(beam().guid, { blockouts: [hole] }));
+    ok(nOpen() === 1 && nVoid() === 1 && beam().blockouts.length === 1, 'one IfcOpeningElement voiding the beam, the list reads back', nOpen() + '/' + nVoid());
+    ok(await clash() === 0, 'with the blockout the column is no longer listed');
+    const drawn = await bv();
+    ok(near(drawn, 3.552 - 0.0432, 2e-4), 'drawn volume 3.5088 m3 (' + drawn.toFixed(5) + ')');
+    ok(qtyVol().some((q) => near(q, 3.5088, 1e-6) || near(q, 3.5088e9, 10)), 'NetVolume in the file is the net one: ' + qtyVol().join(', '));
+    ok(near(MB.blockoutVolume(w(), beam()) / 1e9, 0.0432, 1e-6), 'blockoutVolume 0.0432 m3 (the schedule takes it off)');
+    d.modelChange(MB.changeBeam(beam().guid, { blockouts: [{ ...hole, along: 7000 }] }));
+    ok(await clash() === 1 && nOpen() === 1, 'moved 1 m along: the clash is back, still one opening');
+    d.undo(); ok(await clash() === 0 && beam().blockouts[0].along === 6000, 'undo moves it back'); d.redo(); ok(beam().blockouts[0].along === 7000, 'redo'); d.undo();
+    // larger than the section: only what is really cut counts
+    d.modelChange(MB.changeBeam(beam().guid, { blockouts: [{ ...hole, width: 5000, across: 0, length: 400 }, { ...hole, along: 6100, width: 5000, across: 0 }] }));
+    ok(near(MB.blockoutVolume(w(), beam()) / 1e9, 0.296 * 0.5, 1e-6) && near(await bv(), 3.552 - 0.148, 2e-4), 'oversize and overlapping boxes: the section times their 500 mm, once (' + (MB.blockoutVolume(w(), beam()) / 1e9).toFixed(4) + ')');
+    d.undo();
+    // a size change: the hole follows
+    d.modelChange(SM.saveProfilesOp([...SM.readProfiles(w()).filter((q) => q.id !== 'dt1'), { ...PC.precastProfile('doubletee', { width: 2400, depth: 700, flange: 50, stemfoot: 120, stemtop: 200, spacing: 1200 }, 'Double tee'), id: 'dt1' }]));
+    ok(nOpen() === 1 && near(await bv() * 1, (0.328 * 12) - (400 * (400 * 50 + 160 * 650)) / 1e9, 2e-3), 'a deeper section: the beam is made again and the hole follows (' + (await bv()).toFixed(4) + ')');
+    d.undo();
+    d.modelChange(MB.changeBeam(beam().guid, { blockouts: [] }));
+    ok(nOpen() === 0 && nVoid() === 0 && near(await bv(), 3.552, 1e-4), 'removed: no opening left, the beam is whole');
+    d.undo(); ok(nOpen() === 1, 'undo brings it back');
+    const why = (ch) => { try { d.modelChange(MB.changeBeam(beam().guid, ch)); return ''; } catch (err) { return err.key; } };
+    ok(why({ blockouts: [hole, { ...hole, along: 20000 }] }) === 'struct.err.beam.blockout.ends', 'beyond the ends refused');
+    ok(why({ blockouts: [{ ...hole, across: 3000 }] }) === 'struct.err.beam.blockout.outside', 'outside the section refused');
+    ok(why({ blockouts: [{ ...hole, across: 0, width: 200, depth: 100, down: 100 }] }) === 'struct.err.beam.blockout.outside', 'between the stems under the flange cuts nothing: refused');
+    ok(why({ blockouts: [{ ...hole, width: 5 }] }) === 'struct.err.beam.blockout.size', 'too small refused');
+    ok(why({ endRise: 200 }) === 'struct.err.beam.blockout.sloped', 'sloping a beam with a blockout refused');
+    ok(why({ bulge: 0.2 }) === 'struct.err.beam.blockout.curved', 'curving it refused');
+    // copy, mirror, level
+    const before1 = nOpen();
+    const made = d.modelChange(X.xformElements([beam().guid], { pt: (p) => [p[0], 5000 - p[1]], ang: (a) => -a, flip: true }, { copy: true }));
+    const all = () => MB.readBeams(w());
+    ok(nOpen() === before1 + 1 && all().some((x) => x.blockouts.length === 1 && x.blockouts[0].across === -600) && !!made, 'a mirrored copy has the blockout, its across offset flipped', all().map((x) => x.blockouts.map((o) => o.across)).join('|'));
+    d.modelChange(CL.copyToLevels({ beams: [beam().guid], levels: [lv[1].guid] }));
+    ok(all().filter((x) => x.storey === lv[1].id && x.blockouts.length === 1).length === 1 && nOpen() === 3, 'copied to the level above with its blockout');
+    const bytes3 = d.save(), e4 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e4.load(b))(bytes3);
+    const d4 = new IfcEditor(WebIFC, e4), again = MB.readBeams(new ModelWriter(WebIFC, d4.api, d4.mid));
+    ok(again.length === 3 && again.every((x) => x.blockouts.length === 1), 'saved and opened again: every beam has its blockout');
+    const { conform } = await import(path.join(APP, 'ifc/conform.js'));
+    const c = conform(bytes3); ok(c.ok, 'conforms to IFC4', JSON.stringify(c.errors?.slice(0, 3)));
+    d.modelChange(MB.removeBeams(all().map((x) => x.guid)));
+    ok(nOpen() === 0 && nVoid() === 0 && !danglingRefs(text3()).length, 'deleted: no opening of any beam is left in the file');
+    // cut back at columns: not at a column inside a blockout
+    d.modelChange(MC.placeColumns({ storey: lv[0].guid, points: [[6000, -3000]], width: 300, depth: 300, topLevel: lv[1].guid }));
+    d.modelChange(MB.placeBeams({ storey: lv[0].guid, segs: [{ a: [0, -3000], b: [12000, -3000] }], width: 600, depth: 500 }));
+    const b5 = () => all().find((x) => x.storey === lv[0].id);
+    ok(b5().pieces.length === 2, 'no blockout: cut back at the column as before');
+    d.modelChange(MB.changeBeam(b5().guid, { blockouts: [{ ...hole, across: 0 }] }));
+    ok(b5().pieces.length === 1 && nOpen() === 1, 'a through blockout round the column: not sliced');
+    d.modelChange(MB.changeBeam(b5().guid, { blockouts: [{ ...hole, across: 0, depth: 100 }] }));
+    ok(b5().pieces.length === 2, 'a blockout that does not go through: still cut back');
+    ok(near(MB.blockoutVolume(w(), b5()) / 1e9, 0.1 * 0.4 * 0.1, 1e-6), 'the 100 mm of it outside the column is what counts (' + (MB.blockoutVolume(w(), b5()) / 1e9) + ')');
+    d.modelChange(MB.changeBeam(b5().guid, { blockouts: [] }));
+    ok(b5().pieces.length === 2 && nOpen() === 0, 'removed: as before');
+    ok(BB.mirrorBlockouts([hole])[0].across === -600, 'mirrorBlockouts');
+    // steel sections, open and hollow (a hollow-core plank is checked in the browser test, which has the boolean engine): the file's volume is the drawn one
+    d.modelChange(MB.removeBeams(all().map((x) => x.guid)));
+    const sects = [['IPE300', { shape: 'steel', section: 'IPE300', material: 'steel' }, 100], ['a hollow section', { shape: 'steel', section: ST.sectionNames('HSS')[20], material: 'steel' }, 40]];
+    for (const [i, [name, spec, wide]] of sects.entries()) {
+      const y = 20000 + i * 4000;
+      d.modelChange(MB.placeBeams({ storey: lv[0].guid, segs: [{ a: [0, y], b: [6000, y] }], ...spec }));
+      const one = () => all().find((x) => near(x.a[1], y));
+      const vol = async () => { const e3 = await quiet(IfcModel.create)(WebIFC, null), m = await quiet((b) => e3.load(b))(d.save()); let s6 = 0; for (const el of K.elementsOf(m.batches, [one().id])) { const T = el.tris; for (let j = 0; j < T.length; j += 9) s6 += T[j] * (T[j + 4] * T[j + 8] - T[j + 5] * T[j + 7]) - T[j + 1] * (T[j + 3] * T[j + 8] - T[j + 5] * T[j + 6]) + T[j + 2] * (T[j + 3] * T[j + 7] - T[j + 4] * T[j + 6]); } return Math.abs(s6 / 6); };
+      const whole = await vol();
+      d.modelChange(MB.changeBeam(one().guid, { blockouts: [{ along: 3000, length: 500, width: wide, depth: 0, across: 0, down: 0 }] }));
+      const cut = whole - await vol(), want = MB.blockoutVolume(w(), one()) / 1e9;
+      ok(want > 0 && Math.abs(cut - want) < Math.max(2e-5, want * 0.03), name + ': the volume taken off is what the drawing lost (' + cut.toFixed(5) + ' / ' + want.toFixed(5) + ' m3)');
+    }
+  }
+
+  {   // MW.1794: a beam system's beams are ordinary beams to the Beams readers, counted once, beside the others
+    const BS = await import(path.join(APP, 'beam-system.js'));
+    const had = MB.readBeams(W()).length;
+    ed.modelChange(BS.placeBeamSystem({ storey: L1.guid, rec: { poly: [[40000, 0], [44000, 0], [44000, 3000], [40000, 3000]] } }));
+    const sys = BS.readBeamSystems(W())[0];
+    ok(sys?.parts.length === 5 && MB.readBeams(W()).length === had + 5 && MB.readBeams(W(), L1.id).filter((b) => b.systemPart).length === 5, 'a beam system: five more beams on its level, once each');
+    let why = ''; try { ed.modelChange(MB.changeBeam(MB.readBeams(W()).find((b) => b.systemPart).guid, { width: 100 })); } catch (e) { why = e.key; }
+    ok(why === 'struct.err.beamsystem.member', 'one of them is not changed by itself', why);
+    ed.modelChange(BS.removeBeamSystems([sys.guid]));
+    ok(MB.readBeams(W()).length === had, 'the system deleted: the other beams stay');
+  }
+
   console.log(bad ? '\nFAILED: ' + bad : '\nstructure: all passed');
   return bad ? 1 : 0;
 }

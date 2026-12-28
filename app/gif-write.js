@@ -7,8 +7,12 @@
  *   gifEncoder({ w, h, palette, delayMs, loop = 0 }) → { add(rgba), finish() → Uint8Array }   a frame at a time
  *   gifDelays(n, delayMs) → hundredths of a second for each of n frames
  *
- * A frame is w × h × 4 bytes, top row first; alpha is ignored. One palette serves the whole file, so a color does not
- * change from frame to frame. No dithering. loop 0 = for ever.
+ * A frame is w × h × 4 bytes, top row first; alpha is ignored unless asked for. One palette serves the whole file, so a color
+ * does not change from frame to frame. No dithering. loop 0 = for ever.
+ * MW.1363 (all optional, nothing changes without them): gifPalette(frames, { transparent: true }) leaves the see-through
+ * pixels (alpha under 128) out and takes at most 255 colors; gifEncoder({ …, transparent: true }) writes those pixels as one
+ * extra see-through index and clears each frame before the next; add(rgba, delayMs) gives a frame its own time; loop null
+ * writes no loop block (the file plays once).
  */
 
 const MAX_COLORS = 256;
@@ -21,12 +25,20 @@ export function gifDelays(n, delayMs) {
   return out;
 }
 
-export function gifPalette(frames) {
-  return exactColors(frames) || medianCut(frames);
+export function gifPalette(frames, { transparent = false } = {}) {
+  if (!transparent) return exactColors(frames, MAX_COLORS) || medianCut(frames, MAX_COLORS);
+  const solid = frames.map((f) => {
+    const keep = new Uint8ClampedArray(f.length);
+    let n = 0;
+    for (let i = 0; i < f.length; i += 4) if (f[i + 3] >= 128) { keep[n] = f[i]; keep[n + 1] = f[i + 1]; keep[n + 2] = f[i + 2]; n += 4; }
+    return keep.subarray(0, n);
+  });
+  const p = exactColors(solid, MAX_COLORS - 1) || medianCut(solid, MAX_COLORS - 1);
+  return p.length ? p : [[0, 0, 0]];
 }
 
-/** The frames' own colors, when there are no more than 256 of them; else null. */
-function exactColors(frames) {
+/** The frames' own colors, when there are no more than `max` of them; else null. */
+function exactColors(frames, max) {
   const seen = new Set();
   let last = -1;
   for (const f of frames) {
@@ -34,14 +46,14 @@ function exactColors(frames) {
       const c = (f[i] << 16) | (f[i + 1] << 8) | f[i + 2];
       if (c === last) continue;
       last = c;
-      if (!seen.has(c)) { if (seen.size === MAX_COLORS) return null; seen.add(c); }
+      if (!seen.has(c)) { if (seen.size === max) return null; seen.add(c); }
     }
   }
   return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255]);
 }
 
 /** Median cut over a sample taken evenly from every frame. */
-function medianCut(frames) {
+function medianCut(frames, max) {
   let total = 0;
   for (const f of frames) total += f.length / 4;
   const step = Math.max(1, Math.floor(total / SAMPLE)) | 1;   // odd, so it does not walk one column of an even width
@@ -68,7 +80,7 @@ function medianCut(frames) {
     return { list, count, axis, score: list.length > 1 ? (hi[axis] - lo[axis]) * Math.sqrt(count) : -1 };
   };
   const boxes = [box(cells)];
-  while (boxes.length < MAX_COLORS) {
+  while (boxes.length < max) {
     let pick = -1, best = 0;
     for (let i = 0; i < boxes.length; i++) if (boxes[i].score > best) { best = boxes[i].score; pick = i; }
     if (pick < 0) break;
@@ -158,28 +170,34 @@ function lzw(pixels, minSize, push) {
 
 const word = (v) => [v & 255, (v >> 8) & 255];
 
-export function gifEncoder({ w, h, palette, delayMs, loop = 0 }) {
+export function gifEncoder({ w, h, palette, delayMs, loop = 0, transparent = false }) {
   if (!(w >= 1 && h >= 1 && w <= 65535 && h <= 65535)) throw new Error('gif-size');
-  if (!palette?.length || palette.length > MAX_COLORS) throw new Error('gif-palette');
+  if (!palette?.length || palette.length > MAX_COLORS - (transparent ? 1 : 0)) throw new Error('gif-palette');
+  const clearIndex = palette.length;   // the see-through entry comes after the colors
   let depth = 1;
-  while ((1 << depth) < palette.length) depth++;
+  while ((1 << depth) < palette.length + (transparent ? 1 : 0)) depth++;
   const parts = [];
   const push = (b) => parts.push(b instanceof Uint8Array ? b : Uint8Array.from(b));
   const table = new Uint8Array(3 * (1 << depth));
   palette.forEach((c, i) => table.set(c, i * 3));
   push([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, ...word(w), ...word(h), 0x80 | 0x70 | (depth - 1), 0, 0]);   // "GIF89a", screen
   push(table);
-  push([0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map((c) => c.charCodeAt(0)), 3, 1, ...word(loop), 0]);
+  if (loop !== null) push([0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map((c) => c.charCodeAt(0)), 3, 1, ...word(loop), 0]);
   const map = mapper(palette), indexes = new Uint8Array(w * h);
-  let n = 0;
+  let n = 0, ms = 0;
   return {
-    add(rgba) {
+    add(rgba, ownMs) {
       if (rgba.length !== w * h * 4) throw new Error('gif-frame');
-      const delay = Math.round(((n + 1) * delayMs) / 10) - Math.round((n * delayMs) / 10);
+      let delay;
+      if (ownMs === undefined) delay = Math.round(((n + 1) * delayMs) / 10) - Math.round((n * delayMs) / 10);
+      else { delay = Math.round((ms + ownMs) / 10) - Math.round(ms / 10); ms += ownMs; }
       n++;
-      push([0x21, 0xf9, 4, 0x04, ...word(Math.min(65535, Math.max(0, delay))), 0, 0]);   // keep the frame until the next
+      const flags = transparent ? 0x09 : 0x04;   // see-through: clear before the next frame; else keep the frame until the next
+      push([0x21, 0xf9, 4, flags, ...word(Math.min(65535, Math.max(0, delay))), transparent ? clearIndex : 0, 0]);
       push([0x2c, 0, 0, 0, 0, ...word(w), ...word(h), 0]);
-      lzw(map(rgba, indexes), Math.max(2, depth), push);
+      map(rgba, indexes);
+      if (transparent) for (let j = 0; j < indexes.length; j++) if (rgba[j * 4 + 3] < 128) indexes[j] = clearIndex;
+      lzw(indexes, Math.max(2, depth), push);
     },
     finish() {
       push([0x3b]);

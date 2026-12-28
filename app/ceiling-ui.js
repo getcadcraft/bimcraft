@@ -10,26 +10,30 @@
  */
 import { placeCeiling, placeCeilings, changeDerived } from './model-ops.js';
 import { outlineProblem } from './model-slabs.js';
-import { fmtLen, parseLen, fmtArea } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { ceilingLoop } from './model-rooms.js';
 import { inPoly } from './model-plan.js';
 import { CEILING_PATTERNS } from './model-slabs.js';
+import { outlineSketch } from './outline-sketch.js';
+import { outlineGrips } from './outline-grips.js';
+import { removeCorner } from './model-floor-edit.js';
+import { ceilingProblem, reshapeCeiling } from './outline-reshape.js';
 
 export function mountCeilings(modelUi) {
-  const R = { pts: [], hover: null, redraw: null };
+  const R = { hover: null, redraw: null };
   let A = null;
+  // the ways to give the outline, an arc edge and the check on finish: the floor tool's own (outline-sketch.js)
+  const sk = outlineSketch({ api: () => A, state: R, done: () => finish(), cornersHint: '' });
   const t = (...a) => A.t(...a);
   const L = (mm) => fmtLen(mm, A.units());
-  const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return Math.abs(s / 2); };
   const level = () => (A.S.data ? A.S.data.levels.find((l) => l.id === A.S.level) : undefined);   // no model yet while the app starts
   const cfg = () => A.S.slab.ceiling;
   const height = () => { if (cfg().height === null || cfg().height === undefined) { const lv = level(), up = A.levelAbove(); if (!lv) return 2400;   /* no level shown yet: nothing is stored */ cfg().height = Math.max(2000, (up ? up.elevation - lv.elevation : lv.height) - 304.8); } return cfg().height; };
-  const hint = () => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(R.redraw ? 'model.hint.redrawceiling' : 'model.hint.drawceiling'); };
+  const hint = () => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(sk.hintKey() || (R.redraw ? 'model.hint.redrawceiling' : 'model.hint.drawceiling')); };
   const at = (p, e) => A.snapFrom(p, e, R.pts.length ? R.pts[R.pts.length - 1] : null).p;
   function finish() {
-    const pts = R.pts.slice(), g = R.redraw;
-    R.pts = [];
-    if (pts.length < 3) { hint(); return; }
+    const g = R.redraw, pts = sk.take();
+    if (!pts) { hint(); return; }
     const pr = outlineProblem(pts);
     if (pr) { A.host.status(t(pr), true); hint(); return; }
     R.redraw = null;
@@ -62,7 +66,7 @@ export function mountCeilings(modelUi) {
     const ch = { pattern: key, gridX: p[0], gridY: p[1] };
     if (key === 'custom') {
       const u = parseLen(root.querySelector('[data-cegrid-w]')?.value || '', A.units()), v = parseLen(root.querySelector('[data-cegrid-l]')?.value || '', A.units());
-      if (!(u >= 50) || !(v >= 50)) { A.host.status(t('model.err.length'), true); return; }
+      if (!(u >= 50) || !(v >= 50)) { A.host.status(lenWhy(t), true); return; }
       ch.gridU = u; ch.gridV = v;
     }
     const ang = parseFloat(root.querySelector('[data-cegrid-angle]')?.value || '0');
@@ -98,7 +102,7 @@ export function mountCeilings(modelUi) {
     const h2 = root.querySelector('[data-model-ceheight2]');
     if (h2 && !h2.dataset.bound) {
       h2.dataset.bound = '1';
-      h2.addEventListener('change', () => { const mm = parseLen(h2.value, A.units()); if (mm >= 500) cfg().height = mm; else A.host.status(t('model.err.length'), true); h2.value = L(height()); });
+      h2.addEventListener('change', () => { const mm = parseLen(h2.value, A.units()); if (mm >= 500) cfg().height = mm; else A.host.status(lenWhy(t), true); h2.value = L(height()); });
     }
     if (h2 && level() && document.activeElement !== h2) h2.value = L(height());
     const fill = root.querySelector('[data-model-cefill]');
@@ -125,37 +129,49 @@ export function mountCeilings(modelUi) {
     click(p, e) {
       if (A.S.tool === 'cegrid') { gridClick(p); return; }
       if (A.S.tool !== 'drawceiling') return;
-      const q = at(p, e);
-      if (R.pts.length >= 3 && Math.hypot(q[0] - R.pts[0][0], q[1] - R.pts[0][1]) < A.pv().pxToMm(8)) { finish(); return; }
-      R.pts.push(q); hint();
+      sk.click(p, at(p, e)); hint();
     },
     dbl() { if (A.S.tool === 'drawceiling') finish(); },
     key(e) {
       if (A.S.tool !== 'drawceiling') return false;
-      if (e.key === 'Enter' && R.pts.length) { finish(); return true; }
-      if (e.key === 'Backspace' && R.pts.length) { R.pts.pop(); return true; }
+      if (e.key === 'Enter' && R.items.length) { finish(); return true; }
+      if (e.key === 'Backspace' && sk.backspace()) { hint(); return true; }
       return false;
     },
-    escape() { if (A.S.tool === 'drawceiling' && (R.pts.length || R.redraw)) { R.pts = []; if (R.redraw) { R.redraw = null; A.setTool('select'); } hint(); return true; } return false; },
-    toolChanged(name) { R.pts = []; R.hover = null; if (name !== 'drawceiling') R.redraw = null; bind(); },
+    escape() { if (A.S.tool === 'drawceiling' && sk.dropArc()) { hint(); return true; } if (A.S.tool === 'drawceiling' && (R.items.length || R.redraw)) { sk.clear(); if (R.redraw) { R.redraw = null; A.setTool('select'); } hint(); return true; } return false; },
+    toolChanged(name) { sk.clear(); R.arcOn = false; R.hover = null; if (name !== 'drawceiling') R.redraw = null; bind(); },
     refresh() { bind(); },
+    /** On the ceiling plan a ceiling by outline is picked by a click inside it (the smallest first); walls and what is cut come before it. */
+    scene(sc) {
+      if (sc.kind !== 'rcp') return;
+      const k = A.kb(), size = (p) => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - q[1] * n[0]; }, 0));
+      for (const c of (A.S.data?.derived?.ceilings || []).filter((x) => x.mode === 'outline' && x.points && x.storey === A.S.level).sort((x, y) => size(x.points) - size(y.points))) {
+        sc.symbols.push({ key: k + c.id, lines: [], thin: c.points.map((q, i) => { const n = c.points[(i + 1) % c.points.length]; return [q[0], q[1], n[0], n[1]]; }), poly: c.points, roof: true });
+      }
+    },
     overlay(o) {
-      if (A.S.tool !== 'drawceiling') return;
-      if (R.hover) o.snap = { p: R.hover, kind: 'free' };
-      if (!R.pts.length) return;
-      const pts = R.hover ? [...R.pts, R.hover] : R.pts;
-      o.walls.push(pts.length >= 3 ? pts : []);
-      for (let i = 0; i + 1 < pts.length; i++) o.lines.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
-      for (const q of R.pts) o.points.push(q);
-      if (R.hover) o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.pts[R.pts.length - 1][0], R.hover[1] - R.pts[R.pts.length - 1][1])) + (pts.length >= 3 ? '\n' + fmtArea(area(pts), A.units()) : '') };
+      if (A.S.tool === 'drawceiling') sk.overlay(o, R.hover, L);
     },
     /** A ceiling's Properties: what it covers, and for one by outline the button that draws the outline again. */
     derivedProps(d, kit) {
       if (d.kind !== 'ceiling') return;
       kit.rows.push(kit.el('dt', {}, t('model.ce.mode')), kit.el('dd', { 'data-mp-cemode': '' }, t('model.ce.mode.' + (d.mode === 'outline' ? 'outline' : d.mode === 'building' ? 'building' : 'room'))));
-      if (d.mode === 'outline') kit.field('', kit.button(t('model.ce.redraw'), 'data-mp-ceredraw', () => { R.redraw = d.guid; R.pts = []; A.setTool('drawceiling'); R.redraw = d.guid; hint(); }));
+      if (d.mode === 'outline') kit.field('', kit.button(t('model.ce.redraw'), 'data-mp-ceredraw', () => { R.redraw = d.guid; sk.clear(); A.setTool('drawceiling'); R.redraw = d.guid; hint(); }));
     },
   });
   bind();
+  // the three ways, Arc and Finish, at the end of the tool's own options row
+  const row = A.root.querySelector('[data-mopts="drawceiling"]');
+  if (row && !row.querySelector('[data-ol-way]')) row.append(...sk.controls(() => { if (A.S.tool === 'drawceiling') finish(); }));
+  // grips on a picked ceiling by outline, on the plan and on the ceiling plan; one made from a room or the building follows it and has none
+  outlineGrips(modelUi).add({
+    find(api, key) { const k = api.kb(); return (api.S.data?.derived?.ceilings || []).find((c) => c.mode === 'outline' && c.points && c.storey === api.S.level && k + c.id === key) || null; },
+    problem: (next, c) => ceilingProblem(next, c.points),
+    remove: removeCorner,
+    few: 'model.err.ol.corners',
+    op: (c, pts) => reshapeCeiling(c.guid, pts),
+    label: (tr) => tr('model.ceiling'),
+  });
+  if (typeof window !== 'undefined') window.bimcraftCeilings = { state: R };   // for tests
   return A;
 }

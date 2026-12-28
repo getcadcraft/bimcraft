@@ -106,7 +106,7 @@ export function massDrag(host) {
   function distance() {
     const d = Math.round(pointerDist(drag.x, drag.y) / step()) * step();
     if (!drag.typed) return d;
-    const value = parseLen(drag.typed.replace(',', '.').replace(/^-/, ''), units());
+    const value = parseLen(drag.typed.replace(/^-/, ''), units());
     if (!Number.isFinite(value)) return NaN;
     // a typed distance goes the way the face is being dragged; a leading minus pushes it in
     return drag.typed.startsWith('-') ? -value : value * (d < 0 ? -1 : 1);
@@ -198,7 +198,7 @@ export function massDrag(host) {
     let typed = drag.typed;
     if (e.key === 'Backspace') typed = typed.slice(0, -1);
     else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (drag.moved) end(true); return; }
-    else if (/^[0-9.,'"\/ mcftin-]$/.test(e.key)) typed += e.key;
+    else if (/^[0-9.,'"\/ mcftin+*()-]$/.test(e.key)) typed += e.key;
     else return;
     e.preventDefault(); e.stopPropagation();
     drag.typed = typed.slice(0, 24);

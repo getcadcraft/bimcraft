@@ -40,6 +40,7 @@
 import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637: hosting on any face
 import { ids, val, lengthUnitMm, productTriangles, inv4, apply4, mul4, deleteLine, restored, retypeLine, replaceLine } from './ifc-util.js';
 import { decodeElec, elecText, planBounds, boxFromPlan, variantOf, itemAsVariant } from './libitem.js';
+import { placingPlant } from './plant-solid.js';
 import { t } from "./i18n.js";
 import { cleanConnectors } from './connectors.js';   // 0.14 MW.447
 import { dist2 as dist } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
@@ -63,6 +64,8 @@ const CLASSES = {
 const LIB_TYPE_NAMES = new WeakMap();
 function noteTypeName(api, mid, name) { let m = LIB_TYPE_NAMES.get(api); if (!m) LIB_TYPE_NAMES.set(api, (m = new Map())); if (!m.has(mid)) m.set(mid, new Set()); m.get(mid).add(name); }
 export const PSETS = { placement: 'CadCraft_Placement', library: 'CadCraft_LibraryItem', equipment: 'CadCraft_Equipment', source: 'CadCraft_SourceAttributes' };
+/** The property sets a relation gives, by id: one set, or (IFC4) a named set of them, IFCPROPERTYSETDEFINITIONSET((…)). */
+export const setIds = (def) => [].concat(def?.value ?? []).map((x) => x?.ref ?? x?.value ?? x).filter((x) => typeof x === 'number');
 
 /**
  * 2026-11-02: how a Library door / window's body sits in its own axes → { turn (0 | 90), dx, dy, dz, width, depth, height } in mm.
@@ -132,6 +135,7 @@ export function classesFor(item, schema, sch = null) {
  * Anything without variants comes back as it was.
  */
 export function withVariant(item, opts = {}) {
+  if (item?.kind === 'plant') { item = placingPlant(item); opts = { ...opts, stretch: ['x', 'y', 'z'] }; }   // drawn from its plant record
   if (!item || !item.variants) return [item, opts];
   const row = variantOf(item, opts?.variant?.id ?? null);
   if (!row) return [item, opts];
@@ -191,9 +195,8 @@ export class IfcPlacer {
       this._psetIndex = new Map();
       for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
         const r = this.api.GetLine(this.mid, rid, false);
-        const ps = r.RelatingPropertyDefinition?.value;
-        if (!ps) continue;
-        for (const h of r.RelatedObjects || []) { if (!this._psetIndex.has(h.value)) this._psetIndex.set(h.value, []); this._psetIndex.get(h.value).push({ ps, rel: rid }); }
+        const sets = setIds(r.RelatingPropertyDefinition);
+        for (const h of r.RelatedObjects || []) for (const ps of sets) { if (!this._psetIndex.has(h.value)) this._psetIndex.set(h.value, []); this._psetIndex.get(h.value).push({ ps, rel: rid }); }
       }
     }
     const out = {};
@@ -710,6 +713,12 @@ export class IfcPlacer {
    */
   swap(id, item, opts = {}) {
     [item, opts] = withVariant(item, opts);
+    // The old item sets' relations lose this element below. One to a named set gives other sets too, and taking the element
+    // out means writing that set: not done, so nothing is changed.
+    this._psetIndex = null;
+    const had = this.psetsOf(id);
+    const named = (n) => had[n] && Array.isArray(this.api.GetLine(this.mid, had[n].rel, false).RelatingPropertyDefinition?.value);
+    if ([PSETS.library, PSETS.equipment, PSETS.source, PURCHASE_PSET].some(named)) throw new Error(t('place.err.named_sets'));
     this.begin();
     const type = this.typeFor(item, opts);
     const rt = this.relTypeOf().get(id);

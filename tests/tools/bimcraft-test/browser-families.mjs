@@ -338,6 +338,11 @@ try {
     const ifc = await download('[data-fam-ifc]');
     const txt = ifc.bytes.toString('latin1');
     ok(/\.ifc$/.test(ifc.name) && /IFCPROJECTLIBRARY\(/.test(txt) && /IFCRELDECLARES\(/.test(txt) && /'Family'\)/.test(txt), 'Save as IFC: ' + ifc.name + ' with an IfcProjectLibrary declaring the family');
+    if (!(await page.$('[data-fam-dialog] [data-fam-glb]'))) { await page.click('[data-fam-dialog] [data-fam-newsize]'); await page.waitForSelector('[data-fam-dialog] [data-fam-glb]', { timeout: 60000 }); await settled(); }   // MW.1622: a starter family nobody placed has no size yet
+    for (const [fmt, sig] of [['glb', 'glTF'], ['step', 'ISO-10303-21']]) {   // MW.1622: one size on its own
+      const one = await download(`[data-fam-dialog] [data-fam-sizes] tbody tr:first-child [data-fam-${fmt}]`);
+      ok(one.name.endsWith('.' + fmt) && one.bytes.toString('latin1', 0, sig.length) === sig, fmt.toUpperCase() + ' of the first size: ' + one.name);
+    }
     await page.click('[data-fam-dialog] button[value="close"]');
     // open both back
     file.name = 'Shelf from a file';

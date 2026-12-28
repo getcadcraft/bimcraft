@@ -93,7 +93,10 @@ export async function packIfc(kind, bytes, base) {
     const d = await stepToIfcHdf5(bytes);
     return { data: d.data, name: base + '.h5', mime: 'application/x-hdf5', issues: d.issues };
   }
-  const { stepToIfcxml } = await import('./ifcxml-write.js');
-  const r = stepToIfcxml(bytes, { name: base });
+  // IFC2X3 has its own XML form (ifcXML2x3); IFC4 and IFC4x3 share the other one
+  const head = new TextDecoder().decode(bytes.subarray(0, 4000));
+  const two = /FILE_SCHEMA\s*\(\s*\(\s*'IFC2X3/i.test(head) || (!/FILE_SCHEMA/i.test(head) && /^IFC2X3/i.test((await import('./ifc/step.js')).scanStep(bytes).schema));
+  const write = two ? (await import('./ifcxml2x3-write.js')).stepToIfcxml2x3 : (await import('./ifcxml-write.js')).stepToIfcxml;
+  const r = write(bytes, { name: base });
   return { data: r.data, name: base + '.ifcxml', mime: 'application/xml', issues: r.issues };
 }

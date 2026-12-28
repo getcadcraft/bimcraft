@@ -8,6 +8,7 @@ import { checkRecordVersion, parseRecord, recordError, recordProperties } from '
 import { cleanShowOn, cleanShowAs, showOnText } from './through-show.js';   // MW.321
 import { isLod, LOD_PROPERTY } from './walls/lod.js';   // 0.10 BK.16
 import { cleanTypeData } from './quantities/typedata.js';   // 0.10 BK.40
+import { cleanEaves } from './roof-eaves.js';   // 0.16 MW.1708: a roof type keeps its eaves
 import { typeGutters } from './res-gutters-set.js';   // 0.15 MW.613: a roof type keeps its gutter and downpipe setting
 export const ASSEMBLY_PSET = 'CadCraft_WallType';
 // 0.10 BK.24 (bk-r3-types-10): the ONE layered-type model also holds floor, roof and ceiling types. The kind is the key's prefix; each kind
@@ -21,6 +22,8 @@ export const ASSEMBLY_KINDS = {
 };
 /** 'wall' | 'floor' | 'roof' | 'ceiling' from a type key, or null. */
 export const assemblyKind = (key) => Object.keys(ASSEMBLY_KINDS).find((k) => String(key || '').startsWith(ASSEMBLY_KINDS[k].prefix)) || null;
+/** True when a type (recipe or record) has a layer marked as its core. */
+export const hasCore = (type) => !!type?.layers?.some((l) => l.core);
 export const LAYER_FUNCTIONS = ['finish', 'substrate', 'structure', 'insulation', 'membrane'];
 const fail = (message) => { throw new Error(message); };
 export function validateAssembly(input) {
@@ -44,15 +47,16 @@ export function validateAssembly(input) {
   });
   if (layers.reduce((s,l)=>s+l.t,0)>2000) fail(tr('wall.err.total_wall_thickness_must_not_exceed_2000_mm'));
   if(!layers.some(l=>l.t>0)) fail(tr('wall.err.an_assembly_needs_at_least_one_layer_with_physic'));
-  if(!layers.some(l=>l.core && l.t>0)) fail(tr('wall.err.the_core_needs_physical_thickness'));
+  // A core is optional: with no layer marked the assembly has none; with any layer marked, the marked ones must hold as a core.
   const core = layers.map((l,i)=>l.core?i:-1).filter(i=>i>=0);
-  if (!core.length || core.at(-1)-core[0]+1!==core.length) fail(tr('wall.err.mark_one_contiguous_group_of_layers_as_the_core'));
+  if (core.length && !core.some(i=>layers[i].t>0)) fail(tr('wall.err.the_core_needs_physical_thickness'));
+  if (core.length && core.at(-1)-core[0]+1!==core.length) fail(tr('wall.err.mark_one_contiguous_group_of_layers_as_the_core'));
   // 0.10 BK.16 (bk-typeswap-10): the type's LOD tag, one of walls/lod.js LOD_SCALE; no field when not set (as `priority`). BK.13 reuses the field name.
   if (input.lod != null && !isLod(input.lod)) fail(tr('wall.err.choose_a_level_of_development_from_the_list'));
   // 0.10 BK.40 (bk-quantities-10): the type's takeoff data (unit, mortar, rate; quantities/typedata.js); no field when nothing was entered
   const takeoff = cleanTypeData(input.takeoff);
   if (takeoff.errors.length) fail(tr('wall.err.takeoff.' + takeoff.errors[0]));
-  return { version: 1, key: input.key, name, exterior: input.exterior === true, layers, custom: true, ...(input.mayVary === false ? { mayVary: false } : {}), ...(input.lod != null ? { lod: input.lod } : {}), ...(showOnText(input.showOn) ? { showOn: cleanShowOn(input.showOn) } : {}), ...(cleanShowAs(input.showAs) ? { showAs: cleanShowAs(input.showAs) } : {}), ...(takeoff.data ? { takeoff: takeoff.data } : {}), ...(/^roof-/.test(input.key) && typeGutters(input.gutters) ? { gutters: typeGutters(input.gutters) } : {}) };
+  return { version: core.length ? 1 : 2, key: input.key, name, exterior: input.exterior === true, layers, custom: true, ...(input.mayVary === false ? { mayVary: false } : {}), ...(input.lod != null ? { lod: input.lod } : {}), ...(showOnText(input.showOn) ? { showOn: cleanShowOn(input.showOn) } : {}), ...(cleanShowAs(input.showAs) ? { showAs: cleanShowAs(input.showAs) } : {}), ...(takeoff.data ? { takeoff: takeoff.data } : {}), ...(/^roof-/.test(input.key) && typeGutters(input.gutters) ? { gutters: typeGutters(input.gutters) } : {}), ...(/^roof-/.test(input.key) && cleanEaves(input.eaves) ? { eaves: cleanEaves(input.eaves) } : {}) };
 }
 export function readAssemblyRecords(w, kind = 'wall') {
   if (!w) return [];
@@ -86,13 +90,18 @@ export function assertAssembliesEditable(w) {
     if(new Set(records.map(r=>r.key)).size!==records.length) throw recordError('assembly','corrupt');
   }
 }
+// MW.1708: a roof type's eaves also as plain properties in the file's unit, for other programs (the Recipe above is what BimCraft reads back)
+function eavesRows(w,e) {
+  if(!e) return [];
+  return [...[['overhang','EavesOverhang'],['rake','GableOverhang'],['fasciaHeight','FasciaHeight']].filter(([k])=>e[k]!=null).map(([k,n])=>[n,'IFCLENGTHMEASURE',w.u(e[k])]),...(e.soffit!=null?[['Soffit','IFCBOOLEAN',e.soffit]]:[])];
+}
 export function writeAssembly(w,input,guid=null) {
   assertAssembliesEditable(w);
   const recipe=validateAssembly(input), kind=assemblyKind(recipe.key), K=ASSEMBLY_KINDS[kind], previous=readAssemblies(w, kind).find(x=>x.key===recipe.key);
   if(readAssemblies(w, kind).some(x=>x.key!==recipe.key && x.name.toLowerCase()===recipe.name.toLowerCase())) fail(tr('wall.err.a_wall_type_with_this_name_already_exists'));
   const layers=writeMaterialLayers(w,recipe.layers);
   const set=w.make('IFCMATERIALLAYERSET',layers.map(id=>w.H(id)),w.L(recipe.name),...(w.v4?[null]:[]));
-  const ps=w.pset(K.pset,[['Key','IFCIDENTIFIER',recipe.key],['Thickness','IFCPOSITIVELENGTHMEASURE',w.u(recipe.layers.reduce((s,l)=>s+l.t,0))],['Recipe','IFCTEXT',JSON.stringify(recipe)],...(recipe.lod!=null?[[LOD_PROPERTY,'IFCINTEGER',recipe.lod]]:[])]);   // BK.16: the tag also as a plain property, for other programs
+  const ps=w.pset(K.pset,[['Key','IFCIDENTIFIER',recipe.key],['Thickness','IFCPOSITIVELENGTHMEASURE',w.u(recipe.layers.reduce((s,l)=>s+l.t,0))],['Recipe','IFCTEXT',JSON.stringify(recipe)],...(recipe.lod!=null?[[LOD_PROPERTY,'IFCINTEGER',recipe.lod]]:[]),...eavesRows(w,recipe.eaves)]);   // BK.16: the tag also as a plain property, for other programs
   let id=previous?.id;
   if(id){
     const line=w.touch(id); line.Name=w.L(recipe.name);line.ElementType=w.L(recipe.name);

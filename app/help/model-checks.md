@@ -35,6 +35,6 @@ Each line in the results is a button: click it to pick and zoom to those element
 
 ## Next
 
-- [Audit the model: rooms, tags, LOD, clashes and interfaces](topic:audit-the-model)
+- [Audit the model: rooms, tags, LOD, clashes and interfaces](topic:audit-the-model) (also likely mistakes: solid glass, solid masses, unlikely sizes)
 - [Find elements by class, name or property](topic:find)
 - [Delete, cut, copy and paste elements](topic:copy-paste)

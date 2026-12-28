@@ -36,14 +36,17 @@ const RAW = [['area', 'm2'], ['volume', 'm3'], ['length', 'm']];
 /** One element's figures from its priced lines and its item. */
 function figures(lines, item, priced) {
   const e = { priced: false, partial: false, cents: 0, qty: {} };
+  const recipe = item?.recipe;   // MW.1178: priced by the size's recipe; its quantities shown stay the element's own, not the recipe lines'
   if (priced) {
     for (const l of lines) {
+      if (recipe) { e.cents += Math.round(l.cost * 100); continue; }
       e.cents += Math.round(l.cost * 100);
       e.qty[l.unit] = SHARED.has(l.unit) ? Math.max(e.qty[l.unit] || 0, l.qty) : (e.qty[l.unit] || 0) + l.qty;
     }
     e.priced = lines.length > 0;
-    e.partial = e.priced && !!item && lines.length < (item.parts || []).length;
-  } else {
+    e.partial = e.priced && !!item && (recipe ? lines.reduce((n, l) => n + l.n, 0) < recipe.lines.length : lines.length < (item.parts || []).length);
+  }
+  if (!priced || recipe) {
     for (const [measure, unit] of RAW) {
       const vals = (item?.parts || []).map((p) => p[measure]).filter(Number.isFinite);
       if (vals.length) e.qty[unit] = measure === 'volume' ? vals.reduce((a, b) => a + b, 0) : vals[0];

@@ -1,0 +1,459 @@
+{
+ "_": "What the generator (OpenCascade through OCP, used only to make these test files; gen_occ.py) measured. volume, area: on the shape in memory as it wrote the file (its plain integration: right on solids of planes, cylinders, cones, spheres and tori, off by up to 0.8 % on solids bounded by periodic B-splines). reread: the file read back by the generator and measured three ways, volume by Gauss-Kronrod (right on the B-spline solids too), its plain integration, and a fine mesh; area plain and from the mesh. The generator reads its own occ_box_plus_sphere back as the box LESS the sphere (23095.22 for 30333.45): that reread row is kept as found and not used.",
+ "files": {
+  "occ_assembly3": {
+   "faces": 21,
+   "volume": 19256.63706143592,
+   "area": 7328.849495632831,
+   "reread": {
+    "volume": 19256.637061435365,
+    "plain_volume": 19256.637061435376,
+    "mesh_volume": 19256.61616294663,
+    "area": 7328.849495632873,
+    "mesh_area": 7328.8452114327765
+   }
+  },
+  "occ_assembly_nested": {
+   "faces": 42,
+   "volume": 38513.27412287184,
+   "area": 14657.698991265663,
+   "reread": {
+    "volume": 38513.27412287039,
+    "plain_volume": 38513.27412286822,
+    "mesh_volume": 38513.23232589336,
+    "area": 14657.698991265745,
+    "mesh_area": 14657.690422865555
+   }
+  },
+  "occ_box": {
+   "faces": 6,
+   "volume": 6000.0,
+   "area": 2200.0,
+   "reread": {
+    "volume": 5999.999999999999,
+    "plain_volume": 6000.0,
+    "mesh_volume": 5999.999999999999,
+    "area": 2200.0,
+    "mesh_area": 2200.0
+   }
+  },
+  "occ_box_chamfer": {
+   "faces": 26,
+   "volume": 23322.666666666664,
+   "area": 4766.182075841914,
+   "reread": {
+    "volume": 23322.666666666657,
+    "plain_volume": 23322.66666666666,
+    "mesh_volume": 23322.66666666666,
+    "area": 4766.182075841914,
+    "mesh_area": 4766.182075841914
+   }
+  },
+  "occ_box_cross_holes": {
+   "faces": 9,
+   "volume": 19447.713763017633,
+   "area": 6351.919660668652,
+   "reread": {
+    "volume": 19447.713761396757,
+    "plain_volume": 19447.690410253912,
+    "mesh_volume": 19447.759832576652,
+    "area": 6351.930659709666,
+    "mesh_area": 6351.92262841493
+   }
+  },
+  "occ_box_fillet_all": {
+   "faces": 26,
+   "volume": 23340.849375055415,
+   "area": 4726.265361880022,
+   "reread": {
+    "volume": 23340.849375055444,
+    "plain_volume": 23340.849375055466,
+    "mesh_volume": 23340.807681061204,
+    "area": 4726.265361880072,
+    "mesh_area": 4726.255342656452
+   }
+  },
+  "occ_box_fillet_one": {
+   "faces": 7,
+   "volume": 23931.327412287184,
+   "area": 5158.79644737231,
+   "reread": {
+    "volume": 23931.327412287348,
+    "plain_volume": 23931.32741228722,
+    "mesh_volume": 23931.32327217563,
+    "area": 5158.796447372318,
+    "mesh_area": 5158.7955158452905
+   }
+  },
+  "occ_box_hole": {
+   "faces": 7,
+   "volume": 21738.053289415348,
+   "area": 5727.787565803085,
+   "reread": {
+    "volume": 21738.05328941527,
+    "plain_volume": 21738.05328941527,
+    "mesh_volume": 21738.090906696067,
+    "area": 5727.7875658031335,
+    "mesh_area": 5727.788192746068
+   }
+  },
+  "occ_box_minus_sphere": {
+   "faces": 7,
+   "volume": 23095.22131576614,
+   "area": 5086.902664470767,
+   "reread": {
+    "volume": 23095.22131576622,
+    "plain_volume": 23095.221315766226,
+    "mesh_volume": 23095.28658849107,
+    "area": 5086.902664470836,
+    "mesh_area": 5086.899393516845
+   }
+  },
+  "occ_box_plus_sphere": {
+   "faces": 7,
+   "volume": 30333.45078963702,
+   "area": 6444.070690821559,
+   "reread": {
+    "volume": 23095.22131576621,
+    "plain_volume": 23095.221315766223,
+    "mesh_volume": 23095.28677934888,
+    "area": 5086.902664470836,
+    "mesh_area": 5086.899365522229
+   }
+  },
+  "occ_box_rot_m": {
+   "faces": 6,
+   "volume": 24000.000000000007,
+   "area": 5200.000000000001,
+   "reread": {
+    "volume": 24000.00000001136,
+    "plain_volume": 24000.00000000506,
+    "mesh_volume": 24000.00000000275,
+    "area": 5200.000000000815,
+    "mesh_area": 5200.000000000433
+   }
+  },
+  "occ_box_void": {
+   "faces": 12,
+   "volume": 18000.000000000004,
+   "area": 7400.0,
+   "reread": {
+    "volume": 17999.999999999996,
+    "plain_volume": 18000.0,
+    "mesh_volume": 17999.999999999996,
+    "area": 7399.999999999999,
+    "mesh_area": 7400.0
+   }
+  },
+  "occ_cone_apex": {
+   "faces": 2,
+   "volume": 523.5987755982989,
+   "area": 402.3677749251245,
+   "reread": {
+    "volume": 523.5987755979952,
+    "plain_volume": 523.5987755979965,
+    "mesh_volume": 523.5652027617758,
+    "area": 402.3677749249699,
+    "mesh_area": 402.3611883175702
+   }
+  },
+  "occ_cone_apex_down": {
+   "faces": 2,
+   "volume": 565.4866776461627,
+   "area": 417.62123106558533,
+   "reread": {
+    "volume": 565.4866776455128,
+    "plain_volume": 565.4866776455144,
+    "mesh_volume": 565.4508910076213,
+    "area": 417.6212310653116,
+    "mesh_area": 417.61440606914744
+   }
+  },
+  "occ_cone_frustum": {
+   "faces": 3,
+   "volume": 816.8140899333462,
+   "area": 535.8496431198264,
+   "reread": {
+    "volume": 816.8140899348568,
+    "plain_volume": 816.8140899348589,
+    "mesh_volume": 816.7612678451499,
+    "area": 535.8496431204875,
+    "mesh_area": 535.8408812454826
+   }
+  },
+  "occ_cone_tilt_cut": {
+   "faces": 3,
+   "volume": 1616.6126763182272,
+   "area": 786.1766387163959,
+   "reread": {
+    "volume": 1616.6126763086245,
+    "plain_volume": 1616.6126760794748,
+    "mesh_volume": 1616.5102166999295,
+    "area": 786.1766386316856,
+    "mesh_area": 786.1640917475981
+   }
+  },
+  "occ_cyl_common_cyl": {
+   "faces": 6,
+   "volume": 2730.666666667667,
+   "area": 1024.0000000005148,
+   "reread": {
+    "volume": 2730.6666666675546,
+    "plain_volume": 2730.6666666962715,
+    "mesh_volume": 2730.6265830746006,
+    "area": 1024.0000000093241,
+    "mesh_area": 1023.9916413047622
+   }
+  },
+  "occ_cyl_fillet": {
+   "faces": 5,
+   "volume": 6180.133627535806,
+   "area": 1773.526332100523,
+   "reread": {
+    "volume": 6180.133627535843,
+    "plain_volume": 6180.133627535838,
+    "mesh_volume": 6180.024818352324,
+    "area": 1773.5263321004813,
+    "mesh_area": 1773.5098425138608
+   }
+  },
+  "occ_cyl_part": {
+   "faces": 5,
+   "volume": 436.33231299858244,
+   "area": 418.1661564992912,
+   "reread": {
+    "volume": 436.3323129985555,
+    "plain_volume": 436.3323129985564,
+    "mesh_volume": 436.32507959656834,
+    "area": 418.1661564992612,
+    "mesh_area": 418.1647098161935
+   }
+  },
+  "occ_cyl_tilt_cut": {
+   "faces": 3,
+   "volume": 942.4777960839563,
+   "area": 537.528910355046,
+   "reread": {
+    "volume": 942.4777960839926,
+    "plain_volume": 942.4777967145591,
+    "mesh_volume": 942.4661900591788,
+    "area": 537.5289105761694,
+    "mesh_area": 537.525152206289
+   }
+  },
+  "occ_cylinder": {
+   "faces": 3,
+   "volume": 1570.7963267948962,
+   "area": 785.3981633974479,
+   "reread": {
+    "volume": 1570.7963267948928,
+    "plain_volume": 1570.7963267948967,
+    "mesh_volume": 1570.7702036833002,
+    "area": 785.3981633974896,
+    "mesh_area": 785.3929387653816
+   }
+  },
+  "occ_cylinder_inch": {
+   "faces": 3,
+   "volume": 102962.95975261151,
+   "area": 12160.97949833994,
+   "reread": {
+    "volume": 102962.95975261128,
+    "plain_volume": 102962.95975261152,
+    "mesh_volume": 102961.24742820518,
+    "area": 12160.979498340477,
+    "mesh_area": 12160.87837669434
+   }
+  },
+  "occ_extrude_spline": {
+   "faces": 3,
+   "volume": 5373.579912830975,
+   "area": 1826.536264752315,
+   "reread": {
+    "volume": 5332.609823184217,
+    "plain_volume": 5332.400657485621,
+    "mesh_volume": 5332.074343469656,
+    "area": 1843.6951950671216,
+    "mesh_area": 1843.0079677816584
+   }
+  },
+  "occ_extrude_spline_mixed": {
+   "faces": 6,
+   "volume": 2756.249550065847,
+   "area": 1325.9951820693943,
+   "reread": {
+    "volume": 2756.249550065843,
+    "plain_volume": 2756.2495500658442,
+    "mesh_volume": 2756.249532598185,
+    "area": 1325.8264738003413,
+    "mesh_area": 1325.8180477244878
+   }
+  },
+  "occ_extrude_spline_skew": {
+   "faces": 6,
+   "volume": 2756.249550065847,
+   "area": 1353.2654618931606,
+   "reread": {
+    "volume": 2756.2495500661075,
+    "plain_volume": 2756.2495500661094,
+    "mesh_volume": 2756.247224275793,
+    "area": 1352.9746720798857,
+    "mesh_area": 1352.9656158902603
+   }
+  },
+  "occ_loft": {
+   "faces": 3,
+   "volume": 3593.5345876189317,
+   "area": 1629.0694398632431,
+   "reread": {
+    "volume": 3593.534587618103,
+    "plain_volume": 3593.534593068188,
+    "mesh_volume": 3593.5822520497436,
+    "area": 1629.0694398629535,
+    "mesh_area": 1629.0922793951981
+   }
+  },
+  "occ_plate_18": {
+   "faces": 18,
+   "volume": 4303.539967061514,
+   "area": 3552.3893421169296,
+   "reread": {
+    "volume": 4303.539967061497,
+    "plain_volume": 4303.539967061494,
+    "mesh_volume": 4303.568180022029,
+    "area": 3552.389342117005,
+    "mesh_area": 3552.3959251234633
+   }
+  },
+  "occ_plate_406": {
+   "faces": 406,
+   "volume": 143451.3322353867,
+   "area": 99079.64473723117,
+   "reread": {
+    "volume": 143451.33223538296,
+    "plain_volume": 143451.33223538258,
+    "mesh_volume": 143452.27266743776,
+    "area": 99079.64473723444,
+    "mesh_area": 99079.86417080207
+   }
+  },
+  "occ_revolve_spline": {
+   "faces": 3,
+   "volume": 8308.653324207678,
+   "area": 2462.495278749013,
+   "reread": {
+    "volume": 8308.653300493363,
+    "plain_volume": 8308.20926166561,
+    "mesh_volume": 8307.544698904672,
+    "area": 2462.8477243056955,
+    "mesh_area": 2462.3118380204783
+   }
+  },
+  "occ_revolve_spline_200": {
+   "faces": 5,
+   "volume": 4615.918493613655,
+   "area": 1919.8438108140883,
+   "reread": {
+    "volume": 4615.918500277172,
+    "plain_volume": 4615.684241469402,
+    "mesh_volume": 4615.577276451787,
+    "area": 1920.0010435732427,
+    "mesh_area": 1919.7847276449152
+   }
+  },
+  "occ_revolve_vase": {
+   "faces": 5,
+   "volume": 1490.5891911093963,
+   "area": 3261.9877144633683,
+   "reread": {
+    "volume": 1490.5891862395024,
+    "plain_volume": 1490.5891862394756,
+    "mesh_volume": 1490.507118729728,
+    "area": 3261.9875282327253,
+    "mesh_area": 3261.844380702846
+   }
+  },
+  "occ_sphere": {
+   "faces": 1,
+   "volume": 1436.7550402417326,
+   "area": 615.7521601035994,
+   "reread": {
+    "volume": 1436.75504024173,
+    "plain_volume": 1436.755040241732,
+    "mesh_volume": 1436.6496695804703,
+    "area": 615.7521601035995,
+    "mesh_area": 615.7276980723481
+   }
+  },
+  "occ_sphere_part": {
+   "faces": 3,
+   "volume": 1148.4743529883285,
+   "area": 566.8083302832761,
+   "reread": {
+    "volume": 1148.4743529882726,
+    "plain_volume": 1148.4743529882755,
+    "mesh_volume": 1148.4027777330796,
+    "area": 566.8083302832907,
+    "mesh_area": 566.7902043730077
+   }
+  },
+  "occ_sweep_bend": {
+   "faces": 5,
+   "volume": 3948.9540632897397,
+   "area": 2075.007996559743,
+   "reread": {
+    "volume": 3948.954063289808,
+    "plain_volume": 3948.9540632898174,
+    "mesh_volume": 3948.8688807596454,
+    "area": 2075.0079965596915,
+    "mesh_area": 2074.9920187290963
+   }
+  },
+  "occ_sweep_bend60": {
+   "faces": 5,
+   "volume": 1146.2411109316326,
+   "area": 956.2627969151786,
+   "reread": {
+    "volume": 1146.2411109316974,
+    "plain_volume": 1146.2411109317002,
+    "mesh_volume": 1146.219321498077,
+    "area": 956.2627969151838,
+    "mesh_area": 956.2569678547925
+   }
+  },
+  "occ_sweep_s": {
+   "faces": 6,
+   "volume": 2019.2377513903677,
+   "area": 1402.707168691528,
+   "reread": {
+    "volume": 2019.2377513904123,
+    "plain_volume": 2019.2377513904164,
+    "mesh_volume": 2019.189538359717,
+    "area": 1402.7071686915174,
+    "mesh_area": 1402.6945346287491
+   }
+  },
+  "occ_sweep_u": {
+   "faces": 5,
+   "volume": 2196.890630609975,
+   "area": 1521.1424215046006,
+   "reread": {
+    "volume": 2196.890630610042,
+    "plain_volume": 2196.8906306100457,
+    "mesh_volume": 2196.8364250420886,
+    "area": 1521.1424215045975,
+    "mesh_area": 1521.1280291475807
+   }
+  },
+  "occ_torus": {
+   "faces": 1,
+   "volume": 1776.5287921960862,
+   "area": 1184.3525281307238
+  },
+  "occ_torus_part": {
+   "faces": 3,
+   "volume": 444.132198049021,
+   "area": 352.63679979729704
+  }
+ }
+}

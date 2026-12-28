@@ -17,6 +17,10 @@
  *   unary   := ('-' | '+') unary | primary
  *   primary := number unit? | name | name '(' cond (',' cond)* ')' | '(' cond ')'
  *
+ * lookup (MW.1487): parse(src, names, { lookup: true, words }) also takes lookup("Table", "Column", key… [, "match"]),
+ * a row of a size table. Quoted words ("" is a quote mark) are only its arguments; a bare key may be one of `words`
+ * (word parameters). evaluate then needs { lookup: (node, ev) => number }. Without the option nothing changes.
+ *
  * Units: lengths are millimetres and angles degrees. A number may carry a unit right after it —
  * mm cm m in ft (or ' and ") for lengths, deg (or °) rad for angles — and is converted: 1in = 25.4,
  * 2' = 609.6, 0.5rad = 28.6479…; a mixed number or a fraction takes the unit as a whole (1 1/2in = 38.1, w + 1/2in = w + 12.7)
@@ -103,7 +107,10 @@ function inchesAt(text) {
   return { v: n * UNITS.in, len: m[0].length };
 }
 
-function tokenize(src) {
+const STRING_RE = /^"((?:[^"]|"")*)"/;
+export const LOOKUP_MATCHES = Object.freeze(['exact', 'lower', 'higher', 'between']);
+
+function tokenize(src, strings = false) {
   const out = [];
   let i = 0;
   while (i < src.length) {
@@ -126,7 +133,9 @@ function tokenize(src) {
       out.push({ t: 'num', v, pos: at, unit });
       continue;
     }
-    const id = src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/);
+    const str = strings && c === '"' ? src.slice(i).match(STRING_RE) : null;
+    if (str) { out.push({ t: 'str', v: str[1].replace(/""/g, '"'), pos: i, len: str[0].length }); i += str[0].length; continue; }
+    const id = src.slice(i).match(/^(?:p\d{1,2}\.[xyz](?![A-Za-z0-9_])|[A-Za-z_][A-Za-z0-9_]*)/);   // p2.x: a point of a BimCraft family placed by points (MW.1657)
     if (id) { out.push({ t: 'id', v: id[0], pos: i }); i += id[0].length; continue; }
     const two = src.slice(i, i + 2);
     if (['<=', '>=', '==', '!='].includes(two)) { out.push({ t: two, pos: i }); i += 2; continue; }
@@ -142,7 +151,8 @@ function tokenize(src) {
  * Parse an expression. `names` lists the variables it may use (null = any name, checked at evaluation).
  * → { ok: true, ast, uses: [names] } | { ok: false, error, pos }.
  */
-export function parse(src, names = null) {
+export function parse(src, names = null, { lookup = false, words = null } = {}) {
+  const wordNames = new Set(words || []);
   const allowed = names ? new Set(names) : null;
   const uses = new Set();
   let tk, i = 0;
@@ -150,7 +160,7 @@ export function parse(src, names = null) {
     const s = String(src ?? '');
     if (s.trim() === '') throw new ExprError(tr('expr.type_value_expression_like'), 0);
     if (s.length > 1000) throw new ExprError(tr('expr.expression_too_long_1000'), 0);
-    tk = tokenize(s);
+    tk = tokenize(s, lookup);
     const peek = () => tk[i];
     const take = (t) => { if (tk[i].t !== t) throw new ExprError(expected(t, tk[i]), tk[i].pos); return tk[i++]; };
     let depth = 0;
@@ -211,6 +221,22 @@ export function parse(src, names = null) {
       const t = tk[i++];
       return { k: 'bin', op: '^', a, b: power(), pos: t.pos };
     };
+    // the arguments of lookup: table and column quoted, then keys (a quoted word, a word parameter or an expression) and the match
+    const lookupCall = (t) => {
+      const str = () => ({ k: 'str', v: tk[i].v, pos: tk[i].pos, len: tk[i++].len });
+      const args = [];
+      do {
+        if (args.length) i++;
+        const a = peek(), next = tk[i + 1]?.t, whole = next === ',' || next === ')';
+        if (a.t === 'str' && whole) args.push(str());
+        else if (args.length >= 2 && a.t === 'id' && whole && wordNames.has(a.v)) { i++; uses.add(a.v); args.push({ k: 'var', name: a.v, pos: a.pos }); }
+        else if (args.length < 2) throw new ExprError(tr('expr.lookup.quoted'), a.pos);
+        else args.push(cond());
+      } while (peek().t === ',');
+      take(')');
+      if (args.length < 3) throw new ExprError(tr('expr.lookup.args'), t.pos);
+      return { k: 'lookup', table: args[0], column: args[1], keys: args.slice(2), pos: t.pos };
+    };
     const primary = () => {
       const t = peek();
       if (t.t === 'num') { i++; return { k: 'num', v: t.v }; }
@@ -219,6 +245,7 @@ export function parse(src, names = null) {
         i++;
         if (peek().t === '(') {
           const name = t.v.toLowerCase();
+          if (lookup && name === 'lookup') { i++; return lookupCall(t); }
           const f = FUNCS[name];
           if (!f) throw new ExprError(tr('expr.not_function_use', { v: t.v, v2: FUNCTION_NAMES.join(', ') }), t.pos);
           i++;
@@ -233,6 +260,7 @@ export function parse(src, names = null) {
         uses.add(t.v);
         return { k: 'var', name: t.v, pos: t.pos };
       }
+      if (t.t === 'str') throw new ExprError(tr('expr.not_allowed_expression', { c: '"' }), t.pos);
       if (t.t === ')' || t.t === ',') throw new ExprError(tr('expr.value_missing_before', { t: t.t }), t.pos);
       throw new ExprError(t.t === 'end' ? tr('expr.expression_ends_too_soon') : tr('expr.unexpected', { v: t.v ?? t.t }), t.pos);
     };
@@ -251,7 +279,7 @@ function expected(t, got) {
 }
 
 /** Evaluate a parsed tree with values (an object or a Map of name → number). Throws ExprError. */
-export function evaluate(ast, values) {
+export function evaluate(ast, values, { lookup = null } = {}) {
   const get = values instanceof Map ? (n) => values.get(n) : (n) => (Object.hasOwn(values, n) ? values[n] : undefined);
   const ev = (n) => {
     switch (n.k) {
@@ -290,6 +318,10 @@ export function evaluate(ast, values) {
       case 'call': {
         if (n.name === 'if') return ev(n.args[0]) !== 0 ? ev(n.args[1]) : ev(n.args[2]);
         return FUNCS[n.name].fn(...n.args.map(ev));
+      }
+      case 'lookup': {
+        if (!lookup) throw new ExprError(tr('expr.lookup.notable'), n.pos);
+        return lookup(n, ev);
       }
       default: throw new ExprError(tr('expr.bad_expression'));
     }
@@ -364,8 +396,32 @@ export function solveFor(ast, values, name, target, { tol = 1e-9 } = {}) {
 }
 const polish = (x) => { const r = Number(x.toPrecision(13)); return Math.abs(r - x) <= 1e-12 * Math.max(1, Math.abs(x)) ? r : x; };
 
+/** Every lookup() of a parsed tree. */
+export function lookupsIn(ast) {
+  const out = [];
+  const walk = (n) => { if (n.k === 'lookup') out.push(n); for (const c of [n.a, n.b, ...(n.args || []), ...(n.keys || [])]) if (c) walk(c); };
+  walk(ast);
+  return out;
+}
+const HAS_LOOKUP = /lookup\s*\(/i;
+const quoted = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+/** Rewrite the table or a column that lookups name: { table, to } or { table, column, to } (case does not matter, as in the tables). */
+export function renameInLookups(src, { table, column = null, to }) {
+  const p = HAS_LOOKUP.test(src) ? parse(src, null, { lookup: true }) : null;
+  if (!p?.ok) return src;
+  const eq = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const at = lookupsIn(p.ast).filter((n) => eq(n.table.v, table) && (column === null || eq(n.column.v, column))).map((n) => (column === null ? n.table : n.column));
+  return at.sort((a, b) => b.pos - a.pos).reduce((s, n) => s.slice(0, n.pos) + quoted(to) + s.slice(n.pos + n.len), String(src));
+}
+
 /** Rewrite an expression's text with a parameter renamed (whole names only, never inside other names). */
 export function renameIn(src, from, to) {
+  // with a lookup the quoted words are left alone: only names are rewritten (an inch mark stays part of its number)
+  if (HAS_LOOKUP.test(src)) {
+    let at = null;
+    try { at = tokenize(String(src), true).filter((t) => t.t === 'id' && t.v === from).map((t) => t.pos); } catch (e) { if (!(e instanceof ExprError)) throw e; }
+    if (at) return at.reverse().reduce((s, i) => s.slice(0, i) + to + s.slice(i + from.length), String(src));
+  }
   // a parameter called and / or / not: only the places that read it as a name change, never the words of the language
   if (from === 'and' || from === 'or' || from === 'not') {
     const p = parse(src);

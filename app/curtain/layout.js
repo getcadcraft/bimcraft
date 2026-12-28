@@ -7,7 +7,13 @@
  * A system is { outline: [[u, v] …] (any simple polygon; a drawn curtain wall is the rectangle 0,0 → length,height),
  *               linesU: [{ at, m }] grid lines at u = at (they run up the system; "vertical"), m = carries a mullion,
  *               linesV: [{ at, m }] grid lines at v = at (they run along it; "horizontal"),
- *               border: mullions round the outline, mullion: { width (seen on the face), depth }, panel: { thickness } }.
+ *               border: mullions round the outline, mullion: { width (seen on the face), depth }, panel: { thickness },
+ *               ends: [start | null, end | null] (optional; a rectangle outline only) }. A number at an end = that end takes no
+ *               border mullion: panes, level pieces and the border's level runs stop that far inside it (a corner post stands there).
+ *               An object { c, k, upto? } = a mitred end (MW.1675): no border mullion; panes and level pieces run to `c` inside the
+ *               end (their centre plane, so areas and lengths are the true means of the cut shapes) and carry mit: [start, end] =
+ *               { c, k } | null, the host cutting each solid at c + k·z (z across the system). upto = a height above the system's
+ *               base: above it that end is square again, with a border mullion of its own (a pane crossing it is made in two).
  *
  *   layoutCurtain(sys) → {
  *     panels:   [{ i, j, cell: polygon (grid line to grid line, cut to the outline), glass: polygon (the pane that is made: the
@@ -67,7 +73,18 @@ export function layoutCurtain(sys) {
   const LU = cleanLines(sys.linesU, uMin, uMax), LV = cleanLines(sys.linesV, vMin, vMax);
   const mw = Math.max(0, +sys.mullion?.width || 0), border = !!sys.border && mw > 0;
   const convex = isConvex(outline);
-  const inner = border ? (convex ? insetConvex(outline, mw) : outline) : outline;
+  // a corner post at an end: the setback there instead of the border mullion
+  const square = outline.length === 4 && outline.every((p) => (p[0] === uMin || p[0] === uMax) && (p[1] === vMin || p[1] === vMax));
+  const num = (x) => (square && typeof x === 'number' && x >= 0 && Number.isFinite(x) ? x : null);
+  const mitre = (x) => (square && x && typeof x === 'object' && Number.isFinite(x.c) && Number.isFinite(x.k) ? x : null);
+  const ma = mitre(sys.ends?.[0]), mb = mitre(sys.ends?.[1]);
+  const top = (m) => (m && m.upto > 0 && vMin + m.upto < vMax - 1 ? vMin + m.upto : vMax);   // the mitre reaches this far up
+  const ta = top(ma), tb = top(mb);
+  const ea = ma ? ma.c : num(sys.ends?.[0]), eb = mb ? mb.c : num(sys.ends?.[1]), posted = ea !== null || eb !== null;
+  const cutOf = (m) => (m ? { c: m.c, k: m.k } : null);
+  const bw0 = border ? mw : 0, lowU = uMin + (ea ?? bw0), highU = uMax - (eb ?? bw0);
+  const inner = posted ? (highU - lowU > 1e-6 && vMax - vMin > 2 * bw0 ? [[lowU, vMin + bw0], [highU, vMin + bw0], [highU, vMax - bw0], [lowU, vMax - bw0]] : null)
+    : border ? (convex ? insetConvex(outline, mw) : outline) : outline;
   const U = [uMin, ...LU.map((l) => l.at), uMax], V = [vMin, ...LV.map((l) => l.at), vMax];
   const mU = [false, ...LU.map((l) => l.m && mw > 0), false], mV = [false, ...LV.map((l) => l.m && mw > 0), false];   // the ends are the border's
   const panels = [];
@@ -78,6 +95,23 @@ export function layoutCurtain(sys) {
     const gross = Math.abs(polyArea(cell));
     if (gross < 1) continue;
     const g0 = U[i] + (mU[i] ? mw / 2 : 0), g1 = U[i + 1] - (mU[i + 1] ? mw / 2 : 0), h0 = V[j] + (mV[j] ? mw / 2 : 0), h1 = V[j + 1] - (mV[j + 1] ? mw / 2 : 0);
+    const first = i === 0 && ma, last = i + 2 === U.length && mb;
+    if (first || last) {   // MW.1675: the pane at a mitred end; split where the lower neighbor's mitre stops
+      if (!inner) continue;
+      const y0 = Math.max(h0, vMin + bw0), y1 = Math.min(h1, vMax - bw0);
+      const marks = [y0, ...[first ? ta : vMax, last ? tb : vMax].filter((v) => v < vMax && v > y0 + 1 && v < y1 - 1), y1].sort((a, b) => a - b);
+      for (let n = 0; n + 1 < marks.length; n++) {
+        const a = marks[n], b = marks[n + 1];
+        if (!(b - a > 1e-6)) continue;
+        const cutA = first && a < ta - 1 ? cutOf(ma) : null, cutB = last && a < tb - 1 ? cutOf(mb) : null;
+        const x0 = first ? (cutA ? uMin + cutA.c : uMin + bw0) : Math.max(g0, lowU), x1 = last ? (cutB ? uMax - cutB.c : uMax - bw0) : Math.min(g1, highU);
+        if (!(x1 - x0 > 1e-6)) continue;
+        const glass = [[x0, a], [x1, a], [x1, b], [x0, b]], net = (x1 - x0) * (b - a);
+        if (net < 1) continue;
+        panels.push({ i, j, cell, glass, gross: n ? 0 : gross, net, perimeter: perimeter(glass), ...(cutA || cutB ? { mit: [cutA, cutB] } : {}) });
+      }
+      continue;
+    }
     let glass = [];
     if (g1 - g0 > 1e-6 && h1 - h0 > 1e-6 && inner) glass = clipConvex(inner, [[g0, h0], [g1, h0], [g1, h1], [g0, h1]]);
     const net = glass.length >= 3 ? Math.abs(polyArea(glass)) : 0;
@@ -88,7 +122,7 @@ export function layoutCurtain(sys) {
   if (mw > 0) {
     const bw = border ? mw : 0;
     LU.forEach((l, k) => {
-      if (!l.m) return;
+      if (!l.m || (posted && ((ea !== null && l.at - mw / 2 < lowU) || (eb !== null && l.at + mw / 2 > highU)))) return;
       for (const [a, b] of clipSegment(outline, [l.at, vMin - 1], [l.at, vMax + 1])) {
         const a2 = [a[0], a[1] + bw], b2 = [b[0], b[1] - bw];   // between the border mullions' inner faces
         if (b2[1] - a2[1] > 1e-6) mullions.push({ kind: 'u', line: k, a: a2, b: b2, length: b2[1] - a2[1] });
@@ -98,8 +132,10 @@ export function layoutCurtain(sys) {
       if (!l.m) return;
       for (const [a, b] of clipSegment(outline, [uMin - 1, l.at], [uMax + 1, l.at])) {
         // stops against every u-line mullion that crosses it and against the border
-        const cuts = [a[0] + bw, ...LU.filter((q) => q.m && q.at > a[0] + 1e-6 && q.at < b[0] - 1e-6).flatMap((q) => [q.at - mw / 2, q.at + mw / 2]), b[0] - bw];
-        for (let c = 0; c + 1 < cuts.length; c += 2) if (cuts[c + 1] - cuts[c] > 1e-6) mullions.push({ kind: 'v', line: k, a: [cuts[c], l.at], b: [cuts[c + 1], l.at], length: cuts[c + 1] - cuts[c] });
+        const cutA = ma && l.at < ta - 1 ? cutOf(ma) : null, cutB = mb && l.at < tb - 1 ? cutOf(mb) : null;
+        const from = posted && ea !== null ? (ma && !cutA ? uMin + bw : lowU) : a[0] + bw, to = posted && eb !== null ? (mb && !cutB ? uMax - bw : highU) : b[0] - bw;
+        const cuts = [from, ...LU.filter((q) => q.m && (!posted || (q.at - mw / 2 > from - 1e-6 && q.at + mw / 2 < to + 1e-6)) && q.at > a[0] + 1e-6 && q.at < b[0] - 1e-6).flatMap((q) => [q.at - mw / 2, q.at + mw / 2]), to];
+        for (let c = 0; c + 1 < cuts.length; c += 2) if (cuts[c + 1] - cuts[c] > 1e-6) { const at0 = c === 0 ? cutA : null, at1 = c + 2 >= cuts.length ? cutB : null; mullions.push({ kind: 'v', line: k, a: [cuts[c], l.at], b: [cuts[c + 1], l.at], length: cuts[c + 1] - cuts[c], ...(at0 || at1 ? { mit: [at0, at1] } : {}) }); }
       }
     });
     if (border) {
@@ -109,12 +145,32 @@ export function layoutCurtain(sys) {
         if (L < 1e-6) continue;
         const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], inw = [-d[1], d[0]];
         const prev = (i + n - 1) % n, next = (i + 1) % n;
-        const cutA = steep(i) && !steep(prev) ? 0 : steep(i) === steep(prev) ? (i < prev ? 0 : mw) : mw;
-        const cutB = steep(i) && !steep(next) ? 0 : steep(i) === steep(next) ? (i < next ? 0 : mw) : mw;
+        let cutA = steep(i) && !steep(prev) ? 0 : steep(i) === steep(prev) ? (i < prev ? 0 : mw) : mw;
+        let cutB = steep(i) && !steep(next) ? 0 : steep(i) === steep(next) ? (i < next ? 0 : mw) : mw;
+        let mit = null, from = null;
+        if (posted) {
+          if (steep(i)) {
+            const atStart = Math.abs(a[0] - uMin) < 1e-6, m = atStart ? ma : mb, t = atStart ? ta : tb;
+            if (m && t < vMax) from = t;   // MW.1675: the taller system's own end post above its lower neighbor
+            else if ((atStart ? ea : eb) !== null) continue;
+          } else {
+            const low = (a[1] + b[1]) / 2 < (vMin + vMax) / 2 ? vMin : vMax - mw;
+            const at = (m, t, e) => (m && !(low < t - 1) ? [mw, null] : [e, cutOf(m)]);
+            const s0 = at(ma, ta, ea), s1 = at(mb, tb, eb), startEnd = d[0] > 0 ? [s0, s1] : [s1, s0];
+            if (startEnd[0][0] !== null) cutA = startEnd[0][0];
+            if (startEnd[1][0] !== null) cutB = startEnd[1][0];
+            if (s0[1] || s1[1]) mit = [s0[1], s1[1]];
+          }
+        }
         const len = L - cutA - cutB;
         if (len <= 1e-6) continue;
         const p = [a[0] + d[0] * cutA + inw[0] * mw / 2, a[1] + d[1] * cutA + inw[1] * mw / 2], q = [b[0] - d[0] * cutB + inw[0] * mw / 2, b[1] - d[1] * cutB + inw[1] * mw / 2];
-        mullions.push({ kind: 'border', line: i, a: p, b: q, length: len });
+        if (from !== null) {   // from the lower neighbor's height to the head
+          const hi = Math.max(p[1], q[1]), lo = Math.max(from, Math.min(p[1], q[1]));
+          if (hi - lo > 1e-6) mullions.push({ kind: 'border', line: i, a: [p[0], lo], b: [p[0], hi], length: hi - lo });
+          continue;
+        }
+        mullions.push({ kind: 'border', line: i, a: p, b: q, length: len, ...(mit ? { mit } : {}) });
       }
     }
   }

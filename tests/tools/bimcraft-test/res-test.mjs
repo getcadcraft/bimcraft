@@ -812,6 +812,111 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped'); }
   }
 
+  // ============================================================================================ MW.1535 boundary, points, layers, slab
+  if (want('mw1535')) {
+    const TR = await import(path.join(APP, 'res-terrain.js'));
+    await TR.loadTin();
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    console.log('== MW.1535 a drawn boundary, survey points one by one, a layered ground type, save as slab');
+    const B = [[-4000, -3000], [4000, -3000], [4000, 3000], [-4000, 3000]];
+    const { ed, levels } = await building({ loops: [B] });
+    const wr = () => new ModelWriter(ed.W, ed.api, ed.mid);
+    const T = () => TR.readTerrain(wr());
+    const sv = []; for (const x of [0, 15000, 30000]) for (const y of [0, 15000, 30000]) sv.push({ x, y, z: x / 10 });
+    ed.modelChange(TR.placeTerrain({ points: sv, source: 'points', interval: 500 }));
+    const area = () => T().area, vol = () => T().layerVolumes.reduce((a, b) => a + b, 0);
+    const kOf = (fn) => { try { fn(); return ''; } catch (e) { return e.key || e.message; } };
+    ok(near(area(), 900, 0.1) && TR.groundType(wr(), T()).layers.length === 1, 'MW.1535 nine points on 30 m: 900 m2, one layer Ground');
+    const rect = [[5000, 5000], [25000, 5000], [25000, 25000], [5000, 25000]];
+    ok(kOf(() => ed.modelChange(TR.setBoundary(T().guid, [[0, 0], [9000, 9000], [9000, 0], [0, 9000]]))) === 'res.err.bnd.cross', 'MW.1535 a boundary that crosses itself is refused');
+    ok(kOf(() => ed.modelChange(TR.setBoundary(T().guid, [[90000, 0], [99000, 0], [99000, 9000]]))) === 'res.err.bnd.miss', 'MW.1535 a boundary that misses the ground is refused');
+    ed.modelChange(TR.setBoundary(T().guid, rect));
+    ok(near(area(), 400, 0.05), 'MW.1535 boundary 20 x 20 m: ' + area() + ' m2');
+    ok(near(TR.finishedSurface(wr(), T()).elevationAt(10000, 10000), 1000, 0.5) && TR.finishedSurface(wr(), T()).elevationAt(2000, 2000) === null, 'MW.1535 heights inside as before, nothing outside');
+    const Lring = [[5000, 5000], [25000, 5000], [25000, 15000], [15000, 15000], [15000, 25000], [5000, 25000]];
+    ed.modelChange(TR.setBoundary(T().guid, Lring));
+    ok(near(area(), 300, 0.05), 'MW.1535 an L-shaped (not convex) boundary: ' + area() + ' m2');
+    ed.modelChange(TR.setBoundary(T().guid, null));
+    ok(near(area(), 900, 0.1), 'MW.1535 Remove boundary: 900 m2 again');
+    // points
+    const before = () => TR.finishedSurface(wr(), T()).elevationAt(7000, 8000);
+    const z0 = before(), n0 = TR.groundPoints(T()).length;
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'add', x: 7000, y: 8000, z: z0 + 1000 }));
+    // the point lies in one triangle of the 15 m grid (area 112.5 m2): 1 m higher = a pyramid of 37.5 m3
+    ok(TR.groundPoints(T()).length === n0 + 1 && near(T().fill, 37.5, 37.5 * 0.02) && T().cut < 0.01, 'MW.1535 add a point 1 m up: fill ' + T().fill + ' m3 (pyramid 37.5)');
+    let k = TR.groundPoints(T()).find((p) => p.x === 7000 && p.y === 8000).i;
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'move', i: k, x: 8000, y: 7000 }));
+    let q = TR.groundPoints(T()).find((p) => p.x === 8000 && p.y === 7000);
+    ok(q && TR.groundPoints(T()).length === n0 + 1, 'MW.1535 move the point');
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'height', i: q.i, z: 2500 }));
+    ok(near(TR.finishedSurface(wr(), T()).elevationAt(8000, 7000), 2500, 0.5), 'MW.1535 retype its height');
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'remove', i: q.i }));
+    ok(TR.groundPoints(T()).length === n0 && near(before(), z0, 0.5) && T().fill < 0.01 && near(area(), 900, 0.1), 'MW.1535 delete it: the ground as before');
+    // a corner point moved outward and a survey point removed
+    const corner = TR.groundPoints(T()).find((p) => p.x === 30000 && p.y === 30000);
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'move', i: corner.i, x: 32000, y: 31000 }));
+    ok(area() > 920, 'MW.1535 a corner point dragged outward: the ground grows (' + area() + ')');
+    ed.undo();
+    const mid = TR.groundPoints(T()).find((p) => p.x === 15000 && p.y === 15000);
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'remove', i: mid.i }));
+    ok(near(area(), 900, 0.1) && TR.groundPoints(T()).length === n0 - 1, 'MW.1535 a survey point removed: the hole closed');
+    ed.undo();
+    ok(TR.groundPoints(T()).length === n0, 'MW.1535 one Undo step brings it back');
+    // layers
+    ed.modelChange(TR.setBoundary(T().guid, rect));
+    const type = { name: 'Garden', layers: [{ name: 'Topsoil', t: 300 }, { name: 'Subsoil', t: 1000 }, { name: 'Rock', t: null }] };
+    ed.modelChange(TR.changeTerrain(T().guid, { baseDepth: 3000 }));
+    ed.modelChange(TR.setGroundType(T().guid, type));
+    let t = T();
+    // inside x 5..25 m the ground runs 0.5 .. 2.5 m; the underside is 3 m under the lowest survey point
+    const whole = 400 * (1.5 + 3);
+    ok(near(t.layerVolumes[0], 120, 0.2) && near(t.layerVolumes[1], 400, 0.5) && near(vol(), whole, whole * 0.005) && near(t.area, 400, 0.05), 'MW.1535 volumes ' + t.layerVolumes.join(' + ') + ' = ' + vol() + ' (whole ' + whole + ')');
+    ok(near(qtoOf(wr(), t.id, 'Qto_TerrainBaseQuantities')['Volume 1 Topsoil'], 120, 0.2), 'MW.1535 the layer volume is in the element quantities');
+    ok(kOf(() => ed.modelChange(TR.changeTerrain(T().guid, { baseMode: 'thickness', thickness: 1000 }))) === 'res.err.tr.fit', 'MW.1535 layers that do not fit a constant thickness are refused');
+    ed.undo();
+    ok(TR.groundType(wr(), T()).layers.length === 1 && !danglingRefs(txtOf(ed)).length, 'MW.1535 Undo of the type: one layer again');
+    ed.redo();
+    ok(TR.groundType(wr(), T()).layers.length === 3, 'MW.1535 Redo: three layers');
+    // paving across and outside the boundary: kept, drawn only where there is ground
+    ed.modelChange(TR.placeHardscape({ level: levels[0].guid, points: [[22000, 8000], [28000, 8000], [28000, 10000], [22000, 10000]], kind: 'walk' }));
+    const pave = () => TR.readHardscape(wr())[0], paveArea = () => qtoOf(wr(), pave().id, 'Qto_SlabBaseQuantities').GrossArea;
+    ok(near(paveArea(), 6, 0.05), 'MW.1535 a walk across the boundary is drawn inside it only: ' + paveArea() + ' m2');
+    const L0 = () => !!wr().api.GetLine(wr().mid, pave().id, false).Representation;
+    ed.modelChange(TR.setBoundary(T().guid, [[5000, 12000], [25000, 12000], [25000, 25000], [5000, 25000]]));
+    ok(TR.readHardscape(wr()).length === 1 && !L0(), 'MW.1535 a walk wholly outside: kept, nothing drawn');
+    ok(TR.outsideBoundary(wr(), rect).paving === 1, 'MW.1535 it is counted before a boundary is applied');
+    ed.modelChange(TR.setBoundary(T().guid, rect));
+    ok(L0() && near(paveArea(), 6, 0.05) && !danglingRefs(txtOf(ed)).length, 'MW.1535 and comes back with the ground');
+    ed.modelChange(TR.removeHardscape([pave().guid]));
+    const top0 = T().layerVolumes[0];
+    ed.modelChange(TR.placePad({ level: levels[0].guid, seed: [0, 0] }));
+    ok(T().layerVolumes[0] !== top0, 'MW.1535 a building pad changes the topsoil volume (' + top0 + ' → ' + T().layerVolumes[0] + ')');
+    ed.modelChange(TR.editPoint(T().guid, { kind: 'add', x: 20000, y: 22000, z: 3000 }));
+    const snap = () => { const x = T(); return JSON.stringify([x.form, x.boundary, TR.groundPoints(x).length, TR.groundType(wr(), x).layers.map((l) => [l.name, l.t]), x.layerVolumes, TR.readPads(wr()).length]); };
+    for (const form of ['slab', 'element']) {
+      ed.modelChange(TR.setGroundForm(T().guid, form));
+      const s0 = snap(), txt = txtOf(ed);
+      const eng = await quiet(IfcModel.create)(WebIFC, null);
+      await quiet((b) => eng.load(b))(ed.save());
+      const ed2 = new IfcEditor(WebIFC, eng);
+      const w2 = new ModelWriter(ed2.W, ed2.api, ed2.mid), x = TR.readTerrain(w2);
+      const s2 = JSON.stringify([x.form, x.boundary, TR.groundPoints(x).length, TR.groundType(w2, x).layers.map((l) => [l.name, l.t]), x.layerVolumes, TR.readPads(w2).length]);
+      const slabs = (txt.match(/=IFCSLAB\(/g) || []).length, sets = (txt.match(/=IFCMATERIALLAYERSET\(/g) || []).filter(Boolean).length;
+      ok(x.form === form && s2 === s0 && slabs === (form === 'slab' ? 1 : 0) && (txt.match(/=IFCMATERIALLAYERSET\(\(#\d+,#\d+,#\d+\),'Garden'/g) || []).length === 1 && !danglingRefs(txt).length, 'MW.1535 saved as ' + form + ' and opened again: the same ground (slabs ' + slabs + ', layer sets ' + sets + ', dangling ' + danglingRefs(txt).length + ')' + (s2 === s0 ? '' : ' ' + s0 + ' / ' + s2));
+      const TI = await import(path.join(APP, 'res-terrain-ifc.js'));
+      const rb = TI.readIfcSurfaces(ed.api, ed.save());
+      ok(rb.surfaces.length === 1 && rb.surfaces[0].faces.length > 4, 'MW.1535 the ' + form + ' reads as a ground from the file');
+      let a2 = 0; for (const f of rb.surfaces[0]?.faces || []) { const [a, b, c] = f.map((i) => rb.surfaces[0].pts[i]); a2 += Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2e6; }
+      ok(near(a2, 400, 1), 'MW.1535 its top surface only, not the layers under it (' + a2.toFixed(1) + ' m2)');
+    }
+    ed.modelChange(TR.setGroundForm(T().guid, 'slab'));
+    ed.undo();
+    ok(T().form === 'element' && !/=IFCSLAB\(/.test(txtOf(ed)) && !danglingRefs(txtOf(ed)).length, 'MW.1535 Undo of Save as slab: a terrain element again');
+    ed.redo();
+    ok(T().form === 'slab' && /=IFCSLAB\(/.test(txtOf(ed)) && !danglingRefs(txtOf(ed)).length, 'MW.1535 Redo: the slab again');
+    ed.modelChange(TR.setBoundary(T().guid, null));
+    ok(near(T().area, 900, 0.1), 'MW.1535 boundary removed with layers and a pad');
+  }
   // ============================================================================================ MW.290 terrain brush (storage in the model)
   if (want('mw290')) {
     const TR = await import(path.join(APP, 'res-terrain.js')), BR = await import(path.join(APP, 'res-terrain-brush.js'));
@@ -1251,6 +1356,12 @@ export async function resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, arg
     };
     const sheets = SH.buildSet(input, { paper: 'tabloid', units: 'ftin', project: 'Test house', date: '2026-10-14' });
     ok(sheets.map((s) => s.number).join() === 'A-101,A-201,A-202,A-301,A-401,S-101', 'six sheets: the plan, two of elevations, the section, the schedule, the framing (' + sheets.map((s) => s.number).join(', ') + ')');
+    // MW.1609: the views take their line styles from the one line table, and the set can carry one legend sheet
+    const LK = await import(path.join(APP, 'line-kinds.js')), tagged = sheets.flatMap((s) => s.items.filter((it) => it.lk));
+    const off = tagged.filter((it) => it.w !== LK.LINE_KINDS[it.lk].w || String(it.dash || '') !== String(LK.LINE_KINDS[it.lk].dash || ''));
+    ok(tagged.length > 20 && !off.length, 'every marked line has the width and dash of its kind in the line table (' + tagged.length + ' lines, ' + off.length + ' differ: ' + [...new Set(off.map((it) => it.lk + ' ' + it.w))].join(', ') + ')');
+    const withLegend = SH.buildSet(input, { paper: 'tabloid', units: 'ftin', project: 'Test house', date: '2026-10-14', legend: true });
+    ok(withLegend.length === sheets.length + 1 && withLegend[0].title === 'Legend' && /^A-6/.test(withLegend[0].number), 'the set with a legend has one more sheet, first (' + withLegend[0].number + ')');
     const texts = (s) => s.items.filter((i) => i.t === 'text').map((i) => i.s);
     ok(texts(sheets[1]).includes('North elevation') && texts(sheets[1]).includes('East elevation') && texts(sheets[2]).includes('South elevation') && texts(sheets[2]).includes('West elevation') && ['1/4" = 1\'-0"', '3/16" = 1\'-0"', '1/8" = 1\'-0"'].includes(texts(sheets[1]).find((x) => /= 1'-0"/.test(x))), 'the four elevations two to a sheet, at a standard architectural scale (' + texts(sheets[1]).find((x) => /= 1'-0"/.test(x)) + ')');
     const sc1 = texts(sheets[1]).find((x) => /= 1'-0"/.test(x)), sc2 = texts(sheets[2]).find((x) => /= 1'-0"/.test(x));

@@ -33,7 +33,8 @@ export function rclickGroups({ onObject, wall = false, allPinned = false, where 
   const keep = (ids) => ids.filter((id) => KNOWN.has(id));
   const groups = context.map((g) => ({ name: g.name, ids: keep(g.ids) }));
   if (onObject) {
-    groups.push({ name: 'modify', ids: keep(['modify.move', 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : [])]) });
+    const had = new Set(groups.flatMap((g) => g.ids));   // MW.1706: what the context block offers is not listed twice
+    groups.push({ name: 'modify', ids: keep(['modify.move', 'modify.copy', 'modify.rotate', 'modify.scale', 'modify.mirror', 'modify.align', 'modify.array', ...(wall ? ['wall.split'] : [])]).filter((id) => !had.has(id)) });
     groups.push({ name: 'edit', ids: keep(['edit.delete', 'edit.duplicate', 'edit.create-similar', 'edit.match-props', 'edit.copy-levels']) });
     groups.push({ name: 'pin', ids: keep([allPinned ? 'modify.unpin' : 'modify.pin']) });
   } else groups.push({ name: 'clipboard', ids: keep(['edit.paste', 'edit.paste-in-place', 'edit.select-all', where === '3d' ? 'view.fit' : 'view.planfit']) });

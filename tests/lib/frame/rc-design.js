@@ -14,19 +14,20 @@
  * Per member, at every station of every strength combination (N, Vy, Vz, T, My, Mz from the diagram; Pu = −N):
  *   role 'auto': a vertical member, or one whose largest Pu reaches 0.10 f'c Ag, is a column; otherwise a beam.
  *   beam    flexure about y for the sign of My (bars on the tension side; 22.2, Table 21.2.2), about z the same, added
- *           linearly when both act (conservative); εt ≥ 0.004 (9.3.3.1); As,min (9.6.1.2); shear Vz (and Vy) with the ties
- *           (Table 22.5.5.1, 22.5.8.5.3, 22.5.1.2); Av,min (9.6.3.1, 9.6.3.4); tie spacing (9.7.6.2.2; columns 10.7.6.5.2,
+ *           linearly when both act (conservative); tension-controlled, εt ≥ εty + 0.003 (9.3.3.1); As,min (9.6.1.2); shear Vz (and Vy) with the ties
+ *           (Table 22.5.5.1, 22.5.8.5.3, 22.5.1.2); axial tension, or Pu ≥ 0.10 f'c Ag: also N with My and Mz on the φ outline (22.4,
+ *           Table 21.2.2), added linearly when both moments act (conservative); Av,min (9.6.3.1, 9.6.3.4); tie spacing (9.7.6.2.2; columns 10.7.6.5.2,
  *           the same limits). Column tie detailing (25.7.2: 16 db, 48 dtie, least dimension) is not checked: no bar sizes here
  *   column  P–M about y and z on the φ diagrams (22.4, Table 21.2.2); both moments: B. Bresler's reciprocal load method
  *           ("Design criteria for reinforced columns under axial load and biaxial bending", ACI Journal 57 (1960) 481–490;
  *           ACI 318-19 R22.4) when Pu ≥ 0.10 f'c Ag, else Muy/φMny + Muz/φMnz ≤ 1 at that Pu; Pu ≤ φPn,max; shear as beams
 *   both    the drawn section's area or inertias differ from the b × h given (the width along the member's local y, the depth along z) →
  *           "partly checked" (area-mismatch, axes-mismatch);
- *   column  slenderness (0.8 round 3): a NON-SWAY column with k ℓu / r > 34 + 12 M1/M2 (≤ 40; 6.2.5.1, r = 0.3 h) is designed for the magnified moment
+ *   column  slenderness (0.8 round 3): a NON-SWAY column with k ℓu / r > 34 + 12 M1/M2 (≤ 40; 6.2.5.1, M1/M2 negative in single curvature, positive in double; r = 0.3 h) is designed for the magnified moment
  *           Mc = δns · max(M2, M2,min) (6.6.4.5): δns = Cm / (1 − Pu / 0.75 Pc) ≥ 1, Pc = π² (EI)eff / (k ℓu)² with (EI)eff = 0.4 Ec Ig / (1 + βdns)
- *           (Eq. 6.6.4.4.4a; βdns = `rc.betaDns`, default 0.6, the share of the factored axial load that is sustained), Cm = 0.6 + 0.4 M1/M2 ≥ 0.4 (no loads
+ *           (Eq. 6.6.4.4.4a; βdns = `rc.betaDns`, default 0.6, the share of the factored axial load that is sustained), Cm = 0.6 − 0.4 M1/M2 ≥ 0.4 (6.6.4.5.3a, the same sign; no loads
  *           between the ends; 1.0 with them, or when M2,min governs), M2,min = Pu (15 + 0.03 h) (6.6.4.5.4); Pu ≥ 0.75 Pc is a failure (the column
- *           buckles). Each axis on its own. A SWAY column with k ℓu / r > 22 is "partly checked: sway magnification (6.6.4.6) not built" — it needs
+ *           buckles), and so is δns over 1.4 (6.2.5.3: the moment with second-order effects may not pass 1.4 times the first-order one). Each axis on its own. A SWAY column with k ℓu / r > 22 is "partly checked: sway magnification (6.6.4.6) not built" — it needs
  *           the second-order (P-Δ) analysis or the stability index Q of the whole storey, which the frame solver does not give.
  *   both    torsion above φ Tth (22.7.4.1) → "partly checked: torsion not designed"; the moments are first-order (as the analysis) apart from the above.
  *
@@ -58,6 +59,7 @@ export function cleanRc(x) {
   return out;
 }
 
+const MAX_SECOND_ORDER = 1.4;   // ACI 318-19 6.2.5.3
 const maxAbs = (a) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 
 /** Capacities a section needs once (both axes, both signs, the P–M diagrams). */
@@ -69,6 +71,7 @@ function sectionSetup(sec, rc) {
     flex[axis + (sign > 0 ? '+' : '-')] = r.ok ? r : null;
   }
   const D = { y: ACI.interaction({ b: sec.b, h: sec.h, bars: sec.bars, axis: 'y', spiral: sec.spiral, ...mat }), z: ACI.interaction({ b: sec.b, h: sec.h, bars: sec.bars, axis: 'z', spiral: sec.spiral, ...mat }) };
+  const T = { y: ACI.signedOutline({ b: sec.b, h: sec.h, bars: sec.bars, axis: 'y', ...mat }), z: ACI.signedOutline({ b: sec.b, h: sec.h, bars: sec.bars, axis: 'z', ...mat }) };
   // shear along local z is carried over the depth h (the layers of bending about y), along y over b; d = the centroid of the
   // bars in the far half (the tension side of a sagging beam), 0.8 × depth when that half has none
   const shear = {};
@@ -79,7 +82,7 @@ function sectionSetup(sec, rc) {
     const d = As ? t.reduce((s, l) => s + l.As * l.d, 0) / As : 0.8 * depth;
     shear[dir] = { bw: L.width, d, h: depth, As };
   }
-  return { flex, D, shear, Ag: sec.b * sec.h, Tth: ACI.torsionThreshold({ b: sec.b, h: sec.h, fc: rc.fc, lambda: rc.lambda }) };
+  return { flex, D, T, shear, Ag: sec.b * sec.h, Tth: ACI.torsionThreshold({ b: sec.b, h: sec.h, fc: rc.fc, lambda: rc.lambda }) };
 }
 
 /** φMn at a given Pu on a φ diagram (the outline's largest moment at that axial load). */
@@ -99,14 +102,14 @@ function rayUncapped(D, Pu, Mu) { return ACI.pmRatio({ ...D, phiPnMax: D.points[
 
 /**
  * Non-sway moment magnification of one axis of a column for one combination (ACI 318-19 6.6.4.5). Ms = the moments along the member (N·mm, sign as the diagram's:
- * the same sign at both ends is single curvature), Pu the largest compression (N), dim the section depth in the plane of bending (mm), Ig that axis's gross inertia.
+ * the same sign at both ends is single curvature, so `ratio` below is −M1/M2 of the code), Pu the largest compression (N), dim the section depth in the plane of bending (mm), Ig that axis's gross inertia.
  *   → { slender: false } · { slender: true, unstable, delta, Mc, Pc, Cm, M2min, kLr, limit }
  */
 export function magnifyNonSway({ Ms, Pu, dim, Ig, L, rc }) {
   const M1 = Ms[0], M2 = Ms[Ms.length - 1];
   const big = Math.abs(M1) > Math.abs(M2) ? M1 : M2, small = big === M1 ? M2 : M1;
   const ratio = Math.abs(big) > 1e-9 ? small / big : 1;
-  const kLr = rc.k * L / (0.3 * dim), limit = Math.min(34 + 12 * ratio, 40);
+  const kLr = rc.k * L / (0.3 * dim), limit = Math.min(34 - 12 * ratio, 40);
   if (kLr <= limit) return { slender: false, kLr, limit };
   const Ec = 4700 * Math.sqrt(rc.fc), EI = 0.4 * Ec * Ig / (1 + rc.betaDns), Pc = Math.PI ** 2 * EI / (rc.k * L) ** 2;
   if (Pu >= 0.75 * Pc) return { slender: true, unstable: true, Pc, kLr, limit };
@@ -170,13 +173,19 @@ export function checkRcFrame(model, sol, rcIn, { n = 24 } = {}) {
           if (g.M2 >= g.M2min) { if (ax === 'y') My = Math.sign(My || 1) * Math.max(Math.abs(My), g.Mc); else Mz = Math.sign(Mz || 1) * Math.max(Math.abs(Mz), g.Mc); }
           else keep('rc-pm', 'ACI 318-19 6.6.4.5.4 (M2,min about ' + ax + ')', ACI.pmRatio(S.D[ax], Pu, g.Mc), 1, x);
         }
-        if (mag && q === 0) for (const ax of ['y', 'z']) { if (mag[ax].unstable) keep('rc-slender-buckling', 'ACI 318-19 6.6.4.5.2', Pu, 0.75 * mag[ax].Pc, x, 'N'); }
+        if (mag && q === 0) for (const ax of ['y', 'z']) { if (mag[ax].unstable) keep('rc-slender-buckling', 'ACI 318-19 6.6.4.5.2', Pu, 0.75 * mag[ax].Pc, x, 'N'); else if (mag[ax].slender) keep('rc-second-order', 'ACI 318-19 6.2.5.3', mag[ax].delta, MAX_SECOND_ORDER, x); }
         if (role === 'beam') {
           const fy = S.flex['y' + (My >= 0 ? '+' : '-')], fz = S.flex['z' + (Mz >= 0 ? '+' : '-')];
           const ry = fy ? Math.abs(My) / fy.phiMn : Infinity, rz = fz ? Math.abs(Mz) / fz.phiMn : Infinity;
           keep('rc-flexure', 'ACI 318-19 22.2 + Table 21.2.2', ry + (Math.abs(Mz) > 1e-9 ? rz : 0), 1, x);
+          if (Pu < -1 || Pu >= 0.1 * rc.fc * S.Ag) {
+            const uy = ACI.rayRatio(S.T.y, Pu, My), uz = ACI.rayRatio(S.T.z, Pu, Mz);
+            const both = Math.min(Math.abs(My), Math.abs(Mz)) > 0.01 * Math.max(Math.abs(My), Math.abs(Mz), 1e-9);
+            const r = both ? Math.max(ACI.rayRatio(S.T.y, Pu, 0), ACI.rayRatio(S.T.z, Pu, 0)) + ry + rz : Math.max(uy, uz);
+            keep('rc-pm', 'ACI 318-19 22.4 + Table 21.2.2' + (both ? ' (linear)' : ''), r, 1, x);
+          }
           if (Math.abs(My) > 1e-6 && fy) {
-            if (!fy.ductile) keep('rc-ductility', 'ACI 318-19 9.3.3.1', 0.004, fy.epsT, x);
+            if (!fy.ductile) keep('rc-ductility', 'ACI 318-19 9.3.3.1', fy.epsTy + 0.003, fy.epsT, x);
             if (!fy.AsMinOk) keep('rc-as-min', 'ACI 318-19 9.6.1.2', fy.AsMin, fy.As, x, 'mm²');
           }
         } else {

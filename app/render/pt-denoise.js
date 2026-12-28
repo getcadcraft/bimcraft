@@ -45,7 +45,7 @@ export function readTza(bytes) {
     if (o + 3 > b.length) bad('table cut short');   // i18n-ignore: weights-file check, caught by the caller (code bad_weights)
     const nl = v.getUint16(o, true); o += 2;
     if (o + nl + 1 > b.length || nl > 128) bad('name');
-    const name = new TextDecoder().decode(b.subarray(o, o + nl)); o += nl;
+    const name = new TextDecoder().decode(new Uint8Array(b.subarray(o, o + nl))); o += nl;   // a copy: the bytes may be in shared memory (an isolated page), which decode() refuses
     const nd = b[o]; o += 1;
     if (nd < 1 || nd > 4 || o + nd * 5 + 9 > b.length) bad('dims');
     const dims = []; for (let j = 0; j < nd; j++) { const d = v.getUint32(o, true); o += 4; if (d < 1 || d > 4096) bad('dim'); dims.push(d); }

@@ -89,7 +89,8 @@ export function graphFromRuns(runs, points = [], { tol = 40 } = {}) {
       verts.push(B.k.p);
       let len = 0; for (let i = 1; i < verts.length; i++) len += dist(verts[i - 1], verts[i]);
       const valves = (x.r.valves || []).filter((v) => v.s >= A.k.s && v.s < B.k.s).map((v) => v.kind);
-      segs.push({ id: x.r.id + ':' + k, run: x.r.id, a: A.node, b: B.node, verts, length: len / 1000, dz: ((B.k.p[2] || 0) - (A.k.p[2] || 0)) / 1000, bends, valves });
+      const inline = (x.r.inline || []).filter((v) => v.s >= A.k.s && v.s < B.k.s);   // MW.1247: in-line parts whose loss is counted
+      segs.push({ ...(inline.length ? { inline } : {}), id: x.r.id + ':' + k, run: x.r.id, a: A.node, b: B.node, verts, length: len / 1000, dz: ((B.k.p[2] || 0) - (A.k.p[2] || 0)) / 1000, bends, valves });
     }
   });
   return { nodes, segs, nodeOf };

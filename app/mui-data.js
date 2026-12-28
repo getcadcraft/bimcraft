@@ -4,6 +4,9 @@
  * mountMuiData(ctx) is called once by mountModel(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountModel() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
+import { onlySet, onlyScene, overallPlanDims } from './element-sheet.js';   // MW.1649
+import { modelTriangles } from './res-views.js';
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { startLevel } from './model-levels.js';
 import { isDraftingId } from './drafting-views.js';   // MW.236
@@ -11,6 +14,7 @@ import { t } from './i18n.js';
 import { wallsThrough, wallOutlines } from './model-walls.js';
 import { throughLook } from './through-show.js';   // MW.321
 import { mergeRegionScenes } from './plan-regions.js';   // MW.685
+import { joinDrawPairs, joinPlanScene } from './joins-draw.js';   // MW.1531
 import { viewerToPlan, planCut, chainLoops, wallDims, wallPieces } from './model-plan.js';
 import { setAnnoRatio, sceneAnno } from './anno-scale-bim.js';
 import { annoState, applyAnnoOnly } from './anno-only.js';
@@ -103,11 +107,23 @@ export function mountMuiData(ctx) {
     const de = designEditing();   // MW.286: while an option is edited the plan shows it, whatever the view chooses
     const dh = designHiddenNow(de ? { ...(r0.designChoice || {}), [de.set]: de.option } : r0.designChoice);
     S.designHidden = dh;   // MW.286: picking and snapping leave these out
-    const r = dh.size ? { ...r0, hiddenGuids: new Set([...(r0.hiddenGuids || []), ...dh]), designHidden: dh } : r0;   // designHidden: what tags, dimensions and notes read
+    let r = dh.size ? { ...r0, hiddenGuids: new Set([...(r0.hiddenGuids || []), ...dh]), designHidden: dh } : r0;   // designHidden: what tags, dimensions and notes read
+    if (r.only?.length) r = { ...r, onlySet: onlyNow(r.only) };   // MW.1649: a plan of chosen elements alone
     // MW.77: Annotations only, "show them for the check": a view that leaves out annotations shows them while the switch is on (what is saved is not touched)
     const st = annoState(annoKey());
     if (st.mode !== 'off' && st.leftOut && [...(r.hiddenClasses || [])].some((c) => c.toLowerCase() === 'ifcannotation')) return { ...r, hiddenClasses: new Set([...r.hiddenClasses].filter((c) => c.toLowerCase() !== 'ifcannotation')) };
     return r;
+  }
+  // MW.1649: the chosen elements with what they host, kept until the model changes
+  let olKey = null, olVal = null;
+  function onlyNow(list) {
+    const e = ed();
+    if (!e) return null;
+    const key = e.mid + ':' + (e.changes?.length ?? 0) + ':' + (e.undone?.length ?? 0) + ':' + list.join(',');
+    if (key === olKey) return olVal;
+    try { olVal = onlySet(new ModelWriter(e.W, e.api, e.mid), list); } catch (e) { console.error(e); olVal = null; }
+    olKey = key;
+    return olVal;
   }
   function viewRangeOwn() {
     for (const x of exts) { const r = x.viewRange?.(S.level, S.kind, S.callout); if (r) return r; }
@@ -118,24 +134,24 @@ export function mountMuiData(ctx) {
   /** Keys of elements the view hides: by class (the model's classOf) and by GlobalId. */
   function hiddenKeys(r) {
     const model = host.model(), out = new Set();
-    if (!model || (!r.hiddenClasses.size && !r.hiddenGuids.size)) return out;
+    if (!model || (!r.hiddenClasses.size && !r.hiddenGuids.size && !r.onlySet)) return out;
     const lower = new Set([...r.hiddenClasses].map((c) => c.toLowerCase()));
     const api = host.ifc()?.api;
     for (const [id, cls] of model.classOf || []) {
       const c = String(cls).toLowerCase();
-      if (lower.has(c) || lower.has(c.replace(/standardcase$|elementedcase$/, ''))) { out.add(model.keyBase + id); continue; }
+      if ((r.onlySet && !r.onlySet.ids.has(id)) || lower.has(c) || lower.has(c.replace(/standardcase$|elementedcase$/, ''))) { out.add(model.keyBase + id); continue; }
       if (r.hiddenGuids.size && api) { const g = api.GetLine(model.modelID, id, false)?.GlobalId?.value; if (g && r.hiddenGuids.has(g)) out.add(model.keyBase + id); }
     }
     return out;
   }
-  const hiddenOwn = (r, cls, guid) => r.hiddenGuids.has(guid) || [...r.hiddenClasses].some((c) => c.toLowerCase() === cls.toLowerCase());
+  const hiddenOwn = (r, cls, guid) => (r.onlySet && !r.onlySet.guids.has(guid)) || r.hiddenGuids.has(guid) || [...r.hiddenClasses].some((c) => c.toLowerCase() === cls.toLowerCase());
 
   /** Cut the rebuilt model's meshes for this level (what the tools did not draw). */
   function cutPlan() {
     const model = host.model(), ifc = host.ifc();
     if (!model || !ifc || isDraftingId(S.callout)) { S.cut = null; S.cutFor = null; return; }
     const r = viewRange();
-    const tag = model.modelID + ':' + S.level + ':' + S.kind + ':' + model.batches.length + ':' + model.triangles + ':' + (model.welds?.drawn.length || 0) + ':' + [r.cut, r.top, r.bottom, r.depth, ...r.hiddenClasses, ...r.hiddenGuids].join(',');
+    const tag = model.modelID + ':' + S.level + ':' + S.kind + ':' + model.batches.length + ':' + model.triangles + ':' + (model.welds?.drawn.length || 0) + ':' + [r.cut, r.top, r.bottom, r.depth, ...r.hiddenClasses, ...r.hiddenGuids, ...(r.only || [])].join(',');
     if (S.cutFor === tag && S.cut) return;
     const own = ownKeys(), skip = new Set([...own, ...hiddenKeys(r)]);
     const w = ed().placer();
@@ -232,7 +248,7 @@ export function mountMuiData(ctx) {
     const scene = {
       through: through.filter((x) => x.as !== 'cut'),
       walls: [...wallPlanGraphics(walls, S.outlines, [...allOps, ...(S.data?.niches || []).filter((n) => n.storey === S.level)], materials, { detail: vr.detail || 'coarse', cutZ: vr.cut, scale: vr.scale || 50, keyBase: k, priority: S.layerPriority !== false, sketch: S.lodSketch !== false }), ...cutThrough],   // 0.9 WT.5: layer priority at junctions (Settings › BimCraft › Walls)
-      symbols: ops.filter((o) => byWall.has(o.wall) && (!S.drag || S.drag.op.guid !== o.guid)).map((o) => ({ key: k + o.id, guid: o.guid, opening: o.kind === 'window' ? 'window' : 'door', ...openingSymbol(o, byWall.get(o.wall)) })),   // opening: MW.222, the symbol legend
+      symbols: ops.filter((o) => byWall.has(o.wall) && (!S.drag?.op || S.drag.op.guid !== o.guid)).map((o) => ({ key: k + o.id, guid: o.guid, opening: o.kind === 'window' ? 'window' : 'door', ...openingSymbol(o, byWall.get(o.wall)) })),   // opening: MW.222, the symbol legend
       rooms: hiddenOwn(vr, 'IfcSpace', '') ? [] : roomsScene(), dims: [],
       cut: (S.cut?.cut || []).filter((c) => !own.has(c.key)),
       below: (S.cut?.below || []).filter((c) => !own.has(c.key)),
@@ -254,6 +270,7 @@ export function mountMuiData(ctx) {
     // the walls' outline as one: their joins (mitres, T ends) are not drawn, as on a drafted plan
     const pieces = scene.walls.flatMap((w) => w.pieces || []);
     if (pieces.length) scene.wallEdges = wallPlanEdges(scene.walls);
+    if (S.kind !== 'rcp') try { const jw = new ModelWriter(ed().W, ed().api, ed().mid); joinPlanScene(scene, joinDrawPairs(jw), k); } catch (e) { console.warn('joins:', e); }   // MW.1531: i18n-ignore: a console note
     if ((S.dims || o.full) && S.kind !== 'rcp') scene.dims = wallDims(walls, S.outlines, ops, (mm) => fmtLen(mm, S.units), { own: S.data?.ownUnits?.byId.size ? dimOwn(S.units) : null, exteriorOf: (w) => (w.assembly || projectWallType(w.typeKey))?.exterior ?? true, from: MEASURE_FROM.includes(S.wallFrom) ? S.wallFrom : 'center' });   // 0.9 D3: what the Length field reads
     stairsInfo(scene, vr);   // MW.81
     // MW.320: Sun shadows on a plan: the walls of the whole building thrown on the ground for the chosen date and time
@@ -263,7 +280,23 @@ export function mountMuiData(ctx) {
     uprightScene(scene, scene.turn);   // MW.246: texts of symbols and labels read from the bottom or the right
     // MW.77: Annotations only, per open view and session only (anno-only.js): the model pass faded or out; sheets and exports ask for the full view
     if (!o.full) { const st = annoState(annoKey()); if (st.mode !== 'off') return displayShown(applyAnnoOnly(scene, st), vr); }
-    return displayShown(structureShown(scene), vr);   // MW.314: the view's Structure switch (kept in the file, so a sheet and a PDF show it too)
+    return displayShown(structureShown(onlyShown(scene, vr)), vr);   // MW.314: the view's Structure switch (kept in the file, so a sheet and a PDF show it too)
+  }
+  /** MW.1649: a plan of chosen elements alone: nothing else the plan would add (other marks, grids, labels), and their overall sizes. */
+  function onlyShown(scene, vr) {
+    if (!vr?.onlySet) return scene;
+    const k = kb(), out = onlyScene(scene, vr.onlySet, new Set([...vr.onlySet.ids].map((id) => k + id)));
+    const kept = out.walls.filter((x) => !x.faded && !x.ht && x.seeAlpha == null);
+    out.wallEdges = kept.some((w) => w.pieces?.length) ? wallPlanEdges(kept) : null;
+    if (vr.overall) {
+      try {
+        const model = host.model(), ifc = host.ifc(), M = viewerToPlan(ifc.api.GetCoordinationMatrix(model.modelID), storeyWorldMm(ed().placer(), S.level));
+        const skip = new Set();
+        for (const b of model.batches || []) for (const key of b.triIds || []) if (!vr.onlySet.ids.has(key - k)) skip.add(key);
+        out.dims = [...out.dims, ...overallPlanDims(modelTriangles(model, M, { skip }), vr.axis || [1, 0], (mm) => fmtLen(mm, S.units), out.dims.length > 0)];
+      } catch (e) { console.error(e); }
+    }
+    return out;
   }
   /** MW.486 (view-display.js): halftone or see-through for picked elements or a category, in this view only (a sheet and a PDF draw the same). */
   function displayShown(scene, vr) {
@@ -397,7 +430,7 @@ export function mountMuiData(ctx) {
       const wl = S.data.levels.find((l) => l.guid === r.walls);
       if (!wl) continue;
       const loops = wl.id === S.level ? S.loops : loopsOf(ed(), wl.id);
-      const o = loopAt(loops.outlines, r.seed);
+      const o = roofOutline(r, loops);
       const plan = o && roofGeometry(o.poly, edgeKinds(o.poly, wallsOn(wl.id), r), { thickness: r.thickness, fascia: r.fascia, soffit: r.soffit });
       if (!plan || plan.error) continue;
       const eave = plan.eave.map((p, i) => [p[0], p[1], plan.eave[(i + 1) % plan.eave.length][0], plan.eave[(i + 1) % plan.eave.length][1]]);

@@ -3,10 +3,10 @@ title: Check a room's reverberation and listen to it
 summary: Reverberation time by octave band for each room (Sabine and Eyring) from its size and finishes, a target of your own, and a voice, a clap or music played through a computed impulse response of the room.
 section: tasks
 order: 61
-keywords: acoustic panel schedule, mounting, air gap, absorber, baffle, ceiling panel, test report, acoustics, ray tracing, traced, room shape, l-shaped room, c80, d50, edt, reverberation, reverb time, rt60, sabine, eyring, absorption, echo, sound, listen, impulse response, speech, classroom, office, carpet, ceiling tile, noise
+keywords: acoustic panel schedule, type readings, measured times, sound level meter, t30, mounting, air gap, absorber, baffle, ceiling panel, test report, acoustics, ray tracing, traced, room shape, l-shaped room, c80, d50, edt, reverberation, reverb time, rt60, sabine, eyring, absorption, echo, sound, listen, impulse response, speech, classroom, office, carpet, ceiling tile, noise
 ---
 
-The {{ui:Room acoustics}} section of the left panel works out how long sound lingers in each room. It reads each room's floor area, height, walls, doors and windows from the open IFC model. Nothing in the model is changed.
+The {{ui:Room acoustics}} section of the left panel works out how long sound lingers in each room. It reads each room's floor area, height, walls, doors and windows from the open IFC model. The only thing it writes into the model is the readings you type yourself (see below).
 
 ## Choose the finishes
 
@@ -53,6 +53,30 @@ A panel adds its absorption (area times the figure, band by band) to the room. I
 The {{ui:Check}} column reads Same, Differs or Not stated, as a word with a sign and never by color alone. Two gaps or two hanging distances count as the same when they are within 10 % or 5 mm of each other. The check compares what you typed; the app does not read or verify a test report. Each panel that differs is listed in Problems with its room and name, and one line counts the panels whose mounting is not stated.
 
 Below the room table the {{ui:Panel schedule}} lists the panels of the whole building by level and room, with the six figures' mean for 250 Hz to 2 kHz (rounded to 0.05). {{ui:Save schedule (CSV)}} saves it as a file named after the model (`-acoustic-panels.csv`); a cell that would start like a formula is saved with a leading apostrophe. Panels are kept on this computer with the finishes, not in the model file.
+
+## Readings typed by hand
+
+If your sound meter gives reverberation times and not a recording, type them. Select the room, press {{ui:Compute the measures}}, and under {{ui:Type readings}} (below the box for a measured WAV file) give the time in seconds for each octave band, the date and a short note such as *before panels*, then press {{ui:Add}}. A band your meter did not give can stay empty. Each time must be a number above 0 and at most 30 seconds.
+
+The table then has the row {{ui:T30 measured (typed)}} and a difference row (computed minus typed). A typed time is compared with the computed **T30**, the measure closest to the "RT60" most meters report. A difference of more than 5 % of the typed time (one just-noticeable difference) is marked with ⚠, as for a WAV file. A band you left empty shows a dash and no mark. With a WAV file loaded as well, both comparisons show.
+
+A room can keep up to 30 sets, for example before and after adding panels. Choose the one to compare under {{ui:Readings compared}}; {{ui:Remove these readings}} takes the chosen one out. Adding and removing are each one step of {{ui:Undo}}. The readings are saved in the model when you save it as IFC, for that room only; to other programs they are an ordinary property of the project.
+
+Only reverberation times are typed. Clarity, definition and early decay are not, and there are no readings for separate seats or positions: average your positions first.
+
+## Between two rooms
+
+How loud is speech from one room in the room next to it? Open {{ui:Between two rooms}} at the end of Room acoustics. Pick the room under {{ui:Talking in}} and the one under {{ui:Listening in}}; only rooms that share a wall are offered. The shared wall area comes from the model.
+
+Say what the wall is made of under {{ui:Wall}}. With {{ui:Typed values}} you give the sound reduction R in dB for each octave band from 125 Hz to 4 kHz, from a test report or a supplier; you can also paste sixteen third-octave values, which are turned into the six bands (4 kHz from the 3150 Hz value alone). Or pick a material and a thickness: that estimates one solid panel by the mass law, up to half its critical frequency. Above that nothing is estimated, so type the missing bands; until every band has a value there is no overall figure. A wall of one layer of a listed material starts with that material; a wall built in layers, such as a stud partition, starts with typed values, because the mass law does not describe it. Walls of the same type and thickness share their values.
+
+The listening room's absorption is the one from its finishes, panels, furniture and people above, so softer finishes there lower the level. If the shared wall has a door, tick {{ui:Count the door in this wall}}. The door has its own sound reduction, 20 dB to start with for a plain door; type 0 for an open door. The panel says when the door is the weak part. A window in the shared wall is not counted.
+
+The voice is a standard male speech spectrum (IEC 60268-16) at 60 dB(A) for a normal voice and 66 dB(A) for a raised voice at 1 m (the vocal effort grades of ISO 9921), taken as the level in the talking room. Type the {{ui:Background level in the listening room (dB(A))}}. The words compare the speech with that level: more than 15 dB under it, hardly heard; more than 5 dB under it, heard but not understood; from there to 5 dB over it, understood in part; above that, heard and understood. These are rules of thumb and not a rating of any standard.
+
+{{ui:All pairs}} lists every two rooms that share a wall, in the louder direction, the loudest first, and {{ui:Save CSV}} saves the list.
+
+Limits: this is an estimate of the direct path through the wall. Sound also goes round a wall (through the floor, ceiling, facade, ducts and gaps), and none of that is estimated, so a built room is usually worse. Floors between levels are not covered. Whether a building meets a requirement is for an acoustic specialist to decide.
 
 ## Units
 

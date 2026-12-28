@@ -20,7 +20,7 @@ import { loopAt, area } from './model-rooms.js';
 import { startFloor } from './floor-frame.js';
 import { elementType } from './element-types.js';   // MW.686: the type's name beside a room's floor and ceiling
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, parseTyped, fmtArea, isMetric } from './model-units.js';
+import { fmtLen, parseLen, parseTyped, fmtArea, isMetric, lenWhy } from './model-units.js';
 import { unitFmt } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { askFirst } from './delete-guard-ui.js';
 import { el } from './ui-util.js';
@@ -246,7 +246,7 @@ export function mountRoomDraw(modelUi) {
     typed(name, text) {
       if (name !== 'drawroom') return false;
       if (text === undefined) return true;
-      const v = parseTyped(text, A.units()), last = R.pts[R.pts.length - 1];
+      const v = parseTyped(text, A.units(), { math: true }), last = R.pts[R.pts.length - 1];
       if (!v || (v.kind !== 'abs' && !last)) { A.host.status(A.t(v ? 'model.typed.first' : 'model.err.typed'), true); return false; }
       if (v.kind === 'abs') drawClick([v.x, v.y]);
       else if (v.kind === 'rel') drawClick([last[0] + v.dx, last[1] + v.dy]);
@@ -297,7 +297,7 @@ export function mountRoomDraw(modelUi) {
   const height = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, placeholder: t('height.room'), 'data-rf-height': '', 'aria-label': t('f.height') });
   height.addEventListener('change', () => {
     const s = height.value.trim(), mm = s ? parseLen(s, A.units()) : 0;
-    if (s && !(mm >= 100)) { A.host.status(A.t('model.err.length'), true); height.value = R.finHeight ? L(R.finHeight) : ''; return; }
+    if (s && !(mm >= 100)) { A.host.status(lenWhy(A.t), true); height.value = R.finHeight ? L(R.finHeight) : ''; return; }
     R.finHeight = mm;
   });
   const makeBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-rf-make': '', hidden: true }, t('make'));

@@ -84,3 +84,5 @@ In a section, where two cut elements overlap (a wall running past the edge of a 
 ## In the IFC
 
 The marker is saved in the file as an IfcAnnotation named "Elevation 1" with the object type "Elevation marker", in the level it was placed on. Another program shows it as an annotation; the drawing itself is made by BimCraft from the model each time.
+
+To cut a column, floor or beam out of a wall, or a wall out of them, see [Join walls, floors, columns and beams](topic:join-elements).

@@ -8,6 +8,8 @@
  *
  *   const w = new WebmWriter({codec: 'V_VP9' | 'V_VP8', width, height, fps, app})
  *   w.add(bytes: Uint8Array, timeMs, key: boolean)   frames in order; a key frame may start a new cluster
+ *   With `audio: {channels, sampleRate, head (the OpusHead bytes), preSkip (samples at 48 kHz)}` in the constructor the file
+ *   gets a second track (A_OPUS):  w.addAudio(bytes, timeMs, discardNs = 0)  packets in order, merged into the clusters by time
  *   w.finish() → Uint8Array                          EBML header + one Segment (SeekHead, Info with the duration, Tracks,
  *                                                    Clusters, Cues) with every size known: the file seeks in players
  *   zipStored([{name, data: Uint8Array}]) → Uint8Array   a plain ZIP (stored, CRC-32) — the picture-sequence fallback
@@ -71,31 +73,68 @@ const ID = {
   Info: 0x1549a966, TimestampScale: 0x2ad7b1, Duration: 0x4489, MuxingApp: 0x4d80, WritingApp: 0x5741,
   Tracks: 0x1654ae6b, TrackEntry: 0xae, TrackNumber: 0xd7, TrackUID: 0x73c5, TrackType: 0x83, FlagLacing: 0x9c,
   CodecID: 0x86, DefaultDuration: 0x23e383, Video: 0xe0, PixelWidth: 0xb0, PixelHeight: 0xba,
+  CodecPrivate: 0x63a2, CodecDelay: 0x56aa, SeekPreRoll: 0x56bb, Audio: 0xe1, SamplingFrequency: 0xb5, Channels: 0x9f,
+  BlockGroup: 0xa0, Block: 0xa1, DiscardPadding: 0x75a2,
   Cluster: 0x1f43b675, Timestamp: 0xe7, SimpleBlock: 0xa3,
   Cues: 0x1c53bb6b, CuePoint: 0xbb, CueTime: 0xb3, CueTrackPositions: 0xb7, CueTrack: 0xf7, CueClusterPosition: 0xf1,
 };
 
 export class WebmWriter {
-  constructor({ codec = 'V_VP9', width, height, fps = 30, app = 'CadCraft' } = {}) {
+  constructor({ codec = 'V_VP9', width, height, fps = 30, app = 'CadCraft', audio = null } = {}) {
     if (!['V_VP9', 'V_VP8', 'V_AV1'].includes(codec)) throw new Error('codec');
     if (!(width > 0 && height > 0)) throw new Error('size');
     this.codec = codec; this.width = width | 0; this.height = height | 0; this.fps = fps; this.app = String(app);
     this.clusters = [];   // [{time, blocks: [Uint8Array]}]
     this.last = -1; this.end = 0;
+    this.audio = audio; this.sound = [];   // [{time, bytes, discard}]
+  }
+  addAudio(bytes, timeMs, discardNs = 0) {
+    if (!this.audio) throw new Error('no sound track');   // i18n-ignore: a programming error, never shown
+    this.sound.push({ time: Math.max(0, Math.round(timeMs)), bytes, discard: Math.max(0, Math.round(discardNs)) });
   }
   add(bytes, timeMs, key) {
     const t = Math.max(0, Math.round(timeMs));
     if (t < this.last) throw new Error('frames out of order');   // i18n-ignore: a programming error, never shown
     if (!this.clusters.length && !key) throw new Error('the first frame must be a key frame');   // i18n-ignore: a programming error, never shown
     let c = this.clusters[this.clusters.length - 1];
-    if (!c || key || t - c.time > 30000) { c = { time: t, key: !!key, blocks: [] }; this.clusters.push(c); }
+    if (!c || key || t - c.time > 30000) { c = { time: t, key: !!key, blocks: [], times: [] }; this.clusters.push(c); }
     const head = new Uint8Array(4);
     head[0] = 0x81;   // track 1 as a variable-size integer
     new DataView(head.buffer).setInt16(1, t - c.time);
     head[3] = key ? 0x80 : 0x00;
     c.blocks.push(el(ID.SimpleBlock, cat([head, bytes])));
+    c.times.push(t);
     this.last = t;
     this.end = Math.max(this.end, timeMs + 1000 / this.fps);
+  }
+  #audioTrack() {
+    const a = this.audio;
+    return elM(ID.TrackEntry, [
+      elU(ID.TrackNumber, 2), elU(ID.TrackUID, 2), elU(ID.TrackType, 2), elU(ID.FlagLacing, 0), elS(ID.CodecID, 'A_OPUS'),
+      el(ID.CodecPrivate, a.head), elU(ID.CodecDelay, Math.round((a.preSkip * 1e9) / 48000)), elU(ID.SeekPreRoll, 80000000),
+      elM(ID.Audio, [elF(ID.SamplingFrequency, a.sampleRate), elU(ID.Channels, a.channels)]),
+    ]);
+  }
+  /** Each cluster's blocks: the pictures, with the sound packets of its stretch of time between them (so players seek). */
+  #clusterBodies() {
+    if (!this.sound.length) return this.clusters.map((c) => c.blocks);
+    let k = 0;
+    return this.clusters.map((c, i) => {
+      const until = i + 1 < this.clusters.length ? this.clusters[i + 1].time : Infinity;
+      const out = [];
+      let v = 0;
+      while (k < this.sound.length && this.sound[k].time < until) {
+        const s = this.sound[k++];
+        while (v < c.blocks.length && c.times[v] <= s.time) out.push(c.blocks[v++]);
+        const head = new Uint8Array(4);
+        head[0] = 0x82;   // track 2
+        new DataView(head.buffer).setInt16(1, s.time - c.time);
+        head[3] = s.discard ? 0x00 : 0x80;
+        const data = cat([head, s.bytes]);
+        out.push(s.discard ? elM(ID.BlockGroup, [el(ID.Block, data), elU(ID.DiscardPadding, s.discard)]) : el(ID.SimpleBlock, data));
+      }
+      return out.concat(c.blocks.slice(v));
+    });
   }
   finish() {
     if (!this.clusters.length) throw new Error('no frames');   // i18n-ignore: a programming error, never shown
@@ -108,8 +147,8 @@ export class WebmWriter {
       elU(ID.TrackNumber, 1), elU(ID.TrackUID, 1), elU(ID.TrackType, 1), elU(ID.FlagLacing, 0), elS(ID.CodecID, this.codec),
       elU(ID.DefaultDuration, Math.round(1e9 / this.fps)),
       elM(ID.Video, [elU(ID.PixelWidth, this.width), elU(ID.PixelHeight, this.height)]),
-    ])]);
-    const clusters = this.clusters.map((c) => elM(ID.Cluster, [elU(ID.Timestamp, c.time), ...c.blocks]));
+    ]), ...(this.audio ? [this.#audioTrack()] : [])]);
+    const clusters = this.#clusterBodies().map((blocks, i) => elM(ID.Cluster, [elU(ID.Timestamp, this.clusters[i].time), ...blocks]));
     // the SeekHead's size must not depend on the positions it holds: every position is written in 8 bytes
     const seekHead = (pos) => elM(ID.SeekHead, [ID.Info, ID.Tracks, ID.Cues].map((id) =>
       elM(ID.Seek, [el(ID.SeekID, idBytes(id)), elU(ID.SeekPosition, pos[id], 8)])));

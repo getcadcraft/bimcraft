@@ -24,7 +24,7 @@ export function openSunStudy(A, { key, views, keepNow }) {
   const select = (attr, rows) => el('select', { [attr]: '' }, ...rows.map(([value, label]) => el('option', { value }, label)));
   const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const minutesOf = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v)); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
-  const now = sunTime();
+  const now = sunTime(key);
   const kind = select('data-study-kind', [['day', t('day')], ['year', t('year')]]);
   const date = el('input', { type: 'date', value: now.date, 'data-study-date': '' });
   const from = el('input', { type: 'time', value: '08:00', 'data-study-from': '' });

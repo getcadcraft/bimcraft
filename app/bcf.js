@@ -273,6 +273,7 @@ function extensionsXml(topics, read) {
   return '<?xml version="1.0" encoding="UTF-8"?><Extensions>' + body + '</Extensions>';
 }
 
+const PRIVATE_FILE = 'bimcraft-private.json';   // MW.1639
 export async function writeBcf({ topics, file = null, version = '2.1' }) {
   if (version !== '2.1' && version !== '3.0') throw new Error('BCF version ' + version);
   const v3 = version === '3.0';
@@ -292,6 +293,10 @@ export async function writeBcf({ topics, file = null, version = '2.1' }) {
       entries.push({ name: t.guid + '/' + vpName(i), data: enc.encode(viewpointXml(vp, version)) });
       if (vp.snapshot) { used.add(snapName(vp, i)); entries.push({ name: t.guid + '/' + snapName(vp, i), data: vp.snapshot }); }
     });
+    // MW.1639: who an issue or a comment is private to, beside the markup (the BCF schemas name no field for it); nothing is written without a mark
+    const marks = (t.comments || []).filter((c) => c.privateTo && c.guid).map((c) => [c.guid, c.privateTo]);
+    if (t.privateTo || marks.length) entries.push({ name: t.guid + '/' + PRIVATE_FILE, data: enc.encode(JSON.stringify({ ...(t.privateTo ? { issue: t.privateTo } : {}), comments: Object.fromEntries(marks) })) });
+    used.add(PRIVATE_FILE);
     for (const [n, d] of t.kept?.files || []) if (!used.has(n)) entries.push({ name: t.guid + '/' + n, data: d });
   }
   return zip(entries);
@@ -404,6 +409,15 @@ export async function readBcf(bytes) {
       const sp = r.snap && !r.snap.includes('..') ? folder + '/' + r.snap : null;
       if (sp && files.has(sp)) { const d = files.get(sp); if (d[0] === 0x89 && d[1] === 0x50 || d[0] === 0xff && d[1] === 0xd8) { vp.snapshot = d; used.add(sp); } }
       t.viewpoints.push(vp);
+    }
+    const marked = folder + '/' + PRIVATE_FILE;
+    if (files.has(marked)) {   // MW.1639: untrusted like the rest: only party-id shaped values are taken
+      used.add(marked);
+      const party = (v) => (typeof v === 'string' && /^[a-z][a-z0-9]{0,11}$/.test(v) ? v : '');
+      let p = null;
+      try { p = JSON.parse(dec.decode(files.get(marked))); } catch (e) { notes.push(marked + ': ' + e.message); }
+      if (party(p?.issue)) t.privateTo = p.issue;
+      for (const c of t.comments) if (party(p?.comments?.[c.guid])) c.privateTo = p.comments[c.guid];
     }
     t.kept.files = [...files].filter(([n]) => n.startsWith(folder + '/') && !used.has(n) && !n.includes('..')).map(([n, d]) => [n.slice(folder.length + 1), d]);
     topics.push(t);

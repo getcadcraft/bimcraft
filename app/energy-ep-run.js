@@ -15,6 +15,8 @@
  * `<base>/Energy+.idd`. Same-origin or CORS-enabled. The file names are kept in ENGINE_FILES so one place says them.
  */
 import { parseErr, parseSizing, parseEso, yearByZone, compareDesign, problemsEp } from './energy-ep.js';
+import { unitsFromEso, openHoursFromEso, unitSizesFromEio, setpointsFromEso } from './energy-ep-units.js';   // MW.1615
+import { returnFromEso } from './energy-ep-plenum.js';   // MW.1616
 
 export const EP_GATE = Object.freeze({ licenceCleared: false });
 export const ENGINE_FILES = Object.freeze({ js: 'energyplus.js', wasm: 'energyplus.wasm', idd: 'Energy+.idd' });
@@ -86,12 +88,14 @@ export const hooks = { run: (job) => runInWorker(job) };
  * The step: IDF in, EnergyPlus run, answers read. mode 'design' → sizing loads per zone compared with ours; 'year' → heating and cooling kWh per zone.
  * `ours` = energy-bim.js loads() rooms; `zoneOf` = idfFromModel().zoneOf. The ENGINE's own messages (severe, fatal) become Problems.
  */
-export async function simulate({ idf, epw = null, mode = 'design', zoneOf, ours = [], run = (job) => hooks.run(job), idd = null } = {}) {
+export async function simulate({ idf, epw = null, mode = 'design', zoneOf, ours = [], returns = [], run = (job) => hooks.run(job), idd = null } = {}) {
   if (mode === 'year' && !epw) throw Object.assign(new Error('ep.err.noweather'), { key: 'ep.err.noweather' });
   const r = await run({ idf, epw, idd, design: mode !== 'year' });
   const err = parseErr(r.files.err);
   const sizing = parseSizing(r.files.eio);
-  const year = mode === 'year' ? yearByZone(parseEso(r.files.eso)) : null;
+  const eso = mode === 'year' ? parseEso(r.files.eso) : null;
+  const year = eso ? yearByZone(eso) : null;
+  const unitYear = eso ? unitsFromEso(eso, { open: openHoursFromEso(r.files.eso) }) : null, unitSizes = unitSizesFromEio(r.files.eio);   // MW.1615
   const cmp = mode === 'design' && zoneOf ? compareDesign(sizing, ours, zoneOf) : [];
-  return { err, sizing, year, cmp, problems: problemsEp(cmp, err), log: r.log || [] };
+  return { err, sizing, year, cmp, unitYear, unitSizes, setpoints: eso ? setpointsFromEso(eso) : null, unitReturns: returnFromEso(r.files.eso, returns), problems: problemsEp(cmp, err), log: r.log || [] };
 }

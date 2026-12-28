@@ -8,7 +8,7 @@
  *   fixedFloorsOn(w, storeyGuid)  → the slabs of a level that are floors in kind and not editable yet (GlobalIds)
  *   fixedFloorsAll(w)             → the same over every level
  *   adoptFloors(guids)            → op: one change, one undo step; the result carries `converted` and `refused`
- *   adoptBoth(wallGuids, floorGuids) → op: walls and floors in ONE undo step (the offer when a file opens, the Make editable command)
+ *   adoptBoth(wallGuids, floorGuids, memberGuids) → op: walls, floors, beams and columns in ONE undo step (the offer when a file opens, the command)
  *   REASONS                       every `reason` (words: adopt.why.<reason>; the walls' words are reused where they mean the same)
  *
  * The rule is "the same shape or not at all". The slab keeps its line in the file (GlobalId, name, property sets, type, material, level);
@@ -24,6 +24,7 @@ import { isPinned } from './pin-core.js';
 import { readDrawnFloors, writeFloorShape, writeOpening, polyProblem, inside, DRAWN_PSET, OPENING_PSET } from './model-floors.js';
 import { FLOOR_PSET } from './model-slabs.js';
 import { round } from './model-write.js';
+import { adoptMembersIn } from './member-adopt.js';
 import { hang, release, dress, sharing, unshare, reps, frame, adoptWallsIn } from './wall-adopt.js';
 
 export const TOL = 1;   // mm
@@ -203,7 +204,7 @@ export function fixedFloorsAll(w) { return [...fixedByLevel(w).values()].flat();
 function writeOne(w, c, placements, shared) {
   const stLp = w.api.GetLine(w.mid, c.storey, false).ObjectPlacement.value;
   const holeLps = new Set(c.holes.map((h) => h.lp).filter(Boolean));
-  const others = (placements.get(c.lp) || []).filter((lp) => !holeLps.has(lp)).map((lp) => [lp, world(w, lp)]);
+  const others = (shared.placements.has(c.lp) ? [] : placements.get(c.lp) || []).filter((lp) => !holeLps.has(lp)).map((lp) => [lp, world(w, lp)]);
   const lp = w.placeAt(stLp, 0, 0, 0, 0);
   const line = w.touch(c.id); line.ObjectPlacement = w.H(lp); w.write(line);
   for (const [child, M] of others) hang(w, child, lp, M);
@@ -245,13 +246,15 @@ export function adoptFloorsIn(w, guids, { allowNone = false } = {}) {
 }
 export function adoptFloors(guids) { return op((w) => adoptFloorsIn(w, guids)); }
 
-/** Walls and floors in one change (one undo step). The result: `converted` (every GlobalId), `convertedFloors`, `refused` (each with `kind`: 'wall' | 'floor'). */
-export function adoptBoth(wallGuids, floorGuids) {
+/** Walls, floors, beams and columns in one change (one undo step). The result: `converted` (every GlobalId), `convertedFloors`,
+ *  `convertedMembers`, `refused` (each with `kind`: 'wall' | 'floor' | 'member'), `notes` (members whose material name said nothing). */
+export function adoptBoth(wallGuids, floorGuids, memberGuids = []) {
   return op((w) => {
-    const a = adoptWallsIn(w, wallGuids, { allowNone: true }), b = adoptFloorsIn(w, floorGuids, { allowNone: true });
-    if (!a.converted.length && !b.converted.length) throw Object.assign(new Error('model.err.adopt.none'), { key: 'model.err.adopt.none' });
-    return { id: (a.ids[0] ?? b.ids[0]), ids: [...a.ids, ...b.ids], converted: [...a.converted, ...b.converted], convertedFloors: b.converted,
-      refused: [...a.refused.map((r) => ({ ...r, kind: 'wall' })), ...b.refused.map((r) => ({ ...r, kind: 'floor' }))] };
+    const a = adoptWallsIn(w, wallGuids, { allowNone: true }), b = adoptFloorsIn(w, floorGuids, { allowNone: true }), c = adoptMembersIn(w, memberGuids, { allowNone: true });
+    const refused = [...a.refused.map((r) => ({ ...r, kind: 'wall' })), ...b.refused.map((r) => ({ ...r, kind: 'floor' })), ...c.refused.map((r) => ({ ...r, kind: 'member' }))];
+    if (!a.converted.length && !b.converted.length && !c.converted.length) { const key = memberGuids.length ? 'model.err.adopt.nothing' : 'model.err.adopt.none'; throw Object.assign(new Error(key), { key, refused }); }
+    return { id: (a.ids[0] ?? b.ids[0] ?? c.ids[0]), ids: [...a.ids, ...b.ids, ...c.ids], converted: [...a.converted, ...b.converted, ...c.converted], convertedFloors: b.converted,
+      convertedMembers: c.converted, notes: c.notes, refused };
   });
 }
 export { FLOOR_PSET, DRAWN_PSET };

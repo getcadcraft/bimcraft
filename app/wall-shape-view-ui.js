@@ -40,7 +40,7 @@ import { fromViewer, toViewer } from './ifc-place.js';
 import { inv4, apply4 } from './ifc-util.js';
 import { inPoly, profileAt } from './walls/shape.js';
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 
@@ -317,7 +317,7 @@ export function mountWallShapeViews(modelUi) {
     const M = model(), kids = [];
     const num = (attr, v, label, onSet, unit = true) => {
       const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, value: unit ? F(v) : String(v), [attr]: '', 'aria-label': label });
-      i.addEventListener('change', () => { const mm = unit ? parseLen(i.value, U) : parseFloat(i.value); if (!Number.isFinite(mm)) { K.hintText(A.t(unit ? 'model.err.length' : 'wshape.err.slant')); i.value = i.defaultValue; return; } onSet(mm); });
+      i.addEventListener('change', () => { const mm = unit ? parseLen(i.value, U) : parseFloat(i.value); if (!Number.isFinite(mm)) { K.hintText(unit ? lenWhy(A.t) : A.t('wshape.err.slant')); i.value = i.defaultValue; return; } onSet(mm); });
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); i.blur(); } else if (e.key !== 'Escape') e.stopPropagation(); });
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
     };
@@ -577,7 +577,7 @@ export function mountWallShapeViews(modelUi) {
     const num = (attr, key, label) => {
       const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: L(O[key]), [attr]: '', 'aria-label': label });
       sized.push([i, key]);
-      i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm) || mm < 0) { A.host.status(A.t('model.err.length'), true); i.value = L(O[key]); return; } O[key] = mm; });
+      i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm) || mm < 0) { A.host.status(lenWhy(A.t), true); i.value = L(O[key]); return; } O[key] = mm; });
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
     };
     const which = el('select', { className: 'bc-mb-select field-cc', 'data-ws-which': '', 'aria-label': t('which') }, el('option', { value: 'top', selected: true }, t('attachtop')), el('option', { value: 'base' }, t('attachbase')));

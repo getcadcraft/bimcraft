@@ -102,6 +102,8 @@ export function mountSelbar({ ui, S, MS, host, selectedKeys, canDraw, menuGroups
       if (it.box) { add([it.box[0], it.box[1]]); add([it.box[2], it.box[3]]); }
     }
     for (const g of sc.grids || []) if (g.key !== undefined && set.has(g.key)) { add(g.a); add(g.b); }
+    // MW.1784: a picked door or window has its distances beside the wall: the bar stands clear of them
+    if (Number.isFinite(b.x0)) for (const d of window.bimcraftTempDims?.list?.() || []) if (/^(from|prev|next)/.test(d.id)) { b.y0 = Math.min(b.y0, d.y - 11); b.y1 = Math.max(b.y1, d.y + 11); }
     return Number.isFinite(b.x0) ? { ...rel({ left: b.x0, top: b.y0, right: b.x1, bottom: b.y1 }), view: rel(c) } : null;
   };
   const box3d = (keys) => {
@@ -121,7 +123,7 @@ export function mountSelbar({ ui, S, MS, host, selectedKeys, canDraw, menuGroups
   };
 
   const blocked = () => !selbarOn() || !canDraw() || !S.on || S.tool !== 'select' || S.chain || S.placeHook || S.drag
-    || bar.dataset.menuOpen || document.querySelector('ul.shell-panel-menu:not([data-bc-selbar])') || document.querySelector('dialog[open]');
+    || bar.dataset.menuOpen || document.querySelector('ul.shell-panel-menu:not([data-bc-selbar])') || document.querySelector('details.bc-menu[open]') || document.querySelector('dialog[open]');   // an open toolbar menu hangs over the view: the bar would paint over its items
 
   function build(keys, g) {
     bar.textContent = '';
@@ -165,7 +167,7 @@ export function mountSelbar({ ui, S, MS, host, selectedKeys, canDraw, menuGroups
     if (v && v !== wrappedV && typeof v.render === 'function') { wrappedV = v; const r = v.render.bind(v); v.render = (...a) => { const o = r(...a); schedule(); return o; }; }
   }
   new ResizeObserver(schedule).observe(stage);
-  for (const ev of ['pointerup', 'keyup', 'focusout', 'transitionend']) document.addEventListener(ev, schedule, true);
+  for (const ev of ['pointerup', 'keyup', 'focusout', 'transitionend', 'toggle']) document.addEventListener(ev, schedule, true);
   onSelbarChange(() => schedule());
   window.addEventListener('resize', schedule);
   window.bimcraftSelbar = { bar, update: schedule, box: () => lastBox };   // for tests

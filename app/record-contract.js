@@ -8,6 +8,7 @@ export function recordError(kind, reason) {
 export function checkRecordVersion(value, kind, legacy = true) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw recordError(kind, 'corrupt');
   if (value.version === 1 || (legacy && !Object.hasOwn(value, 'version'))) return;
+  if (kind === 'assembly' && value.version === 2) return;   // 2: an assembly with no core layer (older releases cannot read it)
   throw recordError(kind, 'unsupported');
 }
 export function parseRecord(raw, kind, legacy = true) {

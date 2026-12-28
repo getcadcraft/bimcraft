@@ -23,10 +23,11 @@ import { COLUMN_DEFAULTS, readColumns, placeColumns, changeColumn, removeColumns
 import { ModelWriter } from './model-write.js';
 import { headBook, setHeadUse } from './anno-heads.js';   // MW.698: grid types and their heads
 import { openHeadTypes, useOptions } from './anno-heads-ui.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 import { memberSpec, sectionLoops, sectionFamilies, sectionNames, sectionLabel, sectionRecord, memberProfiles } from './struct-types.js';   // 0.12 FX.478
 import { fillFamilies, fillSizes, familyOf, firstOf } from './struct-ui.js';
+import { tagArrange } from './tag-arrange-ui.js';   // MW.1706
 import { dragSelect } from './input-mouse.js';   // m-1711: a plain left drag picks by window when the setting says so
 import { columnLook } from './through-show.js';   // MW.711: columns of other levels on this plan
 
@@ -48,7 +49,7 @@ export function mountGrids(modelUi) {
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
   const own = () => R.grids.find((g) => g.own) || null;
-  const allAxes = () => R.grids.flatMap((g) => g.axes.map((x) => ({ ...x, own: g.own, bubbles: g.bubbles })));
+  const allAxes = () => R.grids.flatMap((g) => g.axes.map((x) => ({ ...x, own: g.own, bubbles: g.bubbles, jog: g.jog })));
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
   const hintNow = () => hint(A.S.tool === 'column' ? 'model.hint.column' : R.placing ? 'model.hint.gridplace' : R.a ? 'model.hint.grid2' : 'model.hint.grid');
 
@@ -61,7 +62,7 @@ export function mountGrids(modelUi) {
   }
   /** The grid line under plan point p (within 8 px), ours first. */
   function axisAt(p) {
-    const tol = A.pv().pxToMm(8);
+    const tol = A.pv().pxToMm(8), moved = A.pv().gridHeadAt?.(p[0], p[1]);
     let best = null;
     for (const x of allAxes()) {
       const d = [x.b[0] - x.a[0], x.b[1] - x.a[1]], l2 = d[0] * d[0] + d[1] * d[1];
@@ -69,7 +70,7 @@ export function mountGrids(modelUi) {
       const q = [x.a[0] + d[0] * s, x.a[1] + d[1] * s], e = Math.hypot(p[0] - q[0], p[1] - q[1]);
       if (e <= tol && (!best || (x.own && !best.x.own) || e < best.e)) best = { x, e };
     }
-    return best?.x || null;
+    return best?.x || (moved && allAxes().find((x) => x.tag === moved.tag)) || null;
   }
   const snap = (p, e) => A.snapAt(p, e).p;
   // ---- FX.611: a grid line of ours is a pickable thing (select, window, Move, Delete, grips, Properties) ----
@@ -119,6 +120,7 @@ export function mountGrids(modelUi) {
     const keys = [];
     for (const x of allAxes()) { const k = keyOf(x); if (k !== null && hit(x.a, x.b)) keys.push(k); }
     for (const w of (A.S.data?.walls || [])) if (w.storey === A.S.level && hit(w.a, w.b)) keys.push(A.kb() + w.id);
+    if (!keys.length) keys.push(...(tagArrange()?.inBox(x0, y0, x1, y1, crossing) || []));   // MW.1706: a window with only tags in it picks them
     const cur = add ? [...(A.host.viewer()?.selection || [])] : [];
     A.host.select([...new Set([...cur, ...keys])]);
     A.host.status(t('model.grid.window', { n: keys.length }));
@@ -160,7 +162,7 @@ export function mountGrids(modelUi) {
       mv?.addEventListener('change', () => {
         const raw = mv.value.trim(), mm = parseLen(raw, A.units()), ax = R.grids.flatMap((g) => g.axes).find((x) => x.tag === R.pick);
         mv.value = '';
-        if (!ax || !Number.isFinite(mm) || !mm) { if (raw) A.host.status(t('model.err.length'), true); return; }
+        if (!ax || !Number.isFinite(mm) || !mm) { if (raw) A.host.status(lenWhy(t), true); return; }
         const L0 = Math.hypot(ax.b[0] - ax.a[0], ax.b[1] - ax.a[1]) || 1, n = [-(ax.b[1] - ax.a[1]) / L0 * mm, (ax.b[0] - ax.a[0]) / L0 * mm];
         A.commit(changeGridAxis(R.pick, { a: [ax.a[0] + n[0], ax.a[1] + n[1]], b: [ax.b[0] + n[0], ax.b[1] + n[1]], storey: A.level().guid }), { label: t('model.grid'), verb: t('model.verb.moved') });
       });
@@ -169,7 +171,7 @@ export function mountGrids(modelUi) {
       sp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sp.blur(); } });
       sp?.addEventListener('change', () => {
         const axes = own()?.axes || [], mm = parseLen(sp.value.trim(), A.units()), to = R.pick ? gridSpacingMove(axes, R.pick, mm) : null;
-        if (!to) { A.host.status(t('model.err.length'), true); bindRows(); return; }
+        if (!to) { A.host.status(lenWhy(t), true); bindRows(); return; }
         A.commit(changeGridAxis(R.pick, { ...to, storey: A.level().guid }), { label: t('model.grid'), verb: t('model.verb.moved') });
       });
     }
@@ -197,8 +199,8 @@ export function mountGrids(modelUi) {
       root.querySelector('[data-col-profile]')?.addEventListener('change', (e) => { R.col.profileId = e.target.value; A.drawOverlay(); });   // MW.624
       const base = root.querySelector('[data-col-base]');
       base?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); base.blur(); } });
-      base?.addEventListener('change', () => { const mm = parseLen(base.value, A.units()); if (Number.isFinite(mm)) R.col.baseOffset = mm; else A.host.status(t('model.err.length'), true); base.value = L(R.col.baseOffset || 0); });
-      const len = (sel, key, min) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (mm >= min) R.col[key] = mm; else A.host.status(t('model.err.length'), true); i.value = L(R.col[key]); A.drawOverlay(); }); };
+      base?.addEventListener('change', () => { const mm = parseLen(base.value, A.units()); if (Number.isFinite(mm)) R.col.baseOffset = mm; else A.host.status(lenWhy(t), true); base.value = L(R.col.baseOffset || 0); });
+      const len = (sel, key, min) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (mm >= min) R.col[key] = mm; else A.host.status(lenWhy(t), true); i.value = L(R.col[key]); A.drawOverlay(); }); };
       len('[data-col-width]', 'width', 50); len('[data-col-depth]', 'depth', 50); len('[data-col-height]', 'height', 300);
       root.querySelector('[data-col-top]')?.addEventListener('change', (e) => { R.col.top = e.target.value; bindRows(); });
       root.querySelector('[data-col-grid]')?.addEventListener('click', () => columnsAtCrossings());
@@ -292,7 +294,16 @@ export function mountGrids(modelUi) {
       kit.field(t('heads.type.grid'), kit.select(same ? opts : [['-', t('model.prop.mixed')], ...opts], same ? ids[0] : '-', 'data-mp-gridtype', (v) => { if (v !== '-') { R.keep = axes.map((x) => x.tag); A.commit(setHeadUse('grid', R.keep, v), { ...kit.one(t('model.grid')), verb: t('model.verb.changed') }); } }),
         kit.button(t('heads.open'), 'data-mp-headtypes', () => openHeadTypes(A, { kind: 'grid' })));
     }
-    if (axes.length > 1) return { title: t('model.grid.lines', { n: axes.length }) };
+    // MW.1248: crowded heads moved apart on plans: a setting of the whole grid, on until unticked; last, so the fields above stay where they were
+    const jogField = () => {
+      const g = own();
+      if (!g) return;
+      const box = el('input', { type: 'checkbox', 'data-mp-gridjog': '' });
+      box.checked = g.jog !== false;
+      box.addEventListener('change', () => { R.keep = axes.map((x) => x.tag); A.commit(changeGrid({ jog: box.checked }), { ...kit.one(t('model.grid')), verb: t('model.verb.changed') }); });
+      kit.field(t('model.grid.jog'), box);
+    };
+    if (axes.length > 1) { jogField(); return { title: t('model.grid.lines', { n: axes.length }) }; }
     const ax = axes[0], tag = ax.tag, own1 = own(), meta = kit.one(t('model.grid'));
     const tg = el('input', { type: 'text', className: 'bc-input', value: tag, maxLength: 20, 'data-mp-gridtag': '' });
     tg.addEventListener('change', () => { const v = tg.value.trim(); if (!v || v === tag) { tg.value = tag; return; } R.rename = { [tag]: v }; R.keep = [tag]; A.commit(changeGridAxis(tag, { tag: v }), { ...meta, verb: t('model.verb.renamed') }); });
@@ -304,7 +315,7 @@ export function mountGrids(modelUi) {
     const g = own1 ? gridSpacing(own1.axes, tag) : null;
     if (g) kit.field(t('model.grid.space', { tag: g.from }), kit.lenInput(g.gap, 'data-mp-gridspace', (mm) => {
       const to = gridSpacingMove(own1.axes, tag, mm);
-      if (!to) { A.host.status(t('model.err.length'), true); return; }
+      if (!to) { A.host.status(lenWhy(t), true); return; }
       A.commit(changeGridAxis(tag, { ...to, storey: levelGuid() }), { ...meta, verb: t('model.verb.moved') });
     }, { min: 1 }));
     const mv = kit.lenInput(NaN, 'data-mp-gridmove', (mm) => {
@@ -318,6 +329,7 @@ export function mountGrids(modelUi) {
       const d = unit(ax);
       A.commit(changeGridAxis(tag, { b: [ax.a[0] + d[0] * mm, ax.a[1] + d[1] * mm], storey: levelGuid() }), { ...meta, verb: t('model.verb.changed') });
     }, { min: 10 }));
+    jogField();
     return { title: t('model.grid.line', { tag }) };
   }
 
@@ -409,7 +421,7 @@ export function mountGrids(modelUi) {
     },
     scene(scene) {
       throughColumns(scene);
-      scene.grids = allAxes().map((x) => ({ tag: x.tag, a: x.a, b: x.b, bubbles: x.bubbles, sel: x.own && x.tag === R.pick, key: keyOf(x), style: (x.own && R.book?.grid(x.tag)) || undefined }));   // MW.698: style = its grid type
+      scene.grids = allAxes().map((x) => ({ tag: x.tag, a: x.a, b: x.b, bubbles: x.bubbles, ...(x.jog === false ? { jog: false } : {}), sel: x.own && x.tag === R.pick, key: keyOf(x), style: (x.own && R.book?.grid(x.tag)) || undefined }));   // MW.698: style = its grid type
       // 0.9 D9.2: the grid's dimensions (spacings + overall), when its Dimensions box is ticked
       const g = own();
       if (g?.dims && A.S.kind !== 'rcp') scene.dims = [...(scene.dims || []), ...gridDims(g.axes, L)];

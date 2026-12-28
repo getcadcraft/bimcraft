@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // MW.1124: verifyApplied and diffElements on hand-made snapshots.  node tools/bimcraft-test/batch-verify-test.mjs
 import { diffElements, verifyApplied } from '../../public_html/assets/apps/bimcraft/dev/batch-run.js';
+import { errorKey, newErrors, sharedRun } from '../../public_html/assets/apps/bimcraft/dev/build-errors.js';
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 let n = 0;
@@ -48,5 +49,29 @@ ok(v.changed === 130 && v.differs.length === 100 && v.more === 30 && v.lists.cha
 // a plan whose list was cut short compares counts only
 v = verifyApplied({ before: big, after: bigAfter, planned: { counts: { made: 0, changed: 130, removed: 0, remade: 0 }, made: [], changed: [], removed: [], remade: [] } });
 ok(v.as_planned === true, 'cut-short plan list: counts only', JSON.stringify(v.differs));
+// MW.1628: which build errors are new, and where two walls run over each other (by hand-made values)
+const err = (kind, guids, figures = {}) => ({ kind, guids, figures });
+ok(errorKey(err('walls_overlap', ['b', 'a'])) === errorKey(err('walls_overlap', ['a', 'b'], { length: 5 })), 'the same error keeps its key when its figures move');
+ok(newErrors([err('walls_overlap', ['a', 'b'])], [err('walls_overlap', ['b', 'a']), err('zero_size', ['c'])]).map((e) => e.kind).join() === 'zero_size', 'only what was not there before is new');
+const wl = (a, b, t = 100, bulge = 0) => ({ a, b, t, bulge });
+ok(Math.abs(sharedRun(wl([0, 0], [6000, 0]), wl([3000, 0], [9000, 0])).len - 3000) < 1, 'half over: 3000 mm shared');
+ok(sharedRun(wl([0, 0], [6000, 0]), wl([6000, 0], [9000, 0])) === null, 'end to end: nothing shared');
+ok(sharedRun(wl([0, 0], [6000, 0]), wl([0, 100], [6000, 100])) === null && sharedRun(wl([0, 0], [6000, 0]), wl([0, 60], [6000, 60])).len > 5999, 'face to face is not over; closer than half the two thicknesses is');
+ok(sharedRun(wl([0, 0], [6000, 0]), wl([0, 0], [6000, 200])) === null, 'more than 1 degree apart is not parallel');
+ok(sharedRun(wl([0, 0], [4000, 0], 100, 0.5), wl([0, 0], [4000, 0], 100, 0.5)).len > 4600, 'two curved walls on one arc share its length');
+
+// MW.1793: one set of written lines per step, so each row carries its own step (and the later ones that touched it)
+{
+  const b = snap(el('D', '1', 'IfcDoor'), el('G', '1'));
+  const d0 = b.get('D'), gone = b.get('G');
+  const a = snap(el('M1', 'x'), el('M2', 'y'), ['D', { ...d0, sig: '2' }]);
+  const m1 = a.get('M1').id, m2 = a.get('M2').id;
+  const touched = [new Set([m1]), new Set([m2]), new Set([d0.id]), new Set([m1, gone.id])];
+  const row = (l, g) => l.find((x) => x.guid === g);
+  v = verifyApplied({ before: b, after: a, touched });
+  ok(row(v.lists.made, 'M1').step === 1 && row(v.lists.made, 'M2').step === 2 && row(v.lists.changed, 'D').step === 3 && row(v.lists.removed, 'G').step === 4, 'each row carries its own step', JSON.stringify(v.lists));
+  ok(JSON.stringify(row(v.lists.made, 'M1').alsoSteps) === '[4]', 'a later step that touched a made element is told', JSON.stringify(row(v.lists.made, 'M1')));
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

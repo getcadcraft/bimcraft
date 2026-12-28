@@ -276,6 +276,60 @@ export async function typeSwapMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(TS.addLodColumn(withLod, snap.walls).walls.head.length === plain.walls.head.length + 1, 'asked twice it is added once');
   }
 
+  console.log('== an assembly with no core: a wall keeps its place on every location line');
+  {
+    const cored = { key: 'wall-cored', name: 'Cored 182.5', layers: [{ mat: 'siding', t: 20, function: 'finish' }, { mat: 'osb', t: 10, function: 'substrate' }, { mat: 'studs', t: 140, function: 'structure', core: true }, { mat: 'gypsum', t: 12.5, function: 'finish' }] };
+    const boards = { key: 'wall-boards', name: 'Two boards', layers: [{ mat: 'gypsum', t: 12.5, function: 'finish' }, { mat: 'gypsum', t: 12.5, function: 'finish' }] };
+    const fallback = { center: 'center', exterior: 'exterior', interior: 'interior', coreCenter: 'center', coreExterior: 'exterior', coreInterior: 'interior' };
+    for (const extSide of ['left', 'right']) for (const [just, next] of Object.entries(fallback)) {
+      for (const how of ['swap', 'edit']) {
+        let e2 = await fresh('No core ' + just);
+        const L = OPS.snapshotModel(e2).levels[0], Wn = () => new ModelWriter(WebIFC, e2.api, e2.mid), one = () => MW.readWalls(Wn())[0];
+        e2.modelChange(OPS.saveWallAssembly(cored)); e2.modelChange(OPS.saveWallAssembly(boards));
+        e2.modelChange(OPS.drawWalls({ storey: L.guid, segs: [{ a: [0, 0], b: [4000, 0], justification: just }], typeKey: cored.key, extSide, height: 2700 }));
+        const w0 = one(), t1 = how === 'swap' ? 25 : 182.5;
+        // the line the wall follows afterwards, measured on the old wall and on the new one (y = the wall's own left side)
+        const before = w0.a[1] + MW.locationOffset(next, 182.5, extSide);
+        MW.takeLineFallbacks();
+        if (how === 'swap') e2.modelChange(OPS.changeWall(w0.guid, { typeKey: boards.key }));
+        else e2.modelChange(OPS.saveWallAssembly({ ...cored, layers: cored.layers.map((l) => ({ ...l, core: false })) }));
+        const w1 = one(), told = MW.takeLineFallbacks();
+        ok(w1.justification === next && near(w1.t, t1, 0.01) && near(w1.a[1] + MW.locationOffset(next, t1, extSide), before, 0.01) && near(w1.a[0], 0, 0.01) && near(w1.b[0], 4000, 0.01) && (next === 'center' ? near(w1.a[1], w0.a[1], 0.01) : true) && (just.startsWith('core') ? told.join() === next : told.length === 0),
+          extSide + ' ' + just + ' (' + how + ') becomes ' + next + ' and that line stays at y = ' + before, { y0: w0.a[1], y1: w1.a[1], j: w1.justification, told });
+      }
+    }
+    {
+      let e3 = await fresh('No core door');
+      const L = OPS.snapshotModel(e3).levels[0], Wn = () => new ModelWriter(WebIFC, e3.api, e3.mid);
+      e3.modelChange(OPS.saveWallAssembly(boards));
+      for (const kind of ['floor', 'roof', 'ceiling']) e3.modelChange((await import(path.join(APP, 'element-type-ops.js'))).saveElementType({ key: kind + '-bare', name: 'Bare ' + kind, layers: [{ mat: 'gypsum', t: 12.5, function: 'finish' }, { mat: 'gypsum', t: 12.5, function: 'finish' }] }));
+      ok(['floor', 'roof', 'ceiling'].every((k) => { const r = WA.readAssemblies(Wn(), k); return r.length === 1 && r[0].version === 2 && !WA.hasCore(r[0]); }), 'a floor, a roof and a ceiling type with no core save and read back');
+      e3.modelChange(OPS.drawWalls({ storey: L.guid, segs: [{ a: [0, 0], b: [4000, 0] }], typeKey: boards.key, height: 2700 }));
+      e3.modelChange(OPS.placeOpening({ wall: MW.readWalls(Wn())[0].guid, typeKey: MO.DOOR_TYPES[0].key, offset: 1500, width: 900, height: 2032 }));
+      ok(OPS.snapshotModel(e3).openings.length === 1, 'a door goes into a wall with no core');
+      const SCH = await import(path.join(APP, 'assembly-schedule.js'));
+      const S = SCH.assemblySchedules(Wn());
+      const heads = S.assemblies.rows.filter((r) => r.length === 1).map((r) => r[0]);
+      ok(heads.filter((h) => /no core/.test(h)).length === 1 && !heads.some((h) => /core 0/.test(h)), 'the assembly schedule says "no core" for the wall type', heads);
+    }
+    {
+      let e4 = await fresh('No core slabs');
+      const ET = await import(path.join(APP, 'element-type-ops.js')), SL = await import(path.join(APP, 'model-slabs.js'));
+      const L = OPS.snapshotModel(e4).levels[0], Wn = () => new ModelWriter(WebIFC, e4.api, e4.mid);
+      const two = [{ mat: 'gypsum', t: 12.5, function: 'finish' }, { mat: 'gypsum', t: 12.5, function: 'finish' }];
+      e4.modelChange(OPS.saveWallAssembly(boards));
+      for (const kind of ['floor', 'roof', 'ceiling']) e4.modelChange(ET.saveElementType({ key: kind + '-bare', name: 'Bare ' + kind, layers: two }));
+      e4.modelChange(OPS.drawWalls({ storey: L.guid, segs: [{ a: [0, 0], b: [5000, 0] }, { a: [5000, 0], b: [5000, 4000] }, { a: [5000, 4000], b: [0, 4000] }, { a: [0, 4000], b: [0, 0] }], typeKey: boards.key, height: 2700 }));
+      e4.modelChange(OPS.placeFloor({ storey: L.guid, seed: [2500, 2000], typeKey: 'floor-bare' }));
+      e4.modelChange(OPS.placeCeiling({ storey: L.guid, seed: [2500, 2000], height: 2400, typeKey: 'ceiling-bare' }));
+      e4.modelChange(OPS.placeRoof({ storey: L.guid, seed: [2500, 2000], typeKey: 'roof-bare' }));
+      const D = SL.readDerived(Wn());
+      ok(D.floors.length === 1 && D.ceilings.length === 1 && D.roofs.length === 1 && D.floors[0].typeKey === 'floor-bare' && D.ceilings[0].typeKey === 'ceiling-bare' && D.roofs[0].typeKey === 'roof-bare', 'a floor, a ceiling and a roof of types with no core draw', [D.floors.length, D.ceilings.length, D.roofs.length]);
+      if (process.env.MW1595_FIXTURE) (await import('node:fs')).writeFileSync(process.env.MW1595_FIXTURE, e4.save());
+    }
+    ok(WA.validateAssembly(boards).version === 2 && WA.validateAssembly(cored).version === 1, 'the type with no core is written as version 2, the cored one stays version 1');
+  }
+
   console.log('\n' + (n - bad) + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;
 }

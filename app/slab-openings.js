@@ -24,6 +24,7 @@
  *   syncOpenings(w) → { made, dropped, hosts }
  *   deductionsOf(w, hostId) → [mm²…]   the plan areas these openings take out of one element (the schedules add them to its holes)
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { ids, val, inv4, mul4, apply4, isDeleted } from './ifc-util.js';
 import { round } from './model-write.js';
 import { readLevels } from './model-levels.js';
@@ -71,7 +72,7 @@ export function hostsOf(w) {
   for (const r of D.roofs) {
     const wl = levels.find((l) => l.guid === r.walls), host = lv.get(r.storey);
     if (!wl || !host) continue;
-    const SL = L(wl.id), o = loopAt(SL.outlines, r.seed);
+    const SL = L(wl.id), o = roofOutline(r, SL);
     if (!o) continue;
     const top = SL.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wl.height;
     let plan = null;

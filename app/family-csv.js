@@ -20,7 +20,8 @@ import { literal } from './expr.js';
 import { inputParams, sizeParams, sizeValues, sizeKey, isWordKind, cleanValue, FILL_KEYS, LIMITS } from './family-model.js';
 import { parseLen } from './model-units.js';
 
-export const CSV_LIMITS = { rows: LIMITS.sizes, bytes: 1048576, cell: 200 };
+// rows is read when asked: family-model.js → family-tables.js → here is a cycle, and LIMITS is not there yet while it loads
+export const CSV_LIMITS = { get rows() { return LIMITS.sizes; }, bytes: 1048576, cell: 200 };
 const YES = new Set(['yes', 'y', 'true', 't', '1', 'ja', 'si', 'sí', 'oui', 'on']);
 const NO = new Set(['no', 'n', 'false', 'f', '0', 'nein', 'non', 'off', '']);
 
@@ -65,16 +66,25 @@ function cellValue(p, raw) {
 }
 
 export function sizesFromCsv(fam, text, { check = null } = {}) {
-  const out = { sizes: [], errors: [], notes: [] };
   const src = String(text ?? '');
-  if (src.length > CSV_LIMITS.bytes) { out.errors.push({ line: 0, key: 'fam.err.csvbig', fill: { n: Math.round(CSV_LIMITS.bytes / 1024) } }); return out; }
-  const { rows } = parseCsv(src);
+  if (src.length > CSV_LIMITS.bytes) return { sizes: [], errors: [{ line: 0, key: 'fam.err.csvbig', fill: { n: Math.round(CSV_LIMITS.bytes / 1024) } }], notes: [] };
+  return sizesFromRows(fam, parseCsv(src).rows, { check });
+}
+
+/**
+ * The same from rows of cells already split (MW.1339: a spreadsheet's sheet). firstNames: a first column that names no parameter
+ * holds the sizes' names, whatever its heading. Numbers and true / false are read as their text.
+ */
+export function sizesFromRows(fam, table, { check = null, firstNames = false } = {}) {
+  const out = { sizes: [], errors: [], notes: [] };
+  const rows = table.map((r) => r.map((c) => String(c ?? '').slice(0, CSV_LIMITS.cell))).filter((r) => r.some((c) => c.trim() !== ''));
   if (rows.length < 2) { out.errors.push({ line: 0, key: 'fam.err.csvempty', fill: {} }); return out; }
   const params = inputParams(fam), header = rows[0].map(norm);
   const col = new Map();   // column index → parameter
   let nameCol = -1;
+  if (firstNames && header.length && !params.some((x) => norm(x.key) === header[0] || (x.label && norm(x.label) === header[0]))) nameCol = 0;
   header.forEach((h, i) => {
-    if (h === '') return;
+    if (h === '' || (firstNames && i === 0 && nameCol === 0)) return;
     const p = params.find((x) => norm(x.key) === h || (x.label && norm(x.label) === h));
     if (p && ![...col.values()].includes(p)) col.set(i, p);
     else if ((h === 'name' || h === 'size') && nameCol < 0) nameCol = i;
@@ -104,12 +114,12 @@ export function sizesFromCsv(fam, text, { check = null } = {}) {
 }
 
 /** One pasted cell as the parameter's value, or null when it does not read. Lengths without a unit are in the model's unit. */
-function pastedValue(p, t, units, materials) {
+export function pastedValue(p, t, units, materials = []) {
   if (p.kind === 'text') return cleanValue('text', t);
   if (p.kind === 'material') { const hit = materials.find(([id, name]) => id === t || norm(name) === norm(t)); return hit ? cleanValue('material', hit[0]) || null : null; }
   if (p.kind === 'fill') return FILL_KEYS.includes(norm(t)) ? norm(t) : null;
   if (p.kind === 'yesno') { const k = norm(t); return YES.has(k) ? 1 : NO.has(k) ? 0 : null; }
-  const n = p.kind === 'length' ? parseLen(t, units) : /^[-+]?\d*[.,]?\d+(e[-+]?\d+)?$/i.test(t) ? Number(t.replace(',', '.')) : literal(t.replace(',', '.').replace(/^([-+]?[\d.]+)\s+([A-Za-z°"']+)$/, '$1$2'));
+  const n = p.kind === 'length' ? parseLen(t, units, { math: false }) : /^[-+]?\d*[.,]?\d+(e[-+]?\d+)?$/i.test(t) ? Number(t.replace(',', '.')) : literal(t.replace(',', '.').replace(/^([-+]?[\d.]+)\s+([A-Za-z°"']+)$/, '$1$2'));
   return n === null || !Number.isFinite(n) || Math.abs(n) > LIMITS.value ? null : cleanValue(p.kind, n);
 }
 
@@ -131,7 +141,7 @@ export function pasteSizes(fam, table, text, { row = table.length, col = 0, unit
   const params = sizeParams(fam), columns = [null, ...params];   // null: the name
   const paramOf = (h) => params.find((p) => norm(p.key) === h || (p.label && norm(p.label) === h));
   const first = rows[0].map(norm);
-  const header = first.some((h) => paramOf(h)) && !first.some((h) => h !== '' && Number.isFinite(parseLen(h, units)));
+  const header = first.some((h) => paramOf(h)) && !first.some((h) => h !== '' && Number.isFinite(parseLen(h, units, { math: false })));
   const notes = [];
   let map;   // cell index → column index (null: ignored)
   if (header) {

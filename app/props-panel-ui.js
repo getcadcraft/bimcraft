@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { PSETS } from './ifc-place.js';
+import { isTextType } from './ifc-util.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { spellable } from './spelling.js';   // MW.404
@@ -85,7 +86,7 @@ export function mountPropsPanel(ctx) {
     const numberBlock = num ? el('dl', { className: 'bc-dl bc-elnum', 'data-element-number': String(num) }, ctx.copyRow(t('prop.elnum'), String(num))) : null;
     const sets = grid ? [] : p.sets.map((s, i) => {
       const dl = el('dl', { className: 'bc-dl' }, s.rows.map((r) => r.edit && s.name !== NUMBER_PSET
-        ? editableRow(r.name, r.value, edited.has('p|' + r.edit.setName + '|' + r.name), { valueType: r.edit.valueType }, (v) => {
+        ? editableRow(r.name, r.value, edited.has('p|' + r.edit.setName + '|' + r.name), { valueType: r.edit.valueType, choices: r.edit.choices }, (v) => {
             ST.editor.setProperty(id, r.edit, lengthToFile(r, p, v));
             ctx.tagLast(label);
           })
@@ -116,6 +117,7 @@ export function mountPropsPanel(ctx) {
     if (ST.editor) ST.evidenceUi?.decorate(ui.props, [id]);   // MW.591
     if (ST.editor) ST.purchaseUi?.decorate(ui.props, [id]);   // 0.12 SU.1813: Properties › Purchase
     if (ST.editor) ST.ownUi?.decorate(ui.props, [id]);   // 0.14 MW.497: property sets of your own
+    if (ST.editor) ST.shellMark?.decorate(ui.props, [id]);   // 0.16 MW.1586: Meant to stick out
     if (ST.editor) ST.lodUi?.decorate(ui.props, [id]);   // 0.10 bim-lod-10   // 0.10 BK.64 / BK.49: the verification state (verify-ui.js)
     syncEdit();
     ST.workspace?.propertiesChanged();
@@ -124,7 +126,7 @@ export function mountPropsPanel(ctx) {
 
   /** The Properties grid of one element: { node, g } (data only; the file's values never become markup). */
   function propsGrid(id, p, label, edited) {
-    const numeric = (vt) => /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(vt || '');
+    const numeric = (vt) => !isTextType(vt) && /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(vt || '');
     const rows = [];
     const cat0 = p.cls.replace(/^Ifc/, '');
     const fail = (e) => { status(e.message, true); ST.gridFocus = null; setTimeout(() => { if (ST.selected === id) showProps(id); }, 0); };
@@ -145,7 +147,11 @@ export function mountPropsPanel(ctx) {
       if (!r.edit || s.name === NUMBER_PSET) { ro(rid, s.name, r.name, r.value); return; }   // MW.492: the number is never typed over
       const vt = r.edit.valueType, shown = str(r.value);
       byId.set(rid, r);
-      if (vt === 'IFCBOOLEAN' || vt === 'IFCLOGICAL') {
+      if (r.edit.choices) {
+        const opts = ['', ...r.edit.choices].map((v) => ({ value: v, label: v }));
+        if (shown && !r.edit.choices.includes(shown)) opts.push({ value: shown, label: shown });
+        rows.push({ id: rid, category: s.name, label: r.name, type: 'select', options: opts, value: shown });
+      } else if (vt === 'IFCBOOLEAN' || vt === 'IFCLOGICAL') {
         const opts = [{ value: 'Yes', label: t('prop.yes') }, { value: 'No', label: t('prop.no') }];
         if (shown !== 'Yes' && shown !== 'No') opts.unshift({ value: '', label: shown });
         rows.push({ id: rid, category: s.name, label: r.name, type: 'select', options: opts, value: shown === 'Yes' || shown === 'No' ? shown : '' });
@@ -173,17 +179,19 @@ export function mountPropsPanel(ctx) {
     return { g, node: el('div', { className: 'bc-propgrid-wrap' }, ...[typeNote, host].filter(Boolean)), search: search.node };
   }
 
-  function editableRow(name, value, isEdited, { valueType, kind }, commit) {
+  function editableRow(name, value, isEdited, { valueType, kind, choices = null }, commit) {
     const shown = value === null || value === undefined ? '' : String(value);
     const dd = el('dd', { className: 'bc-editable' + (isEdited ? ' is-edited' : '') });
     const show = () => dd.replaceChildren(...[el('button', { type: 'button', className: 'bc-val', title: t('prop.change.title', { name }), onClick: start },
       shown || el('span', { className: 'bc-empty-val' }, t('prop.empty'))), shown ? ctx.copyBtn(name, shown) : null].filter(Boolean));   // never hand replaceChildren a null
     function start() {
       const bool = valueType === 'IFCBOOLEAN' || valueType === 'IFCLOGICAL';
-      const input = bool
+      const input = choices
+        ? el('select', { className: 'bc-input', 'aria-label': name }, ...['', ...choices].map((v) => el('option', { value: v, selected: shown === v }, v)))
+        : bool
         ? el('select', { className: 'bc-input', 'aria-label': name }, el('option', { value: 'Yes', selected: shown === 'Yes' }, t('prop.yes')), el('option', { value: 'No', selected: shown !== 'Yes' }, t('prop.no')))
-        : el('input', { className: 'bc-input', type: 'text', value: shown, 'aria-label': name, inputMode: /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(valueType || '') ? 'decimal' : 'text' });
-      if (!bool) spellable(input, kind || propKind(name, valueType));
+        : el('input', { className: 'bc-input', type: 'text', value: shown, 'aria-label': name, inputMode: !isTextType(valueType) && /REAL|MEASURE|INTEGER|COUNT|RATIO/.test(valueType || '') ? 'decimal' : 'text' });
+      if (!bool && !choices) spellable(input, kind || propKind(name, valueType));
       const err = el('span', { className: 'bc-input-err', role: 'alert' });
       let done = false;
       const finish = (save) => {
@@ -203,7 +211,7 @@ export function mountPropsPanel(ctx) {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
       });
       input.addEventListener('blur', () => setTimeout(() => finish(true), 0));
-      if (bool) input.addEventListener('change', () => finish(true));
+      if (bool || choices) input.addEventListener('change', () => finish(true));
       dd.replaceChildren(input, err);
       input.focus();
       if (input.select) input.select();

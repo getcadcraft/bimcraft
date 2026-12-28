@@ -34,7 +34,7 @@ export function openingFields({ t, units, fmt, run, say, change }, wall, o) {
     onSet(n);
   });
   const kind = o.head?.kind || 'flat';
-  const head = el('select', { className: 'bc-mb-select field-cc', 'data-oh-head': '', 'aria-label': t('head') }, ...HEAD_KINDS.map((k) => el('option', { value: k, selected: k === kind }, t('head.' + k))));
+  const head = el('select', { className: 'bc-mb-select field-cc', 'data-oh-head': '', 'aria-label': t('head') }, ...HEAD_KINDS.filter((k) => k !== 'outline').map((k) => el('option', { value: k, selected: k === kind }, t('head.' + k))));
   head.addEventListener('change', () => {
     const k = head.value;
     const next = k === 'flat' ? null : k === 'arch' ? { kind: k, rise: Math.min(START.rise, o.width / 2, o.height) }

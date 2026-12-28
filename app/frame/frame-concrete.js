@@ -127,6 +127,20 @@ export function suggestFloors(model) {
 export function concreteMaterial(mat) { const E = 4700 * Math.sqrt(mat.fc); return { E, G: E / 2.4, rho: 2400 }; }
 export const stiffnessFactor = (mat, vertical) => (mat.cracked ? (vertical ? 0.7 : 0.35) : 1);
 
+/**
+ * Put made cases (marked `gen`) in place of the ones made before, in the analysis settings `x`. A combination keeps its factors on a case made
+ * again under the same id. One that names a case that is gone is taken out whole: without that load it would be another combination.
+ *   → { removed: [combination], added: [case id] }  what the person must be told
+ */
+export function replaceCases(x, gen, made) {
+  const ids = new Set(made.map((c) => c.id)), old = x.cases.filter((c) => c.gen === gen).map((c) => c.id);
+  const gone = new Set(old.filter((id) => !ids.has(id)));
+  const removed = x.combos.filter((q) => q.factors.some((f) => gone.has(f.case)));
+  x.cases = [...x.cases.filter((c) => c.gen !== gen), ...made];
+  x.combos = x.combos.filter((q) => !removed.includes(q));
+  return { removed, added: made.map((c) => c.id).filter((id) => !old.includes(id)) };
+}
+
 export const diaphragmsOf = (floors) => (floors || []).map((f) => ({ id: f.id, name: f.name, z: f.z, tol: 1 }));
 
 /**
@@ -166,8 +180,8 @@ export function seismicCases(frame, concrete, { name = (dir, sign) => `E${dir}${
  * The period of the analysed frame by Rayleigh's method, T = 2π √( Σ wᵢ δᵢ² / ( g Σ fᵢ δᵢ ) ) (ASCE/SEI 7-22 12.8.2: "the fundamental period shall be established using the
  * structural properties and deformational characteristics of the resisting elements in a properly substantiated analysis"; Rayleigh's quotient is the textbook form, e.g. Chopra,
  * Dynamics of Structures, the Rayleigh quotient): wᵢ the seismic weight of each floor (the floors' w), fᵢ the forces the seismic case put on it, δᵢ the floor's
- * elastic displacement under them (the sum of the storey drifts up from the base, at the floor's centre). It is an upper bound of the true fundamental period; 12.8.2 then caps the
- * period used at Cu·Ta, which `elf` does. One result per direction that has a solved seismic case (EX1 / EY1).
+ * elastic displacement under them (the sum of the storey drifts up from the base, at the floor's centre). Rayleigh's quotient never gives a frequency below the true one, so this
+ * period is a lower bound of the true fundamental period (forces from it are not too small); 12.8.2 then caps the period used at Cu·Ta, which `elf` does. One result per direction that has a solved seismic case (EX1 / EY1).
  *   → { ok, X?: { T, floors: [{ id, w, f, delta }] }, Y?: … } | { ok: false, error: 'no-cases' | 'no-weights' | 'no-motion' }
  */
 export function rayleighPeriods(frame, sol, concrete) {
@@ -314,7 +328,7 @@ export function concreteTables({ rc, elf: E, drift, concrete, slab, prestress, l
   if (slab?.ok) {
     /* i18n-ignore-start: symbols and units */
     T.push({ title: tr('frame.slab.title'), head: [tr('frame.slab.layer'), 'Mu (kN·m/m)', 'd (mm)', tr('frame.slab.need'), tr('frame.slab.prov'), tr('frame.des.util'), tr('frame.slab.where')], numeric: [1, 2, 3, 4, 5],
-      rows: slab.rows.map((r) => [tr('frame.slab.l.' + r.key), f2(r.Mu, 1), f2(r.d, 0), f2(r.need, 0), f2(r.prov, 0) + ' (' + r.bar + ' @ ' + r.s + ')', pc(r.ratio), r.plate + ' · ' + r.set])
+      rows: slab.rows.map((r) => [tr('frame.slab.l.' + r.key), f2(r.Mu, 1), f2(r.d, 0), f2(r.need, 0), f2(r.prov, 0) + ' (' + r.bar + ' @ ' + r.s + ')', pc(r.ratio), r.plate + ' · ' + r.set + (r.over ? ' · ' + tr('frame.slab.no-tension') : '')])
         .concat(slab.checks.map((c) => [tr('frame.slab.shear'), '', f2(c.d, 0), f2(c.demand / 1000, 1) + ' kN/m', f2(c.capacity / 1000, 1) + ' kN/m', pc(c.ratio), c.plate + ' · ' + c.set])) });
     /* i18n-ignore-end */
   }

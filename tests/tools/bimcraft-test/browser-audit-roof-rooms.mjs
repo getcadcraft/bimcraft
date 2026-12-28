@@ -43,7 +43,7 @@ try {
 
   console.log('== 1. walls attached to a roof');
   await openAudit();
-  ok(await page.locator('[data-audit-set]').count() === 8 && await page.evaluate(() => ['roofcover', 'roomarea'].every((s) => document.querySelector(`[data-audit-set="${s}"]`).checked)), 'the Audit section has eight rule sets; the two new ones are ticked');
+  ok(await page.locator('[data-audit-set]').count() === 9 && await page.evaluate(() => ['roofcover', 'roomarea'].every((s) => document.querySelector(`[data-audit-set="${s}"]`).checked)), 'the Audit section has nine rule sets; the two geometry ones are ticked');
   const words = await page.textContent('[data-audit]');
   ok(/Walls attached to a roof/.test(words) && /Room area on a floor/.test(words) && /Smallest floor area to list \(m²\)/.test(words), 'their names and the smallest-size field are worded');
   await only('roofcover');

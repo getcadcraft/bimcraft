@@ -37,7 +37,7 @@ try {
   const viewBarShown = () => page.evaluate(() => { const b = document.querySelector('.sc-viewbar'); return !!b && !!b.getClientRects().length && !!b.closest('[data-panel="bim"], .sc-frame')?.querySelector('[data-panel="bim"]'); });
   const barShown = () => page.evaluate(() => !!document.querySelector('[data-panel="bim"] [data-modelbar]')?.getClientRects().length);
 
-  await page.goto('https://getcadcraft.com/lab/supercadcraft#editor', { waitUntil: 'load' });
+  await page.goto('https://getcadcraft.com/lab/supercadstudio#editor', { waitUntil: 'load' });
   await page.waitForFunction(() => window.superWindow && window.superWindow.ready, null, { timeout: 40000 }); await page.evaluate(() => window.superWindow.ready);
   await page.click('[data-ws-tab="build"]').catch(() => {});
   await page.click('[data-panel-tab="bim"]').catch(() => {});   // the test account's window arrangement is synced: an earlier run may have left another view in front

@@ -57,6 +57,8 @@ Pick one wall and its figures turn into fields. The plan shows the distance from
 
 The figures read and set what **Measure from** says (center line by default; see above). One undo step. A pinned wall, or one a lock holds, refuses with the message that says why.
 
+In the lab, a picked door or window shows its distances along the wall on the plan too, to the wall's ends, the next openings and a wall that butts in; click one and type to move it: see [The figures on the walls of the plan](topic:plan-dimensions#the-figures-on-the-walls-of-the-plan).
+
 In the lab, elevations, sections and the 3D view have figures too: see [Click a figure and type](topic:edit-in-elevations#click-a-figure-and-type).
 
 ## Drag a wall in the plan

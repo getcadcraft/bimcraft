@@ -19,6 +19,7 @@
  *       roofcover     MW.196: walls whose top is attached (wall-shape.js attachedTop, the same roof surface that shapes them)
  *       roomarea      MW.196: per level, the rooms (BimCraft's own from the walls, and an opened file's IfcSpaces), the floors BimCraft
  *                     made or drew with their holes and shaft cuts, and the wall footprints; roomMin = smallest area listed, mm²
+ *       likely        0.16 MW.1781: glass as a block, solid masses, unlikely sizes and parts outside the building (likely-facts.js)
  *   runAudit(ctx) → { problems, summary, input }
  *   stageTable(own) → { table, office }   the stage → LOD table in force (starting values < Default Policies bimcraft.audit.lod.* < own)
  *   autoRoomName(text) → bool        the name is one the program gave a new room
@@ -43,6 +44,7 @@ import { openingRules, penetrationRules, mergeInterfaceLimits } from './modelaud
 import { effectiveLod } from './modelaudit/verify.js';
 import { readVerification, lintelNote } from './verify-model.js';
 import { attachedTop, roofUnderOf } from './wall-shape.js';
+import { likelyInput } from './likely-facts.js';
 import { readCurtains } from './model-curtain.js';
 import { localOf } from './model-workplane.js';
 import { wallGeom } from './model-arcs.js';
@@ -128,7 +130,7 @@ export function gatherAudit({ ed, model = null, stage = '', stageName = '', tabl
     const ops = snap.openings.map((o) => { const host = snap.walls.find((x) => x.guid === o.wallGuid);
       return { id: o.guid, label: opLabel(o), kind: o.kind, host: o.wallGuid, hasVoid: !!o.openingId, offset: o.offset, width: o.width, sill: o.sill - (host?.baseOffset || 0), height: o.height, lintel: lint.get(o.guid) || null }; });
     // doors and windows BimCraft did not make (an imported model): only whether each fills an opening in something
-    const mine = new Set(snap.openings.map((o) => o.id)), R = w.hostIndex();
+    const mine = new Set([...snap.openings, ...(snap.curtainOpenings || [])].map((o) => o.id)), R = w.hostIndex();   // MW.1475: a door in a curtain pane needs no opening
     for (const cls of ['IFCDOOR', 'IFCWINDOW']) for (const id of safeIds(w, cls)) {
       if (mine.has(id)) continue;
       const l = w.api.GetLine(w.mid, id, false), oid = R.filledBy.get(id), hostId = oid ? R.voidHost.get(oid) : null;
@@ -181,9 +183,10 @@ export function gatherAudit({ ed, model = null, stage = '', stageName = '', tabl
     }
     input.findings = findings;
   }
-  if (sets.includes('roofcover') || sets.includes('roomarea')) Object.assign(input, { fmtLen: (mm) => lenMark(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), roomMin });
+  if (sets.includes('roofcover') || sets.includes('roomarea') || sets.includes('likely')) Object.assign(input, { fmtLen: (mm) => lenMark(mm, units), fmtArea: (mm2) => fmtArea(mm2, units), roomMin });
   if (sets.includes('roofcover')) input.attached = attachedWalls(w, snap.walls, wallLabel);
   if (sets.includes('roomarea')) input.floorLevels = floorLevels(w, ed, model, snap);
+  if (sets.includes('likely')) input.likely = likelyInput(w, { ed, model, snap, floors: input.floorLevels || floorLevels(w, ed, model, snap), t: tr });
   if (sets.includes('verification')) {
     const all = [...records.values()];
     input.unverified = all.filter((x) => x.record.state === 'unverified').map((x) => ({ id: x.guid, label: (x.cls || '').replace(/^Ifc/, '') + (x.name ? ' ' + x.name : ''), source: tr('verify.source.' + (x.record.source || 'drawing')) }));

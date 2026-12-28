@@ -14,6 +14,8 @@
  *             shift: [dx, dy] (plan mm), tolerant (a column or beam the model cannot make is named, not thrown) }
  *     Order: walls with their doors and windows, niches, then columns, beams, doors and windows without a wall, floors, ceilings.
  */
+import { placeInto } from './family-ops.js';   // MW.1657
+import { carryHosts } from './wall-host.js';   // MW.1653
 import { settleFor, afterOpeningsFor } from './model-ops.js';
 import { addWall, readWalls, regenWalls, wallShapeHooks } from './model-walls.js';
 import { addOpening, updateOpening, readOpenings, addNiche } from './model-openings.js';
@@ -71,8 +73,9 @@ export function wallAtSamePlace(o, host, walls) {
 }
 
 export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = () => false, shift = [0, 0], tolerant = false, replaces = null } = {}) {
-  const s = { walls: [], hosted: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], loose: [], wallOpenings: [], stairs: [], ramps: [], railings: [], roofs: [], ...specs };
+  const s = { walls: [], hosted: [], niches: [], columns: [], beams: [], floors: [], ceilings: [], loose: [], wallOpenings: [], stairs: [], ramps: [], railings: [], roofs: [], placed: [], ...specs };
   const n = { walls: 0, openings: 0, columns: 0, beams: 0, floors: 0, ceilings: 0, niches: 0, stairs: 0, ramps: 0, railings: 0, roofs: 0 };
+  if (s.placed.length) n.placed = 0;
   const map = new Map(), runs = new Map(), changed = new Set();
   const [dx, dy] = shift;
   const at = (p) => [p[0] + dx, p[1] + dy];
@@ -108,6 +111,7 @@ export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = 
     }
     map.set(x.guid, r.guid); changed.add(r.guid); out.note(r.guid, r.id, x.guid); n.walls++;
   }
+  carryHosts(w, s.walls, map);   // MW.1653: a copied host takes its copied walls
   for (const o of s.hosted) {
     if (!map.has(o.wallGuid)) continue;
     if (putOpening(o, map.get(o.wallGuid), o.offset, false)) n.openings++;
@@ -136,6 +140,14 @@ export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = 
     if (member('beam', () => out.note(g, writeBeamIn(w, { ...b, a: at(b.a), b: at(b.b), guid: g, storey: lv.id, topLevel: nt ? nt.guid : '', topOffset: nt || !b.topLevel ? b.topOffset : 0, height: up && !nt ? b.top : b.height }), b.guid))) n.beams++;
   }
   if (map.size) { settleFor(w, [lv.id]); afterOpeningsFor(w, [...changed]); }
+
+  // MW.1657: families placed by points, with all their points (z is above their level, so it is kept)
+  for (const x of s.placed) {
+    if (skip(x)) continue;
+    const r = placeInto(w, { storey: lv.guid, family: x.family, values: x.values || {}, instance: x.instance || {}, points: x.points.map((p) => [p[0] + dx, p[1] + dy, p[2]]), rot: x.rot, flip: x.flip }, { guid: null });
+    out.note(w.guidOf(r.id), r.id, x.guid);
+    n.placed++;
+  }
 
   // doors and windows picked without their wall: into the wall at the same place here
   const into = new Set();
@@ -210,7 +222,7 @@ export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = 
     void _l; void _g;
     // top follows the level above; with none there it rises its own height (no well is cut)
     const top = nt ? { top: 'level', topLevel: nt.guid } : up ? { top: 'rise', rise: height, topLevel: '' } : { topLevel: '' };
-    if (maker('stair', () => { const r = writeStairNew(w, { ...rest, level: lv.guid, guid: g, start: at(x.start), ...(x.through ? { through: at(x.through) } : {}), ...(x.end ? { end: at(x.end) } : {}), ...top }); out.note(g, r.id, x.guid); })) n.stairs++;
+    if (maker('stair', () => { const r = writeStairNew(w, { ...rest, level: lv.guid, guid: g, start: at(x.start), ...(x.groundFoot && x.levelStart ? { levelStart: at(x.levelStart) } : {}), ...(x.through ? { through: at(x.through) } : {}), ...(x.end ? { end: at(x.end) } : {}), ...top }); out.note(g, r.id, x.guid); })) n.stairs++;
   }
   for (const x of s.ramps) {
     if (skip(x)) continue;
@@ -229,7 +241,7 @@ export function makeElements(w, specs, lv, { levels, allWalls = [], out, skip = 
     // a roof reads the walls under it: they come in this paste or already stand there
     if (!map.size && !readWalls(w, lv.id).length) { skipped('roof', '', 0, 0, 'nowalls'); continue; }
     const g = val(w.guid());
-    if (maker('roof', () => { const r = addRoof(w, { storey: lv.id, seed: at(x.seed), pitch: x.pitch, overhang: x.overhang, gables: x.gables, thickness: x.thickness, edges: x.edges, rake: x.rake, plate: x.plate, fascia: x.fascia, soffit: x.soffit, typeKey: x.typeKey, shape: x.shape, gutters: x.gutters, glazing: x.glazing, guid: g }); out.note(r.guid, r.id, x.guid); })) n.roofs++;
+    if (maker('roof', () => { const r = addRoof(w, { storey: lv.id, seed: at(x.seed), pitch: x.pitch, overhang: x.overhang, gables: x.gables, thickness: x.thickness, edges: x.edges, rake: x.rake, plate: x.plate, fascia: x.fascia, soffit: x.soffit, typeKey: x.typeKey, shape: x.shape, gutters: x.gutters, glazing: x.glazing, points: x.points?.map(at) ?? null, guid: g }); out.note(r.guid, r.id, x.guid); })) n.roofs++;
   }
   return n;
 }

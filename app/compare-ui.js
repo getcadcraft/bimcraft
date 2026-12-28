@@ -11,6 +11,13 @@ import { t } from './i18n.js';
 import { fmtLength } from './measure.js';
 import { compareModels, compareWords, compareCsv } from './ifc-compare.js';
 import { elementTriangles } from './rev-history.js';
+import { ModelWriter } from './model-write.js';
+import { costPlan } from './cost5d-ifc.js';
+import { writeXlsx } from './tables/xlsx.js';
+import { docPdf } from './doc-pdf.js';
+import { readSide, compareCost } from './compare-cost.js';
+import { CT } from './compare-cost-strings.js';
+import { workbookSheets, pdfBlocks, priceWords, noteWords, metricRows, groupName, amount, signed } from './compare-cost-report.js';   // MW.1619
 
 export function mountCompare(ctx) {
   const { ST, ui, status, treeView, fdClear, pickKeys, models, theme, index, fieldLabel, colorOff, cur, entryOf, syncVis, download, guard, revs } = ctx;
@@ -67,7 +74,8 @@ export function mountCompare(ctx) {
         el('li', { 'data-cmp': 'removed' }, el('div', { className: 'bc-check-head' }, sw(pal[0]), el('span', {}, t('cmp.removed')), el('span', { className: 'n' }, String(ST.cmpRes.removed.length))), list(ST.cmpRes.removed, (k) => item(k))),
         el('li', { 'data-cmp': 'changed' }, el('div', { className: 'bc-check-head' }, sw(pal[2]), el('span', {}, t('cmp.changed')), el('span', { className: 'n' }, String(ST.cmpRes.changed.length))), list(ST.cmpRes.changed, (c) => item(ST.cmpRes.info?.has(c.b) && !ST.cmpRes.info.has(c.a) ? c.a : c.b, what(c))))),
         el('p', { className: 'bc-muted' }, t('cmp.same', { n: ST.cmpRes.same })),
-        ST.cmpRes.dupes.length ? el('p', { className: 'bc-muted' }, t('cmp.dupes', { n: ST.cmpRes.dupes.length })) : null);
+        ST.cmpRes.dupes.length ? el('p', { className: 'bc-muted' }, t('cmp.dupes', { n: ST.cmpRes.dupes.length })) : null,
+        quantitiesView());
     }
     ui.cmp.replaceChildren(...kids.filter(Boolean));
   }
@@ -81,8 +89,14 @@ export function mountCompare(ctx) {
     }
     if (ST.colorField) colorOff();
     if (ST.fdOn) fdClear(true);
-    const side = (m) => ({ ix: ixOf(m), model: m.model, matrix: ST.viewer.modelMatrix(m.mi) });
-    if (!old.isRev && !neu.isRev) return finish(compareModels(side(old), side(neu), { only }), [old, neu]);
+    const side = (m) => ({ ix: ixOf(m), model: m.model, matrix: ST.viewer.modelMatrix(m.mi), w: new ModelWriter(WebIFC, m.ifc.api, m.model.modelID) });
+    if (!old.isRev && !neu.isRev) {   // the lists come at once; the quantities follow (MW.1619)
+      const A = side(old), B = side(neu), res = compareModels(A, B, { only });
+      res.qcReady = null;
+      finish(res, [old, neu]);
+      res.qcReady = numbers(res, A, B, old, neu, only);
+      return res;
+    }
     return guard(async () => {
       status(t('rev.reading', { rev: (old.isRev ? old : neu).rev }));
       let A = null, B = null;
@@ -93,8 +107,126 @@ export function mountCompare(ctx) {
         const res = compareModels(A, B, { only });
         keep(res, A, B, old, neu);
         finish(res, [old, neu]);
+        res.qcReady = numbers(res, A, B, old, neu, only);
+        await res.qcReady;   // both sides are read before the revision is closed
       } finally { if (old.isRev) A?.close(); if (neu.isRev) B?.close(); }
     });
+  }
+  // ---- quantities and costs (MW.1619; compare-cost.js)
+  const guidSet = (res) => new Set(res.changed.map((c) => c.guid));
+  const dayOf = (d) => { try { return new Date(d).toLocaleDateString(undefined, { dateStyle: 'medium' }); } catch (e) { return String(d || ''); } };
+  const versionOf = (s) => {
+    if (!s.isRev) return { name: s.name, when: CT('cmpc.live', { date: dayOf(Date.now()) }) };
+    return { name: t('rev.choice', { rev: s.rev }), when: dayOf(revs.list().find((r) => r.rev === s.rev && r.sha === s.sha)?.at || s.at) };
+  };
+  /** Read both sides and the newer side's price table. The panel shows them when they are in; null when this comparison is gone. */
+  async function numbers(res, A, B, old, neu, only) {
+    const alive = () => ST.cmpRes === res;
+    res.qc = { pending: true, open: new Set() };
+    renderCompare();
+    try {
+      const a = await readSide(A.w, { alive });
+      const b = a && await readSide(B.w, { alive });
+      if (!a || !b || !alive()) return null;
+      const plan = costPlan(B.w);
+      const dupes = res.dupes, changed = guidSet(res);
+      const data = compareCost(a, b, { rows: plan.rows, currency: plan.shownIn, dupes, only, changed });
+      // the keys of what is in the scene, for clicking a row
+      for (const e of data.elements) { e.keyA = !old.isRev && e.idA !== null ? A.model.keyBase + e.idA : null; e.keyB = !neu.isRev && e.idB !== null ? B.model.keyBase + e.idB : null; }
+      const meta = { older: versionOf(old), newer: versionOf(neu), priceRows: plan.rows.length, selected: !!only };
+      Object.assign(res.qc, { pending: false, data, meta });
+      renderCompare();
+      return res.qc;
+    } catch (e) {
+      console.error(e);
+      if (!alive()) return null;
+      res.qc = { pending: false, failed: true, open: new Set() };
+      renderCompare();
+      return null;
+    }
+  }
+  const keyOfElement = (e) => e.keyB ?? e.keyA;
+  function metricBody(data, x) {
+    return metricRows(data, x).map((m) => el('tr', { 'data-cmpc-metric': m.dim }, el('td', {}, m.label), el('td', { className: 'n' }, m.before), el('td', { className: 'n' }, m.now), el('td', { className: 'n' }, m.diff)));
+  }
+  function quantitiesView() {
+    const qc = ST.cmpRes.qc;
+    if (!qc) return null;
+    const title = el('h3', { className: 'bc-h' }, CT('cmpc.title'));
+    if (qc.pending) return el('div', { 'data-cmpc': 'pending' }, title, el('p', { className: 'bc-muted' }, CT('cmpc.reading')));
+    if (qc.failed) return el('div', { 'data-cmpc': 'failed' }, title, el('p', { className: 'bc-muted', role: 'alert' }, CT('cmpc.failed')));
+    const { data, meta } = qc, c = data.totals.cost;
+    const toggle = (g) => { if (qc.open.has(g.key)) qc.open.delete(g.key); else qc.open.add(g.key); const keys = g.elements.map(keyOfElement).filter((k) => k !== null); if (qc.open.has(g.key) && keys.length) pickKeys(keys); renderCompare(); };
+    const nameRow = (cls, attrs, kid) => el('tr', { className: cls, ...attrs }, el('th', { colSpan: 4, scope: 'rowgroup' }, kid));
+    const rows = [];
+    for (const g of data.groups) {
+      const open = qc.open.has(g.key);
+      rows.push(nameRow('bc-cmpc-group', { 'data-cmpc-group': g.cls, 'data-cmpc-type': g.type }, el('button', { type: 'button', className: 'bc-linkbtn', 'aria-expanded': String(open), onClick: () => toggle(g) }, (open ? '▾ ' : '▸ ') + groupName(g))), ...metricBody(data, g));
+      if (!open) continue;
+      for (const e of g.elements.slice(0, CMP_SHOWN)) {
+        const k = keyOfElement(e), label = (e.name || e.guid) + ' · ' + CT('cmpc.state.' + e.state);
+        rows.push(nameRow('bc-cmpc-element', { 'data-cmpc-element': e.guid, 'data-cmpc-state': e.state }, k === null ? el('span', {}, label) : el('button', { type: 'button', className: 'bc-linkbtn', onClick: () => pickKeys([k]) }, label)), ...metricBody(data, e));
+      }
+      if (g.elements.length > CMP_SHOWN) rows.push(nameRow('bc-cmpc-element', {}, el('span', { className: 'bc-muted' }, t('cmp.more', { n: g.elements.length - CMP_SHOWN }))));
+    }
+    const head = el('thead', {}, el('tr', {}, ...['quantity', 'before', 'now', 'diff'].map((k) => el('th', { scope: 'col' }, CT('cmpc.col.' + k)))));
+    return el('div', { 'data-cmpc': 'ready' }, title,
+      data.priced ? el('p', { 'data-cmpc-total': '' }, el('strong', {}, CT('cmpc.total', { before: data.currency + ' ' + amount(c.before), now: data.currency + ' ' + amount(c.now), diff: data.currency + ' ' + signed(c.diff, amount) }))) : null,
+      el('p', { className: 'bc-muted' }, CT('cmpc.count.line', data.totals)),
+      el('p', { className: 'bc-muted', 'data-cmpc-prices': '' }, priceWords(data, meta)),
+      el('div', { className: 'bc-cmpc-wrap' }, el('table', { className: 'bc-cmpc', 'data-cmpc-table': '' }, head, el('tbody', {}, ...rows))),
+      data.priced && data.unpriced.length ? el('details', { 'data-cmpc-unpriced': '' }, el('summary', {}, CT('cmpc.sheet.unpriced') + ' (' + data.unpriced.length + ')'),
+        el('ul', {}, ...data.unpriced.slice(0, CMP_SHOWN).map((u) => el('li', {}, (u.name || u.guid) + (u.material ? ' · ' + u.material : '') + ' · ' + CT('cmpc.why.' + (u.why === 'noqty' ? 'noqty' : 'noprice')))))) : null,
+      ...noteWords(data, meta).map((n) => el('p', { className: 'bc-muted' }, n)),
+      el('div', { className: 'bc-find-row' },
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cmpc-xlsx': '', onClick: () => guard(saveWorkbook) }, el('i', { className: 'bi bi-file-earmark-spreadsheet', 'aria-hidden': 'true' }), ' ', CT('cmpc.save.xlsx')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cmpc-pdf': '', onClick: () => guard(savePdf) }, el('i', { className: 'bi bi-file-earmark-pdf', 'aria-hidden': 'true' }), ' ', CT('cmpc.save.pdf'))));
+  }
+  /** The same figures for the assistant tool compare_quantities: nothing in the panel or the scene changes. */
+  async function assistant(against) {
+    await revs.refresh();
+    const saved = revs.list(), neu = revs.entry() && saved.length && saved.some((r) => r.rev === against) ? revs.entry() : cur();
+    if (!neu) return { error: 'No IFC model is open in BimCraft.' };
+    const rev = [...saved].reverse().find((r) => r.rev === against);
+    const old = rev ? { isRev: true, ...rev } : models.find((m) => m !== neu && m.name.toLowerCase() === String(against).toLowerCase());
+    const choices = [...saved.map((r) => r.rev), ...models.filter((m) => m !== cur()).map((m) => m.name)];
+    if (!old) return { error: against ? 'There is no revision or open model named ' + against + '.' : 'Say which version to compare with.', choices };
+    const side = (m) => ({ ix: ixOf(m), model: m.model, matrix: ST.viewer.modelMatrix(m.mi), w: new ModelWriter(WebIFC, m.ifc.api, m.model.modelID) });
+    let A = null;
+    try {
+      A = old.isRev ? await revs.loadSide(old, 63) : side(old);
+      if (!A) return { error: 'The older version could not be read.', choices };
+      const B = side(neu), res = compareModels(A, B);
+      const a = await readSide(A.w), b = await readSide(B.w), plan = costPlan(B.w);
+      const data = compareCost(a, b, { rows: plan.rows, currency: plan.shownIn, dupes: res.dupes, changed: guidSet(res) });
+      const meta = { older: versionOf(old), newer: versionOf(neu), priceRows: plan.rows.length, selected: false };
+      const changed = data.elements.filter((e) => e.state !== 'same');
+      const one = (x) => ({ quantities: x.q, cost: x.cost });
+      return {
+        older: meta.older, newer: meta.newer, prices: priceWords(data, meta), priced: data.priced, currency: data.currency, noCost: data.noCost, unitsDiffer: data.unitsDiffer, units: data.units, notes: noteWords(data, meta),
+        totals: { ...one(data.totals), added: data.totals.added, removed: data.totals.removed, changed: data.totals.changed, same: data.totals.same },
+        byType: data.groups.slice(0, 200).map((g) => ({ class: g.cls, type: g.type, elements: g.n, added: g.added, removed: g.removed, changed: g.changed, ...one(g) })),
+        elements: changed.slice(0, 500).map((e) => ({ guid: e.guid, class: e.cls, type: e.type, name: e.name, state: e.state, ...one(e) })), moreElements: Math.max(0, changed.length - 500),
+        notPriced: data.unpriced.slice(0, 200).map((u) => ({ guid: u.guid, class: u.cls, name: u.name, material: u.material, why: u.why, side: u.side })), moreNotPriced: Math.max(0, data.unpriced.length - 200),
+      };
+    } finally { if (old.isRev) A?.close(); }
+  }
+  const reportName = (ext) => (ST.cmpPair[1].isRev ? revs.entry()?.name || 'model' : ST.cmpPair[1].name).replace(/\.ifc$/i, '') + ' quantities and costs.' + ext;   // i18n-ignore: a file name
+  async function saveWorkbook() {
+    const qc = ST.cmpRes?.qc;
+    if (!qc?.data) return;
+    const name = reportName('xlsx');
+    const bytes = await writeXlsx(workbookSheets(qc.data, qc.meta), { title: CT('cmpc.report.title'), currency: qc.data.currency ? qc.data.currency + ' ' : '' });
+    download(name, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    status(CT('cmpc.saved', { name }));
+  }
+  function savePdf() {
+    const qc = ST.cmpRes?.qc;
+    if (!qc?.data) return;
+    const name = reportName('pdf'), title = CT('cmpc.report.title');
+    const p = docPdf(pdfBlocks(qc.data, qc.meta), { title, footer: title, page: (n, of) => n + ' / ' + of });
+    download(name, p.bytes, 'application/pdf');
+    status(CT('cmpc.saved', { name }) + (p.missing ? ' ' + CT('cmpc.pdf.missing', { n: p.missing }) : ''));
   }
   /** What is needed of a revision side once it is closed: names, GlobalIds, shapes and field names. */
   function keep(res, A, B, old, neu) {
@@ -171,7 +303,7 @@ export function mountCompare(ctx) {
   ui.cmpDetails?.addEventListener('toggle', () => { if (ui.cmpDetails.open) renderCompare(); });
   new MutationObserver(() => { if (ST.cmpRes && ST.viewer) paintCompare(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-space'] });
   revs.onChange = () => renderCompare();
-  window.bimcraftCompare = { run: (oldMi, newMi) => { ST.cmpOld = models.find((m) => m.mi === oldMi); ST.cmpNew = models.find((m) => m.mi === newMi); ui.cmpDetails.open = true; runCompare(); return ST.cmpRes; }, result: () => ST.cmpRes, ghosts: () => ghosts.reduce((n, g) => n + (ST.viewer.overlays?.get(g)?.userData.counts.faces || 0), 0), words: () => (ST.cmpRes ? compareWordsText() : '') };   // for tests
+  window.bimcraftCompare = { run: (oldMi, newMi) => { ST.cmpOld = models.find((m) => m.mi === oldMi); ST.cmpNew = models.find((m) => m.mi === newMi); ui.cmpDetails.open = true; runCompare(); return ST.cmpRes; }, result: () => ST.cmpRes, ghosts: () => ghosts.reduce((n, g) => n + (ST.viewer.overlays?.get(g)?.userData.counts.faces || 0), 0), words: () => (ST.cmpRes ? compareWordsText() : ''), numbers: async () => { const res = ST.cmpRes; if (!res) return null; await res.qcReady; return res.qc?.data || null; }, assistant };   // for tests
 
   return { renderCompare, clearCompare };
 }

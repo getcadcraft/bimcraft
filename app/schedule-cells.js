@@ -15,7 +15,7 @@
  *   writeProperty(w, id, { name, value, hint, yes, no }) → 'Set.Property' written
  */
 import { op, changeOpening, changeDerived, snapshotModel } from './model-ops.js';
-import { ids as idsOf, val } from './ifc-util.js';
+import { ids as idsOf, val, isTextType } from './ifc-util.js';
 import { parseLen, fmtLen } from './model-units.js';
 import { propReader, ALIASES } from './schedule-layouts.js';
 import { writeLoadBearingIn } from './load-bearing.js';   // MW.623
@@ -78,11 +78,11 @@ export function editOf(cell, text, { units = 'mm', shown = '', yes = 'Yes', no =
   if (value === tidy(shown)) return { same: true };
   const edit = { kind: cell.kind, id: cell.id, guid: cell.guid, colId: cell.colId };
   if (cell.kind === 'model') {   // MW.860: the Find table's writer checks the value and writes it (find-table-cells.js editCells)
-    if (cell.column !== 'Material' && !Number.isFinite(parseLen(value, units))) return { error: 'model.err.length' };
+    if (cell.column !== 'Material' && !Number.isFinite(parseLen(value, units, { math: false }))) return { error: 'model.err.length' };
     return { edit: { ...edit, guids: cell.guids, column: cell.column, value } };
   }
   if (cell.kind === 'width' || cell.kind === 'height' || cell.kind === 'sill') {
-    const mm = parseLen(value, cell.units || units);
+    const mm = parseLen(value, cell.units || units, { math: false });
     if (!Number.isFinite(mm) || mm < (cell.kind === 'sill' ? 0 : 100)) return { error: 'model.err.length' };   // the same limits as Properties
     if (Math.abs(mm - cell.value) < 1e-6) return { same: true };
     return { edit: { ...edit, value: mm, units } };
@@ -91,7 +91,7 @@ export function editOf(cell, text, { units = 'mm', shown = '', yes = 'Yes', no =
   if (cell.kind === 'prop') {
     const type = cell.hint?.type || '';
     if (type === 'IFCBOOLEAN' || type === 'IFCLOGICAL') { if (value && booleanOf(value, yes, no) === null) return { error: 'ifcedit.err.yesno' }; }
-    else if (NUMERIC.test(type) && value) { const n = Number(value); if (!Number.isFinite(n)) return { error: 'ifcedit.err.number' }; if (/INTEGER|COUNT/.test(type) && !Number.isInteger(n)) return { error: 'ifcedit.err.whole' }; }
+    else if (!isTextType(type) && NUMERIC.test(type) && value) { const n = Number(value); if (!Number.isFinite(n)) return { error: 'ifcedit.err.number' }; if (/INTEGER|COUNT/.test(type) && !Number.isInteger(n)) return { error: 'ifcedit.err.whole' }; }
     return { edit: { ...edit, value, prop: cell.prop, hint: cell.hint, yes, no } };
   }
   return { edit: { ...edit, value } };
@@ -158,7 +158,7 @@ export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no
   const words = ALIASES[want] || [want];
   const typed = (type) => {
     if (type === 'IFCBOOLEAN' || type === 'IFCLOGICAL') { const b = booleanOf(value, yes, no); if (b === null) throw fail('ifcedit.err.yesno'); return b; }
-    if (NUMERIC.test(type)) { const n = Number(value); if (String(value).trim() === '' || !Number.isFinite(n)) throw fail('ifcedit.err.number'); return n; }
+    if (!isTextType(type) && NUMERIC.test(type)) { const n = Number(value); if (String(value).trim() === '' || !Number.isFinite(n)) throw fail('ifcedit.err.number'); return n; }
     return String(value);
   };
   // the property the schedule reads on this element's own sets

@@ -12,6 +12,7 @@
  *   fallsMesh(outline, openings, falls) → { top: { points, tris }, closed: { points, tris },
  *                                           stats: { atDrain, thickest, highestAt, volume, area }, ridges, arrows }
  *   parseFall(text) → rise over run | null · ratioText(fall) → "1:80" · percentText(fall) → "1.25 %"
+ *   edgeSlopeCorners(outline, edgeIndex, high, fall) → corner heights of a top that slopes from one edge
  *
  * The plan mesh is our own: the outline and openings (their corners) are ear-clipped with a bridge to each opening, every other
  * point (along the edges and the channels, the drains, a grid inside) splits the triangle or edge it lands on, and inner edges
@@ -400,21 +401,23 @@ export function refPoint(f, outline, r) {
   return outline[x[1]] || null;
 }
 /** The heights settings checked against the floor → { clean } or { err: { key, n, what } } (what: 'edge' | 'point' | 'corner' | 'line'). */
-export function checkHeights(f, outline, openings = []) {
+export function checkHeights(f, outline, openings = [], range = null) {   // range { lo, hi }: MW.1655, a shaped slab: up or down from the slab's top
   const bad = (key, what, n = 0) => ({ err: { key, what, n } });
   if (!f || f.mode !== 'heights') return bad('model.err.heights.mode', 'edge');
   const s = { ...FALLS_DEFAULTS, ...f };
-  if (!within(s.least, LEAST_RANGE)) return bad('model.err.falls.least', 'edge');
-  if (!within(s.limit, [1, 2000])) return bad('model.err.falls.limit', 'edge');
+  if (!range && !within(s.least, LEAST_RANGE)) return bad('model.err.falls.least', 'edge');
+  if (!range && !within(s.limit, [1, 2000])) return bad('model.err.falls.limit', 'edge');
+  if (range) s.least = range.lo;
+  const hi = range ? range.hi : 2000;
   const edge = Number.isFinite(f.edge) ? f.edge : Math.max(HEIGHTS_EDGE, s.least);
-  if (!(edge >= s.least - 1e-9) || edge > 2000) return bad('model.err.heights.below', 'edge');
+  if (!(edge >= s.least - 1e-9) || edge > hi) return bad('model.err.heights.below', 'edge');
   const pts = Array.isArray(f.points) ? f.points : [];
   if (pts.length > MAX_POINTS) return bad('model.err.heights.many', 'point');
   const points = [];
   for (let i = 0; i < pts.length; i++) {
     const q = pts[i];
     if (!q || !pt(q.p) || !Number.isFinite(q.h)) return bad('model.err.heights.point', 'point', i + 1);
-    if (!(q.h >= s.least - 1e-9) || q.h > 2000) return bad('model.err.heights.below', 'point', i + 1);
+    if (!(q.h >= s.least - 1e-9) || q.h > hi) return bad('model.err.heights.below', 'point', i + 1);
     if (outline && !onFloor(q.p, outline, openings)) return bad('model.err.heights.off', 'point', i + 1);
     for (let j = 0; j < i; j++) if (dist(q.p, points[j].p) < APART) return bad('model.err.heights.same', 'point', i + 1);
     if (outline && outline.some((c) => dist(c, q.p) < APART)) return bad('model.err.heights.same', 'point', i + 1);
@@ -425,7 +428,7 @@ export function checkHeights(f, outline, openings = []) {
   for (let i = 0; i < n; i++) {
     const h = f.corners?.[i];
     if (h === null || h === undefined) { corners.push(null); continue; }
-    if (!Number.isFinite(h) || h > 2000) return bad('model.err.heights.point', 'corner', i + 1);
+    if (!Number.isFinite(h) || h > hi) return bad('model.err.heights.point', 'corner', i + 1);
     if (!(h >= s.least - 1e-9)) return bad('model.err.heights.below', 'corner', i + 1);
     corners.push(h);
   }
@@ -451,8 +454,48 @@ export function checkHeights(f, outline, openings = []) {
       if (lineCross(A, B, C, D)) return bad('model.err.heights.cross', 'line', i + 1);
     }
   }
-  return { clean: { mode: 'heights', fall: s.fall, least: s.least, limit: s.limit, grid: s.grid, edge, points, corners, lines } };
+  const slope = cleanSlope(f.slope, n);
+  return { clean: { mode: 'heights', fall: s.fall, least: s.least, limit: s.limit, grid: s.grid, edge, points, corners, lines, ...(slope ? { slope } : {}) } };
 }
+
+/**
+ * A slope from one edge of the outline (edge i runs from corner i to corner i+1): every corner's height is `high` less `fall` times
+ * its distance square to the line of that edge; a corner behind the line takes `high`. → { corners: [h per corner] }, or
+ * { err: 'edge' | 'fall' | 'limit' | 'below', n } (n: the corner, from 1, that would be under `least`; 0: `high` itself).
+ */
+export function edgeSlopeCorners(outline, edgeIndex, high, fall, { least = FALLS_DEFAULTS.least, limit = FALLS_DEFAULTS.limit } = {}) {
+  const a = outline?.[edgeIndex], b = outline?.[(edgeIndex + 1) % (outline?.length || 1)];
+  if (!a || !b || dist(a, b) < 1) return { err: 'edge', n: 0 };
+  if (!(fall >= FALL_RANGE[0] - 1e-12 && fall <= FALL_RANGE[1] + 1e-12)) return { err: 'fall', n: 0 };
+  if (!Number.isFinite(high) || high > limit + 1e-9 || high > 2000) return { err: 'limit', n: 0 };
+  if (!(high >= least - 1e-9)) return { err: 'below', n: 0 };
+  const n = inward(outline, edgeIndex), corners = [];
+  for (let i = 0; i < outline.length; i++) {
+    const d = (outline[i][0] - a[0]) * n[0] + (outline[i][1] - a[1]) * n[1];
+    const h = Math.round((high - fall * Math.max(0, d)) * 1e6) / 1e6;
+    if (!(h >= least - 1e-9)) return { err: 'below', n: i + 1 };
+    corners.push(h);
+  }
+  return { corners };
+}
+/** The unit normal of edge i that points into the outline (either winding). */
+function inward(outline, i) {
+  const a = outline[i], b = outline[(i + 1) % outline.length], l = dist(a, b), s = area2(outline) > 0 ? 1 : -1;
+  return [-(b[1] - a[1]) / l * s, (b[0] - a[0]) / l * s];
+}
+/** The plan arrow of such a slope: square to the edge, down the fall, on the floor. → { at, dir, fall, reach } or null. */
+export function edgeSlopeArrow(outline, openings, edgeIndex, fall) {
+  const a = outline?.[edgeIndex], b = outline?.[(edgeIndex + 1) % (outline?.length || 1)];
+  if (!a || !b || dist(a, b) < 1) return null;
+  const n = inward(outline, edgeIndex), deep = Math.max(0, ...outline.map((c) => (c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1]));
+  for (const along of [0.5, 0.25, 0.75]) for (const out of [0.5, 0.25, 0.1]) {
+    const at = [a[0] + (b[0] - a[0]) * along + n[0] * deep * out, a[1] + (b[1] - a[1]) * along + n[1] * deep * out];
+    if (onFloor(at, outline, openings)) return { at, dir: n, fall, reach: Math.max(deep, 600), drain: -1 };
+  }
+  return null;
+}
+/** The slope record, when it still names an edge of a floor with `n` corners: { edge, fall } or null. */
+export const cleanSlope = (s, n) => (s && Number.isInteger(s.edge) && s.edge >= 0 && s.edge < n && s.fall > 0 ? { edge: s.edge, fall: s.fall } : null);
 
 function locateZ(B, p) {
   let best = -1, bestIn = -Infinity;
@@ -546,6 +589,10 @@ function heightsBuild(outline, openings, falls, noHoles = false) {
   const z = P.map((_, i) => Z[i] ?? edgeH);
   return { P, M, z, ref, ox, oy, out, holes: hole0, ridges, ids };
 }
+
+/** MW.1655: the same triangles for a shaped slab (floor-shape.js), and the height at a point of them (null off the mesh). */
+export const slabBuild = (outline, openings, falls) => heightsBuild(outline, openings, falls);
+export const surfaceZ = (B, p) => locateZ(B, [p[0] - B.ox, p[1] - B.oy]);
 
 /** The finish's mesh for heights you set (the same shape fallsMesh answers). */
 function heightsMesh(outline, openings, falls) {

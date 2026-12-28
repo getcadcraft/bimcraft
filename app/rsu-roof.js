@@ -7,28 +7,39 @@
 import { placeRoofPlane, planeFrame, changeRoofPlane, glazingOf } from './res-roofplane.js';
 import { fmtPitch, parsePitch, fmtArea } from './model-units.js';
 import { el } from './ui-util.js';
+import { outlineSketch } from './outline-sketch.js';
+import { outlineGrips } from './outline-grips.js';
+import { roofProblem, removeRoofCorner, reshapeRoofPlane } from './outline-reshape.js';
+import { outlineRedraw, word, eaveKept, eaveFirst } from './outline-redraw.js';   // MW.1642
 
 export function mountRsuRoof(ctx) {
   const { R, t, L, levelGuid, snap, again } = ctx;
+  let rd = null;   // set by planeMount
 
   // ---- roof planes (RC.1) ----
+  // the ways to give the outline, an arc edge and the check on finish: the floor tool's own (outline-sketch.js); R.plane holds its state
+  const sk = outlineSketch({ api: () => ctx.A, state: R.plane, done: () => finishPlane(), cornersHint: '', rule: (pts) => rd?.problem('roofplane', pts), order: (pts, way) => (rd ? rd.order('roofplane', pts, way) : pts) });
+  function planeHint() {
+    const h = ctx.A.root.querySelector('[data-model-hint]');
+    if (h) h.textContent = sk.hintKey() ? t(sk.hintKey()) : rd?.hintText('roofplane') || t('res.hint.roofplane');
+  }
   function planeClick(p, e) {
-    const pts = R.plane.pts || (R.plane.pts = []);
-    const s = snap(p, e, pts).p;
-    if (pts.length >= 3 && Math.hypot(s[0] - pts[0][0], s[1] - pts[0][1]) <= ctx.A.pv().pxToMm(10)) { finishPlane(); return; }
-    if (pts.length && Math.hypot(s[0] - pts[pts.length - 1][0], s[1] - pts[pts.length - 1][1]) < 1) return;
-    pts.push(s);
+    sk.click(p, snap(p, e, R.plane.pts).p);
+    planeHint();
   }
   function finishPlane() {
-    const pts = R.plane.pts;
-    R.plane.pts = null;
-    if (!pts || pts.length < 3) { ctx.A.host.status(t('res.err.plane'), true); return; }
+    if (R.plane.way !== 'pick' && R.plane.pts.length < 3) { sk.clear(); ctx.A.host.status(t('res.err.plane'), true); return; }
+    const pts = sk.take();
+    planeHint();
+    if (!pts) return;
+    if (rd?.active('roofplane')) { rd.finish(ctx.A, pts); return; }
     ctx.A.commit(placeRoofPlane({ level: levelGuid(), points: pts, pitch: R.plane.pitch, base: R.plane.base ?? undefined }), { label: t('res.roofplane'), verb: t('model.verb.placed') });
   }
   function planeOverlay(o) {
     const pts = R.plane.pts;
     if (ctx.A.S.tool !== 'roofplane') return;
     const cur = R.plane.at;
+    if (R.plane.way !== 'corners' || R.plane.arcEnd || R.plane.problems.length) { sk.overlay(o, cur?.p || null, L); return; }
     if (cur) o.snap = cur;
     if (!pts || !pts.length) { if (cur) o.hud = { p: cur.p, text: t('res.rp.hud.start') }; return; }
     const all = cur ? [...pts, cur.p] : pts.slice();
@@ -71,6 +82,7 @@ export function mountRsuRoof(ctx) {
     kit.field(t('model.rf.pitch'), pi);
     kit.field(t('res.rp.base'), kit.lenInput(rp.base, 'data-mp-rpbase', (mm) => run({ base: mm }), { any: true }));
     kit.field(t('model.prop.thickness'), kit.lenInput(rp.thickness, 'data-mp-rpthick', (mm) => run({ thickness: mm }), { min: 10 }));
+    kit.field('', kit.button(t('model.ce.redraw'), 'data-mp-olredraw', () => redraw(rp)));
     const P = rp.points;
     let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - p[1] * q[0]; }
     kit.rows.push(el('dt', {}, t('res.rp.area')), el('dd', {}, fmtArea(Math.abs(a / 2) / Math.cos(rp.pitch * ctx.D2R), ctx.A.units())));
@@ -89,5 +101,30 @@ export function mountRsuRoof(ctx) {
     return { title: t('res.roofplane') };
   }
 
-  return { planeClick, finishPlane, planeOverlay, planesScene, planeProps };
+  /** MW.1642: the plane is drawn on the level of its walls, the one below where it sits: go there, and back when done. */
+  function redraw(rp) {
+    const lv = (ctx.A.S.data?.levels || []).find((l) => l.guid === rp.level);
+    rd.start(ctx.A, {
+      tool: 'roofplane', guid: rp.guid, key: ctx.A.kb() + rp.id, points: rp.points, levelId: lv?.id, back: ctx.A.S.level, hint: 'model.redraw.hint.roof',
+      rule: (pts) => roofProblem(pts, rp) || (eaveKept(pts, rp.points) ? null : 'model.redraw.eave'),
+      order: (pts, way) => (way === 'rectangle' ? eaveFirst(pts, rp.points) : pts),
+      op: (pts) => reshapeRoofPlane(rp.guid, pts), label: () => t('res.roofplane'),
+    });
+  }
+  /** The options row's controls, and the grips of a picked roof plane (on the level above the one it is drawn on). */
+  function planeMount(modelUi) {
+    rd = outlineRedraw(modelUi);
+    const row = ctx.A.root.querySelector('[data-mopts="roofplane"]');
+    if (row && !row.querySelector('[data-ol-way]')) row.append(...sk.controls(() => { if (ctx.A.S.tool === 'roofplane') { finishPlane(); ctx.A.drawOverlay(); } }));
+    outlineGrips(modelUi).add({
+      find(A, key) { const k = A.kb(); return R.planes.find((rp) => rp.storey === A.S.level && (k + rp.id === key || rp.parts.some((x) => k + x === key))) || null; },
+      problem: (next, rp) => roofProblem(next, rp),
+      remove: removeRoofCorner,
+      few: 'model.err.ol.corners',
+      op: (rp, pts) => reshapeRoofPlane(rp.guid, pts),
+      label: (tr) => tr('res.roofplane'),
+    });
+  }
+
+  return { planeClick, finishPlane, planeOverlay, planesScene, planeProps, planeMount, planeSketch: sk, cancelPlaneRedraw: () => { if (!rd?.active('roofplane')) return false; sk.clear(); rd.cancel(ctx.A); return true; } };
 }

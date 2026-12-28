@@ -16,6 +16,7 @@
 import { boxOf, runVertices, halfSection } from './geom.js';
 import { ownerOf, LIMITS } from './disciplines.js';
 import { legLength } from './sandbox.js';
+import { whichMoves, voidAt, valveInJog, serviceOrder } from './services.js';
 
 const up5 = (x) => Math.sign(x) * Math.ceil(Math.abs(x) / 5) * 5;
 
@@ -41,11 +42,29 @@ export function hitLegs(e, ob, gap) {
   return out;
 }
 
-function runProposals(d, me, other, ob, limits) {
+/** The clash of two runs, as the row explains it: which one is asked to jog, and why. */
+function moveNote(c, me, other) {
+  if (!c.move) return { key: 'note.stays.both', vars: { a: me.name || me.id, b: other.name || other.id } };
+  const vars = { name: c.move.name || c.move.id, other: c.stay.name || c.stay.id };
+  return { key: ['slope', 'fixed'].includes(c.why) ? 'note.stays.' + c.why : 'note.move.' + c.why, vars };
+}
+
+function runProposals(d, me, other, ob, limits, model, notes) {
   const out = [], gap = limits.gap, [hw, hh] = halfSection(me), leg = limits.crossover.minLeg / 2;
   const legs = hitLegs(me, ob, gap);
   if (!legs.length) return out;
   const g = legs[0];
+  // two runs (MW.1501): the lower service gives way; a run with a slope, or held at both ends right here, does not move at all
+  let jog = true;
+  if (other.path) {
+    const mid = (g.s0 + g.s1) / 2, at = [g.a[0] + g.n[1] * mid, g.a[1] - g.n[0] * mid];
+    const c = whichMoves(me, other, serviceOrder(model.order), at);
+    notes.push(moveNote(c, me, other));
+    if (!c.move || (c.stay === me && ['slope', 'fixed'].includes(c.why))) return out;
+    jog = c.move === me;
+  }
+  const mid = (g.s0 + g.s1) / 2;
+  const space = voidAt(model.voids, g.a[0] + g.n[1] * mid, g.a[1] - g.n[0] * mid, g.z);
   // a detour climbs at least two bend radii (its two bends need a straight piece between them)
   const B = me.bend || 0, rise = (x) => (x > 0 ? Math.max(x, up5(2 * B)) : x < 0 ? Math.min(x, -up5(2 * B)) : x);
   const over = up5(ob[5] + gap + hh - g.z), under = up5(ob[2] - gap - hh - g.z);
@@ -54,10 +73,25 @@ function runProposals(d, me, other, ob, limits) {
   let from = Math.max(0, Math.floor((g.s0 - R - leg) / 5) * 5), to = Math.min(g.L, Math.ceil((g.s1 + R + leg) / 5) * 5);
   if (to - from < 2 * B) { const mid = (from + to) / 2; from = Math.max(0, Math.floor((mid - B) / 5) * 5); to = Math.min(g.L, Math.ceil((mid + B) / 5) * 5); }
   const P = (key, vars, actions) => out.push({ discipline: d, by: 'rules', title: { key, vars }, actions });
-  if (over > 0) P('p.crossover.over', { dz: rise(over) }, [{ op: 'crossover', element: me.id, segment: g.i, from, to, dz: rise(over) }]);
-  if (under < 0) P('p.crossover.under', { dz: -rise(under) }, [{ op: 'crossover', element: me.id, segment: g.i, from, to, dz: rise(under) }]);
-  if (over > 0) P('p.shift.up', { dz: over }, [{ op: 'shift', element: me.id, dx: 0, dy: 0, dz: over }]);
-  if (under < 0) P('p.shift.down', { dz: -under }, [{ op: 'shift', element: me.id, dx: 0, dy: 0, dz: under }]);
+  // inside the ceiling void (MW.1501): the raised or dropped piece, its gap and its bends stay between ceiling and slab
+  const fits = (dz) => !space || (g.z + dz + hh + gap <= space.hi + 0.5 && g.z + dz - hh - gap >= space.lo - 0.5);
+  if (jog && !me.drain && !(me.slope > 0)) {
+    let ups = [];
+    if (over > 0) ups.push(['p.crossover.over', rise(over)]);
+    if (under < 0) ups.push(['p.crossover.under', rise(under)]);
+    if (space) {
+      const all = ups;
+      ups = ups.filter(([, dz]) => fits(dz)).slice(0, 1);   // over first when both fit
+      if (!ups.length && all.length) notes.push({ key: 'note.void.nofit', vars: { name: me.name || me.id, lo: space.lo - (me.level || 0), hi: space.hi - (me.level || 0) } });
+    } else notes.push({ key: 'note.void.none', vars: {} });
+    for (const [key, dz] of ups) {
+      if (valveInJog(me, g.i, from, to, B)) { notes.push({ key: 'note.valve', vars: { name: me.name || me.id } }); break; }
+      P(key, { dz: Math.abs(dz) }, [{ op: 'crossover', element: me.id, segment: g.i, from, to, dz }]);
+    }
+  }
+  const moveFits = (dz) => !other.path || fits(dz);
+  if (over > 0 && moveFits(over)) P('p.shift.up', { dz: over }, [{ op: 'shift', element: me.id, dx: 0, dy: 0, dz: over }]);
+  if (under < 0 && moveFits(under)) P('p.shift.down', { dz: -under }, [{ op: 'shift', element: me.id, dx: 0, dy: 0, dz: under }]);
   // sideways: across the leg, clear of the obstacle's plan box on either side
   const corners = [[ob[0], ob[1]], [ob[3], ob[1]], [ob[0], ob[4]], [ob[3], ob[4]]].map((c) => (c[0] - g.a[0]) * g.n[0] + (c[1] - g.a[1]) * g.n[1]);
   const m0 = Math.min(...corners), m1 = Math.max(...corners);
@@ -100,15 +134,15 @@ function solidProposals(d, me, other, limits) {
 export function ruleProposer(d) {
   return (model, clash, limits = LIMITS) => {
     const by = new Map(model.elements.map((e) => [e.id, e]));
-    const out = [];
+    const out = [], notes = [];
     for (const [mi, oi] of [[clash.a, clash.b], [clash.b, clash.a]]) {
       const me = by.get(mi), other = by.get(oi);
       if (!me || !other || ownerOf(me) !== d) continue;
       const ob = boxOf(other);
       if (!ob) continue;
-      if (me.path) out.push(...runProposals(d, me, other, ob, limits));
+      if (me.path) out.push(...runProposals(d, me, other, ob, limits, model, notes));
       else if (me.box) out.push(...solidProposals(d, me, other, limits));
     }
-    return out.map((p) => ({ ...p, clash: clash.id }));
+    return Object.assign(out.map((p) => ({ ...p, clash: clash.id })), { notes });
   };
 }

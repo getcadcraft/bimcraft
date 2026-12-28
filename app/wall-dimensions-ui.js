@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { nc } from './assembly-words.js';
+import { hasCore } from './wall-assemblies.js';
+import { CORELESS_LINE } from './model-walls.js';
 import { itemHidden } from './design-options.js';   // MW.286
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
@@ -65,7 +68,9 @@ export function mountWallDimensions(modelUi) {
     const visible = new Set((A.pv()?.scene.walls || []).map(w=>w.guid));
     for(const w of walls().filter(w=>w.storey===A.S.level && visible.has(w.guid))) {
       const g=wallGeom(w), param=g.param(p), station=Math.max(0,Math.min(1,param.s/g.L));
-      const ref={wall:w.guid,reference,station}, q=referencePoint(ref,[w]); if(!q) continue;
+      let ref={wall:w.guid,reference,station}, q=referencePoint(ref,[w]);
+      if(!q && CORELESS_LINE[reference] && w.assembly && !hasCore(w.assembly)) { ref={...ref,reference:CORELESS_LINE[reference]}; q=referencePoint(ref,[w]); }   // a type with no core: its finish face
+      if(!q) continue;
       const d=Math.hypot(q[0]-p[0],q[1]-p[1]);
       if(d<distance && d<Math.max(A.pv()?.pxToMm(14)||100,w.t/2)) {best=ref;distance=d;}
     }
@@ -152,7 +157,7 @@ export function mountWallDimensions(modelUi) {
   }
   const extension={tools:['wallDimension'],hint:()=> 'dimension.hint.any',typed:(name,text)=>{
       if(text===undefined) return true;
-      const q=parseTyped(text,A.units());
+      const q=parseTyped(text,A.units(), { math: true });
       if(q?.kind!=='abs'){A.host.status(t('coordinates'),true);return false;}
       choose([q.x,q.y]);A.drawOverlay();return true;
     },classes:/^IfcAnnotation$/i,
@@ -217,7 +222,7 @@ export function mountWallDimensions(modelUi) {
     const go=el('button',{type:'button',className:'btn-plot btn-sm-cc','data-autodim-go':''},t('auto.go'));
     const dlg=el('dialog',{className:'bc-dialog','aria-label':t('auto')},el('h2',{},t('auto')),el('p',{},t('auto.lede')),box('overall'),box('chains'),box('openings'),box('core'),say);
     let plan=null;
-    function sum(){plan=planFor({...opt,level:level().id});const c=plan.counts;go.disabled=!plan.specs.length;say.textContent=plan.specs.length?t('auto.sum',{overall:c.overall,chain:c.chain,skipped:c.skipped}):(c.skipped?t('auto.already'):t('auto.nothing'));}
+    function sum(){plan=planFor({...opt,level:level().id});const c=plan.counts;go.disabled=!plan.specs.length;say.textContent=plan.specs.length?t('auto.sum',{overall:c.overall,chain:c.chain,skipped:c.skipped}):(c.skipped?t('auto.already'):t('auto.nothing'));const bare=plan.notes.find(x=>x.code==='autodim.nocore');if(bare)say.textContent+=' '+nc('wall.nocore.dims',{n:bare.n});}
     go.addEventListener('click',()=>{sum();if(!plan.specs.length)return;A.commit(saveWallDimensions(plan.specs.map(({kind,side,...sp})=>({...sp,level:level().guid}))),{label:t('auto'),verb:A.t('model.verb.drew')});dlg.close();A.host.status(t('auto.done',{n:plan.specs.length}),false,true);});
     const cancel=el('button',{type:'button',className:'btn-line btn-sm-cc',onClick:()=>dlg.close()},t('close'));
     dlg.append(el('p',{},go,' ',cancel));dlg.addEventListener('close',()=>dlg.remove());A.root.append(dlg);sum();dlg.showModal();

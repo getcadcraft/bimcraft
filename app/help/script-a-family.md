@@ -50,6 +50,8 @@ end
 
 The comment lines at the top are what a person can change on an element. The loop draws as many shelves as `shelves` says, and the last lines add the back only when `back` is ticked. Press {{ui:Save the family}}.
 
+The ranges after `in` and the choices after `of` are also what {{ui:Check}} beside {{ui:Save the family}} goes through: it builds the script over each size, each choice and yes / no value, and steps through each range, and lists where it breaks. See the family editor topic.
+
 ## Place it
 
 Place the family two or three times in the plan, a little apart, then press {{key:Esc}}.

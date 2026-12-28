@@ -44,7 +44,8 @@ export function cameraCubeOptions(cam, { invalidate = () => {}, home = null, piv
       stop();
       const from = cameraView(cam);
       const to = { dir: view.dir, up: view.up };
-      cancel = animateView(from, to, (v) => { applyView(cam, v); invalidate(); }, { ms: animate && !reducedMotion() ? ms : 0, done: () => { cancel = null; } });
+      const rolled = !!cam.up;   // MW.1782: a face click levels a rolled view, turning as it goes
+      cancel = animateView(from, to, (v, last) => { applyView(cam, v); if (rolled) cam.up = last ? null : v.up; invalidate(); }, { ms: animate && !reducedMotion() ? ms : 0, done: () => { cancel = null; } });
     },
     onDrag(dx, dy) { stop(); cam.orbit(dx, dy, pivot ? pivot() : null); invalidate(); },
     home: home ? () => { stop(); home(); invalidate(); } : null,

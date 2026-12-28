@@ -21,6 +21,7 @@
  * BoardFeet, Generated, Check). A host that changes makes its generated pieces again; pieces kept by hand (Generated false)
  * stay and get Check "the framing round it changed".
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { ModelWriter, round } from './model-write.js';
 import { readLevels } from './model-levels.js';
 import { readWalls, wallOutlines, wallType } from './model-walls.js';
@@ -486,7 +487,7 @@ function piecesFor(w, fr, h, cache) {
   }
   const levels = cache.levels || (cache.levels = readLevels(w));
   const L = storeyLoops(w, h.storey);
-  const o = loopAt(L.outlines, h.host.seed);
+  const o = roofOutline(h.host, L);
   if (!o) return { pieces: [], error: 'model.err.nobuilding2' };
   const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0);
   const plate = h.host.plate > 0 ? h.host.plate : top;
@@ -496,7 +497,7 @@ function piecesFor(w, fr, h, cache) {
   return { ...r, key: shapeKey('roof', o.poly, kinds, plate, h.host.thickness, h.host.fascia, fr.roofMode, opts), frame: 'plan' };
 }
 /** Stairwell (and other) openings cut in a floor slab: their outlines in the floor's level plan. */
-function floorOpenings(w, slabId) {
+export function floorOpenings(w, slabId) {
   const out = [];
   const R = w.hostIndex();
   for (const oid of R.voids.get(slabId) || []) {

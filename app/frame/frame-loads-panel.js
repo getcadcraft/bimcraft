@@ -13,10 +13,12 @@ import { windStories, windCase, EXPOSURES, ENCLOSURES, EDITIONS as WIND_EDITIONS
 import { designValues, SITE_CLASSES, SYSTEMS, systemById, IE, usgsUrl, parseUsgs } from './seismic-asce7.js';
 import { designSpectrum, spectrumPoints } from './spectrum-asce7.js';
 import { asce7Combos } from './combos-asce7.js';
-import { cleanConcrete, suggestFloors } from './frame-concrete.js';
+import { cleanConcrete, suggestFloors, replaceCases } from './frame-concrete.js';
 import { SOURCES, UNCONFIRMED, DATE_READ } from './loads-sources.js';
 
 const WGEN = 'wind';
+/** The site values the looked-up multi-period spectrum was made for: change one and it no longer applies. */
+const SPECTRUM_KEYS = ['edition', 'Ss', 'S1', 'SMS', 'SM1', 'siteClass', 'd1exception', 'TL', 'risk', 'lat', 'lon'];
 const n = (v, d, lo, hi) => { const x = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi ? x : d; };
 const f1 = (v, d = 1) => (Number.isFinite(v) ? (Math.round(v * 10 ** d) / 10 ** d).toFixed(d) : '');
 export const SPEED_UNITS = Object.freeze({ ms: 1, mph: 0.44704, kmh: 1 / 3.6 });
@@ -43,6 +45,13 @@ export function cleanLoads(x) {
       system: systemById(s.system) ? s.system : 'rc-smf', Ie: n(s.Ie, 1, 1, 1.5), rho: n(s.rho, 1, 1, 1.5), lat: String(s.lat ?? '').slice(0, 12), lon: String(s.lon ?? '').slice(0, 12), mp },
     combos: { method: c.method === 'asd' ? 'asd' : 'lrfd' },
   };
+}
+
+/** The seismic numbers every "make combinations" button of the panel uses: SDS from the site values, else the Seismic block's; rho from the site block. */
+export function seismicFactors(a) {
+  const s = (cleanLoads(a?.loads) || cleanLoads({})).site;
+  const v = designValues(s.edition === '7-22' ? { edition: '7-22', SMS: s.SMS, SM1: s.SM1 } : { edition: '7-16', Ss: s.Ss, S1: s.S1, siteClass: s.siteClass, d1exception: s.d1exception });
+  return { SDS: v && !v.error && v.SDS > 0 ? v.SDS : cleanConcrete(a?.concrete)?.seismic.SDS || 0, rho: s.rho };      // no site values typed: those of the Seismic block
 }
 
 export function loadsPanel(ui) {
@@ -102,12 +111,9 @@ export function loadsPanel(ui) {
         cases.push({ id, name: fc.name, kind: 'wind', selfWeight: 0, gen: WGEN, loads: fc.loads.map((l) => { const q = at.get(l.node); return { type: 'node', at: [q.x, q.y, q.z], F: l.F }; }) });
       }
     }
-    ui.change(t('frame.ld.w.undo-make'), (x) => {
-      const gone = new Set(x.cases.filter((q) => q.gen === WGEN).map((q) => q.id));
-      x.cases = [...x.cases.filter((q) => q.gen !== WGEN), ...cases];
-      x.combos = x.combos.map((q) => ({ ...q, factors: q.factors.filter((f) => !gone.has(f.case)) })).filter((q) => q.limit || q.factors.length);
-    });
-    host.print(t('frame.ld.w.made', { n: cases.length, F: f1(Math.max(...now.dirs.map((d) => now.by[d].total)) / 1000, 1) }));
+    let put = null;
+    ui.change(t('frame.ld.w.undo-make'), (x) => { put = replaceCases(x, WGEN, cases); });
+    host.print(t('frame.ld.w.made', { n: cases.length, F: f1(Math.max(...now.dirs.map((d) => now.by[d].total)) / 1000, 1) }) + (put?.removed.length ? ' ' + t('frame.ld.combos-gone', { names: put.removed.map((q) => q.name).join('; ') }) : ''));
   }
   function windNowOf(r) {
     const w = cur().wind, c = conc();
@@ -205,7 +211,11 @@ export function loadsPanel(ui) {
     pending = false; ui.rerender();
   }
   function siteBlock() {
-    const { s, v, sys } = siteNow(), set = (key, val) => edit(t('frame.ld.undo'), (l) => { l.site[key] = val; });
+    const { s, v, sys } = siteNow(), set = (key, val) => {
+      const had = !!cur().site.mp && SPECTRUM_KEYS.includes(key);
+      edit(t('frame.ld.undo'), (l) => { l.site[key] = val; if (had) l.site.mp = null; });
+      if (had) host.print(t('frame.ld.s.mp-off'));
+    };
     const par = (key, label, extra = {}) => ui.field(label, num(s[key], (x) => set(key, x), { 'data-fa-site': key, ...extra }));
     const out = [ui.head(t('frame.ld.s.h'), ui.btn(t('frame.ld.s.use'), useSite, { 'data-fa-site-use': '' })), el('p', { className: 'fa-aid', 'data-fa-site-aid': '' }, t('frame.ld.s.aid'))];
     const row1 = [ui.field(t('frame.ld.edition'), ui.sel(s.edition, [['7-16', 'ASCE 7-16'], ['7-22', 'ASCE 7-22']], (x) => set('edition', x), { 'data-fa-site': 'edition' }))];
@@ -243,9 +253,8 @@ export function loadsPanel(ui) {
 
   // ---- combinations ----
   function makeCombos() {
-    const a = ui.current(), c = cur(), { v, sys } = siteNow();
-    const SDS = v && !v.error ? v.SDS : (conc().seismic.SDS || 0);
-    const gen = asce7Combos(a.cases.map((q) => ({ id: q.id, name: q.name, kind: q.kind })), { method: c.combos.method, SDS, rho: c.site.rho, Omega0: sys ? sys.Omega0 : null });
+    const a = ui.current(), c = cur(), { sys } = siteNow(), { SDS, rho } = seismicFactors(a);
+    const gen = asce7Combos(a.cases.map((q) => ({ id: q.id, name: q.name, kind: q.kind })), { method: c.combos.method, SDS, rho, Omega0: sys ? sys.Omega0 : null });
     if (!gen.combos.length) { host.print(t('frame.des.err.no-made')); return; }
     ui.change(t('frame.ld.c.undo'), (x) => { x.combos = [...x.combos.filter((q) => !String(q.id).startsWith('A7-') && !(c.combos.method === 'lrfd' && q.limit)), ...gen.combos]; });
     host.print(t('frame.ld.c.made', { n: gen.combos.length, m: c.combos.method === 'asd' ? 'ASD' : 'LRFD' }) + (gen.warnings.some((q) => q.code === 'no-sds') ? ' ' + t('frame.ld.c.no-sds') : ''));

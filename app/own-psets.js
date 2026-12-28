@@ -56,6 +56,13 @@ export function checkValue(f, raw) {
 /** A length typed in display units → the file's units (both given as millimetres per unit). */
 export const lengthToFile = (v, displayMm, fileMm) => (v * displayMm) / fileMm;
 
+/** What a shared parameter file said about a field (MW.1339, shared-params-file.js): its id, datatype word and the rest; null when there is none. */
+export function cleanShared(s) {
+  if (!s || typeof s !== 'object' || typeof s.guid !== 'string' || !/^[0-9a-f-]{0,36}$/i.test(s.guid) || typeof s.type !== 'string') return null;
+  const txt = (v, max) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, max);
+  return { guid: s.guid, type: txt(s.type, 60), category: txt(s.category, 60), description: txt(s.description, 500), visible: s.visible !== false, userModifiable: s.userModifiable !== false, hideWhenNoValue: s.hideWhenNoValue === true, groupId: txt(s.groupId, 20) };
+}
+
 /** A field cleaned and checked → { ok, field } or { ok: false, error }. */
 export function makeField(x) {
   const name = clean(x?.name);
@@ -71,6 +78,8 @@ export function makeField(x) {
   if (x.kind === 'yesno') f.start = startValue(x);
   else if (x.kind === 'text') f.start = String(x.start ?? '');
   else f.start = startValue({ ...f, start: x.start });
+  const shared = cleanShared(x.shared);
+  if (shared) f.shared = shared;
   return { ok: true, field: f };
 }
 

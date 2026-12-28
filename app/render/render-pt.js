@@ -23,7 +23,8 @@
  * Textures: colour and roughness maps; the bump maps of the fast render are left out here.
  */
 import * as THREE from 'three';
-import { QUALITY, SKIES, NIGHT, lookFor, farPlane, basis, lampCandela } from './looks.js';
+import { sunHalfAngle, warmthTint, skyBlurDeg, blurSky, tintSky } from './light-tune.js';
+import { QUALITY, SKIES, NIGHT, lookFor, farPlane, basis, lampCandela, sunDisc } from './looks.js';
 import { material as libDef, geoUV } from './materials.js';
 import { libTextures, imageTextureReady } from './three-mats.js';
 import { packScene, setCamera } from './pt-pack.js';
@@ -167,8 +168,23 @@ export async function imagePixels(scene) {
 
 const toBlob = (canvas) => new Promise((res, rej) => canvas.toBlob((bl) => (bl ? res(bl) : rej(new Error('no image'))), 'image/png'));   // i18n-ignore: a media type; never shown
 
+/**
+ * MW.1159: a finished picture's denoise, where the settings say. A render that was stopped is still denoised; a Stop given while
+ * the denoiser works (`signal`, when it had not stopped the render, or `denoiseSignal`) ends it and the picture keeps its grain.
+ */
+async function denoiseStill(layers, settings, { signal = null, denoiseSignal = null, onDenoise = null } = {}) {
+  const stop = new AbortController(), end = () => stop.abort();
+  const watched = [signal, denoiseSignal].filter((s) => s && !s.aborted && s.addEventListener);
+  for (const s of watched) s.addEventListener('abort', end);
+  try {
+    const { denoiseLayers } = await import('./denoise.js');
+    onDenoise?.(0, settings.denoiseOn);
+    return await denoiseLayers(layers, null, { on: settings.denoiseOn, signal: stop.signal, onProgress: (f) => onDenoise?.(f, settings.denoiseOn) });
+  } finally { for (const s of watched) s.removeEventListener('abort', end); }
+}
+
 /** RN.1: the WGSL wavefront path tracer (render/pt/). */
-async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, seconds = 0, adapter, hdri = null, horizon = null, camera1 = null, lut = null, volumeData = null }) {
+async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, seconds = 0, adapter, hdri = null, horizon = null, camera1 = null, lut = null, volumeData = null, denoiseSignal = null, onDenoise = null }) {
   const opts = { lut };
   const t0 = performance.now();
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
@@ -182,7 +198,7 @@ async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, second
   const ctx = canvas.getContext('2d');
   const show = (bytes) => ctx.putImageData(new ImageData(bytes, w, h), 0, 0);
   let ms = 0;
-  const runFor = async ({ signal: sig, onProgress: prog, seconds: sec = 0 }) => {
+  const runFor = async ({ signal: sig, onProgress: prog, seconds: sec = 0, denoiseSignal = null, onDenoise = null }) => {
     const start = performance.now();
     const r = await tracer.run({
       spp: Math.max(0, target - tracer.samples), deadline: sec > 0 ? start + sec * 1000 : Infinity, signal: sig, exposure: ev, wb, post: settings.post,
@@ -196,8 +212,8 @@ async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, second
       // the finished picture: the GPU's own resolve when only its per-pixel post is used, else the full post (bloom, glare, LUT) and the mix
       // RN.5: the denoised picture (the network on the GPU, else every core) — the noisy one stays in the layers
       if (settings.denoise && layers.aux && layers.nElements >= 2) {
-        // (not stopped by the render's own Stop: a stopped picture is denoised too)
-        try { const { denoiseLayers } = await import('./denoise.js'); const d = await denoiseLayers(layers); layers.denoised = d.lin; layers.denoiseEngine = d.engine; }
+        // (a Stop that already ended the render does not end this: a stopped picture is denoised too)
+        try { const d = await denoiseStill(layers, settings, { signal: sig, denoiseSignal, onDenoise }); layers.denoised = d.lin; layers.denoiseEngine = d.engine; }
         catch (e) { layers.denoiseError = String(e.code || e.message || e); }
       }
       const pp = settings.post || {}, needsJs = !!layers.denoised || !!(pp.bloom || pp.glare || (pp.lutName && opts.lut)) || (!!layers.aux && !isPlainMix(settings.mix));
@@ -220,7 +236,7 @@ async function gpuTraceStill(scene, settings, { w, h, onProgress, signal, second
   };
   try {
     ms = performance.now() - t0;   // packing and setting the GPU up count too
-    return await runFor({ signal, onProgress, seconds });
+    return await runFor({ signal, onProgress, seconds, denoiseSignal, onDenoise });
   } catch (e) { tracer.dispose(); throw e; }
 }
 
@@ -278,6 +294,9 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     }
     // the sky: the fast render's gradient as an equirectangular environment (three's Y up, turned to the scene's up)
     const zen = new THREE.Color(sky.zenith), hor = new THREE.Color(sky.horizon), gnd = new THREE.Color(sky.ground);
+    const tint = warmthTint(settings.warmth), warm = settings.warmth && settings.warmth !== 6500;   // the sun and sky light's colour
+    const warmed = (col) => { if (warm) { col.r *= tint[0]; col.g *= tint[1]; col.b *= tint[2]; } return col; };
+    warmed(zen); warmed(hor); warmed(gnd);
     const env = new ProceduralEquirectTexture(512, 256);
     env.generationCallback = (polar, uv, coord, color) => {
       const z = Math.cos(polar.phi);
@@ -292,7 +311,11 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     // 0.15 MW.422: a sky picture in place of the gradient, when the app asks for it here too (turned and resampled, so no rotation is set)
     const picture = webglHdri && hdri && sky0.hdri;
     if (picture) {
-      const tex = new THREE.DataTexture(equirectForThree(hdri, 1024, 512, up, ((settings.envRotation || 0) * Math.PI) / 180), 1024, 512, THREE.RGBAFormat, THREE.FloatType);
+      let texels = equirectForThree(hdri, 1024, 512, up, ((settings.envRotation || 0) * Math.PI) / 180);
+      const blur = skyBlurDeg(settings.softness);   // a picture has no separate sun: softness blurs its light
+      if (blur > 0) texels = blurSky(texels, 1024, 512, blur);
+      if (warm) texels = tintSky(texels, tint);
+      const tex = new THREE.DataTexture(texels, 1024, 512, THREE.RGBAFormat, THREE.FloatType);
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.wrapS = THREE.RepeatWrapping;
       tex.minFilter = tex.magFilter = THREE.LinearFilter;
@@ -305,10 +328,16 @@ async function webglTraceStill(scene, settings, { w, h, onProgress, signal, seco
     }
     // the sun
     if (!picture && scene.sun && !night && sky.sun > 0 && (scene.sun[0] * up[0] + scene.sun[1] * up[1] + scene.sun[2] * up[2]) > 0.02) {
-      const sun = new THREE.DirectionalLight(sky.tint, sky.sun);
-      sun.position.set(c[0] + scene.sun[0] * R * 4, c[1] + scene.sun[1] * R * 4, c[2] + scene.sun[2] * R * 4);
-      sun.target.position.set(...c);
-      three.add(sun, sun.target);
+      // this engine's sun is a single direction (50 = as before); another softness spreads it over a disc of 32 weaker suns
+      const half = sunHalfAngle(settings.softness, 0.75), soft = settings.softness !== undefined && settings.softness !== 50, n = soft ? 32 : 1;
+      for (let i = 0; i < n; i++) {
+        const d = soft ? sunDisc(scene.sun, i, half) : scene.sun;
+        const sun = new THREE.DirectionalLight(sky.tint, sky.sun / n);
+        warmed(sun.color);
+        sun.position.set(c[0] + d[0] * R * 4, c[1] + d[1] * R * 4, c[2] + d[2] * R * 4);
+        sun.target.position.set(...c);
+        three.add(sun, sun.target);
+      }
     }
     // the lamps: true points, spots with a bulb, rectangles
     for (const L of (scene.lights || []).filter((x) => x && x.on !== false && x.lumens > 0).slice(0, 64)) {
@@ -401,11 +430,15 @@ export function queueRenderer({ lanDevices = null } = {}) {
         if (r.stopped && signal?.aborted) throw Object.assign(new Error('stopped'), { code: 'cancelled' });
         layers = { w, h, accum: await tracer.accum(), aux: pk.auxStride ? await tracer.aux() : null, stride: pk.auxStride || 0, nElements: hu[HW.ELEMENTS], groups: pk.groups, exposure: ev, wb };
       }
+      let note = '';
       if (settings.denoise && layers.aux && layers.nElements >= 2) {
-        try { const { denoiseLayers } = await import('./denoise.js'); layers.denoised = (await denoiseLayers(layers)).lin; } catch { /* the noisy picture */ }
+        try { layers.denoised = (await denoiseStill(layers, settings, { signal })).lin; } catch (e) {
+          if (e.code === 'cancelled' && signal?.aborted) throw e;   // the queue was stopped: this job waits
+          if (e.code === 'no_gpu') note = 'no_gpu';   // MW.1159: the job's line says the graphics card could not be used
+        }
       }
       const bytes = compose(layers, settings.mix, { exposure: ev, wb, post: settings.post, lut: lutFor(settings) });
-      return { blob: await toPng(bytes, w, h), w, h, passes: made, of: target, early: made < target && !!finishAsked && finishAsked() };
+      return { blob: await toPng(bytes, w, h), w, h, passes: made, of: target, early: made < target && !!finishAsked && finishAsked(), ...(note ? { note } : {}) };
     },
     frameHeader(base, fr, settings) { return setCamera(base, fr.camera, settings, { camera1: fr.camera1 }); },
     async video(blobs, { w, h, fps, format }) {

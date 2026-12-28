@@ -18,12 +18,15 @@
  */
 import { op, settleFor, afterWallMove } from './model-ops.js';
 import { readWalls, updateWall, addWall } from './model-walls.js';
+import { carryHosts } from './wall-host.js';   // MW.1653
 import { wholeStackGuids, carryStacks } from './wall-stack-model.js';   // MW.823: a stacked wall turns, mirrors and copies as one
 import { readOpenings, addOpening, updateOpening } from './model-openings.js';
 import { readColumns, remakeColumn } from './model-columns.js';
 import { readBeams, remakeBeam, writeBeamIn } from './model-beams.js';   // MW.419
+import { mirrorBlockouts } from './beam-blockouts.js';   // MW.1227
 import { readDrawnFloors, writeDrawnFloor, xformDrawnFloor } from './model-floors.js';
 import { placedItems, moveItemsIn } from './model-move.js';
+import { readPointElements, setElementPointsIn, copyPointElementIn } from './family-ops.js';   // MW.1657
 import { xformStairIn } from './res-stair.js';
 import { xformRampIn } from './model-ramps.js';
 import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
@@ -60,7 +63,7 @@ export function copyKindIn(w, e, f, newGuid) {
   switch (e.kind) {
     case 'floor': {
       const fl = readDrawnFloors(w).find((x) => x.guid === e.guid);
-      const r = writeDrawnFloor(w, { storey: w.guidOf(fl.storey), points: fl.points.map((q) => f.pt(q)), kind: fl.kind, use: fl.use, thickness: fl.thickness, offset: fl.offset, guid: newGuid });
+      const r = writeDrawnFloor(w, { storey: w.guidOf(fl.storey), points: fl.points.map((q) => f.pt(q)), kind: fl.kind, use: fl.use, thickness: fl.thickness, offset: fl.offset, ground: fl.ground, guid: newGuid, shape: fl.shape });
       return r.id;
     }
     case 'column': {
@@ -69,7 +72,7 @@ export function copyKindIn(w, e, f, newGuid) {
     }
     case 'beam': {   // MW.419: a mirror runs the arc the other way round, so its bulge changes sign
       const x = readBeams(w).find((y) => y.guid === e.guid);
-      return writeBeamIn(w, { ...x, id: null, guid: newGuid, a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -x.bulge : x.bulge, cutA: '', cutB: '' });
+      return writeBeamIn(w, { ...x, id: null, guid: newGuid, a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -x.bulge : x.bulge, blockouts: f.flip ? mirrorBlockouts(x.blockouts) : x.blockouts, cutA: '', cutB: '' });   // MW.1227
     }
     case 'stair': return xformStairIn(w, e.guid, f, newGuid).id;
     case 'ramp': return xformRampIn(w, e.guid, f, newGuid).id;
@@ -78,8 +81,17 @@ export function copyKindIn(w, e, f, newGuid) {
     case 'device': return xformDeviceIn(w, e.guid, f, newGuid).id;
     case 'hardscape': return xformHardscapeIn(w, e.guid, f, newGuid).id;
     case 'item': return copyItemIn(w, e.guid, f);
+    case 'ptfam': {   // MW.1657: every point goes where f puts it
+      const q = readPointElements(w).find((x) => x.guid === e.guid);
+      return copyPointElementIn(w, q, { ...xformPoints(q, f), guid: newGuid });
+    }
     default: return fail('model.xform.err.kind', { kind: kindWord(e.kind) });
   }
+}
+
+/** MW.1657: an element placed by points under f: its points (level mm, heights kept), its turn and, mirrored, its flip. */
+function xformPoints(q, f) {
+  return { points: q.points.map((p) => [...f.pt([p[0], p[1]]), p[2]]), rot: f.kind === 'scale' ? q.rot : f.ang(q.rot), flip: f.flip ? !q.flip : q.flip };
 }
 
 /** A placed library item copied: the same type and data, its insertion point where f puts it, turned by f. Rotation and shift only. */
@@ -127,6 +139,7 @@ function xformWallsIn(w, guids, f, { copy, gid, storeys, sizes = false, report =
       }
     }
     carryStacks(w, walls, new Map(mine.map((x) => [x.guid, gid(x.guid)])));
+    carryHosts(w, walls, new Map(mine.map((x) => [x.guid, gid(x.guid)])));   // MW.1653
     return { made };
   }
   // in place: nothing pinned may move (the walls, their doors and windows), then every wall is written at its new place
@@ -180,11 +193,12 @@ function core(w, guids, f, { copy, gids, tag = '', storeys, sizes = false, repor
       continue;
     }
     if (copy) { const id = copyKindIn(w, e, f, gid(e.guid)); copyOf.set(e.guid, w.guidOf(id)); continue; }
+    if (e.kind === 'ptfam') { const q = readPointElements(w).find((x) => x.guid === e.guid), to = xformPoints(q, f); setElementPointsIn(w, e.guid, to.points, to); continue; }   // MW.1657 (it guards its own pin)
     pinGuard(w, w.productByGuid(e.guid));
     switch (e.kind) {
       case 'floor': xformDrawnFloor(w, readDrawnFloors(w).find((x) => x.guid === e.guid), f.pt); break;
       case 'column': { const c = readColumns(w).find((x) => x.guid === e.guid); remakeColumn(w, { ...c, at: f.pt(c.at), angle: f.ang(c.angle || 0) }); break; }
-      case 'beam': { const x = readBeams(w).find((y) => y.guid === e.guid); remakeBeam(w, { ...x, a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -x.bulge : x.bulge }); break; }
+      case 'beam': { const x = readBeams(w).find((y) => y.guid === e.guid); remakeBeam(w, { ...x, a: f.pt(x.a), b: f.pt(x.b), bulge: f.flip ? -x.bulge : x.bulge, blockouts: f.flip ? mirrorBlockouts(x.blockouts) : x.blockouts }); break; }
       case 'stair': xformStairIn(w, e.guid, f); break;
       case 'ramp': xformRampIn(w, e.guid, f); break;
       case 'railing': xformRailingIn(w, e.guid, f); break;

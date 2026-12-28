@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// 0.11 CE.12: QuantScope's own section in the REAL lab page (https://getcadcraft.com/lab/supercadcraft as Apache serves it, signed in as the throwaway
+// 0.11 CE.12: QuantScope's own section in the REAL lab page (https://getcadcraft.com/lab/supercadstudio as Apache serves it, signed in as the throwaway
 // lab account of bin/lab-sync-fixture.php). Opens the QuantScope section, adds a body from a shipped generator, runs it in the PartCraft build's
 // CraftScript worker, and reads the data sheet, the export-control notice, the Engineer member of the project and a data-sheet download.
 // Then PartCraft's own /lab page: its QuantScope workspace still runs (the other adapter of the same library). Run as ROOT.
@@ -19,8 +19,8 @@ try {
   page.on('pageerror', e => { if (!/fetching the script/.test(String(e.message))) errors.push(String(e.message)); });
   await page.goto(SITE + '/login'); await page.fill('input[name="email"]', F.email); await page.fill('input[name="password"]', F.password);
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), page.click('#login button[type="submit"], form[action="/api/auth/login"] button[type="submit"]')]);
-  await page.goto(SITE + '/lab/supercadcraft', { waitUntil: 'load' }); await page.waitForSelector('[data-sc-ready]', { timeout: 60000 });
-  ok(await page.evaluate(() => location.pathname === '/lab/supercadcraft' && !!window.superWindow), 'the real /lab/supercadcraft page opened signed in');
+  await page.goto(SITE + '/lab/supercadstudio', { waitUntil: 'load' }); await page.waitForSelector('[data-sc-ready]', { timeout: 60000 });
+  ok(await page.evaluate(() => location.pathname === '/lab/supercadstudio' && !!window.superWindow), 'the real /lab/supercadstudio page opened signed in');
   const ids = await page.evaluate(() => window.superWindow.features.list().map(f => f.id + (f.built ? '*' : '')));
   ok(ids.includes('quantscope'), 'a QuantScope section is registered under Properties: ' + ids.join(','));
   const title = await page.evaluate(() => window.superWindow.features.section('quantscope').querySelector('.shell-addon-section-tog span').textContent);
