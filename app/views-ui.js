@@ -58,6 +58,7 @@ import { mountSchemeUi } from './view-schemes-ui.js';
 import { readSchemes, addReadyMade } from './view-schemes.js';   // MW.299
 import { readStyle } from './work-style.js';
 import { printSheets } from './print-style.js';
+import { calloutDetail } from './detail-file-ui.js';   // FX.854
 import { HAND_KEYS } from './hand-lines.js';   // MW.69: a view template's line style
 import { PHASE_VIEWS, cleanPhaseView } from './phase-scene.js';   // 0.14 MW.548: the phase view of a placed view and of a template
 import { readFormats, registerPapers, paperKey, saveFormat, deleteFormat, readLibrary, importLibrary, libraryText, cleanLogo, LOGO_MAX_CHARS } from './sheet-formats.js';   // 0.9 SU.1123   // 0.9 D8.12-B: through the pen table when the model prints through one   // 0.9 D8.12: which Duplicate is offered first   // 0.6 DC.117 (d): drafting lines and hatch regions in this view
@@ -412,6 +413,20 @@ export function mountViewsBim(modelUi, o = {}) {
     o.lines.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]);
     o.hud = { p: c.at, text: L(Math.abs(x1 - x0)) + ' × ' + L(Math.abs(y1 - y0)) };   // i18n-ignore: width × height
   }
+  /** FX.854: save the callout's elements in a file of their own → why it could not be done (the dialog stays open), or null. */
+  function detailOfCallout(c) {
+    const r = rootOf(c.id), lv = r ? levelByGuid(r.level) : null;
+    if (!lv) return t('model.co.missing');
+    try {
+      const d = calloutDetail(A, c, lv, A.turnOf(rangeOf(lv.id, r.kind, c.id)));
+      A.host.download(d.name, d.bytes, 'application/x-step');
+      A.host.status(t('model.co.detail.done', { n: d.count, file: d.name }));
+      return null;
+    } catch (e) {
+      if (!e.key) console.error(e);
+      return e.key ? t(e.key) : t('model.co.detail.failed', { why: String(e.message || e) });
+    }
+  }
   /** A callout's name, scale, parent; draw its rectangle again; delete it (and the callouts inside it, asked first). */
   function editCallout(id) {
     const c = R.callouts.find((x) => x.id === id);
@@ -425,9 +440,11 @@ export function mountViewsBim(modelUi, o = {}) {
       [field(t('model.co.name'), nm), field(t('model.pv.scale'), scale), el('p', { className: 'bc-muted', 'data-co-parent': '' }, t(missing ? 'model.co.parent.missing' : 'model.co.parent', { name: viewName(c.parent) })),
         el('p', { className: 'bc-muted' }, t('model.co.note'))],
       [btn('ok', t('model.co.ok'), { 'data-co-ok': '' }, true), missing ? null : btn('open', t('model.co.open'), { 'data-co-open': '' }), missing ? null : btn('redraw', t('model.co.redraw'), { 'data-co-redraw': '' }),
+        missing ? null : btn('detail', t('model.co.detail'), { 'data-co-detail': '' }),
         btn('delete', t('model.co.delete'), { 'data-co-delete': '' }), btn('cancel', t('model.gp.cancel'))].filter(Boolean),
       (what) => {
         if (what === 'cancel' || !what) return null;
+        if (what === 'detail') return detailOfCallout(c);
         if (what === 'delete') { setTimeout(() => askDelete(id), 0); return null; }
         if (what === 'open') { setTimeout(() => openCallout(id), 0); return null; }
         if (!nm.value.trim()) return t('model.err.co.name');
