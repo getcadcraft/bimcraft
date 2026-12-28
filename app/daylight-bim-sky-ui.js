@@ -12,7 +12,7 @@
  * Lowest tier (rule 19): grids ≤ 400 points (daylight-bim-sky.js roomGrid), charts off on a phone until asked.
  */
 import { el } from './ui-util.js';
-import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
+import { getDisplayUnits, localizeQuantities, boxReader } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
 import { siteOf, solarDay, gridDaylight, CLIMATES } from './daylight-bim-sky.js';
@@ -36,6 +36,19 @@ function load() {
 export const SKY = { inputs: null, sun: null, grid: null, open: { sun: false, grid: false }, charts: new Set() };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SKY.inputs)); } catch { /* private window */ } };
 
+/**
+ * 0.16: what the sun needs to know about where the OPEN model is, as the "Sun through the windows" section has it: its site (or the typed latitude
+ * and longitude), date, time zone, glass and ground. → solarDay's site and options, or null with no place. Used for linked models' rooms.
+ */
+export function sunSetup(host, glazedShare) {
+  if (!SKY.inputs) SKY.inputs = load();
+  const I = SKY.inputs, e = host.editor();
+  if (!e) return null;
+  const site = siteOf(e.api, e.mid) || (I.lat !== '' && I.lon !== '' ? { lat: Number(I.lat), lon: Number(I.lon), north: [0, 1] } : null);
+  if (!site) return null;
+  const [month, day] = I.date.split('-').map(Number);
+  return { site, month, day, tz: I.tz === '' ? null : Number(I.tz), g: I.g, ground: I.ground, ...(Number.isFinite(glazedShare) ? { glazedShare } : {}), climate: I.climate || null, altitudeKm: (site.elevation || 0) / 1000 };
+}
 /**
  * T24.6: the sun for the cooling peak without a separate step. When Heating and cooling loads are worked out and nobody has worked out "Sun
  * through the windows" yet, the same calculation runs here (solarDay: NOAA sun position, Hottel clear-sky beam, Liu & Jordan diffuse, the
@@ -68,8 +81,8 @@ export function skySection(host, ctx) {
   const e = host.editor(), site0 = e ? siteOf(e.api, e.mid) : null;
   const site = site0 || (I.lat !== '' && I.lon !== '' ? { lat: Number(I.lat), lon: Number(I.lon), north: [0, 1] } : null);
   const box = (k, step, attrs = {}) => el('label', { className: 'fa-field' }, el('span', {}, t('day.sky.in.' + k)),
-    el('input', { type: 'number', step, className: 'bc-input fa-input', value: String(I[k]), 'data-day-sky': k, ...attrs,
-      onchange: (ev) => { const raw = ev.target.value.trim(), x = Number(raw); if ((raw === '' && ['tz', 'spacing', 'lat', 'lon'].includes(k)) || (Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1])) { I[k] = raw === '' ? '' : x; save(); if (k === 'lat' || k === 'lon') ctx.render(); } else ev.target.value = String(I[k]); } }));
+    el('input', { type: ['height', 'border', 'spacing'].includes(k) ? 'text' : 'number', step, className: 'bc-input fa-input', value: String(I[k]), 'data-day-sky': k, ...attrs,
+      onchange: (ev) => { let raw = ev.target.value.trim(); if (['height', 'border', 'spacing'].includes(k) && raw !== '') { const r = boxReader(t)(raw, 'm'); if (!r.ok) { host.status(r.why, true); ev.target.value = String(I[k]); return; } raw = String(Math.round(r.value * 1e6) / 1e6); ev.target.value = raw; } const x = Number(raw); if ((raw === '' && ['tz', 'spacing', 'lat', 'lon'].includes(k)) || (Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1])) { I[k] = raw === '' ? '' : x; save(); if (k === 'lat' || k === 'lon') ctx.render(); } else ev.target.value = String(I[k]); } }));
   const out = [];
   // ---- the sun on a date
   const runSun = async () => {

@@ -10,10 +10,12 @@
  * ceiling whose shape is anything else (a sloped or mesh solid, a revolved one), ducts and roofs. Beams are read only for their
  * bearing (beam-bearing-read.js), not as anything overhead.
  */
+import { UT } from './energy-units-strings.js';   // MW.1617: the room sensor's name
 import { ModelWriter } from './model-write.js';
 import { ids, val, apply4, inv4 } from './ifc-util.js';
 import { readLevels } from './model-levels.js';
 import { readBearingInput } from './beam-bearing-read.js';
+import { readOffDrawingInput } from './off-drawing-read.js';
 import { getDisplayUnits } from './model-units.js';
 import { readWalls, wallType } from './model-walls.js';
 import { arcPoints } from './model-arcs.js';
@@ -22,7 +24,12 @@ import { openingType, handKind } from './opening-types.js';
 import { readRuns, runVertices, sectionOf } from './mep-model.js';   // 0.16 MW.1041: what may stand in a door's swing
 import { readEquipment, buildEquipment } from './mep/equipment.js';
 import { readFamilyElements } from './family-ops.js';
+import { familyFor } from './family-model.js';
+import { op } from './model-ops.js';
 import { readColumns } from './model-columns.js';
+import { gridSpecOf } from './ceiling-grid.js';   // 0.16 MW.1471
+import './mep/equip-more.js';   // registers the round diffuser, air valve and filter grille kinds
+import { productTriangles } from './ifc-util.js';
 import { readWallOpenings, readShape } from './wall-shape.js';
 import { storeyLoops, readDerived } from './model-slabs.js';
 import { readStairs, stairHeight, stairLayout, SPIRAL_LIMITS } from './res-stair.js';
@@ -31,9 +38,10 @@ import { failedChecks, isKind, ruleSetOf } from './ramp-rules.js';   // 0.14 MW.
 import { readDrawnFloors } from './model-floors.js';
 import { readRailings } from './res-railing.js';
 import { separatorLines } from './room-bounds.js';
-import { segDist, ringDist, inPoly, wallPoint } from './design-checks.js';
+import { segDist, ringDist, inPoly, wallPoint, outsideWalls } from './design-checks.js';
 import { PIECES } from './furnish.js';
 import { linkDoors } from './link-source.js';   // 0.16 MW.1041
+import { readShellInput } from './outside-shell-read.js';   // 0.16 MW.1586
 import { placedFurniture, roomOpenings } from './furnish-model.js';   // 0.13 MW.100: the furniture and doors the fit check reads, read the same way
 
 const safe = (fn, dflt) => { try { return fn(); } catch (e) { console.error(e); return dflt; } };
@@ -143,7 +151,80 @@ export function readThings(w, t = (k) => k) {
   return out;
 }
 
-export function readDesignInput(ed, { t = (k) => k } = {}) {
+/** 0.16 MW.1471: the equipment kinds that sit in a ceiling (a sidewall register and a wall cap do not). */
+const CEILING_KINDS = new Set(['diffuser', 'grille', 'diffuser_round', 'air_valve', 'grille_filter']);
+/** The convex hull of plan points (monotone chain), anticlockwise. */
+function hull(pts) {
+  const s = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => { const h = []; for (const p of list) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 1e-6) h.pop(); h.push(p); } h.pop(); return h; };
+  return [...half(s), ...half(s.reverse())];
+}
+/** Ceiling air terminals in their level's plan axes (ceiling-terminals.js): our equipment by its own outline, any other IfcAirTerminal by its shape. */
+export function readTerminals(w, t, levelName, localOf) {
+  const out = [], seen = new Set();
+  const name = (word, tag, st) => word + (tag ? ' ' + tag : '') + ' (' + levelName(st) + ')';
+  for (const e of safe(() => readEquipment(w), [])) safe(() => {
+    seen.add(e.id);
+    if (!e.storey || !CEILING_KINDS.has(e.kind)) return;
+    const first = buildEquipment(e.kind, e.values).built.plan[0], a = (e.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const at = (x, y) => [e.x + x * c - y * s, e.y + x * s + y * c];
+    const shape = first.type === 'circle' ? { round: { x: at(first.x, first.y)[0], y: at(first.x, first.y)[1], r: first.r } } : { poly: first.pts.map(([x, y]) => at(x, y)) };
+    out.push({ guid: e.guid, name: name(UT('mep.eq.kind.' + e.kind), e.tag, e.storey), storey: e.storey, z: e.z, ...shape });
+  }, null);
+  const storeys = safe(() => w.storeyOf(), new Map()), Ci = safe(() => inv4([...w.api.GetCoordinationMatrix(w.mid)]), null);   // the shapes come shifted to the origin
+  for (const id of list(w, 'IFCAIRTERMINAL')) safe(() => {
+    const st = storeys.get(id);
+    if (seen.has(id) || !st) return;
+    const P = productTriangles(w.api, w.mid, id, w.unitMm, Ci).positions, pts = [];
+    let z = Infinity;
+    for (let i = 0; i < P.length; i += 3) {
+      const world = [P[i] * w.unitMm, P[i + 1] * w.unitMm, P[i + 2] * w.unitMm], p = localOf(st, world);
+      pts.push(p);
+      z = Math.min(z, world[2]);
+    }
+    const poly = pts.length > 2 ? hull(pts) : [];
+    if (poly.length < 3) return;
+    const l = w.api.GetLine(w.mid, id, false);
+    out.push({ guid: val(l.GlobalId), name: name(String(val(l.Name) || '') || t('dc.word.terminal'), '', st), storey: st, z: z - safe(() => w.storeyWorld(st)[14], 0), poly });
+  }, null);
+  return out;
+}
+
+/** MW.1259 the person's fixture table: kept in the model (property set CadCraft_FixtureTable on the project). */
+export const FIXTURE_PSET = 'CadCraft_FixtureTable';
+const projectId = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
+export function readFixtureText(w) {
+  const p = projectId(w), v = p ? w.readPset(p, FIXTURE_PSET)?.Table : null;
+  return typeof v === 'string' ? v : '';
+}
+export function setFixtureText(text) {
+  return op((w) => {
+    const s = String(text || '').slice(0, 20000);
+    if (projectId(w)) w.upsertPset(projectId(w), FIXTURE_PSET, [['Table', 'IFCTEXT', s]]);
+    return { id: null, ids: [] };
+  });
+}
+
+/** MW.1259 everything that may be a plumbing fixture: placed family pieces, and sanitary terminals of the file that are not one. */
+function readFixturePieces(w, levelName) {
+  const out = [], seen = new Set(), families = new Map();
+  const famName = (key) => { if (!families.has(key)) families.set(key, safe(() => familyFor(w, key)?.name || '', '')); return families.get(key); };
+  const nameOfId = (id) => safe(() => String(val(w.api.GetLine(w.mid, id, false)?.Name) || ''), '');
+  for (const e of safe(() => readFamilyElements(w), [])) {
+    seen.add(e.id);
+    out.push({ guid: e.guid, family: PIECES[e.family] ? e.family : 'generic:' + e.family, name: [nameOfId(e.id), e.size, PIECES[e.family] ? '' : famName(e.family)].filter(Boolean).join(' '), storey: e.storey, level: levelName(e.storey) });
+  }
+  const storeys = safe(() => w.storeyOf(), new Map());
+  for (const id of safe(() => ids(w.api, w.mid, 'IFCSANITARYTERMINAL'), [])) safe(() => {
+    if (seen.has(id)) return;
+    const l = w.api.GetLine(w.mid, id, false), st = storeys.get(id) ?? null;
+    out.push({ guid: val(l.GlobalId), family: '', name: [val(l.Name), val(l.ObjectType)].filter(Boolean).join(' '), sanitary: String(val(l.PredefinedType) || ''), storey: st, level: levelName(st) });
+  }, null);
+  return out;
+}
+
+export function readDesignInput(ed, { t = (k) => k, drawingCache = null, drawingShown = () => true } = {}) {
   const w = new ModelWriter(ed.W, ed.api, ed.mid);
   const levels = safe(() => readLevels(w), []), lvById = new Map(levels.map((l) => [l.id, l]));
   const levelName = (st) => lvById.get(st)?.name || '';
@@ -230,13 +311,29 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
     const voids = (R.voids.get(id) || []).flatMap((o) => prismsOf(w, o).map((p) => p.poly));
     const st = so.get(id), g = guidOfId(w, id);
     const label = (nameOf(w, id) || (kind === 'ceiling' ? t('dc.word.ceiling') : t('dc.word.floor'))) + (levelName(st) ? ' (' + levelName(st) + ')' : '');
-    for (const p of prisms) slabs.push({ guid: g, id, partOf: whole, name: label, kind, poly: p.poly, holes: [...p.holes, ...voids], z0: p.z0, z1: p.z1, edge: !!d && (d.use === 'floor' || d.use === 'landing'), level: lvById.get(st)?.elevation ?? 0, storey: st });
+    for (const p of prisms) slabs.push({ guid: g, id, partOf: whole, name: label, kind, poly: p.poly, holes: [...p.holes, ...voids], z0: p.z0, z1: p.z1, edge: !!d && (d.use === 'floor' || d.use === 'landing' || d.use === 'balcony'), level: lvById.get(st)?.elevation ?? 0, storey: st });
   }, null);
   for (const id of list(w, 'IFCSLAB')) {
     if (safe(() => String(w.api.GetLine(w.mid, id, false).PredefinedType?.value || ''), '') === 'ROOF') continue;
     add(id, 'floor');
   }
   for (const id of list(w, 'IFCCOVERING')) if (safe(() => !!w.readPset(id, 'CadCraft_Ceiling'), false)) add(id, 'ceiling');
+  // 0.16 MW.1471: the suspended ceilings in their level's own axes (where the grid origin is kept), and the air terminals
+  const ceilings = [], terminals = safe(() => readTerminals(w, t, levelName, localOf), []);
+  let notFlatCeilings = 0;
+  if (terminals.length) {
+    const derived = new Map(safe(() => readDerived(w).ceilings, []).map((c) => [c.guid, c])), have = new Set();
+    for (const s of slabs) {
+      if (s.kind !== 'ceiling' || !s.storey) continue;
+      have.add(s.guid);
+      const zl = safe(() => worlds.get(s.storey) || (worlds.set(s.storey, w.storeyWorld(s.storey)), worlds.get(s.storey)), null);
+      if (!zl) continue;
+      const loc = (ring) => ring.map((p) => localOf(s.storey, [p[0], p[1], s.z0]));
+      const d = derived.get(s.guid);
+      ceilings.push({ guid: s.guid, name: s.name, storey: s.storey, z: s.z0 - zl[14], poly: loc(s.poly), holes: s.holes.map(loc), spec: gridSpecOf(d) });
+    }
+    notFlatCeilings = [...derived.keys()].filter((g) => !have.has(g)).length;
+  }
   // stairs
   const partGuids = (idList) => new Set((idList || []).map((i) => guidOfId(w, i)));
   const stairs = [];
@@ -259,7 +356,7 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
         cant = { gap: L.built.gap, treads: pts.length, held, side: t('res.st.wallside.' + L.built.side).toLowerCase() };
       }
       const levelAtZ = (z) => levels.find((l) => Math.abs(toWorld(l.id, [0, 0])[2] - z) < 60)?.id ?? null;
-      const foot = toWorld(st.storey, L.walk[0], 0), head = toWorld(st.storey, L.walk[L.walk.length - 1], height);
+      const foot = toWorld(st.storey, L.walk[0], L.base || 0), head = toWorld(st.storey, L.walk[L.walk.length - 1], (L.base || 0) + height);
       stairs.push({ guid: st.guid, kind: st.kind, width: st.width, riser: L.riser, tread: L.tread, ...(L.curved ? { narrow: L.curved.narrow, narrowMin: SPIRAL_LIMITS.treadMin } : {}), ...(cant ? { cant } : {}), ...(L.winders ? { winders: L.winders } : {}), built: L.built?.mode || 'solid', walk, parts: partGuids(st.parts),
         ends: [endAt(foot, st.storey), endAt(head, levelAtZ(head[2]))],
         name: t('dc.word.stair') + ' (' + levelName(st.storey) + ')' });
@@ -328,5 +425,8 @@ export function readDesignInput(ed, { t = (k) => k } = {}) {
   }
   const bearing = safe(() => readBearingInput(w, walls), { beams: [], supports: [], raw: {} });
   bearing.imperial = ['ftin', 'ft', 'in'].includes(getDisplayUnits());
-  return { bearing, levels: levels.map((l) => ({ ...l, storey: l.id, elev: l.elevation, building: buildingOfStorey(l.id) })), walls: wallList, openings, doorPoints, doors, things, rooms, pieces, stairs, ramps, slabs, guards, solids, covered: new Set() };
+  const offDrawing = safe(() => readOffDrawingInput(w, { walls, cache: drawingCache, shown: drawingShown, levelName, toWorld }), { walls: [], columns: [], drawings: [], raw: {} });
+  const fixtures = safe(() => readFixturePieces(w, levelName), []), fixtureText = safe(() => readFixtureText(w), '');
+  const shell = safe(() => readShellInput(w, { walls, levels, outside: outsideWalls({ walls: wallList, rooms }), slabs, drawn, rooms, toWorld, t }), null);   // 0.16 MW.1586
+  return { shell, fixtures, fixtureText, offDrawing, bearing, levels: levels.map((l) => ({ ...l, storey: l.id, elev: l.elevation, building: buildingOfStorey(l.id) })), walls: wallList, openings, doorPoints, doors, things, rooms, pieces, stairs, ramps, slabs, guards, solids, terminals, ceilings, notFlatCeilings, covered: new Set() };
 }

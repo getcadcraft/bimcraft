@@ -108,6 +108,24 @@ ok(c1.added === 2 && c2.added === 0 && c2.same === 2, 'clash: one per group and 
 const c3 = F.mergeMade(c1.topics, F.clashItems([topic('Group', [P[0], P[2]]), topic('Rest', [P[1]])]), opts);
 ok(c3.added === 0 && c3.updated === 2 && c3.topics.length === 2, 'regrouped: the same two issues follow their pairs');
 
+console.log('== MW.1639: private issues and comments, and "For party"');
+{
+  const P1 = await import(path.join(APP, 'party-copy.js'));
+  const c1 = g(), c2 = g();
+  const topics = [{ guid: g(), title: 'Shared', status: 'Open', author: 'a', created: '2026-12-01T00:00:00Z', description: 'only ours', comments: [{ guid: c1, date: '2026-12-01T00:00:00Z', author: 'a', text: 'only ours', privateTo: 'p1' }, { guid: c2, date: '2026-12-01T00:00:00Z', author: 'a', text: 'for all' }], viewpoints: [view(1)] },
+    { guid: g(), title: 'Ours alone', status: 'Open', author: 'a', created: '2026-12-01T00:00:00Z', privateTo: 'p1', comments: [], viewpoints: [view(2)] }];
+  for (const version of ['2.1', '3.0']) {
+    const bytes = await B.writeBcf({ topics, version });
+    const r = await B.readBcf(bytes);
+    const s1 = r.topics.find((t) => t.title === 'Shared'), s2 = r.topics.find((t) => t.title === 'Ours alone');
+    ok(s2.privateTo === 'p1' && !s1.privateTo && s1.comments.find((c) => c.guid === c1).privateTo === 'p1' && !s1.comments.find((c) => c.guid === c2).privateTo, version + ': the private marks come back');
+    if (version === '2.1') validate(bytes, 'with private marks, valid 2.1');
+    const other = await B.readBcf(await B.writeBcf({ topics: P1.filterTopics(r.topics, 'p2').topics, version }));
+    ok(other.topics.length === 1 && other.topics[0].comments.length === 1 && other.topics[0].comments[0].text === 'for all' && !other.topics[0].description, version + ': the file for another party holds no private issue or comment', other.topics);
+    ok((await B.readBcf(await B.writeBcf({ topics: P1.filterTopics(r.topics, 'p1').topics, version }))).topics.length === 2, version + ': its own party keeps them');
+  }
+}
+
 const samples = path.join(ROOT, '../testfiles/bcf3');
 if (fs.existsSync(samples)) {
   console.log('== buildingSMART BCF 3.0 sample files: read, write, read');

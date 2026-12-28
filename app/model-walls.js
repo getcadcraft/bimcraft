@@ -45,7 +45,7 @@ import { planLoops } from './model-rooms.js';
 import { t as tr } from './i18n.js';
 import { wallGeom, arcOf, arcLength, chordFor, flatPoly, arcAxisCurve, profileCurve, profileKeyPoints, BULGE_MAX } from './model-arcs.js';   // 0.6 round 2 (bim-comforts_PART_2): curved walls
 
-import { readAssemblies, readAssemblyRecords } from './wall-assemblies.js';
+import { hasCore, readAssemblies, readAssemblyRecords } from './wall-assemblies.js';
 import { deriveJoins, reconcile, joinsIndex, joinKey, kindOf } from './wall-joins.js';   // 0.9 FX.60: the join record
 import { squareMove, setLength, setLengthGrow } from './wall-square.js';   // 0.9 FX.65: a location line that holds moves the centre line square, the joined walls follow
 import { wallSide } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
@@ -55,6 +55,7 @@ import { cornerEnds, parseStyleToken, styleToken } from './walls/joinstyle.js'; 
 import { taperFaces, taperOf, meanThickness, cleanTaper, fixedSideFor, centreShift, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end than the other
 import { add2 as add, cross2 as cross, dist2 as dist, dot2 as dot, scale2 as mul, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 import { MEMBER_PSET, peersOf, joinGroups } from './design-option-read.js';   // MW.286
+import { readHostTie } from './wall-host-read.js';   // MW.1653
 import { wholeStacks, stepGroups } from './wall-stack.js';   // MW.823: stacked walls: a step meets the same step, a plain wall the lowest
 
 /** Where a plan cuts, mm above its level (the Draw plan's CUT; rooms close against what the cut meets). */
@@ -424,6 +425,8 @@ function segCross(a, b, c, d) {
  * its outside is flipped. CadCraft_Wall Justification: center (the centre line, as before) | exterior | interior (its
  * outside / inside face) | left | right (a face, seen from its start). The centre line stays what is stored and placed.
  */
+/** The location lines that need a core, and the finish line on the same side that stands in for each. */
+export const CORELESS_LINE = { coreCenter: 'center', coreExterior: 'exterior', coreInterior: 'interior' };
 export const JUSTIFICATIONS = ['center', 'exterior', 'interior', 'coreExterior', 'coreInterior', 'coreCenter', 'left', 'right'];
 /** How far the location line is from the centre line, to the wall's left (mm). */
 export function locationOffset(just, t, extSide, assembly = null) {
@@ -504,6 +507,8 @@ export function readWalls(w, storey = null) {
     if (om?.Set) wall.opt = [String(om.Set), String(om.Option || '')];
     const sm = w.readPset(id, 'CadCraft_WallStack');   // MW.823: a step of a stacked wall (wall-stack-model.js)
     if (sm?.Stack) wall.stackMark = { id: String(sm.Stack), type: String(sm.Type || ''), k: Number(sm.Step) || 0, n: Number(sm.Steps) || 0 };
+    const ht = readHostTie(w, id);   // MW.1653: hosted on another wall (wall-host.js)
+    if (ht) wall.hostTie = ht;
     const kn = w.readPset(id, 'CadCraft_Keynote');   // MW.1093: the keynote picked from the project's keynote table
     if (kn?.Key) wall.keynote = String(kn.Key);
     out.push(wall);
@@ -642,6 +647,10 @@ function usage(w, set, th, extSide) {
   return w.make('IFCMATERIALLAYERSETUSAGE', w.H(set), 'AXIS2', right ? 'POSITIVE' : 'NEGATIVE', round(w.u(right ? -th / 2 : th / 2)), ...(w.v4 ? [null] : []));
 }
 
+const lineFallbacks = new Set();
+/** The location lines walls fell back to because their new type has no core; reading empties the list. */
+export function takeLineFallbacks() { const list = [...lineFallbacks]; lineFallbacks.clear(); return list; }
+
 /**
  * Change a wall. `changes`: a, b (plan points, mm), typeKey, baseOffset, topLevel (GlobalId or ''), topOffset, height
  * (a fixed height; sets topLevel ''), extSide. carryJoined: walls whose end sat on a moved end move with it.
@@ -673,7 +682,14 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
   // outside flips — the centre line moves over by the difference, and a straight neighbour at a corner meets it again
   const bulgeChanged = Number.isFinite(changes.bulge) && Math.abs(changes.bulge - (wall.bulge || 0)) > 1e-12;
   if (bulgeChanged) checkBulge(changes.bulge);
-  const just = JUSTIFICATIONS.includes(changes.justification) ? changes.justification : wall.justification;
+  let just = JUSTIFICATIONS.includes(changes.justification) ? changes.justification : wall.justification;
+  // A core location line on a type with no core: the finish line on the same side takes over (centre for core centre).
+  // The shift below is then worked out from that finish line on both types, so the wall keeps its place.
+  let lineWas = null;
+  if (CORELESS_LINE[just]) {
+    const next = changes.typeKey ? wallType(changes.typeKey, w) : wall.assembly;
+    if (next && !hasCore(next)) { lineWas = just; just = CORELESS_LINE[just]; lineFallbacks.add(just); }
+  }
   // 0.14.x FX.1069: two thicknesses. changes.taper = { ts, te [, fix] } makes (or changes) the taper; null goes back to the type's one thickness.
   // The straight face stays where it is, so the centre line (the middle of the straight face and the mean free face) moves over, the same way it does
   // when a wall gets thicker on its location line: the joined walls follow (squareMove).
@@ -684,9 +700,14 @@ export function updateWall(w, guid, changes = {}, { carryJoined = true, previous
     if (ty?.mayVary === false) throw Object.assign(new Error(tr('wall.taper.err.locked')), { key: 'wall.taper.err.locked' });
     if (!ty || !layersAtEnds(ty.layers, wall.ts, wall.te)) throw Object.assign(new Error(tr('wall.taper.err.layers')), { key: 'wall.taper.err.layers' });
   }
-  if (!changes.a && !changes.b && (just !== 'center' || (tap && Math.abs(tap.shift) > 1e-6))) {
+  if (!changes.a && !changes.b && (just !== 'center' || lineWas || (tap && Math.abs(tap.shift) > 1e-6))) {
     const ty = changes.typeKey ? wallType(changes.typeKey, w) : null, tNew = wall.ts && !tap ? wall.t : ty ? typeThickness(ty) : wall.t;
-    const shift = tap ? tap.shift : locationOffset(just, wall.t, wall.extSide, previousType || wall.assembly) - locationOffset(just, tNew, changes.extSide || wall.extSide, ty || wall.assembly);
+    let from = locationOffset(just, wall.t, wall.extSide, previousType || wall.assembly), to = locationOffset(just, tNew, changes.extSide || wall.extSide, ty || wall.assembly);
+    if (!Number.isFinite(from) || !Number.isFinite(to)) {   // never a missing core counted as 0
+      const alt = CORELESS_LINE[just] || 'center';
+      from = locationOffset(alt, wall.t, wall.extSide); to = locationOffset(alt, tNew, changes.extSide || wall.extSide);
+    }
+    const shift = tap ? tap.shift : from - to;
     if (Math.abs(shift) > 1e-6) {
       const g = wallGeom(wall);
       a = g.at(0, shift); b = g.at(g.L, shift);
@@ -1096,6 +1117,7 @@ export function writeWallShape(w, wall, poly, host = w.hostIndex()) {
     const nq = w.readPset(op, 'CadCraft_Niche');   // MW.46: a niche takes width × height × depth off the volume; the side area is unchanged
     if (nq) { openVol += Number(nq.Width) * w.unitMm * Number(nq.Height) * w.unitMm * Number(nq.Depth) * w.unitMm; continue; }
     const q = w.readPset(op, 'CadCraft_Opening');
+    if (w.readPset(op, 'CadCraft_JoinOpening')) continue;   // MW.1531: joins take their volume off at the end of the step (joins-model.js)
     if (q?.Kind === 'adopted') stretchAdopted(w, op, q, wall.t);
     if (!q) {   // MW.46: another program's box recess is a niche too
       const f = host.fills?.has(op) ? null : foreignNiche(w, w.api.GetLine(w.mid, op, false), wall);

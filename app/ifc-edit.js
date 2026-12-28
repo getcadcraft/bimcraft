@@ -45,14 +45,26 @@ import { withReportedClasses, restoreDrawnClasses } from './report-as-core.js'; 
 import { IfcPlacer, undoJournal } from './ifc-place.js';
 import { IfcElements } from './ifc-elements.js';
 import { ModelWriter, atomic } from './model-write.js';
+import { followSolidSources } from './cutters-model.js';   // MW.1424
+import { followHosts } from './wall-host.js';   // MW.1653
+import { followJoins } from './joins-model.js';   // MW.1531
 import { pinGuard } from './pin-core.js';
-import { ids } from './ifc-util.js';
+import { ids, isTextType } from './ifc-util.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
+import { editOption, replayEditing } from './design-option-read.js';   // MW.1407: a step is stamped with the design option it was made in
 import { t } from "./i18n.js";
 
 export const EDITABLE_ATTRS = ['Name', 'Description', 'ObjectType', 'Tag'];
 const ATTR_TYPE = { Name: 'IFCLABEL', Description: 'IFCTEXT', ObjectType: 'IFCLABEL', Tag: 'IFCIDENTIFIER' };
 const NUMERIC = /REAL|INTEGER|MEASURE|NUMERIC|COUNT|RATIO|TIMESTAMP/;
+
+/** Two journals of one change as one (the second ran after the first). */
+function joinedJournal(a, b) {
+  if (!b) return a;
+  const before = new Map(a.before);
+  for (const [id, line] of b.before) if (!before.has(id) && !a.created.includes(id)) before.set(id, line);
+  return { created: [...a.created, ...b.created], before, retyped: [...(a.retyped || []), ...(b.retyped || [])] };
+}
 
 /** MW.531: two steps merge only when the same maker made both. */
 const sameBy = (a, b) => (a ? (a.kind + ':' + (a.id || a.name)) : '') === (b ? (b.kind + ':' + (b.id || b.name)) : '');
@@ -88,13 +100,18 @@ export class IfcEditor {
   get canRedo() { return this.undone.length > 0; }
 
   /** A new change: recorded, and what could be redone is gone. */
-  record(c) { c.serial = ++this.serial; this.changes.push(c); this.undone = []; return c; }
+  record(c) {
+    c.serial = ++this.serial;
+    const o = editOption();   // MW.1407: `option` = made while editing this option (none: the main model). The change list only, never the file.
+    if (o) c.option = { set: o.set, option: o.option };
+    this.changes.push(c); this.undone = []; return c;
+  }
 
   /** PY.1: fold every change recorded since `mark` (the length of `changes` then) into ONE undo step, so a script's edits undo and redo together. → the step. */
   group(mark, label) {
     const kids = this.changes.splice(mark);
     if (kids.length < 2) { this.changes.push(...kids); return kids[0] || null; }
-    const g = { kind: 'group', label, verb: '', id: null, serial: kids[kids.length - 1].serial, journal: [], children: kids };   // journal: [] = "rebuild the view" for the app's undo
+    const g = { kind: 'group', label, verb: '', id: null, serial: kids[kids.length - 1].serial, journal: [], children: kids, ...(kids[0].option ? { option: kids[0].option } : {}) };   // journal: [] = "rebuild the view" for the app's undo
     this.changes.push(g);
     return g;
   }
@@ -120,10 +137,12 @@ export class IfcEditor {
   setProperty(elementId, ref, value, { record = true } = {}) {
     const api = this.api, mid = this.mid;
     const prop = api.GetLine(mid, ref.propId, false);
-    if (!prop || !prop.NominalValue) throw new Error(t('ifcedit.err.single_value'));
-    const old = prop.NominalValue.value;
-    const typed = this.typedValue(prop.NominalValue, value);
-    if (typed.value === old) return false;
+    if (!prop || (!prop.NominalValue && !ref.emptyType && !ref.choices)) throw new Error(t('ifcedit.err.single_value'));
+    const blank = value === null || value === undefined || value === '';
+    const old = ref.choices ? String(prop.EnumerationValues?.[0]?.value ?? '') || null : prop.NominalValue?.value ?? null;
+    // '' empties a picked value, and a value that was empty to begin with
+    const typed = blank && (ref.choices || ref.emptyType) ? null : this.typedValue(prop.NominalValue || { name: ref.valueType }, value);
+    if ((typed?.value ?? null) === old) return false;
     this.index();
 
     let psetId = ref.psetId;
@@ -132,18 +151,19 @@ export class IfcEditor {
 
     if ((this.propRefs.get(ref.propId) || 0) > 1) {
       // Shared value: give this property set its own copy.
-      const copy = api.CreateIfcEntity(mid, prop.type, prop.Name, prop.Description, typed, prop.Unit);
+      const copy = ref.choices ? api.CreateIfcEntity(mid, prop.type, prop.Name, prop.Description, typed ? [typed] : null, prop.EnumerationReference)
+        : api.CreateIfcEntity(mid, prop.type, prop.Name, prop.Description, typed, prop.Unit);
       api.WriteLine(mid, copy);
       pset.HasProperties = pset.HasProperties.map((h) => (h.value === ref.propId ? new this.W.Handle(copy.expressID) : h));
       api.WriteLine(mid, pset);
       this.propRefs.set(ref.propId, this.propRefs.get(ref.propId) - 1);
       this.propRefs.set(copy.expressID, 1);
     } else {
-      prop.NominalValue = typed;
+      if (ref.choices) prop.EnumerationValues = typed ? [typed] : null; else prop.NominalValue = typed;
       api.WriteLine(mid, prop);
     }
     if (record) {
-      this.record({ kind: 'prop', id: elementId, ref: { ...ref, psetId }, setName: ref.setName, propName: ref.propName, old, value: typed.value, fromType: !!ref.fromType });
+      this.record({ kind: 'prop', id: elementId, ref: { ...ref, psetId }, setName: ref.setName, propName: ref.propName, old, value: typed?.value ?? null, fromType: !!ref.fromType });
     }
     return true;
   }
@@ -176,6 +196,7 @@ export class IfcEditor {
   swapItem(id, item, opts = {}, { record = true, what = 'swap' } = {}) {
     this.assertOpen();
     const r = this.placer().swap(id, item, opts);
+    r.journal = joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid));   // MW.1424: the swapped item may cut
     this.reindex();
     if (record) this.record({ kind: what, id, label: item.name, journal: r.journal, old: opts.oldName || null, value: item.name + (item.version ? ' v' + item.version : ''), again: { item, opts, what } });
     return r;
@@ -190,6 +211,9 @@ export class IfcEditor {
     { const w = new ModelWriter(this.W, this.api, this.mid); for (const id of list) pinGuard(w, this.now(id)); }
     const r = this.elements().remove(list.map((id) => this.now(id)));
     if (!r.removed.length) return r;
+    r.journal = joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid));   // MW.1424: a deleted cutting source
+    r.journal = joinedJournal(r.journal, followJoins(this.W, this.api, this.mid));   // MW.1531: joins of what went
+    r.journal = joinedJournal(r.journal, followHosts(this.W, this.api, this.mid));   // MW.1653: walls hosted on a wall that went
     this.reindex();
     if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: list } });
     return r;
@@ -284,7 +308,7 @@ export class IfcEditor {
     }
     const id = this.now(c.id);
     let n;
-    try {
+    try { replayEditing(c.option, () => {   // MW.1407: what the replay makes goes where the step was made, not where editing is now
       if (c.kind === 'attr') { this.setAttribute(id, c.attr, c.value, { record: false }); n = { ...c, id }; }
       else if (c.kind === 'prop') { this.setPropertyRaw({ ...c, id }, c.value); n = { ...c, id }; }
       else if (c.kind === 'place') {
@@ -294,7 +318,7 @@ export class IfcEditor {
         n = { ...c, id: r.id, journal: r.journal };
       } else if (c.kind === 'remove') {
         const r = this.elements().remove(c.again.ids.map((x) => this.now(x)));
-        n = { ...c, journal: r.journal };
+        n = { ...c, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
       } else if (c.kind === 'paste') {
         const r = this.elements().paste(c.again.snap, c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
@@ -305,8 +329,8 @@ export class IfcEditor {
         // the change makes its elements with the same GlobalIds again: later changes that named the old ids find the new ones
         for (const [g, oldId] of c.made || []) { const nid = r.made?.get(g); if (nid && nid !== oldId) this.moved.set(oldId, nid); }
         n = { ...c, id: r.id ?? c.id, ids: r.ids ?? c.ids, made: r.made, journal: r.journal, result: r };
-      } else { const r = this.placer().swap(id, c.again.item, c.again.opts); n = { ...c, id, journal: r.journal }; }
-    } catch (e) { this.undone.push(c); throw e; }
+      } else { const r = this.placer().swap(id, c.again.item, c.again.opts); n = { ...c, id, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) }; }
+    }); } catch (e) { this.undone.push(c); throw e; }
     this.reindex();
     this.changes.push(n);
     this.undone = keep;
@@ -329,7 +353,7 @@ export class IfcEditor {
     const pset = this.api.GetLine(this.mid, c.ref.psetId, false);
     for (const h of pset.HasProperties || []) {
       const p = this.api.GetLine(this.mid, h.value, false);
-      if (p && p.Name && p.Name.value === c.propName && p.NominalValue) {
+      if (p && p.Name && p.Name.value === c.propName && (p.NominalValue || c.ref.emptyType || c.ref.choices)) {
         this.setProperty(c.id, { ...c.ref, propId: h.value }, value === null ? '' : value, { record: false });
         return;
       }
@@ -343,15 +367,15 @@ export class IfcEditor {
       const s = String(raw).trim().toLowerCase();
       value = ['yes', 'true', 't', '1'].includes(s) ? true : ['no', 'false', 'f', '0'].includes(s) ? false : null;
       if (value === null) throw new Error(t('ifcedit.err.yesno'));
-    } else if (NUMERIC.test(name)) {
+    } else if (!isTextType(name) && NUMERIC.test(name)) {
       value = Number(String(raw).trim());
       if (!Number.isFinite(value) || String(raw).trim() === '') throw new Error(t('ifcedit.err.number'));
       if (/INTEGER|COUNT/.test(name) && !Number.isInteger(value)) throw new Error(t('ifcedit.err.whole'));
     } else {
       value = String(raw);
     }
-    const t = this.W[name];
-    return t !== undefined ? this.api.CreateIfcType(this.mid, t, value) : { ...current, value };
+    const code = this.W[name];   // not `t`: that hid the t() the refusals above call, so they threw a ReferenceError
+    return code !== undefined ? this.api.CreateIfcType(this.mid, code, value) : { ...current, value };
   }
 
   /** Reference counts and pset → relation map, built once per model. */
@@ -410,4 +434,25 @@ export class IfcEditor {
     this.relsByPset.set(copy.expressID, [rel.expressID]);
     return copy.expressID;
   }
+}
+
+// MW.1481: every change of the model, undo and redo is one line of Help > Activity log, under the change's own label and with its time.
+for (const name of ['setAttribute', 'setProperty', 'placeItem', 'placeLike', 'swapItem', 'removeElements', 'pasteElements', 'modelChange', 'undo', 'redo']) {
+  const run = IfcEditor.prototype[name];
+  IfcEditor.prototype[name] = function logged(...args) {
+    const L = globalThis.ccAboutLog;
+    if (!L?.step || this.logging) return run.apply(this, args);
+    const t0 = performance.now(), last = this.changes[this.changes.length - 1], n = this.changes.length;
+    let out;
+    this.logging = true;
+    try { out = run.apply(this, args); } finally { this.logging = false; }
+    const c = name === 'undo' || name === 'redo' ? out : this.changes.length !== n || this.changes[this.changes.length - 1] !== last ? this.changes[this.changes.length - 1] : null;
+    if (c) {
+      let what = c.label || c.propName || c.attr || c.kind;
+      if (c.verb) what = what + ' ' + c.verb;   // as the change list words it: "Roof deleted"
+      else if (c.kind === 'remove' || c.kind === 'paste') what = L.word('shell.actlog.step.' + c.kind, { what });   // the label alone names only the element
+      L.step(name === 'undo' || name === 'redo' ? L.word('shell.actlog.step.' + name, { what }) : what, '', { since: t0 }).end();
+    }
+    return out;
+  };
 }

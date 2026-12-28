@@ -10,6 +10,11 @@
  *     add() takes the finished frame's canvas (any size: it is drawn at w × h) and waits when the encoder is busy.
  *
  * w and h are made even (VP8/VP9 4:2:0 need it); key frames every 2 seconds (a cluster each, so players seek).
+ *
+ * Sound (MW.1333): createVideoSink({…, audio: {sampleRate: 48000, channels: 1 | 2, pcm: [Float32Array per channel], fadeOut?}})
+ *   writes a sound track with the browser's own AudioEncoder at finish(): the sound is cut (or filled with silence) to the
+ *   pictures added, with a fade over the last `fadeOut` seconds. Opus in WebM; AAC in MP4, else Opus in MP4.
+ *   audioSupport('webm' | 'mp4', channels) → {codec, id} | null. No sound for the ZIP. Without `audio` nothing changes.
  */
 import { WebmWriter, zipStored } from './webm.js';
 import { Mp4Writer } from './mp4.js';
@@ -44,6 +49,83 @@ export async function videoSupport(w, h, fps) {
   return { webm: null, mp4 };
 }
 
+export const SOUND_RATE = 48000;
+const soundConfig = (codec, channels) => ({ codec, sampleRate: SOUND_RATE, numberOfChannels: channels, bitrate: channels > 1 ? 160000 : 96000, ...(codec === 'mp4a.40.2' ? { aac: { format: 'aac' } } : {}) });   // i18n-ignore: codec strings
+
+export async function audioSupport(kind, channels = 2) {
+  const AE = globalThis.AudioEncoder;
+  if (!AE || !globalThis.AudioData || (kind !== 'webm' && kind !== 'mp4')) return null;
+  for (const c of kind === 'mp4' ? [{ codec: 'mp4a.40.2', id: 'mp4a' }, { codec: 'opus', id: 'Opus' }] : [{ codec: 'opus', id: 'A_OPUS' }]) {   // i18n-ignore: codec strings
+    try { const r = await AE.isConfigSupported(soundConfig(c.codec, channels)); if (r && r.supported) return c; } catch { /* not this one */ }
+  }
+  return null;
+}
+
+/** The sound exactly `samples` long (cut, or filled with silence), fading to nothing over the last `fade` samples. */
+export function fitSound(pcm, samples, fade = 0) {
+  return pcm.map((ch) => {
+    const out = new Float32Array(samples);
+    out.set(ch.length > samples ? ch.subarray(0, samples) : ch);
+    const n = Math.min(samples, Math.round(fade));
+    for (let i = 0; i < n; i++) out[samples - n + i] *= n > 1 ? (n - 1 - i) / (n - 1) : 0;
+    return out;
+  });
+}
+
+/** The OpusHead record (RFC 7845 §5.1) when the encoder does not hand one over. */
+export function opusHead(channels, preSkip = 312, rate = SOUND_RATE) {
+  const b = new Uint8Array(19), v = new DataView(b.buffer);
+  b.set(new TextEncoder().encode('OpusHead'));
+  b[8] = 1; b[9] = channels; v.setUint16(10, preSkip, true); v.setUint32(12, rate, true);
+  return b;
+}
+
+/**
+ * Encode `audio` for a video of `seconds` → {codec, packets: [{data, samples}], head, preSkip, config, samples, channels}.
+ * Opus: the lead-in the encoder adds (pre-skip) is covered by extra samples at the end, so what is heard is as long as the pictures.
+ */
+async function encodeSound(audio, seconds, sup) {
+  if (audio.sampleRate !== SOUND_RATE) throw new Error('sound: 48 kHz');   // i18n-ignore: a programming error
+  const channels = Math.min(2, Math.max(1, audio.pcm.length)), samples = Math.round(seconds * SOUND_RATE);
+  const pcm = fitSound(audio.pcm.slice(0, channels), samples, (audio.fadeOut || 0) * SOUND_RATE);
+  const opus = sup.codec === 'opus', FRAME = opus ? 960 : 1024;
+  const feed = opus ? Math.ceil((samples + 312 + 648) / FRAME) * FRAME : samples;
+  const packets = [];
+  let failed = null, description = null;
+  const enc = new AudioEncoder({
+    output(chunk, meta) {
+      const b = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(b);
+      const d = meta?.decoderConfig?.description;
+      if (d && !description) description = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)) : new Uint8Array(d.slice(0));
+      packets.push({ data: b, samples: FRAME });
+    },
+    error(e) { failed = e; },
+  });
+  enc.configure(soundConfig(sup.codec, channels));
+  for (let at = 0; at < feed && !failed; at += FRAME) {
+    const n = Math.min(FRAME, feed - at), data = new Float32Array(n * channels);
+    for (let c = 0; c < channels; c++) if (at < samples) data.set(pcm[c].subarray(at, Math.min(samples, at + n)), c * n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: SOUND_RATE, numberOfFrames: n, numberOfChannels: channels, timestamp: Math.round((at * 1e6) / SOUND_RATE), data });
+    try { enc.encode(ad); } finally { ad.close(); }
+    while (enc.encodeQueueSize > 50) await new Promise((r) => setTimeout(r, 5));
+  }
+  await enc.flush();
+  enc.close();
+  if (failed) throw failed;
+  let head = null, preSkip = 0;
+  if (opus) {
+    head = description && description.length >= 19 && String.fromCharCode(...description.subarray(0, 8)) === 'OpusHead' ? description : opusHead(channels);   // i18n-ignore: the record's name
+    preSkip = head[10] | (head[11] << 8);
+    // only the packets that are needed: the lead-in plus the sound
+    packets.length = Math.min(packets.length, Math.ceil((samples + preSkip) / FRAME));
+  } else {
+    if (!description) throw new Error('no-sound-encoder');
+    head = description;
+  }
+  return { codec: sup.codec, packets, head, preSkip, samples, channels };
+}
+
 /** A canvas of exactly w × h holding the frame (the renderer's canvas is the right size already; this copes when not). */
 function frameCanvas(src, w, h, keep) {
   if (src.width === w && src.height === h) return src;
@@ -52,13 +134,20 @@ function frameCanvas(src, w, h, keep) {
   return c;
 }
 
-export async function createVideoSink({ kind = 'webm', w, h, fps = 30, app = 'CadCraft' } = {}) {
+export async function createVideoSink({ kind = 'webm', w, h, fps = 30, app = 'CadCraft', audio = null } = {}) {
   w = even(w); h = even(h);
   const keep = {};
+  let soundSup = null, made = 0;
+  if (audio && kind !== 'png') {
+    soundSup = await audioSupport(kind, Math.min(2, Math.max(1, audio.pcm.length)));
+    if (!soundSup) throw new Error('no-sound-encoder');
+  }
+  const soundFor = () => encodeSound(audio, made / fps, soundSup);
   if (kind === 'webm') {
     const sup = await videoSupport(w, h, fps);
     if (!sup.webm) throw new Error('no-encoder');
-    const writer = new WebmWriter({ codec: sup.webm.id, width: w, height: h, fps, app });
+    const track = soundSup ? { channels: Math.min(2, Math.max(1, audio.pcm.length)), sampleRate: SOUND_RATE, head: opusHead(1), preSkip: 312 } : null;
+    const writer = new WebmWriter({ codec: sup.webm.id, width: w, height: h, fps, app, audio: track });
     let failed = null;
     const enc = new VideoEncoder({
       output(chunk) {
@@ -76,11 +165,18 @@ export async function createVideoSink({ kind = 'webm', w, h, fps = 30, app = 'Ca
         while (enc.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 10));
         const vf = new VideoFrame(frameCanvas(canvas, w, h, keep), { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
         try { enc.encode(vf, { keyFrame: i % Math.max(1, Math.round(fps * 2)) === 0 }); } finally { vf.close(); }
+        made = Math.max(made, i + 1);
       },
       async finish() {
         await enc.flush();
         enc.close();
         if (failed) throw failed;
+        if (track) {
+          const s = await soundFor();
+          track.head = s.head; track.preSkip = s.preSkip; track.channels = s.channels;
+          const discard = Math.max(0, ((s.packets.length * 960 - s.preSkip - s.samples) * 1e9) / SOUND_RATE);
+          s.packets.forEach((p, i) => writer.addAudio(p.data, i * 20, i === s.packets.length - 1 ? discard : 0));
+        }
         return { blob: new Blob([writer.finish()], { type: 'video/webm' }), ext: 'webm', mime: 'video/webm' };   // i18n-ignore: media types
       },
       abort() { try { enc.close(); } catch { /* already closed */ } },
@@ -112,12 +208,19 @@ export async function createVideoSink({ kind = 'webm', w, h, fps = 30, app = 'Ca
         while (enc.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 10));
         const vf = new VideoFrame(frameCanvas(canvas, w, h, keep), { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
         try { enc.encode(vf, { keyFrame: i % Math.max(1, Math.round(fps * 2)) === 0 }); } finally { vf.close(); }
+        made = Math.max(made, i + 1);
       },
       async finish() {
         await enc.flush();
         enc.close();
         if (failed) throw failed;
         if (!writer) throw new Error('no-encoder');
+        if (soundSup) {
+          const s = await soundFor();
+          writer.audio = { codec: soundSup.id, channels: s.channels, sampleRate: SOUND_RATE, config: s.head, preSkip: s.preSkip };
+          writer.audioSamples = s.samples;
+          for (const p of s.packets) writer.addAudio(p.data, p.samples);
+        }
         return { blob: new Blob([writer.finish()], { type: 'video/mp4' }), ext: 'mp4', mime: 'video/mp4' };   // i18n-ignore: media types
       },
       abort() { try { enc.close(); } catch { /* already closed */ } },

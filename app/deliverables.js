@@ -24,6 +24,7 @@ import { ModelWriter } from './model-write.js';
 import { ids } from './ifc-util.js';
 import { readSheets } from './views-model.js';
 import { PSET as RESP_PSET, FORMAT as RESP_FORMAT, readResponsibilities, cleanTable, newId, q, parseCsv } from './responsibilities.js';
+import { pruneInto } from './date-schedules.js';   // MW.1417
 
 export const PSET = 'CadCraft_Deliverables', FORMAT = 'cadcraft-deliverables 1';
 export const KINDS = ['sheet', 'schedule', 'model', 'report', 'document'];
@@ -106,12 +107,16 @@ export function saveOp(raw, { parties = null } = {}) {
     return w.run(() => {
       const pid = projectId(w);
       if (pid === null) throw fail('dlv.err.noproject');
+      const wasItems = readDeliverables(w).deliverables;   // MW.1417
+      let gone = null;
       if (parties) {
         const tb = readResponsibilities(w);
+        gone = { was: tb.parties, now: parties };
         const next = cleanTable({ ...tb, parties: parties.map(({ id, name, role }) => ({ id, name, role })) }).table;
         w.upsertPset(pid, RESP_PSET, [['Table', 'IFCTEXT', JSON.stringify({ format: 'cadcraft-responsibilities', version: 1, ...next })], ['Format', 'IFCLABEL', RESP_FORMAT]]);
       }
       w.upsertPset(pid, PSET, [['Data', 'IFCTEXT', dataText(r.data)], ['Format', 'IFCLABEL', FORMAT]]);
+      pruneInto(w, { parties: gone, items: { was: wasItems, now: r.data.deliverables } });   // MW.1417: what is deleted leaves the date schedules
       return { id: pid, ids: [pid], made: new Map(), data: r.data };
     });
   };

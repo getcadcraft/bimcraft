@@ -43,7 +43,7 @@ Every element has a short number, six digits from 100001 up, to say over the pho
 
 ## Property sets of your own
 
-At the end of {{ui:Properties}} there is a block **Property sets of your own**. With one or more elements selected it has **Put a set on these**, **Take off**, **Select by set** and **Edit sets…**, and a list of categories and types with **Put the set on all of these**; a field of a set the elements carry is a box you type in, and with several elements selected one edit fills all of them in one undo step. A box that says *(different)* means the elements differ. The full steps are in [Property sets of your own](topic:edit-ifc-properties).
+At the end of {{ui:Properties}} there is a block **Property sets of your own**. With one or more elements selected it has **Put a set on these**, **Take off**, **Select by set** and **Edit sets…**, and a list of categories and types with **Put the set on all of these**; a field of a set the elements carry is a box you type in, and with several elements selected one edit fills all of them in one undo step. A box that says *(different)* means the elements differ. The full steps are in [Property sets of your own](topic:edit-ifc-properties). The editor of sets also reads and writes a shared parameter text file.
 
 ## Copy a value
 
@@ -78,6 +78,10 @@ What the import does:
 - Rows do not make new elements, nothing here changes shapes or positions, and there is no live link to the file: bring it back each time.
 
 For example, with four doors marked D1 to D4: send them out, type `EI30` in the `Pset_DoorCommon.FireRating` cells of D1 and D2, change the Mark cell of D4 to `D-04`, save, and bring the file back. The report counts 3 changes; {{ui:Apply}} writes them, and one {{ui:Undo}} takes all three back.
+
+## Status, cost and dates from a file
+
+Elements given values from a status file carry them under `CadCraft_WorkStatus` (Status, Cost, Start, Finish, Source, ReadOn): see [Status, cost and dates from another system](topic:4d-schedule#status-cost-and-dates-from-another-system).
 
 ## Level and material
 

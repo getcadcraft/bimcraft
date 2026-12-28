@@ -31,6 +31,7 @@ function body(blocks) {
   for (const b of blocks) {
     if (b.t === 'h') out.push(para(runs(b.runs), `<w:pStyle w:val="Heading${Math.min(4, b.level)}"/>`));
     else if (b.t === 'p') out.push(para(runs(b.runs)));
+    else if (b.t === 'pagebreak') out.push(para('<w:r><w:br w:type="page"/></w:r>'));
     else if (b.t === 'quote') out.push(para(runs(b.runs, { i: true }), '<w:ind w:left="567"/>'));
     else if (b.t === 'hr') out.push(para('', '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>'));
     else if (b.t === 'ul' || b.t === 'ol') b.items.forEach((it, i) => out.push(para('<w:r><w:t xml:space="preserve">' + (b.t === 'ul' ? '•' : (i + 1) + '.') + '</w:t></w:r><w:r><w:tab/></w:r>' + runs(it), '<w:pStyle w:val="ListParagraph"/><w:tabs><w:tab w:val="left" w:pos="567"/></w:tabs><w:ind w:left="567" w:hanging="425"/>')));

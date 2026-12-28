@@ -23,7 +23,7 @@
 import { ModelWriter } from './model-write.js';
 import { ids, val } from './ifc-util.js';
 import { fromPhoto, SIZE } from './photo-material.js';
-import { pngBytes } from './render/pt-output.js';
+import { pngBytes } from './render/png-bytes.js';
 import { setDocumentMaterials, documentMaterials } from './render/materials.js';
 
 export const PSET = 'CadCraft_PhotoMaterials';

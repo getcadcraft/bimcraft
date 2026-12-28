@@ -15,6 +15,7 @@
  * Concrete; Pset_RampCommon (RequiredSlope, IsExternal false), Pset_RampFlightCommon on each flight (ClearWidth, Slope in
  * radians, the project's angle unit); CadCraft_Ramp (StartX, StartY, Angle, Width, Rise (fixed), TopLevel, Mode slope | length,
  * Slope (run per unit of rise), Length, Thickness, MaxRise, Landing, RiseUsed, RunUsed, Steep).
+ * MW.1183: CadCraft_Ramp Base = the height of the foot above the level's floor (the upper half of a split ramp), absent when 0.
  * Follows its top level's height: syncRamps (res-follow.js).
  *
  *   RAMP_DEFAULTS, rampLayout(spec, rise) → { pieces: [{ kind: 'flight' | 'landing', s0, s1, z0, z1 }], run, slope, steep,
@@ -79,13 +80,14 @@ export function readRamps(w) {
     if (!ps) continue;
     const mm = (v) => (Number(v) || 0) * w.unitMm;
     out.push({
-      id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id), start: [mm(ps.StartX), mm(ps.StartY)], angle: Number(ps.Angle) || 0,
+      id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), name: val(w.api.GetLine(w.mid, id, false).Name) || '', storey: so.get(id), start: [mm(ps.StartX), mm(ps.StartY)], angle: Number(ps.Angle) || 0,
       width: mm(ps.Width), rise: mm(ps.Rise), topLevel: String(ps.TopLevel || ''), mode: ps.Mode === 'length' ? 'length' : ps.Mode === 'angle' ? 'angle' : 'slope', slope: Number(ps.Slope) || 12,
       shape: ps.Shape === 'curved' ? 'curved' : 'straight', radius: mm(ps.Radius), dir: ps.Dir === 'cw' ? 'cw' : 'ccw', sweep: Number(ps.Sweep) || 0, sweepUsed: Number(ps.SweepUsed) || 0, innerSlope: Number(ps.InnerSlope) || 0,
       length: mm(ps.Length), thickness: mm(ps.Thickness), maxRise: mm(ps.MaxRise), landing: mm(ps.Landing), riseUsed: mm(ps.RiseUsed), runUsed: mm(ps.RunUsed),
       steep: String(ps.Steep) === 'true', parts: aggKids(w, id),
       kind: isKind(String(ps.Kind || '')) ? String(ps.Kind) : '', ruleSet: ['us', 'intl', 'own'].includes(String(ps.RuleSet || '')) ? String(ps.RuleSet) : 'us',
       own: readOwn(ps, mm), driveMax: Number(ps.DriveMax) > 0 ? Number(ps.DriveMax) : DRIVE_START.driveMax, easing: Number(ps.Easing) > 0 ? mm(ps.Easing) : DRIVE_START.easing,
+      base: mm(ps.Base),
       cut: ps.Cut === true || /^(\.?T\.?|true)$/i.test(String(ps.Cut ?? '')), headroom: Number(ps.Headroom) > 0 ? mm(ps.Headroom) : RAMP_DEFAULTS.headroom,
     });
   }
@@ -106,7 +108,7 @@ function aggKids(w, id) {
 function riseOf(w, r) {
   if (r.topLevel) {
     const L = readLevels(w), me = L.find((l) => l.id === r.storey), top = L.find((l) => l.guid === r.topLevel);
-    if (me && top && top.elevation > me.elevation) return top.elevation - me.elevation;
+    if (me && top && top.elevation > me.elevation + (r.base || 0)) return top.elevation - me.elevation - (r.base || 0);   // MW.1183: a ramp split in two starts above its floor
   }
   return r.rise > 0 ? r.rise : 0;
 }
@@ -134,7 +136,7 @@ function writeRamp(w, r0) {
       // 0.12.1 DOME.13: a helical flight is a closed faceted solid (model-ramp-curve.js); a landing an annulus sector, extruded down
       const t = r.thickness;
       if (pc.kind === 'flight') {
-        id = w.make('IFCRAMPFLIGHT', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['SPIRAL'] : []));
+        id = w.make('IFCRAMPFLIGHT', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, r.base || 0, 0)), null, null, ...(w.v4 ? ['SPIRAL'] : []));
         const mesh = curvedFlightMesh(L, pc, t), P = mesh.verts.map((v) => w.H(w.point3(round(w.u(v[0])), round(w.u(v[1])), round(w.u(v[2]))))), TRUE = w.T('IFCBOOLEAN', true);
         const faces = mesh.faces.map((f) => w.H(w.make('IFCFACE', [w.H(w.make('IFCFACEOUTERBOUND', w.H(w.make('IFCPOLYLOOP', f.map((i) => P[i]))), TRUE))])));
         w.setShape(id, [w.rep('body', 'Body', 'Brep', [w.make('IFCFACETEDBREP', w.H(w.make('IFCCLOSEDSHELL', faces)))])]);
@@ -142,7 +144,7 @@ function writeRamp(w, r0) {
         w.upsertPset(id, 'Pset_RampFlightCommon', [['ClearWidth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.width))], ['Slope', 'IFCPLANEANGLEMEASURE', round(Math.atan(dz / (L.radius * phi)), 9)]]);
         w.upsertQto(id, 'Qto_RampFlightBaseQuantities', [['Length', 'length', flightLength(L.radius, phi, dz)], ['Width', 'length', r.width], ['GrossVolume', 'volume', sectorArea(L.inner, L.outer, phi) * t]]);
       } else {
-        id = w.make('IFCSLAB', w.guid(), w.ownerHistory(), name, null, name, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, 'LANDING');
+        id = w.make('IFCSLAB', w.guid(), w.ownerHistory(), name, null, name, w.H(w.placeAt(lp, 0, 0, r.base || 0, 0)), null, null, 'LANDING');
         w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile(curvedLandingOutline(L, pc)), pc.z0 - t, t)])]);
         w.upsertQto(id, 'Qto_SlabBaseQuantities', [['Width', 'length', t], ['GrossArea', 'area', sectorArea(L.inner, L.outer, pc.f1 - pc.f0)]]);
       }
@@ -151,7 +153,7 @@ function writeRamp(w, r0) {
       continue;
     }
     if (pc.kind === 'flight') {
-      id = w.make('IFCRAMPFLIGHT', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, ...(w.v4 ? ['STRAIGHT'] : []));
+      id = w.make('IFCRAMPFLIGHT', w.guid(), w.ownerHistory(), name, null, null, w.H(w.placeAt(lp, 0, 0, r.base || 0, 0)), null, null, ...(w.v4 ? ['STRAIGHT'] : []));
       const o = L.P(pc.s0, r.width / 2);   // the left edge at the flight's foot; the profile is extruded to the right
       const len = pc.s1 - pc.s0, t = r.thickness;
       const prof = w.profile([[0, 0], [len, pc.z1 - pc.z0], [len, pc.z1 - pc.z0 - t], [0, -t]]);
@@ -159,7 +161,7 @@ function writeRamp(w, r0) {
       w.upsertPset(id, 'Pset_RampFlightCommon', [['ClearWidth', 'IFCPOSITIVELENGTHMEASURE', round(w.u(r.width))], ['Slope', 'IFCPLANEANGLEMEASURE', round(Math.atan((pc.z1 - pc.z0) / len), 9)]]);
       w.upsertQto(id, 'Qto_RampFlightBaseQuantities', [['Length', 'length', Math.hypot(len, pc.z1 - pc.z0)], ['Width', 'length', r.width], ['GrossVolume', 'volume', Math.hypot(len, pc.z1 - pc.z0) * r.width * t]]);
     } else {
-      id = w.make('IFCSLAB', w.guid(), w.ownerHistory(), name, null, name, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, 'LANDING');
+      id = w.make('IFCSLAB', w.guid(), w.ownerHistory(), name, null, name, w.H(w.placeAt(lp, 0, 0, r.base || 0, 0)), null, null, 'LANDING');
       const q = [L.P(pc.s0, -r.width / 2), L.P(pc.s1, -r.width / 2), L.P(pc.s1, r.width / 2), L.P(pc.s0, r.width / 2)];
       w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile(q), pc.z0 - r.thickness, r.thickness)])]);
       w.upsertQto(id, 'Qto_SlabBaseQuantities', [['Width', 'length', r.thickness], ['GrossArea', 'area', (pc.s1 - pc.s0) * r.width]]);
@@ -175,7 +177,7 @@ function writeRamp(w, r0) {
       for (const side of [1, -1]) {
         const o = L.P(pc.s0, side > 0 ? r.width / 2 : -r.width / 2 + bar);
         const part = (nm, ot, predef, pts) => {
-          const id = w.make('IFCRAILING', w.guid(), w.ownerHistory(), nm, null, ot, w.H(w.placeAt(lp, 0, 0, 0, 0)), null, null, predef);
+          const id = w.make('IFCRAILING', w.guid(), w.ownerHistory(), nm, null, ot, w.H(w.placeAt(lp, 0, 0, r.base || 0, 0)), null, null, predef);
           w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrudeAt(w.profile(pts), w.axisFrame([o[0], o[1], pc.z0], zDir, xDir), bar)])]);
           kids.push(id);
         };
@@ -200,6 +202,7 @@ function writeRamp(w, r0) {
   w.upsertPset(r.id, RAMP_PSET, [...curveRows, ...kindRows, Lm('StartX', r.start[0]), Lm('StartY', r.start[1]), ['Angle', 'IFCREAL', round(r.angle || 0, 6)], Lm('Width', r.width), Lm('Rise', r.rise),
     ['TopLevel', 'IFCLABEL', r.topLevel || ''], ['Mode', 'IFCLABEL', r.mode], ['Slope', 'IFCREAL', round(L.slope, 6)], Lm('Length', r.mode === 'length' && !L.curve ? r.length : L.run),
     ['Cut', 'IFCBOOLEAN', !!r.cut], Lm('Headroom', r.headroom > 0 ? r.headroom : RAMP_DEFAULTS.headroom),
+    ...(r.base > 0 || String(w.readPset(r.id, RAMP_PSET)?.Base || '') ? [Lm('Base', r.base)] : []),   // MW.1183: written only for a ramp that starts above its floor
     Lm('Thickness', r.thickness), Lm('MaxRise', r.maxRise), Lm('Landing', r.landing), Lm('RiseUsed', rise), Lm('RunUsed', L.run), ['Steep', 'IFCBOOLEAN', !!L.steep]]);
   return L;
 }

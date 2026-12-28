@@ -3,7 +3,7 @@ title: Lay out, save and export a schedule
 summary: Group a schedule, give it subtotals and totals, add columns read from a property or worked out by a formula, type or paste into its cells, save it as a set-up in the file, and export it as a spreadsheet workbook (.xlsx), as text to paste into an online sheet, or as CSV. The office standard fills in what a schedule does not state.
 section: tasks
 order: 21
-keywords: furniture schedule, material, width, thickness, formula column, calculated column, edit schedule, type in schedule, paste into schedule, change marks, schedule layout, group by, subtotal, total, headings, office standard, default policies, set-up, door schedule by floor, fire rating, ironmongery, xlsx, workbook, online sheet, paste, csv, export, spreadsheet, elements, select from schedule, figure
+keywords: filter schedule, is one of, is not one of, list of values, furniture schedule, material, width, thickness, formula column, calculated column, edit schedule, type in schedule, paste into schedule, change marks, schedule layout, group by, subtotal, total, headings, office standard, default policies, set-up, door schedule by floor, fire rating, ironmongery, xlsx, workbook, online sheet, paste, csv, export, spreadsheet, elements, select from schedule, figure
 ---
 
 ## What you'll do
@@ -17,6 +17,16 @@ Turn a plain schedule into the one your office issues: grouped by level, type or
 3. To add a column that is read from the elements, type a property or tag name under the table (for example `FireRating`, `Pset_DoorCommon.FireRating` or the name of a tag such as `Ironmongery`) and click **Add column**. BimCraft reads the element's own property sets first, then its type's. When no element has a value yet it says so; the column fills by itself once a value is set.
    **Group by a classification system:** when the project uses a classification system, **Group by** lists one more line for each system, after the columns (for example "Classification: Uniclass"). Choose it and the Doors, Windows, Walls by type and Rooms schedules are grouped by code at once; the setting that shows codes as columns need not be on. Each heading reads the code and its title, with the rows of that code and a subtotal under it; elements with no code come last under "No code". A wall type whose walls carry different codes appears under each code with the count, length and areas of its own walls only, so nothing is counted twice and the grand total is the same as before. The choice is kept in a saved set-up by the system, not by its name. A set-up whose system the project no longer has is shown without that grouping. **No grouping** gives the schedule back as it was.
 4. Type a name (for example "Door schedule by floor") and click **Save as a set-up**. The set-up is kept in the building file and joins the Schedules list under its name. It follows every change of the model. **Remove this set-up** takes it out again. Both are one step in Undo.
+
+## List only some rows
+
+Under the heading line, open {{ui:Filter}} and click {{ui:Add a filter}}.
+
+1. Choose the column, for example **Type**.
+2. Choose the rule: {{ui:is one of}} lists only the rows whose value is in your list; {{ui:is not one of}} lists all the others.
+3. Tick values among those present in the column, or type one in {{ui:Type a value}} and click {{ui:Add value}}. Each value is one entry, so a value with a comma in it stays whole.
+
+Values are compared as the cell shows them, with capitals as written; in a column of numbers, numbers are compared (`900` and `900.0` are the same). A filter with no value does nothing. With two or more filters a row must pass all of them. Groups, subtotals, totals and the count line are of the listed rows, and a line under the schedule says what was filtered. Excel, the clipboard and CSV take the listed rows. To keep the filter with the file and show it on a drawing sheet, save the schedule as a set-up (step 4). A version of BimCraft without filters opens such a set-up and lists every row, and saving the set-up again there drops the filter.
 
 ## Columns worked out by a formula
 

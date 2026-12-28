@@ -7,6 +7,7 @@
  *   01-model.ifc        the model as issued (the kept copies of earlier issues are left out of it)
  *   02-sheets.pdf       the sheets of the issue, in order (left out when the issue has none)
  *   03-elements.csv     one row an element: GlobalId, IFC class, name, type, level and the quantity sets' values
+ *   03-elements.parquet the same rows and columns as a Parquet file (parquet-write.js), and 04-quantities.parquet likewise
  *   04-quantities.csv   the quantity totals, grouped and added up as the Quantity totals panel does
  *   05-changes.csv/.txt what changed since the model of the issue before (or why that cannot be said)
  *
@@ -18,9 +19,10 @@
  */
 import { packageEntries } from './permit-package.js';
 import { compareModels, compareCsv, compareWords } from './ifc-compare.js';
-import { totals, totalsCsv, quantityFields, tableCsv } from './ifc-qto.js';
+import { totals, totalsTable, quantityFields, tableCsv } from './ifc-qto.js';
+import { parquetTable } from './parquet-write.js';
 
-export const NAMES = { cover: '00-cover.txt', ifc: '01-model.ifc', sheets: '02-sheets.pdf', elements: '03-elements.csv', quantities: '04-quantities.csv', changes: '05-changes.csv', words: '05-changes.txt' };
+export const NAMES = { cover: '00-cover.txt', ifc: '01-model.ifc', sheets: '02-sheets.pdf', elements: '03-elements.csv', elementsPq: '03-elements.parquet', quantities: '04-quantities.csv', quantitiesPq: '04-quantities.parquet', changes: '05-changes.csv', words: '05-changes.txt' };
 export const KEEP_MARK = 'ccissuemodel:';
 export const KEEP_LIMIT = 48 * 1024 * 1024;   // the most one kept copy may take inside the model file (compressed, as text)
 const BOM = '﻿';
@@ -93,19 +95,27 @@ export function fieldHeader(ix, id, { label = (f) => f.id, kinds = new Map(), un
 /** The quantity totals the panel shows when it has not been set up: by class, the first three quantity-set fields. */
 export const defaultGrouping = (ix) => ({ groupBy: ['cls'], sum: quantityFields(ix).filter((f) => QSET.test(f.group)).slice(0, 3).map((f) => f.id) });
 
-export function elementsCsv(ix, { words, header }) {
+export function elementsTable(ix, { words, header }) {
   const cols = quantityFields(ix).filter((f) => QSET.test(f.group)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map((f) => f.id);
   const base = ['guid', 'cls', 'name', 'type', 'storey'];
   const rows = ix.ids.map((id) => [...base, ...cols].map((f) => ix.value(f, id) ?? ''));
   rows.sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'en') || String(a[2]).localeCompare(String(b[2]), 'en', { numeric: true }) || String(a[0]).localeCompare(String(b[0]), 'en'));
-  return tableCsv(['GlobalId', words.cls, words.name, words.type, words.level, ...cols.map(header)], rows);   // i18n-ignore: an IFC attribute name
+  return { head: ['GlobalId', words.cls, words.name, words.type, words.level, ...cols.map(header)], rows };   // i18n-ignore: an IFC attribute name
+}
+export function elementsCsv(ix, words) {
+  const t = elementsTable(ix, words);
+  return tableCsv(t.head, t.rows);
 }
 
-export function quantitiesCsv(ix, grouping, { words, header }) {
+export function quantitiesTable(ix, grouping, { words, header }) {
   const has = (id) => ix.fields.some((f) => f.id === id);
   const g = grouping || defaultGrouping(ix);
   const res = totals(ix, { groupBy: (g.groupBy || ['cls']).filter(has), sum: (g.sum || []).filter(has) });
-  return totalsCsv(res, { label: header, countLabel: words.count, totalLabel: words.total, leftOut: words.leftOut });
+  return { ...totalsTable(res, { label: header, countLabel: words.count, totalLabel: words.total, leftOut: words.leftOut }), groups: res.groupBy.length };
+}
+export function quantitiesCsv(ix, grouping, words) {
+  const t = quantitiesTable(ix, grouping, words);
+  return tableCsv(t.head, t.rows);
 }
 
 // ---- what changed
@@ -141,27 +151,31 @@ export function coverText({ title, rows, sheetsTitle, sheets, notes }) {
  * The file list, built a step at a time (`step(i, n)` is awaited between files, so a large model keeps the page alive).
  *   side / prev = { ix, model, matrix }; pdf = Uint8Array | null; grouping = { groupBy, sum } | null
  *   cover = { title, rows, sheetsTitle, sheets, notes } (the element, change and file counts are added here)
- *   words = { cls, name, type, level, count, total, leftOut, first, notKept(code), head(a, b, counts), say, csv, elements, changes, noChanges }
+ *   words = { cls, name, type, level, count, total, leftOut, first, notKept(code), head(a, b, counts), say, csv, elements, changes, noChanges, parquet }
  *   → { files: [{ name, data }], elements, counts }
  */
 export async function buildIssuePackage({ ifc, pdf = null, side, prev = null, prevCode = '', code = '', grouping = null, cover, words, label = (f) => f.id, kinds = new Map(), units = {}, fmtLen, step = () => {} }) {
   const header = (id) => fieldHeader(side.ix, id, { label, kinds, units });
   const n = 4;
   await step(0, n);
-  const elements = elementsCsv(side.ix, { words, header });
+  const el = elementsTable(side.ix, { words, header });
+  const elements = tableCsv(el.head, el.rows), elementsPq = parquetTable(el.head, el.rows, { textColumns: [0, 1, 2, 3, 4] });
   await step(1, n);
-  const quantities = quantitiesCsv(side.ix, grouping, { words, header });
+  const qt = quantitiesTable(side.ix, grouping, { words, header });
+  const quantities = tableCsv(qt.head, qt.rows), quantitiesPq = parquetTable(qt.head, qt.rows, { textColumns: [...Array(qt.groups).keys()] });
   await step(2, n);
   const ch = changesFiles(side, { prev, prevCode, code, words, label, fmtLen });
   await step(3, n);
   const rows = [...cover.rows, [words.elements, side.ix.ids.length], [words.changes, ch.counts ? words.counts(ch.counts) : prevCode ? words.notKept(prevCode) : words.first]];
-  const text = coverText({ ...cover, rows });
+  const text = coverText({ ...cover, rows, notes: [...cover.notes, words.parquet] });
   const files = packageEntries([
     { name: NAMES.cover, data: text },
     { name: NAMES.ifc, data: ifc },
     pdf ? { name: NAMES.sheets, data: pdf } : null,
     { name: NAMES.elements, data: BOM + elements },
+    { name: NAMES.elementsPq, data: elementsPq },
     { name: NAMES.quantities, data: BOM + quantities },
+    { name: NAMES.quantitiesPq, data: quantitiesPq },
     { name: NAMES.changes, data: BOM + ch.csv },
     { name: NAMES.words, data: ch.text },
   ]);

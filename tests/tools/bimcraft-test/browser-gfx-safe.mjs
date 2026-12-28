@@ -46,8 +46,9 @@ const gl = (page) => page.evaluate(() => {
     line: !document.querySelector('[data-safe-line]').hidden, lookDis: document.querySelector('[data-look-set]').disabled, moodDis: document.querySelector('[data-mood-set]').disabled, look: v.look, time: v.time };
 });
 const stored = (page, k) => page.evaluate((k) => localStorage.getItem(k), k);
-const settingsBox = (page) => page.evaluate(() => { const i = document.querySelector('[data-app-settings] [name="bcSafeGraphics"]'); return i ? i.checked : null; });
-const tick = (page) => page.evaluate(() => { const i = document.querySelector('[data-app-settings] [name="bcSafeGraphics"]'); i.click(); const h = document.querySelector('[data-app-settings] [data-safe-reload]'); return { checked: i.checked, hint: h && !h.hidden ? h.textContent.trim() : '' }; });
+// MW.1618: the check box is now "Drawn with" (safe-gfx.js): true = safe graphics chosen
+const settingsBox = (page) => page.evaluate(() => { const i = document.querySelector('[data-app-settings] [data-safe-choice]'); return i ? i.value === 'safe' : null; });
+const tick = (page) => page.evaluate(() => { const i = document.querySelector('[data-app-settings] [data-safe-choice]'); i.value = i.value === 'safe' ? 'auto' : 'safe'; i.dispatchEvent(new Event('change', { bubbles: true })); const h = document.querySelector('[data-app-settings] [data-safe-reload]'); return { checked: i.value === 'safe', hint: h && !h.hidden ? h.textContent.trim() : '' }; });
 
 
 // ---- 1 + 2 ----
@@ -133,28 +134,18 @@ console.log('3. the box, and ?safe-graphics=0');
 }
 
 // ---- 4 ----
-console.log('4. the 3D view fails at start');
+console.log('4. 3D graphics refused');
 {
   const { ctx, page } = await fresh(() => {
     const g = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...a) { if (/webgl/i.test(String(type))) return null; return g.call(this, type, ...a); };
   });
+  // MW.1618: with no WebGL at all the processor draws the view; no failure message
   await load(page);
-  await openSample(page);
-  await page.waitForFunction(() => /would not start 3D graphics/.test(document.querySelector('[data-status]').textContent), null, { timeout: 90000 });
-  ok(await page.locator('[data-status] button[data-safe-start]').count() === 1, '4: the message has the button', await status(page));
-  ok(/Start again with safe graphics/.test(await page.locator('[data-status] [data-safe-start]').innerText()), '4: its words');
-  ok(await page.locator('[data-status] a.bc-status-help').count() === 1, '4: the help link is still there');
-  await page.screenshot({ path: path.join(OUT, '4-failed.png') });
-  const nav = page.waitForNavigation({ waitUntil: 'load', timeout: 60000 });
-  await page.click('[data-status] [data-safe-start]');
-  await nav;
-  ok(await stored(page, 'bimcraft.safeGraphics') === '1', '4: pressing it stored the switch and reloaded');
-  await page.waitForFunction(() => window.bimcraftRt, null, { timeout: 90000 });
-  await openSample(page);
-  await page.waitForFunction(() => /would not start 3D graphics/.test(document.querySelector('[data-status]').textContent), null, { timeout: 90000 });
-  ok(await page.locator('[data-status] button[data-safe-start]').count() === 0 && await page.locator('[data-status] a.bc-status-help').count() === 1, '4: with the switch already on and the same failure: the message with the link and no button');
-  await page.screenshot({ path: path.join(OUT, '4-failed-safe.png') });
+  await openSample(page); await page.waitForFunction(() => document.querySelector('[data-canvas]')?.dataset.cpuFrame, null, { timeout: 120000 });
+  ok(/Drawn by the processor/.test(await page.locator('[data-safe-chip]').first().innerText()), '4: the note says it is drawn by the processor');
+  ok(!/would not start 3D graphics/.test(await status(page)), '4: no failure message', await status(page));
+  await page.screenshot({ path: path.join(OUT, '4-processor.png') });
   await ctx.close();
 }
 

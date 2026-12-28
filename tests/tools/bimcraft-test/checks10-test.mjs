@@ -248,5 +248,84 @@ export async function checks10Run(ctx) {
     ok(over?.found.value === 2 && over.about.length === 2 && /Room 301 East office and Room 302 West office claim the same floor: 2\.00 m² \(Level 3\)/.test(over.text), 'the two rooms of an opened file overlapping by 2 m²', over?.text);
     ok(run(Q, { sets: ['roomarea'], roomMin: 10e6 }).problems.length === 0, 'smallest size 10 m²: neither is listed');
   }
+  console.log('== MW.1781 likely mistakes: glass as a block, solid masses, unlikely sizes, outside the building');
+  {
+    const WA2 = T.WA, RS = await import(path2.join(ctx.APP, 'res-stair.js')), BM = await import(path2.join(ctx.APP, 'model-beams.js'));
+    const LF = await import(path2.join(ctx.APP, 'likely-facts.js')), LL = await import(path2.join(ctx.APP, 'modelaudit/likely-limits.js'));
+    let M = await house();
+    const lv = OPS.snapshotModel(M.ed).levels, L1 = lv[0].guid;
+    const only = { sets: ['likely'] };
+    const base = run(M, only);
+    ok(base.problems.length === 0 && sum(base, 'likely').checked > 0, 'the small house as it is has no likely mistake', base.problems.map((p) => p.text));
+    const asm = (key, name, mat, t) => M.ed.modelChange(OPS.op((w) => { const r = WA2.writeAssembly(w, { key, name, version: 1, layers: [{ mat, t, function: 'structure', core: true }] }); return { id: r.id, ids: [r.id] }; }));
+    asm('wall-mw1781glass', 'Glass 250', 'Clear glass', 250);
+    asm('wall-mw1781thick', 'Concrete 2000', 'Concrete', 2000);
+    const draw = (a, b, typeKey) => M.ed.modelChange(OPS.drawWalls({ storey: L1, segs: [{ a, b }], typeKey, height: 2700 }));
+    draw([20000, 0], [24000, 0], 'wall-mw1781glass');
+    draw([20000, 5000], [24000, 5000], 'wall-mw1781thick');
+    draw([30000, 0], [33464, 2000], 'concrete-200');   // 200 mm, turned 30 degrees: not thick
+    draw([20000, 12000], [27000, 12000], 'ext-300');
+    const host = OPS.snapshotModel(M.ed).walls.find((x) => x.a[1] === 12000);
+    M.ed.modelChange(OPS.placeOpening({ wall: host.guid, typeKey: 'door-double', offset: 1000, width: 3000, height: 2100 }));
+    M.ed.modelChange(RS.placeStair({ level: L1, kind: 'straight', start: [2000, 2000], top: 'rise', rise: 2800, riserMax: 400, tread: 280, width: 1000, railings: 'none', well: false }));
+    M.ed.modelChange(BM.placeBeams({ storey: L1, segs: [{ a: [5000, 3000], b: [13000, 3000] }] }));
+    M = await reopen(M);
+    const fixtures = process.env.MW1781_FIXTURE;   // browser-audit-likely.mjs opens these on the page
+    if (fixtures) { fs.mkdirSync(fixtures, { recursive: true }); fs.writeFileSync(path.join(fixtures, 'likely-house.ifc'), M.ed.save()); }
+    let q = run(M, only);
+    const texts = () => q.problems.map((p) => p.severity + ' ' + p.part + ': ' + p.text);
+    console.log(texts().map((x) => '       ' + x).join('\n'));
+    const parts = q.problems.map((p) => p.part).sort().join();
+    ok(q.problems.length === 5 && parts === 'glass,mass,shellpast,size.door.width,size.stair.riser', 'five findings: the glass wall, the 2 m wall, the 3 m door, the 400 mm riser, the beam past the wall', texts());
+    ok(/solid glass 250 mm thick/.test(q.problems.find((p) => p.part === 'glass')?.text || '') && /2,?000 mm thick/.test(q.problems.find((p) => p.part === 'mass')?.text || '') && /width 3,?000 mm, above the usual 500 mm to 2,?500 mm/.test(q.problems.find((p) => p.part === 'size.door.width')?.text || ''), 'each says the size found and the range', texts());
+    ok(q.problems.every((p) => (p.part.startsWith('size.stair') ? p.about.length > 1 : p.about.length === 1) && p.fixes?.[0]?.id === 'meant') && q.problems[q.problems.length - 1].severity === 'note', 'each names one part, can be marked Meant, and notes come last');
+    M.ed.modelChange(LF.setLikelyLimits({ 'door.width': { high: 3200 } }));
+    q = run(M, only);
+    ok(q.problems.length === 4 && !q.problems.some((p) => p.part === 'size.door.width'), 'the door limit raised to 3.2 m: that finding goes', texts());
+    const gl = q.problems.find((p) => p.part === 'glass');
+    M.ed.modelChange(LF.setLikelyMeant(gl.about[0].id, 'glass'));
+    M = await reopen(M);
+    q = run(M, only);
+    ok(q.problems.length === 3 && sum(q, 'likely').meant === 1 && LL.cleanLikelyLimits(LF.limitsOf(M.w()))['door.width'].high === 3200, 'the glass wall marked Meant is hidden and counted; mark and limit are in the file', [texts(), sum(q, 'likely')]);
+    M.ed.modelChange(LF.clearLikelyMeant()); M.ed.modelChange(LF.setLikelyLimits({}));
+    ok(run(M, only).problems.length === 5, 'the marks taken off and the usual limits back: five again');
+    // another program's file: a 1.7 m slab turned 30 degrees in plan, and no BimCraft properties on it
+    let I = await house();
+    const at = OPS.snapshotModel(I.ed).levels[0].id, c30 = Math.cos(Math.PI / 6), s30 = Math.sin(Math.PI / 6);
+    I.ed.modelChange(OPS.op((w) => {
+      const st = w.api.GetLine(w.mid, at, false);
+      const id = w.make('IFCSLAB', w.guid(), w.ownerHistory(), w.L('Imported slab'), null, null, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, 'FLOOR');
+      const pts = [[0, 0], [6000, 0], [6000, 4000], [0, 4000]].map(([x, y]) => [20000 + x * c30 - y * s30, x * s30 + y * c30]);
+      w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profileVoids(pts, []), 0, 1700)])]);
+      w.make('IFCRELCONTAINEDINSPATIALSTRUCTURE', w.guid(), w.ownerHistory(), null, null, [w.H(id)], w.H(at));
+      return { id, ids: [id] };
+    }));
+    I = await reopen(I);
+    if (fixtures) fs.writeFileSync(path.join(fixtures, 'likely-imported.ifc'), I.ed.save());
+    const im = run(I, only).problems.find((p) => /Imported slab/.test(p.text));
+    ok(!!im && Math.abs(im.found.value - 1700) < 170, 'a slab from another program, turned in plan, reads its own thickness (1.7 m) within 10 %', im);
+    // another program's stair flight: figures that fit its height are read; the same figures written in feet are not believed
+    for (const [riser, expect] of [[350, 1], [1150, 0]]) {
+      let F = await house();
+      const st0 = OPS.snapshotModel(F.ed).levels[0].id;
+      F.ed.modelChange(OPS.op((w) => {
+        const st = w.api.GetLine(w.mid, st0, false);
+        const id = w.make('IFCSTAIRFLIGHT', w.guid(), w.ownerHistory(), w.L('Imported flight'), null, null, w.H(w.placeAt(st.ObjectPlacement.value, 0, 0, 0, 0)), null, null, ...(w.v4 ? [8, 7, riser, 280, null] : [8, 7, riser, 280]));
+        w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profileVoids([[20000, 0], [22000, 0], [22000, 1000], [20000, 1000]], []), 0, 2800)])]);
+        w.make('IFCRELCONTAINEDINSPATIALSTRUCTURE', w.guid(), w.ownerHistory(), null, null, [w.H(id)], w.H(st0));
+        return { id, ids: [id] };
+      }));
+      F = await reopen(F);
+      const got = run(F, only).problems.filter((p) => /Imported flight/.test(p.text) && p.part === 'size.stair.riser').length;
+      ok(got === expect, 'a flight of another program, 8 risers of ' + riser + ' mm in a 2.8 m climb: ' + (expect ? 'reported' : 'not believed'), run(F, only).problems.map((p) => p.text));
+    }
+    // a slab of another program's kind, turned in plan and tipped: its own thickness, not its box
+    const th = 1700, box = [];
+    const R = (p) => { const a = Math.PI / 6, b = Math.PI / 9, y = p[1] * Math.cos(b) - p[2] * Math.sin(b), z = p[1] * Math.sin(b) + p[2] * Math.cos(b); return [(p[0] * Math.cos(a) - z * Math.sin(a)) / 1000, y / 1000, (p[0] * Math.sin(a) + z * Math.cos(a)) / 1000]; };
+    const C = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => R([(i & 1) * 6000, ((i >> 1) & 1) * th, ((i >> 2) & 1) * 4000]));
+    for (const f of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) for (const tri of [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]) for (const i of tri) box.push(...C[i]);
+    const m = LF.measure(Float32Array.from(box));
+    ok(Math.abs(m.slabThickness * 1000 - th) < 1 && Math.abs(m.volume - 6 * 4 * 1.7) < 0.01, 'measure(): a 1.7 m slab turned 30 and tipped 20 degrees reads 1.7 m', m);
+  }
   return T.done();
 }

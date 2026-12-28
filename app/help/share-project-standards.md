@@ -32,6 +32,8 @@ The tag style, the annotation sizes and the pen table can only be kept or replac
 
 A ticked material that draws with a hatch pattern you do not have brings the pattern with it, and a tag style that prints a tag brings its definition. The message says which.
 
+Your own [drawing standards](topic:drawing-standard) go in the file too, with their pen set and countries. Reading one tied to the project's country offers it.
+
 ## What replacing changes
 
 - A view template: every view that follows it.

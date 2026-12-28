@@ -18,6 +18,7 @@
  *   model_describe  read    levels (name, guid, elevation, height), walls by type, doors, windows, rooms with areas, floors,
  *                           ramps, grids, columns, the site; the wall / door / window types the edit tools take
  *   walls_list      read    the walls drawn with BimCraft's tools on a level: guid, ends, type, thickness, height, length
+ *   cloud_*, pipe_catalog_*   the open point cloud and the pipe spec catalogue (0.17; cloud-agents.js lists them)
  *   walls_add       edit    walls along points on a level (closed: back to the first); joined, rooms follow; one undo step
  *   opening_add     edit    a door or window in a wall (by its guid), at an offset along it or in its middle; one undo step
  *   floor_add       edit    a floor or slab of any outline on a level; one undo step
@@ -34,6 +35,8 @@
  *   furniture_add   edit    starter furniture in a room by rules, clear of doors and windows; what does not fit is listed (EG.60)
  *   element_set     edit    an element's Name / Description / ObjectType / Tag, or one property value (its own set; a type's
  *                           set only with type: true — every element of the type follows); IfcEditor's copy-on-write
+ *   property_add    edit    FX.1407: a property the element lacks; documents_list (read), document_add / document_remove (edit):
+ *                           its documents as IfcDocumentReference (data-agents.js)
  *   classification_candidates (read) · classification_propose (edit; changes no element, no undo step) · classification_proposals (read)   0.14 MW.517 (classify-agents.js)
  *   elements_set    edit    0.14 MW.511: element_set for many elements (guids or an elements_find filter), dryRun, one undo step, `skipped` with reasons
  *   elements_delete edit    elements by GlobalId: BimCraft-drawn walls / doors / windows / derived floors through the Draw
@@ -58,25 +61,41 @@
  *   ifc_batch      edit    many edit-tool calls in one, all or nothing, one undo step; dry_run: true lists what would be made, changed and removed
  *                           and changes nothing (MW.681, batch-run.js; the one without a window is tools/cli/headless/bim-more.mjs);
  *                           preview: true shows the plan in the view and a card, and only the person's Apply makes it (MW.768, batch-preview.js)
+ *   view_screenshot read    a picture of the view in front, for the check by sight (MW.1396, view-screenshot.js; window only)
  *   (live only) app_info, selection_get (read) · selection_set, undo (edit) · model_save (save) · usd_export (export, 0.7 AS.6)
+ *   families_list (read) · family_export (export: one family size as GLB or STEP; the headless tool of the same name is in tools.mjs) (MW.1622)
+ *   family_check (read): a family over every size, switch and number range, and where it breaks (MW.1722, family-check.js)
  *   · render_still, render_queue (export, 0.7 AS.6, session assistants-gaps: render-tools.js, a copy of ModelCraft's; only in the
  *   window, when the page hands `render`; the headless package carries render-tools.js without the renderer it loads on use)
  */
+import { readResponsibilities } from './responsibilities.js';
+import { shareTools } from './share-agents.js';   // MW.1680
+import { copyFor } from './party-copy.js';   // MW.1639
 import { getHost, toolResult, peekUndo, ToolError, checkSchema } from './host.js';
+import { journaled } from './step-journal.js';
+import { planForModel, placeRoomPlan, wallsInside, errorFill } from './room-plan-bim.js';   // MW.1750: a floor plan from a list of rooms
+import { RULE_SETS } from './modelaudit/audit.js';
+import { buildErrors, checkBuild, newErrors, BUILD_ERROR_KINDS } from './build-errors.js';   // MW.1628: the errors an edit left
+import { mountStepsUi } from './steps-ui.js';
 import { dryRunBatch, resolveRefs, snapshotElements, verifyApplied, touchedSince } from './batch-run.js';   // MW.681: ifc_batch and its dry run; MW.1124: the comparison after a real run
-import { mountBatchPreview, designProbe, designAnswer } from './batch-preview.js';   // MW.768: ifc_batch preview: shown to the person, made only by their Apply
+import { mountBatchPreview, designProbe, designAnswer, PREVIEW_HINT } from './batch-preview.js';   // MW.768: ifc_batch preview: shown to the person, made only by their Apply
 import { runDesignChecks, readTypedLimits, roomAreaText } from './design-checks.js';
 import { getDisplayUnits as areaUnits } from './model-units.js';   // 0.16: the Design checks the plan card lists
 import { readDesignInput } from './design-read.js';
+import { sideOf } from './off-drawing.js';
+import { lenMark } from './model-units.js';
 import { suggestGhosts } from './suggest-ghosts.js';   // MW.778: what a Suggest-only assistant proposes, drawn before the person accepts
 import { renderTools } from './render-tools.js';
 import { sheetTools } from './sheet-tools.js';   // MW.969: plan views and your own sheets
 import { viewPictureTools } from './view-picture.js';   // 0.14 MW.572: views_list, view_picture, issue_picture
 import { viewActiveTool } from './view-active.js';   // MW.684: view_active, the view the person has open
+import { cloudTools } from './cloud-agents.js';   // 0.17 s-3347: read the open point cloud (boxes, sections, fits) and the pipe spec catalogue
+import { viewServicesTool } from './services-agent.js';   // MW.1704: view_services
+import { viewScreenshotTool } from './view-screenshot.js';   // MW.1396: view_screenshot, a picture of the view in front
 import { readSheets } from './views-model.js';
 import { readFormats } from './sheet-formats.js';
 import { readSectionLines, scalesFor } from './res-sheets.js';
-import { snapshotModel, drawWalls, placeOpening, loopsOf, op, changeWall, changeOpening, removeElements } from './model-ops.js';
+import { snapshotModel, drawWalls, placeOpening, loopsOf, op, changeWall, changeOpening, removeElements, changeLevel } from './model-ops.js';
 import { readDerived } from './model-slabs.js';
 import { movables, moveElements } from './model-modify.js';
 import { xformElements, canTransform, kindWord } from './model-xform.js';   // 0.15 MW.612: elements_scale runs the Scale tool's own op
@@ -84,7 +103,7 @@ import { classifyScale, extraCount, leftWords } from './scale-extra.js';   // MW
 import { scaling } from './xform.js';   // 0.10 BK.83: what the Move tool moves, moved by the Move tool's own command
 import { EDITABLE_ATTRS } from './ifc-edit.js';
 import { ids as idsOf } from './ifc-util.js';
-import { WALL_TYPES, readWalls } from './model-walls.js';
+import { WALL_TYPES, readWalls, wallTypes } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';
 import { placeDrawnFloor, readDrawnFloors, polyProblem } from './model-floors.js';
 import { addLevels, readSite } from './model-site.js';
@@ -101,6 +120,7 @@ import { energyTools } from './energy-agents.js';   // 0.8 EG.13 (energy_PART_2'
 import { hvacTools } from './hvac-agents.js';   // 0.16 FX.1354
 import { carbonTools } from './carbon-agents.js';
 import { cost5dTools } from './cost5d-agents.js';
+import { workStatusTools } from './work-status-agents.js';   // MW.1665
 import { pvTools } from './pv-agents.js';
 import { simTools } from './sim-agents.js';   // 0.8 EG.48 / EG.49 (bim-sim_PART_2): people in the building, escape distances, room acoustics
 import { productTools } from './product-agents.js';   // 0.12 SU.1813: products_list, product_check, product_replace, purchase_set, purchase_list
@@ -113,6 +133,7 @@ import { scanProgressTools } from './scan-progress-agents.js';   // 0.8 EG.39 (b
 import { circuitTools } from './elec-circuit-agents.js';   // 0.12 FX.480 (/suggest #1991): circuits, the panel schedule, wire size and voltage drop
 import { linkTools } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): linked models' walls and rooms, loads per room
 import { elecTools } from './elec-agents.js';   // 0.9 GH.10 (bim-hosts-09): devices_add, device_change, lights_set, devices_delete, devices_list
+import { mepInlineTools } from './mep-inline-agents.js';   // s-3355: valves and dampers on runs
 import { mepTools } from './mep-agents.js';   // 0.8 EG.1–EG.4 (mep_PART_2's line 1)
 import { massingOptions, buildOption } from './program-mass.js';   // 0.8 EG.58 (bim_PART_2)
 import { generateBuilding, SHAPES, ROOF_KINDS } from './building-from-numbers.js';   // MW.966
@@ -121,14 +142,19 @@ import { axisMeet, trimPlan, cutsOpening, reshapeWalls } from './model-trim.js';
 import { lineOfWall, alignDistance, alignRun } from './wall-tools.js';   // 0.14 MW.255: walls_align runs Align and lock's own maths and op
 import { rules as regsProvider } from './rules-hook.js';   // 0.14 MW.255: app_info says whether the regulations add-on is on
 import { withUnverified, trustTools, mergeJournals } from './trust-agents.js';   // 0.11 BK.143 (assistant-10's mount line, landed by bim-core-11)
+import { pictureTools } from './picture-agents.js';   // MW.1607
+import { renderPdfPage, preparePicture } from './picture-window.js';
+import { readPictures } from './model-picture.js';
 import { placeTools } from './place-agents.js';   // 0.12 #1981 (sg-1981): the placing tools the Draw tools have, for assistants and scripts (both paths)
 import { checkTools } from './check-tools.js';   // 0.12 AC.22: clash_check, ids_check
 import { classifyTools } from './classify-agents.js';   // 0.14 MW.517: classification_candidates, classification_propose, classification_proposals
+import { dataTools } from './data-agents.js';   // FX.1407: property_add, documents_list, document_add, document_remove
 import { lineTools } from './line-agents.js';   // 0.15 MW.603: lines_describe, lines_trim_extend, lines_align
 import { siteTools } from './site-agents.js';   // 0.14 MW.571: site_describe, site_place_building
 import { elementsSetTool } from './elements-set.js';   // 0.14 MW.511: elements_set, one change on many elements, one undo step
 import { FILTERS as FIND_FILTERS } from './bim-agent.js';
 import { askTools } from './ask-tools.js';   // 0.8 AC.8 ★ (bim_PART_2): walls_find, rooms_find, elements_above_find
+import { stampIfc } from './checksum/checksum.js';
 
 const LIMIT = 1000;
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
@@ -138,6 +164,8 @@ const LEVEL = { type: 'string', maxLength: 255, description: 'A level by its nam
 const writer = (ed) => new ModelWriter(ed.W, ed.api, ed.mid);
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - a[1] * b[0]; } return Math.abs(s / 2); };
 /** A refusal from a model op ({ key }) as a plain sentence. */
+/** MW.1750: in the window the outer walls of a room layout are the Wall tool's exterior type, as the window "Lay out these rooms" takes them. */
+const windowWall = (ed) => { try { const k = typeof window !== 'undefined' ? window.bimcraftPlan?.state?.wall?.typeKey : null; return k && wallTypes(writer(ed)).some((x) => x.key === k && x.exterior) ? k : undefined; } catch (e) { return undefined; } };
 const said = (e) => (e?.key ? t(e.key) : String(e?.message || e));
 
 /** The level asked for: by GlobalId, then by name (any case); none = the one at 0, else the lowest. */
@@ -165,7 +193,9 @@ export function describeModel(ed) {
   try { ramps = readRamps(w).length; } catch (e) { /* none */ }
   try { floors = readDrawnFloors(w).length; } catch (e) { /* none */ }
   try { const s = readSite(w); site = s ? { outline: s.points.length >= 3, area: s.points.length >= 3 ? r1(area(s.points) / 1e6) : null } : null; } catch (e) { /* none */ }
-  return {
+  let pictures = [];
+  try { pictures = readPictures(w).map((p) => ({ guid: p.guid, name: p.name, level: snap.levels.find((l) => l.id === p.storey)?.name ?? null, width_mm: r1(p.w * p.mmPerPx), height_mm: r1(p.h * p.mmPerPx), center: [r1(p.x), r1(p.y)], angle: r1(p.angle) })); } catch (e) { /* none */ }
+  return { ...(pictures.length ? { pictures } : {}),
     units: 'mm', schema: snap.v4 ? 'IFC4' : 'IFC2X3', levels,
     walls: { count: snap.walls.length, byType },
     doors: snap.openings.filter((o) => o.kind === 'door').length, windows: snap.openings.filter((o) => o.kind === 'window').length,
@@ -275,6 +305,29 @@ function faceNear(wall, face, line) {
 const FACES = ['near', 'left', 'right', 'center'];
 
 export function modelTools(env) {
+  // every edit tool records its step in the model's journal, in the same undo step (step-journal.js; env.journal() === false: not)
+  return rawModelTools(env).map((d) => (d.group === 'edit' ? withBuildErrors(env, journaled(env, d)) : d));
+}
+
+/** MW.1628: the answer of an edit says which build errors it left: errors (the new ones) and errorsBefore (how many there were). Outside
+ *  journaled(), so they are not kept in the model. A batch checks once at its end (ctx.batch); a trial run is not checked. Nothing is refused. */
+function withBuildErrors(env, tool) {
+  if (tool.name === 'selection_set') return tool;
+  return {
+    ...tool,
+    run: async (args, ctx) => {
+      const skip = ctx?.batch || ctx?.preview || args?.dryRun || args?.dry_run;
+      const ed = skip ? null : env.ed?.();
+      let before = null;
+      if (ed) { try { before = checkBuild(ed); } catch (e) { console.warn('build errors', e); } }
+      const result = await tool.run(args, ctx);
+      if (!before || env.ed() !== ed || !result || typeof result !== 'object' || Array.isArray(result) || 'errors' in result) return result;
+      try { return { ...result, errors: newErrors(before, checkBuild(ed)), errorsBefore: before.length }; } catch (e) { console.warn('build errors', e); return result; }
+    },
+  };
+}
+
+function rawModelTools(env) {
   const E = () => { const ed = env.ed(); if (!ed) throw new Error('No IFC model is open in BimCraft.'); return ed; };
   /** One undo step; a model op's refusal comes back as its sentence (nothing changed). */
   const edit = async (label, op) => { try { return await env.apply(label, op); } catch (e) { throw new Error(said(e)); } };
@@ -282,6 +335,16 @@ export function modelTools(env) {
   const keptOptions = () => { const ed = env.ed(); if (!ed) return []; try { return readOptionSets(new ModelWriter(ed.W, ed.api, ed.mid)).map((s) => ({ set: s.set, options: s.options.map((o) => ({ guid: o.guid, name: o.option, current: o.current, floors: o.floors, height_mm: o.height, footprint_m2: o.footprint_m2, gross_m2: o.gross_m2, volume_m3: o.volume_m3, envelope_m2: o.envelope_m2, simplified: o.simplified })) })); } catch (e) { return []; } };
   const guidsOf = (r) => [...(r?.made?.keys?.() || [])];
   return [
+    {
+      name: 'families_list', group: 'read', untrusted: true, title: 'List families',
+      description: 'The families of the open model that can be saved on their own: name, kind, and their sizes with each size\'s values (lengths in millimetres) and how many are placed. family_export saves one size as GLB or STEP.',
+      run: async () => {
+        const ed = E(), X = await import('./family-export.js'), { familyWriter } = await import('./family-ops.js');
+        const w = new ModelWriter(ed.W, ed.api, ed.mid);
+        familyWriter(w);
+        return { untrusted: true, families: X.exportableFamilies(w).map((f) => ({ name: f.name, kind: f.kind, host: f.host, sizes: f.sizes.map((z) => ({ name: z.name, values: z.values, placed: z.count })) })) };   // MW.1622
+      },
+    },
     {
       name: 'model_describe', group: 'read', untrusted: true, title: 'Describe the model',
       description: 'The open BimCraft model in millimetres: its levels (name, GlobalId, elevation, height), walls by type, doors, windows, rooms with their areas, floors drawn by outline, ramps, grid line tags, columns and the site; also the wall, door and window types walls_add and opening_add take.',
@@ -346,6 +409,44 @@ export function modelTools(env) {
       run: async (a) => {
         const r = await edit('add levels', addLevels({ elevations: a.elevations }));
         return { levels: snapshotModel(E()).levels.map((l) => ({ name: l.name, guid: l.guid, elevation: r1(l.elevation) })), made: guidsOf(r) };
+      },
+    },
+    {
+      name: 'level_set', group: 'edit', rollbackPreview: true, title: 'Change a level',
+      description: 'Rename a level, move it to another elevation or change its height, as the Levels panel does: walls on it and walls that run up to it follow. level: its name or GlobalId. elevation: millimeters, as model_describe reports it. shift_above (default true) moves the levels above by the same amount. One undo step.',
+      inputSchema: obj({ level: LEVEL, name: { description: 'New name.', type: 'string', minLength: 1, maxLength: 100 }, elevation: { description: 'New elevation in millimetres.', type: 'number', minimum: -100000, maximum: 1000000 }, height: { description: 'New floor-to-floor height in millimetres.', type: 'number', minimum: 100, maximum: 100000 }, shift_above: { description: 'Move the levels above with it (default true).', type: 'boolean' } }, ['level']),
+      run: async (a) => {
+        const ed = E(), l = levelRef(ed, a.level);
+        if (a.name === undefined && a.elevation === undefined && a.height === undefined) throw new Error('Say what changes: name, elevation or height.');
+        await edit('change a level', changeLevel(l.guid, { name: a.name, elevation: a.elevation, height: a.height, shiftAbove: a.shift_above !== false }));
+        return { levels: snapshotModel(E()).levels.map((x) => ({ name: x.name, guid: x.guid, elevation: r1(x.elevation), height: r1(x.height) })) };
+      },
+    },
+    {
+      name: 'model_errors_check', group: 'read', untrusted: true, title: 'Check for build errors',
+      description: 'The build errors in the open model: zero_size (an element with no thickness, height, length or area), opening_off_wall (a door or window that does not fit its wall or overlaps another), levels_same_height, walls_overlap (two walls of one level over each other for more than 50 mm; joins at ends, stacked walls and walls of other design options or phases are not errors). Each has the GlobalIds, the figures in millimetres, a sentence and fix: the tool and arguments that would correct it. Only elements made with BimCraft\'s tools are checked. Changes nothing.',
+      inputSchema: obj({ level: LEVEL, kinds: { type: 'array', items: { type: 'string', enum: BUILD_ERROR_KINDS }, maxItems: 4, description: 'Only these kinds (default all).' }, limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'How many to list (default 100).' } }),
+      run: (a) => {
+        const ed = E(), l = a.level ? levelRef(ed, a.level) : null;
+        const all = buildErrors(ed, { only: a.kinds || null, storeys: l ? new Set([l.id]) : null }), n = a.limit || 100;
+        return { untrusted: true, count: all.length, errors: all.slice(0, n), ...(all.length > n ? { truncated: true } : {}), ...(l ? { level: l.name } : {}) };
+      },
+    },
+    {
+      name: 'model_audit', group: 'read', untrusted: true, title: 'Audit the model',
+      description: 'Runs the Audit on the open model and returns its findings: rooms, tags, clashes, interfaces, verification, roof cover, room area and likely (Likely mistakes: glass as a solid block, a solid mass where rooms would be, doors, windows, walls, columns, beams, stairs, slabs and rooms of an unlikely size, and parts past the outside walls; the limits and the findings marked Meant are those kept in the model). Run it after building. The findings are advice: nothing is changed or refused.',
+      inputSchema: obj({ sets: { type: 'array', items: { type: 'string', enum: RULE_SETS }, maxItems: RULE_SETS.length, description: 'Only these rule sets (default all).' }, limit: { type: 'integer', minimum: 1, maximum: 400, description: 'How many findings to list (default 100).' } }),
+      run: async (a) => {
+        const ed = E();
+        let model = env.model?.() || null;
+        // with no window the drawn model is built from the open file, as the check command does
+        if (!model) model = (await (await import('./check-run.js')).openContext({ ifc: ed.api, mid: ed.mid, editor: async () => ed }, null)).model;
+        const sets = a.sets?.length ? RULE_SETS.filter((s) => a.sets.includes(s)) : RULE_SETS;
+        const r = (await import('./audit-bim.js')).runAudit({ ed, model, sets, table: undefined, units: env.units?.() || 'mm' });
+        const n = a.limit || 100;
+        return { untrusted: true, count: r.problems.length, sets: r.summary.map((x) => ({ set: x.set, checked: x.checked, found: x.found, ...(x.meant ? { meant: x.meant } : {}) })),
+          findings: r.problems.slice(0, n).map((p) => ({ code: p.code, severity: p.severity, text: p.text, about: (p.about || []).map((x) => ({ guid: x.id, label: x.label })) })),
+          ...(r.problems.length > n ? { more: r.problems.length - n } : {}) };
       },
     },
     {
@@ -416,6 +517,38 @@ export function modelTools(env) {
       },
     },
     {
+      name: 'rooms_layout', group: 'edit', rollbackPreview: true, title: 'Lay out rooms from a list',
+      description: 'A one-floor plan in a rectangle from a list of rooms, in one undo step: outer walls, inner walls, a door into every room, an outside door on the entrance room, and each room named. Give each room an area_m2, or width_mm and depth_mm (inside sizes; a room may be turned a quarter turn). Areas are kept within 5 %, typed proportions within 10 %, rooms given by area no longer than 2.5 times their width; rooms that miss are listed in `outside`. The outline is sized from the list (about 3:2) unless you give one (outside of the walls). preview: true returns the plan and places nothing. Not done: rooms that must touch named rooms, corridors made on purpose, other outline shapes, several floors, stairs, windows.',
+      inputSchema: obj({
+        rooms: { type: 'array', minItems: 1, maxItems: 60, description: 'The rooms. count makes "Bedroom 1", "Bedroom 2".', items: { type: 'object', additionalProperties: false, required: ['name'], properties: {
+          name: { type: 'string', minLength: 1, maxLength: 80, description: 'Room name.' }, count: { type: 'integer', minimum: 1, maximum: 60, description: 'How many (default 1).' },
+          area_m2: { type: 'number', minimum: 0.5, maximum: 10000, description: 'Inside area of one room, square metres.' }, width_mm: { type: 'number', minimum: 500, maximum: 200000, description: 'Or its inside width, millimetres,' }, depth_mm: { type: 'number', minimum: 500, maximum: 200000, description: 'and inside depth.' } } } },
+        outline: { type: 'object', additionalProperties: false, required: ['width_mm', 'depth_mm'], description: 'The rectangle outside the walls, when it is given.', properties: { width_mm: { type: 'number', minimum: 1000, maximum: 1000000, description: 'Along X.' }, depth_mm: { type: 'number', minimum: 1000, maximum: 1000000, description: 'Along Y.' } } },
+        entrance: { type: 'string', maxLength: 80, description: 'The room with the outside door (default: a hall, entry, lobby or corridor, else the largest).' },
+        level: LEVEL, at: { ...XY, description: 'Where the outline\'s lower left corner stands, millimetres (default 0, 0).' },
+        outer_wall_type: { type: 'string', enum: WALL_TYPES.map((x) => x.key), description: 'Default ext-2x6; in the window, the Wall tool\'s exterior type.' }, wall_type: { type: 'string', enum: WALL_TYPES.map((x) => x.key), description: 'Inner walls (default int-2x4).' },
+        door_type: { type: 'string', enum: DOOR_TYPES.map((x) => x.key), description: 'Default door-single.' },
+        preview: { type: 'boolean', description: 'true = return the plan and place nothing.' }, overlap: { type: 'boolean', description: 'true = place even where walls of the level already stand inside the outline.' },
+      }, ['rooms']),
+      outputSchema: { type: 'object', properties: { level: { type: 'string' }, preview: { type: 'boolean' }, outline: { type: 'object' }, rooms: { type: 'array', items: { type: 'object' } }, walls: { type: 'array', items: { type: 'string' } }, doors: { type: ['array', 'integer'] }, outside: { type: 'array', items: { type: 'string' } }, unreached: { type: 'array', items: { type: 'string' } }, tolerance: { type: 'object' } } },
+      run: async (a, ctx) => {
+        const ed = E(), l = levelRef(ed, a.level);
+        const opts = { storey: l.guid, rooms: a.rooms.map((r) => ({ name: r.name, count: r.count, area: r.area_m2, width: r.width_mm, depth: r.depth_mm })), outline: a.outline ? { width: a.outline.width_mm, depth: a.outline.depth_mm } : null,
+          entrance: a.entrance || '', outerType: a.outer_wall_type || windowWall(ed), innerType: a.wall_type, doorType: a.door_type, at: a.at || [0, 0], overlap: !!a.overlap };
+        let plan;
+        try { plan = planForModel(writer(ed), opts).plan; } catch (e) { throw new Error(e?.key ? t(e.key, errorFill(e.fill, (v) => v + ' m²')) : String(e?.message || e)); }
+        const r2m = (v) => Math.round(v * 100) / 100, there = wallsInside(writer(ed), l.guid, opts.at, plan.outline);
+        const rows = plan.rooms.map((r) => ({ name: r.name, asked_m2: r2m(r.asked.area), given_m2: r2m(r.given.area), ...(r.asked.width ? { asked_width_mm: Math.round(r.asked.width * 1000), asked_depth_mm: Math.round(r.asked.depth * 1000) } : {}), given_width_mm: Math.round(r.given.width * 1000), given_depth_mm: Math.round(r.given.depth * 1000), within: r.within }));
+        const out = { level: l.name, outline: { width_mm: Math.round(plan.outline.width * 1000), depth_mm: Math.round(plan.outline.depth * 1000), sized_from_list: plan.outline.auto }, outside: plan.outside, unreached: plan.unreached, tolerance: { area_percent: plan.tolerance.area * 100, proportion_percent: plan.tolerance.proportion * 100, longest_to_shortest_side: plan.tolerance.side } };
+        if (a.preview || ctx?.preview) return { ...out, preview: true, rooms: rows, walls: [], doors: plan.doors.length, walls_on_level_inside: there };
+        if (there && !opts.overlap) throw new Error(t('roomplan.err.overlap', { n: there }));
+        const o = placeRoomPlan(opts);
+        await edit('lay out ' + rows.length + ' rooms', o);
+        const m = o.result();
+        return { ...out, preview: false, rooms: rows.map((r, i) => ({ guid: m.rooms[i].guid, ...r })), walls: m.walls, doors: m.doors };
+      },
+    },
+    {
       name: 'massing_describe', group: 'read', title: 'Massing options for a room program', untrusted: true,
       description: 'Works out building massing options for a room program: total net and gross area, then footprints (bar, block, tower) that fit the buildable outline under an optional height cap, each with its floors, coverage and which rooms go on which floor. Changes nothing; massing_add builds one or keeps it as an option. With a model open the answer also lists `kept`: the massing options kept in the model by set, with which is current (massing_option changes them).',
       inputSchema: obj(MASSING_ARGS, ['program']),
@@ -455,6 +588,7 @@ export function modelTools(env) {
       },
     },
     ...scanTools({ ...env, scan: () => (typeof window !== 'undefined' ? window.bimcraftScan?.state?.slice : null), levels: () => snapshotModel(env.ed()).levels }),   // spikes_PART_4: EG.37 phone scan to walls
+    ...cloudTools({ ...env, level: levelRef, cloud: (level) => (typeof window !== 'undefined' ? window.bimcraftScan?.api.frame(level) : null) }),   // 0.17 s-3347 / s-3345: the open point cloud, and the pipe spec catalogue
     ...scanProgressTools({ ...env, progress: () => (typeof window !== 'undefined' ? window.bimcraftScanProgress : null) }),   // EG.39: the scan against the model and the 4D schedule
     ...autodimTools({ ...env, levels: () => snapshotModel(env.ed()).levels }),   // bim-model_PART_4: EG.20 dimension a plan by rules
     ...productTools(env),   // 0.12 SU.1813: replace a generic with a product (compared first) and purchase data
@@ -464,10 +598,13 @@ export function modelTools(env) {
     ...elecTools(env),   // bim-hosts-09: electrical devices for the assistant (GH.10)
     ...circuitTools(env),   // FX.480: electrical circuits as objects
     ...linkTools(env),   // FX.481: what the loaded linked models give
+    ...mepInlineTools(env),   // s-3355: mep_inline_list, mep_inline_add, mep_inline_change
     ...mepTools(env),   // mep_PART_2: pipe, duct, cable and lighting calculations (EG.1–EG.4)
     ...energyTools(env), ...hvacTools(env), ...carbonTools(env), ...cost5dTools(env), ...pvTools(env),   // energy_PART_2: EnergyPlus, carbon, 5D cost and solar tools (EG.13–EG.17)
+    ...workStatusTools(env),   // MW.1665: a status file, and coloring by status, cost or dates
     ...simTools(env),   // bim-sim_PART_2: people_run, escape_check, acoustics_check (EG.48, EG.49)
     ...lineTools(env),   // 0.15 MW.603: trim, extend and align for every element drawn along a line (line-agents.js)
+    ...pictureTools({ ...env, levelRef }),   // MW.1607: a picture file or PDF page under a level's plan at a known scale (picture-agents.js)
     ...placeTools({ ...env, levelRef }),   // 0.12 #1981: columns, stairs, roofs, roof planes, foundations, curtain walls, ramps, railings, pipe / duct runs, equipment, rooms (place-agents.js)
     {
       name: 'element_set', group: 'edit', rollbackPreview: true, title: 'Set a name or property',
@@ -495,6 +632,7 @@ export function modelTools(env) {
       },
     },
     ...classifyTools({ env, E }),   // 0.14 MW.517: an assistant proposes classification codes, the person accepts them (nothing changes in the model until then)
+    ...dataTools({ env, E, productIds }),   // FX.1407: a missing property, and an element's documents (data-agents.js)
     ...siteTools({ env, E }),   // 0.14 MW.571: read the lot, place the building on it
     elementsSetTool({ env, E, productIds, FILTERS: FIND_FILTERS }),   // 0.14 MW.511 lane 1: a name or one property on many elements (guids or a filter), dryRun, one undo step, skipped with reasons
     {
@@ -587,10 +725,10 @@ export function modelTools(env) {
     {
       name: 'wall_change', group: 'edit', rollbackPreview: true, title: 'Change a wall',
       description: 'Change a wall drawn with BimCraft\'s tools (GlobalId from walls_list): its start a and end b (mm, in its level\'s plan) and/or its type. Joined walls, rooms and its doors and windows follow; a door that no longer fits refuses the change. One undo step.',
-      inputSchema: obj({ guid: { description: 'The wall\'s GlobalId, from walls_list.', type: 'string', minLength: 1, maxLength: 64 }, a: { ...XY, description: 'New start point [x, y] in millimetres.' }, b: { ...XY, description: 'New end point [x, y] in millimetres.' }, type: { description: 'New wall type key.', type: 'string', enum: WALL_TYPES.map((x) => x.key) } }, ['guid']),
+      inputSchema: obj({ guid: { description: 'The wall\'s GlobalId, from walls_list.', type: 'string', minLength: 1, maxLength: 64 }, a: { ...XY, description: 'New start point [x, y] in millimetres.' }, b: { ...XY, description: 'New end point [x, y] in millimetres.' }, type: { description: 'New wall type key.', type: 'string', enum: WALL_TYPES.map((x) => x.key) }, joined: { description: 'false = the walls joined to this one stay where they are (default true: they follow).', type: 'boolean' } }, ['guid']),
       run: async (a) => {
         if (!a.a && !a.b && !a.type) throw new Error('Say what changes: a, b or type.');
-        await edit('change a wall', changeWall(a.guid, { ...(a.a ? { a: a.a } : {}), ...(a.b ? { b: a.b } : {}), ...(a.type ? { typeKey: a.type } : {}) }));
+        await edit('change a wall', changeWall(a.guid, { ...(a.a ? { a: a.a } : {}), ...(a.b ? { b: a.b } : {}), ...(a.type ? { typeKey: a.type } : {}) }, a.joined === false ? { carryJoined: false } : {}));
         const x = snapshotModel(E()).walls.find((y) => y.guid === a.guid);
         return x ? { guid: a.guid, a: x.a.map(r1), b: x.b.map(r1), type: x.typeKey, length: r1(x.len) } : { guid: a.guid };
       },
@@ -731,14 +869,14 @@ export function installAgents(modelUi, app) {
     } catch (x) { return []; }   // the run itself says what is wrong
   };
   C.configure({ undo: async (label, fn) => { await settle(); const e0 = ed(), mark = e0 ? e0.changes.length : 0; try { return await fn(); } finally { await settle(); if (e0 && ed() === e0) e0.group(mark, label); } } });   // PY.1: host.control.step(label, fn) = every edit fn makes is one undo step (the Python add-on)
-  /** One undo step through the Draw module (the plan and the 3D view follow), labelled as the assistant's. */
-  const apply0 = async (label, op) => {
+  /** One undo step through the Draw module (the plan and the 3D view follow), labelled as the assistant's (or, for a replay, as `meta` says). */
+  const apply0 = async (label, op, meta = null) => {
     const why = app.busy?.() || (A.S.chain?.points?.length ? 'drawing walls' : null);
     if (why) throw new Error('The person is ' + why + ': try again when they finish.');
     await settle();
     let res = null, err = null;
     const run = (editor) => { try { res = op(editor); return res; } catch (e) { err = e; throw e; } };
-    A.commit(run, { label: 'Assistant: ' + label, verb: '', by: { kind: 'assistant', name: 'Assistant' } });
+    A.commit(run, meta || { label: 'Assistant: ' + label, verb: '', by: { kind: 'assistant', name: 'Assistant' } });
     if (err) throw err;
     await settle();
     return res;
@@ -802,6 +940,17 @@ export function installAgents(modelUi, app) {
           findings: f.map((x) => ({ kind: x.kind, subject: x.subject.label || x.subject.id, guid: x.subject.kind === 'member' ? String(x.subject.id).replace(/\.\d+$/, '') : null, util: q3(x.util), factor: q3(x.factor), failing: !!x.failing })),
           combo: r.combo ? { name: r.combo.name, util: q3(r.combo.util), member: r.combo.member } : null,
           reserve: r.reserve ? { factor: r.reserve.factor === null ? null : Math.round(r.reserve.factor * 100) / 100, bounded: r.reserve.bounded !== false } : null, notChecked: r.notChecked.length };
+      },
+    },
+    {
+      name: 'compare_quantities', group: 'read', untrusted: true, title: 'Compare quantities and costs',   // MW.1619
+      description: 'Changed quantities and costs between two versions of the model, as Compare versions shows them: the open model against a saved revision of it (the revision\'s name, such as "A.1") or against a second open model (its file name). The named one is the older side. Matched by GlobalId; prices are the newer side\'s price table (none: quantities only, and noCost says why). Quantities are volume, area, length and count, before, now and difference. Changes nothing.',
+      inputSchema: obj({ against: { description: 'The older version: a saved revision\'s name, or the file name of another open model. Left out: the answer lists what there is to compare with.', type: 'string', maxLength: 200 } }),
+      run: async (a) => {
+        if (!window.bimcraftCompare?.assistant) throw new ToolError('unsupported', 'Compare versions is not available in this window.', { next: ['Open an IFC model in BimCraft.'] });
+        const r = await window.bimcraftCompare.assistant(a?.against || '');
+        if (r.error) throw new ToolError('unsupported', r.error, { next: r.choices?.length ? ['Use against: ' + r.choices.join(', ')] : ['Open a second model, or save a revision of this one.'] });
+        return r;
       },
     },
     {
@@ -886,6 +1035,51 @@ export function installAgents(modelUi, app) {
         app.download(new Blob([bytes], { type: r.type }), r.base + '.' + fmt, r.type);
         return { format: fmt, bytes: bytes.length, report: r.report, downloaded: r.base + '.' + fmt };
       } },
+    { name: 'family_export', group: 'export', title: 'Save a family size', description: 'One size of a family of the open model as its own file: GLB (metres, Y up, one named object with a part per material colour) or STEP (millimetres, Z up, a closed body per solid, made of flat faces: round parts are many small faces). Families and sizes: families_list. Without size the first size; an unknown name lists the ones there are. With a path (Studio) the file is written there, else it downloads.',
+      inputSchema: obj({ family: { description: 'The family\'s name (may be left out when the model has only one).', type: 'string', maxLength: 120 }, size: { description: 'The size\'s name (default: the first size, named in the result).', type: 'string', maxLength: 120 }, format: { description: 'glb or step.', type: 'string', enum: ['glb', 'step'] }, path: { type: 'string', minLength: 1, maxLength: 4096, description: 'Studio: a file inside the folders the person allowed (Settings › Assistants › Folders); without it the file downloads.' }, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }, ['format']),
+      run: async (a) => {   // MW.1622
+        const e = ed();
+        if (!e) throw new Error('No IFC model is open in BimCraft.');
+        if (a.path && !(a.format === 'glb' ? /\.glb$/i : /\.(step|stp)$/i).test(a.path)) throw new Error(a.format === 'glb' ? 'A GLB file ends in .glb.' : 'A STEP file ends in .step or .stp.');
+        const X = await import('./family-export.js'), { familyScratch } = await import('./family-ifc.js'), { familyWriter } = await import('./family-ops.js'); const { IfcModel } = await import('./ifc-model.js');
+        const w = new ModelWriter(e.W, e.api, e.mid);
+        familyWriter(w);
+        const scratch = await familyScratch(e.W, IfcModel);
+        let r;
+        try { r = await X.exportFromModel(scratch, w, a); } finally { scratch.close(); }
+        const out = { family: r.family, size: r.size, ...(r.sizeChosen ? { note: 'No size was named: the first one, "' + r.size + '".' } : {}), format: r.format, bytes: r.bytes.length, triangles: r.triangles, bodies: r.bodies, sizeMm: r.box, ...(r.format === 'step' ? { faces: 'flat' } : {}) };
+        if (a.path) { if (!C.files.available) throw new Error('File paths work only in CadCraft Studio (the desktop app).'); return { ...out, path: await C.files.write(a.path, r.bytes, { overwrite: a.overwrite }) }; }
+        app.download(new Blob([r.bytes]), r.fileName, a.format === 'glb' ? 'model/gltf-binary' : 'application/step');
+        return { ...out, downloaded: r.fileName };
+      } },
+    { name: 'family_check', group: 'read', untrusted: true, title: 'Check a family', description: 'Draws one family of the open model over every size, every yes / no switch and choice, and each number parameter that has a smallest or largest value, and reports where it breaks: the parameter, the failing range (millimetres, degrees), the sizes and switch values, the reason. Above the budget of cases it takes a sample and says so. Changes nothing. Families: families_list.',
+      inputSchema: obj({ family: { description: 'The family\'s name (may be left out when the model has only one).', type: 'string', maxLength: 120 }, budget: { description: 'Most cases to run (default 2000; 600 for a script family).', type: 'integer', minimum: 1, maximum: 20000 } }),
+      run: async (a) => {   // MW.1722
+        const e = ed();
+        if (!e) throw new Error('No IFC model is open in BimCraft.');
+        const X = await import('./family-check.js'), { familyScratch } = await import('./family-ifc.js'), { familyWriter } = await import('./family-ops.js'), { IfcModel } = await import('./ifc-model.js');
+        const w = new ModelWriter(e.W, e.api, e.mid);
+        familyWriter(w);
+        const scratch = await familyScratch(e.W, IfcModel);
+        try { return { untrusted: true, ...await X.checkFromModel(scratch, w, a) }; } finally { scratch.close(); }
+      } },
+    { name: 'party_copy', group: 'export', title: 'Save a copy for a party', description: 'A new IFC file for one party of the responsibilities table, without the notes private to other parties, the date schedules not made for it and the earlier model copies kept with issues (emptied), as File › Save a copy for a party does. The open model is not changed. Returns the list of what was left out. With a path (Studio) it is written there, else it downloads.',
+      inputSchema: obj({ party: { description: 'The party\'s name or id, from the responsibilities table.', type: 'string', minLength: 1, maxLength: 120 }, path: { type: 'string', minLength: 1, maxLength: 4096, description: 'Studio: a file inside the folders the person allowed (Settings › Assistants › Folders); without it the file downloads.' }, overwrite: { description: 'true replaces an existing file at the path (default false: an existing file is never overwritten).', type: 'boolean', default: false } }, ['party']),
+      run: async (a) => {   // MW.1639
+        const e = ed();
+        if (!e) throw new Error('Open a building model first.');
+        const parties = readResponsibilities(new ModelWriter(e.W, e.api, e.mid)).parties;
+        const p = parties.find((x) => x.id === a.party) || parties.find((x) => x.name.toLowerCase() === String(a.party).trim().toLowerCase());
+        if (!p) throw new Error('There is no party "' + a.party + '". The parties: ' + (parties.map((x) => x.name).join(', ') || 'none yet') + '.');
+        if (a.path && !/\.ifc$/i.test(a.path)) throw new Error('A .ifc file ends in .ifc.');
+        if (a.path && !C.files.available) throw new Error('File paths work only in CadCraft Studio (the desktop app).');
+        const copy = copyFor({ WebIFC: e.W, api: e.api }, e.save(), p.id), bytes = stampIfc(copy.bytes), left = copy.left;
+        const out = { party: p.name, bytes: bytes.length, leftOut: left };
+        if (a.path) return { ...out, path: await C.files.write(a.path, bytes, { overwrite: a.overwrite }) };
+        const name = String(A.host.fileName?.() || 'model').replace(/\.[a-z0-9]+$/i, '') + ' - ' + p.name.replace(/[\\/:*?"<>|]+/g, ' ') + '.ifc';
+        app.download(new Blob([bytes]), name, 'application/x-step');
+        return { ...out, downloaded: name };
+      } },
     { name: 'model_save', group: 'save', title: 'Save the model', description: 'BimCraft\'s own Save as IFC: a new file with every change (desktop: the save dialog; browser: a download). The original file is never changed. unit writes this one file in another length unit; rooms or areas that are not enclosed are returned as warnings.',
       inputSchema: obj({ unit: { description: 'Length unit of the saved file, for this save only (without it: the person\'s own pick).', type: 'string', enum: ['mm', 'cm', 'm', 'in', 'ft'] } }),
       run: async (a) => { const o = { tool: true, unit: a?.unit }; const saved = await app.save(o); return { saved, warnings: o.warnings || [], ...info() }; } },
@@ -893,13 +1087,21 @@ export function installAgents(modelUi, app) {
   // after an edit outside the Draw module (element_set): the Changes list, Save as IFC and the Properties panel follow it, as a person's edit does
   // (2026-12-02 FX: re-selecting alone left Save off and the list empty). app.edited = the page's afterEdit; without it (headless core) a re-select.
   const refresh = () => { try { if (app.edited) app.edited(); else app.select([...(app.selection() || [])]); } catch (e) { /* nothing open */ } };
-  const reads = { index: () => app.ask?.index?.() ?? null, classTables: (system) => app.classTables?.(system) ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null, units: () => A.units() };
+  /** MW.1607: a file by path (Studio's allowed folders) and what only a window can do with a picture. */
+  const readFile = C.files.available ? async (p) => ({ bytes: new Uint8Array(await C.files.read(p)), name: String(p).split(/[\\/]/).pop() }) : null;
+  const pictures = { prepare: preparePicture, renderPdf: (bytes, n) => renderPdfPage(bytes, n, A.root?.closest?.('main') || A.root) };
+  const reads = { readFile, pictures, index: () => app.ask?.index?.() ?? null, classTables: (system) => app.classTables?.(system) ?? null, dictionary: () => app.dictionary?.() ?? null, tasks: () => app.tasks?.() || [], frameModel: () => app.frameModel?.() || null, units: () => A.units(), model: () => app.model?.() || null };
   const edits = modelTools({ ed, apply, refresh, busy: () => app.busy?.() || null, ...reads,
-    schedules: () => A.schedules(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null });   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
+    journal: () => app.journalOn?.() !== false, schedules: () => A.schedules(), download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null });   // schedules / units / download: bk-r3-schedules-10 (schedule-agents.js)
   for (const def of [...live.slice(0, 1), ...edits, ...live.slice(1), batchTool()]) C.tool(def);
   // MW.969: plan views and sheets (window only: a PDF of sheets needs the drawing code of the page)
-  for (const def of sheetTools({ ed, apply, sheetsPdf: (ids) => A.ask('issueSheetsPdf', ids), base: () => A.host.fileName?.(),
+  for (const def of sheetTools({ ed, apply, sheetsPdf: (ids) => A.ask('issueSheetsPdf', ids), sheetFacts: (sheet) => A.ask('sheetFacts', sheet), elementSheet: (guids) => A.ask('elementSheetSpec', guids), base: () => A.host.fileName?.(),
     deliver: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null })) C.tool(def);
+  // MW.1638: the Project overview window's cards as data (project-overview.js); reads only, runs no check
+  if (app.overview) C.tool({ name: 'project_overview', group: 'read', untrusted: true, title: 'Project overview',
+    description: 'What the open project holds and what needs attention: project data, models, sheets, schedules, deliverables (late, next due), milestones, parties, issues, last clash run, last requirements check, design options, unsaved changes, saved revisions and the open folder. Cards of label and value; runs no check.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    run: async () => { await idle(); if (!ed()) throw new ToolError('not_open', 'No building model is open: open or start one first.'); return app.overview(); } });
   const shared = live.filter((d) => d.name === 'usd_export' || d.name === 'model_save');   // MW.969: what api.app offers add-ons of the window's own tools
   const winTool = (d) => { shared.push(d); C.tool(d); };
   /** MW.681: many edit tools in one call, as the headless ifc_batch (same name and arguments, without `doc`). */
@@ -912,7 +1114,7 @@ export function installAgents(modelUi, app) {
       const shape = ['walls', 'openings', 'rooms', 'stairs', 'ramps', 'slabs'].map((k) => ((input[k] || []).length ? 1 : 0)).join('');
       return { findings: runDesignChecks(input, readTypedLimits()).findings, shape };
     };
-    const titleOf = (f) => t('dc.f.' + f.kind + '.title', f.kind === 'roomsmall' ? { ...f.vars, min: roomAreaText(f.vars.min, ['ftin', 'ft', 'in'].includes(areaUnits())) } : f.vars || {});   // 0.16 MW.1153
+    const titleOf = (f) => t('dc.f.' + f.kind + '.title', f.kind === 'roomsmall' ? { ...f.vars, min: roomAreaText(f.vars.min, ['ftin', 'ft', 'in'].includes(areaUnits())) } : f.group === 'offdrawing' ? { ...f.vars, dist: lenMark(f.vars.dist || 0, areaUnits()), side: f.out ? t('dc.gw.side.' + sideOf(f.out)) : '' } : f.vars || {});   // 0.16 MW.1153
     const checkKey = () => { const e = ed(); return e ? [e.mid, e.api.file?.(e.mid)?.version, e.changes.length, JSON.stringify(readTypedLimits())].join('/') : ''; };
     const dry = async (a, inspect) => {
       await idle();
@@ -927,15 +1129,17 @@ export function installAgents(modelUi, app) {
       r.design = designAnswer(probe.get());
       return r;
     };
-    const real = async (a, planned = null) => {
+    const real = async (a, planned = null, who = null) => {
       await idle();
       const e = ed();
       if (!e) throw new Error('No IFC model is open in BimCraft.');
       let was = null, t0 = Date.now();
       try { was = snapshotElements(e.api, e.mid); } catch (err) { was = null; }   // MW.1124: the model as it is, read before the first step
       const tSnap = Date.now() - t0;
-      const tools = new Map(edits.filter((t) => t.group === 'edit').map((t) => [t.name, t]));
-      const start = e.changes.length, redo = e.undone.slice(), results = [];
+      let errorsWas = null;   // MW.1628: one check before the steps and one after them
+      try { errorsWas = checkBuild(e); } catch (err) { console.warn('build errors', err); }
+      const tools = new Map((who?.tools || edits).filter((t) => t.group === 'edit').map((t) => [t.name, t]));
+      const start = e.changes.length, redo = e.undone.slice(), results = [], touched = [];   // MW.1793: what each step wrote
       for (let i = 0; i < a.steps.length; i++) {
         const st = a.steps[i], tool = tools.get(st.tool);
         try {
@@ -943,7 +1147,9 @@ export function installAgents(modelUi, app) {
           const args = resolveRefs(st.args || {}, results);
           const bad = checkSchema(tool.inputSchema, args, 'steps[' + i + '].args');
           if (bad.length) throw new Error(bad.slice(0, 3).join(' '));
-          results.push(await tool.run(args, {}));
+          const at = e.changes.length;
+          results.push(await tool.run(args, { batch: true }));
+          touched.push(touchedSince(e, at));
         } catch (err) {
           while (ed() === e && e.changes.length > start) { await idle(); const had = e.changes.length; await app.undo(); await idle(); if (e.changes.length >= had) break; }
           e.undone.splice(0, e.undone.length, ...redo);
@@ -952,29 +1158,61 @@ export function installAgents(modelUi, app) {
         }
       }
       await settle();
-      const added = e.changes.length - start, label = 'Assistant: ' + (a.label || 'batch of ' + a.steps.length + ' step' + (a.steps.length > 1 ? 's' : ''));
-      if (added) { const step = e.group(start, label); step.label = label; step.by = { kind: 'assistant', name: 'Assistant' }; refresh(); }
+      const added = e.changes.length - start, label = who ? who.label : 'Assistant: ' + (a.label || 'batch of ' + a.steps.length + ' step' + (a.steps.length > 1 ? 's' : ''));
+      if (added) { const step = e.group(start, label); step.label = label; if (who) delete step.by; else step.by = { kind: 'assistant', name: 'Assistant' }; refresh(); }
       // MW.1124: the model after, compared with the model before and, from a preview, with the plan. In memory; nothing is written and the model is not changed.
       let verified;
       if (was) {
         try {
           const t1 = Date.now();
-          verified = verifyApplied({ before: was, after: snapshotElements(e.api, e.mid), touched: [touchedSince(e, start)], planned });
+          verified = verifyApplied({ before: was, after: snapshotElements(e.api, e.mid), touched, planned });
           console.info('[batch verify] snapshot before ' + tSnap + ' ms, after + compare ' + (Date.now() - t1) + ' ms');
         } catch (err) { verified = undefined; }
       }
-      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps: added ? 1 : 0, undo: added ? label : null, ...(verified ? { verified } : {}) };
+      let left = {};
+      if (errorsWas) { try { left = { errors: newErrors(errorsWas, checkBuild(e)), errorsBefore: errorsWas.length }; } catch (err) { console.warn('build errors', err); } }
+      return { steps: a.steps.map((st, i) => ({ step: i + 1, tool: st.tool, result: results[i] })), undoSteps: added ? 1 : 0, undo: added ? label : null, ...(verified ? { verified } : {}), ...left };
     };
     // MW.768: the plan is kept and shown; only the card's Apply button (no tool) runs it through real(). Window only.
     const planner = app.three ? mountBatchPreview({
-      editor: ed, unitMm: () => writer(ed()).unitMm, three: app.three, keyOf, root: A.root,
+      editor: ed, unitMm: () => writer(ed()).unitMm, three: app.three, keyOf, root: A.root, units: areaUnits,
       checks, titleOf, checkKey, need3d: () => modelUi.need3d?.(), status: (text) => A.host.status?.(text), apply: (x) => real(x, x.planned || null),
       select: (keys) => { app.select?.(keys); },
     }) : null;
-    const propose = async (a) => {
+    // the person's Replay of a steps file (steps-ui.js): the same dry run, preview card and all-or-nothing run, as their own step.
+    // Their own tool set: no "Assistant:" label, no unverified mark, and it works with assistants switched off.
+    const replayTools = (label) => modelTools({ ed, refresh, busy: () => app.busy?.() || null, ...reads, journal: () => app.journalOn?.() !== false, journalBy: 'person',
+      apply: (x, op) => apply0(x, op, { label, verb: '' }) });
+    mountStepsUi({
+      root: A.root, ed, status: (m, bad) => A.host.status?.(m, bad), download: app.download, fileName: () => A.host.fileName?.(),
+      commit: (run, label, onError) => A.commit(run, { label, verb: '', onError }),
+      planner: app.three ? mountBatchPreview({
+        editor: ed, unitMm: () => writer(ed()).unitMm, three: app.three, keyOf, root: A.root, units: areaUnits,
+        checks, titleOf, checkKey, need3d: () => modelUi.need3d?.(), status: (m) => A.host.status?.(m),
+        apply: (x) => real(x, x.planned || null, { tools: replayTools(x.label), label: x.label }), select: (keys) => { app.select?.(keys); },
+        words: { title: 'steps.replay.title', wait: 'steps.replay.wait' },
+      }) : null,
+      dry, idle,
+    });
+    // MW.1546: an assistant is told, once, with its next result from any tool, that a preview or suggestion of its own has gone out of date
+    C.configure({ notice: (session) => {
+      const sug = window.ccSuggest?.store, sid = session?.id;
+      const stale = [...(planner?.takeStale(sid) || []), ...(sug?.takeStale?.(sid) || [])];
+      if (!stale.length) return null;
+      const kinds = [...new Set(stale.map((x) => x.kind))];
+      return { stale, hint: kinds.includes('suggestion') ? sug.hint(kinds) : PREVIEW_HINT };
+    } });
+    C.tool({
+      name: 'ifc_batch_previews', group: 'read', title: 'Waiting previews',
+      description: 'The ifc_batch preview that is waiting for the person\'s Apply, if there is one: previews: [{ id, title, made, stale, steps, changes }]. stale true = the model changed after it was made, so the person can no longer apply it: make a fresh preview with ifc_batch from the model as it is now. A preview the person applied or discarded, or that a newer one replaced, is not listed.',
+      inputSchema: obj({}),
+      untrusted: true,   // the title is a label an assistant gave
+      run: async () => { const previews = planner?.list() || []; return { previews, ...(previews.some((p) => p.stale) ? { hint: PREVIEW_HINT } : {}) }; },
+    });
+    const propose = async (a, ctx) => {
       if (!planner) throw new ToolError('unsupported', 'This window has no 3D view to show a preview in: use dry_run: true.');
       await idle();
-      const would = await planner.propose(a, (inspect) => dry(a, inspect));
+      const would = await planner.propose(a, (inspect) => dry(a, inspect), ctx?.session?.id ?? null);
       return { preview: true, applied: false, waiting: 'Waiting for the person: the plan is shown to them in BimCraft. Only their Apply makes it, and nothing is changed until then. There is no tool that applies it.' + (would.refused.length ? ' Apply is off because a step is refused.' : ''), would };
     };
     return {
@@ -982,17 +1220,21 @@ export function installAgents(modelUi, app) {
       description: 'Run several of the BimCraft edit tools in one call, all or nothing: if a step is refused, the steps before it are undone, and the error names the step; the whole batch is one undo step. A later step can use an earlier result: "$1.walls.0" (the first wall GlobalId of step 1; steps count from 1). dry_run: true runs the steps on a copy of the model and changes nothing (no undo step): the answer lists what would be made, changed and removed (kind, name, GlobalId, step), under remade what the tools would draw again unchanged but with a new GlobalId, and every warning or refusal by step; a step that would save or export is refused and listed. preview: true does the same dry run, then shows the plan to the person in the window (changes highlighted in the 3D view, a card with counts and wall quantities, Apply and Discard) and returns at once: only their Apply makes it, as one undo step, and it is refused if the model has changed since. A batch that ran (directly, or from the person\'s Apply) is compared in memory with the model as it was before: the answer carries verified: { made, changed, removed, remade, as_planned (null for a direct run), differs: [{ id, name, what }], more }; nothing is saved by the comparison. A batch that was refused has no verified.',
       inputSchema: obj({ steps: { type: 'array', minItems: 1, maxItems: 200, items: obj({ tool: { type: 'string', maxLength: 64, description: 'An edit tool: ' + names.join(', ') + '.' }, args: { type: 'object' } }, ['tool']) }, label: { type: 'string', maxLength: 100, description: 'The undo step\'s name (default: "batch of N steps").' }, dry_run: { type: 'boolean', description: 'true = change nothing; list what the batch would make, change and remove, with warnings and refusals by step.' }, limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'dry_run: how many entries of each list to return (default 100; counts gives the totals).' }, preview: { type: 'boolean', description: 'true = change nothing; show the plan to the person, who alone can apply it.' } }, ['steps']),
       preview: (a) => dry(a),
-      run: (a) => (a.preview ? propose(a) : a.dry_run ? dryDesign(a) : real(a)),
+      run: (a, ctx) => (a.preview ? propose(a, ctx) : a.dry_run ? dryDesign(a) : real(a)),
     };
   }
   // 0.8 AC.8 ★ (bim_PART_2; ask-tools.js): "show me every 2-hour wall", "rooms under 70 sq ft", "what's above this ceiling". `app.ask` brings the model, the
   // property indexes, per-element boxes and the 3D highlight; without it (the contract checker, the headless core) the definitions are listed and answer "not open".
   for (const d of askTools(app.ask || { index: () => null, name: () => '' })) C.tool(d);
-  for (const d of checkTools({ index: () => app.ask?.index?.() ?? null, name: () => app.ask?.name?.() ?? '', checks: app.checks || {} })) C.tool(d);   // 0.12 AC.22: the Clash check and Check against IDS, read only
+  for (const d of checkTools({ index: () => app.ask?.index?.() ?? null, name: () => app.ask?.name?.() ?? '', checks: app.checks || {}, files: C.files, download: app.download, mayExport: () => C.groups.includes('export') })) C.tool(d);   // MW.1608: ids_check can save its report   // 0.12 AC.22: the Clash check and Check against IDS, read only
+  // MW.1680: a link that holds the model (share_link_make, share_link_read)
+  for (const d of shareTools({ ed, readFile, files: C.files, download: app.download ? (name, data, type) => app.download(new Blob([data], { type }), name, type) : null, nameOf: () => app.ask?.name?.() || '',
+    pageUrl: () => (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin + location.pathname : ''), beforeSave: () => { try { window.dispatchEvent(new Event('bimcraft-before-save')); } catch { /* no window */ } } })) C.tool(d);
   for (const d of trustTools({ ed })) C.tool(d);   // BK.143: unverified_list (read only; only a person marks anything checked)
   // 0.7 AS.6 (assistants-gaps): the Render dialog's pictures and queue, through the page's own Render hooks (window only)
   if (app.render) for (const d of renderTools(C, app.render, { toolResult })) winTool(d);
   // 0.14 MW.572: pictures of the plans, sections, elevations and sheets (the Sheets dialog's own drawing) and of an issue's stored view; window only (app.issues is the page's)
+  let drawView = null;   // view_picture's run, for view_screenshot's plans, sections and elevations
   if (app.issues) {
     const ww = () => { const e = ed(); return e && e.mid != null ? writer(e) : null; };
     const viewHost = {
@@ -1005,10 +1247,20 @@ export function installAgents(modelUi, app) {
       onScreen: () => (A.S.on ? (A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || null : null),
       issues: () => app.issues(),
     };
-    for (const d of viewPictureTools(C, viewHost, { toolResult })) winTool(d);
+    for (const d of viewPictureTools(C, viewHost, { toolResult })) { if (d.name === 'view_picture') drawView = d.run; winTool(d); }
   }
   // MW.684: which view is open (window only: app.three is the page's 3D view)
   if (app.three) {
+    // MW.1396: the picture the Ask box's check by sight takes
+    winTool(viewScreenshotTool({
+      idle, isOpen: () => !!ed(),
+      covered: () => (A.root.querySelector('dialog[data-sh-dialog][open]') ? 'sheet' : A.root.querySelector('dialog[data-schedule-expanded][open]') ? 'schedule' : null),
+      plan: () => ({ on: !!A.S.on, layout: A.S.layout, kind: A.S.kind, callout: A.S.callout, evKey: A.ask('elevationKey') || null }),
+      levelGuid: () => (A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || null,
+      three: app.three,
+      picture: (x) => { if (!drawView) throw new Error('No picture: this view cannot be drawn.'); return drawView(x); },
+    }, { toolResult }));
+    winTool(viewServicesTool(() => (typeof window !== 'undefined' && window.bimcraftServices) || null, { ToolError }));   // MW.1704
     winTool(viewActiveTool({
       isOpen: () => !!ed(),
       plan: () => ({ on: !!A.S.on, layout: A.S.layout, levelId: A.S.level, kind: A.S.kind, callout: A.S.callout, evKey: A.ask('elevationKey') || null }),

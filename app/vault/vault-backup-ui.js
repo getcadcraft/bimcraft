@@ -2,11 +2,13 @@
 /**
  * vault-backup-ui.js — "Back up folder" and "Restore a backup" in the Documents panel (0.15 MW.776). The work is in vault-backup.js.
  *
- *   createBackupUi({ st, el, t, btn, run, render, print, saveBlob, pickFolder, reopen }) → { buttons(), view() }
+ *   createBackupUi({ st, el, t, btn, run, render, print, saveBlob, pickFolder, reopen, fileHost, bridge }) → { buttons(), view() }
+ *     "Back up automatically…" is vault-autobackup-ui.js, shown under the buttons.
  *     st is the panel's state; st.restore = { name, entries, sub, useSub, plan, result, fsx } while a backup is being restored.
  */
 import { makeBackup, readBackup, planRestore, restore, LIMITS } from './vault-backup.js';
 import { listFolder, listCsv, LIST_LIMITS } from './vault-list.js';
+import { createAutoBackupUi } from './vault-autobackup-ui.js';
 
 const SHOW = 500;
 const GB = (n) => (n / 1024 ** 3).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -14,8 +16,9 @@ const size = (n) => (n < 1024 * 1024 ? (n / 1024).toLocaleString(undefined, { ma
 const today = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
 const folderName = (path) => (String(path).split(/[\\/]/).filter(Boolean).pop() || 'project').replace(/[<>:"|?*\u0000-\u001f]/g, '-');
 
-export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, pickFolder, reopen, facts, kinds }) {
+export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, pickFolder, reopen, facts, kinds, fileHost, bridge }) {
   let node = null, parts = null, input = null, planned = 0;
+  const auto = createAutoBackupUi({ st, el, t, btn, fileHost, bridge, openBackup: (file) => open(file), projectName: () => folderName(st.folder) });
   const limit = () => ({ gb: GB(LIMITS.bytes), n: LIMITS.files.toLocaleString() });
   const why = (r) => t('sx.vault.backup.err.' + r.code, { path: r.path || '', ...limit() });
   const fail = (r) => { st.notice = ''; st.error = why(r); };
@@ -33,16 +36,28 @@ export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, p
   }
 
   /** 0.16 MW.1076: one CSV line for every file of the folder tree (vault-list.js). `facts(path, bytes)` is the app's small reader, or absent. */
-  const COLS = ['name', 'folder', 'kind', 'size', 'changed', 'added', 'rev', 'state', 'by', 'note', 'objects', 'sheets'];
+  const COLS = ['name', 'folder', 'kind', 'size', 'changed', 'created', 'added', 'rev', 'state', 'by', 'note', 'description', 'objects', 'sheets', 'sheetNames', 'plates', 'plateNames'];
   async function listFiles() {
     await run(async () => {
       st.error = ''; st.notice = '';
-      let last = 0;
       let r;
-      try {
-        r = await listFolder(st.fsx, { files: st.vault ? st.files || [] : [], facts, kinds: kinds || [],   // st.files is not cleared when a folder without a history is chosen
-          onProgress: (n, total) => { const now = Date.now(); if (now - last > 200) { last = now; st.notice = t('sx.vault.list.reading', { n, total }); render(); } } });
-      } catch (e) { st.notice = ''; st.error = t('sx.vault.list.err.other', { why: e?.message || '' }); return; }
+      // 0.16 MW.1310: the shared working card (the app's app-busy.js, beside this folder) with Stop; without it (Node) the list is made all the same
+      let busy = null;
+      try { ({ busy } = await import('../app-busy.js')); } catch { busy = null; }
+      const make = (job) => {
+        let last = 0;
+        return listFolder(st.fsx, { files: st.vault ? st.files || [] : [], facts, kinds: kinds || [],   // st.files is not cleared when a folder without a history is chosen
+          cancelled: () => !!job?.stopped,
+          onProgress: async (n, total) => {
+            const now = Date.now();
+            if (now - last < 100) return;
+            last = now; st.notice = t('sx.vault.list.reading', { n, total }); job?.stage(st.notice); job?.progress(n / total); render();
+            await new Promise((done) => setTimeout(done, 0));   // let the page paint and take the press on Stop
+          } });
+      };
+      try { // the panel is a modal dialog: a card outside it could not be pressed, so it is opened inside it
+        r = await (busy ? busy({ title: t('sx.vault.list.working'), parent: document.querySelector('[data-vault-panel]') || undefined }, make) : make(null)); }
+      catch (e) { st.notice = ''; st.error = t('sx.vault.list.err.other', { why: e?.message || '' }); return; }
       if (!r.ok) { st.notice = ''; st.error = t('sx.vault.list.err.' + r.code, { n: LIST_LIMITS.files.toLocaleString() }); return; }
       const text = listCsv(r.rows, { head: COLS.map((c) => t('sx.vault.list.col.' + c)), archived: t('sx.vault.csv.archived'), state: (x) => t('sx.vault.state.' + x) });
       const name = folderName(st.folder) + '-files-' + today() + '.csv';
@@ -68,13 +83,15 @@ export function createBackupUi({ st, el, t, btn, run, render, print, saveBlob, p
     if (!st.fsx || st.fsx.kind === 'cloud') return null;
     if (!input) input = el('input', { type: 'file', accept: '.zip,application/zip', hidden: true, onchange: () => { const f = input.files[0]; input.value = ''; if (f) open(f); } });
     input.setAttribute('data-vault-restore-file', '');
-    return el('div', { className: 'cc-vault-backup' },
+    const box = el('div', { className: 'cc-vault-backup' },
       el('div', { className: 'cc-vault-acts' },
         btn(t('sx.vault.backup.make'), () => backUp(), 'btn-line', { vaultBackup: '' }),
         btn(t('sx.vault.backup.restore'), () => input.click(), 'btn-line', { vaultRestore: '' }),
-        btn(t('sx.vault.list.make'), () => listFiles(), 'btn-line', { vaultList: '' })),
+        btn(t('sx.vault.list.make'), () => listFiles(), 'btn-line', { vaultList: '' }),
+        auto.button()),
       input,
       el('p', { className: 'cc-note' }, t('sx.vault.backup.about', limit()), ' ', t('sx.vault.list.about')));
+    return el('div', {}, box, auto.section());   // beside the box above, not inside it
   }
 
   const sub = () => (st.restore.useSub ? st.restore.sub.trim().replace(/[\\/]+$/, '') : '');

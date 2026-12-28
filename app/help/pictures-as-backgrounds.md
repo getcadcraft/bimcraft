@@ -42,6 +42,23 @@ Under {{ui:Place on}} choose {{ui:A vertical plane (section line)}}, then {{ui:I
 
 A drawing starts fitted to the view and not scaled. Type the scale printed on the page in {{ui:Scale 1 :}} (100 for 1:100) and choose {{ui:Set}}, or use {{ui:Scale}} with two points and their distance as for any picture. {{ui:Move}}, {{ui:Turn}}, {{ui:Fade}}, {{ui:Lock}}, {{ui:Hide}} and {{ui:Remove}} work the same, each one undo step. With {{ui:A vertical plane (section line)}} chosen under {{ui:Place on}} the page stands over the section line you pick, like a picture, and it is drawn as lines in the 3D view on its level or its vertical plane. The drawing is kept beside the model like a picture, so it goes into a bundle; a plain IFC keeps it only when it is small.
 
+## With an assistant
+
+(In the lab.) A connected assistant can put a PNG or JPG picture, or a PDF page, under a level's plan at a known scale with its `picture_place` tool.
+
+1. For the app window, connect the assistant through CadCraft Studio: in {{ui:Settings}}, the {{ui:BimCraft}} tab, under {{ui:Assistants}}, tick {{ui:Let AI assistants and scripts use BimCraft}} and {{ui:Change the view and draw}}. See [Turn it on](topic:assistants#turn-it-on). The command line and MCP server need no window.
+2. Name the file. In CadCraft Studio it is a file in a folder you allowed in {{ui:Settings}}; with the command line or MCP server, a file under its root. A browser tab outside Studio cannot read a file by its path, so there you add the picture yourself with {{ui:Insert picture…}}.
+3. Say where it goes in the plan (x and y in millimeters) and, if you like, the level. Without a level it goes on the level at elevation 0, or else the lowest.
+4. Say the scale in one of two ways: 1:N with the picture's resolution in dpi, or two points on the picture (in its pixels) and the real distance between them. A PDF page has a real size, so 1:N is enough; points on a PDF page are in PDF points (1/72 inch).
+
+The point in the plan is where the picture's center goes. You can ask for its bottom left corner, or a point on the picture, to go there instead. You can also ask for a turn, an opacity, a name and, for a PDF, a page other than the first. The assistant can show the size the picture will have before it places it. Placing is one undo step.
+
+**Example.** A plan scanned at 254 dpi and drawn at 1:100, 2000 × 1000 pixels: ask the assistant to put it on the ground floor with its center at 0, 0 at scale 100 and 254 dpi. It comes in 20 m wide and 10 m high.
+
+The picture comes in locked. To move, turn or scale it by hand, choose it in the {{ui:Picture}} panel and unlock it first. The tool takes no WebP files, and a level still holds at most 8 pictures.
+
+A picture larger than 4096 pixels a side or 6 MB is made smaller in the app window and keeps its size in the plan; without a window it is refused. Without a window a PDF page is taken only when it is one scanned JPEG picture that covers the page; save any other page as a PNG, or use the app window. A plain .ifc saved without a window keeps pictures up to 512 KB; save to a .ccbundle file to keep larger ones.
+
 ## Check that it lines up
 
 Select the drawing and choose {{ui:Check alignment}}. Click a point on the drawing, then the place of the same point in the model (a grid crossing is the usual choice), and again for a second pair; more pairs make the fit steadier. BimCraft reports the offset, the turn and the scale difference in percent, and the misfit left at each pair. {{ui:Fit}} moves, turns and scales the drawing so the pairs meet, as one undo step; the report then shows what is left, near zero. Fit changes the placement of the drawing and its scale; it never changes the model. {{ui:Remove last pair}} takes back a pick, {{ui:Done}} leaves the check.

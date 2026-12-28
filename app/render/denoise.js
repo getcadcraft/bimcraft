@@ -5,7 +5,9 @@
  * (render-pt.js, render-ui.js) and the view's render (ipr.js).
  *
  *   beautyLinear(layers) → Float32Array w·h·3      the picture as rendered (AP1 means)
- *   denoiseLayers(layers, lin = beautyLinear(layers), {signal, onProgress}) → Promise<{lin, engine 'gpu' | 'cpu'}>
+ *   denoiseLayers(layers, lin = beautyLinear(layers), {signal, onProgress, on}) → Promise<{lin, engine 'gpu' | 'cpu'}>
+ *     on: 'auto' (the graphics card, else every core), 'gpu' (the graphics card only: code no_gpu when it cannot be used),
+ *     'cpu' (every core; no graphics device is asked for)
  *     needs the guides (layers.nElements ≥ 2: albedo, normal); `lin` is what to denoise (the picture, or a light mix)
  */
 import { loadNet, loadWeights, denoisePool } from './pt-denoise.js';
@@ -23,19 +25,29 @@ function guides(L) {
   }
   return { alb, nrm };
 }
-export async function denoiseLayers(L, lin = null, { signal = null, onProgress = null } = {}) {
+const stopped = () => Object.assign(new Error('stopped'), { code: 'cancelled' });   // i18n-ignore: caught by the caller
+export async function denoiseLayers(L, lin = null, { signal = null, onProgress = null, on = 'auto' } = {}) {
   if (!L || !L.aux || !(L.nElements >= 2)) throw Object.assign(new Error('no guides'), { code: 'no_guides' });   // i18n-ignore: caught by the caller
   lin = lin || beautyLinear(L);
   const { alb, nrm } = guides(L);
+  if (signal?.aborted) throw stopped();
+  const onCores = async () => {
+    const [{ pagePool }, bytes] = await Promise.all([import('../compute/runtime.js'), loadWeights()]);
+    const pool = await pagePool({});
+    if (signal?.aborted) throw stopped();
+    return { lin: await denoisePool(pool, bytes, lin, alb, nrm, L.w, L.h, { signal, onProgress }), engine: 'cpu' };
+  };
+  if (on === 'cpu') return onCores();
+  const netP = loadNet();
+  netP.catch(() => {});
   try {
-    const [{ createGpuDenoiser }, net] = await Promise.all([import('./pt-denoise-gpu.js'), loadNet()]);
+    const [{ createGpuDenoiser }, net] = await Promise.all([import('./pt-denoise-gpu.js'), netP]);
     const dn = await createGpuDenoiser(net);
     try { return { lin: await dn.run(lin, alb, nrm, L.w, L.h, { signal, onProgress }), engine: 'gpu' }; } finally { dn.dispose(); }
   } catch (e) {
     if (e.code === 'cancelled' || e.code === 'no_weights' || e.code === 'bad_weights') throw e;
+    if (on === 'gpu') { await netP; throw Object.assign(new Error(String(e.message || e)), { code: 'no_gpu' }); }   // a failed weights fetch says so itself
     // no WebGPU device for it: every core instead
-    const [{ pagePool }, bytes] = await Promise.all([import('../compute/runtime.js'), loadWeights()]);
-    const pool = await pagePool({});
-    return { lin: await denoisePool(pool, bytes, lin, alb, nrm, L.w, L.h, { signal, onProgress }), engine: 'cpu' };
+    return onCores();
   }
 }

@@ -24,7 +24,7 @@
 import { el } from './ui-util.js';
 import { PadDetector } from './wheel-pad.js';   // D7.56: a trackpad's two-finger swipe pans
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, parseTyped, fmtArea } from './model-units.js';
+import { fmtLen, parseLen, parseTyped, fmtArea, lenWhy } from './model-units.js';
 import { inv4, mul4, apply4, val } from './ifc-util.js';
 import { fromViewer, toViewer } from './ifc-place.js';
 import * as P from './workplane/plane.js';
@@ -93,7 +93,7 @@ export function mountWorkPlane(modelUi) {
     const Mi = MM ? inv4(MM) : null;
     return { C, mmOfViewer: (pt) => fromViewer(C, Mi ? apply4(Mi, pt[0], pt[1], pt[2]) : pt), viewerOfMm: (q) => { const lv = toViewer(C, q); return MM ? apply4(MM, lv[0], lv[1], lv[2]) : lv; } };
   }
-  const frame = () => (R.wp || { frame: P.levelPlane(0) }).frame;
+  const frame = () => (V.ext?.frame ? V.ext.frame : (R.wp || { frame: P.levelPlane(0) }).frame);   // MW.1658: V.ext = a tool of another module
   const upright = () => P.isUpright(frame());
   /** A plan point of the level shown, laid on the work plane straight up or down → [u, v]; null on an upright plane. */
   function planToPlane(p) {
@@ -307,7 +307,7 @@ export function mountWorkPlane(modelUi) {
     if (!bar || bar.querySelector('[data-mopts="workplane"]')) return;
     const row = (name, ...kids) => el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids);
     const lab = (text, input) => el('label', { className: 'bc-mb-field' }, el('span', {}, text + ' '), input);
-    const len = (attr, get, put, min = 0.1) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '' }); i.addEventListener('change', () => { if (!i.value.trim() && min === 0) { put(0); return; } const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && mm >= min) put(mm); else say(A.t('model.err.length'), true); syncRows(); }); void get; return i; };
+    const len = (attr, get, put, min = 0.1) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '' }); i.addEventListener('change', () => { if (!i.value.trim() && min === 0) { put(0); return; } const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && mm >= min) put(mm); else say(lenWhy(A.t), true); syncRows(); }); void get; return i; };
     const on = () => el('span', { className: 'bc-muted', 'data-wp-on': '' }, '');
     const lv = el('select', { className: 'bc-mb-select field-cc', 'data-wp-level': '', 'aria-label': t('row.level') });
     lv.addEventListener('change', () => { const l = A.S.data?.levels.find((x) => x.guid === lv.value); if (l) setLevelPlane(l); });
@@ -432,14 +432,26 @@ export function mountWorkPlane(modelUi) {
       else if (pts.length > 1) gh.append(S('path', { class: 'wv-ghost', d: pathOf(pts, false) }));
       if (V.hover) gh.append(S('circle', { class: 'wv-ghost', cx: V.hover[0], cy: -V.hover[1], r: vb[2] / 250 }));
     }
+    if (V.ext) V.ext.draw(gh, pathOf, vb);
     svg.replaceChildren(g, gh);
     const nm = V.dlg.querySelector('[data-wpv-name]'); if (nm) nm.textContent = planeLabel();
     for (const b of V.dlg.querySelectorAll('[data-wpv-tool]')) b.setAttribute('aria-pressed', b.dataset.wpvTool === V.tool ? 'true' : 'false');
     const tr = V.dlg.querySelector('[data-wpv-textrow]'); if (tr) tr.hidden = V.tool !== 'text';
     const del = V.dlg.querySelector('[data-wpv-delete]'); if (del) del.disabled = !V.sel;
   }
-  const vHint = () => { const h = V.dlg?.querySelector('[data-wpv-hint]'); if (h) h.textContent = t('viewer.hint.' + V.tool + (V.pts.length ? '2' : '')); };
-  function vTool(name) { V.tool = name; V.pts = []; V.hover = null; if (name !== 'select') V.sel = null; drawViewer(); vHint(); }
+  const vHint = () => { const h = V.dlg?.querySelector('[data-wpv-hint]'); if (h) h.textContent = V.ext ? '' : t('viewer.hint.' + V.tool + (V.pts.length ? '2' : '')); };
+  function vTool(name) { if (name !== 'solid' && V.ext) dropExt(); V.tool = name; V.pts = []; V.hover = null; if (name !== 'select') V.sel = null; drawViewer(); vHint(); }
+  function dropExt() { const x = V.ext; V.ext = null; if (!x) return; x.panel?.remove(); x.closed?.(); V.cutFor = ''; V.vb = null; }
+  /** MW.1658: a sketch tool of another module in this viewer: { frame, panel, click(uv), hover(uv), enter(), draw(g, path, vb), closed() }. */
+  function sketch(x) {
+    if (!A.ed()) return;
+    if (V.open) closeViewer();
+    openViewer('select'); if (!V.open) return;
+    V.ext = x;
+    V.tool = 'solid'; V.pts = []; V.sel = null; V.vb = null; V.cutFor = '';
+    V.dlg.querySelector('.bc-wpv-stage').before(x.panel);
+    drawViewer();
+  }
   /** The plane point under the pointer: caught by the ends of the cut and of what is drawn, else rounded to the millimetre; Shift keeps it square. */
   function vSnap(uv, e) {
     let q = [uv[0], uv[1]];
@@ -454,6 +466,7 @@ export function mountWorkPlane(modelUi) {
   }
   function viewerClick(uv, e = {}) {
     const q = vSnap(uv, e), F = frame();
+    if (V.ext) { V.ext.click(q); drawViewer(); return; }
     if (V.tool === 'select') {
       const tol = (V.vb?.[2] || 10000) / 100, o = onPlane();
       const nearPts = (pts) => { for (let i = 0; i + 1 < pts.length; i++) if (segDist(uv, pts[i], pts[i + 1]) < tol) return true; return false; };
@@ -500,7 +513,7 @@ export function mountWorkPlane(modelUi) {
     v.controls.update(); v.render();
     say(t('viewer.looking', { name: planeLabel() }));
   }
-  function closeViewer() { if (V.dlg) { V.dlg.close(); V.dlg.remove(); V.dlg = null; } V.open = false; V.pts = []; V.sel = null; }
+  function closeViewer() { if (V.ext) dropExt(); if (V.dlg) { V.dlg.close(); V.dlg.remove(); V.dlg = null; } V.open = false; V.pts = []; V.sel = null; }
   function openViewer(tool = 'select') {
     if (!A.ed()) { say(A.t('model.needs.ifc'), true); return; }
     if (V.open) { vTool(tool); return; }
@@ -515,7 +528,7 @@ export function mountWorkPlane(modelUi) {
     svg.addEventListener('pointerdown', (e) => { stage.focus(); down = [e.clientX, e.clientY]; if (e.button === 1 || e.button === 2 || V.tool === 'select') { pan = { at: atEv(e), vb: V.vb.slice(), moved: false }; svg.setPointerCapture?.(e.pointerId); } });
     svg.addEventListener('pointermove', (e) => {
       if (pan && e.buttons) { const m = svg.getScreenCTM(); if (m) { const dx = (e.clientX - down[0]) / m.a, dy = (e.clientY - down[1]) / m.d; if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) pan.moved = true; if (pan.moved) { V.vb = [pan.vb[0] - dx, pan.vb[1] - dy, pan.vb[2], pan.vb[3]]; svg.setAttribute('viewBox', V.vb.join(' ')); } } return; }
-      if (V.tool !== 'select') { V.hover = vSnap(atEv(e), e); drawViewer(); }
+      if (V.tool !== 'select') { V.hover = vSnap(atEv(e), e); V.ext?.hover?.(V.hover); drawViewer(); }
     });
     svg.addEventListener('pointerup', (e) => { const wasPan = pan?.moved; pan = null; if (e.button !== 0 || wasPan || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) { if (wasPan) drawViewer(); return; } viewerClick(atEv(e), e); });
     svg.addEventListener('dblclick', () => { if (V.tool === 'polyline' && V.pts.length >= 2) { vFinish(false); } });
@@ -526,7 +539,7 @@ export function mountWorkPlane(modelUi) {
       const p = atEv(e), k = (e.ctrlKey && e.deltaMode === 0 ? Math.exp(Math.max(-30, Math.min(30, e.deltaY)) * 0.01) : e.deltaY > 0 ? 1.2 : 1 / 1.2), vb = V.vb; V.vb = [p[0] - (p[0] - vb[0]) * k, -p[1] - (-p[1] - vb[1]) * k, vb[2] * k, vb[3] * k]; drawViewer(); }, { passive: false });
     const text = el('input', { type: 'text', className: 'bc-input', 'data-wpv-text': '', placeholder: t('row.text.ph'), value: R.text.text });
     text.addEventListener('input', () => { R.text.text = text.value; syncRows(); });
-    const num = (attr, key, min) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '', value: L(R.text[key]) }); i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && mm >= min) R.text[key] = mm; else say(A.t('model.err.length'), true); i.value = L(R.text[key]); syncRows(); }); return i; };
+    const num = (attr, key, min) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '', value: L(R.text[key]) }); i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && mm >= min) R.text[key] = mm; else say(lenWhy(A.t), true); i.value = L(R.text[key]); syncRows(); }); return i; };
     const dlg = el('dialog', { className: 'bc-dialog bc-wpv-dlg', 'data-wpv-dialog': '', 'aria-labelledby': 'bc-wpv-h' },
       el('h2', { className: 'bc-h', id: 'bc-wpv-h' }, t('viewer.title'), ': ', el('span', { 'data-wpv-name': '' }, '')),
       el('div', { className: 'bc-wpv-bar' }, tb('select', 'bi-cursor'), tb('line', 'bi-slash-lg'), tb('polyline', 'bi-bezier2'), tb('arc', 'bi-rainbow'), tb('text', 'bi-badge-3d'), tb('refplane', 'bi-border-center'), tb('guide', 'bi-border-all'),
@@ -540,6 +553,7 @@ export function mountWorkPlane(modelUi) {
     dlg.addEventListener('keydown', (e) => {
       const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
       if (e.key === 'Escape') { e.preventDefault(); if (V.pts.length) { V.pts = []; drawViewer(); vHint(); } else if (V.tool !== 'select') vTool('select'); else closeViewer(); }
+      else if (e.key === 'Enter' && !inField && V.ext) { e.preventDefault(); V.ext.enter?.(); drawViewer(); }
       else if (e.key === 'Enter' && !inField && V.tool === 'polyline' && V.pts.length >= 2) { e.preventDefault(); vFinish(false); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && !inField && V.sel) { e.preventDefault(); vDelete(); }
       else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); document.querySelector('[data-undo]')?.click(); }
@@ -577,7 +591,7 @@ export function mountWorkPlane(modelUi) {
     // A typed point for Model Line, on the plan: "x,y", "@dx,dy", "length<angle" (the same forms the wall tools take).
     typed(name, text) {
       if (name !== 'modelline' || R.lineKind === 'arc' || upright()) return false;
-      const v = parseTyped(text, A.S.units), last = R.pts.length ? R.ptsPlan[R.ptsPlan.length - 1] : null;
+      const v = parseTyped(text, A.S.units, { math: true }), last = R.pts.length ? R.ptsPlan[R.ptsPlan.length - 1] : null;
       const q = !v ? null : v.kind === 'abs' ? [v.x, v.y] : !last ? null : v.kind === 'rel' ? [last[0] + v.dx, last[1] + v.dy]
         : v.kind === 'polar' ? [last[0] + v.len * Math.cos(v.angle * Math.PI / 180), last[1] + v.len * Math.sin(v.angle * Math.PI / 180)] : null;
       const uv = q && planToPlane(q);
@@ -718,6 +732,6 @@ export function mountWorkPlane(modelUi) {
   const icons = () => { const set = globalThis.ccIconSet; if (!set?.node) return; for (const i of A.root.querySelectorAll('[data-mtool="workplane"] [data-ccic], [data-mtool="refplane"] [data-ccic], [data-mtool="modelline"] [data-ccic], [data-mtool="modeltext"] [data-ccic], [data-wp-show] [data-ccic], [data-wp-viewer] [data-ccic]')) { const n = set.node(i.dataset.ccic); if (n) { n.dataset.ccic = i.dataset.ccic; i.replaceWith(n); } } };
   icons(); globalThis.addEventListener?.('cc-icon-set', icons);
   if (typeof window !== 'undefined') window.addEventListener('bimcraft-guides', () => { overlays3d(); if (V.open) drawViewer(); });   // MW.331: the guides were read again
-  if (typeof window !== 'undefined') window.bimcraftWorkPlane = { state: R, api: { plane: () => R.wp, label: planeLabel, setShow, openViewer, closeViewer, section: () => viewerCut(), onPlane, viewerClick, viewerTool: vTool, fit: fitViewer, lookAt, planeFromFace, extentOn, read, setPlane } };
+  if (typeof window !== 'undefined') window.bimcraftWorkPlane = { state: R, api: { plane: () => R.wp, label: planeLabel, setShow, openViewer, closeViewer, section: () => viewerCut(), onPlane, viewerClick, sketch, viewerTool: vTool, fit: fitViewer, lookAt, planeFromFace, extentOn, read, setPlane } };
   return { state: R, planeFromFace, frame, space3d, setPlane };
 }

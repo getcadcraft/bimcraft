@@ -308,7 +308,7 @@ await page.screenshot({ path: `${OUT}/picks-end.png` });
 for (const app of ['takeoffcraft', 'civilcraft', 'detailcraft']) {
   const solo = await ctx.newPage(); const errs = [];
   solo.on('pageerror', e => errs.push(String(e.message)));
-  await solo.goto(url.replace('/lab/supercadcraft', '/lab/' + app) + '?embed=1');
+  await solo.goto(url.replace('/lab/supercadstudio', '/lab/' + app) + '?embed=1');
   const up = await solo.waitForFunction(a => !!window[a] && !!(window.ccPickers && window.ccPickers[a]), app, { timeout: 60000 }).then(() => true, () => false);
   await solo.waitForTimeout(1500);
   const st = up ? await solo.evaluate(async a => { const seen = []; window.addEventListener('cc-pick', e => seen.push(e.detail)); const x = window.ccPickers[a]; const got = x.get(); const none = await x.apply([{ app: a, id: 'no-such-thing' }]); x.clear(); return { ids: got.ids, none, seen: seen.length, router: typeof window.ccPickApply }; }, app) : null;

@@ -48,9 +48,19 @@ export function mountSiteMass(modelUi) {
       // 0.15 MW.695: a flat roof on request (ticked for a neighbor building, which arrives with nothing else)
       const roof = el('input', { type: 'checkbox', 'data-mass-roof': '' });
       roof.checked = !!m.neighbor;
-      const go = kit.button(t('mass.develop'), 'data-mass-develop', () => A.commit(developMass({ guid: m.guid, roof: !!roof.checked }), { label: t('mass.develop.label', { name: m.name }), verb: t('mass.verb') }));
+      const go = kit.button(t('mass.develop'), 'data-mass-develop', () => {
+        const o = developMass({ guid: m.guid, roof: !!roof.checked });
+        let failed = false;
+        A.commit(o, { label: t('mass.develop.label', { name: m.name }), verb: t('mass.verb'), onError: (e, why) => { failed = true; A.host.status(why, true); } });
+        if (!failed && m.cage && o.info.walls !== undefined) A.host.status(t('massopt.free.developed', { name: m.name, ...o.info }) + (o.info.leaning ? ' ' + t('massopt.free.leaning', { n: o.info.leaning }) : ''));
+      });
       kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, el('label', {}, roof, ' ', m.roofKind ? t('mass.develop.roofkind', { kind: t('gen.roof.' + m.roofKind).toLocaleLowerCase() }) : t('mass.develop.roof'))));
       kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, go, ' ', el('span', { className: 'bc-sub' }, t('mass.develop.note'))));
+      // MW.1366: freeform editing, the same as in the option list
+      if (!m.neighbor && window.bimcraftMassOptions) {
+        const free = kit.button(t(m.cage ? 'massopt.free.edit' : 'massopt.free.make'), 'data-mass-freeform', () => window.bimcraftMassOptions.freeform(m.guid));
+        kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide' }, free));
+      }
       // 0.15 MW.694: elements on the faces; the mass stays, and they can follow it
       const holder = el('dd', { className: 'bc-mp-wide' });
       const draw = () => holder.replaceChildren(massFacesPanel({ writer: () => (A.ed() ? W() : null), status: (x, bad) => A.host.status(x, bad), redraw: draw,

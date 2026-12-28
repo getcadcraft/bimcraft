@@ -26,6 +26,8 @@ This is a guide made from the model. The registered professional and the authori
 
 A document is linked to a sheet that holds the right kind of view (a floor plan, an elevation, a section), to a sheet that holds the right schedule (the door schedule, for a door schedule), or to a sheet whose title says so (a sheet titled "Site plan"). When the model has the rows but no sheet holds the schedule, or the site is drawn but no sheet is titled as a site plan, the item stays missing and says why.
 
+To draw the sheets a permit set asks for, such as the site plan, roof plan, notes, building data and build-ups, use the stage list of a sheet set: see [Sheets](topic:sheets#sheet-sets-and-publish).
+
 ## Good to know
 
 - **Every authority's list is unverified by a local practitioner.** Each was read from the published source it cites, on the date it shows, and written in our own words. Requirements change: check the authority's own current list.

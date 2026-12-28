@@ -6,6 +6,8 @@
  *
  *   CadCraft_MepProject { PlumbingStandard: 'us' | 'br' } on the IfcProject (no set = not chosen: a run follows its material, as in 0.7)
  *   readModelStandard(w) → 'us' | 'br' | null · saveModelStandard(std) → one op (std null clears it)
+ *   MW.1240: DesignFallPct (percent, 0.1 to 20) in the same set: the design fall the model's drains are checked against.
+ *   readDesignFall(w) → percent | null · saveDesignFall(pct) → one op (null clears it) · okDesignFall(v) → percent | null
  *
  * What it changes: the material, class, size and slope a NEW run starts with (mep-model.js runDefaults), also when it is started
  * on a family connector or an equipment port. Runs already drawn keep their material (and so their own tables and slopes); the
@@ -29,6 +31,26 @@ export function saveModelStandard(std) {
     const id = projectOf(w);
     if (!id) throw Object.assign(new Error('mep.std.err.project'), { key: 'mep.std.err.project' });
     w.upsertPset(id, STANDARD_PSET, [['PlumbingStandard', 'IFCLABEL', PLUMBING_STANDARDS.includes(std) ? std : '']]);
+    return { id, ids: [] };
+  });
+}
+
+/** MW.1240: the model's design fall for drains in percent, 0.1 to 20; anything else (0, text, out of range) is none. */
+export function okDesignFall(v) {
+  const n = typeof v === 'string' ? (v.trim() ? Number(v.trim().replace(',', '.').replace(/\s*%$/, '')) : NaN) : Number(v);
+  return Number.isFinite(n) && n >= 0.1 && n <= 20 ? Math.round(n * 1000) / 1000 : null;
+}
+export function readDesignFall(w) {
+  const id = projectOf(w);
+  return id ? okDesignFall(w.readPset(id, STANDARD_PSET)?.DesignFallPct ?? '') : null;
+}
+export function saveDesignFall(pct) {
+  return op((w) => {
+    const id = projectOf(w);
+    if (!id) throw Object.assign(new Error('mep.std.err.project'), { key: 'mep.std.err.project' });
+    const n = okDesignFall(pct ?? '');
+    // written only when set; a number that was there is emptied to 0, which reads as none
+    if (n != null || w.readPset(id, STANDARD_PSET)?.DesignFallPct != null) w.upsertPset(id, STANDARD_PSET, [['DesignFallPct', 'IFCREAL', n ?? 0]]);
     return { id, ids: [] };
   });
 }

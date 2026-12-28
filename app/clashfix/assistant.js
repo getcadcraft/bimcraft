@@ -14,7 +14,8 @@
  *   clash_fix_add   group read: it files a proposal; it never edits the model (the person's accept is the edit, one undo step)
  */
 import { DISCIPLINE_IDS, DISCIPLINES } from './disciplines.js';
-import { brief } from './coordinator.js';
+import { brief, movedRun, likeOf, ReviewList } from './coordinator.js';
+import { serviceOf } from './services.js';
 
 const OPS = ['shift', 'crossover', 'resize', 'move_column', 'move_wall', 'opening'];
 const mm = (d) => ({ type: 'number', minimum: -100000, maximum: 100000, description: d });
@@ -49,7 +50,7 @@ export function clashTools(session, { ToolError = Error } = {}) {
             notes: ['Change only the elements under "mine". Each proposal is checked again here and the person accepts or rejects it.'] };
         }
         const by = new Map(m.elements.map((e) => [e.id, e]));
-        const sum = (e) => e && ({ id: e.id, name: e.name || e.id, kind: e.kind, discipline: e.discipline });
+        const sum = (e) => e && ({ id: e.id, name: e.name || e.id, kind: e.kind, discipline: e.discipline, ...(e.path ? { system: e.system || '', size: e.sizeLabel || '' } : {}) });
         const page = r.items.slice(offset, offset + limit);
         return { total: r.items.length, returned: page.length, ...(offset + limit < r.items.length ? { next: offset + limit } : {}),
           disciplines: Object.fromEntries(DISCIPLINE_IDS.map((d) => [d, { tools: DISCIPLINES[d].tools }])),
@@ -80,6 +81,7 @@ export function clashTools(session, { ToolError = Error } = {}) {
               },
             },
           },
+          like: { type: 'string', enum: ['system-size'], description: 'Also list every other clash that has the same fix on offer for a run of the same system and size (the person takes them in one press).' },
           why: { type: 'string', maxLength: 400, description: 'One or two sentences for the person: why this fix, what it costs.' },
         },
       },
@@ -88,7 +90,14 @@ export function clashTools(session, { ToolError = Error } = {}) {
         if (!r.items.some((it) => it.clash.id === a.clash)) throw new ToolError('not_found', 'There is no clash ' + a.clash + ' in the review list.', { next: ['Call clashes_list to see the clash ids.'], retry: 'never' });
         const p = session.add({ clash: a.clash, discipline: a.discipline, by: 'assistant', client: (ctx && ctx.client) || 'assistant', why: a.why || '', title: { key: 'p.assistant', vars: {} }, actions: a.actions });
         if (!p.ok) return { added: false, refused: p.refused, notes: ['Not filed: the reasons are in refused (codes: not_yours = another discipline\'s element; too_far = over the tool\'s limit; drain_detour = a gravity drain may not rise or dip).'] };
-        return { added: true, id: p.id, resolved: p.resolved, newClashes: p.newClashes.map((c) => c.id), ruleBreaks: p.breaks.map((b) => ({ rule: b.rule, element: b.element, ...b.vars })), cost: p.cost, moved: p.moved, added_length: p.added,
+        const m = session.model(), run = movedRun(m, p);
+        const note = (r.items.find((it) => it.clash.id === a.clash)?.notes || []).find((n) => /^note\.(move|stays)\./.test(n.key));
+        const extra = run ? { moved_run: { id: run.id, name: run.name || run.id, system: run.system || '', size: run.sizeLabel || '', service: serviceOf(run), why: note ? { rule: note.key.slice(5), ...note.vars } : null } } : {};
+        if (a.like === 'system-size') {
+          const list = session.review?.() || new ReviewList(m, r);
+          extra.like = likeOf(list, p.id).map((q) => ({ clash: q.clash, id: q.id }));
+        }
+        return { added: true, ...extra, id: p.id, resolved: p.resolved, newClashes: p.newClashes.map((c) => c.id), ruleBreaks: p.breaks.map((b) => ({ rule: b.rule, element: b.element, ...b.vars })), cost: p.cost, moved: p.moved, added_length: p.added,
           notes: ['Nothing in the model changed. The person accepts or rejects this fix in the review list.'] };
       },
     },

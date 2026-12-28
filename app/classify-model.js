@@ -63,19 +63,19 @@ export function writeProjectClassification(w, rec) {
 export function classificationIndex(w) {
   const byObject = new Map(), typeOf = new Map(), refs = new Map();
   const line = (id) => { try { return w.api.GetLine(w.mid, id, false); } catch (e) { return null; } };
-  const sysName = (h, depth = 0) => {
+  const sysLine = (h, depth = 0) => {
     const l = h && line(h.value ?? h);
-    if (!l || depth > 8) return '';
-    if (/CLASSIFICATIONREFERENCE$/i.test(cname(l))) return sysName(l.ReferencedSource, depth + 1);
-    return String(val(l.Name) ?? '');
+    if (!l || depth > 8) return null;
+    return /CLASSIFICATIONREFERENCE$/i.test(cname(l)) ? sysLine(l.ReferencedSource, depth + 1) : l;
   };
+  const sysName = (h) => String(val(sysLine(h)?.Name) ?? '');
   const refOf = (id) => {
     if (refs.has(id)) return refs.get(id);
     const l = line(id);
     let r = null;
     if (l && /CLASSIFICATIONREFERENCE$/i.test(cname(l))) {
       const systemName = sysName(l.ReferencedSource);
-      r = { ref: id, systemName, system: systemOf(systemName), code: String(val(l.Identification ?? l.ItemReference) ?? ''), title: String(val(l.Name) ?? '') };
+      r = { ref: id, systemName, system: systemOf(systemName), code: String(val(l.Identification ?? l.ItemReference) ?? ''), title: String(val(l.Name) ?? ''), edition: String(val(sysLine(l.ReferencedSource)?.Edition) ?? ''), location: String(val(l.Location) ?? '') };
     } else if (l && /CLASSIFICATION$/i.test(cname(l))) {
       const systemName = String(val(l.Name) ?? '');
       r = { ref: id, systemName, system: systemOf(systemName), code: '', title: '' };
@@ -103,9 +103,11 @@ const bySystem = (rows, pick) => { const out = {}; for (const r of rows) if (r.s
 export function codesOf(w, id, ix = classificationIndex(w)) {
   const mine = ix.byObject.get(id) || [], typeId = ix.typeOf.get(id) ?? null, typeRows = typeId ? ix.byObject.get(typeId) || [] : [];
   const own = bySystem(mine, (r) => !r.isDefault), fallback = bySystem(mine, (r) => r.isDefault), type = bySystem(typeRows, () => true);
-  const others = [...mine.filter((r) => !r.system && r.code).map((r) => ({ systemName: r.systemName, code: r.code, title: r.title, from: 'element' })),
-    ...typeRows.filter((r) => !r.system && r.code).map((r) => ({ systemName: r.systemName, code: r.code, title: r.title, from: 'type' }))];
-  return { own, type, fallback, effective: effective(own, type, fallback), typeId, others };
+  const other = (from) => (r) => ({ systemName: r.systemName, code: r.code, title: r.title, edition: r.edition || '', location: r.location || '', from });
+  const others = [...mine.filter((r) => !r.system && r.code).map(other('element')), ...typeRows.filter((r) => !r.system && r.code).map(other('type'))];
+  // entries that carry their address (a data dictionary's, or any file's): shown with the link, whatever their system is called
+  const linked = [...mine.filter((r) => r.location && r.code).map(other('element')), ...typeRows.filter((r) => r.location && r.code).map(other('type'))];
+  return { own, type, fallback, effective: effective(own, type, fallback), typeId, others, linked };
 }
 export function effectiveCodes(w, system) {
   const ix = classificationIndex(w), out = new Map();
@@ -215,6 +217,63 @@ export function syncClassDefaults(w) {
     if (setCode(w, id, sys, row[0], row[1], { isDefault: true, ix, edition: rec.editions[sys] || '' })) { n++; ix = classificationIndex(w); }
   }
   return n;
+}
+
+// ------------------------------------------------------------------------------------------------ a data dictionary's entries
+/** The IfcClassification of a dictionary (its name and version), made when there is none. */
+function dictionaryLine(w, dict) {
+  const name = cleanTitle(dict.name), version = cleanTitle(dict.version).slice(0, 80);
+  for (const id of idsOf(w, 'IFCCLASSIFICATION')) { const l = w.api.GetLine(w.mid, id, false); if (String(val(l.Name) ?? '') === name && (!version || String(val(l.Edition) ?? '') === version)) return id; }
+  const source = w.L(cleanTitle(dict.organization) || 'not stated');   // i18n-ignore: words written into the file, the same in every language
+  return w.v4
+    ? w.make('IFCCLASSIFICATION', source, w.L(version || null), null, w.L(name), null, w.L(dict.uri || null), null)
+    : w.make('IFCCLASSIFICATION', source, w.L(version || 'not stated'), null, w.L(name));   // i18n-ignore: IFC2X3 needs an Edition and has no Location here
+}
+/** The dictionaries whose entries elements of this file carry (classifications with an address on their references), not one of the three systems. */
+export function dictionaryNames(w, ix = classificationIndex(w)) {
+  const out = new Set();
+  for (const rows of ix.byObject.values()) for (const r of rows) if (r.location && r.code && !r.system) out.add(r.systemName);
+  return [...out].sort();
+}
+/** → Map(element id → { code, title, from }) of one dictionary's entries, the element's own before its type's. */
+export function dictionaryCodes(w, name, ix = classificationIndex(w)) {
+  const out = new Map();
+  const of = (id) => (ix.byObject.get(id) || []).find((r) => r.systemName === name && r.code);
+  for (const id of new Set([...ix.byObject.keys(), ...ix.typeOf.keys()])) {
+    const own = of(id), r = own || (ix.typeOf.has(id) ? of(ix.typeOf.get(id)) : null);
+    if (r) out.set(id, { code: r.code, title: r.title, from: own ? 'element' : 'type' });
+  }
+  return out;
+}
+/**
+ * Give `id` the entry { code, name, uri } of the dictionary { name, version, organization, uri }. An element carries one entry per
+ * dictionary: the one it had goes. → true when the file changed. The address is kept as the reference's Location.
+ */
+export function setDictionaryCode(w, id, dict, entry, { ix = null } = {}) {
+  const code = cleanCode(entry.code), title = cleanTitle(entry.name), uri = String(entry.uri || '').slice(0, 255);
+  const name = cleanTitle(dict.name);
+  if (!code || !name) throw Object.assign(new Error('classify.err.system'), { key: 'classify.err.system' });
+  const rows = ((ix || classificationIndex(w)).byObject.get(id) || []).filter((r) => r.systemName === name);
+  if (rows.length === 1 && rows[0].code === code && rows[0].location === uri && rows[0].edition === cleanTitle(dict.version).slice(0, 80)) return false;
+  for (const r of rows) unrelate(w, r.rel, id);
+  const cls = dictionaryLine(w, dict);
+  let ref = null;
+  for (const rid of idsOf(w, 'IFCCLASSIFICATIONREFERENCE')) {
+    const l = w.api.GetLine(w.mid, rid, false);
+    if (l.ReferencedSource?.value === cls && String(val(l.Identification ?? l.ItemReference) ?? '') === code && String(val(l.Location) ?? '') === uri) { ref = rid; break; }
+  }
+  if (!ref) {
+    const ident = w.T('IFCIDENTIFIER', code);
+    ref = w.v4 ? w.make('IFCCLASSIFICATIONREFERENCE', w.L(uri || null), ident, w.L(title), w.H(cls), null, null) : w.make('IFCCLASSIFICATIONREFERENCE', w.L(uri || null), ident, w.L(title), w.H(cls));
+  }
+  for (const rid of idsOf(w, 'IFCRELASSOCIATESCLASSIFICATION')) {
+    const r = w.api.GetLine(w.mid, rid, false);
+    if (r.RelatingClassification?.value !== ref || val(r.Name)) continue;
+    const q = w.touch(rid); q.RelatedObjects = [...(q.RelatedObjects || []), w.H(id)]; w.write(q);
+    return true;
+  }
+  w.make('IFCRELASSOCIATESCLASSIFICATION', w.guid(), w.ownerHistory(), null, null, [w.H(id)], w.H(ref));
+  return true;
 }
 
 /** GlobalId → id for any rooted line the tools did not draw (an imported beam, a type, a space). Built on first use. */

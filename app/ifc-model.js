@@ -23,11 +23,13 @@
  * progressive display, viewer3d.js preview).
  */
 import { openIfcAsync } from './ifc/open-async.js';
+import { exactRound } from './curves/ifc.js';
 import { meshesInWorker, warmMeshWorker } from './ifc/mesh-stream.js';   // 0.11 PERF.8: the geometry pass in a Worker
 import { t } from "./i18n.js";
 import { lengthUnitMm } from './ifc-util.js';   // GH.3-A: lengths in Properties follow the display unit
 import { weldMarkers } from './ifc-welds.js';   // 0.14: welds that are only a line get a marker
 import { splitForExplode, roofElements } from './explode.js';   // 0.14 MW.346
+import { readTrades } from './explode-trade.js';   // 0.16 MW.1563
 import { makeSharer, placeShape } from './ifc/mesh-share.js';   // MW.962: repeated shapes kept once
 import { instanceLimits, planInstances, instancedBatch } from './ifc-instances.js';
 
@@ -223,6 +225,8 @@ export class IfcModel {
     filled.length = 0; batches.clear();
     return {
       modelID,
+      // FX.1388: volume and plan area from the element's true curves (null: nothing curved, or the model is closed)
+      exactRound: (id) => { try { return exactRound(api.geometry(modelID), id); } catch (e) { return null; } },
       keyBase,
       schema,
       project,
@@ -231,6 +235,8 @@ export class IfcModel {
       classOf,               // expressID → class name, for every element with geometry
       tree,                  // web-ifc's spatial structure {expressID, type, children} (ifc-tree.js reads it)
       batches: out,
+      // 0.16 MW.1563: every element's trade (explode-trade.js), read when the view is pulled apart by trade (null: the model is closed)
+      readTrades: () => { try { return readTrades(api, WebIFC, modelID, classOf, keyBase, roofElements(api, WebIFC, modelID)); } catch (e) { return null; } },
       markers: welds.batches,   // weld marker meshes (ifc-welds.js): drawn and picked, never measured or exported
       welds: { drawn: welds.ids, noLine: welds.noLine },
       elements: [...seen].filter((id) => classOf.get(id) !== 'IfcSpace').length,   // spaces are rooms, not elements: counted apart
@@ -329,10 +335,17 @@ export class IfcModel {
       for (const p of s.HasProperties || []) {
         if (!p) continue;
         const single = p.NominalValue !== undefined && p.NominalValue !== null && !Array.isArray(p.NominalValue);
+        const at = { psetId: s.expressID, propId: p.expressID, fromType: !!s.fromType, setName, propName: val(p.Name) };
+        // an empty single value that says its type ("Data type: IfcReal") can be filled in; an enumerated value with its list is picked from it
+        const typed = !single && !p.NominalValue ? /^Data type: (Ifc[A-Za-z]+)/.exec(String(val(p.Description) ?? '')) : null;
+        const choices = (p.EnumerationReference?.EnumerationValues || []).map((v) => String(val(v) ?? ''));
+        const many = Array.isArray(p.EnumerationValues) && p.EnumerationValues.length > 1;
         rows.push({
           name: val(p.Name), value: fmt(p.NominalValue ?? p.EnumerationValues ?? p.ListValues), len: single && /LENGTHMEASURE$/.test(p.NominalValue.name || ''),
-          // What ifc-edit.js needs to change this value (single values only).
-          edit: single ? { psetId: s.expressID, propId: p.expressID, fromType: !!s.fromType, setName, propName: val(p.Name), valueType: p.NominalValue.name || null } : null,
+          // What ifc-edit.js needs to change this value.
+          edit: single ? { ...at, valueType: p.NominalValue.name || null, ...(/^Data type: /.test(String(val(p.Description) ?? '')) ? { emptyType: true } : {}) }
+            : typed ? { ...at, valueType: typed[1].toUpperCase(), emptyType: true }
+              : choices.length && !many ? { ...at, valueType: String(p.EnumerationReference.EnumerationValues[0]?.name || 'IFCLABEL'), choices } : null,
         });
       }
       for (const q of s.Quantities || []) {

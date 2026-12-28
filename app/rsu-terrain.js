@@ -4,14 +4,18 @@
  * mountRsuTerrain(ctx) is called once by mountRes(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountRes() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { loadTin, placeTerrain, replaceTerrainSurface, TERRAIN_LIMITS, clampDetail, groundCell, thinToGrid, drawingContours, readLandXmlSurfaces, parsePointText, autoOffset, toModel, readTerrain, existingSurface, finishedSurface, landXml, placeHardscape, changeTerrain, changePad, changeHardscape, HARD_KINDS } from './res-terrain.js';
-import { placeRegion, changeRegion, rgQuantities, REGION_KINDS, REGION_TOKENS } from './res-terrain-regions.js';   // 0.13 FX.719 P2
-import { isMetric, parseLen } from './model-units.js';
+import { loadTin, placeTerrain, replaceTerrainSurface, TERRAIN_LIMITS, clampDetail, groundCell, thinToGrid, drawingContours, readLandXmlSurfaces, parsePointText, autoOffset, toModel, readTerrain, groundPoints, existingSurface, finishedSurface, landXml, placeHardscape, changeTerrain, changePad, changeHardscape, HARD_KINDS } from './res-terrain.js';
+import { placeRegion, changeRegion, rgQuantities, REGION_KINDS, REGION_TOKENS, REGION_COLOURS } from './res-terrain-regions.js';   // 0.13 FX.719 P2
+import { isMetric, parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 import { labelPoint } from './model-rooms.js';
+import { mountRsuTerrainEdit } from './rsu-terrain-edit.js';   // MW.1535: boundary, points, ground type, slab
+import { readMaterials } from './project-materials.js';
+import { shapeWords } from './shape-words.js';   // MW.1655
 
 export function mountRsuTerrain(ctx) {
   const { R, t, L, writer, levelGuid, inv4m } = ctx;
+  shapeWords();
 
   /** The ground level (the one at elevation 0, else the lowest): the plan the terrain draws on. */
   const groundLevel = () => { const L2 = ctx.A.S.data?.levels || []; return L2.find((l) => Math.abs(l.elevation) < 1) || L2[0] || null; };
@@ -50,7 +54,7 @@ export function mountRsuTerrain(ctx) {
     row.dataset.bound = '1';
     const kind = row.querySelector('[data-res-rgkind]'), depth = row.querySelector('[data-res-rgdepth]');
     kind?.addEventListener('change', () => { R.tr.region.kind = kind.value; });
-    depth?.addEventListener('change', () => { const mm = parseLen(depth.value, ctx.A.units()); if (mm > 0) R.tr.region.depth = mm; else ctx.A.host.status(t('model.err.length'), true); depth.value = L(R.tr.region.depth); });
+    depth?.addEventListener('change', () => { const mm = parseLen(depth.value, ctx.A.units()); if (mm > 0) R.tr.region.depth = mm; else ctx.A.host.status(lenWhy(t), true); depth.value = L(R.tr.region.depth); });
     if (kind) kind.value = R.tr.region.kind;
     if (depth) depth.value = L(R.tr.region.depth);
   }
@@ -219,6 +223,7 @@ export function mountRsuTerrain(ctx) {
     ctx.A.host.download(base + ' terrain.xml', landXml([{ name: t('res.tr.existing'), surface: ex }, { name: t('res.tr.finished'), surface: fin }], { name: base, unit: isMetric(ctx.A.units()) ? 'm' : 'ft' }), 'application/xml');   // i18n-ignore: a file name
     ctx.A.host.status(t('res.tr.xmldone'));
   }
+  const TE = mountRsuTerrainEdit(ctx, { toWorld, toPlan, ensureTin });
   function terrainScene(scene) {
     const g = groundLevel();
     if (!R.terrain || !g || ctx.A.S.level !== g.id) return;
@@ -232,13 +237,14 @@ export function mountRsuTerrain(ctx) {
       }
       scene.symbols.unshift({ key: null, thin, lines });
     }
+    if (R.terrain.boundary?.length) { const P = R.terrain.boundary.map(([x, y]) => toPlan(x, y)); scene.symbols.push({ key: null, dashed: ctx.pp(P), poly: P, roof: true }); }   // MW.1535
     for (const pd of R.pads) if (pd.shape) scene.symbols.push({ key: k + pd.id, dashed: ctx.pp(pd.shape.poly.map(([x, y]) => toPlan(x, y))), poly: pd.shape.poly.map(([x, y]) => toPlan(x, y)), roof: true });
     for (const h of R.hards) if (h.points.length >= 3) scene.symbols.push({ key: k + h.id, lines: ctx.pp(h.points), poly: h.points, roof: true });
     // 0.13 FX.719 P2: terrain regions: a dashed outline in the colour of their kind (the plan view has no tint fill for symbols)
     for (const rg of R.regions) if (rg.points.length >= 3) { const P = rg.points.map(([x, y]) => toPlan(x, y)); scene.symbols.push({ key: k + rg.id, dashed: ctx.pp(P), poly: P, roof: true, color: REGION_TOKENS[rg.kind] }); }
   }
   function terrainOverlay(o) {
-    if (ctx.A.S.tool === 'terrain') {
+    if (ctx.A.S.tool === 'terrain' && !TE.overlay(o)) {
       for (const q of R.tr.spots) { const p = toPlan(q.x, q.y); o.points.push(p); }
       if (R.tr.at) o.hud = { p: R.tr.at, text: t('res.tr.hud.spot', { z: L(R.tr.z), n: R.tr.spots.length }) };
     }
@@ -282,7 +288,7 @@ export function mountRsuTerrain(ctx) {
       const trn = R.terrain;
       if (!trn) return null;
       const run = (ch) => ensureTin().then(() => ctx.A.commit(changeTerrain(trn.guid, ch), { ...kit.one(t('res.terrain')), reselect: () => (R.terrain ? [ctx.A.kb() + R.terrain.id] : null) }));
-      kit.rows.push(el('dt', {}, t('res.tr.source')), el('dd', { 'data-mp-trsource': '' }, t('res.tr.src.' + trn.source)), el('dt', {}, t('res.tr.points')), el('dd', {}, String(trn.pts.length)));
+      kit.rows.push(el('dt', {}, t('res.tr.source')), el('dd', { 'data-mp-trsource': '' }, t('res.tr.src.' + trn.source)), el('dt', {}, t('res.tr.points')), el('dd', { 'data-mp-trnpts': '' }, String(groundPoints(trn).length)));
       if (trn.read) kit.rows.push(el('dt', {}, t('res.tr.read')), el('dd', { 'data-mp-trread': '' }, trn.kept >= trn.read ? t('res.tr.kept.all', { n: trn.kept.toLocaleString('en-US') }) : t('res.tr.thinned', { kept: trn.kept.toLocaleString('en-US'), read: trn.read.toLocaleString('en-US'), rms: L(trn.thinRms), max: L(trn.thinMax) })));
       kit.field(t('res.tr.body'), kit.select([['below', t('res.tr.body.below')], ['thickness', t('res.tr.body.thick')]], trn.baseMode, 'data-mp-trbody', (v) => run(v === 'thickness' ? { baseMode: v, thickness: trn.thickness > 0 ? trn.thickness : 300 } : { baseMode: v })));
       if (trn.baseMode === 'thickness') kit.field(t('res.tr.thickness'), kit.lenInput(trn.thickness, 'data-mp-trthick', (mm) => run({ thickness: mm }), { min: 10 }));
@@ -292,6 +298,7 @@ export function mountRsuTerrain(ctx) {
       kit.rows.push(el('dt', {}, t('res.tr.cut')), el('dd', { 'data-mp-trcut': '' }, (trn.cut || 0).toFixed(1) + ' m³'), el('dt', {}, t('res.tr.fill')), el('dd', {}, (trn.fill || 0).toFixed(1) + ' m³'));   // i18n-ignore: unit
       kit.field(t('res.br.tool'), kit.button(t('res.tool.brush'), 'data-mp-trbrush', () => { ctx.A.setTool('brush'); ctx.A.host.status(t('res.hint.brush')); }), el('span', { className: 'bc-sub' }, ' ' + t('res.br.panel.note')));   // MW.290
       kit.field(t('res.tr.civil'), kit.button(t('res.tr.xml'), 'data-mp-trxml', () => exportLandXml()));
+      TE.props(trn, kit, w);
       return { title: t('res.terrain') };
     }
     if (it.kind === 'pad') {
@@ -324,6 +331,16 @@ export function mountRsuTerrain(ctx) {
       kit.field(t('res.rg.name'), nm);
       kit.field(t('res.rg.kind'), kit.select(REGION_KINDS.map((x) => [x, t('res.rg.kind.' + x)]), rg.kind, 'data-mp-rgkind', (v) => run({ kind: v })));
       kit.field(t('res.rg.depth'), kit.lenInput(rg.depth, 'data-mp-rgdepth', (mm) => run({ depth: mm }), { min: 10 }));
+      // MW.1655: the height above (or below) the ground, the material and a color of its own
+      kit.field(t('res.rg.lift'), kit.lenInput(rg.lift, 'data-mp-rglift', (mm) => run({ lift: mm }), { any: true }));
+      let materials = [];
+      try { materials = readMaterials(w); } catch (e) { materials = []; }
+      const names = materials.map((m) => m.name);
+      if (rg.material && !names.includes(rg.material)) names.push(rg.material);
+      kit.field(t('res.rg.material'), kit.select([['', t('res.rg.nomaterial')], ...names.map((n) => [n, n])], rg.material, 'data-mp-rgmaterial', (v) => run({ material: v })));
+      const col = el('input', { type: 'color', value: rg.colour, 'data-mp-rgcolor': '', 'aria-label': t('res.rg.color') });
+      col.addEventListener('change', () => run({ colour: col.value }));
+      kit.field(t('res.rg.color'), col, ' ', kit.button(t('res.rg.color.kind'), 'data-mp-rgcolorkind', () => run({ colour: REGION_COLOURS[rg.kind] })));
       const q = rgQuantities(w, rg);
       kit.rows.push(el('dt', {}, t('res.rg.area')), el('dd', { 'data-mp-rgarea': '' }, q.area.toFixed(2) + ' m²'), el('dt', {}, t('res.rg.area3d')), el('dd', { 'data-mp-rgarea3d': '' }, q.area3d === null ? '' : q.area3d.toFixed(2) + ' m²'), el('dt', {}, t('res.rg.volume')), el('dd', { 'data-mp-rgvol': '' }, q.volume.toFixed(2) + ' m³'));   // i18n-ignore: units
       return { title: rg.name || t('res.rg.name.' + rg.kind) };
@@ -349,5 +366,5 @@ export function mountRsuTerrain(ctx) {
     },
   };
 
-  return { groundLevel, toWorld, ensureTin, makeFromSpots, groundFromFile, exportLandXml, terrainScene, terrainOverlay, finishPaving, finishRegion, terrainProps };
+  return { terrainEdit: TE, groundLevel, toWorld, ensureTin, makeFromSpots, groundFromFile, exportLandXml, terrainScene, terrainOverlay, finishPaving, finishRegion, terrainProps };
 }

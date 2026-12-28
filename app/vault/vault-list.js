@@ -5,16 +5,19 @@
  *
  *   listFolder(fsx, { files, facts, kinds, limits, onProgress, cancelled })
  *       → { ok: true, rows, skipped } | { ok: false, code: 'too_many'|'cancelled' }
- *     rows (sorted by folder, then name): { name, folder, kind, size, mtime, added, rev, state, lockedBy, note, objects, sheets }
+ *     rows (sorted by folder, then name): { name, folder, kind, size, mtime, created, added, rev, state, lockedBy, note, description, objects, sheets, sheetNames, plates, plateNames }
  *       folder = the path inside the project without the name ('' = the top). size and mtime come from stat() and are '' when the
  *       folder kind has none. The tracked fields come from the record with the same path in `files` (the vault's file records,
  *       archived ones too: state 'archived'); an untracked file leaves them ''. `added` is the time of the first revision, never
  *       invented from the changed time.
- *     facts(path, bytes) → { objects, sheets: [] } | null    handed in by the app, called one file at a time, only for the kinds in
+ *     0.16 MW.1310: `created` is what the reader found inside the file (ms or an ISO time), else the time of the file's first record,
+ *     else '' (never the changed time). `sheets` is a count ('' = not known), `sheetNames` the names in tab order.
+ *     0.16 MW.1490: `description` (words, line breaks kept) and `plates` / `plateNames` (print plates; '' = none known) come from the reader.
+ *     facts(path, bytes) → { objects, sheets, sheetNames, created, description, plates, plateNames } | null    handed in by the app, called one file at a time, only for the kinds in
  *       `kinds`, only up to 20 MB each and for at most 2,000 files; a file it cannot read (null, a throw) gives empty cells; the files
  *       it was not asked about (too big, over the count, or it could not read) are counted in `skipped`.
- *   listCsv(rows, L) → text    L = { head: [12 words], archived } — columns: Name, Folder, Kind, Size (bytes), Last changed, Added to Documents,
- *       Revision, State, Checked out by, Note, Objects, Sheets. CRLF lines, a UTF-8 byte order mark first, local dates, a cell starting
+ *   listCsv(rows, L) → text    L = { head: [17 words], archived } — columns: Name, Folder, Kind, Size (bytes), Last changed, Created, Added to Documents,
+ *       Revision, State, Checked out by, Note, Description, Objects, Sheets, Sheet names, Plates, Plate names (the names joined by '; ', one quoted cell). CRLF lines, a UTF-8 byte order mark first, local dates, a cell starting
  *       with = + - @ tab or CR gets a leading '. These are the same rules as the start screen's recent-files list (host.js recentCsv),
  *       written again here because a lib file cannot import host.js.
  */
@@ -49,8 +52,8 @@ export async function listFolder(fsx, { files = [], facts = null, kinds = [], li
     try { s = fsx.stat ? await fsx.stat(path) : null; } catch { s = null; }
     const f = rec.get(path), first = f?.revs?.[0], last = f?.revs?.[f.revs.length - 1];
     const row = { name, folder: cut < 0 ? '' : path.slice(0, cut), kind, size: Number.isFinite(s?.size) ? s.size : '', mtime: Number.isFinite(s?.mtime) ? s.mtime : '',
-      added: first?.at || '', rev: f ? (f.rev || last?.rev || '') : '', state: f ? (f.archived ? 'archived' : f.state || '') : '', lockedBy: f?.lock?.user || '',
-      note: last?.note || '', objects: '', sheets: [] };
+      created: first?.at || '', added: first?.at || '', rev: f ? (f.rev || last?.rev || '') : '', state: f ? (f.archived ? 'archived' : f.state || '') : '', lockedBy: f?.lock?.user || '',
+      note: last?.note || '', description: '', objects: '', sheets: '', sheetNames: [], plates: '', plateNames: [] };
     if (facts && kinds.includes(kind)) {
       if (read >= limits.factsFiles || (Number.isFinite(row.size) && row.size > limits.factsBytes)) skipped++;
       else {
@@ -60,11 +63,19 @@ export async function listFolder(fsx, { files = [], facts = null, kinds = [], li
           if (bytes && bytes.length > limits.factsBytes) skipped++;
           else {
             const r = bytes ? await facts(path, bytes) : null;
-            if (r && typeof r === 'object') { row.objects = Number.isFinite(r.objects) ? r.objects : ''; row.sheets = Array.isArray(r.sheets) ? r.sheets.map(String) : []; }
+            if (r && typeof r === 'object') { 
+              row.objects = Number.isFinite(r.objects) ? r.objects : '';
+              row.sheets = Number.isFinite(r.sheets) ? r.sheets : '';
+              row.sheetNames = Array.isArray(r.sheetNames) ? r.sheetNames.map(String) : [];
+              if (r.created || r.created === 0) row.created = r.created;
+              row.description = typeof r.description === 'string' ? r.description : '';
+              row.plates = Number.isFinite(r.plates) ? r.plates : '';
+              row.plateNames = Array.isArray(r.plateNames) ? r.plateNames.map(String) : [];
+            }
             else skipped++;
           }
         } catch { skipped++; }
-        onProgress?.(i + 1, found.length);
+        await onProgress?.(i + 1, found.length);
       }
     }
     rows.push(row);
@@ -83,14 +94,14 @@ function stamp(v) {
 const cell = (v) => {
   let s = String(v ?? '');
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  return /[",;\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 
 export function listCsv(rows, { head = [], archived = 'archived', state = (s) => s } = {}) {
   const lines = [head.map(cell).join(',')];
   for (const r of rows) {
-    lines.push([r.name, r.folder, r.kind, r.size, stamp(r.mtime), stamp(r.added), r.rev, r.state === 'archived' ? archived : r.state ? state(r.state) : '', r.lockedBy, r.note,
-      r.objects, (r.sheets || []).join('; ')].map(cell).join(','));
+    lines.push([r.name, r.folder, r.kind, r.size, stamp(r.mtime), stamp(r.created), stamp(r.added), r.rev, r.state === 'archived' ? archived : r.state ? state(r.state) : '', r.lockedBy, r.note, r.description,
+      r.objects, r.sheets, (r.sheetNames || []).join('; '), r.plates, (r.plateNames || []).join('; ')].map(cell).join(','));
   }
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }

@@ -36,7 +36,8 @@ Areas are measured inside the wall faces. Rooms are saved as IFC spaces with the
 
 ### A ceiling by outline, and a ceiling in every room
 
-- **By outline.** In the Ceiling tool's first box choose **By outline** (or open the more-tools menu and choose **Ceiling by outline**). Click the corners of the ceiling in the plan, anywhere you like (a part of a room, a loft, a plant room over a hallway); click the first corner again, double-click or press {{key:Enter}} to finish, Backspace takes the last corner back and {{key:Esc}} starts over. The height is the **Height** box: how far the ceiling's underside is above the level's floor. A ceiling by outline is an IfcCovering CEILING like any other: pick it and change its height, thickness or grid in **Properties**, or choose **Draw the outline again**. A room under it is as tall as the ceiling.
+- **By outline.** In the Ceiling tool's first box choose **By outline** (or open the more-tools menu and choose **Ceiling by outline**). Click the corners of the ceiling in the plan, anywhere you like (a part of a room, a loft, a plant room over a hallway); click the first corner again, double-click or press {{key:Enter}} to finish, Backspace takes the last corner back and {{key:Esc}} starts over. The height is the **Height** box: how far the ceiling's underside is above the level's floor. A ceiling by outline is an IfcCovering CEILING like any other: pick it and change its height, thickness or grid in **Properties**, or choose **Draw the outline again**. A room under it is as tall as the ceiling. The row of this tool also has **Rectangle**, **Pick walls** and **Arc**, as for [a floor by outline](topic:floors-by-outline-and-ramps).
+- **Reshape the outline.** With {{ui:Select}}, pick a ceiling by outline (on the floor plan or the ceiling plan): drag its square corner grips or round edge grips; {{key:Ctrl}} on an edge grip adds a corner, and a clicked corner with {{key:Delete}} removes it. One {{ui:Undo}} takes a drag back. A ceiling made by room or by building follows its walls and has no grips.
 - **Fill the rooms.** The Ceiling tool's **Fill the rooms** button puts a ceiling at the **Height** in every room of the level that has none yet, in one step (one Undo takes them all away). A room that already has a ceiling keeps it, and it says so when every room already has one.
 - A ceiling by outline stays where you drew it when the walls move; a ceiling by room or by building follows the walls.
 
@@ -51,6 +52,8 @@ To lay a suspended ceiling (false ceiling) with panels:
 3. Click the ceiling on the ceiling plan, at the point where a panel corner should be. The grid starts there and the panels show at once. Panels that the edge of the ceiling cuts are marked with a thin diagonal line, so you can see which ones are cut. Each click is one undo step; click again to move the grid's start.
 
 The same panels are drawn on the ceiling plan sheets. A ceiling keeps its grid in the file (as plain properties of the ceiling), so it is still there when you reopen the project. Pick the ceiling to see, change or clear it in **Properties**: **Pattern**, the custom size, **Grid angle**, **Grid origin** (with **Center the grid** to clear a picked start) and **Panels**, the count of whole panels and cut panels. Light fittings are placed from the Library with **Mount: ceiling**, and show on the ceiling plan.
+
+[Design checks](topic:design-checks#ceiling-air-terminals) tells you which air terminals do not sit inside a panel of the grid.
 
 ### Stretch ceilings
 
@@ -161,3 +164,8 @@ The **Layers: area and volume** schedule lists every layer of every type in use;
 - Moving, adding or deleting walls makes the rooms, floors, ceilings and the roof over them again.
 - A roof fits any outline. To give each wall its own pitch, gable or shed end, a raised plate, fascia and soffit, or to draw a single roof plane, see [Roofs: a pitch for each wall, gables, sheds and roof planes](topic:roofs).
 - {{key:Delete}} deletes a picked floor, ceiling or roof.
+
+To cut a column, floor or beam out of a wall, or a wall out of them, see [Join walls, floors, columns and beams](topic:join-elements).
+
+## A slab with its own shape
+A floor or flat roof drawn by outline can be warped by points and lines, up or down, with the same thickness everywhere or a flat underside: see [Shape the slab](topic:floors-by-outline-and-ramps#shape-the-slab).

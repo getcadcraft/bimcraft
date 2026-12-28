@@ -26,6 +26,8 @@ import { INPUTS, gatherEnergy, uValues, loads } from './energy-bim.js';
 import { gatherRooms } from './daylight-bim.js';
 import { siteOf } from './daylight-bim-sky.js';
 import { makeMsg } from './words.js';
+import { readUnitModel, unitsForEnergy, unitsIdf } from './energy-ep-units.js';   // MW.1615
+import { planPlenums, cutShell, upperVolume, typedShare, TILE } from './energy-ep-plenum.js';   // MW.1616
 
 /* i18n-ignore-start: the English source of the keys below (docs/LANG.md, Shared libraries) */
 export const MESSAGES = {
@@ -59,7 +61,7 @@ const f = (x, d = 4) => (Number.isFinite(x) ? (Math.round(x * 10 ** d) / 10 ** d
 const obj = (type, fields) => type + ',\n' + fields.map((v, i) => '  ' + String(v ?? '') + (i === fields.length - 1 ? ';' : ',')).join('\n') + '\n';
 const nm = (s) => String(s).replace(/[,;!\n\r]/g, ' ').trim().slice(0, 90) || 'x';
 
-function planes(tr) {
+export function planes(tr) {
   const groups = new Map();
   for (let i = 0; i + 8 < tr.length; i += 9) {
     const A = [tr[i], tr[i + 1], tr[i + 2]], B = [tr[i + 3], tr[i + 4], tr[i + 5]], C = [tr[i + 6], tr[i + 7], tr[i + 8]];
@@ -92,7 +94,7 @@ function loop(tris) {
 const newell = (P) => { const n = [0, 0, 0]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); } return n; };
 const ccwAbout = (P, out) => { const n = newell(P); return n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0 ? P : P.slice().reverse(); };
 
-export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null, name = 'BimCraft model', mode = 'design', mass = false, gains = mode === 'year' } = {}) {
+export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null, name = 'BimCraft model', mode = 'design', mass = false, gains = mode === 'year', units = null } = {}) {   // units (MW.1615): unitsForEnergy().units
   const I = { ...INPUTS, ...inputs }, skipped = [], notes = [];
   const lat = site?.lat ?? 51.5, lon = site?.lon ?? 0, tz = Math.round(lon / 15);
   const roomById = new Map(e.rooms.map((r) => [r.id, r]));
@@ -125,7 +127,8 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
   let text = '! EnergyPlus input written by BimCraft (0.8 EG.13): ' + nm(name) + '\n! A design aid\'s second opinion, not a code-compliance calculation.\n\n'; // i18n-ignore: EnergyPlus input file text
   text += obj('Version', [EP_VERSION.split('.').slice(0, 2).join('.')]);
   // run for design days only (sizing), or sizing and a weather-file run period
-  text += obj('SimulationControl', ['Yes', 'No', 'No', 'Yes', mode === 'year' ? 'Yes' : 'No', 'No', '1']);
+  const unitsOn = units?.length && units.some((u) => u.rooms.some((r) => roomById.get(r.id) && g.prods.get(r.id)));   // MW.1615: air and water loops need their own sizing
+  text += obj('SimulationControl', ['Yes', unitsOn ? 'Yes' : 'No', unitsOn ? 'Yes' : 'No', 'Yes', mode === 'year' ? 'Yes' : 'No', 'No', '1']);
   // FX (2026-11-20): the vertices are in the model's own axes, so the Building's North Axis says how far the model's +y is turned clockwise
   // from true north (0 only when the model's north is up the page). It was always written 0: a model whose true north is not +y had its
   // sun on the wrong sides.
@@ -139,7 +142,7 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
   const dd = (nmx, month, day, type, tMax, range, wb, clear) => obj('SizingPeriod:DesignDay', [nmx, month, day, type, f(tMax, 1), f(range, 1), '', '', 'WetBulb', f(wb, 1), '', '', '', '', '101325', '3', '0', 'No', 'No', 'No', 'ASHRAEClearSky', '', '', '', '', f(clear, 2)]);
   text += dd('Heating design day', 1, 21, 'WinterDesignDay', I.te, 0, I.te, 0); // i18n-ignore: EnergyPlus input file text
   text += dd('Cooling design day', 7, 21, 'SummerDesignDay', I.teSummer, 8, I.teSummer - 8, 1); // i18n-ignore: EnergyPlus input file text
-  if (mode === 'year') text += obj('RunPeriod', ['Year', '1', '1', '', '12', '31', '', 'UseWeatherFile', 'Yes', 'Yes', 'No', 'Yes', 'Yes']);
+  if (mode === 'year') text += obj('RunPeriod', ['Year', '1', '1', '', '12', '31', '', '', 'Yes', 'Yes', 'No', 'Yes', 'Yes']);
   text += obj('GlobalGeometryRules', ['UpperLeftCorner', 'Counterclockwise', 'World']);
   text += obj('ScheduleTypeLimits', ['Any', '', '', 'Continuous']);
   text += obj('Schedule:Constant', ['Always on', 'Any', '1']); // i18n-ignore: EnergyPlus input file text
@@ -153,6 +156,28 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
   const lowestZ = Math.min(...spaces.map(([, p]) => p.box.lo[2]));
   const glazing = obj('WindowMaterial:SimpleGlazingSystem', ['Glazing', '1.4', '0.6', '0.7']) + obj('Construction', ['C window', 'Glazing']);
   let body = '';
+  // MW.1615: the units of the model serve some rooms in place of ideal loads; their loops are written once the zones have their names
+  const zoneNames = new Map();
+  // MW.1616: the rooms whose unit takes its return through the ceiling space; their shells are cut at the ceiling
+  const plan = units?.length ? planPlenums(W, api, mid, { g, uMap, units }) : { rooms: new Map(), notes: [] };
+  const spacesAbove = new Map(), ceilCons = new Map();   // ceiling-space zone name → what is written for it
+  const share = Math.min(0.5, Math.max(0, Number(I.lightsToCeiling) || 0));
+  for (const r of g.rooms) if (roomById.get(r.id) && prods.get(r.id)) { const zone = nm('Zone ' + (r.name || r.id) + ' ' + r.id); zoneNames.set(r.id, { zone, supply: nm(zone + ' supply'), node: nm(zone + ' node'), ret: nm(zone + ' return'), plenum: plan.rooms.get(r.id)?.plenum || null }); }
+  // a ceiling's construction: its own layers (as listed, top first) when known, else a light tile; the other side of it is the same, turned round
+  const ceilingCons = (pr) => {
+    const key = pr.layers ? pr.layers.map((x) => nm(x.name) + f(x.d, 4)).join('/') : 'tile';
+    if (!ceilCons.has(key)) {
+      const layers = pr.layers || [TILE], no = ceilCons.size + 1;
+      const names = layers.map((x, i) => {
+        const mn = nm('M ceiling ' + x.name + ' ' + no + '.' + i), th = x.density ? x : thermalOf(x.name);
+        materials.set(mn, obj('Material', [mn, 'MediumRough', f(x.d, 4), f(x.lambda, 4), f(th.density, 0), f(th.cp, 0), '0.9', '0.7', '0.7']));
+        return mn;
+      });
+      ceilCons.set(key, { down: 'C ceiling ' + no, up: 'C ceiling ' + no + ' from above', names });
+    }
+    return ceilCons.get(key);
+  };
+  const air = units?.length ? unitsIdf(units, { zones: zoneNames, mode }) : null;
   for (const r of g.rooms) {
     const er = roomById.get(r.id), sp = prods.get(r.id);
     if (!er || !sp) { skipped.push(msg('ep.skip.room', { name: r.name || r.id })); continue; }
@@ -164,9 +189,11 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
     const avgU = (pred) => { let a = 0, ua = 0; for (const p of er.parts) if (p.id !== null && pred(p)) { const u = uMap.get(p.id)?.u ?? 0.3; a += p.area; ua += p.area * u; } return a > 0 ? ua / a : null; };
     const uWall = avgU(isWall) ?? 0.3, uRoof = avgU(isRoof) ?? 0.2, uFloor = avgU(isFloor) ?? 0.25;
     const mWall = layersFor(er, isWall), mRoof = layersFor(er, isRoof), mFloor = layersFor(er, isFloor);
-    const c = [(sp.box.lo[0] + sp.box.hi[0]) / 2, (sp.box.lo[1] + sp.box.hi[1]) / 2, (sp.box.lo[2] + sp.box.hi[2]) / 2];
+    const pr = air?.served.has(r.id) ? plan.rooms.get(r.id) || null : null, cut = pr ? cutShell(sp.tr, pr.h) : null;
+    const top = pr ? pr.h : sp.box.hi[2];
+    const c = [(sp.box.lo[0] + sp.box.hi[0]) / 2, (sp.box.lo[1] + sp.box.hi[1]) / 2, (sp.box.lo[2] + top) / 2];
     const wallSurfaces = [];
-    for (const pl of planes(sp.tr)) {
+    for (const pl of planes(cut ? cut.lower : sp.tr)) {
       let n = pl.n;
       const p0 = pl.tris[0][0];
       if ((p0[0] - c[0]) * n[0] + (p0[1] - c[1]) * n[1] + (p0[2] - c[2]) * n[2] < 0) n = n.map((v) => -v);
@@ -188,12 +215,46 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
         if (kind === 'Wall' && bc === 'Outdoors') wallSurfaces.push({ name: sname, n, P, d: n[0] * P[0][0] + n[1] * P[0][1] + n[2] * P[0][2] });
       }
     }
+    if (pr) {   // MW.1616: the ceiling, once for each side, and above it this room's part of the ceiling space
+      if (!spacesAbove.has(pr.plenum)) spacesAbove.set(pr.plenum, { body: '', volume: 0, outdoors: false });
+      const above = spacesAbove.get(pr.plenum), cc = ceilingCons(pr), P = ccwAbout(cut.loop, [0, 0, 1]), Q = P.slice().reverse();
+      const down = nm(zone + ' Ceiling ' + (++surfaces)), up = nm(pr.plenum + ' Floor ' + (++surfaces));
+      body += obj('BuildingSurface:Detailed', [down, 'Ceiling', cc.down, zone, '', 'Surface', up, 'NoSun', 'NoWind', 'autocalculate', P.length, ...P.flatMap((q) => [f(q[0]), f(q[1]), f(q[2])])]);
+      above.body += obj('BuildingSurface:Detailed', [up, 'Floor', cc.up, pr.plenum, '', 'Surface', down, 'NoSun', 'NoWind', 'autocalculate', Q.length, ...Q.flatMap((q) => [f(q[0]), f(q[1]), f(q[2])])]);
+      above.volume += upperVolume(cut.upper, pr.h);
+      const isSlab = (p) => /SLAB|ROOF/.test(p.cls) && p.exposure === 'outside';
+      const uTop = avgU(isSlab) ?? 0.2, mTop = layersFor(er, isSlab);
+      const c2 = [c[0], c[1], (pr.h + sp.box.hi[2]) / 2];
+      for (const pl of planes(cut.upper)) {
+        let n = pl.n;
+        const p0 = pl.tris[0][0];
+        if ((p0[0] - c2[0]) * n[0] + (p0[1] - c2[1]) * n[1] + (p0[2] - c2[2]) * n[2] < 0) n = n.map((v) => -v);
+        const L = loop(pl.tris);
+        if (!L) skipped.push(msg('ep.skip.face', { zone: pr.plenum, n: pl.tris.length }));
+        for (const P0 of L && L.length >= 3 ? [L] : pl.tris) {
+          const S2 = ccwAbout(P0, n), kind = n[2] > 0.7 ? 'Roof' : n[2] < -0.7 ? 'Floor' : 'Wall';
+          const cen = S2.reduce((s, q) => s.map((v, k) => v + q[k] / S2.length), [0, 0, 0]), probe = cen.map((v, k) => v + n[k] * 0.6);
+          const next = spaces.find(([id, q]) => id !== r.id && probe[0] >= q.box.lo[0] && probe[0] <= q.box.hi[0] && probe[1] >= q.box.lo[1] && probe[1] <= q.box.hi[1] && probe[2] >= q.box.lo[2] && probe[2] <= q.box.hi[2]);
+          if (next && kind === 'Wall' && plan.rooms.get(next[0])?.plenum === pr.plenum && air.served.has(next[0])) continue;   // both sides are the same space
+          const bc = next ? 'Adiabatic' : 'Outdoors';
+          const lay = kind === 'Wall' ? mWall : mTop;
+          if (bc === 'Outdoors') above.outdoors = true;
+          above.body += obj('BuildingSurface:Detailed', [nm(pr.plenum + ' ' + kind + ' ' + (++surfaces)), kind, lay && bc !== 'Adiabatic' ? lay : consFor(kind === 'Wall' ? uWall : uTop, kind.toLowerCase()), pr.plenum, '', bc, '', bc === 'Outdoors' ? 'SunExposed' : 'NoSun', bc === 'Outdoors' ? 'WindExposed' : 'NoWind', 'autocalculate', S2.length, ...S2.flatMap((q) => [f(q[0]), f(q[1]), f(q[2])])]);
+        }
+      }
+    }
     // windows on the outside wall they face (projected onto that wall's plane)
     for (const w of r.windows) {
       const wall = wallSurfaces.filter((s) => s.n[0] * w.n[0] + s.n[1] * w.n[1] > 0.99).map((s) => ({ s, dist: Math.abs(s.n[0] * w.origin[0] + s.n[1] * w.origin[1] + s.n[2] * w.origin[2] - s.d) })).sort((a, b) => a.dist - b.dist)[0];
       if (!wall || wall.dist > 0.8) { skipped.push(msg('ep.skip.window', { name: w.name || w.id })); continue; }
-      const k = Math.sqrt(w.area / Math.max(1e-9, (w.span[1] - w.span[0]) * w.hz)), mid2 = (w.span[0] + w.span[1]) / 2, hw = (w.span[1] - w.span[0]) * k / 2, hh = w.hz * k / 2;
+      const k = Math.sqrt(w.area / Math.max(1e-9, (w.span[1] - w.span[0]) * w.hz)), mid2 = (w.span[0] + w.span[1]) / 2, hw = (w.span[1] - w.span[0]) * k / 2;
+      let hh = w.hz * k / 2;
       const cc = [w.origin[0] + w.s[0] * mid2, w.origin[1] + w.s[1] * mid2, w.origin[2]];
+      if (pr && cc[2] + hh > pr.h - 0.01) {   // MW.1616: a window across the ceiling stays with the room, under the ceiling
+        hh = Math.min(hh, (pr.h - sp.box.lo[2] - 0.02) / 2);
+        cc[2] = pr.h - 0.01 - hh;
+        plan.notes.push({ key: 'epp.note.window', vars: { window: w.name || String(w.id), room: r.name || String(r.id) } });
+      }
       const onWall = (p) => { const t = wall.s.n[0] * p[0] + wall.s.n[1] * p[1] + wall.s.n[2] * p[2] - wall.s.d; return p.map((v, j) => v - wall.s.n[j] * t); };
       const corners = [[-hw, hh], [-hw, -hh], [hw, -hh], [hw, hh]].map(([a, b]) => onWall([cc[0] + w.s[0] * a, cc[1] + w.s[1] * a, cc[2] + b]));
       const P = ccwAbout(corners, wall.s.n);
@@ -202,20 +263,29 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
     body += obj('ZoneInfiltration:DesignFlowRate', [nm(zone + ' air'), zone, 'Always on', 'AirChanges/Hour', '', '', '', f(I.ach, 3), '1', '0', '0', '0']); // i18n-ignore: EnergyPlus input file text
     if (gains && er.floorArea > 0) {
       body += obj('People', [nm(zone + ' people'), zone, 'Always on', 'Area/Person', '', '', f(I.perPerson, 2), '0.3', 'autocalculate', 'People activity']); // i18n-ignore: EnergyPlus input file text
-      body += obj('Lights', [nm(zone + ' lights'), zone, 'Always on', 'Watts/Area', '', f(I.wLights, 2), '', '0', '0.2', '0.6', '0']); // i18n-ignore: EnergyPlus input file text
+      // MW.1616: with the return through the ceiling space the typed share of the lighting heat leaves with the return air
+      const part = pr && share > 0 ? [f(share, 3), f(0.2 * (1 - share), 4), f(0.6 * (1 - share), 4)] : ['0', '0.2', '0.6'];
+      body += obj('Lights', [nm(zone + ' lights'), zone, 'Always on', 'Watts/Area', '', f(I.wLights, 2), '', ...part, '0']); // i18n-ignore: EnergyPlus input file text
       body += obj('ElectricEquipment', [nm(zone + ' equipment'), zone, 'Always on', 'Watts/Area', '', f(I.wEquip, 2), '', '0', '0.3', '0']); // i18n-ignore: EnergyPlus input file text
     }
     body += obj('ZoneControl:Thermostat', [nm(zone + ' thermostat'), zone, 'Control type', 'ThermostatSetpoint:DualSetpoint', 'Setpoints']); // i18n-ignore: EnergyPlus input file text
     body += obj('Sizing:Zone', [zone, 'SupplyAirTemperature', '14', '', 'SupplyAirTemperature', '50', '', '0.009', '0.004', '', '1.0', '1.0']);
+    if (air?.served.has(r.id)) { body += air.zoneText(r.id); continue; }
     body += obj('ZoneHVAC:EquipmentConnections', [zone, nm(zone + ' equipment list'), nm(zone + ' supply'), '', nm(zone + ' node'), nm(zone + ' return')]); // i18n-ignore: EnergyPlus input file text
     body += obj('ZoneHVAC:EquipmentList', [nm(zone + ' equipment list'), 'SequentialLoad', 'ZoneHVAC:IdealLoadsAirSystem', nm(zone + ' ideal'), '1', '1', '', '']); // i18n-ignore: EnergyPlus input file text
     body += obj('ZoneHVAC:IdealLoadsAirSystem', [nm(zone + ' ideal'), '', nm(zone + ' supply'), '', '', '50', '13', '0.0156', '0.0077', 'NoLimit', '', '', 'NoLimit', '', '', '', '', 'ConstantSupplyHumidityRatio', '', 'ConstantSupplyHumidityRatio']);
     ideal.push(nm(zone + ' ideal'));
   }
+  for (const [name, s] of spacesAbove) {   // MW.1616: the ceiling spaces: no thermostat and no equipment
+    body += obj('Zone', [name, '0', '0', '0', '0', '1', '1', 'autocalculate', f(s.volume, 3), 'autocalculate']) + s.body;
+    if (s.outdoors) body += obj('ZoneInfiltration:DesignFlowRate', [nm(name + ' air'), name, 'Always on', 'AirChanges/Hour', '', '', '', f(I.ach, 3), '1', '0', '0', '0']); // i18n-ignore: EnergyPlus input file text
+  }
+  for (const c of ceilCons.values()) text += obj('Construction', [c.down, ...c.names]) + obj('Construction', [c.up, ...c.names.slice().reverse()]);
   for (const c of cons.values()) text += obj('Material:NoMass', [c.name + ' R', 'MediumRough', f(c.r, 4), '0.9', '0.7', '0.7']) + obj('Construction', [c.name, c.name + ' R']);
   for (const m of materials.values()) text += m;
   for (const l of layered.values()) text += obj('Construction', [l.name, ...l.layers]);
   text += glazing + body;
+  if (air) text += air.text;
   text += obj('Output:Table:SummaryReports', ['ZoneComponentLoadSummary', 'HVACSizingSummary']);
   text += obj('OutputControl:Table:Style', ['CommaAndHTML']);
   if (mode === 'year') {
@@ -224,17 +294,25 @@ export function idfFromModel(W, api, mid, { g, e, uMap, inputs = {}, site = null
       text += obj('Output:Variable', [id, 'Zone Ideal Loads Zone Total Cooling Energy', 'RunPeriod']); // i18n-ignore: EnergyPlus input file text
     }
   }
-  return { text, zones: zoneOf.size, surfaces, windows, skipped, zoneOf, notes, ideal };
+  return { text, zones: zoneOf.size, surfaces, windows, skipped, zoneOf, notes, ideal, units: air?.units || [], setpointAsk: air?.setpointAsk || '', returns: air?.returns || [], ceilingSpaces: [...spacesAbove.keys()], plenumNotes: plan.notes };
 }
 
 /** The whole reading of the open model: rooms → boundaries → U-values → the IDF, and our own loads beside it. `W` = the web-ifc namespace (as ModelWriter takes). */
-export function prepareModel(W, api, mid, { inputs = {}, lambdas = {}, mode = 'design', mass = false, gains, name = 'BimCraft model' } = {}) {
+export function prepareModel(W, api, mid, { inputs = {}, lambdas = {}, mode = 'design', mass = false, gains, name = 'BimCraft model', units = true } = {}) {
   const g = gatherRooms(W, api, mid, { keep: true });
   if (!g?.rooms?.length) return { ok: false, key: 'ep.err.norooms' };
   const e = gatherEnergy(W, api, mid, g);
   const uMap = uValues(W, api, mid, [...e.ids], { lambdas });
-  const out = idfFromModel(W, api, mid, { g, e, uMap, inputs, site: siteOf(api, mid), name, mode, mass, gains });
-  return { ok: true, ...out, ours: loads(e, uMap, { ...INPUTS, ...inputs }) };
+  const ours = loads(e, uMap, { ...INPUTS, ...inputs });
+  const found = unitsForEnergy(readUnitModel(W, api, mid, g));
+  // MW.1617: a unit with a linked sensor in a room it serves is run from that room. MW.1615: else from the served room with the largest design cooling load
+  const cool = new Map(ours.map((r) => [r.id, r.cool?.total || 0]));
+  for (const u of found.units) { const best = [...u.rooms].filter((r) => g.prods.get(r.id)).sort((a, b) => (cool.get(b.id) || 0) - (cool.get(a.id) || 0))[0]; u.control = best?.id ?? u.rooms[0].id; u.controlName = (best || u.rooms[0]).name; u.why = 'load';
+    const at = u.sensor && g.prods.get(u.sensor.room) ? u.rooms.find((r) => r.id === u.sensor.room) : null;
+    if (at) { u.control = at.id; u.controlName = at.name; u.why = 'sensor'; } }
+  for (const u of found.units) for (const r of u.rooms) if (!g.prods.get(r.id)) found.notes.push({ key: 'epu.note.noroomzone', vars: { room: r.name } });
+  const out = idfFromModel(W, api, mid, { g, e, uMap, inputs: { lightsToCeiling: typedShare(), ...inputs }, site: siteOf(api, mid), name, mode, mass, gains, units: units ? found.units : null });
+  return { ok: true, ...out, ours, modelUnits: found.units, unitNotes: [...found.notes, ...out.plenumNotes] };
 }
 
 // ------------------------------------------------------------------ what EnergyPlus writes back

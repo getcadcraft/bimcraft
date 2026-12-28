@@ -13,6 +13,7 @@ import { isOleFile } from './rvt-reader.js';
 import { archicadVerdict } from './bundle-open.js';
 import { engineExtensions, extensionOf } from './convert/host.js';
 import { industryKind } from './industry-kind.js';
+import { changedNotice } from './checksum/notice.js';
 
 // 0.14 CVT.1: part CAD formats read by the conversion engine (engine-import.js, loaded on the first such file)
 const ENGINE_EXTS = new Set(engineExtensions(['step', 'stp', 'p21', '3dm', 'usd', 'usda', 'usdc', 'usdz', 'cadir']));
@@ -91,7 +92,12 @@ export function mountLibraryDrop(ctx) {
 
   /** Open one file. `path` is its place in the open folder (null for a file opened on its own). */
   // shownAs (owner 2026-12-14): a file an add-on read into IFC (a Revit file) keeps ITS name (.rvt) as the document's name; only Save as IFC gives it an .ifc name
-  async function open(file, path, { keepBundle = false, shownAs = null } = {}) {
+  /** MW.1481: the open or import is one line of Help > Activity log (name, kind, size, time). */
+  async function open(file, path, opts) {
+    const logged = window.ccAboutLog?.openStep?.(opts?.shownAs || file?.name, file?.size);
+    try { return await openAny(file, path, opts); } finally { logged?.end(); }
+  }
+  async function openAny(file, path, { keepBundle = false, shownAs = null } = {}) {
     ST.vaultRef = null;   // the vault sets its own mark after it opens a file (vault-app.js)
     keepOriginal(file);   // 0.14 CVT.1: File > Original file, unchanged
     if (!keepBundle) ST.bundleUi?.clear();   // 0.6 DF.12 (b): another file ends the bundle (its own layout DWGs keep it)
@@ -100,6 +106,8 @@ export function mountLibraryDrop(ctx) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     // An FBX file opened while a building is open goes beside it as a reference model (federation-ui.js): nothing is closed.
     if (ext === 'fbx' && ST.mode === 'ifc' && ctx.models.length) { await ctx.addModel(file); return; }
+    const tabbed = ST.tabs?.size > 1 && ST.tabs.find(file);   // MW.1683: a file already open in a tab: go to that tab
+    if (tabbed) { await ST.tabs.switchTo(tabbed.id); status(t('tabs.already', { name: file.name }), false, true); return; }
     if (await keepEdits()) return;
     if (ext === 'db1') throw Object.assign(new Error(t('tekla.err.folder')), { userFacing: true });   // 0.14 CVT.2: the whole folder is the model
     status(t('open.reading', { file: file.name, size: bytes(file.size) }));
@@ -129,9 +137,11 @@ export function mountLibraryDrop(ctx) {
     } else if (industryKind(file.name)) {
       await openIndustry(file, path);   // 0.14 CVT.3 lane D: ifcXML and the other building / civil formats, as a small IFC (industry-open.js)
     } else if (ext === 'ifc' || startsWith(head, 'ISO-10303-21')) {
-      const data = await ifcWithUnits(new Uint8Array(await file.arrayBuffer()), file);
+      const read = new Uint8Array(await file.arrayBuffer()), changed = await changedNotice(read, file.name);   // MW.1726: before the bytes are handed on
+      const data = await ifcWithUnits(read, file);
       if (!data) return;
       await ctx.openIfc(data, file, path, { transfer: true, shownAs });
+      if (changed) status(changed, true);
     } else if (archicadVerdict(file.name, head)) {
       // 0.6 DF.12 (a): "ROF FDB " at offset 0 = an Archicad project for certain; the extension without it = renamed?
       throw Object.assign(new Error(t(archicadVerdict(file.name, head) === 'project' ? 'open.pln.project' : 'open.pln.renamed', { name: file.name })), { userFacing: true });
@@ -150,8 +160,10 @@ export function mountLibraryDrop(ctx) {
     try { u = await unpackIfcZip(new Uint8Array(await file.arrayBuffer())); } catch (e) { if (!e.code) throw e; throw Object.assign(new Error(t(e.code, { name: file.name })), { userFacing: true }); }
     const inner = new File([u.data], u.name);
     if (/\.ifcxml$/i.test(u.name)) { await openIndustry(inner, path); return; }
+    const changed = await changedNotice(u.data, file.name);   // MW.1726
     const data = await ifcWithUnits(u.data, inner);
     if (data) await ctx.openIfc(data, inner, path, { transfer: true, shownAs: file.name });
+    if (data && changed) status(changed, true);
   }
   /** A part CAD file (0.14 CVT.1): the conversion engine gives it as STEP, which openStep below takes; then the report of what was lost. */
   async function openByEngine(file, path) {
@@ -181,7 +193,13 @@ export function mountLibraryDrop(ctx) {
   let cityBuildings = 'masses';   // MW.1063: the choice stays for the session (the status line offers the other way after a city model with buildings opens)
 
   /** A building / civil / plant format (0.14 CVT.3): industry-open.js reads it into IFC text, which opens like any IFC. */
-  async function openIndustry(file, path, kind = null) {
+  async function openIndustry(file, path, kind = null, { solids = false } = {}) {
+    if (!solids && !kind && industryKind(file.name) === 'sh3d') {   // MW.1346: a home design opens as a building (sh3d-ui.js); its panel offers the solids
+      const S = await import('./sh3d-ui.js');
+      await S.openSh3d(file, path, { ST, status, frame, unsavedIn, openIfc: ctx.openIfc, keysOfGuids: ctx.keysOfGuids, showMany: ctx.showMany, afterPick: ctx.afterPick,
+        asSolids: (f, p) => openIndustry(f, p, null, { solids: true }) });
+      return;
+    }
     status(t('industry.reading', { name: file.name }));
     await frame();
     const M = await import('./industry-open.js');

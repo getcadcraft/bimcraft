@@ -1,13 +1,15 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { activeEnds, endShape, dashFor, hasDash } from './dim-ends.js';
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { FADE_GREY } from './anno-only.js';   // MW.77
 import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
+import { placeGridHeads } from './grid-head-jog.js';   // MW.1248
 import { PHASE_PLAN } from './phase-pens.js';   // 0.8 EG.59
 import { penDash, drawingPalette } from './pen-colors.js';   // 0.9 D8.12-B
 import { dimensionFootprint } from './dimension-geometry.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717
 import { onPaper, fillLegendLayout, legendAnchor } from './area-schemes.js';   // MW.1024
-import { turnScene, turnMatrix, northArrow } from './plan-turn.js';   // MW.246: a turned view prints as seen
+import { turnScene, turnMatrix, northArrow, turnPt } from './plan-turn.js';   // MW.246: a turned view prints as seen
 import * as PDF from './picture-pdf.js';   // 0.8 D8.8 round 3: image XObjects
 import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './hand-lines.js';   // MW.69
 /**
@@ -46,7 +48,7 @@ const HW = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333
 const width = (s, size) => { let w = 0; for (const ch of String(s)) { const c = ch.charCodeAt(0); w += c >= 32 && c <= 126 ? HW[c - 32] : 556; } return w / 1000 * size; };
 
 /** Text as a PDF literal in WinAnsi (Latin-1 + the usual symbols); others → "?". */
-function lit(s) {
+export function lit(s) {
   const map = { '²': 0xb2, '³': 0xb3, '°': 0xb0, '×': 0xd7, '—': 0x97, '–': 0x96, '’': 0x92, '“': 0x93, '”': 0x94, '…': 0x85 };
   let out = '', missing = 0;
   for (const ch of String(s)) {
@@ -167,10 +169,14 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     ops.push('f Q');
   }
   // grid lines (0.6 DF.16): thin dash-dot, under everything; their bubbles (7 mm on paper) come with the room labels
-  for (const x of scene.grids || []) {   // MW.698: a grid type's own pattern, color and middle gap
-    pen(0.13, x.style?.color ? 0 : 0.35, x.style ? PATTERNS[x.style.pattern] : PATTERNS.dashdot);
+  const gridAt = placeGridHeads(scene.grids, 1 / k, { crop: scene.crop || null });   // MW.1248: k = paper mm per plan mm; the built-in bubble here is 3.5 mm
+  for (const [i, x] of (scene.grids || []).entries()) {   // MW.698: a grid type's own pattern, color and middle gap
+    const at = gridAt[i];
+    pen(0.13, x.style?.color ? 0 : 0.35, x.style ? PATTERNS[x.style.pattern] : dashFor('grid', PATTERNS.dashdot));
     if (x.style?.color) ops.push(colorRgb(x.style.color).map(n).join(' ') + ' RG');
-    for (const s of gapSegments(x.a, x.b, (x.style?.gap || 0) / k)) path(s);
+    for (const s of gapSegments(at.a, at.b, (x.style?.gap || 0) / k)) path(s);
+    if (at.start) path([at.a, at.start]);   // MW.1248: the angled pieces
+    if (at.end) path([at.b, at.end]);
     ops.push('S');
     if (x.style?.color) ops.push('0 G');
   }
@@ -188,7 +194,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   }
   ops.push('S');
   // above the cut, under the view range's top (0.6 DF.19): thin dashed
-  if (scene.above?.length) { pen(0.13, 0.45, [2, 1.2]); for (const b of scene.above) seg(b.segs); ops.push('S'); }
+  if (scene.above?.length) { pen(0.13, 0.45, dashFor('above', [2, 1.2])); for (const b of scene.above) seg(b.segs); ops.push('S'); }
   // rooms: names and areas come last; nothing filled for them on paper
   // other cut elements: light fill, outline
   for (const c of scene.cut || []) {
@@ -226,7 +232,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
       if (!p?.length) continue;
       if (ph.fill !== undefined && !w.layers) { ops.push(n(ph.fill) + ' g'); path(p, true); ops.push('f'); }
       if (ph.mmDash) { pen(ph.mm + 0.3, 1); ops.push('1 G'); path(p, true); ops.push('S'); }
-      pen(ph.mm, 0, ph.mmDash); ops.push(ph.rgb.map(n).join(' ') + ' RG'); path(p, true); ops.push('S');
+      pen(ph.mm, 0, ph.mmDash && dashFor('demolish', ph.mmDash)); ops.push(ph.rgb.map(n).join(' ') + ' RG'); path(p, true); ops.push('S');
     }
   }   // one outline round the walls: joins not drawn
   // 0.8 SU.1055: a view's pen overrides (pens.js) on paper: the wall's outline again in that weight, line and colour
@@ -241,7 +247,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   for (const s of scene.symbols || []) {
     const sym0 = ops.length;
     if (s.pale) { pen(0.13, 0); ops.push(greyRgb + ' RG'); seg((s.lines || []).flat()); seg((s.thin || []).flat()); ops.push('S'); ops.push('0 G'); continue; }   // MW.548: another phase, pale
-    if (s.demo) { pen(0.25, 0, PHASE_PLAN.demolish.mmDash); ops.push(PHASE_PLAN.demolish.rgb.map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); seg((s.thin || []).flat()); ops.push('S'); ops.push('0 G'); continue; }   // MW.548: comes out, dashed
+    if (s.demo) { pen(0.25, 0, dashFor('demolish', PHASE_PLAN.demolish.mmDash)); ops.push(PHASE_PLAN.demolish.rgb.map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); seg((s.thin || []).flat()); ops.push('S'); ops.push('0 G'); continue; }   // MW.548: comes out, dashed
     if (s.fill) for (const p of s.fill) { ops.push('1 g'); path(p, true); ops.push('f'); }
     if (HD) { byHand(handSegStrokes((s.lines || []).flat(), HD), s.lw ? penMm(s.lw) : 0.35, { rgb: s.color ? penRgb(s.color) : null }); byHand((s.arcs || []).flatMap((a) => handArcStrokes(a, HD)), 0.18); pen(0.18, 0); }
     else { pen(s.lw ? penMm(s.lw) : 0.35, 0); if (s.color) ops.push(penRgb(s.color).map(n).join(' ') + ' RG'); seg((s.lines || []).flat()); ops.push('S');
@@ -249,7 +255,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     pen(0.18, 0);
     for (const a of HD ? [] : s.arcs || []) { const steps = Math.max(8, Math.ceil(Math.abs(a.a1 - a.a0) / (Math.PI / 32))); const pts = []; for (let i = 0; i <= steps; i++) { const t = a.a0 + (a.a1 - a.a0) * i / steps; pts.push([a.c[0] + a.r * Math.cos(t), a.c[1] + a.r * Math.sin(t)]); } path(pts); }
     seg((s.thin || []).flat()); ops.push('S');
-    if (s.dashed?.length) { pen(0.18, 0, [1.5, 1]); seg(s.dashed.flat()); ops.push('S'); }
+    if (s.dashed?.length) { pen(0.18, 0, dashFor('hidden', [1.5, 1])); seg(s.dashed.flat()); ops.push('S'); }
     if (s.printText) for (const tx of s.texts || []) { const q = P(tx.p); text(String(tx.text ?? ''), q[0], q[1] - tx.h * k * 0.35, tx.h * k * 72 / 25.4, { rot: (tx.rot || 0) * Math.PI / 180 }); }   // MW.564: a room or area tag's words
     if (s.ht || s.seeAlpha != null) shown(s, sym0);   // MW.486
     else if (s.faded) paleFrom(sym0);   // MW.314
@@ -289,9 +295,18 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
       const dir = [(q[0]-source[0])/distance,(q[1]-source[1])/distance];
       path([source.map((v,j)=>v+dir[j]*Math.min(gap,distance/2)),q.map((v,j)=>v+dir[j]*ext)]);
     }
-    const tk = 1 / k, tick = [(u[0] - nn[0]) * tk, (u[1] - nn[1]) * tk];
-    for (const q of [A, B]) path([[q[0] - tick[0], q[1] - tick[1]], [q[0] + tick[0], q[1] + tick[1]]]);
+    const ends = activeEnds(), solid = [];   // MW.1687
+    for (const [i, q] of [A, B].entries()) {
+      const sh = endShape(ends.kind, ends.size, q, u, nn, i ? -1 : 1, 1 / k);
+      for (const l of sh.lines) path(l);
+      solid.push(...sh.fills);
+    }
     ops.push('S');
+    if (solid.length) {
+      ops.push((d.pen?.color ? penRgb(d.pen.color).map(n).join(' ') + ' rg' : '0 g'));
+      for (const poly of solid) path(poly, true);
+      ops.push('f', '0 g');
+    }
     let rot = Math.atan2(u[1], u[0]);
     if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2 + 1e-9) rot += Math.PI;
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]), up = [-Math.sin(rot), Math.cos(rot)];
@@ -299,6 +314,7 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
   }
   // FX.717: angular dimensions, spot levels, plan text and leaders (plan-annos-items.js: one drawing code for screen, PDF, sheets and DXF)
   for (const a of scene.annos || []) {
+    if (a.noprint) continue;   // MW.1639: a private note that is not to be printed
     for (const it of annoItems(a.prims, P, k)) {
       if (it.t === 'line') { pen(it.w, 0); it.pts.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('S'); }
       else if (it.t === 'fill') { ops.push((it.g >= 0.999 ? '1' : '0') + ' g'); for (const poly of it.polys) { poly.forEach((q, i) => ops.push(coord(q[0] * PT) + ' ' + coord(q[1] * PT) + (i ? ' l' : ' m'))); ops.push('h'); } ops.push('f', '0 g'); }
@@ -322,10 +338,10 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     }
   };
   for (const h of scene.heads || []) drawHead(headItems(h.head, P(h.at), h.dir, h.fields, { centered: h.centered }));
-  for (const x of scene.grids || []) {
-    const a = P(x.a), b = P(x.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], R = 3.5;
+  for (const [i, x] of (scene.grids || []).entries()) {
+    const a = P(x.a), b = P(x.b), moved = gridAt[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], R = 3.5;
     const at = [], ends = gridEnds(x);
-    for (const [head, end, s] of [[ends.start, a, -1], [ends.end, b, 1]]) {
+    for (const [head, end, s] of [[ends.start, moved.start ? P(moved.start) : a, -1], [ends.end, moved.end ? P(moved.end) : b, 1]]) {
       const d = [u[0] * s, u[1] * s];
       if (head === 'builtin') at.push([end[0] + d[0] * R, end[1] + d[1] * R]);
       else if (head) drawHead(headItems(head, end, d, { Label: x.tag }, { color: x.style?.color }));
@@ -367,7 +383,18 @@ export function planPdf(modelScene, { title = '', lines = [], paper = 'letter', 
     for (let i = 0; i < ops.length; i++) if (ink) ops[i] = ops[i] === '0 G' ? ink + ' RG' : ops[i].replace(/ Tf 0 g /g, ' Tf ' + ink + ' rg ');
     if (drawingPalette.paper) ops.splice(1, 0, colorRgb(drawingPalette.paper).map(n).join(' ') + ' rg 0 0 ' + n(PW * PT) + ' ' + n(PH * PT) + ' re f ' + (ink ? ink + ' RG ' + ink + ' rg' : '0 G 0 g'));
   }
-  return { bytes: assemble(ops.join('\n'), PW * PT, PH * PT, title, xobj), content: ops.join('\n'), pageSize: [PW * PT, PH * PT], images: xobj.length, scale: { label: sc[1], ratio: sc[0] }, missing };
+  // MW.1659: the issues' markups of this view, over everything, on the "Markups" layer
+  if (modelScene.markups?.length) {
+    ops.push('/OC /MK BDC 1 J 1 j');   // i18n-ignore: PDF operators
+    const rgb = (it) => colorRgb(it.color || '#000000').map(n).join(' '), T = (p) => turnPt(p, modelScene.turn || 0);
+    for (const it of modelScene.markups) {
+      if (it.t === 'line') { ops.push(n(it.w * PT) + ' w ' + rgb(it) + ' RG [] 0 d'); path(it.pts.map(T)); ops.push('S'); }
+      else if (it.t === 'fill') { ops.push(rgb(it) + ' rg'); for (const q of it.polys) path(q.map(T), true); ops.push('f*'); }
+      else { const l = lit(it.s), size = it.h * k * PT, [x, y] = P(T([it.x, it.y])), w = width(it.s, size), dx = it.align === 'left' ? 0 : it.align === 'right' ? -w : -w / 2; missing += l.missing; ops.push('BT /' + (it.bold ? 'F2' : 'F1') + ' ' + n(size) + ' Tf ' + rgb(it) + ' rg ' + [1, 0, 0, 1, x * PT + dx, y * PT].map(n).join(' ') + ' Tm ' + l.s + ' Tj ET'); }   // i18n-ignore: PDF text operators
+    }
+    ops.push('EMC');
+  }
+  return { bytes: assemble(ops.join('\n'), PW * PT, PH * PT, title, xobj, !!modelScene.markups?.length), content: ops.join('\n'), pageSize: [PW * PT, PH * PT], images: xobj.length, scale: { label: sc[1], ratio: sc[0] }, missing };
 }
 
 function bounds(scene, ratio = scene.scale || 100) {
@@ -401,6 +428,12 @@ export function assemblePages(pages, title = '') {
     objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(pg.w)} ${n(pg.h)}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents ${9 + i * 2} 0 R >>`);
     objs.push({ data: enc(pg.content) });
   });
+  if (pages.some((pg) => pg.content.includes('/OC /MK BDC'))) {   // MW.1659: the same one layer for a set of plan sheets
+    objs.push('<< /Type /OCG /Name (Markups) >>');   // i18n-ignore: the PDF layer's name
+    const ocg = objs.length;
+    objs[0] = `<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [${ocg} 0 R] /D << /Order [${ocg} 0 R] /ON [${ocg} 0 R] >> >> >>`;
+    for (let i = 0; i < objs.length; i++) if (typeof objs[i] === 'string' && objs[i].startsWith('<< /Type /Page /Parent')) objs[i] = objs[i].replace('/Resources << ', `/Resources << /Properties << /MK ${ocg} 0 R >> `);
+  }
   const parts = [], offs = [];
   let size = 0;
   const put = (b) => { parts.push(b); size += b.length; };
@@ -420,7 +453,7 @@ export function assemblePages(pages, title = '') {
 }
 
 /** The file: catalog, pages, one page, its content, two fonts, info. */
-function assemble(content, W, H, title, xobj = []) {
+export function assemble(content, W, H, title, xobj = [], markups = false, annots = null) {
   const enc = (s) => Uint8Array.from(String(s), (c) => c.charCodeAt(0) & 0xff);
   const body = enc(content);
   const t = lit(title).s;
@@ -431,21 +464,30 @@ function assemble(content, W, H, title, xobj = []) {
     names.push('/' + x.im + ' ' + first + ' 0 R'); extra.push(...made.objs);
   }
   for (const x of xobj) if (x.gs) { gsNames.push('/' + x.gs.name + ' ' + (8 + extra.length) + ' 0 R'); extra.push(x.gs.dict); }
+  // MW.1681: annots(first object number, image names) → { objs, refs }: extra objects and the page's /Annots; none = the file as before
+  const made = annots ? annots(8 + extra.length, names) : null;
+  if (made) extra.push(...made.objs);
   const res = `/Font << /F1 5 0 R /F2 6 0 R >>${names.length ? ' /XObject << ' + names.join(' ') + ' >>' : ''}${gsNames.length ? ' /ExtGState << ' + gsNames.join(' ') + ' >>' : ''}`;
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << ${res} >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << ${res} >> /Contents 4 0 R${made ? ' /Annots [' + made.refs.map((r) => r + ' 0 R').join(' ') + ']' : ''} >>`,
     null,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Title ${t} /Producer (BimCraft) >>`,   // i18n-ignore: PDF metadata (the program's name)
     ...extra,
   ];
+  if (markups) {   // MW.1659: the optional content group
+    objs.push('<< /Type /OCG /Name (Markups) >>');   // i18n-ignore: the PDF layer's name
+    const ocg = objs.length;
+    objs[0] = `<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [${ocg} 0 R] /D << /Order [${ocg} 0 R] /ON [${ocg} 0 R] >> >> >>`;
+    objs[2] = objs[2].replace('/Resources << ', `/Resources << /Properties << /MK ${ocg} 0 R >> `);
+  }
   const parts = [], offs = [];
   let size = 0;
   const put = (b) => { parts.push(b); size += b.length; };
-  put(enc('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'));   // i18n-ignore: PDF syntax
+  put(enc((made ? '%PDF-1.7' : '%PDF-1.4') + '\n%\xe2\xe3\xcf\xd3\n'));   // i18n-ignore: PDF syntax
   objs.forEach((o, i) => {
     offs.push(size);
     if (o === null) { put(enc(`${i + 1} 0 obj\n<< /Length ${body.length} >>\nstream\n`)); put(body); put(enc('\nendstream\nendobj\n')); }   // i18n-ignore: PDF syntax

@@ -27,12 +27,13 @@
  *
  *   beta1(fc) · phiAxialFlexure(epsT, epsTy, spiral) · material(o)
  *   beamFlexure({ b, h, layers | bars, fc, fy, Es, axis, sign }) → { Mn, phi, phiMn, c, a, epsT, dt, tensionControlled,
- *       ductile (εt ≥ 0.004), AsMin, As, clauses } — Pn = 0 by strain compatibility (singly and doubly reinforced alike)
+ *       ductile (tension-controlled: εt ≥ εty + 0.003, 9.3.3.1; the 0.004 of older editions is gone), AsMin, As, clauses } — Pn = 0 by strain compatibility (singly and doubly reinforced alike)
  *   requiredAs({ b, d, fc, fy, Mu }) → As of a singly reinforced section for Mu with φ = 0.9 (null when the section is too small)
  *   beamShear({ bw, d, h, fc, fyt, Av, s, Vu, Nu, As, lambda }) → { Vc, Vs, Vn, phiVn, AvMin, AvMinNeeded, sMax, sizeOk, … }
  *   interaction({ b, h, bars, fc, fy, Es, axis, spiral, n }) → { points: [{ c, Pn, Mn, phi, phiPn, phiMn, epsT }] (compression
  *       to tension), Po, PnMax, phiPnMax, Pnt, phiPnt, Ast, Ag }
  *   pmRatio(diagram, Pu, Mu) → utilisation of (Pu, |Mu|) on the φ diagram (a ray from the origin; ≤ 1 = inside)
+ *   signedOutline({ b, h, bars, fc, fy, axis }) → [{ x: φMn (signed), y: φPn }] · rayRatio(outline, Pu, M)   for bars that differ on the two sides
  *   torsionThreshold({ b, h, fc, lambda }) → φ Tth (N·mm)
  */
 import { forcesAt, neutralAxisForP, layersFor } from './rc-section.js';
@@ -69,7 +70,7 @@ export function beamFlexure(o) {
   const AsMin = Math.max(0.25 * Math.sqrt(o.fc) / o.fy, 1.4 / o.fy) * L.width * d;
   return {
     ok: true, Mn: f.M, phi, phiMn: phi * f.M, c: f.c, a: f.a, epsT: f.epsT, dt: f.dt, d, epsTy, As, AsMin, AsMinOk: As >= AsMin - 1e-9,
-    tensionControlled: f.epsT >= epsTy + 0.003 - 1e-12, ductile: f.epsT >= 0.004 - 1e-12, steel: f.steel, beta1: m.beta1,
+    tensionControlled: f.epsT >= epsTy + 0.003 - 1e-12, ductile: f.epsT >= epsTy + 0.003 - 1e-12, steel: f.steel, beta1: m.beta1,
     clauses: ['ACI 318-19 22.2', 'ACI 318-19 Table 21.2.2', 'ACI 318-19 9.3.3.1', 'ACI 318-19 9.6.1.2'],
   };
 }
@@ -134,9 +135,12 @@ export function interaction({ b, h, bars, layers, fc, fy, Es = ES, axis = 'y', s
 
 /** Utilisation of (Pu, Mu) against the φ diagram: |(Mu, Pu)| over the distance to the diagram along the same ray. */
 export function pmRatio(D, Pu, Mu) {
-  const M = Math.abs(Mu);
   // the closed φ outline: (0, φPn,max cap) … (φMn, φPn) … (0, φPnt), polar about the origin
-  const poly = [{ x: 0, y: D.phiPnMax }, ...D.points.map((p) => ({ x: p.phiMn, y: p.phiPn }))];
+  return rayRatio([{ x: 0, y: D.phiPnMax }, ...D.points.map((p) => ({ x: p.phiMn, y: p.phiPn }))], Pu, Math.abs(Mu));
+}
+
+/** (Pu, M) over the distance to the outline `poly` ([{ x: φMn, y: φPn }]) along the same ray from the origin. */
+export function rayRatio(poly, Pu, M) {
   if (Math.hypot(M, Pu) < 1e-12) return 0;
   const ang = Math.atan2(Pu, M);
   for (let k = 0; k + 1 < poly.length; k++) {
@@ -149,6 +153,21 @@ export function pmRatio(D, Pu, Mu) {
     if (t > 0 && s >= -1e-12 && s <= 1 + 1e-12) return Math.hypot(M, Pu) / t;
   }
   return Infinity;
+}
+
+/**
+ * The φ outline of a section whose bars differ on its two sides (a beam's top and bottom), moments of both signs: the points of the
+ * two diagrams joined into one closed line, x > 0 = compression on the + side. With all the bars in tension the force acts at the bars'
+ * centre, not at mid-depth, so the line does not end on the axis as `interaction` draws it for a cage with equal sides.
+ */
+export function signedOutline({ b, h, bars, fc, fy, Es = ES, axis = 'y' }) {
+  const side = (sign) => {
+    const L = layersFor({ b, h, bars }, axis, sign);
+    return interaction({ b: L.width, h: L.depth, layers: L.layers, fc, fy, Es, axis }).points.filter((p) => p.c > 0).map((p) => ({ x: sign * p.phiMn, y: p.phiPn }));
+  };
+  const up = side(1), down = side(-1).reverse(), T = layersFor({ b, h, bars }, axis, 1);
+  const all = { x: -0.9 * fy * T.layers.reduce((s, l) => s + l.As * (T.depth / 2 - l.d), 0), y: -0.9 * fy * T.layers.reduce((s, l) => s + l.As, 0) };      // every bar yields in tension
+  return [...up, all, ...down, up[0]];
 }
 
 export function torsionThreshold({ b, h, fc, lambda = 1 }) {

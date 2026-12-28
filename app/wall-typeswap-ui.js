@@ -44,7 +44,7 @@ export function mountTypeSwap(modelUi) {
   function told(report, guids) {
     R.report = report; R.lines = reportText(report, { units: A.units() }); R.reportFor = [...guids]; R.runs++;
     // after the plan's own status line for the change: the report's line stays
-    setTimeout(() => { try { A.host.status(statusText(report) + (R.open ? '' : ' ' + t('typeswap.seepanel'))); render(); } catch (e) { console.error(e); } }, 0);
+    setTimeout(() => { try { A.host.status(statusText(report) + (A.S.lineNote ? ' ' + A.S.lineNote : '') + (R.open ? '' : ' ' + t('typeswap.seepanel'))); render(); } catch (e) { console.error(e); } }, 0);
   }
 
   /** What Properties shows for the picked walls: the button, or the open list with the last report. */

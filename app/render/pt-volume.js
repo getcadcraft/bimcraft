@@ -32,6 +32,7 @@ export const fogSigma = (visibilityM) => FOG_K / Math.max(1e-3, visibilityM);
 export const visibilityOf = (sigma) => FOG_K / Math.max(1e-9, sigma);
 
 /** Henyey–Greenstein: cos θ = dot(travel direction, the new direction). Integrates to 1 over the sphere. */
+export const BODY_FOG_G = 0.6;   // fog inside a body: how forward it scatters (pt-ref.js and the kernel)
 export function hgPhase(c, g) {
   const d = 1 + g * g - 2 * g * c;
   return (1 - g * g) / (4 * Math.PI * Math.pow(Math.max(d, 1e-9), 1.5));

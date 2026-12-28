@@ -34,6 +34,7 @@ import { matchRow, norm, guard, unguard, cell, parseCsv } from './carbon-factors
 import { readElements } from './carbon-calc.js';
 import { ids } from './ifc-util.js';
 import { op } from './model-ops.js';
+import { priceElement } from './family-recipe.js';
 
 export const FORMAT = 'cadcraft-price-table';
 export const UNITS = Object.freeze({ m3: ['volume', 1], m2: ['area', 1], m: ['length', 1], kg: ['mass', 1], item: ['count', 1], cy: ['volume', 0.764554858], cf: ['volume', 0.0283168466], sf: ['area', 0.09290304], lf: ['length', 0.3048] });
@@ -151,6 +152,16 @@ function qtyFor(row, part) {
 export function priceItems(items, rows) {
   const lines = [], unpriced = [], byId = new Map();
   for (const it of items) {
+    if (it.recipe) {   // MW.1178: the size has a cost recipe: it is priced by that, not by its materials
+      const r = priceElement(it, rows, UNITS);
+      for (const x of r.lines) {
+        const cost = money(x.mat + x.lab);
+        lines.push({ id: it.id, guid: it.guid, name: it.name, cls: it.cls, storey: it.storey || '', price: x.row.id, qty: x.qty, waste: x.row.waste, bought: x.qty * (1 + x.row.waste), chapter: x.row.chapter || '', unit: x.row.unit, mat: money(x.mat), lab: money(x.lab), cost, recipe: true, n: x.n });
+        byId.set(it.id, (byId.get(it.id) || 0) + x.mat + x.lab);
+      }
+      for (const m of r.misses) unpriced.push({ id: it.id, guid: it.guid, name: it.name, cls: it.cls, material: m.label, why: m.why, ...(m.need ? { need: m.need } : {}), recipe: true });
+      continue;
+    }
     for (const part of it.parts || []) {
       const row = matchRow(rows, { material: part.material, name: it.name, cls: it.cls });
       if (!row) { unpriced.push({ id: it.id, guid: it.guid, name: it.name, cls: it.cls, material: part.material || '', why: 'noprice' }); continue; }
@@ -189,9 +200,10 @@ export function estimate(res, rows = []) {
   const byRow = new Map(rows.map((r) => [r.id, r]));
   const per = new Map();
   for (const l of res.lines || []) {
-    const row = byRow.get(l.price), p = per.get(l.price) || { id: l.price, name: row?.name || row?.match?.[0] || l.price, unit: l.fixed ? '' : l.unit, qty: 0, bought: 0, waste: l.waste || 0, unitPrice: row ? row.mat : null, cents: 0, chapter: l.chapter || row?.chapter || '' };
+    const key = l.recipe ? 'recipe\u0000' + l.price : l.price;   // MW.1178: what a recipe takes is a row of its own, and says so
+    const row = byRow.get(l.price), p = per.get(key) || { ...(l.recipe ? { recipe: true } : {}), id: l.price, name: row?.name || row?.match?.[0] || l.price, unit: l.fixed ? '' : l.unit, qty: 0, bought: 0, waste: l.waste || 0, unitPrice: row ? row.mat : null, cents: 0, chapter: l.chapter || row?.chapter || '' };
     if (Number.isFinite(l.qty)) { p.qty += l.qty; p.bought += Number.isFinite(l.bought) ? l.bought : l.qty; }
-    p.cents += cents(l.cost); per.set(l.price, p);
+    p.cents += cents(l.cost); per.set(key, p);
   }
   const items = [...per.values()].map((p) => ({ ...p, cost: money(p.cents) }));
   for (const t of res.timeLines || []) if (t.cents) items.push({ id: t.id, name: t.name, unit: '', qty: 0, bought: 0, waste: 0, unitPrice: null, cents: t.cents, cost: t.cost, chapter: '', time: true });
@@ -242,9 +254,9 @@ export function estimateByCode(res, codes, { parentsOf = () => [], rows = [] } =
   const per = new Map();
   const node = (list, key, title, level) => { let n = index.get(key); if (!n) { n = { key, code: key, title, level, items: [], children: [], cents: 0 }; index.set(key, n); list.push(n); } return n; };
   const add = (n, l) => {
-    const row = byRow.get(l.price), k = n.key + '\u0000' + l.price;
+    const row = byRow.get(l.price), k = n.key + '\u0000' + l.price + (l.recipe ? '\u0000recipe' : '');
     let p = per.get(k);
-    if (!p) { p = { id: l.price, name: row?.name || row?.match?.[0] || l.price, unit: l.fixed ? '' : l.unit, qty: 0, bought: 0, waste: l.waste || 0, unitPrice: row ? row.mat : null, cents: 0, chapter: l.chapter || row?.chapter || '' }; per.set(k, p); n.items.push(p); }
+    if (!p) { p = { ...(l.recipe ? { recipe: true } : {}), id: l.price, name: row?.name || row?.match?.[0] || l.price, unit: l.fixed ? '' : l.unit, qty: 0, bought: 0, waste: l.waste || 0, unitPrice: row ? row.mat : null, cents: 0, chapter: l.chapter || row?.chapter || '' }; per.set(k, p); n.items.push(p); }
     if (Number.isFinite(l.qty)) { p.qty += l.qty; p.bought += Number.isFinite(l.bought) ? l.bought : l.qty; }
     p.cents += cents(l.cost);
   };
@@ -286,7 +298,7 @@ export function estimateRows(est, L = {}) {
   const w = { head: ['Chapter', 'Article', 'Text', 'Unit', 'Model quantity', 'Waste %', 'Bought quantity', 'Unit price', 'Cost', 'Share %'], none: 'No chapter', sub: 'Subtotal', total: 'Total', extraHead: [], extra: null, ...L }; // i18n-ignore: defaults; the panel passes its own words
   const pc = (c) => (est.cents ? Math.round(c / est.cents * 10000) / 100 : 0);
   const out = [{ kind: 'head', cells: w.head }];
-  const line = (it) => ({ kind: 'line', it, cells: [it.chapter, it.id, it.name, it.unit, it.time ? '' : it.qty, it.time ? '' : Math.round(it.waste * 10000) / 100, it.time ? '' : it.bought, it.unitPrice ?? '', it.cost, pc(it.cents)] });
+  const line = (it) => ({ kind: 'line', it, cells: [it.chapter, it.id, it.recipe && w.byRecipe ? it.name + ' (' + w.byRecipe + ')' : it.name, it.unit, it.time ? '' : it.qty, it.time ? '' : Math.round(it.waste * 10000) / 100, it.time ? '' : it.bought, it.unitPrice ?? '', it.cost, pc(it.cents)] });
   const walk = (n) => {
     const label = [n.code, n.title].filter(Boolean).join(' ');
     out.push({ kind: 'chapter', level: n.level, cells: [label, '', '', '', '', '', '', '', '', ''] });

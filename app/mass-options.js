@@ -45,7 +45,8 @@ import { ids, val, inv4, apply4 } from './ifc-util.js';
 import { scaleT, round } from './model-write.js';
 import { bodyFaces, bodiesOf, measure } from './mass-faces.js';   // 0.14 MW.594
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
-import { followIn, follows } from './mass-link.js';   // 0.15 MW.694: walls, floors and roof made on the faces
+import { followIn, follows, developFreeIn } from './mass-link.js';   // 0.15 MW.694: walls, floors and roof made on the faces
+import { measureCage, limitOfCage, flatFaces, sliceAt, zRange, cageJSON, cloneCage, checkCage } from './mass-cage.js';   // MW.1366: freeform masses
 
 export const DEFAULT_SET = 'Massing';   // i18n-ignore: IFC file data (a set's name when the file gives none)
 export const FLOOR_PSET = 'CadCraft_MassFloor';
@@ -79,11 +80,12 @@ export function readOptionSets(w) {
     const height = Number(ps.Height) > 0 ? Number(ps.Height) * w.unitMm : m.floors * m.floorHeight;
     const footprint = m.footprint > 0 ? m.footprint : Math.abs(area(m.pts)) / 1e6;
     const floorAreas = String(ps.FloorAreas ?? '').split(';').filter((v) => v.trim() !== '').map(Number).filter((v) => Number.isFinite(v) && v >= 0);   // 0.10 FX (stages-10 found): an absent FloorAreas is no areas, not [0] (a one-floor option had GrossFloorArea 0)
+    const free = m.cage ? measureCage(m.cage, m.floorHeight || 3200) : null;
     const o = {
       guid: m.guid, id: m.id, name: m.name, option: clean(ps.Option) || m.name, current: yes(ps.Current), use: m.use, floors: m.floors, floorHeight: m.floorHeight, height,
       footprint_m2: r2(footprint), gross_m2: r2(m.gfa > 0 ? m.gfa : footprint * m.floors), volume_m3: r2(Number(ps.Volume) > 0 ? Number(ps.Volume) : (footprint * height) / 1000),
-      envelope_m2: r2((perimeter(m.pts) * height) / 1e6), floorAreas_m2: floorAreas.length === m.floors ? floorAreas : [], simplified: yes(ps.Simplified), source: clean(ps.Source, 40),
-      massId: m.massId, building: m.building, storeys: m.storeys, spaces: (spaces.get(m.massId) || []).length, pts: m.pts, solid: m.solid || null,
+      envelope_m2: r2(free ? free.envelope_m2 : (perimeter(m.pts) * height) / 1e6), floorAreas_m2: floorAreas.length === m.floors ? floorAreas : [], simplified: yes(ps.Simplified), source: clean(ps.Source, 40),
+      massId: m.massId, building: m.building, storeys: m.storeys, spaces: (spaces.get(m.massId) || []).length, pts: m.pts, solid: m.solid || null, cage: m.cage || null,
     };
     if (!sets.has(set)) sets.set(set, []);
     sets.get(set).push(o);
@@ -111,6 +113,12 @@ function dropSpaces(w, massId) {
 }
 function writeSpaces(w, o) {
   dropSpaces(w, o.massId);
+  // MW.1366: the floors of a freeform mass carry the outline of their own slice
+  let slices = null;
+  if (o.cage) {
+    const mesh = limitOfCage(o.cage), [lo, hi] = zRange(mesh);
+    slices = Array.from({ length: o.floors }, (_, k) => sliceAt(mesh, Math.min(lo + (k + 0.5) * (o.floorHeight || 3200), hi - 0.01)));
+  }
   const all = readLevels(w), mine = all.filter((l) => o.storeys.includes(l.id)), levels = mine.length ? mine : all;
   if (!levels.length) return 0;
   const base = levels[0].elevation, fh = o.height / o.floors;
@@ -118,11 +126,12 @@ function writeSpaces(w, o) {
     const lv = levels[Math.min(k, levels.length - 1)];
     const st = w.api.GetLine(w.mid, lv.id, false);
     const lp = w.placeAt(st.ObjectPlacement.value, 0, 0, base + k * fh - lv.elevation, 0);
-    const a = o.floorAreas_m2.length ? o.floorAreas_m2[k] : o.footprint_m2;
+    const a = slices ? slices[k].area / 1e6 : o.floorAreas_m2.length ? o.floorAreas_m2[k] : o.footprint_m2;
     const id = w.make('IFCSPACE', w.guid(), w.ownerHistory(), w.L(o.option + ' floor ' + (k + 1)), null, w.L('MassingFloor'), w.H(lp), null, w.L(o.option), 'ELEMENT', ...(w.v4 ? ['SPACE', null] : ['INTERNAL', null]));   // i18n-ignore: IFC file data
     partOf(w, lv.id, id);
     w.upsertQto(id, 'Qto_SpaceBaseQuantities', [['GrossFloorArea', 'area', a * 1e6], ['Height', 'length', fh]]);
-    w.upsertPset(id, FLOOR_PSET, [['Mass', 'IFCLABEL', o.massId], ['Floor', 'IFCINTEGER', k + 1]]);
+    w.upsertPset(id, FLOOR_PSET, [['Mass', 'IFCLABEL', o.massId], ['Floor', 'IFCINTEGER', k + 1],
+      ...(slices ? [['Outline', 'IFCTEXT', JSON.stringify(slices[k].loops.map((l) => l.map((q) => [round(q[0], 1), round(q[1], 1)])))]] : [])]);
   }
   return o.floors;
 }
@@ -138,14 +147,14 @@ function makeCurrent(w, guid) {
 }
 
 // ---- ops ----
-function cleanSpec({ set = '', name = '', pts = [], floors = 1, floorHeight = 3200, use = '', current = false, floorAreas_m2 = null, volume_m3 = 0, simplified = false, source = '' } = {}) {
+function cleanSpec({ cage = null, set = '', name = '', pts = [], floors = 1, floorHeight = 3200, use = '', current = false, floorAreas_m2 = null, volume_m3 = 0, simplified = false, source = '' } = {}) {
   const P0 = (Array.isArray(pts) ? pts : []).map((p) => [Number(p?.[0]), Number(p?.[1])]).filter((p) => p.every(Number.isFinite));
   const n = Math.round(Number(floors)), fh = Number(floorHeight);
   if (P0.length < 3 || Math.abs(area(P0)) < 1e4 || !(n >= 1) || n > LIMITS.floors || !(fh >= 1000) || fh > 20000) refuse('model.err.mass.shape');
   const fa = Array.isArray(floorAreas_m2) && floorAreas_m2.length === n && floorAreas_m2.every((a) => Number.isFinite(a) && a >= 0) ? floorAreas_m2.map(Number) : null;
-  return { set, name, P: area(P0) < 0 ? P0.slice().reverse() : P0, n, fh, use, current: !!current, fa, volume: Number(volume_m3) > 0 ? Number(volume_m3) : 0, simplified: !!simplified, source: clean(source, 40) || 'BimCraft' };
+  return { cage, set, name, P: area(P0) < 0 ? P0.slice().reverse() : P0, n, fh, use, current: !!current, fa, volume: Number(volume_m3) > 0 ? Number(volume_m3) : 0, simplified: !!simplified, source: clean(source, 40) || 'BimCraft' };
 }
-function addIn(w, { set, name, P, n, fh, use, current, fa, volume, simplified, source }) {
+function addIn(w, { cage, set, name, P, n, fh, use, current, fa, volume, simplified, source }) {
   const bid = ids(w.api, w.mid, 'IFCBUILDING')[0];
   if (bid === undefined) refuse('model.err.site.nobuilding');
   const sets = readOptionSets(w);
@@ -171,6 +180,7 @@ function addIn(w, { set, name, P, n, fh, use, current, fa, volume, simplified, s
     ...(fa ? [['FloorAreas', 'IFCTEXT', fa.map((a) => String(round(a, 4))).join(';')]] : []), ...(simplified ? [['Simplified', 'IFCBOOLEAN', true]] : []),
     ['OptionSet', 'IFCLABEL', setName], ['Option', 'IFCLABEL', label], ['Current', 'IFCBOOLEAN', false], ['Source', 'IFCLABEL', source]]);
   const guid = val(g);
+  if (cage) reshapeIn(w, guid, { cage });   // MW.1366: an option of another file that was freeform stays freeform
   if (current || first) makeCurrent(w, guid);
   return { id, guid };
 }
@@ -185,7 +195,7 @@ export function addMassOptions(list = []) {
   return op((w) => { const rs = cs.map((c) => addIn(w, c)); return { id: rs[0].id, ids: rs.map((r) => r.id), made: new Map(rs.map((r) => [r.guid, r.id])), guids: rs.map((r) => r.guid) }; });
 }
 /** An option as read (readOptionSets) -> the spec addMassOption takes: how options of another file come into this model. */
-export const specOf = (o, set) => ({ set, name: o.option, pts: o.pts, floors: o.floors, floorHeight: o.height / o.floors, use: o.use, floorAreas_m2: o.floorAreas_m2.length ? o.floorAreas_m2 : null, volume_m3: o.volume_m3, simplified: o.simplified, source: o.source });
+export const specOf = (o, set) => ({ cage: o.cage ? cloneCage(o.cage) : null, set, name: o.option, pts: o.pts, floors: o.floors, floorHeight: o.cage ? o.floorHeight : o.height / o.floors, use: o.use, floorAreas_m2: o.floorAreas_m2.length ? o.floorAreas_m2 : null, volume_m3: o.volume_m3, simplified: o.simplified, source: o.source });
 
 export function setCurrentOption(guid) {
   return op((w) => { const { o } = findOption(w, guid); makeCurrent(w, guid); return { id: o.id, ids: [o.id], made: new Map() }; });
@@ -226,13 +236,20 @@ export function removeMassOption(guid) {
 }
 
 export function developOption(guid, { typeKey = 'ext-2x6' } = {}) {
-  return op((w) => {
+  const info = {};
+  const run = op((w) => {
     const { o } = findOption(w, guid);
+    if (o.cage) {
+      dropSpaces(w, o.massId);
+      return developFreeIn(w, readMasses(w).find((m) => m.guid === guid), { wallType: typeKey, info });
+    }
     const r = buildOptionIn(w, { pts: o.pts, floors: o.floors, floorHeight: o.height / o.floors }, { typeKey });
     dropSpaces(w, o.massId);
     w.dropProduct([o.id]);
     return r;
   });
+  run.info = info;
+  return run;
 }
 
 /**
@@ -241,8 +258,30 @@ export function developOption(guid, { typeKey = 'ext-2x6' } = {}) {
  * gives the same edit state. The pset numbers (Height, Floors, areas, volume) follow; the floor spaces of the current option too. ONE undo step.
  */
 export function reshapeOption(guid, solid) {
-  return op((w) => {
+  return op((w) => reshapeIn(w, guid, solid));
+}
+/** MW.1366: a freeform mass: the faceted BREP of the smoothed shape (what other programs read), the cage in pset property Solid. */
+function reshapeCage(w, o, cage) {
+  checkCage(cage);
+  const fh = o.floorHeight || 3200, m = measureCage(cage, fh);
+  const line = w.api.GetLine(w.mid, o.id, false);
+  const M = scaleT(w.api.GetWorldTransformMatrix(w.mid, line.ObjectPlacement.value), w.unitMm), inv = inv4(M), zb = M[14];
+  const points = new Map();
+  const point = (q) => {
+    const r = apply4(inv, q[0], q[1], zb + q[2]), c = [round(w.u(r[0])), round(w.u(r[1])), round(w.u(r[2]))], k = c.join(',');
+    if (!points.has(k)) points.set(k, w.point3(...c));
+    return w.H(points.get(k));
+  };
+  const faces = flatFaces(limitOfCage(cage)).map((f) => w.H(w.make('IFCFACE', [w.H(w.make('IFCFACEOUTERBOUND', w.H(w.make('IFCPOLYLOOP', f.map(point))), w.T('IFCBOOLEAN', true)))])));
+  w.setShape(o.id, [w.rep('body', 'Body', 'Brep', [w.make('IFCFACETEDBREP', w.H(w.make('IFCCLOSEDSHELL', faces)))])]);
+  w.upsertPset(o.id, MASS_PSET, [['Floors', 'IFCINTEGER', m.floors], ['Height', 'IFCLENGTHMEASURE', round(w.u(m.height))], ['FootprintArea', 'IFCAREAMEASURE', round(m.footprint_m2, 4)],
+    ['GrossFloorArea', 'IFCAREAMEASURE', round(m.gross_m2, 4)], ['Volume', 'IFCVOLUMEMEASURE', round(m.volume_m3, 4)], ['FloorAreas', 'IFCTEXT', m.floorAreas_m2.map((a) => String(round(a, 4))).join(';')],
+    ['Solid', 'IFCTEXT', JSON.stringify({ cage: cageJSON(cage) })]]);
+}
+function reshapeIn(w, guid, solid) {
     const { o } = findOption(w, guid);
+    if (solid.cage) reshapeCage(w, o, solid.cage);
+    else {
     const bodies = bodiesOf(solid).map((b) => ({ pts: b.pts.map((q) => [Number(q[0]), Number(q[1])]), z0: Number(b.z0) || 0, h: Number(b.h) }));
     if (!bodies.length || bodies.some((b) => b.pts.length < 3 || !(b.h > 0) || b.pts.some((q) => !q.every(Number.isFinite)))) refuse('model.err.massface.shape');
     const m = measure({ bodies }, o.floorHeight || 3200);
@@ -267,12 +306,12 @@ export function reshapeOption(guid, solid) {
     w.upsertPset(o.id, MASS_PSET, [['Floors', 'IFCINTEGER', m.floors], ['Height', 'IFCLENGTHMEASURE', round(w.u(H))], ['FootprintArea', 'IFCAREAMEASURE', round(m.footprint_m2, 4)],
       ['GrossFloorArea', 'IFCAREAMEASURE', round(m.gross_m2, 4)], ['Volume', 'IFCVOLUMEMEASURE', round(m.volume_m3, 4)], ['FloorAreas', 'IFCTEXT', ''],
       ['Solid', 'IFCTEXT', bodies.length > 1 || Math.abs(bodies[0].z0) > 0.5 ? JSON.stringify(bodies.map((b) => ({ p: b.pts.map((q) => q.map((v) => round(v, 1))), z: round(b.z0, 1), h: round(b.h, 1) }))) : '']]);
+    }
     const now = findOption(w, guid).o;
     if (now.current) writeSpaces(w, now);
     // 0.15 MW.694: a mass set to update automatically moves its walls, floors and roof in this same step; edits by hand are left
     const ids = follows(w, o.id) ? followIn(w, guid).ids : [];
     return { id: o.id, ids: [o.id, ...ids], made: new Map() };
-  });
 }
 /** The height (file mm) an option's mass stands on: what its solid's z is measured from (mass-drag3d.js draws from it). */
 export function optionBase(w, o) {
@@ -281,10 +320,19 @@ export function optionBase(w, o) {
 }
 /** The prism / solid of an option as the face kernel takes it (world mm; z from the mass's base). */
 export function solidOf(o) {
+  if (o.cage) return { cage: cloneCage(o.cage) };
   if (o.solid) return { bodies: o.solid.map((b) => ({ pts: b.pts.map((q) => q.slice()), z0: b.z0, h: b.h })) };
   return { pts: o.pts.map((q) => q.slice()), z0: 0, h: o.height };
 }
 
+/** MW.1366: every outline a freeform mass has in plan (the ground and each floor): a part that leans over a line is seen. */
+function planOutlines(o) {
+  const mesh = limitOfCage(o.cage), [lo, hi] = zRange(mesh), zs = [lo + 0.5, hi - 0.5];
+  for (let z = lo + o.floorHeight; z < hi - 1; z += o.floorHeight) zs.push(z);
+  const seen = new Map();
+  for (const z of zs) for (const l of sliceAt(mesh, z).loops) if (area(l) > 0) seen.set(JSON.stringify(l.map((q) => q.map(Math.round))), l);
+  return [...seen.values()];
+}
 /** The current option of every set as a footprint in the site's axes, for the site check. label = the words the warning uses. */
 export function optionFootprints(w, label = (o) => o.option) {
   const levels = readLevels(w);
@@ -293,7 +341,7 @@ export function optionFootprints(w, label = (o) => o.option) {
   for (const s of readOptionSets(w)) for (const o of s.options) {
     if (!o.current) continue;
     // 0.14 MW.594: a mass with pulled blocks is every body's outline (the setback check sees a bay)
-    for (const pts of o.solid ? o.solid.map((b) => b.pts) : [o.pts]) {
+    for (const pts of o.solid ? o.solid.map((b) => b.pts) : o.cage ? planOutlines(o) : [o.pts]) {
       const plan = pts.map((p) => { const q = apply4(inv, p[0], p[1], 0); return [q[0], q[1]]; });
       try { out.push({ id: o.guid, label: label(o, s), poly: planToSite(w, L, plan) }); } catch (e) { /* no site: nothing to check against */ }
     }

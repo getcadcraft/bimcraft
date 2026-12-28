@@ -23,7 +23,7 @@ export function mountStageBar(ctx) {
     ui.folder.hidden = which !== 'folder';
     ui.dwg.hidden = which !== 'dwg';
     ui.ifcEquip.hidden = true;
-    if (which !== 'ifc') { stopPlacing(); setPressed('equipment', false, 'lib-tool'); if (ST.meas) ctx.measureOff(); if (ST.walking) ctx.walkOff(); }
+    if (which !== 'ifc') { stopPlacing(); setPressed('equipment', false, 'lib-tool'); if (ST.meas) ctx.measureOff(); ST.mlist?.left(); if (ST.walking) ctx.walkOff(); }
     if (which !== 'ifc' && which !== 'dwg') ST.mode = 'none';
     if (which !== 'dwg') ST.dwgOpen = which === 'dwg' ? ST.dwgOpen : null;
     if (which !== 'dwg') ui.layers.hidden = true;   // renderLayers() shows it for a drawing

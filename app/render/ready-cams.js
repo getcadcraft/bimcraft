@@ -35,6 +35,18 @@ export function clampFov(h) {
 export const lensFromFov = (h) => 18 / Math.tan((h * RAD) / 2);
 export const fovFromLens = (mm) => 2 * Math.atan(18 / mm) / RAD;
 /** Scene coordinates of a Y-up app (BimCraft) ↔ the Z-up the maths here uses: (x, y, z) → (x, −z, y) and back. */
+/**
+ * Keep the size: a new vertical angle without the model at the target changing size. The eye moves along the line through
+ * the target to distance = old distance × tan(old/2) / tan(new/2); target, up and view direction stay. In a parallel view the
+ * same move leaves the shown height unchanged. → {eye, distance, why: '' | 'near' | 'far'} (why: it does not fit the limits).
+ */
+export function keepSizeEye(eye, target, oldFovV, newFovV, { minDist = 1e-3, maxDist = 1e6 } = {}) {
+  const off = [eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]];
+  const k = Math.tan((oldFovV * RAD) / 2) / Math.tan((newFovV * RAD) / 2);
+  const distance = Math.hypot(...off) * k;
+  const why = !(distance >= minDist) ? 'near' : !(distance <= maxDist) ? 'far' : '';
+  return { eye: off.map((v, i) => target[i] + v * k), distance, why };
+}
 export const zUpFromYUp = (p) => [p[0], -p[2], p[1]];
 export const yUpFromZUp = (p) => [p[0], p[2], -p[1]];
 

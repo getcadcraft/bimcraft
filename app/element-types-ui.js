@@ -92,6 +92,17 @@ export function mountElementTypes(modelUi) {
     return out;
   }
 
+  /** 0.16 MW.1708: the Roof type schedule: the eaves each roof type keeps (a blank cell = not set by the type); null when none does. */
+  function roofTypes() {
+    const list = types('roof').filter((x) => x.eaves);
+    if (!list.length) return null;
+    const roofs = A.S.data?.derived?.roofs || [], len = (v) => (v === undefined ? '' : L(v));
+    return { title: t('eaves.sch.title'),
+      head: [t('eltype.type'), t('model.rf.overhang'), t('res.rf.rake'), t('res.rf.fascia.height'), t('res.rf.soffit.box'), t('eaves.sch.roofs')],
+      rows: list.map((x) => [x.name, len(x.eaves.overhang), len(x.eaves.rake), len(x.eaves.fasciaHeight), x.eaves.soffit === undefined ? '' : t(x.eaves.soffit ? 'eaves.yes' : 'eaves.no'), String(roofs.filter((r) => r.typeKey === x.key).length)]),
+      ids: list.map((x) => roofs.filter((r) => r.typeKey === x.key).map((r) => r.id)) };
+  }
+
   A = modelUi.extend({
     newElementType(kind) { const k = R.newType[kind] || ''; return k && types(kind).some((x) => x.key === k) ? k : ''; },
     elementTypeChoices() {
@@ -101,8 +112,8 @@ export function mountElementTypes(modelUi) {
     },
     derivedProps(d, kit) { if (ELEMENT_KINDS.includes(d.kind)) typeRows(d.kind, d, kit); },
     drawnFloorType(f, kit) { typeRows('floor', f, kit); },
-    schedules() { try { return data(); } catch (e) { console.error(e); return {}; } },
-    scheduleKeys(kind, i) { const k = A.kb(), sc = data()[kind]; return sc ? (sc.ids[i] || []).map((id) => k + id) : []; },
+    schedules() { try { const out = data(), rt = roofTypes(); return rt ? { ...out, rooftypes: rt } : out; } catch (e) { console.error(e); return {}; } },
+    scheduleKeys(kind, i) { const k = A.kb(), sc = kind === 'rooftypes' ? roofTypes() : data()[kind]; return sc ? (sc.ids[i] || []).map((id) => k + id) : []; },
     /** Doors and Windows: the LOD of each one's kind, when the Walls setting shows LOD columns (wall-typeswap-ui.js's `lodcol`). */
     scheduleColumns(all) {
       if (readStore().lodcol !== 'on') return;
@@ -117,6 +128,7 @@ export function mountElementTypes(modelUi) {
     refresh() {
       const sel = A.root.querySelector('[data-msched-kind]');
       if (sel && !sel.querySelector('option[value="layers"]')) sel.append(el('option', { value: 'layers', 'data-eltypes': '' }, t('layers.sch.title')));
+      if (sel && !sel.querySelector('option[value="rooftypes"]') && types('roof').some((x) => x.eaves)) sel.append(el('option', { value: 'rooftypes', 'data-eltypes': '' }, t('eaves.sch.title')));
       for (const kind of ELEMENT_KINDS) for (const s of A.root.querySelectorAll('[data-eltype-new="' + kind + '"]')) {
         const sig = types(kind).map(label).join('|') + '|' + A.units();
         if (s.dataset.sig !== sig) { s.replaceChildren(...options(kind, R.newType[kind])); s.dataset.sig = sig; }

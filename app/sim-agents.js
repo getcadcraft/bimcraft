@@ -16,7 +16,11 @@
  *   acoustics_check    read   reverberation time by octave band for each room (Sabine and Eyring) from its size and finishes, with the absorption a target needs
  */
 import { ToolError } from './host.js';
-import { runPeople, peopleScene } from './people-model.js';
+import { runPeople, peopleScene, exitWidthCheck, occupancyFor } from './people-model.js';
+import { rules } from './rules-hook.js';   // MW.1491: the ticked packs' occupancy figure
+import { getDisplayUnits, localizeQuantities } from './model-units.js';
+import { readScenarios, cleanScenarios } from './exit-widths.js';   // MW.1296
+import { ModelWriter } from './model-write.js';
 import { travelDistances, attachDoors } from './people-sim.js';
 import { levelRooms, placedFurniture, roomOpenings } from './furnish-model.js';
 import { pieceRect } from './fit-check.js';
@@ -96,6 +100,77 @@ export function simTools(env) {
         const rooms = tr.slice(0, 500).map((x) => ({ room: x.id, name: x.name, level: scene.rooms[x.room].levelName, farthestM: x.maxM, reachable: x.reachable, via: x.via ? { guid: x.via, name: nm.get(x.via) } : null, farthestPointMm: x.at }));
         return { rooms, over: a.travelLimitM ? rooms.filter((x) => x.reachable && x.farthestM > a.travelLimitM).map((x) => x.name) : undefined, noWayOut: rooms.filter((x) => !x.reachable).map((x) => x.name),
           note: 'Walked along the room outlines, straight where a door can be seen, up to about 3 % long around corners. A stair counts its slope length.' };
+      },
+    },
+    {
+      name: 'occupancy_check', group: 'read', untrusted: true, title: 'Occupancy per room',
+      description: 'For one saved scenario (default the first), each room: name and number, level, floor area, people, area per person, the limit on area per person and where it came from (the scenario’s own figure or a ticked regulation pack’s, the stricter winning; none when neither gives one), and how many its doors let out at width_per_person_mm (sum of the door openings ÷ that width; frame and leaf are not taken off). findings: limit (more people than the limit allows), doors (more people than the doors let out), nodoor (people in a room with no door), each with name, level, levelId, at ([x, y] plan millimeters, a point inside the room) and atText. No figure is built in. A design aid, not a fire-safety certificate. Changes nothing.',
+      inputSchema: obj({
+        scenario: { type: 'string', maxLength: 60, description: 'Name of a saved scenario; the first when left out.' },
+        storey: { type: 'string', maxLength: 255, description: 'Only rooms on this level (name or GlobalId).' },
+        width_per_person_mm: num('Door width each person needs, millimeters; without it the doors are not checked.', 0.001, 10000),
+      }, []),
+      run: (a) => {
+        const ed = E();
+        let list;
+        try { list = readScenarios(new ModelWriter(ed.W, ed.api, ed.mid)); } catch (err) { throw new ToolError('invalid_argument', 'The saved scenarios could not be read.', { next: ['Ask the person to check People in the building › Exit widths.'] }); }
+        if (!list.length) throw new ToolError('not_found', 'No scenario is saved in this file.', { next: ['Ask the person to add one under People in the building › Exit widths.'] });
+        const sc = a.scenario ? list.find((s) => s.name.toLowerCase() === a.scenario.trim().toLowerCase()) : list[0];
+        if (!sc) throw new ToolError('not_found', 'No scenario "' + a.scenario + '". Scenarios: ' + list.map((s) => s.name).join(', ') + '.', { next: ['Use one of those names.'] });
+        const res = occupancyFor(ed, { scenarios: [sc], mmPerPerson: a.width_per_person_mm, packLimit: rules()?.occupantLimit?.() || null });
+        let level = null;
+        if (a.storey) {
+          const q = a.storey.trim().toLowerCase();
+          level = res.levels.find((l) => l.id === a.storey) || res.levels.find((l) => String(l.name).toLowerCase() === q);
+          if (!level) throw new ToolError('not_found', 'No level "' + a.storey + '". Levels: ' + res.levels.map((l) => l.name).join(', ') + '.', { next: ['Use one of those names.'] });
+        }
+        const atText = (at) => at.map((v) => localizeQuantities(Math.round(v / 10) / 100 + ' m', getDisplayUnits())).join(', ');
+        const round = (v) => (v === null ? null : Math.round(v * 100) / 100);
+        const from = (f) => (!f ? null : f.kind === 'scenario' ? 'typed for the scenario' : 'regulation pack ' + f.pack + (f.clause ? ', clause ' + f.clause : ''));
+        const on = res.results[0].rows.filter((r) => !level || r.level === level.id);
+        const say = { limit: (f) => f.people + ' people in ' + f.name + ': the limit allows ' + f.allowed + ' (' + f.m2 + ' m² each).', doors: (f) => f.people + ' people in ' + f.name + ': its doors let out ' + f.lets + '.', nodoor: (f) => f.people + ' people in ' + f.name + ', which has no door.' };
+        if (!on.length) throw new ToolError('not_found', 'No rooms were found.', { next: ['Draw closed walls, then call again.'] });
+        const findings = res.results[0].findings.filter((f) => !level || f.level === level.id).map((f) => ({ kind: f.kind, name: f.name, level: f.levelName, levelId: f.level, at: f.at, atText: atText(f.at), text: sc.name + ': ' + say[f.kind](f) }));
+        return {
+          scenario: sc.name,
+          rooms: on.slice(0, 500).map((r) => ({ name: r.name, number: r.number, level: r.levelName, levelId: r.level, at: r.at, area_m2: round(r.area_m2), people: r.people, area_per_person_m2: round(r.m2_each), limit_m2_per_person: r.limit_m2, limit_from: from(r.limit_from), people_allowed: r.allowed, doors: r.doors, doors_width_mm: r.doors_mm, doors_let_out: r.lets_out })),
+          findings: findings.slice(0, LIMIT), width_per_person_mm: a.width_per_person_mm ?? null,
+          note: 'A design aid, not a fire-safety certificate.' + (a.width_per_person_mm ? '' : ' The doors were not checked: no width per person was given.') + (on.some((r) => r.limit_m2) ? '' : ' No limit on area per person is set for this scenario or in a ticked pack.'),
+        };
+      },
+    },
+    {
+      name: 'exit_width_check', group: 'read', untrusted: true, title: 'Exit widths by occupant scenario',
+      description: 'For named scenarios of who is where, counts the people who leave by each exit (everyone takes the nearest exit from the middle of the room) and by each door on the way, and compares people × the width per person with the door’s clear width: OK or short by so many millimeters, plus rooms with people and no way out. The widths are clear widths taken as the doors’ widths in the model (frame and leaf are not taken off); the width per person and the area per person are the person’s numbers, none is assumed. A stair’s own width is not checked. Without scenarios, the ones saved in the file are used. A design aid, not a fire-safety certificate. Changes nothing.',
+      inputSchema: obj({
+        width_per_person_mm: num('Door width each person needs, millimeters: the person’s own rule.', 0.001, 10000),
+        scenarios: { type: 'array', maxItems: 12, description: 'Scenarios for this call only; the saved ones are left alone.', items: obj({
+          name: { type: 'string', minLength: 1, maxLength: 60, description: 'Scenario name.' },
+          m2_per_person: num('Floor area per person in square meters, for rooms without a count.', 0.5, 200),
+          people: { type: 'object', description: 'People per room: room id (level GlobalId:n, from escape_check) → a count.', additionalProperties: num('People.', 0, 100000) },
+        }, ['name', 'm2_per_person']) },
+      }, ['width_per_person_mm']),
+      run: (a) => {
+        const ed = E();
+        let list;
+        try {
+          list = a.scenarios?.length ? cleanScenarios(a.scenarios.map((s) => ({ name: s.name, m2PerPerson: s.m2_per_person, loads: s.people || {} })))
+            : readScenarios(new ModelWriter(ed.W, ed.api, ed.mid));
+        } catch (err) { throw new ToolError('invalid_argument', 'The scenarios could not be read: names must differ and be at most 60 characters.', { next: ['Give each scenario its own name, m2_per_person from 0.5 to 200 and counts from 0.'] }); }
+        if (!list.length) throw new ToolError('not_found', 'No scenario is saved in this file.', { next: ['Pass scenarios: [{ name, m2_per_person, people }], or ask the person to add one under People in the building › Exit widths.'] });
+        const res = exitWidthCheck(ed, { mmPerPerson: a.width_per_person_mm, scenarios: list });
+        if (!res.scene.rooms.length || !res.scene.openings.length) throw new ToolError('not_found', 'No rooms with doors were found on any level.', { next: ['Draw closed walls and place doors, then call again.'] });
+        const nm = (id) => { const n = res.names.get(id); return n ? (n.exit ? 'exit door ' : 'door ') + n.n : id; };
+        const findings = [];
+        const scenarios = res.results.map((sc) => {
+          for (const f of sc.findings) findings.push({ kind: f.kind, name: f.kind === 'short' ? nm(f.id) : f.name, level: f.levelName, at: f.at,
+            text: f.kind === 'short' ? sc.name + ': ' + nm(f.id) + ' is short by ' + f.short_mm + ' mm for ' + f.people + ' people.' : sc.name + ': ' + f.people + ' people in ' + f.name + ' have no way out.' });
+          return { name: sc.name, people: sc.people,
+            rooms: sc.rooms.slice(0, 500).map((r) => ({ name: r.name, level: r.levelName, people: r.people, at: r.at })),
+            exits: sc.rows.slice(0, 500).map((r) => ({ guid: r.id, name: nm(r.id), exit: r.exit, level: r.levelName, at: r.at, people: r.people, needed_mm: r.needed_mm, clear_mm: r.clear_mm, ok: r.ok })),
+            ...(sc.dropped.length ? { countsDropped: sc.dropped } : {}) };
+        });
+        return { scenarios, findings: findings.slice(0, LIMIT), width_per_person_mm: a.width_per_person_mm, note: 'Clear width = the door’s width in the model; frame and leaf are not taken off. A design aid, not a fire-safety certificate.' };
       },
     },
     {

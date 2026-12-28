@@ -26,6 +26,9 @@ import * as BR from './brief.js';
 import * as OS from './options-side.js';
 import * as TL from './types-link.js';
 import * as RC from './records.js';
+import * as CO from './changes.js';   // MW.1564: change orders
+import { changesView, draftFromInstruction } from './changes-ui.js';
+import { openRoomPlan } from '../room-plan-ui.js';   // MW.1750: a floor plan from the brief's rooms
 import { sha256Hex } from '../handover-docs.js';
 import { readSheets } from '../views-model.js';
 import { readIssues } from '../issue-set.js';
@@ -79,9 +82,18 @@ export function mountStages(host) {
     if (!w) return null;
     const brief = BR.readBrief(w), drawn = BR.drawnRooms(w);
     const sets = readOptionSets(w);
-    cache = { w, brief, drawn, acc: BR.accommodation(brief, drawn), sets, layouts: OS.readLayouts(w), history: readIssues(w), extras: RC.readExtras(w), links: TL.readLinks(w) };
+    cache = { sig: recordsSig(w), w, brief, drawn, acc: BR.accommodation(brief, drawn), sets, layouts: OS.readLayouts(w), history: readIssues(w), extras: RC.readExtras(w), links: TL.readLinks(w) };
     return cache;
   };
+  const recordsSig = (w) => { try { return JSON.stringify([readIssues(w).records, RC.readExtras(w), CO.readContract(w)]); } catch (e) { return ''; } };
+  // MW.1564: Undo, Redo or another panel may change the records: the section is drawn again only when they did (a form being typed is otherwise left alone)
+  if (typeof window !== 'undefined') window.addEventListener('bimcraft-changes', () => setTimeout(() => {
+    if (!cache || !root.isConnected) return;
+    const w = W();
+    if (w && recordsSig(w) === cache.sig) return;
+    cache = null;
+    if (root.open) render();
+  }, 0));
   const typeData = () => {
     const c = read(), e = ed();
     if (!c) return null;
@@ -124,6 +136,7 @@ export function mountStages(host) {
         el('td', {}, btn('×', 'data-st-brief-remove', () => commit(BR.removeBriefRoomsOp([r.guid]), T('brief.undo.remove', { name: r.name })), 'st-x'))));
       const tt = c.acc.totals;
       kids.push(el('h5', {}, T('brief.accommodation')), el('div', { className: 'st-scroll' }, table([T('brief.h.room'), T('brief.h.count'), T('brief.h.each'), T('brief.h.target'), T('brief.h.drawn'), T('brief.h.area'), T('brief.h.status'), ''], rows, 'data-st-accommodation')),
+        el('p', {}, btn(T('roomplan.open'), 'data-st-layout-rooms', () => openRoomPlan({ host, brief: read().brief, commit, say }))),
         el('p', { className: 'bc-muted', 'data-st-totals': true }, T('brief.totals', { target: num2(tt.target_m2), drawn: num2(tt.drawn_m2), gross: tt.gross_m2 === null ? '' : num2(tt.gross_m2), met: tt.met + tt.over, short: tt.short, notdrawn: tt.notdrawn })));
       if (c.acc.unbriefed.length) kids.push(el('p', { className: 'bc-muted', 'data-st-unbriefed': true }, T('brief.unbriefed', { list: c.acc.unbriefed.map((u) => (u.name || '?') + ' ' + num2(u.area_m2) + ' m²').join(', ') })));
     }
@@ -260,8 +273,8 @@ export function mountStages(host) {
     const recs = c.history.records.filter((r) => r.kind === 'instruction').map((r) => ({ ...r, extras: c.extras[r.id] || {} })), kids = [];
     if (recs.length) kids.push(el('div', { className: 'st-scroll' }, table([T('si.h.ref'), T('si.h.title'), T('si.h.cause'), T('si.h.effect'), T('si.h.state'), T('si.h.elements'), ''], recs.map((r) => el('tr', { 'data-st-si': r.id, 'data-st-status': r.status },
       el('td', {}, r.ref), el('td', {}, r.title, el('div', { className: 'bc-muted' }, r.date + (r.by ? ', ' + r.by : ''))), el('td', {}, r.extras.cause ? T('si.cause.' + r.extras.cause) : ''), el('td', {}, [r.extras.cost && T('si.cost', { v: r.extras.cost }), r.extras.time && T('si.time', { v: r.extras.time })].filter(Boolean).join('; ')),
-      el('td', {}, chip(r.status, T('si.state.' + r.status))), el('td', {}, r.elements.length ? btn(String(r.elements.length), 'data-st-select', () => host.select?.(r.elements), 'st-link') : '0'),
-      el('td', {}, r.status !== 'closed' ? btn(T('si.close'), 'data-st-si-close', () => { const res = commit(RC.setInstructionStatusOp(r.id, 'closed', { on: today_() }), T('si.undo.close', { ref: r.ref })); if (res) say(T('si.closed', { ref: r.ref })); }) : '', ' ', btn('×', 'data-st-record-remove', () => commit(RC.removeRecordOp(r.id), T('si.undo.remove', { ref: r.ref })), 'st-x')))), 'data-st-si-table')));
+      el('td', {}, chip(r.status, T('si.state.' + r.status)), CO.ordersFrom(c.history, c.extras, r.ref).map((ref) => el('div', { className: 'bc-muted', 'data-st-si-see': ref }, T('co.see', { ref })))), el('td', {}, r.elements.length ? btn(String(r.elements.length), 'data-st-select', () => host.select?.(r.elements), 'st-link') : '0'),
+      el('td', {}, btn(T('co.make'), 'data-st-si-co', () => draftFromInstruction(ui, c, r)), ' ', r.status !== 'closed' ? btn(T('si.close'), 'data-st-si-close', () => { const res = commit(RC.setInstructionStatusOp(r.id, 'closed', { on: today_() }), T('si.undo.close', { ref: r.ref })); if (res) say(T('si.closed', { ref: r.ref })); }) : '', ' ', btn('×', 'data-st-record-remove', () => commit(RC.removeRecordOp(r.id), T('si.undo.remove', { ref: r.ref })), 'st-x')))), 'data-st-si-table')));
     kids.push(el('h5', {}, T('si.record')), el('div', { className: 'st-form', 'data-st-si-form': true },
       el('div', { className: 'st-grid' }, field(T('si.f.title'), input('data-st-i-title', '', 'text', { maxlength: 200 })), field(T('si.f.cause'), select('data-st-i-cause', [['', '–'], ...RC.CAUSES.map((k) => [k, T('si.cause.' + k)])], '')),
         field(T('si.f.by'), input('data-st-i-by', '', 'text', { maxlength: 120 })), field(T('si.f.date'), input('data-st-i-date', today_(), 'date')), field(T('si.f.cost'), input('data-st-i-cost', '', 'text', { maxlength: 200 })), field(T('si.f.time'), input('data-st-i-time', '', 'text', { maxlength: 200 }))),
@@ -287,6 +300,11 @@ export function mountStages(host) {
     return kids;
   }
 
+  // ================================================================== 6. change orders (stages/changes-ui.js)
+  const ui = { S, T, body, btn, input, select, field, chip, table, commit, say: (text, isError) => { say(text, isError); ui.message(); }, render: () => render(), today: today_, selected: () => guidsOf(), selectElements: (g) => host.select?.(g),
+    download: (name, data, type) => host.download?.(name, data, type), fileName: () => host.fileName?.() || '',
+    message: () => { const m = body.querySelector('[data-st-msg]'); if (m) { m.textContent = S.msg; m.classList.toggle('st-err', S.err); } } };
+
   // ================================================================== the whole
   function render() {
     if (!root.isConnected) return;
@@ -301,6 +319,7 @@ export function mountStages(host) {
       section('types', T('stages.types'), typesView()),
       section('shop', T('stages.shop') + (n('shop-drawing') ? ' (' + n('shop-drawing') + ')' : ''), shopView(c)),
       section('si', T('stages.si') + (n('instruction') ? ' (' + n('instruction') + ')' : ''), instructionView(c)),
+      section('co', T('stages.co') + (n('change') ? ' (' + n('change') + ')' : ''), changesView(ui, c)),
       el('p', { className: S.err ? 'st-msg st-err' : 'bc-muted st-msg', 'data-st-msg': true, role: 'status' }, S.msg));
     body.scrollTop = keepScroll;
   }

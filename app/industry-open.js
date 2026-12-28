@@ -29,7 +29,10 @@ export async function readIndustry(file, kindArg = null, opts = {}) {
     return { name, text, facts: { key: 'industry.fbx.opened', vars: { n: r.solids.length, groups: r.groups.length, colors: r.facts.colors, unit: r.facts.unitCm, up: r.facts.up } }, notes: n ? [{ key: 'industry.fbx.left', vars: { n } }] : [] };
   }
   if (kind === 'ifcxml') {
-    const r = ifcxmlToStep(await file.text(), { name });
+    const txt = await file.text();
+    // the IFC2x3 form (root iso_10303_28) has its own reader; the IFC4 form (root ifcXML) is read as before
+    const two = await import('./ifcxml2x3-read.js');
+    const r = two.isIfcxml2x3(txt.slice(0, 4000)) ? two.ifcxml2x3ToStep(txt, { name }) : ifcxmlToStep(txt, { name });
     const notes = r.issues.length ? [{ key: 'industry.ifcxml.issues', vars: { n: r.issues.reduce((a, i) => a + i.n, 0), what: [...new Set(r.issues.map((i) => i.what))].slice(0, 4).join(', ') } }] : [];
     return { name, text: r.text, facts: { key: 'industry.ifcxml.opened', vars: { schema: r.schema, n: r.entities } }, notes };
   }

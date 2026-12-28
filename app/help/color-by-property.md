@@ -79,6 +79,10 @@ Each change to the filters is one step in Undo. They are saved in the model file
 
 **Filters and view templates.** In a view's Filters list choose a template and click {{ui:Save filters in template}}: the template keeps the rules. A view that follows that template shows them locked ("These filters come from the view template"); change them in the template. {{ui:Copy once}} on a locked list, or {{ui:Copy once}} when you apply the template, writes the rules into the view as its own. If you delete a template and keep its settings, the views keep the filters. The 3D view takes a template with {{ui:Follow template}}. Filters of a saved 3D view and of the plan PDF written by Export (the plan PDF from Print and the sheets are covered) are not covered yet.
 
+## Status, cost and dates
+
+To color by work status, cost or dates on a chosen day, from a file or from the model, use {{ui:Tools}} › {{ui:Status and cost…}}: see [Status, cost and dates from another system](topic:4d-schedule#status-cost-and-dates-from-another-system).
+
 ## Next
 
 - [Mark load-bearing elements and show only the structure](topic:load-bearing-and-structure-view)

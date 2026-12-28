@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: Apache-2.0 */
+/**
+ * browser-free-solids.mjs — the Solid tool (MW.1658) in the lab, real clicks: an L outline on a plan extruded both ways with a
+ * taper, Edit the outline, a round cut drawn in a section and moved, a half profile turned in an elevation, up to a floor's
+ * underside, a work plane solid, the Solids schedule, save and reopen.
+ *   node tools/bimcraft-test/browser-free-solids.mjs      (on the lab server)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { launch, labCookie, machine, BASE } from '../gpu-remote/browser.mjs';
+const SHOTS = 'tmp/mw1658';
+fs.mkdirSync(SHOTS, { recursive: true });
+let pass = 0, fail = 0;
+const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
+const rel = (a, b, e = 0.015) => Math.abs(a - b) <= e * Math.abs(b);
+const browser = await launch({ webgl: true, args: ['--host-resolver-rules=MAP getcadcraft.com 127.0.0.1'] });
+const ctx = await browser.newContext({ viewport: { width: 1700, height: 1200 }, acceptDownloads: true, ignoreHTTPSErrors: true });
+await ctx.addCookies(labCookie());
+const page = await ctx.newPage();
+page.setDefaultTimeout(90000);
+const problems = [];
+page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('response', (x) => { if (x.status() >= 400) problems.push(x.status() + ' ' + x.url().replace(BASE, '').split('?')[0]); });
+page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+const shot = (n) => page.screenshot({ path: path.join(SHOTS, n + '.png') });
+const quiet = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 60000 });
+const settled = async () => { await quiet(); await page.waitForTimeout(350); await quiet(); };
+const screenOf = (x, y) => page.evaluate(([x, y]) => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(), s = pv.toScreen([x, y]); return [r.left + s.x, r.top + s.y]; }, [x, y]);
+const planClick = async (x, y) => { const [px, py] = await screenOf(x, y); await page.mouse.move(px, py, { steps: 2 }); await page.mouse.click(px, py); await settled(); };
+const look = async (x0, y0, scale) => { const y = y0 + 1600, x = x0 - 1800; await page.evaluate(([x, y, s]) => { const pv = window.bimcraftPlan.view; pv.scale = s; pv.cx = x; pv.cy = y; pv.userMoved = true; pv.render(); }, [x, y, scale]); await page.waitForTimeout(200); };
+const tool = async (name) => { await page.evaluate((n) => document.querySelector('[data-mtool="' + n + '"]').click(), name); await page.waitForTimeout(250); };
+const field = async (sel, value) => { await page.fill(sel, value); await page.press(sel, 'Enter'); await settled(); };
+const rowSet = async (where, attr, value) => { const s = '[data-solid-row="' + where + '"] [' + attr + ']'; await page.fill(s, value); await page.press(s, 'Tab'); await page.waitForTimeout(100); };
+const rowSel = async (where, attr, value) => { await page.selectOption('[data-solid-row="' + where + '"] [' + attr + ']', value); await page.waitForTimeout(150); };
+const rowClick = async (where, attr) => { await page.click('[data-solid-row="' + where + '"] [' + attr + ']'); await settled(); };
+const read = () => page.evaluate(async () => {
+  const B = '/assets/apps/bimcraft/dev/';
+  const SM = await import(B + 'solids-model.js'), CM = await import(B + 'cutters-model.js'), { ModelWriter } = await import(B + 'model-write.js');
+  const ed = window.bimcraftPicture.ext.ed(), w = new ModelWriter(ed.W, ed.api, ed.mid);
+  const solids = SM.readSolids(w).map((s) => { const p = CM.worldPoints(w, s.id); const ext = (k) => [Math.min(...p.map((q) => q[k])), Math.max(...p.map((q) => q[k]))]; return { ...s, box: [ext(0), ext(1), ext(2)] }; });
+  let wall = 0;
+  for (const e of CM.candidatesOf(w)) if (e.kind === 'wall') wall += CM.volumeOf(w, e.id);
+  return { solids, wall };
+});
+const commit = (src) => page.evaluate(async (src) => {
+  const M = {};
+  for (const [k, f] of [['OPS', 'model-ops'], ['MW', 'model-walls'], ['MF', 'model-floors'], ['RS', 'res-sheets']]) M[k] = await import('/assets/apps/bimcraft/dev/' + f + '.js');
+  const A = window.bimcraftPicture.ext, lv = A.S.data.levels;
+  A.commit(new Function('M', 'lv', 'return ' + src)(M, lv), { label: 'Test', verb: 'Drew' });
+}, src);
+const pick = async (guid) => { await page.evaluate((g) => { const A = window.bimcraftPicture.ext, s = window.bimcraftSolids.list().find((x) => x.guid === g); A.host.select([A.kb() + s.id]); A.renderProps(); A.drawOverlay(); }, guid); await page.waitForTimeout(400); };
+const undo = async () => { await page.evaluate(() => document.querySelector('[data-undo]').click()); await settled(); };
+const newest = (r, had) => r.solids.find((s) => !had.has(s.guid));
+const ids = (r) => new Set(r.solids.map((s) => s.guid));
+
+try {
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'load', timeout: 120000 });
+  await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.walls'); } catch (e) { /* none */ } });
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.bimcraftPicture?.ext, null, { timeout: 90000 }); await page.waitForTimeout(1500);
+  console.log(await machine(page));
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Solids'); await page.fill('[data-new-levels]', '2'); await page.fill('[data-new-height]', '3000 mm');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])'); await settled();
+  await page.evaluate(() => document.querySelector('[data-model-layout="plan"]')?.click()); await page.waitForTimeout(800);
+  await commit(`M.OPS.drawWalls({ storey: lv[0].guid, segs: [{ a: [0, 0], b: [8000, 0] }], typeKey: M.MW.typeAt('int-2x4', 200), height: 3000 })`); await settled();
+  await look(3000, 2500, 0.09);
+
+  console.log('== 1. plan: an L outline, 1200 up and 300 down, taper 5');
+  await tool('solid');
+  ok(await page.isVisible('[data-mopts="solid"]'), 'the Solid row shows');
+  await rowSet('plan', 'data-solid-d1', '1200'); await rowSet('plan', 'data-solid-d2', '300'); await rowSet('plan', 'data-solid-taper', '5');
+  await look(3000, 2500, 0.09);
+  for (const [x, y] of [[1000, 1500], [3000, 1500], [3000, 2300], [1800, 2300], [1800, 3500], [1000, 3500], [1000, 1500]]) await planClick(x, y);
+  ok(await page.evaluate(() => window.bimcraftSolids.state.outline?.length === 6), 'the outline closes with six corners', await page.evaluate(() => window.bimcraftSolids.state.outline));
+  await shot('1a-outline');
+  await rowClick('plan', 'data-solid-extrude');
+  let r = await read();
+  const L1 = r.solids[0];
+  ok(r.solids.length === 1 && L1.rec.d1 === 1200 && L1.rec.d2 === 300 && L1.rec.taper === 5, 'one solid with those depths', r.solids);
+  ok(L1 && L1.volume < 2.56 * 1.5 && L1.volume > 2.56 * 1.5 * 0.8 && Math.abs(L1.box[2][0] + 300) < 1 && Math.abs(L1.box[2][1] - 1200) < 1, 'a tapered block from -300 to 1200', [L1?.volume, L1?.box]);
+  await shot('1b-block');
+  await tool('select'); await pick(L1.guid);
+  ok(await page.isVisible('[data-mp-sd1]') && /m³/.test(await page.textContent('[data-mp-svol]')), 'Properties: depths, taper and volume', await page.textContent('[data-mp-svol]').catch(() => ''));
+  await field('[data-mp-staper]', '40');
+  r = await read();
+  ok(r.solids[0].rec.taper === 5, 'a taper that crosses itself is refused', r.solids[0].rec.taper);
+
+  console.log('== 2. edit the outline');
+  await pick(L1.guid);
+  const v0 = (await read()).solids[0].volume;
+  await page.click('[data-mp-sedit]'); await settled();
+  await look(3000, 2500, 0.09);
+  await planClick(3000, 1500); await planClick(3800, 1500);
+  r = await read();
+  ok(r.solids.length === 1 && r.solids[0].volume > v0 + 0.3, 'a corner moved: the solid follows', [v0, r.solids[0].volume]);
+  await shot('2-edited');
+  await rowClick('plan', 'data-solid-done');
+
+  console.log('== 3. section: a round cut through the wall');
+  await commit(`M.RS.placeSectionLine({ level: lv[0].guid, a: [8500, -1500], b: [-500, -1500] })`).catch((e) => console.log('section op', e.message)); await settled();
+  const sec = await page.evaluate(async () => { const RS = await import('/assets/apps/bimcraft/dev/res-sheets.js'), { ModelWriter } = await import('/assets/apps/bimcraft/dev/model-write.js'); const ed = window.bimcraftPicture.ext.ed(); return RS.readSectionLines(new ModelWriter(ed.W, ed.api, ed.mid)).map((s) => s.guid); });
+  ok(sec.length === 1, 'a section line', sec);
+  await page.evaluate((g) => window.bimcraftElevEdit.open('section:' + g), sec[0]); await page.waitForTimeout(800);
+  ok(await page.isVisible('[data-ev-tool="solid"]'), 'the section has the Solid tool');
+  await page.click('[data-ev-tool="solid"]'); await page.waitForTimeout(300);
+  const dir = await page.evaluate(() => window.bimcraftElevEdit.state.F.dir);
+  await rowSel('view', 'data-solid-tool', 'circle');
+  await rowSet('view', 'data-solid-offset', String(dir[1] > 0 ? 1500 : -1500));
+  await rowSet('view', 'data-solid-d1', '400'); await rowSet('view', 'data-solid-d2', '400'); await rowSet('view', 'data-solid-taper', '0');
+  await page.check('[data-solid-row="view"] [data-solid-cut]');
+  const viewScreen = (x, y) => page.evaluate(([x, y]) => { const svg = window.bimcraftElevEdit.state.dlg.querySelector('[data-ev-svg]'), w = svg.querySelector('[data-ev-world]') || svg, p = new DOMPoint(x, -y).matrixTransform(w.getScreenCTM()); return [p.x, p.y]; }, [x, y]);
+  const viewX = (wx) => page.evaluate((wx) => { const F = window.bimcraftElevEdit.state.F; return wx * F.right[0]; }, wx);
+  const viewClick = async (wx, z) => { const [px, py] = await viewScreen(await viewX(wx), z); await page.mouse.move(px, py, { steps: 2 }); await page.mouse.click(px, py); await settled(); };
+  const W0 = (await read()).wall;
+  let had = ids(await read());
+  await viewClick(5000, 1500); await viewClick(5300, 1500);
+  await rowClick('view', 'data-solid-extrude');
+  r = await read();
+  const C = newest(r, had);
+  ok(C && C.rec.cut && rel(W0 - r.wall, Math.PI * 0.09 * 0.2, 0.05), 'a round hole of 600 through the 200 wall (' + (W0 - r.wall).toFixed(4) + ')', [C?.box, W0, r.wall]);
+  await shot('3a-section-cut');
+  // move it with the grip in the section
+  await page.click('[data-ev-tool="select"]'); await page.waitForTimeout(200);
+  await pick(C.guid);
+  const drag = async (a, b) => { const [x0, y0] = await viewScreen(...a), [x1, y1] = await viewScreen(...b); await page.mouse.move(x0, y0, { steps: 2 }); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 6 }); await page.mouse.up(); await settled(); };
+  await drag([await viewX(5000), 1500], [await viewX(6000), 1500]);
+  r = await read();
+  const C2 = r.solids.find((s) => s.guid === C.guid);
+  ok(Math.abs(C2.frame.o[0] - C.frame.o[0] - 1000) < 120 && rel(W0 - r.wall, Math.PI * 0.09 * 0.2, 0.05), 'dragged 1 m: the hole moves with it', [C.frame.o, C2.frame.o, W0 - r.wall]);
+  await undo();
+  r = await read();
+  ok(Math.abs(r.solids.find((s) => s.guid === C.guid).frame.o[0] - C.frame.o[0]) < 1 && rel(W0 - r.wall, Math.PI * 0.09 * 0.2, 0.05), 'one Undo puts both back');
+  await page.evaluate(() => window.bimcraftElevEdit.open('elevation:south')); await page.waitForTimeout(800);
+  await shot('3b-elevation-hole');
+
+  console.log('== 4. elevation: a half profile turned');
+  await page.click('[data-ev-tool="solid"]'); await page.waitForTimeout(300);
+  await rowSel('view', 'data-solid-tool', 'polyline');
+  await rowSet('view', 'data-solid-offset', '-2000'); await page.uncheck('[data-solid-row="view"] [data-solid-cut]');
+  had = ids(await read());
+  for (const [x, z] of [[2100, 0], [2500, 0], [2500, 300], [2100, 800], [2100, 0]]) await viewClick(x, z);
+  await rowClick('view', 'data-solid-turn');
+  await viewClick(2000, 0); await viewClick(2000, 1000);
+  r = await read();
+  const T = newest(r, had);
+  ok(T && T.rec.kind === 'turn' && T.volume > 0.2 && T.box[0][1] - T.box[0][0] > 900, 'a turned solid about the axis', [T?.volume, T?.box, T?.rec]);
+  await shot('4a-turned');
+  await page.click('[data-ev-tool="select"]'); await pick(T.guid);
+  await field('[data-mp-sangle]', '180');
+  r = await read();
+  ok(rel(r.solids.find((s) => s.guid === T.guid).volume, T.volume / 2, 0.02), '180 degrees is a half', r.solids.find((s) => s.guid === T.guid).volume);
+  await page.evaluate(() => window.bimcraftElevEdit.open && document.querySelector('[data-ev-close]')?.click()); await page.waitForTimeout(500);
+
+  console.log('== 5. up to the underside of the floor above');
+  await commit(`M.MF.placeDrawnFloor({ storey: lv[1].guid, points: [[4000, 1000], [8000, 1000], [8000, 4000], [4000, 4000]], kind: 'concrete', thickness: 200 })`); await settled();
+  await look(3000, 2500, 0.09);
+  await tool('solid');
+  await rowSel('plan', 'data-solid-tool', 'rect'); await rowSet('plan', 'data-solid-d1', '500'); await rowSet('plan', 'data-solid-d2', '0'); await rowSet('plan', 'data-solid-taper', '0');
+  had = ids(await read());
+  await look(3000, 2500, 0.09);
+  await planClick(5000, 2000); await planClick(6000, 3000);
+  await rowClick('plan', 'data-solid-face');
+  await planClick(5500, 2500);
+  r = await read();
+  const U = newest(r, had);
+  ok(U && U.rec.limit && U.rec.d1 > 2500 && U.rec.d1 < 3000, 'drawn up to the floor above', U?.rec);
+  const d0 = U?.rec.d1;
+  await commit(`M.OPS.changeLevel(lv[1].guid, { elevation: 3500 })`); await settled();
+  r = await read();
+  ok(U && Math.abs(r.solids.find((s) => s.guid === U.guid).rec.d1 - d0 - 500) < 2, 'the floor raised 500: the solid grows', [d0, r.solids.find((s) => s.guid === U?.guid)?.rec.d1]);
+  await shot('5-up-to-face');
+
+  console.log('== 6. a work plane solid');
+  await look(3000, 2500, 0.09);
+  had = ids(await read());
+  await tool('solid'); await rowSel('plan', 'data-solid-where', 'wp'); await page.waitForTimeout(600);
+  ok(await page.isVisible('[data-wpv-dialog] [data-solid-row="wp"]'), 'the work plane viewer has the Solid row');
+  const wpClick = async (u, v) => { const [px, py] = await page.evaluate(([u, v]) => { const svg = document.querySelector('[data-wpv-svg]'), p = new DOMPoint(u, -v).matrixTransform(svg.getScreenCTM()); return [p.x, p.y]; }, [u, v]); await page.mouse.click(px, py); await settled(); };
+  await rowSel('wp', 'data-solid-tool', 'rect'); await rowSet('wp', 'data-solid-d1', '100');
+  const vb = await page.evaluate(() => { const [x, y, width, height] = document.querySelector('[data-wpv-svg]').getAttribute('viewBox').split(' ').map(Number); return { x, y, width, height }; });
+  const cu = vb.x + vb.width / 2, cv = -(vb.y + vb.height / 2);
+  await wpClick(cu - 500, cv - 500); await wpClick(cu + 500, cv + 500);
+  await shot('6-workplane');
+  await rowClick('wp', 'data-solid-extrude');
+  r = await read();
+  ok(newest(r, had) && rel(newest(r, had).volume, (newest(r, had).box[0][1] - newest(r, had).box[0][0]) * (newest(r, had).box[1][1] - newest(r, had).box[1][0]) * 100 / 1e9, 0.02), 'made on the work plane', newest(r, had)?.rec);
+  ok(!(await page.isVisible('[data-wpv-dialog]')), 'the viewer closes');
+
+  console.log('== 7. schedule, 3D, save and reopen');
+  const n = r.solids.length;
+  const sched = await page.evaluate(() => { const s = window.bimcraftPicture.ext.schedules?.(); const x = s?.all?.solids || s?.solids; return x ? { head: x.head, rows: x.rows } : null; });
+  ok(sched && sched.rows.length === n, 'the Solids schedule lists all ' + n, sched);
+  await pick(L1.guid);
+  await page.evaluate(() => document.querySelector('[data-model-layout="split"]')?.click()); await page.waitForTimeout(1500);
+  await page.evaluate(() => window.bimcraftPicture.ext.host.viewer().view('iso')); await page.waitForTimeout(800);
+  await shot('7-3d');
+  const ifc = await page.evaluate(() => { const ed = window.bimcraftPicture.ext.ed(); return new TextDecoder().decode(ed.api.SaveModel(ed.mid)); });
+  fs.writeFileSync(path.join(SHOTS, 'saved.ifc'), ifc);
+  ok(/IFCTRIANGULATEDFACESET/.test(ifc) && /IFCREVOLVEDAREASOLID/.test(ifc) && /IFCEXTRUDEDAREASOLID/.test(ifc), 'IFC: face set, revolved and extruded solids');
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.bimcraftPicture?.ext, null, { timeout: 90000 }); await page.waitForTimeout(1500);
+  await page.locator('input[type=file]').first().setInputFiles(path.join(SHOTS, 'saved.ifc'));
+  await page.waitForFunction(() => window.bimcraftPicture?.ext?.ed?.()?.mid !== undefined && window.bimcraftPicture.ext.ed(), null, { timeout: 60000 }); await page.waitForTimeout(3000);
+  await page.evaluate(() => { const b = document.querySelector('[data-model-toggle]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }); await settled();
+  r = await read();
+  ok(r.solids.length === n, 'opened again: all ' + n + ' solids', r.solids.length);
+  await pick(r.solids.find((s) => s.guid === L1.guid).guid);
+  await field('[data-mp-sd1]', '900');
+  r = await read();
+  ok(r.solids.find((s) => s.guid === L1.guid).rec.d1 === 900, 'and still editable');
+  await shot('8-reopened');
+  const mine = problems.filter((p) => !/429|library/.test(p));
+  ok(!mine.length, 'no page errors', mine.slice(0, 5));
+} catch (e) { fail++; console.log('  FAIL ' + e.message.split('\n').slice(0, 4).join(' | ')); await shot('error').catch(() => {}); console.log(problems.slice(0, 8)); }
+await browser.close();
+console.log(pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

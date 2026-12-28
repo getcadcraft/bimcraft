@@ -7,6 +7,9 @@
  *
  *   const m = new Mp4Writer({ w, h, fps, avcC: Uint8Array });   m.add(Uint8Array frame (AVC format: length-prefixed NAL units), key)
  *   m.finish() → Uint8Array (the whole file: ftyp, moov, mdat — moov first, so a player can start before the end arrives)
+ *   With `audio: {codec 'mp4a' | 'Opus', channels, sampleRate, config (AudioSpecificConfig bytes, mp4a), preSkip (samples)}`
+ *   there is a second trak:  m.addAudio(bytes, samples)  packets in order; m.audioSamples = the sound's length in samples (the
+ *   edit list drops the encoder's lead-in and stops there). Pictures and sound are stored in chunks of a second each, in turn.
  */
 
 const enc = new TextEncoder();
@@ -24,14 +27,20 @@ const zeros = (n) => new Uint8Array(n);
 const MATRIX = u32s(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);   // identity (16.16, last 2.30)
 
 export class Mp4Writer {
-  constructor({ w, h, fps, avcC }) {
+  constructor({ w, h, fps, avcC, audio = null }) {
     if (!(w > 0 && h > 0 && fps > 0) || !avcC || !avcC.length) throw new Error('mp4: size, rate and the avcC record');   // i18n-ignore: a programming error
     this.w = w | 0; this.h = h | 0; this.fps = fps; this.avcC = avcC;
     this.timescale = Math.round(fps * 1000); this.dur = 1000;   // each frame lasts 1000 ticks of fps·1000 per second
     this.frames = []; this.keys = [];
+    this.audio = audio; this.packets = []; this.audioSamples = 0;
+  }
+  addAudio(data, samples) {
+    if (!this.audio) throw new Error('mp4: no sound track');   // i18n-ignore: a programming error
+    this.packets.push({ data, samples });
   }
   add(data, key) { this.frames.push(data); if (key) this.keys.push(this.frames.length); }
   finish() {
+    if (this.audio && this.packets.length) return this.#finishWithSound();
     const n = this.frames.length, total = this.dur * n;
     const sizes = this.frames.map((f) => f.length);
     // the sample tables (stco is filled once moov's size is known)
@@ -58,6 +67,65 @@ export class Mp4Writer {
     let o = ftyp.length + moov.length;
     v.setUint32(o, mdatHead + dataLen); out.set(enc.encode('mdat'), o + 4); o += 8;
     for (const f of this.frames) { out.set(f, o); o += f.length; }
+    return out;
+  }
+  #finishWithSound() {
+    const a = this.audio, n = this.frames.length, total = this.dur * n, rate = a.sampleRate;
+    const heard = this.audioSamples || this.packets.reduce((s, p) => s + p.samples, 0) - a.preSkip;
+    const mediaSamples = this.packets.reduce((s, p) => s + p.samples, 0);
+    const heardTicks = Math.round((heard / rate) * this.timescale), movie = Math.max(total, heardTicks);
+    // chunks of a second, pictures and sound in turn
+    const chunks = [];   // {track, parts, count}
+    const perV = Math.max(1, Math.round(this.fps));
+    let f = 0, p = 0, at = 0;
+    for (let sec = 0; f < n || p < this.packets.length; sec++) {
+      const vParts = this.frames.slice(f, f + perV); f += vParts.length;
+      if (vParts.length) chunks.push({ track: 0, parts: vParts, count: vParts.length });
+      const aParts = [];
+      while (p < this.packets.length && (at < (sec + 1) * rate || f >= n)) { aParts.push(this.packets[p].data); at += this.packets[p].samples; p++; }
+      if (aParts.length) chunks.push({ track: 1, parts: aParts, count: aParts.length });
+    }
+    const stsc = (track) => {
+      const runs = [];
+      chunks.filter((c) => c.track === track).forEach((c, i) => { if (!runs.length || runs[runs.length - 2] !== c.count) runs.push(i + 1, c.count, 1); });
+      return full('stsc', 0, 0, u32s(runs.length / 3, ...runs));
+    };
+    const stts = [];
+    for (const k of this.packets) { if (stts.length && stts[stts.length - 1] === k.samples) stts[stts.length - 2]++; else stts.push(1, k.samples); }
+    const dinf = () => box('dinf', full('dref', 0, 0, u32s(1), full('url ', 0, 1)));
+    const entry = () => {
+      const head = [zeros(6), u16s(1), zeros(8), u16s(a.channels, 16, 0, 0), u32s(rate * 65536)];
+      if (a.codec === 'Opus') return box('Opus', ...head, box('dOps', Uint8Array.of(0, a.channels), u16s(a.preSkip), u32s(rate), u16s(0), Uint8Array.of(0)));
+      // esds: ES descriptor → decoder config (AAC, stream type audio) → the AudioSpecificConfig; then the SL descriptor
+      const desc = (tag, ...parts) => { const len = parts.reduce((s, x) => s + x.length, 0), o = new Uint8Array(2 + len); o[0] = tag; o[1] = len; let i = 2; for (const x of parts) { o.set(x, i); i += x.length; } return o; };
+      const dec = desc(4, Uint8Array.of(0x40, 0x15, 0, 0, 0), u32s(192000, 128000), desc(5, a.config));
+      return box('mp4a', ...head, full('esds', 0, 0, desc(3, u16s(1), Uint8Array.of(0), dec, desc(6, Uint8Array.of(2)))));
+    };
+    const build = (offsets) => {
+      const stco = (track) => { const list = offsets.filter((_, i) => chunks[i].track === track); return full('stco', 0, 0, u32s(list.length, ...list)); };
+      const vstbl = box('stbl',
+        full('stsd', 0, 0, u32s(1), box('avc1', zeros(6), u16s(1), zeros(16), u16s(this.w, this.h), u32s(0x00480000, 0x00480000, 0), u16s(1), zeros(32), u16s(0x18, 0xffff), box('avcC', this.avcC))),
+        full('stts', 0, 0, u32s(1, n, this.dur)), full('stss', 0, 0, u32s(this.keys.length, ...this.keys)), stsc(0),
+        full('stsz', 0, 0, u32s(0, n, ...this.frames.map((x) => x.length))), stco(0));
+      const video = box('trak', full('tkhd', 0, 3, u32s(0, 0, 1, 0, total), zeros(8), u16s(0, 0, 0, 0), MATRIX, u32s(this.w << 16, this.h << 16)),
+        box('mdia', full('mdhd', 0, 0, u32s(0, 0, this.timescale, total), u16s(0x55c4, 0)), full('hdlr', 0, 0, u32s(0), enc.encode('vide'), zeros(12), enc.encode('Video\0')),
+          box('minf', full('vmhd', 0, 1, zeros(8)), dinf(), vstbl)));
+      const astbl = box('stbl', full('stsd', 0, 0, u32s(1), entry()), full('stts', 0, 0, u32s(stts.length / 2, ...stts)), stsc(1),
+        full('stsz', 0, 0, u32s(0, this.packets.length, ...this.packets.map((x) => x.data.length))), stco(1));
+      const sound = box('trak', full('tkhd', 0, 3, u32s(0, 0, 2, 0, heardTicks), zeros(8), u16s(0, 0, 0x100, 0), MATRIX, u32s(0, 0)),
+        box('edts', full('elst', 0, 0, u32s(1, heardTicks, a.preSkip, 0x10000))),
+        box('mdia', full('mdhd', 0, 0, u32s(0, 0, rate, mediaSamples), u16s(0x55c4, 0)), full('hdlr', 0, 0, u32s(0), enc.encode('soun'), zeros(12), enc.encode('Sound\0')),
+          box('minf', full('smhd', 0, 0, zeros(4)), dinf(), astbl)));
+      return box('moov', full('mvhd', 0, 0, u32s(0, 0, this.timescale, movie, 0x10000), u16s(0x100, 0), zeros(8), MATRIX, zeros(24), u32s(3)), video, sound);
+    };
+    const ftyp = box('ftyp', enc.encode('isom'), u32s(0x200), enc.encode('isomiso2avc1mp41'));
+    let off = ftyp.length + build(chunks.map(() => 0)).length + 8;
+    const offsets = chunks.map((c) => { const o = off; off += c.parts.reduce((s, x) => s + x.length, 0); return o; });
+    const moov = build(offsets), head = ftyp.length + moov.length, out = new Uint8Array(off), v = new DataView(out.buffer);
+    out.set(ftyp, 0); out.set(moov, ftyp.length);
+    v.setUint32(head, off - head); out.set(enc.encode('mdat'), head + 4);
+    let o = head + 8;
+    for (const c of chunks) for (const x of c.parts) { out.set(x, o); o += x.length; }
     return out;
   }
 }

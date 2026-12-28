@@ -3,7 +3,7 @@ title: Put your notes and legends on a sheet
 summary: A worked example, in the lab. Write general notes once and show them in two columns, add a legend of the symbols the sheet draws, and make a keynote legend whose long texts wrap.
 section: tasks
 order: 27
-keywords: general notes, note sets, sheet notes, drawing notes, symbol legend, legend, keynote legend, keynotes, wrap, columns, fields, project name, sheet, pdf, tutorial, calculation block, calculation sets, live table
+keywords: general notes, note sets, sheet notes, drawing notes, symbol legend, line legend, line types, hatch legend, legend sheet, legend, keynote legend, keynotes, wrap, columns, fields, project name, sheet, pdf, tutorial, calculation block, calculation sets, live table
 ---
 
 ## What you'll do
@@ -39,9 +39,19 @@ Take a small house, put a plan and an elevation on a sheet of your own, and give
 
 The notes stand in two columns at the right of the sheet, and the fourth one reads **Project Sample house**. Drag the block to move it. Every sheet that shows the set follows when you edit it.
 
+A list of sheets for a stage can place the notes for you: its **Notes** line puts every note set on a sheet of its own, going on to a next sheet when long (see [Sheets](topic:sheets#sheet-sets-and-publish)).
+
 ## Add the symbol legend
 
-Click {{ui:Symbol legend}} (3). The sheet lists the door and window symbols of the plan, the door and window tags and the level mark of the elevation, the elevation marks and the cut wall, each beside its name. It changes as you add or remove views.
+Click {{ui:Symbol legend}} (3). The sheet lists the door and window symbols of the plan, the door and window tags and the level mark of the elevation, and the elevation marks, each beside its name. It changes as you add or remove views.
+
+A new legend has three sections:
+
+- **Symbols**: the marks, tags, doors and windows on the views.
+- **Lines**: each line style the views draw, such as cut walls, lines seen beyond the cut, lines above the cut and grid lines. Each has a short sample with the same width and dashes as on the sheet, its width in mm and its meaning. A pen set or a phase changes the sample with the line.
+- **Hatches**: each fill and pattern the views show: wall materials cut in plans and sections, cut floors and roofs, surface patterns, hatch regions, solid fills and insulation. A swatch is drawn at the same scale as the view draws it. A plan at coarse detail draws no layer hatches, so none are listed for it.
+
+The boxes {{ui:Lines}} and {{ui:Hatches}} beside the button switch those sections off. When the list is taller than the sheet it goes on in another column; {{ui:Columns}} fixes the number. Drag the legend to move it. A legend saved before this has both boxes off and prints as before. A hatch that lies outside the crop of a view is still listed.
 
 ## Make a keynote legend that wraps
 
@@ -67,9 +77,13 @@ A set belongs to the model. Edit it once and every sheet that shows it follows. 
 
 The right side of the printed sheet carries the keynotes, the symbols and the general notes.
 
+## Private note sets
+
+A note set of your own can be **Private to my firm**. It is not printed unless **Print my private notes** is ticked, and a copy saved for another party leaves it out. See [Private notes and a copy for another party](topic:private-notes-and-party-copies).
+
 ## Limits
 
-- Notes and legends go on sheets of your own, not on the sheets of the automatic drawing set.
+- General notes and keynote legends go on sheets of your own, not on the sheets of the automatic drawing set. The set has one legend sheet of its own, and sheets made by stage can each carry a legend (see [Sheets](topic:sheets#symbol-legend)).
 - Without keynote marks on the sheet, the keynote legend numbers classification codes and layers; a model with neither has nothing to number. With keynote marks, it lists those keynotes under their own codes.
 - Door and window tags are listed from elevations and sections; plans draw the door and window symbols.
 - A calculation block does not break over columns, so a very long one (about forty lines) runs to the foot of the sheet and the lines that do not fit are counted in a message. A sheet saved as DXF does not carry the table yet, and a project in inches has not been checked.

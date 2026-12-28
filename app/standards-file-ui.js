@@ -10,6 +10,7 @@
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { ModelWriter } from './model-write.js';
+import { dt } from './drawing-standard-words.js';   // MW.1687
 import { fileText, parseStandards, compare, applyOp, freeName, collect, SECTIONS, NAME_OF, EXT, FILE_MAX } from './standards-file.js';
 import { ensure as ensurePhotos } from './photo-materials.js';
 import { knowProjectMaterials } from './paint-bim.js';
@@ -17,6 +18,7 @@ import { knowProjectMaterials } from './paint-bim.js';
 /** What replacing an entry of a section also changes in the project: said under the section's heading. */
 const EFFECTS = ['materials', 'photoMaterials', 'viewTemplates', 'openingStyles', 'tagDefs', 'tagStyle', 'annotationSizes', 'penTable'];
 
+const secNameOf = (t, s) => (s === 'drawingStandards' ? dt('stdfile.sec.drawingStandards') : t('stdfile.s.' + s.toLowerCase()));
 export function mountStandardsFile(modelUi, { root, download, fileName = () => '' }) {
   let A = null;
   const editor = () => A?.ed() || null;
@@ -32,7 +34,7 @@ export function mountStandardsFile(modelUi, { root, download, fileName = () => '
     const n = Object.values(out.counts).reduce((a, b) => a + b, 0);
     const file = projectName().replace(/[\\/:*?"<>|]+/g, '-') + EXT;
     download(file, new TextEncoder().encode(out.text), 'application/json');
-    const broken = out.leftOut.map((x) => t('stdfile.s.' + x.section.toLowerCase()));
+    const broken = out.leftOut.map((x) => secNameOf(t, x.section));
     say(t('stdfile.saved', { n, file }) + (broken.length ? ' ' + t('stdfile.saved.broken', { kinds: broken.join(', ') }) : ''), broken.length > 0);
     return true;
   }
@@ -55,7 +57,7 @@ export function mountStandardsFile(modelUi, { root, download, fileName = () => '
   const label = (section, name) => (section === 'tagStyle' ? t('model.tagstyle.' + name) : section === 'annotationSizes' ? t('model.anno.k.' + name)
     : section === 'penTable' ? t('stdfile.pentable') + (name && name !== 'shown' && name !== 'table' ? ' (' + name + ')' : '') : name);
   const whyRow = (x) => {
-    const kind = x.section ? t('stdfile.s.' + x.section.toLowerCase()) : '';
+    const kind = x.section ? secNameOf(t, x.section) : '';
     if (x.why === 'stdfile.why.many') return t('stdfile.why.many', { kind, n: x.name });
     return (kind ? kind + ': ' : '') + (x.name ? x.name + ': ' : '') + t(x.why);
   };
@@ -95,7 +97,7 @@ export function mountStandardsFile(modelUi, { root, download, fileName = () => '
       const list = items.filter((i) => i.section === s);
       if (!list.length) return null;
       const open = list.filter((i) => i.status !== 'same'), same = list.filter((i) => i.status === 'same');
-      return el('section', { 'data-std-section': s }, el('h3', { className: 'bc-h' }, t('stdfile.s.' + s.toLowerCase())),
+      return el('section', { 'data-std-section': s }, el('h3', { className: 'bc-h' }, secNameOf(t, s)),
         open.some((i) => i.status === 'differs') && EFFECTS.includes(s) ? el('p', { className: 'bc-muted' }, t('stdfile.effect.' + s.toLowerCase())) : null,
         open.length ? el('ul', { className: 'bc-std-list' }, ...open.map(row)) : null,
         same.length ? el('p', { className: 'bc-muted', 'data-std-same': '' }, t('stdfile.same', { n: same.length, names: same.map((i) => label(s, i.name)).join(', ') })) : null);
@@ -126,6 +128,7 @@ export function mountStandardsFile(modelUi, { root, download, fileName = () => '
       let done = t('stdfile.done', { added: report.added || 0, replaced: report.replaced || 0, renamed: report.renamed || 0 });
       if (report.also?.length) done += ' ' + t('stdfile.done.also', { names: report.also.map((x) => x.name).join(', ') });
       say(done);
+      if (Object.keys(choices).some((id) => id.startsWith('drawingStandards:'))) setTimeout(() => window.bimcraftDrawStd?.offer({ tiedOnly: true }), 0);   // MW.1687
     });
     dlg.addEventListener('close', () => dlg.remove());
     A.root.append(dlg);

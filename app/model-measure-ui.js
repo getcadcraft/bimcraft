@@ -7,7 +7,7 @@
  *                                    faces, grid lines and crossings, columns); Shift keeps the second point straight across
  *                                    or straight up from the first. Further clicks chain on: each leg is measured and the
  *                                    HUD adds the running total. Esc (or another tool) clears it.
- * Nothing is written to the model: a measure is temporary, never saved and never undone. A saved dimension is Annotate's.
+ * A finished chain becomes one row of the Measurements list (MW.1702, measure-list-ui.js). A drawn dimension is Annotate's.
  * The M key opens this tool when only the plan is shown (bimcraft.js); in a layout with the 3D view, M stays the 3D Measure.
  * Test hook: window.bimcraftPlanMeasure = { state, api }.
  */
@@ -29,8 +29,8 @@ export function measureLegs(points) {
   return { legs, total: legs.reduce((s, l) => s + l.len, 0) };
 }
 
-export function mountPlanMeasure(modelUi) {
-  const R = { pts: [], hover: null };
+export function mountPlanMeasure(modelUi, keeper = () => null) {   // keeper (MW.1702): the Measurements list
+  const R = { pts: [], hover: null, level: null };
   let A = null;
   const t = (...a) => A.t(...a);
   const L = (mm) => fmtLen(mm, A.units());
@@ -42,6 +42,12 @@ export function mountPlanMeasure(modelUi) {
   };
   const hint = () => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(R.pts.length ? 'model.hint.pmeasure2' : 'model.hint.pmeasure'); };
   const clear = () => { R.pts = []; R.hover = null; };
+  /** MW.1702: a chain given up (Esc, double-click, another tool) is finished: it goes to the list as one row. */
+  const finish = () => {
+    const pts = R.pts.filter((p, i) => !i || Math.hypot(p[0] - R.pts[i - 1][0], p[1] - R.pts[i - 1][1]) > 1), level = R.level;
+    clear();
+    if (pts.length > 1) keeper()?.keepPlan(pts, level);
+  };
 
   A = modelUi.extend({
     tools: ['pmeasure'],
@@ -50,6 +56,9 @@ export function mountPlanMeasure(modelUi) {
     typed: () => false,
     move(p, e) { R.hover = pointAt(p, e); },
     click(p, e) {
+      const here = A.level?.() || null;
+      if (R.pts.length && here?.id !== R.level?.id) finish();   // another level was shown half way: the chain ends there
+      if (!R.pts.length) R.level = here;
       R.pts.push(pointAt(p, e));
       hint();
       // the readout stays in the status line too, for a screen reader and for copying
@@ -58,15 +67,16 @@ export function mountPlanMeasure(modelUi) {
         A.host.status(t('model.pm.status', { d: L(l.len), dx: L(Math.abs(l.dx)), dy: L(Math.abs(l.dy)) }) + (legs.length > 1 ? ' ' + t('model.pm.total', { d: L(total) }) : ''));
       }
     },
-    dbl() { clear(); hint(); A.drawOverlay(); return true; },
+    dbl() { finish(); hint(); A.drawOverlay(); return true; },
     escape() {
       if (A.S.tool !== 'pmeasure' || (!R.pts.length && !R.hover)) return false;
-      clear(); hint(); A.drawOverlay();
+      finish(); hint(); A.drawOverlay();
       return true;
     },
     key() { return false; },
-    toolChanged() { clear(); },
+    toolChanged() { finish(); },
     overlay(o) {
+      keeper()?.planOverlay(o, A.S.level);
       if (A.S.tool !== 'pmeasure') return;
       const pts = R.hover ? [...R.pts, R.hover] : R.pts;
       for (const q of R.pts) o.points.push(q);

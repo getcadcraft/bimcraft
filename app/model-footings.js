@@ -15,6 +15,10 @@
  * NetVolume); CadCraft_Footing (Kind pad | pilecap, Width, Length, Thickness, Angle, Top, Piles, PileDiameter, PileLength,
  * PileSpacing, PileKind) / CadCraft_Pile (Diameter, Length, Top, Kind bored | driven, Cap = the cap's GlobalId | '', Index).
  *
+ * MW.1183: a strip footing drawn along its own line is IfcFooting .STRIP_FOOTING. with CadCraft_Footing Kind strip, AX, AY, BX, BY, Width,
+ * Thickness, Top (told apart from the foundation's own strips by that set). Read with a, b, outline (mitred as built) and, for code that
+ * reads rectangles, at, length, angle. placeStrips({ storey, segs: [{ a, b }], width, thickness, top }) · regenStrips(w, storey).
+ *
  *   FOOTING_DEFAULTS, PILE_DEFAULTS, PILE_COUNTS, pileLayout(n, spacing) → [[x, y]…], capSize(n, spacing, diameter) → { width, length }
  *   footingPoly(f) → the four corners on the plan · footingAt(list, p) → the footing whose rectangle holds p | null
  *   readFootings(w, storey?) → [{ id, guid, storey, at, kind, width, length, thickness, angle, top, piles, pileDia, pileLength,
@@ -32,10 +36,12 @@ import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { readColumns, remakeColumn } from './model-columns.js';
 import { setTyping, sizeText } from './struct-types.js';
+import { wallOutlines } from './model-walls.js';   // MW.1183: strip footings meet as walls do
 import { t as tr } from './i18n.js';
 
 export const FOOTING_PSET = 'CadCraft_Footing', PILE_PSET = 'CadCraft_Pile';
-export const FOOTING_KINDS = ['pad', 'pilecap'];
+export const FOOTING_KINDS = ['pad', 'pilecap'];   // MW.1183: 'strip' is drawn along a line (placeStrips), not placed at points
+export const STRIP_DEFAULTS = { width: 600, thickness: 300, top: -600 };
 export const PILE_KINDS = ['bored', 'driven'];
 export const PILE_COUNTS = [0, 1, 2, 3, 4, 5, 6, 9];
 export const FOOTING_DEFAULTS = { kind: 'pad', width: 1200, length: 1200, thickness: 400, angle: 0, top: -300, piles: 4, pileDia: 450, pileLength: 9000, pileSpacing: 1350, pileKind: 'bored' };
@@ -74,6 +80,23 @@ export function footingPoly(f) {
 const inside = (f, p) => { const q = turn([p[0] - f.at[0], p[1] - f.at[1]], -(f.angle || 0)); return Math.abs(q[0]) <= f.width / 2 + 0.5 && Math.abs(q[1]) <= f.length / 2 + 0.5; };
 export const footingAt = (list, p) => list.find((f) => inside(f, p)) || null;
 
+/** MW.1183: what a strip also answers as a rectangle: its middle, length along the line and turn (its length runs along its Y). */
+const stripRect = (a, b) => ({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], length: Math.hypot(b[0] - a[0], b[1] - a[1]), angle: Math.atan2(b[1] - a[1], b[0] - a[0]) / D2R - 90 });
+/**
+ * MW.1183: the plan outlines of strips as they are built: those of one level with one top meet like walls (a mitred corner where two end
+ * on a point, a strip ending on another's side stops at its face). The stored lines are not changed. → Map guid → polygon
+ */
+export function stripOutlines(strips) {
+  const groups = new Map(), out = new Map();
+  for (const f of strips) { const k = f.storey + '|' + Math.round(f.top); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
+  for (const g of groups.values()) {
+    const polys = wallOutlines(g.map((f) => ({ key: f.guid, a: f.a, b: f.b, t: f.width })));
+    for (const f of g) out.set(f.guid, polys.get(f.guid) || footingPoly(f));
+  }
+  return out;
+}
+export const polyArea = (p) => Math.abs(p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
+
 function planAt(w, id, st) {
   const lp = w.api.GetLine(w.mid, id, false).ObjectPlacement?.value;
   const M = lp ? w.relMatrix(w.api.GetLine(w.mid, st, false).ObjectPlacement.value, lp) : null;
@@ -90,6 +113,12 @@ export function readFootings(w, storey = null) {
     const st = so.get(id);
     if (storey !== null && st !== storey) continue;
     const U = (k) => (Number(ps[k]) || 0) * w.unitMm;
+    if (ps.Kind === 'strip') {   // MW.1183
+      const a = [U('AX'), U('AY')], b = [U('BX'), U('BY')];
+      out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: st, kind: 'strip', a, b, ...stripRect(a, b), width: U('Width'), thickness: U('Thickness'), top: U('Top'),
+        piles: 0, pileDia: 0, pileLength: 0, pileSpacing: 0, pileKind: 'bored', typeName: String(w.readPset(id, 'Pset_FootingCommon')?.Reference || '') });
+      continue;
+    }
     out.push({
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: st, at: planAt(w, id, st), kind: ps.Kind === 'pilecap' ? 'pilecap' : 'pad',
       width: U('Width'), length: U('Length'), thickness: U('Thickness'), angle: Number(ps.Angle) || 0, top: U('Top'),
@@ -97,6 +126,8 @@ export function readFootings(w, storey = null) {
       typeName: String(w.readPset(id, 'Pset_FootingCommon')?.Reference || ''),
     });
   }
+  const strips = out.filter((f) => f.kind === 'strip');
+  if (strips.length) { const polys = stripOutlines(strips); for (const f of strips) f.outline = polys.get(f.guid); }
   return out;
 }
 export function readPiles(w, storey = null) {
@@ -146,6 +177,7 @@ function writePile(w, p) {
 
 /** A footing's placement, shape, type, sets and (a pile cap's) piles. `all` = readPiles of the model (the cap's own are found in it). */
 export function writeFooting(w, f, all = null) {   // MW.393: the portal frame writes its own pad footings inside its writer
+  if (f.kind === 'strip') return writeStrip(w, f);
   if (!(f.width >= 100) || !(f.length >= 100) || !(f.thickness >= 50)) refuse('struct.err.ft.size');
   const cap = f.kind === 'pilecap';
   const st = w.api.GetLine(w.mid, f.storey, false);
@@ -183,6 +215,59 @@ export function writeFooting(w, f, all = null) {   // MW.393: the portal frame w
   });
   if (mine.length > pts.length) w.dropProduct(mine.slice(pts.length).map((p) => p.id));
   return id;
+}
+
+/** MW.1183: a strip footing's body (its outline as built) and quantities. */
+function stripBody(w, id, f, poly) {
+  const r = stripRect(f.a, f.b), local = poly.map((p) => turn([p[0] - r.at[0], p[1] - r.at[1]], -r.angle));
+  const item = w.extrude(w.profile(local), f.top - f.thickness, f.thickness);
+  w.styleItem(item, concrete(w));
+  w.setShape(id, [w.rep('body', 'Body', 'SweptSolid', [item])]);
+  const v = polyArea(poly) * f.thickness;
+  w.upsertQto(id, 'Qto_FootingBaseQuantities', [['Length', 'length', r.length], ['Width', 'length', f.width], ['Height', 'length', f.thickness], ['CrossSectionArea', 'area', f.width * f.thickness], ['GrossVolume', 'volume', v], ['NetVolume', 'volume', v]]);
+}
+/** MW.1183: a strip footing from its line a → b (writes one; call regenStrips afterwards so the corners are cut). */
+function writeStrip(w, f) {
+  if (!(f.width >= 100) || !(f.thickness >= 50)) refuse('struct.err.ft.size');
+  const r = stripRect(f.a, f.b);
+  if (!(r.length >= f.width - 0.5)) refuse('struct.err.strip.short');
+  const st = w.api.GetLine(w.mid, f.storey, false);
+  let id = f.id;
+  if (!id) {
+    id = w.make('IFCFOOTING', f.guid || val(w.guid()), w.ownerHistory(), w.L('Strip footing'), null, null, w.H(w.placeAt(st.ObjectPlacement.value, r.at[0], r.at[1], 0, r.angle)), null, null, 'STRIP_FOOTING');   // i18n-ignore: IFC Name
+    w.contain(id, f.storey);
+  } else {
+    w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, r.at[0], r.at[1], 0, r.angle);
+  }
+  stripBody(w, id, f, footingPoly({ ...r, width: f.width }));
+  const name = 'Strip footing ' + sizeText(w, f.width) + ' x ' + sizeText(w, f.thickness);   // i18n-ignore: a type name in the file
+  setTyping(w, id, { cls: 'IFCFOOTINGTYPE', predefined: 'STRIP_FOOTING', name, material: 'concrete' });
+  w.upsertPset(id, 'Pset_FootingCommon', [['Reference', 'IFCIDENTIFIER', name], ['LoadBearing', 'IFCBOOLEAN', true]]);
+  const U = (mm) => round(w.u(mm));
+  w.upsertPset(id, FOOTING_PSET, [['Kind', 'IFCLABEL', 'strip'], ['AX', 'IFCLENGTHMEASURE', U(f.a[0])], ['AY', 'IFCLENGTHMEASURE', U(f.a[1])], ['BX', 'IFCLENGTHMEASURE', U(f.b[0])], ['BY', 'IFCLENGTHMEASURE', U(f.b[1])],
+    ['Width', 'IFCLENGTHMEASURE', U(f.width)], ['Thickness', 'IFCLENGTHMEASURE', U(f.thickness)], ['Top', 'IFCLENGTHMEASURE', U(f.top)]]);
+  return id;
+}
+/** MW.1183: the level's strips made again with their corners and T ends as they are now. */
+export function regenStrips(w, storey) {
+  for (const f of readFootings(w, storey)) if (f.kind === 'strip') stripBody(w, f.id, f, f.outline);
+}
+export function placeStrips(spec) {
+  const s = { ...STRIP_DEFAULTS, ...spec, segs: (spec.segs || []).map((g) => ({ a: [g.a[0], g.a[1]], b: [g.b[0], g.b[1]] })) };
+  const guids = [];
+  return op((w) => {
+    const st = w.byGuid(s.storey);
+    if (!st) refuse('model.err.nolevel');
+    const made = new Map(), out = [];
+    s.segs.forEach((g, i) => {
+      if (!guids[i]) guids[i] = val(w.guid());
+      const id = writeStrip(w, { kind: 'strip', id: null, guid: guids[i], storey: st, a: g.a, b: g.b, width: s.width, thickness: s.thickness, top: s.top });
+      made.set(guids[i], id); out.push(id);
+    });
+    regenStrips(w, st);
+    follower?.(w, st);
+    return { id: out[0] ?? null, ids: out, made };
+  });
 }
 
 /** Columns of the level standing over one of `foots` (or a lone pile of `piles`): their base goes to that top. → n changed */
@@ -223,6 +308,7 @@ export function changeFooting(guid, ch) {
     const cur = readFootings(w).find((x) => x.guid === guid);
     if (!cur) refuse('model.err.gone');
     const id = writeFooting(w, { ...cur, ...c, id: cur.id });
+    if (cur.kind === 'strip') regenStrips(w, cur.storey);
     follower?.(w, cur.storey);
     return { id, ids: [id] };
   });
@@ -232,7 +318,7 @@ export function removeFootings(guids) {
     const list = readFootings(w).filter((x) => guids.includes(x.guid));
     const piles = readPiles(w).filter((p) => guids.includes(p.cap));
     if (list.length) w.dropProduct([...list.map((x) => x.id), ...piles.map((p) => p.id)]);
-    for (const st of new Set(list.map((x) => x.storey))) follower?.(w, st);
+    for (const st of new Set(list.map((x) => x.storey))) { regenStrips(w, st); follower?.(w, st); }
     return { id: null, ids: [] };
   });
 }

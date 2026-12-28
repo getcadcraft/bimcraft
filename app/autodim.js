@@ -31,6 +31,8 @@ export function planAutoDimensions({ walls = [], openingRows = [], level, view, 
   const refOf = (w) => (core && Number.isFinite(locationOffset('coreExterior', w.t, w.extSide, w.assembly)) ? 'coreExterior' : 'exterior');
   const W = walls.filter((w) => w.storey === level && Array.isArray(w.a) && Array.isArray(w.b) && Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) > 1);
   const straight = W.filter((w) => !(Math.abs(w.bulge || 0) > 1e-9));
+  const noCore = core ? straight.filter((w) => !Number.isFinite(locationOffset('coreExterior', w.t, w.extSide, w.assembly))).length : 0;
+  if (noCore) notes.push({ code: 'autodim.nocore', n: noCore, text: 'Walls with no core are dimensioned to the outside face (' + noCore + ').' });
   if (W.length > straight.length) notes.push({ code: 'autodim.curved', text: (W.length - straight.length) + ' curved wall(s) are left out of the rows (they are not square to the plan).' });
   if (!straight.length) return { specs, notes: [...notes, { code: 'autodim.none', text: 'This level has no straight walls to dimension.' }], counts: { overall: 0, chain: 0, skipped: 0 } };
   const pt = (wall, reference, station) => referencePoint({ wall: wall.guid, reference, station }, [wall]);

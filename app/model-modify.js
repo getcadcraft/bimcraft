@@ -24,6 +24,7 @@ import { readColumns, copyColumn } from './model-columns.js';
 import { readBeams, beamArcPoints, remakeBeam } from './model-beams.js';   // MW.419: beams (straight or curved) move, copy, turn and mirror
 import { readDrawnFloors, shiftDrawnFloor, writeDrawnFloor } from './model-floors.js';
 import { placedItems, moveItemsIn } from './model-move.js';
+import { readPointElements, setElementPointsIn } from './family-ops.js';   // MW.1657
 import { readStairs, moveStairIn } from './res-stair.js';
 import { readRamps, moveRampIn } from './model-ramps.js';
 import { readRailings, moveRailingIn } from './res-railing.js';
@@ -35,12 +36,14 @@ import { readPictures, movePictureIn } from './model-picture.js';
 import { readRuns } from './mep-model.js';   // FX.1082: pipe and duct runs and equipment move with the Move tool too
 import { readEquipment, moveEquipmentIn } from './mep/equipment.js';
 import { op, settleFor, afterWallMove } from './model-ops.js';
+import { carryHosts } from './wall-host.js';   // MW.1653
 import { wholeStackGuids, carryStacks } from './wall-stack-model.js';   // MW.823: a stacked wall moves and copies as one
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: walls locked to others or to grid lines
 import { val } from './ifc-util.js';
 import { pinGuard } from './pin-core.js';
 import { copyKindIn, kindWord } from './model-xform.js';
 import { translation } from './xform.js';
+export { alignMoves, distributeMoves } from './align-moves.js';
 import { moveLinesIn } from './line-elements.js';   // MW.271: Align takes beams, runs and the other line elements too
 import { raiseIn } from './model-raise.js';   // MW.819: up and down (a move's dz)
 
@@ -62,6 +65,7 @@ export function movables(w, storey = null) {
     out.push({ kind: 'column', guid: c.guid, storey: c.storey, box: boxOfPts(pts) });
   }
   for (const b of readBeams(w, storey)) {   // MW.419: the beam's centre line (the arc's points when curved) ± half its width
+    if (b.systemPart) continue;   // MW.1794: a beam system's beams are moved by the system's own layout only
     const h = (b.width || 0) / 2, P = b.bulge ? beamArcPoints(b.a, b.b, b.bulge) : [b.a, b.b], bx = boxOfPts(P);
     out.push({ kind: 'beam', guid: b.guid, storey: b.storey, box: { minX: bx.minX - h, minY: bx.minY - h, maxX: bx.maxX + h, maxY: bx.maxY + h } });
   }
@@ -83,46 +87,12 @@ export function movables(w, storey = null) {
   spec('hardscape', readHardscape(w), (h) => h.points);
   spec('tree', readTrees(w), (x) => [[x.x, x.y]]);
   spec('picture', readPictures(w), (p) => (p.plane === 'vertical' ? [p.a, p.b] : [[p.x, p.y]]));
+  for (const e of readPointElements(w)) if (storey === null || e.storey === storey) out.push({ kind: 'ptfam', guid: e.guid, storey: e.storey, ids: [e.id], box: boxOfPts(e.points) });   // MW.1657
   for (const it of placedItems(w, storey)) out.push({ kind: 'item', guid: it.guid, storey: it.storey, ids: [it.id], box:   /* MW.447: found by its own id (byGuid does not know every furnishing class) */  { minX: it.x, minY: it.y, maxX: it.x, maxY: it.y } });
   return out;
 }
 
 const SPEC_MOVERS = { ramp: moveRampIn, railing: moveRailingIn, roofplane: moveRoofPlaneIn, device: moveDeviceIn, equipment: moveEquipmentIn, hardscape: moveHardscapeIn, tree: moveTreeIn, picture: movePictureIn };
-const SIDES = { left: ['x', 'minX'], center: ['x', 'mid'], right: ['x', 'maxX'], top: ['y', 'maxY'], middle: ['y', 'mid'], bottom: ['y', 'minY'] };
-const at = (b, ax, k) => (k === 'mid' ? (ax === 'x' ? (b.minX + b.maxX) / 2 : (b.minY + b.maxY) / 2) : b[k]);
-
-export function alignMoves(list, { side = 'left', to = 'selection', point = null } = {}) {
-  const out = new Map();
-  if (!list.length || !SIDES[side]) return out;
-  const [ax, k] = SIDES[side];
-  let target;
-  if (to === 'point') { if (!point) return out; target = ax === 'x' ? point[0] : point[1]; }
-  else if (to === 'first' || to === 'last') target = at((to === 'first' ? list[0] : list[list.length - 1]).box, ax, k);
-  else {
-    const all = { minX: Math.min(...list.map((e) => e.box.minX)), minY: Math.min(...list.map((e) => e.box.minY)), maxX: Math.max(...list.map((e) => e.box.maxX)), maxY: Math.max(...list.map((e) => e.box.maxY)) };
-    target = at(all, ax, k);
-  }
-  for (const e of list) { const d = target - at(e.box, ax, k); if (Math.abs(d) > 1e-9) out.set(e.guid, ax === 'x' ? [d, 0] : [0, d]); }
-  return out;
-}
-
-export function distributeMoves(list, { axis = 'h', mode = 'gaps' } = {}) {
-  const out = new Map();
-  if (list.length < 3) return out;
-  const lo = axis === 'h' ? 'minX' : 'minY', hi = axis === 'h' ? 'maxX' : 'maxY';
-  const row = list.slice().sort((a, b) => (a.box[lo] + a.box[hi]) - (b.box[lo] + b.box[hi]));
-  const first = row[0], last = row[row.length - 1], n = row.length;
-  if (mode === 'centers') {
-    const c0 = (first.box[lo] + first.box[hi]) / 2, c1 = (last.box[lo] + last.box[hi]) / 2;
-    row.forEach((e, i) => { const d = c0 + (c1 - c0) * i / (n - 1) - (e.box[lo] + e.box[hi]) / 2; if (Math.abs(d) > 1e-9) out.set(e.guid, axis === 'h' ? [d, 0] : [0, d]); });
-  } else {
-    const span = last.box[hi] - first.box[lo], sizes = row.reduce((s, e) => s + (e.box[hi] - e.box[lo]), 0), gap = (span - sizes) / (n - 1);
-    let edge = first.box[lo];
-    for (const e of row) { const d = edge - e.box[lo]; if (Math.abs(d) > 1e-9) out.set(e.guid, axis === 'h' ? [d, 0] : [0, d]); edge += (e.box[hi] - e.box[lo]) + gap; }
-  }
-  return out;
-}
-
 /** Move (or copy) the elements by their own (dx, dy) and, for the kinds with a height of their own, dz (MW.819). One change; walls moved or made are settled once at the end. */
 export function moveElements(moves, { copy = false } = {}) {
   const list = moves.map((m) => ({ guid: m.guid, dx: Number(m.dx) || 0, dy: Number(m.dy) || 0, dz: Number(m.dz) || 0, ...(m.el ? { el: m.el } : {}) }));
@@ -159,7 +129,7 @@ export function moveElements(moves, { copy = false } = {}) {
         const f = floors.find((y) => y.guid === m.guid);
         if (!copy) { shiftDrawnFloor(w, f, m.dx, m.dy); continue; }
         // the copy: the floor drawn again (its openings are not carried: they are the floor's own cut-outs)
-        const r = writeDrawnFloor(w, { storey: x0(w, f.storey), points: f.points.map((q) => [q[0] + m.dx, q[1] + m.dy]), kind: f.kind, use: f.use, thickness: f.thickness, offset: f.offset, guid: gid(m.guid) });
+        const r = writeDrawnFloor(w, { storey: x0(w, f.storey), points: f.points.map((q) => [q[0] + m.dx, q[1] + m.dy]), kind: f.kind, use: f.use, thickness: f.thickness, offset: f.offset, ground: f.ground, guid: gid(m.guid), shape: f.shape });
         made.set(gid(m.guid), r.id);
       } else if (e.kind === 'column') {
         const c = cols.find((y) => y.guid === m.guid);
@@ -171,6 +141,9 @@ export function moveElements(moves, { copy = false } = {}) {
         gids.set(m.guid, w.guidOf(id)); made.set(w.guidOf(id), id);
       } else if (copy) {
         fail('model.xform.err.kind', { kind: kindWord(e.kind) });
+      } else if (e.kind === 'ptfam') {   // MW.1657: every point moves
+        const q = readPointElements(w).find((y) => y.guid === m.guid);
+        setElementPointsIn(w, m.guid, q.points.map((p) => [p[0] + m.dx, p[1] + m.dy, p[2]]));
       } else if (e.kind === 'beam') {   // MW.419: moved without changing shape; the arc (bulge) goes with it
         const x = readBeams(w).find((y) => y.guid === m.guid);
         remakeBeam(w, { ...x, a: [x.a[0] + m.dx, x.a[1] + m.dy], b: [x.b[0] + m.dx, x.b[1] + m.dy] });
@@ -189,6 +162,7 @@ export function moveElements(moves, { copy = false } = {}) {
       afterWallMove(w, walls, ops1, touched.filter((g) => !wallMoves.has(g)), false);   // doors of the walls that were carried keep their place; the moved walls take theirs along
     }
     carryStacks(w, walls, copied);
+    carryHosts(w, walls, copied);   // MW.1653
     if (items.length) moveItemsIn(w, items);
     if (lines.length) moveLinesIn(w, lines);
     // MW.819: after the plan moves, so a copy (made level with its original) and a moved element are raised from where they now are

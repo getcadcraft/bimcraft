@@ -18,6 +18,12 @@ Keep the facts about the job in one place: who the client is, where the plot is,
 4. To put a field in another place, drag its grip (the dots at its left) onto another field or onto a group. Without a mouse use the arrow buttons to move it up or down in its group, and {{ui:Move to group}} to send it to another group. Groups have their own arrow buttons.
 5. {{ui:CSV out}} saves every field as a table, one row each. Change the values in a spreadsheet and bring them back with {{ui:CSV in}}: values are taken by the field's key, and a row that does not fit is named and left out.
 
+## Codes adopted
+
+At the foot of the form, {{ui:Codes adopted}} records which editions of codes the project follows: code name, edition, the date it was adopted and a note. Fill the boxes of the last line and press {{ui:Add code}}; change a row in its boxes, move it with the arrows, or delete it. The list is what you type: BimCraft does not look codes up and does not check the model against them. It is kept in the file, apart from the field groups.
+
+In the title block designer pick {{ui:Codes adopted}} (the word `{{@codes}}`) to print them as one text, each name with its edition. Schedule headings and documents (`{{project codes}}`) take the same text.
+
 ## Use the fields
 
 - **Title blocks.** In the title block designer, the field pick lists the project's fields by group. Choosing one puts a word such as `{{@client.name}}` on the drawing; each sheet using the block prints the project's value. A value typed on a sheet (under {{ui:Sheets}}) is used instead, so sheets you already have do not change.

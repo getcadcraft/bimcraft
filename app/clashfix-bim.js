@@ -17,7 +17,14 @@
  *         control (host.control), addIssue({ title, description }) }
  * Test hook: window.bimcraftClashFix = { open(), panel, model(), result() }.
  */
-import { coordinate, addProposal, applyActions, clashTools, kindOfIfc, disciplineOfIfc, disciplineOfRun, runKind, pairKey, wordsOf } from './clashfix/index.js';
+import { coordinate, addProposal, applyActions, clashTools, kindOfIfc, disciplineOfIfc, disciplineOfRun, runKind, pairKey, wordsOf, serviceOrder, rebaseValves } from './clashfix/index.js';
+import { follow } from './mep/follow.js';
+import { obstaclesFrom, toPlanOf, zonesFrom } from './mep/autoroute.js';
+import { SETS } from './mep/structure.js';
+import { INLINE, OEM_KIND, inlineLength } from './mep/inline.js';
+import { familyById, inlineFrame } from './mep/oem-families.js';
+import { op } from './model-ops.js';
+import { ids } from './ifc-util.js';
 import { mountClashPanel } from './clashfix/panel.js';
 import { ModelWriter } from './model-write.js';
 import { readRuns, sectionOf, carrierOf, changeRun, PIPE_SYSTEMS } from './mep-model.js';
@@ -28,6 +35,23 @@ import { fmtLength } from './measure.js';
 import { t, has, locale } from './i18n.js';
 import { ToolError } from './host.js';
 import { el } from './ui-util.js';
+
+/** The order of services (MW.1501), kept on the project beside the sleeve rule table. */
+export const ORDER_PSET = 'CadCraft_ServiceOrder';
+const projectOf = (w) => { try { return ids(w.api, w.mid, 'IFCPROJECT')[0] ?? null; } catch (e) { return null; } };
+export function readServiceOrder(w) {
+  const id = projectOf(w);
+  try { return serviceOrder(id ? JSON.parse(String(w.readPset(id, ORDER_PSET)?.Order || '[]')) : []); } catch (e) { return serviceOrder(); }
+}
+export function saveServiceOrder(list) {
+  return op((w) => {
+    const id = projectOf(w);
+    if (!id) throw Object.assign(new Error('mep.st.sl.err.project'), { key: 'mep.st.sl.err.project' });
+    w.upsertPset(id, ORDER_PSET, [['Order', 'IFCTEXT', JSON.stringify(serviceOrder(list))]]);
+    return { id: null, ids: [] };
+  });
+}
+const valveHalf = (v, sec) => (v.kind === OEM_KIND ? (inlineFrame(familyById(v.fam)).L || 0) : INLINE[v.kind] ? inlineLength(v.kind, sec) : 0) / 2;
 
 const SKIP = /^Ifc(Space|OpeningElement|VirtualElement|Annotation|Grid|Zone|Site|Building|BuildingStorey|Project|DistributionPort)$/;
 const ap = (M, v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2] + M[12], M[1] * v[0] + M[5] * v[1] + M[9] * v[2] + M[13], M[2] * v[0] + M[6] * v[1] + M[10] * v[2] + M[14]];
@@ -69,6 +93,33 @@ export function mountClashFix(ctx) {
     return { w, of, base: ent.model.keyBase || 0 };
   }
 
+  /** The ceiling void of every room of the storeys that carry runs (mep/autoroute.js zonesFrom), in the sandbox frame. */
+  function voidsOf(F, storeys) {
+    const ent = ctx.host(), out = [];
+    try {
+      const api = ent.ifc.api, mid = ent.model.modelID, kb = ent.model.keyBase || 0;
+      const ceil = (k) => { try { const L = api.GetLine(mid, k - kb, false); return /^CEILING$/i.test(String(L.PredefinedType?.value ?? '')) || /ceiling/i.test(String(L.Name?.value ?? '')); } catch (e) { return false; } };
+      const coord = api.GetCoordinationMatrix(mid);
+      for (const st of storeys) {
+        const tp = toPlanOf(coord, F.w.storeyWorld(st)), of = (classes, skip) => obstaclesFrom(ent.model.batches, ent.model.classOf, tp, { classes, ...(skip ? { skip } : {}) });
+        const ceilings = of(['IfcCovering'], (k) => !ceil(k));
+        // a room drawn here ends at its ceiling's underside: the room's box is taken up to the top of that ceiling, so the two belong together
+        const spaces = of(['IfcSpace']).map((S) => {
+          const tops = ceilings.filter((c) => (c.min[0] + c.max[0]) / 2 > S.min[0] && (c.min[0] + c.max[0]) / 2 < S.max[0] && (c.min[1] + c.max[1]) / 2 > S.min[1] && (c.min[1] + c.max[1]) / 2 < S.max[1] && c.min[2] > S.min[2] && c.min[2] <= S.max[2] + 50).map((c) => c.max[2]);
+          return { ...S, max: [S.max[0], S.max[1], Math.max(S.max[2], ...tops)] };
+        });
+        const zones = zonesFrom({ spaces, ceilings, slabs: of(SETS.slabs) }, { outside: false });
+        const fr = F.of(st);
+        for (const z of zones) {
+          if (z.kind !== 'ceiling-void') continue;
+          const c = [0, 1, 2, 3].map((i) => fr.to([z.box[i & 1 ? 'max' : 'min'][0], z.box[i & 2 ? 'max' : 'min'][1], z.box.min[2]]));
+          out.push({ x0: Math.min(...c.map((p) => p[0])), y0: Math.min(...c.map((p) => p[1])), x1: Math.max(...c.map((p) => p[0])), y1: Math.max(...c.map((p) => p[1])), lo: c[0][2], hi: c[0][2] + (z.box.max[2] - z.box.min[2]) });
+        }
+      }
+    } catch (e) { console.warn('clashfix voids', e.message); }
+    return out;
+  }
+
   function build() {
     const v = ctx.viewer(), F = frames();
     const elements = [], keyTo = new Map(), made = new Map();
@@ -81,6 +132,7 @@ export function mountClashFix(ctx) {
         const id = 'run:' + r.guid;
         elements.push({ id, group: id, name: ctx.nameOfKey(F.base + r.id), kind, system: r.system, discipline: disciplineOfRun(carrier || r.kind, r.system),
           path: r.points.map((p) => fr.to(p)), section: { w: sec.w, h: sec.h, round: !!sec.round }, insulation: r.insulation || 0, slope: r.slope || 0, bend: sec.kind === 'pipe' ? sec.R : sec.round ? 1.5 * sec.w : sec.h,   // a turn up or down (mep-model.js bendR)
+          sizeLabel: sec.label, age: r.id, valves: (r.valves || []).map((v) => ({ s: v.s, half: valveHalf(v, sec) })),
           drain: !!PIPE_SYSTEMS[r.system]?.drain, fixedEnds: (r.ends || []).map(Boolean), level: fr.o[2], keys: r.parts.map((p) => F.base + p) });
         made.set(id, { kind: 'run', guid: r.guid, storey: r.storey, run: r });
         for (const p of r.parts) keyTo.set(F.base + p, id);
@@ -105,8 +157,10 @@ export function mountClashFix(ctx) {
       const depth = (c.depth || 0) * 1000;
       if (!seen.has(id) || seen.get(id).depth < depth) seen.set(id, { id, a: x, b: y, depth, keys: [c.a, c.b] });
     }
-    const model = { elements };
+    const model = { elements, follow };
     model.made = made;
+    model.order = F ? readServiceOrder(F.w) : serviceOrder();
+    model.voids = F ? voidsOf(F, new Set([...made.values()].filter((m) => m.kind === 'run').map((m) => m.storey))) : [];
     return { model, clashes: [...seen.values()] };
   }
 
@@ -132,6 +186,11 @@ export function mountClashFix(ctx) {
         if (!fr.back) throw new Error('storey placement'); // i18n-ignore: developer assertion (thrown error)
         if (m.kind === 'run') {
           const ch = { points: e1.path.map((q) => fr.back(q).map((x) => Math.round(x * 10) / 10)) };
+          // valves stay where they were in plan (MW.1501): their distance along the run takes in the jog's up and down
+          if (m.run.valves?.length && ch.points.length !== m.run.points.length) {
+            ch.valves = rebaseValves(m.run.points, ch.points, m.run.valves);
+            if (!ch.valves) throw new Error(W('clashfix.c.valve'));
+          }
           if (m.run.kind === 'duct' && (e1.section.w !== m.run.w || e1.section.h !== m.run.h)) { ch.w = e1.section.w; ch.h = e1.section.h; }
           ops.push(changeRun(m.guid, ch));
         } else if (m.kind === 'column') {
@@ -167,6 +226,8 @@ export function mountClashFix(ctx) {
     doc: document, words: W, fmt,
     nameOf: (id) => S.model?.elements.find((e) => e.id === id)?.name || id,
     canApply,
+    order: () => (ctx.host() && S.model ? S.model.order : null),
+    onOrder: (list) => setOrder(list),
     assistants: () => { try { return ctx.control?.sessions?.().length || 0; } catch (e) { return 0; } },
     onShow: (x) => {
       const ids = x.actions ? [...new Set(x.actions.flatMap((a) => [a.element, a.through]).filter(Boolean)), ...String(x.clash).split('|')] : [x.a, x.b];
@@ -177,16 +238,29 @@ export function mountClashFix(ctx) {
     status: (m, bad) => ctx.status(m, bad),
   });
 
+  /** A new order: the fixes are worked out again with it and it is written to the project (one undo step). */
+  function setOrder(list) {
+    if (!S.model) return;
+    const order = serviceOrder(list);
+    S.model.order = order;
+    S.result = coordinate(S.model, { clashes: S.clashes });
+    panel.open(S.model, S.result);
+    const o = saveServiceOrder(order), label = W('clashfix.order.title');
+    try { if (A?.commit) A.commit(o, { label, verb: t('model.verb.changed') }); else ctx.editor().modelChange(o, { label }); }
+    catch (e) { ctx.status(W('clashfix.refused.model'), true); }
+  }
+
   function open() {
     const { model, clashes } = build();
     S.model = model;
+    S.clashes = clashes;
     S.result = coordinate(model, { clashes });
     panel.open(model, S.result);
     ctx.status(W('clashfix.title') + ': ' + S.result.items.reduce((n, it) => n + it.proposals.length, 0));
   }
 
   // a connected assistant reads the clashes and files proposals into the open list (never edits)
-  const tools = clashTools({ result: () => (panel.dialog.open ? S.result : null), model: () => S.model, add: (p) => { const r = addProposal(S.result, S.model, p); panel.refresh(); return r; } }, { ToolError });
+  const tools = clashTools({ result: () => (panel.dialog.open ? S.result : null), model: () => S.model, add: (p) => { const r = addProposal(S.result, S.model, p); panel.refresh(); return r; }, review: () => panel.review }, { ToolError });
   for (const def of tools) { try { ctx.control?.tool?.(def); } catch (e) { console.warn('clashfix tool', def.name, e.message); } }
 
   if (typeof window !== 'undefined') window.bimcraftClashFix = { open, panel, model: () => S.model, result: () => S.result };

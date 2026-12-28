@@ -20,12 +20,14 @@
  *      q_in(y, z) = (F_y, F_z) / L_w + (M_x,c / I_p') (-z', y')   in plane: the shears and the torsion about the group's centroid
  * with y', z' from the centroid, L_w the total length, I_y' = ∫ z'² dl, I_z' = ∫ y'² dl, I_yz' = ∫ y'z' dl, I_p' = I_y' + I_z' (b, c solve
  * [I_yz' I_y'; I_z' I_yz'] [b c]ᵀ = [M_y,c; -M_z,c]). The resultant per unit length q = |(q_x, q_in)| N/mm is taken at 21 points along every segment
- * (the strength of an AISC fillet depends on the angle, so the ends alone are not enough) and for every strength combination.
+ * and for every strength combination.
  *
  * Capacity per unit length, by code (`weld.code`; the same two families as frame-design.js):
- *   'asce-aisc'  ANSI/AISC 360-16 Chapter J.   Fillet (J2.4(a), Eq. J2-4, J2-5): φ R_n/l = 0.75 · F_nw · a, F_nw = 0.60 F_EXX (1.0 + 0.50 sin^1.5 θ), θ the
- *               angle between the resultant and the weld axis (0 = longitudinal). Base metal (J4.2(b) shear rupture, only when the segment names the part
- *               thickness `t`): φ 0.60 F_u t, φ = 0.75. CJP butt (Table J2.5): tension or compression normal to the weld axis, base metal: φ 0.90 F_y t; shear
+ *   'asce-aisc'  ANSI/AISC 360-16 Chapter J.   Fillet (J2.4(a), Eq. J2-3, Table J2.5): φ R_n/l = 0.75 · F_nw · a, F_nw = 0.60 F_EXX. The
+ *               directional increase 1.0 + 0.50 sin^1.5 θ of J2.4(b) is not used: it is allowed only where the strain compatibility of the
+ *               welds of the group is considered, and the elastic method does not do that. Base metal (J4.2(b) shear rupture, only when the segment names the part
+ *               thickness `t`): φ 0.60 F_u t, φ = 0.75. Two fillets on the two faces of one plate (`pair`, set by perimeterSegments for the web and
+ *               the flanges of an I section) load the same thickness: each has t / 2. CJP butt (Table J2.5): tension or compression normal to the weld axis, base metal: φ 0.90 F_y t; shear
  *               on the effective area, base metal: φ 0.60 F_y t with φ = 1.00 (J4.2(a)).
  *  'en'         EN 1993-1-8:2005 (+AC:2009).  Fillet, simplified method §4.5.3.3 (Eq. 4.3 / 4.4): F_w,Rd = f_vw,d · a, f_vw,d = (f_u / sqrt 3) / (β_w γ_M2),
  *               f_u the lower of the parts' ultimate strengths, β_w from Table 4.1, γ_M2 from the National Annex value kept in `design.na.steel`.
@@ -42,7 +44,7 @@
  *   segmentCapacity(seg, mat, weld, na) → { ... }      checkWelds(model, sol, groups, weld, { design }) → { ok, code, edition, groups: [...], max, notes, clauses }
  *   perimeterSegments(shape, size, parts?) → segments (I, RHS, CHS shapes welded all round)      weldTables(res, t) → report tables
  */
-import { gradeProps, cleanDesign, DEFAULT_GRADE } from './frame-design.js';
+import { gradeProps, cleanDesign, memberSteel } from './frame-design.js';
 
 export const EDITION = { 'asce-aisc': 'ANSI/AISC 360-16 Chapter J', en: 'EN 1993-1-8:2005+AC:2009' };
 const SQRT2 = Math.SQRT2, SQRT3 = Math.sqrt(3);
@@ -53,7 +55,7 @@ export const BETA_W = Object.freeze({ S235: 0.8, S275: 0.85, S355: 0.9, S420: 1.
 /** AISC 360-16 Table J2.4 (SI form): minimum fillet leg by the thinner part joined (upper limit in mm, leg in mm). */
 export const MIN_LEG = Object.freeze([[6, 3], [13, 5], [19, 6], [Infinity, 8]]);
 export const SOURCES = Object.freeze([
-  'ANSI/AISC 360-16, Specification for Structural Steel Buildings, Chapter J: §J2.2a effective area, §J2.2b minimum and maximum size, Table J2.4, §J2.4 Eq. J2-4/J2-5, Table J2.5, §J4.2', // i18n-ignore: citation, as written
+  'ANSI/AISC 360-16, Specification for Structural Steel Buildings, Chapter J: §J2.2a effective area, §J2.2b minimum and maximum size, Table J2.4, §J2.4(a) Eq. J2-3 without the directional increase of §J2.4(b), Table J2.5, §J4.2', // i18n-ignore: citation, as written
   'ANSI/AISC 360-16 Commentary / AISC Steel Construction Manual 15th ed., Part 8: weld group as lines, elastic vector method; 1.392 kip/in per sixteenth of an inch for an E70 fillet (= 0.75 · 0.60 · 70 · 0.7071 / 16)',
   'EN 1993-1-8:2005+AC:2009: §4.5.1, §4.5.2, §4.5.3.3 Eq. (4.3)-(4.4), Table 4.1, §4.7.1; National Annex γM2 (recommended 1.25) in the project settings',
   'R. J. Blodgett, Design of Welded Structures, James F. Lincoln Arc Welding Foundation, 1966, §7.4 (weld groups treated as lines)', // i18n-ignore: citation, as written
@@ -129,10 +131,8 @@ export function segmentChecks(seg, f, W, mat) {
   if (seg.kind === 'fillet') {
     const a = seg.size / SQRT2;
     if (W.code === 'asce-aisc') {
-      const sinT = q > 1e-12 ? Math.sqrt(Math.max(0, 1 - Math.min(1, qL / q) ** 2)) : 0;     // θ: the angle between the resultant and the weld axis
-      const Fnw = 0.60 * W.fexx * (1 + 0.5 * Math.pow(sinT, 1.5));
-      add('fillet-weld', 'AISC 360-16 §J2.4(a), Eq. J2-4, J2-5', q, 0.75 * Fnw * a, 'N/mm');
-      if (seg.t > 0 && mat.fu) add('base-shear', 'AISC 360-16 §J4.2(b)', q, 0.75 * 0.60 * mat.fu * seg.t, 'N/mm');
+      add('fillet-weld', 'AISC 360-16 §J2.4(a), Eq. J2-3, Table J2.5', q, 0.75 * 0.60 * W.fexx * a, 'N/mm');   // no directional increase: see the head of this file
+      if (seg.t > 0 && mat.fu) add('base-shear', 'AISC 360-16 §J4.2(b)', q, 0.75 * 0.60 * mat.fu * (seg.pair ? seg.t / 2 : seg.t), 'N/mm');
     } else {
       const beta = W.betaW ?? mat.betaW;
       add('fillet-weld', 'EN 1993-1-8 §4.5.3.3, Eq. (4.3), (4.4)', q, mat.fu / SQRT3 / (beta * W.na.steel.gammaM2) * a, 'N/mm');
@@ -152,12 +152,13 @@ export function segmentChecks(seg, f, W, mat) {
   return out;
 }
 
-/** Steel of one segment: its grade (or the group's), the weaker of grade and grade2 for fu (EN). */
-function segmentMaterial(seg, W) {
+/** Steel of one segment: its own grade, else the member's (`own`, frame-design.js memberSteel); the weaker of grade and grade2 for fu (EN). */
+function segmentMaterial(seg, W, own) {
   const code = W.code;
-  const g1 = gradeProps(code, seg.grade || W.grade, seg.t || 0), g2 = seg.grade2 ? gradeProps(code, seg.grade2, 0) : g1;
+  if (!seg.grade && own.error) return { error: own.error };
+  const g1 = seg.grade ? gradeProps(code, seg.grade, seg.t || 0) : own, g2 = seg.grade2 ? gradeProps(code, seg.grade2, 0) : g1;
   if (!g1 || !g2) return { error: 'no-grade' };
-  const grade = seg.grade || W.grade, grade2 = seg.grade2 || grade;
+  const grade = seg.grade || own.grade, grade2 = seg.grade2 || grade;
   const fu = fin(seg.fu) && seg.fu > 0 ? seg.fu : Math.min(g1.fu, g2.fu), fy = Math.min(g1.fy, g2.fy);   // seg.fu: the user's own value (mill certificate) wins
   let betaW = null;
   if (code === 'en' && seg.kind === 'fillet' && W.betaW === null) {
@@ -208,7 +209,7 @@ export function checkWelds(model, sol, groups, weldIn, { n = 0 } = {}) {
     const segs = (g.segments || []).filter((s) => ['fillet', 'cjp'].includes(s.kind) && fin(s.size) && s.size > 0 && [s.y1, s.z1, s.y2, s.z2].every(fin) && segLen(s) > 0);
     if (k === undefined) { res.push({ ...row, status: 'not-checked', util: null, why: 'no-member' }); continue; }
     if (!segs.length) { res.push({ ...row, status: 'not-checked', util: null, why: 'no-segments' }); continue; }
-    const mats = segs.map((s) => segmentMaterial(s, W));
+    const own = memberSteel(model, model.members[k], W.design), mats = segs.map((s) => segmentMaterial(s, W, own));
     const bad = mats.find((m) => m.error);
     if (bad) { res.push({ ...row, status: 'not-checked', util: null, why: bad.error }); continue; }
     const P = groupProps(segs);
@@ -236,7 +237,7 @@ export function checkWelds(model, sol, groups, weldIn, { n = 0 } = {}) {
       perSet.push({ set: cb.id, name: cb.name, util: setWorst.ratio, centroid: F.c, worst: setWorst });
       if (setWorst.ratio > row.util || !row.governs) { row.util = setWorst.ratio; row.set = cb.id; row.setName = cb.name; row.governs = { segment: setWorst.segment, s: setWorst.s, check: setWorst.id, clause: setWorst.clause, demand: setWorst.demand, capacity: setWorst.capacity, unit: setWorst.unit, f: setWorst.f }; }
     }
-    row.sets = perSet; row.segments = segRows; row.status = row.util > 1 ? 'fail' : 'ok';
+    row.sets = perSet; row.segments = segRows; row.status = row.util > 1 ? 'fail' : 'ok'; row.grade = own.grade || '';
     res.push(row);
   }
   const checked = res.filter((r) => r.util !== null);
@@ -257,15 +258,15 @@ export function checkWelds(model, sol, groups, weldIn, { n = 0 } = {}) {
  */
 export function perimeterSegments(shape, size, { parts = 'all', t = undefined, kind = 'fillet', grade = undefined, grade2 = undefined } = {}) {
   const S = [];
-  const add = (y1, z1, y2, z2, tt) => S.push({ id: 'w' + (S.length + 1), kind, size, y1, z1, y2, z2, ...(tt ? { t: tt } : {}), ...(grade ? { grade } : {}), ...(grade2 ? { grade2 } : {}) });
+  const add = (y1, z1, y2, z2, tt, pair) => S.push({ id: 'w' + (S.length + 1), kind, size, y1, z1, y2, z2, ...(tt ? { t: tt } : {}), ...(grade ? { grade } : {}), ...(grade2 ? { grade2 } : {}), ...(pair ? { pair } : {}) });
   if (shape.kind === 'I') {
     const { d, bf, tw, tf } = shape, r = shape.r || 0, h = d / 2;
     if (parts !== 'web') for (const sg of [1, -1]) {
-      add(-bf / 2, sg * h, bf / 2, sg * h, tf);                                        // flange outside
+      add(-bf / 2, sg * h, bf / 2, sg * h, tf, true);                                  // flange outside
       const zi = sg * (h - tf);
-      add(-bf / 2, zi, -(tw / 2 + r), zi, tf); add(tw / 2 + r, zi, bf / 2, zi, tf);    // flange inside, either side of the web
+      add(-bf / 2, zi, -(tw / 2 + r), zi, tf, true); add(tw / 2 + r, zi, bf / 2, zi, tf, true);    // flange inside, either side of the web
     }
-    if (parts !== 'flanges') for (const sy of [1, -1]) add(sy * tw / 2, -(h - tf - r), sy * tw / 2, h - tf - r, tw);
+    if (parts !== 'flanges') for (const sy of [1, -1]) add(sy * tw / 2, -(h - tf - r), sy * tw / 2, h - tf - r, tw, true);
   } else if (shape.kind === 'RHS') {
     const { h, b } = shape;
     add(-b / 2, h / 2, b / 2, h / 2, t); add(b / 2, h / 2, b / 2, -h / 2, t); add(b / 2, -h / 2, -b / 2, -h / 2, t); add(-b / 2, -h / 2, -b / 2, h / 2, t);
@@ -289,8 +290,8 @@ export function weldTables(res, t) {
   T.push({ title: t('frame.weld.title'), head: [t('frame.rep.item'), t('frame.rep.value')], numeric: [], rows: [
     [t('frame.weld.not-reviewed'), ''],
     [t('frame.weld.code'), res.edition],
-    [t('frame.weld.steel'), W.grade + (W.code === 'asce-aisc' ? ' · F_EXX ' + W.fexx + ' MPa' : ' · γM2 ' + W.na.steel.gammaM2)],
-    [t('frame.weld.method'), t('frame.weld.method-text-' + W.code)],
+    [t('frame.weld.steel'), ([...new Set(res.groups.map((g) => g.grade).filter(Boolean))].join(', ') || W.grade) + (W.code === 'asce-aisc' ? ' · F_EXX ' + W.fexx + ' MPa' : ' · γM2 ' + W.na.steel.gammaM2)],
+    [t('frame.weld.method'), t(W.code === 'en' ? 'frame.weld.method-text-en' : 'frame.weld.method-text-aisc')],
     [t('frame.weld.not-built'), t('frame.weld.not-built-text')],
     [t('frame.weld.counts'), t('frame.weld.counts-text', { n: res.counts.groups - res.counts.notChecked, bad: res.counts.failed, skip: res.counts.notChecked, combos: res.counts.combos })],
     ...res.sources.map((s) => [t('frame.weld.source'), s]),

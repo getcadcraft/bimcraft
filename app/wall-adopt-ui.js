@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * wall-adopt-ui.js — "Make editable" for walls another program wrote (wall-adopt.js). mountWallAdopt(modelUi) →
+ * wall-adopt-ui.js — "Make editable" for walls, floors, beams and columns another program wrote (wall-adopt.js, floor-adopt.js, member-adopt.js). mountWallAdopt(modelUi) →
  *   commands [data-adopt-run="picked" | "level"] (menus, command list, right-click), a block in Properties for a picked fixed wall,
  *   and the list of the walls left as they were, with each one's reason. Test hook: window.bimcraftAdopt = { run(scope), decorate(el), rclick(key) }.
  */
@@ -8,6 +8,7 @@ import { el } from './ui-util.js';
 import { has } from './i18n.js';
 import { adoptPlan, fixedWallsOn } from './wall-adopt.js';
 import { floorAdoptPlan, adoptBoth, fixedFloorsOn, fixedFloorsAll, isFixedFloor } from './floor-adopt.js';   // MW.1097: floors too
+import { memberAdoptPlan, fixedMembersOn, fixedMembersAll, fixedMembersByLevel, isFixedMember } from './member-adopt.js';
 import { ModelWriter } from './model-write.js';
 import { ids } from './ifc-util.js';
 
@@ -15,13 +16,14 @@ export function mountWallAdopt(modelUi) {
   let A = null, panel = null;
   const t = (k, v) => A.t('adopt.' + k, v);
   const writer = () => { const e = A.ed(); return e ? new ModelWriter(e.W, e.api, e.mid) : null; };
-  /** The walls and floors of the model that the tools cannot edit, among the picked elements: [{ id, guid, floor }]. */
+  /** The walls, floors, beams and columns that the tools cannot edit, among the picked elements: [{ id, guid, floor, member }]. */
   function pickedFixed(w) {
     const keys = A.selectedKeys(), kb = A.kb();
     if (!w || !keys.length) return [];
     const walls = new Set([...ids(w.api, w.mid, 'IFCWALL'), ...ids(w.api, w.mid, 'IFCWALLSTANDARDCASE'), ...ids(w.api, w.mid, 'IFCWALLELEMENTEDCASE')]);
     const slabs = new Set(ids(w.api, w.mid, 'IFCSLAB'));
-    return keys.map((k) => k - kb).filter((id) => (walls.has(id) && !w.readPset(id, 'CadCraft_Wall')) || (slabs.has(id) && isFixedFloor(w, id))).map((id) => ({ id, guid: w.guidOf(id), floor: slabs.has(id) }));
+    return keys.map((k) => k - kb).map((id) => ({ id, floor: slabs.has(id), member: !slabs.has(id) && !walls.has(id) && isFixedMember(w, id), wall: walls.has(id) }))
+      .filter((x) => x.member || (x.wall && !w.readPset(x.id, 'CadCraft_Wall')) || (x.floor && isFixedFloor(w, x.id))).map(({ id, floor, member }) => ({ id, guid: w.guidOf(id), floor, member }));
   }
   /** The level "this level" means: the picked wall's, else the plan's. → { id, guid, name } | null */
   function level(w, mine) {
@@ -34,47 +36,60 @@ export function mountWallAdopt(modelUi) {
     const w = writer();
     if (!w) return;
     const mine = pickedFixed(w);
-    let walls = mine.filter((x) => !x.floor).map((x) => x.guid), floors = mine.filter((x) => x.floor).map((x) => x.guid);
-    if (scope === 'level') { const lv = level(w, mine); walls = lv ? fixedWallsOn(w, lv.guid) : []; floors = lv ? fixedFloorsOn(w, lv.guid) : []; }
-    if (scope === 'file') { walls = []; floors = fixedFloorsAll(w); for (const st of levels(w)) walls.push(...fixedWallsOn(w, st)); }
-    if (!walls.length && !floors.length) { A.host.status(t(scope === 'level' ? 'nolevelany' : 'pick.any'), true); return; }
-    return convert(w, walls, floors);
+    let walls = mine.filter((x) => !x.floor && !x.member).map((x) => x.guid), floors = mine.filter((x) => x.floor).map((x) => x.guid), members = mine.filter((x) => x.member).map((x) => x.guid);
+    if (scope === 'level') { const lv = level(w, mine); walls = lv ? fixedWallsOn(w, lv.guid) : []; floors = lv ? fixedFloorsOn(w, lv.guid) : []; members = lv ? fixedMembersOn(w, lv.guid) : []; }
+    if (scope === 'file') { walls = []; floors = fixedFloorsAll(w); members = fixedMembersAll(w); for (const st of levels(w)) walls.push(...fixedWallsOn(w, st)); }
+    if (!walls.length && !floors.length && !members.length) { A.host.status(t(scope === 'level' ? 'nolevel.all' : 'pick.all'), true); return; }
+    return convert(w, walls, floors, members);
   }
-  /** Walls and floors made editable in ONE undo step; the refused ones are listed with their reasons. */
-  function convert(w, walls, floors) {
-    let plan, fp;
-    try { plan = adoptPlan(w, walls); fp = floorAdoptPlan(w, floors); } catch (e) { console.error(e); A.host.status(A.t('model.err.failed', { why: e.message || e }), true); return; }
-    const refused = [...plan.refused.map((r) => ({ ...r, kind: 'wall' })), ...fp.refused.map((r) => ({ ...r, kind: 'floor' }))];
-    const n = plan.convert.length, f = fp.convert.length;
-    if (n || f) {
-      let failed = false;
-      A.commit(adoptBoth(plan.convert.map((c) => c.guid), fp.convert.map((c) => c.guid)), { label: t(f ? 'change.both' : 'change'), verb: A.t('model.verb.changed'), onError: (e, why) => { failed = true; A.host.status(why, true); } });
-      if (failed) return;
+  /** Everything made editable in ONE undo step; the refused ones are listed with their reasons. */
+  function convert(w, walls, floors, members) {
+    let plan, fp, mp;
+    try { plan = adoptPlan(w, walls); fp = floorAdoptPlan(w, floors); mp = memberAdoptPlan(w, members); } catch (e) { console.error(e); A.host.status(A.t('model.err.failed', { why: e.message || e }), true); return; }
+    const planned = [...plan.refused.map((r) => ({ ...r, kind: 'wall' })), ...fp.refused.map((r) => ({ ...r, kind: 'floor' })), ...mp.refused.map((r) => ({ ...r, kind: 'member' }))];
+    let refused = planned, notes = [], done = null;
+    if (plan.convert.length || fp.convert.length || mp.convert.length) {
+      let failed = null;
+      const change = adoptBoth(plan.convert.map((c) => c.guid), fp.convert.map((c) => c.guid), mp.convert.map((c) => c.guid));
+      A.commit((ed) => { done = change(ed); return done; }, { label: t(mp.convert.length ? 'change.all' : fp.convert.length ? 'change.both' : 'change'), verb: A.t('model.verb.changed'), onError: (e, why) => { failed = e; A.host.status(why, true); } });
+      // an element found different only when written is in `failed.refused` / `done.refused`, beside what the plan refused
+      const late = (list) => (list || []).filter((r) => r.reason === 'differs' && !planned.some((p) => p.guid === r.guid));
+      if (failed) { if (failed.refused) result({ n: 0, f: 0, b: 0, c: 0, refused: [...planned, ...late(failed.refused)], notes: [], all: true, both: false }); return; }
+      if (done) { refused = [...planned, ...late(done.refused)]; notes = done.notes || []; }
     }
-    A.host.status(f || floors.length ? t('done.both', { n, f, m: refused.length }) : t('done', { n, m: refused.length }), !n && !f);
-    result({ convert: [...plan.convert, ...fp.convert], refused, both: !!floors.length });
+    const made = done ? new Set(done.converted) : null;
+    const count = (list, more = () => true) => list.filter((x) => more(x) && (!made || made.has(x.guid))).length;
+    const n = count(plan.convert), f = count(fp.convert), b = count(mp.convert, (x) => x.beam), c = count(mp.convert, (x) => !x.beam), m = refused.length;
+    const all = members.length > 0, both = !!floors.length;
+    A.host.status(all ? t('done.all', { n, f, b, c, m }) : f || both ? t('done.both', { n, f, m }) : t('done', { n, m }), !n && !f && !b && !c);
+    result({ n, f, b, c, refused, notes, all, both });
     window.bimcraftReceipt?.refresh?.();
-    return { n, f, m: refused.length };
+    return { n, f, b, c, m };
   }
   const levels = (w) => ids(w.api, w.mid, 'IFCBUILDINGSTOREY').map((id) => w.guidOf(id));
-  function result(plan) {
+  function result({ n, f, b, c, refused, notes, all, both }) {
     close();
-    if (!plan.refused.length) return;
-    panel = el('aside', { className: 'bc-rcpt', 'data-adopt-result': '', role: 'dialog', 'aria-label': t('result') },
-      el('div', { className: 'bc-rcpt-head' }, el('strong', {}, t(plan.both ? 'result.both' : 'result')), el('button', { type: 'button', className: 'bc-linkbtn', 'data-adopt-close': '', onClick: close }, t('close'))),
-      el('p', { className: 'bc-muted' }, plan.both ? t('done.both', { n: plan.convert.filter((c) => !c.thickness).length, f: plan.convert.filter((c) => c.thickness).length, m: plan.refused.length }) : t('done', { n: plan.convert.length, m: plan.refused.length })),
-      el('ul', { className: 'bc-rcpt-list' }, plan.refused.map((r) => el('li', { 'data-adopt-why': r.reason },
-        el('button', { type: 'button', className: 'bc-linkbtn', onClick: () => pick(r.guid) }, r.name || r.guid), ': ' + why(r)))));
+    if (!refused.length && !notes.length) return;
+    const m = refused.length;
+    panel = el('aside', { className: 'bc-rcpt', 'data-adopt-result': '', role: 'dialog', 'aria-label': t(all ? 'result.all' : 'result') },
+      el('div', { className: 'bc-rcpt-head' }, el('strong', {}, t(all ? 'result.all' : both ? 'result.both' : 'result')), el('button', { type: 'button', className: 'bc-linkbtn', 'data-adopt-close': '', onClick: close }, t('close'))),
+      el('p', { className: 'bc-muted' }, all ? t('done.all', { n, f, b, c, m }) : both ? t('done.both', { n, f, m }) : t('done', { n, m })),
+      el('ul', { className: 'bc-rcpt-list' }, refused.map((r) => el('li', { 'data-adopt-why': r.reason },
+        el('button', { type: 'button', className: 'bc-linkbtn', onClick: () => pick(r.guid) }, r.name || r.guid), ': ' + why(r)))),
+      notes.length ? el('ul', { className: 'bc-rcpt-list bc-muted' }, notes.map((x) => el('li', { 'data-adopt-note': '' },
+        x.material ? t('note.material', { name: x.name || x.guid, material: x.material }) : t('note.nomaterial', { name: x.name || x.guid })))) : '');
     panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     A.root.appendChild(panel);
     const stage = A.root.querySelector('.bc-stage')?.getBoundingClientRect();
     if (stage) { panel.style.left = Math.max(8, stage.left + 8) + 'px'; panel.style.top = Math.max(8, stage.top + 88) + 'px'; panel.style.maxHeight = Math.max(220, window.innerHeight - stage.top - 160) + 'px'; }
   }
-  /** The words for a reason: the floors' own where a floor means something else by it. */
-  const why = (r) => (r.kind === 'floor' && has('adopt.why.floor.' + r.reason) ? t('why.floor.' + r.reason) : t('why.' + r.reason));
-  function pick(guid) { const id = writer()?.byGuid(guid); if (id) A.host.select([A.kb() + id]); }
+  /** The words for a reason: the floors' and members' own where they mean something else by it (member keys: noBody → no-body). */
+  const own = (r) => (r.kind === 'floor' ? 'why.floor.' + r.reason : r.kind === 'member' ? 'why.member.' + r.reason.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()) : '');
+  const why = (r) => (own(r) && has('adopt.' + own(r)) ? t(own(r), r.vars) : t('why.' + r.reason));
+  function pick(guid) { const id = writer()?.productByGuid(guid); if (id) A.host.select([A.kb() + id]); }   // productByGuid: byGuid knows no beams
   function close() { panel?.remove(); panel = null; }
   function lead(mine) {
+    if (mine.some((x) => x.member)) return mine.length > 1 ? t('lead.elements', { n: mine.length }) : t('lead.member');
     const f = mine.filter((x) => x.floor).length, n = mine.length - f;
     if (f && n) return t('lead.mixed', { n, f });
     if (f) return f > 1 ? t('lead.floors', { n: f }) : t('lead.floor');
@@ -115,14 +130,20 @@ export function mountWallAdopt(modelUi) {
     const ed = A.ed();
     let w = writer();
     const byLevel = levels(w).map((st) => [st, fixedWallsOn(w, st)]);
-    const floors = fixedFloorsAll(w), wallsAll = byLevel.flatMap((x) => x[1]);
-    const total = floors.length + wallsAll.length;
+    const floors = fixedFloorsAll(w), wallsAll = byLevel.flatMap((x) => x[1]), members = [...fixedMembersByLevel(w).values()].flat();
+    const total = floors.length + wallsAll.length + members.length;
     if (!total) return;
-    let left = CAP, nW = 0, nF = 0;
+    let left = CAP, nW = 0, nF = 0, nB = 0, nC = 0;
     const later = () => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < floors.length && left > 0; i += SLICE) {
       const part = floors.slice(i, i + Math.min(SLICE, left)); left -= part.length;
       nF += floorAdoptPlan(w, part).convert.length; await later();
+      if (!live() || A.ed() !== ed) return;
+    }
+    for (let i = 0; i < members.length && left > 0; i += SLICE) {
+      const part = members.slice(i, i + Math.min(SLICE, left)); left -= part.length;
+      for (const x of memberAdoptPlan(w, part).convert) if (x.beam) nB++; else nC++;
+      await later();
       if (!live() || A.ed() !== ed) return;
     }
     for (const [, list] of byLevel) for (let i = 0; i < list.length && left > 0; i += SLICE) {
@@ -132,14 +153,15 @@ export function mountWallAdopt(modelUi) {
     }
     w = writer();
     const more = total > CAP;
-    if (!nW && !nF) return;
-    showOffer(nW, nF, more);
+    if (!nW && !nF && !nB && !nC) return;
+    showOffer(nW, nF, nB, nC, more);
   }
-  function showOffer(nW, nF, more) {
+  function showOffer(nW, nF, nB, nC, more) {
     closeOffer();
-    const a = nW ? t('offer.walls', { n: nW }) : '', b = nF ? t('offer.floors', { n: nF }) : '';
-    const text = more ? t('offer.more') : nW && nF ? t('offer.both', { a, b }) : t('offer.one', { a: a || b });
-    shown = { walls: nW, floors: nF, more, text };
+    const parts = [[nW, 'offer.walls'], [nF, 'offer.floors'], [nB, 'offer.beams'], [nC, 'offer.columns']].filter((x) => x[0]).map(([n, key]) => t(key, { n }));
+    const [a, b, c, d] = parts;
+    const text = more ? t(nB || nC ? 'offer.more.all' : 'offer.more') : t(['offer.one', 'offer.both', 'offer.three', 'offer.four'][parts.length - 1], { a, b, c, d });
+    shown = { walls: nW, floors: nF, beams: nB, columns: nC, more, text };
     offer = el('aside', { className: 'bc-rcpt bc-adopt-offer', 'data-adopt-offer': '', role: 'status', style: 'width:min(34rem,calc(100vw - 1rem))' }, // i18n-ignore: CSS
       el('p', {}, text),
       el('div', { className: 'bc-rcpt-head' },

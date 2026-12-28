@@ -80,5 +80,36 @@ ok(specs.place.length === 1 && specs.move.length === 1 && specs.move[0].guid ===
   const [a0] = M.placeMarks([example], seen, ctx), [a1] = M.placeMarks([example], moved, ctx);
   ok(Math.abs(Math.abs(a1.x - a0.x) - 200) < 1e-9 && a1.y === a0.y, 'section: the mark moves with its door', [a0.x, a1.x]);
 }
+// ---- MW.1398: the third kind, a saved 3D view: the record round trip, an unknown view key, the screen points
+{
+  const M = await import('../../public_html/assets/apps/bimcraft/dev/elev-marks.js');
+  const V = await import('../../public_html/assets/apps/bimcraft/dev/view3d-marks.js');
+  const key = M.key3d('Corner: front');
+  ok(M.viewKindOf(key) === '3d' && M.viewKindOf('section:x') === 'section' && M.viewKindOf('elevation:north') === 'elevation' && !M.is3dView('3d:'), '3d: the third view kind');
+  // a stand-in writer: one property set on one project
+  const pset = {};
+  const w = { api: { GetTypeCodeFromName: () => 1, GetLineIDsWithType: () => ({ size: () => 1, get: () => 1 }) }, mid: 0, readPset: () => pset, upsertPset: (id, n, rows) => { for (const [k, , v] of rows) { if (v === '') delete pset[k]; else pset[k] = v; } } };
+  const rec = { view: key, of: 'door', el: 'g1', src: 'mark', shape: 'circle', leader: true, offset: [40.4, -12] };
+  pset['vmark-1'] = JSON.stringify(rec);
+  pset['vmark-2'] = JSON.stringify({ ...rec, view: 'iso:later-kind' });
+  pset['vmark-3'] = JSON.stringify({ ...rec, view: 'section:0123456789abcdefghijkl' });
+  pset['vmark-4'] = JSON.stringify({ ...rec, of: 'step', step: 1, at: [0, 0] });
+  const read = M.readViewMarks(w, key);
+  ok(read.length === 1 && read[0].id === 'vmark-1' && read[0].offset[0] === 40 && read[0].offset[1] === -12 && read[0].shape === 'circle' && read[0].leader, '3d: the record comes back', read);
+  ok(M.readViewMarks(w).map((m) => m.id).join() === 'vmark-1,vmark-3', '3d: an unknown view key is left out and stays in the file; a step has no 3D mark', M.readViewMarks(w));
+  ok(M.carry3dMarks(w, 'Corner: front', 'Renamed') === 1 && M.readViewMarks(w, M.key3d('Renamed')).length === 1 && !M.readViewMarks(w, key).length && 'vmark-2' in pset, '3d: marks follow a renamed view');
+  ok(M.carry3dMarks(w, 'Renamed') === 1 && !pset['vmark-1'] && pset['vmark-3'], '3d: marks go with a deleted view');
+  const ctx = { walls: [{ guid: 'wa', storey: 1, typeName: 'Generic 200' }], openings: [1, 2, 3].map((i) => ({ guid: 'd' + i, kind: 'door', wallGuid: 'wa', mark: 'D0' + i })), names: {}, services: [{ guid: 'p', of: 'pipe', storey: 1, pts: [[0, 0], [100, 0], [2100, 0]] }] };
+  const els = V.elements3d(ctx);
+  ok(els.length === 5 && els.find((e) => e.guid === 'p').length === 2000 && els.find((e) => e.guid === 'd2').storey === 1, '3d: the elements of the model', els);
+  const at = { d1: [100, -100], d2: [300, -100], d3: [500, -100] };
+  const seen = V.seenOnScreen(els, (e) => at[e.guid] || null);
+  ok(seen.length === 3, '3d: what has no point on the screen is not seen');
+  const example = { id: 'vmark-9', view: key, of: 'door', el: 'd1', src: 'mark', shape: 'hex', leader: false, offset: [30, 25] };
+  const q = M.markLike({ seen, marks: [example], ctx, example, key, ratio: V.PX });
+  ok(q.specs.length === 2 && q.specs.every((x) => x.view === key && x.shape === 'hex' && x.offset[0] === 30 && x.offset[1] === 25), '3d: Tag like this one', q.specs);
+  const all = M.markAll({ seen, marks: [example], ctx, key, kinds: ['door'], ratio: V.PX });
+  ok(all.specs.length === 2 && all.counts.door === 2 && all.specs.every((x) => x.view === key && x.offset.join() === '0,0'), '3d: Tag all untagged', all.specs);
+}
 console.log(`tag-like: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

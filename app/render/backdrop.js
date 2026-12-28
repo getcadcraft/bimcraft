@@ -15,6 +15,7 @@
  *   applyBackdrop(blob, scene, {image, strength, ground, w, h}) → Promise<Blob>   the picture over the background, a PNG
  */
 import * as THREE from 'three';
+import { sunHalfAngle } from './light-tune.js';
 import { basis, hemisphere, sunDisc, halton, farPlane } from './looks.js';
 import { STRENGTH_DEFAULT, coverRect, composeInto } from './backdrop-math.js';
 
@@ -22,7 +23,8 @@ export { STRENGTH_DEFAULT, coverRect, composeInto };
 export const MATTE_MAX = 1600;
 
 /** Where the model is and where its shadow falls, at most MATTE_MAX px on the long side. */
-export function matte(scene, { w, h, passes = 40, ground = true } = {}) {
+export function matte(scene, { w, h, passes = 40, ground = true, softness } = {}) {
+  const discDeg = sunHalfAngle(softness, 1.5);
   const sc = Math.min(1, MATTE_MAX / Math.max(w, h)), mw = Math.max(1, Math.round(w * sc)), mh = Math.max(1, Math.round(h * sc));
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
@@ -85,7 +87,7 @@ export function matte(scene, { w, h, passes = 40, ground = true } = {}) {
       for (let k = 0; k < 4; k++) { e[k * 4] += jx * e[k * 4 + 3]; e[k * 4 + 1] += jy * e[k * 4 + 3]; }
       cam.projectionMatrix.fromArray(e); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       const useSun = !!sun && i % 2 === 0;
-      if (sun) { sun.visible = useSun; if (useSun) place(sun, sunDisc(scene.sun, iSun++, 1.5)); }
+      if (sun) { sun.visible = useSun; if (useSun) place(sun, sunDisc(scene.sun, iSun++, discDeg)); }
       sky.visible = !useSun;
       if (!useSun) place(sky, hemisphere(iSky++, up));
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(three, cam);
@@ -127,7 +129,7 @@ function scalePlane(plane, pw, ph, w, h) {
 }
 
 /** The picture over the background image. `image` = a decoded ImageBitmap / HTMLImageElement / canvas. → PNG blob. */
-export async function applyBackdrop(blob, scene, { image, strength = STRENGTH_DEFAULT, ground = true, w, h }) {
+export async function applyBackdrop(blob, scene, { image, strength = STRENGTH_DEFAULT, ground = true, w, h, softness }) {
   const bmp = await createImageBitmap(blob);
   w = w || bmp.width; h = h || bmp.height;
   const pc = document.createElement('canvas'); pc.width = w; pc.height = h;
@@ -136,7 +138,7 @@ export async function applyBackdrop(blob, scene, { image, strength = STRENGTH_DE
   const bg = bc.getContext('2d', { willReadFrequently: true });
   const iw = image.naturalWidth || image.width, ih = image.naturalHeight || image.height, r = coverRect(iw, ih, w, h);
   bg.imageSmoothingQuality = 'high'; bg.drawImage(image, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
-  const mt = matte(scene, { w, h, ground });
+  const mt = matte(scene, { w, h, ground, softness });
   const m = scalePlane(mt.m, mt.w, mt.h, w, h), s = ground ? scalePlane(mt.s, mt.w, mt.h, w, h) : null;
   const out = composeInto(pg.getImageData(0, 0, w, h).data, bg.getImageData(0, 0, w, h).data, m, s, strength);
   pg.putImageData(new ImageData(out, w, h), 0, 0);

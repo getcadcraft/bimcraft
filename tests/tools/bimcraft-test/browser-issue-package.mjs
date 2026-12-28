@@ -75,7 +75,7 @@ export async function packagePart({ page, ok, BASE, shot }) {
   };
   const text = (files, n) => (files.get(n) || Buffer.alloc(0)).toString('utf8');
   const lines = (files, n) => text(files, n).replace(/^﻿/, '').trim().split('\r\n');
-  const SEVEN = '00-cover.txt,01-model.ifc,02-sheets.pdf,03-elements.csv,04-quantities.csv,05-changes.csv,05-changes.txt';
+  const SEVEN = '00-cover.txt,01-model.ifc,02-sheets.pdf,03-elements.csv,03-elements.parquet,04-quantities.csv,04-quantities.parquet,05-changes.csv,05-changes.txt';   // nine files since MW.1325 (Parquet)
 
   console.log('== issue A with the package');
   const formA = await record('A');
@@ -83,7 +83,7 @@ export async function packagePart({ page, ok, BASE, shot }) {
   await page.locator('[data-il-pack]').scrollIntoViewIfNeeded(); await shot('pkg-0-form');
   const before = await page.evaluate(() => window.bimcraftRes.api.ed().save().length);
   const A = await download(() => page.click('[data-il-issue-go]'), 'a.zip');
-  ok(/-issue-A-package\.zip$/.test(A.name) && [...A.files.keys()].join() === SEVEN, 'a zip with the seven files: ' + A.name, [...A.files.keys()]);
+  ok(/-issue-A-package\.zip$/.test(A.name) && [...A.files.keys()].join() === SEVEN, 'a zip with the nine files: ' + A.name, [...A.files.keys()]);
   await T(1500);
   const after = await page.evaluate(() => window.bimcraftRes.api.ed().save().length);
   console.log('   model file ' + before + ' B before, ' + after + ' B after issue A with its kept copy (+' + Math.round(100 * (after - before) / before) + ' %)');
@@ -123,7 +123,7 @@ export async function packagePart({ page, ok, BASE, shot }) {
   await openIssues();
   const again = await download(() => page.locator('[data-il-issue-row]').first().locator('[data-il-pack-build]').click(), 'a2.zip');
   const same = (n) => !!A.files.get(n) && !!again.files.get(n) && A.files.get(n).equals(again.files.get(n));
-  ok([...again.files.keys()].join() === SEVEN, 'seven files again', [...again.files.keys()]);
+  ok([...again.files.keys()].join() === SEVEN, 'nine files again', [...again.files.keys()]);
   ok(same('01-model.ifc') && same('03-elements.csv') && same('04-quantities.csv') && same('02-sheets.pdf'), 'the same model, elements, quantities and sheets as the first time', ['01-model.ifc', '02-sheets.pdf', '03-elements.csv', '04-quantities.csv'].map((n) => [n, same(n)]));
 
   await page.locator('[data-il-issues]').scrollIntoViewIfNeeded(); await shot('pkg-1b-rows');

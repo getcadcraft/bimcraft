@@ -10,6 +10,7 @@
  *     app.visibility(how, keys) → { hidden } (how many are hidden now) after applying it: how 'isolate' | 'ghost' | 'hide' |
  *                              'show_all' — the Show menu's own calls, so the person sees the same as after the menu
  *     app.name()             → the open model's file name
+ *     app.look(spec)         → the state after view-lamps.js lookCommand (MW.1767); without it there is no view_look
  *
  * Tools (ids are BimCraft's element keys, the same numbers in every tool; guid is the IFC GlobalId):
  *   elements_find      read   class?, storey?, name? (contains), property? {set?, name, equals? | contains?}, rules?
@@ -83,6 +84,19 @@ export function bimTools(app) {
     throw new ToolError('Give id or guid.');
   };
   return [
+    ...(app.look ? [{
+      name: 'view_look', group: 'edit', title: 'Light, fog and fittings of the 3D view',
+      description: 'Set how the 3D view and Walk are lit: time (mood) day, evening or night; fog off, light or thick; fittings = "model" (as the model says), "all on", "all off" or a list of {guid, on} for light fittings; flashlight on or off (it shows while walking). Returns the state. With no argument it only reports. The model is not changed.',
+      inputSchema: {
+        type: 'object', properties: {
+          time: { type: 'string', enum: ['day', 'evening', 'night'] },
+          fog: { type: 'string', enum: ['off', 'light', 'thick'] },
+          fittings: { anyOf: [{ type: 'string', enum: ['model', 'all on', 'all off'] }, { type: 'array', maxItems: 500, items: { type: 'object', properties: { guid: { type: 'string' }, on: { type: 'boolean' } }, required: ['guid', 'on'], additionalProperties: false } }] },
+          flashlight: { type: 'string', enum: ['on', 'off'] },
+        }, additionalProperties: false,
+      },
+      run: (a) => { model(); try { return app.look(a); } catch (e) { throw new ToolError(e.message); } },
+    }] : []),
     {
       name: 'elements_find', group: 'read', title: 'Find elements',
       description: 'Find elements of the open IFC model by class, storey, name or property value. Returns their ids for elements_isolate and element_properties.',

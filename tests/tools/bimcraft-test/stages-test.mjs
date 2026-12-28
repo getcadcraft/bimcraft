@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * stages-test.mjs: the project-stage modules of BimCraft's dev/stages/ (0.10 W1.10, session stages-10), DOM-free, on real IFC models:
- *   nice -n 10 timeout 600 node tools/bimcraft-test/stages-run.mjs [--brief] [--options] [--types] [--records]
+ *   nice -n 10 timeout 600 node tools/bimcraft-test/stages-run.mjs [--brief] [--options] [--types] [--records] [--changes]
  * --brief    BK.176  the brief, rooms with targets as spaces, the accommodation schedule (met / short / over), one undo step, save and reopen
  * --options  BK.105  stacking the brief into options, the fit and the budget, the layout kept with the option, the picture on one scale
  * --types    BK.110 / BK.111  detail links on types, the specification / schedule / drawing agreement
  * --records  BK.113 / BK.178  shop drawing review state on the record and its elements, resubmission, site instructions, explain changes
+ * --changes  MW.1564  change orders: numbering, the state steps and their locks, totals against the contract, the file round trip, made from a site instruction, the log
  * Numbers are worked by hand beside each check.
  */
 import path from 'node:path';
@@ -16,11 +17,11 @@ export async function stagesMode({ APP, WebIFC, IfcModel, quiet, args = [] }) {
   const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
   const throws = (fn) => { try { fn(); return null; } catch (e) { return e.key || String(e.message || e); } };
   const imp = (f) => import(path.join(APP, f));
-  const [BR, OS, TL, RC, OPS, SP, MO, V, H, IS, N, SPEC, P, { ModelWriter }, { IfcEditor }, { t: t0 }, WD] = await Promise.all([
+  const [BR, OS, TL, RC, OPS, SP, MO, V, H, IS, N, SPEC, P, { ModelWriter }, { IfcEditor }, { t: t0 }, WD, CO] = await Promise.all([
     imp('stages/brief.js'), imp('stages/options-side.js'), imp('stages/types-link.js'), imp('stages/records.js'), imp('model-ops.js'), imp('spaces-ops.js'), imp('mass-options.js'),
-    imp('views-model.js'), imp('issuelog/history.js'), imp('issue-set.js'), imp('new-model.js'), imp('spec-model.js'), imp('program-mass.js'), imp('model-write.js'), imp('ifc-edit.js'), imp('i18n.js'), imp('stages/words.js')]);
+    imp('views-model.js'), imp('issuelog/history.js'), imp('issue-set.js'), imp('new-model.js'), imp('spec-model.js'), imp('program-mass.js'), imp('model-write.js'), imp('ifc-edit.js'), imp('i18n.js'), imp('stages/words.js'), imp('stages/changes.js')]);
   const t = WD.speak(t0);
-  const all = !['--brief', '--options', '--types', '--records'].some((f) => args.includes(f));
+  const all = !['--brief', '--options', '--types', '--records', '--changes'].some((f) => args.includes(f));
   const want = (f) => all || args.includes(f);
 
   const boot = async (bytes) => { const eng = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => eng.load(b))(bytes); return { ed: new IfcEditor(WebIFC, eng) }; };
@@ -286,6 +287,58 @@ export async function stagesMode({ APP, WebIFC, IfcModel, quiet, args = [] }) {
     S = await again(S);
     ok(markOf(wB, RC.SI_PSET).Refs === 'SI-002' && RC.readRecords(W(S), 'instruction').length === 2 && RC.readRecords(W(S), 'shop-drawing').length === 1, 'save and reopen keeps instructions, shop drawing and marks together');
     ok(H.cleanHistory(hist()).records.length === 3, 'the history stays valid for the shared Issues panel (3 records)');
+  }
+
+  if (want('--changes')) {
+    console.log('== MW.1564 change orders');
+    let S = await fresh('Change house');
+    const [L1] = OPS.snapshotModel(S.ed).levels;
+    box(S, L1, 0, 0, 6000, 4000);
+    const [wA, wB] = OPS.snapshotModel(S.ed).walls.map((x) => x.guid);
+    const markOf = (guid, pset = RC.CHANGE_PSET) => { const w = W(S); return w.readPset(w.byGuid(guid), pset); };
+    const orders = () => CO.ordersIn(W(S));
+    const totals = () => CO.changeTotals(orders(), CO.readContract(W(S)));
+    ok([['4,500', 4500], ['-1,200', -1200], ['\u2212300', -300], ['4 500.50', 4500.5], ['', null]].every(([a, b]) => CO.parseAmount(a) === b) && ['R 4 500', '1,5', 'none', '1e3', '12 days'].every((a) => Number.isNaN(CO.parseAmount(a))) && Number.isNaN(CO.parseDays('1.5')), 'amounts: thousands separators and a minus are read; words, a decimal comma and part days are not plain numbers');
+    ok(throws(() => CO.recordChangeOp({ title: '' })) === 'records.err.title' && throws(() => CO.recordChangeOp({ title: 'x', cost: 'lots' })) === 'records.err.co.cost' && throws(() => CO.recordChangeOp({ title: 'x', days: '2.5' })) === 'records.err.co.days', 'no title, a cost in words or half a day is refused');
+    const si = S.ed.modelChange(RC.recordInstructionOp({ title: 'Move the door', cause: 'site', date: '2026-05-02', elements: [wA, wB], cost: 'R 4 500', time: '3' }));
+    const made = CO.fromInstruction(RC.readRecords(W(S), 'instruction')[0], RC.readExtras(W(S)));
+    ok(made.title === 'Move the door' && made.cause === 'site' && made.from.join() === 'SI-001' && made.elements.length === 2 && made.cost === null && made.oldCost === 'R 4 500' && made.days === 3 && made.oldTime === '' && si.ref === 'SI-001', 'from SI-001: title, cause, elements, From; "R 4 500" is left for the person, "3" comes over', made);
+    const a = S.ed.modelChange(CO.recordChangeOp({ ...made, cost: '4,500', days: '5', by: 'Ann', date: '2026-05-03' }));
+    const b = S.ed.modelChange(CO.recordChangeOp({ title: 'Saving', cost: '-1,200', days: '0', elements: [wA] }));
+    const c = S.ed.modelChange(CO.recordChangeOp({ title: '=cmd()', cost: 9000, days: 12 }));
+    ok([a.ref, b.ref, c.ref].join() === 'CO-001,CO-002,CO-003' && orders().every((o) => o.state === 'proposed'), 'numbered CO-001 to CO-003, each proposed');
+    ok(totals().pending.cost === 12300 && totals().pending.days === 17 && totals().approved.cost === 0, 'pending 12,300 and 17 days, approved 0', totals());
+    ok(CO.ordersFrom(hist(S), RC.readExtras(W(S)), 'SI-001').join() === 'CO-001', 'the site instruction is told "see CO-001"');
+    ok(markOf(wA).Refs === 'CO-002; CO-001' && markOf(wA).Latest === 'CO-002' && markOf(wB).Refs === 'CO-001' && markOf(wB).Status === 'proposed' && markOf(wA, RC.SI_PSET).Refs === 'SI-001', 'the elements carry the orders; the instruction set is untouched');
+    ok(throws(() => CO.setChangeStatusOp(a.record, 'approved', {})) === 'records.err.co.name', 'no approval without a name');
+    S.ed.modelChange(CO.setChangeStatusOp(a.record, 'approved', { by: 'Client', on: '2026-05-04', note: 'ok' }));
+    S.ed.modelChange(CO.setChangeStatusOp(b.record, 'approved', { by: 'Client' }));
+    S.ed.modelChange(CO.setContractOp({ sum: '250,000', end: '2026-12-28', currency: 'eur' }));
+    let T = totals();
+    ok(T.approved.cost === 3300 && T.approved.days === 5 && T.pending.cost === 9000 && T.pending.days === 12 && T.revisedSum === 253300 && T.revisedEnd === '2027-01-02', 'approved 3,300 and 5 days, pending 9,000 and 12; revised 253,300 and five calendar days later (over the year end)', T);
+    S.ed.modelChange(CO.setChangeStatusOp(c.record, 'rejected', { by: 'Client' }));
+    T = totals();
+    ok(T.pending.cost === 0 && T.pending.days === 0 && T.rejected === 1 && T.approved.cost === 3300, 'rejected: nothing pending');
+    const refusedBy = (make) => { try { S.ed.modelChange(make()); return null; } catch (e) { return e.key || String(e.message); } };
+    ok(refusedBy(() => CO.editChangeOp(c.record, { cost: '1' })) === 'records.err.co.locked' && refusedBy(() => CO.editChangeOp(a.record, { days: '9' })) === 'records.err.co.locked' && refusedBy(() => CO.editChangeOp(c.record, { title: 'Dropped', cost: 9000 })) === null, 'cost and days of a decided order are fixed; its title can still be put right');
+    ok(refusedBy(() => CO.setChangeStatusOp(c.record, 'approved', { by: 'x' })) === 'records.err.co.step' && throws(() => CO.setChangeStatusOp(c.record, 'proposed', { by: 'x' })) === 'records.err.co.note', 'a rejected order is reopened before it can be approved; reopening needs a note');
+    S.ed.modelChange(CO.setChangeStatusOp(c.record, 'proposed', { by: 'PM', note: 'again' }));
+    S.ed.modelChange(CO.editChangeOp(c.record, { cost: '8,000' }));
+    ok(totals().pending.cost === 8000 && orders()[2].co.log.map((l) => l.state).join() === 'proposed,rejected,proposed', 'reopened: editable again, every step kept');
+    S.ed.undo();
+    ok(totals().pending.cost === 9000, 'Undo takes one step back');
+    S.ed.modelChange(CO.setChangeStatusOp(c.record, 'rejected', { by: 'Client', note: 'too dear' }));
+    S = await again(S);
+    ok(orders().length === 3 && orders()[0].decided.by === 'Client' && orders()[0].co.from.join() === 'SI-001' && CO.readContract(W(S)).sum === 250000 && CO.readContract(W(S)).currency === 'EUR' && markOf(wA).Refs === 'CO-002; CO-001' && markOf(wA).Status === 'approved', 'save and reopen: orders, decisions, contract and element sets');
+    ok(H.nextRef(hist(S), 'change') === 'CO-004', 'numbers continue at CO-004');
+    const csv = CO.changeCsv(CO.changeLogRows(orders(), { t, currency: 'EUR', contract: CO.readContract(W(S)) }));
+    const lines = csv.trim().split('\r\n');
+    ok(/^Number,Date,Title,Reason,From,Cost \(EUR\),Days,Status,Decided by,Decided on,Note,Elements$/.test(lines[0]) && lines.filter((l) => /^CO-/.test(l)).length === 3 && /^CO-002,[^,]*,Saving,,,-1200,0,Approved,Client,/.test(lines[2]) && /Total approved,,,3300,5/.test(csv) && /Revised contract sum,,,253300/.test(csv) && /Revised end date \(calendar days\),,,,,2027-01-02/.test(csv), 'the log: three rows, a negative cost stays a number, totals at the foot', csv);
+    ok(CO.changeCsv(CO.changeLogRows([{ ...orders()[0], title: '=cmd()' }], { t })).includes("'=cmd()"), 'a formula-looking title is quoted off');
+    S.ed.modelChange(RC.removeRecordOp(a.record));
+    ok(markOf(wB).Refs === '' && markOf(wA).Refs === 'CO-002', 'removing an order takes it off the elements');
+    ok(H.cleanHistory(hist(S)).records.filter((r) => r.kind === 'change').length === 2 && H.changelogCsv(hist(S), { 'status.change.closed': 'Rejected' }).includes('Rejected'), 'the shared history keeps them and words their status');
+    function hist(M) { return IS.readIssues(W(M)); }
   }
 
   console.log('stages-test: ' + good + ' passed, ' + bad + ' failed');

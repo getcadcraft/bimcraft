@@ -5,24 +5,41 @@
  *   Equipment  [data-mtool="equip"]  pick a kind and type its sizes in the bar ([data-eq-kind], [data-eq-fields], [data-eq-z],
  *              [data-eq-tag]); its footprint follows the pointer, R turns it 90°, a click places it (one undo step). Generic
  *              shapes sized by typed values, no maker's data: "a drafting and coordination aid, sized by an engineer".
+ *              Fill a room [data-eq-fill] (MW.1283, ceiling kinds): click a room, say how, OK places a grid in one step.
  *   On the plan: each piece's footprint, its ports as small circles (an open port drawn in the warning colour); pick it to see
  *   and change its sizes, place, turn and tag in Properties; Delete removes it (runs fixed to it stay, the check lists them).
  *   Check connections  [data-mep-check]  the list ([data-mep-issues]): open ports and run ends, size, kind and system
  *              mismatches, runs with no source, ends fixed to a port that is gone; a line selects what it names.
  * Pipe and Duct (mep-ui.js) snap to these ports: portSnap(p, kind, tol) below.
  */
-import { EQUIPMENT, EQUIPMENT_KINDS, equipmentDefaults, equipmentValues, buildEquipment, portsAt, readEquipment, placeEquipment, changeEquipment, removeEquipment, npsOd } from './equipment.js';
+import * as CU from '../mep-calc-units.js';   // MW.1247
+import { EQUIPMENT, OPTIONAL_VALUES, EQUIPMENT_KINDS, equipmentDefaults, equipmentValues, buildEquipment, portsAt, readEquipment, placeEquipment, placeEquipmentMany, changeEquipment, removeEquipment, npsOd } from './equipment.js';
 import { checkConnections } from './connections.js';
+import { roomFill } from '../room-fill-ui.js';   // MW.1283
+import { statesOutdoorAir, outdoorOverScheduled } from './unit-air.js';   // MW.1562
+import { outdoorAirNow } from '../energy-bim-ui.js';
+import { SECTION_FIELDS, sectionsOf } from './unit-sections.js';   // MW.1615
+import { UT } from '../energy-units-strings.js';
+import { sensorProblems } from './problems-mep.js';
+import { setSensorUnit } from './room-sensor.js';   // MW.1617: a room sensor and the unit it controls
+import { readUnitModel, unitsForEnergy, sensorFindings, readSensors, unitName } from '../energy-ep-units.js';
+import { gatherRooms } from '../daylight-bim.js';
+import { operating, parseWeight, inUnit, showWeight, WEIGHT_KEYS } from './equip-weights.js';   // MW.1241
 import { materialChoices } from './port-material.js';   // FX.1078
 import { fanPorts, hitFan, tickOf } from './port-fan.js';   // FX.1078: ports on one spot are drawn apart on the plan
 import { specOfMaterial, isSpecMaterial } from './pipe-specs.js';
 import { removeLoose } from './loose-fittings.js';   // MW.533
+import { unitFrame, overRun, inlineOnRun, turnRound } from './place-inline.js';   // MW.1701: a unit held over a run cuts it
+import { IT } from './inline-unit-strings.js';
+import { OUTPUT_KINDS, SOURCE_OUTPUT_KINDS, readOutputs, setOutputs } from './hydronic-model.js';   // MW.1587
+import { DROP_DEFAULTS } from './hydronic.js';
+import { HT } from './hydronic-strings.js';
 import { radiatorsFor, generatorsFor, planManifold, connectManifold } from './manifold.js';
 import { readPorts } from './ports.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, systemLabel, takeMepNotes } from '../mep-model.js';
 import { STEEL } from './tables.js';
 import { ModelWriter } from '../model-write.js';
-import { fmtLen, parseLen, isMetric } from '../model-units.js';
+import { fmtLen, parseLen, isMetric, lenWhy } from '../model-units.js';
 import { el } from '../ui-util.js';
 import { ACR_MM } from './tables-acr.js';   // 0.8 SU.888 (sx-mep): refrigerant ports are ACR tube, named by OD
 import { modelFamilies, familyById } from './oem-families.js';   // 0.9.1 #1499: a manufacturer's family placed as equipment (mep/equip-more.js kind 'oem')
@@ -30,16 +47,26 @@ import { describePlaced, describeFamily, compareSides } from '../swap-check.js';
 
 const D2R = Math.PI / 180;
 
-export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
+/** "dry weight, fill and curb": what is not typed, in words. */
+export function missingWords(t, missing) {
+  const w = missing.map((k) => t('mep.wt.miss.' + k));
+  if (w.length < 2) return w.join('');
+  return t('mep.wt.and', { first: w.slice(0, -1).join(', '), last: w[w.length - 1] });
+}
+
+export function mountEquipment(modelUi, { underfloor: UFH = null, fmtSlope = null, runs = () => [], commitMep = null } = {}) {   // MW.1240: fmtSlope (mep-ui.js) writes a fall the way Properties does
   const Q = { eqs: [], free: new Set(), kind: 'pump', values: {}, z: 0, tag: '', rot: 0, hover: null, issues: null };
   Q.values = equipmentDefaults(Q.kind);
   let A = null;
+  const F = roomFill();   // MW.1283: Fill a room
+  /** Kinds that hang on a ceiling: the ones placed high by default. */
+  const onCeiling = (k) => (EQUIPMENT[k].z ?? (['diffuser', 'grille'].includes(k) ? 2700 : 0)) >= 2400;
   const t = (...a) => A.t(...a);
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const levelGuidOf = (id) => A.S.data.levels.find((l) => l.id === id)?.guid || levelGuid();
-  const kindName = (k) => t('mep.eq.kind.' + k);
+  const kindName = (k) => UT('mep.eq.kind.' + k);   // MW.1617: UT falls back to the English of a kind the catalogues do not have yet
   const matName = (m) => { const sp = specOfMaterial(m); return sp ? t('mep.spec.mat', { name: sp.name }) : isSpecMaterial(m) ? t('mep.spec.gone') : t('mep.mat.' + m); };
   const portName = (n) => { const k = 'mep.eq.port.' + n, s = t(k); return s === k ? n : s; };
 
@@ -122,9 +149,9 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     if (!kSel.dataset.bound) {
       kSel.dataset.bound = '1';
       kSel.replaceChildren(...EQUIPMENT_KINDS.map((k) => el('option', { value: k }, kindName(k))));
-      kSel.addEventListener('change', () => { Q.kind = kSel.value; Q.values = equipmentDefaults(Q.kind); Q.tag = ''; Q.z = EQUIPMENT[Q.kind].z ?? (['diffuser', 'grille'].includes(Q.kind) ? 2700 : 0); bindRow(); A.drawOverlay(); });
+      kSel.addEventListener('change', () => { F.close(); Q.kind = kSel.value; Q.values = equipmentDefaults(Q.kind); Q.tag = ''; Q.z = EQUIPMENT[Q.kind].z ?? (['diffuser', 'grille'].includes(Q.kind) ? 2700 : 0); bindRow(); A.drawOverlay(); });
       const z = q('[data-eq-z]');
-      z?.addEventListener('change', () => { const mm = parseLen(z.value, A.units()); if (Number.isFinite(mm)) Q.z = mm; else A.host.status(t('model.err.length'), true); bindRow(); });
+      z?.addEventListener('change', () => { const mm = parseLen(z.value, A.units()); if (Number.isFinite(mm)) Q.z = mm; else A.host.status(lenWhy(t), true); bindRow(); });
       const tag = q('[data-eq-tag]');
       tag?.addEventListener('change', () => { Q.tag = tag.value.trim().slice(0, 40); });
     }
@@ -137,7 +164,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
         let input;
         if (type === 'len') {
           input = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, value: L(Q.values[key]), 'data-eq-f': key, 'aria-label': label });
-          input.addEventListener('change', () => { const mm = parseLen(input.value, A.units()); if (Number.isFinite(mm) && mm >= 10) Q.values[key] = mm; else A.host.status(t('model.err.length'), true); input.value = L(Q.values[key]); A.drawOverlay(); });
+          input.addEventListener('change', () => { const mm = parseLen(input.value, A.units()); if (Number.isFinite(mm) && mm >= 10) Q.values[key] = mm; else A.host.status(lenWhy(t), true); input.value = L(Q.values[key]); A.drawOverlay(); });
         } else {
           input = el('select', { className: 'bc-mb-select field-cc', 'data-eq-f': key, 'aria-label': label }, ...optionsFor(type, key).map(([v, l]) => el('option', { value: v }, l)));
           input.value = Q.values[key];
@@ -148,6 +175,32 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     }
     const set = (sel, v) => { const i = q(sel); if (i && document.activeElement !== i) i.value = v; };
     set('[data-eq-z]', L(Q.z)); set('[data-eq-tag]', Q.tag);
+    let fill = q('[data-eq-fill]');   // MW.1283: added in place, after the tag
+    if (!fill) {
+      fill = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eq-fill': '', 'aria-pressed': 'false' }, t('spaces.fill.btn'));
+      fill.addEventListener('click', () => { if (F.armed) F.close(); else armFill(); bindRow(); });
+      kSel.closest('[data-mopts]')?.append(fill);
+    }
+    fill.hidden = !onCeiling(Q.kind);
+    fill.setAttribute('aria-pressed', String(!!F.armed));
+  }
+  function armFill() {
+    let vals;
+    try { vals = equipmentValues(Q.kind, Q.values); buildEquipment(Q.kind, vals); } catch (e) { A.host.status(t(e.key || 'mep.eq.err.fit', { what: t('mep.eq.f.' + String(e.fill?.what || '').toLowerCase()) }), true); return; }
+    const kind = Q.kind, rot = Q.rot, name = kindName(kind);
+    F.arm({
+      name, mount: Q.z,
+      run(points, height, storey) {
+        // the tag's number goes on from piece to piece, as with single clicks
+        const m = /^(.*?)(\d+)$/.exec(Q.tag);
+        const specs = points.map((p, i) => ({ storey, kind, values: vals, x: p[0], y: p[1], z: height, rot, tag: m ? m[1] + (Number(m[2]) + i) : Q.tag, name }));
+        A.commit(placeEquipmentMany(specs), { label: name, verb: t('model.verb.placed') });
+        if (m) Q.tag = m[1] + (Number(m[2]) + points.length);
+        bindRow();
+        return null;
+      },
+    });
+    A.host.status(t('spaces.fill.pick'));
   }
   function optionsFor(type, key) {
     if (key === 'filter') return type.slice(7).split(',').map((c) => [c, t('mep.eq.cf.' + c)]);   // MW.1121: a filter depth in mm (mep.eq.c.25 is "25 kW")
@@ -163,16 +216,149 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
   function ghost() {
     try { return buildEquipment(Q.kind, Q.values).built; } catch (e) { return null; }
   }
-  function place(p) {
+  // ---- MW.1701: a unit with two connections in line, held over a run, cuts it (Alt: placed freely) ----
+  const runTol = () => Math.max(150, pxMm() * 2.5);
+  function onRun(raw, vals) {
+    const here = runs().filter((r) => r.storey === A.S.level);
+    return overRun({ runs: here, eqs: Q.eqs, p: raw, kind: Q.kind, values: vals, tol: runTol(), units: A.units() });
+  }
+  function place(p, raw = null, alt = false) {
     let vals;
     try { vals = equipmentValues(Q.kind, Q.values); } catch (e) { A.host.status(t(e.key || 'mep.eq.err.value', { what: t('mep.eq.f.' + String(e.fill?.what || '').toLowerCase()) }), true); return; }
     try { buildEquipment(Q.kind, vals); } catch (e) { A.host.status(t(e.key || 'mep.eq.err.fit'), true); return; }
     const name = Q.kind === 'oem' ? modelFamilies().find((f) => f.id === vals.family)?.name || kindName(Q.kind) : kindName(Q.kind);   // 0.9.1: a family is placed under its own name
-    A.commit(placeEquipment({ storey: levelGuid(), kind: Q.kind, values: vals, x: p[0], y: p[1], z: Q.z, rot: Q.rot, tag: Q.tag, name }), { label: name, verb: t('model.verb.placed') });
+    const hit = raw && !alt ? onRun(raw, vals) : null;
+    if (hit?.error) { A.host.status(IT(hit.error.key, hit.error.fill) + ' ' + IT('mep.eq.altfree'), true); return; }
+    if (hit) {
+      let made;
+      try { made = inlineOnRun(W(), { run: hit.run, s: hit.s, kind: Q.kind, values: vals, units: A.units(), name, tag: Q.tag }); }
+      catch (e) { A.host.status(IT(e.key || 'model.err.failed', { ...(e.fill || {}), why: e.message }), true); return; }
+      (commitMep || A.commit)(made.op, { label: name, verb: t('model.verb.placed') });
+      read();
+      if (!Q.eqs.some((e) => e.guid === made.unit)) return;   // refused by the layout: the reason is on the status line
+      setTimeout(() => A.host.status(IT('mep.eq.done.inline', { name })), 0);
+    } else A.commit(placeEquipment({ storey: levelGuid(), kind: Q.kind, values: vals, x: p[0], y: p[1], z: Q.z, rot: Q.rot, tag: Q.tag, name }), { label: name, verb: t('model.verb.placed') });
     // the next one gets the next number when the tag ends in one (AHU-1 → AHU-2)
     const m = /^(.*?)(\d+)$/.exec(Q.tag);
     if (m) Q.tag = m[1] + (Number(m[2]) + 1);
     bindRow();
+  }
+
+  // MW.1562: the heat its outdoor air needs, and a note when it states more outdoor air than all the air it moves
+  function outdoorAirRows(e, kit) {
+    const over = outdoorOverScheduled(e.values), imp = !isMetric(A.units()), q = (lps) => CU.field('airflow', lps, imp) + ' ' + CU.mark('airflow', imp);
+    const row = statesOutdoorAir(e.values) ? outdoorAirNow(A.host)?.rows.find((r) => r.key === e.id) : null;
+    const line = (cls, attr, text) => kit.rows.push(el('dt', {}, ''), el('dd', { className: cls, [attr]: '' }, text));
+    if (row) {
+      line('', 'data-mp-eqoa', t('mep.eq.oaheat', { kw: (row.watts / 1000).toFixed(1) }));
+      line('bc-sub', 'data-mp-eqoa-designer', t('energy.oa.designer'));
+    }
+    for (const o of over) line('bc-input-err', 'data-mp-eqoa-over', '⚠ ' + t('mep.eq.' + o.key.toLowerCase() + 'over', { oa: q(o.lps), sched: q(e.values.scheduledFlow) }));
+  }
+
+  // ---- MW.1615: the sections of an air handler: what the energy simulation file writes. An empty number takes the default.
+  function sectionRows(e, kit, run) {
+    if (e.kind !== 'ahu') return;
+    const imp = !isMetric(A.units()), v = Object.fromEntries(SECTION_FIELDS.map((f) => [f.key, e.values[f.key] ?? f.d]));
+    kit.rows.push(el('dt', { className: 'bc-mp-wide bc-mp-head', 'data-mp-eqsec-head': '' }, UT('epu.sec.title')), el('dd', { className: 'bc-mp-wide' }, ''));
+    for (const f of SECTION_FIELDS) {
+      if (f.when && !f.when(v)) continue;
+      const attr = 'data-mp-eqsec-' + f.key.toLowerCase();
+      let label = UT('epu.sec.f.' + f.key.toLowerCase());
+      if (f.choices) { kit.field(label, kit.select(f.choices.map((c) => [c, UT('epu.ch.' + f.key.toLowerCase() + '.' + c)]), v[f.key], attr, (x) => run({ values: { [f.key]: x } }))); continue; }
+      const pa = /Pa$/.test(f.key), shown = e.values[f.key] === undefined ? '' : pa ? CU.field('airpressure', e.values[f.key], imp) : String(e.values[f.key]);
+      if (pa) label = label.replace('(Pa)', '(' + CU.mark('airpressure', imp) + ')');
+      const hint = pa ? CU.field('airpressure', f.d, imp) : String(f.d);
+      const input = el('input', { type: 'text', inputMode: 'decimal', className: 'bc-input bc-num', size: 8, value: shown, placeholder: hint, [attr]: '', 'aria-label': label });
+      input.addEventListener('change', () => {
+        const text = input.value.trim().replace(',', '.'), n = text === '' ? '' : pa ? CU.read('airpressure', text, imp) : Number(text);
+        if (text !== '' && !(Number.isFinite(n) && n >= f.lo - 1e-9 && n <= f.hi + 1e-9)) { A.host.status(t('mep.err.number'), true); input.value = shown; return; }
+        run({ values: { [f.key]: n } });
+      });
+      kit.field(label, input);
+    }
+    kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-eqsec-hint': '' }, UT('epu.sec.hint') + (sectionsOf(e.values).assumed ? ' ' + UT('epu.note.assumed', { unit: e.tag || kindName(e.kind) }) : '')));
+  }
+
+  // ---- MW.1587: what a piece gives or takes on a water system: typed outputs (empty: from the room) and pressure drops
+  function waterRows(e, kit, meta) {
+    const unit = OUTPUT_KINDS.includes(e.kind) && e.kind !== 'manifold', boiler = SOURCE_OUTPUT_KINDS.includes(e.kind);
+    if (!unit && !boiler && e.kind !== 'manifold') return;
+    const water = e.ports.filter((q) => q.kind === 'pipe').map((q) => q.system);
+    if (!water.some((s) => s === 'hhw' || s === 'chw')) return;
+    const typed = readOutputs(W(), e.id);
+    const box = (key, label, hint) => {
+      const shown = typed[key] === null ? '' : String(typed[key]);
+      const input = el('input', { type: 'text', inputMode: 'decimal', className: 'bc-input bc-num', size: 8, value: shown, placeholder: hint, 'data-mp-eqwater': key, 'aria-label': label });
+      input.addEventListener('change', () => {
+        const text = input.value.trim().replace(',', '.'), v = text === '' ? null : Number(text);
+        if (v !== null && !(Number.isFinite(v) && v >= 0 && v < 1e8)) { A.host.status(t('mep.err.number'), true); input.value = shown; return; }
+        A.commit(setOutputs(e.guid, { [key]: v }), { ...meta, label: HT('hyd.output.label') });
+      });
+      kit.field(label, input);
+    };
+    const heats = water.includes('hhw'), cools = water.includes('chw') && e.kind !== 'radiator' && e.kind !== 'convector';
+    if (boiler) { if (heats) box('heatW', HT('hyd.output.boiler'), ''); }
+    else if (unit) {
+      if (heats) box('heatW', HT('hyd.output.heat'), HT('hyd.output.fromroom'));
+      if (cools) box('coolW', HT('hyd.output.cool'), HT('hyd.output.fromroom'));
+    }
+    const d = DROP_DEFAULTS[boiler ? 'source' : e.kind] || DROP_DEFAULTS.other;
+    box('dpKpa', HT('hyd.output.drop'), String(d[0]));
+    if (e.kind === 'radiator' || e.kind === 'convector') box('valveKpa', HT('hyd.output.valve'), String(d[1]));
+    kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, HT('hyd.designer')));
+  }
+
+  // ---- MW.1617: room sensors: which room each is in, which rooms each unit serves (read again only when the model has changed) ----
+  let SV = null;
+  function sensorView() {
+    const ed = A.ed();
+    if (!ed) return null;
+    const stamp = [ed, ed.changes?.length, ed.changes?.[ed.changes.length - 1]];
+    if (SV && stamp.every((x, i) => x === SV.stamp[i])) return SV;
+    SV = { stamp, sensors: [], findings: [], roomName: new Map() };
+    if (!Q.eqs.some((e) => e.kind === 'sensor' || e.kind === 'ahu')) return SV;
+    try {
+      const g = gatherRooms(ed.W, ed.api, ed.mid, { keep: true }) || {};
+      const rooms = { rooms: g.rooms || [], prods: g.prods || new Map() };
+      SV.sensors = readSensors(ed.W, ed.api, ed.mid, rooms);
+      SV.roomName = new Map(rooms.rooms.map((r) => [r.id, r.name || String(r.id)]));
+      const model = readUnitModel(ed.W, ed.api, ed.mid, rooms);
+      SV.findings = sensorFindings(model, unitsForEnergy(model));
+    } catch (e) { console.error(e); }
+    return SV;
+  }
+  let problemSource = null, problemTimer = null;
+  function sensorProblemsSoon() {
+    clearTimeout(problemTimer);
+    problemTimer = setTimeout(() => {
+      try {
+        const P = globalThis.ccProblems;
+        const any = Q.eqs.some((e) => e.kind === 'sensor' || e.kind === 'ahu');
+        if (!P?.source || (!any && !problemSource)) return;
+        problemSource ||= P.source({ id: 'bimcraft.mep.sensors', kind: 'check', label: UT('mep.eq.kind.sensor') });
+        const guidOf = new Map(Q.eqs.map((e) => [e.id, e.guid]));
+        const view = any ? sensorView() : null;
+        problemSource.set(sensorProblems(view?.findings || [], { words: UT, guidOf: (id) => guidOf.get(id) }));
+      } catch (e) { console.warn('sensor problems', e); }
+    }, 500);
+  }
+  function sensorRows(e, kit) {
+    if (e.kind !== 'sensor' && e.kind !== 'ahu') return;
+    const view = sensorView(), roomOf = (s) => (s.room === null ? UT('mep.sensor.noroom') : view.roomName.get(s.room));
+    const line = (label, attr, text) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
+    if (e.kind === 'sensor') {
+      const s = view?.sensors.find((x) => x.guid === e.guid);
+      const units = Q.eqs.filter((x) => x.kind === 'ahu').map((x) => [x.guid, unitName(x)]);
+      const meta = { label: kindName(e.kind), verb: t('model.verb.changed'), reselect: () => { read(); const x = Q.eqs.find((y) => y.guid === e.guid); return x ? [A.kb() + x.id] : []; } };
+      const now = units.some(([g]) => g === s?.unit) ? s.unit : '';
+      kit.field(UT('mep.sensor.controls'), kit.select([['', UT('mep.sensor.none')], ...units], now, 'data-mp-eqsensor-controls', (v) => A.commit(setSensorUnit(e.guid, v || null), meta)));
+      if (s) line(UT('mep.sensor.room'), 'data-mp-eqsensor-room', roomOf(s));
+      kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, UT('mep.sensor.hint')));
+    } else {
+      const mine = view?.sensors.filter((x) => x.unit === e.guid) || [];
+      line(UT('mep.sensor.onunit'), 'data-mp-eqsensor', mine.length ? mine.map((x) => UT('mep.sensor.onunit.val', { sensor: x.name, room: roomOf(x) })).join('; ') : UT('mep.sensor.onunit.none'));
+    }
   }
 
   // ---- Properties ----
@@ -187,6 +373,22 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
       if (type === 'len') kit.field(label, kit.lenInput(e.values[key], 'data-mp-eq-' + key, (mm) => run({ values: { [key]: mm } }), { min: 10 }));
       else kit.field(label, kit.select(optionsFor(type, key), e.values[key], 'data-mp-eq-' + key, (v) => run({ values: { [key]: v } })));
     }
+    // MW.1247: a unit's scheduled airflow, a diffuser's or grille's own pressure; typed in the model's units, kept in L/s and Pa; empty takes it away
+    for (const [key] of OPTIONAL_VALUES[e.kind] || []) {
+      const kind = key === 'terminalPa' ? 'airpressure' : 'airflow', min = key === 'terminalPa' || key.startsWith('outdoorAir') ? 0 : 0.001, imp = !isMetric(A.units()), shown = e.values[key] === undefined ? '' : CU.field(kind, e.values[key], imp);
+      const label = t('mep.eq.f.' + key.toLowerCase(), { unit: CU.mark(kind, imp) });
+      const input = el('input', { type: 'text', inputMode: 'decimal', className: 'bc-input bc-num', size: 8, value: shown, 'data-mp-eqopt': key, 'aria-label': label });
+      input.addEventListener('change', () => {
+        const text = input.value.trim(), v = text === '' ? '' : CU.read(kind, text, imp);
+        if (text !== '' && !(Number.isFinite(v) && v >= min)) { A.host.status(t('mep.err.number'), true); input.value = shown; return; }
+        run({ values: { [key]: v } });
+      });
+      kit.field(label, input);
+    }
+    sensorRows(e, kit);
+    outdoorAirRows(e, kit);
+    sectionRows(e, kit, run);
+    waterRows(e, kit, meta);
     const tag = el('input', { type: 'text', className: 'bc-input', value: e.tag, 'data-mp-eqtag': '', size: 10 });
     tag.addEventListener('change', () => run({ tag: tag.value.trim().slice(0, 40) }));
     kit.field(t('mep.eq.tag'), tag);
@@ -194,6 +396,15 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     kit.field('Y', kit.lenInput(e.y, 'data-mp-eqy', (mm) => run({ y: mm }), { any: true }));   // i18n-ignore: axis letter
     kit.field(t('mep.z'), kit.lenInput(e.z, 'data-mp-eqz', (mm) => run({ z: mm }), { any: true }));
     kit.field(t('mep.eq.rot'), kit.button(t('mep.eq.turn'), 'data-mp-eqturn', () => run({ rot: ((e.rot || 0) + 90) % 360 })), el('span', { className: 'bc-sub' }, Math.round(e.rot || 0) + '°'));
+    if (unitFrame(e.kind, e.values).ok) {   // MW.1701
+      const swap = kit.button(IT('mep.eq.turnround'), 'data-mp-eqswap', () => {
+        const op = turnRound(e.guid);
+        (commitMep || A.commit)(op, { ...meta, onError: (err, why) => A.host.status(IT(err?.key || 'model.err.failed', { ...(err?.fill || {}), why }), true) });
+      });
+      swap.title = IT('mep.eq.turnround.hint');
+      kit.field(IT('mep.eq.turnround'), swap);
+    }
+    weightFields(e, kit, run);
     for (const q of e.ports) {
       const open = Q.free.has(e.id + '#' + q.name);
       const size = e.kind === 'oem' ? (q.nominal || (q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h))) : q.kind === 'pipe' && (q.system === 'refl' || q.system === 'refg') && ACR_MM[q.nominal] ? 'Ø' + ACR_MM[q.nominal] + ' (' + q.nominal + '")' : q.kind === 'pipe' ? (A.units() === 'mm' ? 'DN' + (STEEL[q.nominal]?.[3] ?? '') : q.nominal + '"') : q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h);   // i18n-ignore: size marks (0.8 SU.888 sx-mep: + the ACR mark)
@@ -208,6 +419,24 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     if (e.kind === 'manifold') { zoneRows(e, kit, meta); UFH?.manifoldRows(e, kit, meta); }   // FX.889: underfloor heating (mep/ufh-ui.js)
     replaceRows(e, kit, meta);
     return { title: (e.tag ? e.tag + ' ' : '') + kindName(e.kind) };
+  }
+
+  // ---- MW.1241: dry, fill and curb weight, and the operating weight under them (kg in the file; lb at the field in an inch model) ----
+  function weightFields(e, kit, run) {
+    const imp = !isMetric(A.units()), unit = t(imp ? 'mep.wt.unit.lb' : 'mep.wt.unit.kg'), o = operating(e);
+    for (const k of WEIGHT_KEYS) {
+      const label = t('mep.wt.f.' + k, { unit });
+      const shown = o[k] === null ? '' : String(inUnit(o[k], imp));
+      const input = el('input', { type: 'text', inputMode: 'decimal', className: 'bc-input bc-num', size: 8, value: shown, 'data-mp-eqwt': k, 'aria-label': label });
+      input.addEventListener('change', () => {
+        const kg = parseWeight(input.value, imp);
+        if (kg === undefined) { A.host.status(t('mep.wt.bad', { unit }), true); input.value = shown; return; }
+        if (kg !== o[k]) run({ weights: { [k]: kg } });
+      });
+      kit.field(label, input);
+    }
+    const words = o.total === null ? t('mep.wt.op.missing', { what: missingWords(t, o.missing) }) : t('mep.wt.op', { n: showWeight(o.total, imp), unit });
+    kit.rows.push(el('dt', {}, ''), el('dd', { className: o.total === null ? 'bc-sub' : '', 'data-mp-eqwtop': '' }, words));
   }
 
   // ---- 0.14: the manifold's zone (mep/manifold.js): the generator to its inlet pair, one flow and one return to each radiator ----
@@ -295,9 +524,12 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     if (i.code === 'spec-fitting' || i.code === 'spec-length') f.what = t('mep.fit.' + i.fill.what);   // 0.9.1
     if (f.end) f.end = t('mep.chk.end.' + f.end);
     if (i.code === 'loose') f.kinds = looseKinds(i.fill.kinds);
+    if (i.code === 'mat-change') { f.a = plainMatName(f.a); f.b = plainMatName(f.b); }   // MW.1240
+    if (i.code === 'design-fall') { f.slope = fmtSlope(f.slope, A.units()); f.design = fmtSlope(f.design, A.units()); if (f.min != null) f.min = fmtSlope(f.min, A.units()); }
     if (i.code === 'flex-long') { f.len = fmtLen(f.len, A.units()); f.max = fmtLen(f.max, A.units()); }
     return t(i.key, f);
   }
+  const plainMatName = (m) => { const sp = specOfMaterial(m); return sp ? sp.name : isSpecMaterial(m) ? t('mep.spec.gone') : t('mep.mat.' + m); };   // MW.1240
   const looseKinds = (k) => Object.entries(k || {}).map(([n, c]) => t('mep.loose.kind.' + n.toLowerCase()) + ' ×' + c).join(', ');
   function showIssues() {
     const box = A.root.querySelector('[data-mep-issues]');
@@ -331,7 +563,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
         ask = rm;
       }
     }
-    box.replaceChildren(el('span', { className: 'bc-sub', 'data-mep-issues-sum': '' }, res.issues.length ? t('mep.chk.sum', { e: res.counts.error, w: res.counts.warn, c: res.connections }) : t('mep.chk.none', { c: res.connections })), list, ...(ask ? [ask] : []), close, el('span', { className: 'bc-sub' }, t('mep.chk.aid')));
+    box.replaceChildren(el('span', { className: 'bc-sub', 'data-mep-issues-sum': '' }, res.issues.length ? t('mep.chk.sum', { e: res.counts.error, w: res.counts.warn, c: res.connections }) : t('mep.chk.none', { c: res.connections })), list, ...(res.matChanges ? [el('span', { className: 'bc-sub', 'data-mep-matchanges': '' }, t('mep.chk.matchanges', { n: res.matChanges }))] : []), ...(res.indirect ? [el('span', { className: 'bc-sub', 'data-mep-indirect': '' }, t('mep.chk.indirect', { n: res.indirect }))] : []), ...(ask ? [ask] : []), close, el('span', { className: 'bc-sub' }, t('mep.chk.aid')));
     box.hidden = false;
   }
 
@@ -339,26 +571,37 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
     tools: ['equip'],
     hint: () => 'mep.hint.equip',
     typed: () => false,
-    classes: /^Ifc(UnitaryEquipment|Fan|Pump|Boiler|Chiller|AirTerminalBox|AirTerminal|Tank|SpaceHeater|EnergyConversionDevice|FlowMovingDevice|FlowStorageDevice|FlowTerminal)$/,
-    move(p, e) { if (A.S.tool === 'equip') Q.hover = A.snapFrom(p, e, null).p; },
-    click(p, e) { if (A.S.tool === 'equip') place(A.snapFrom(p, e, null).p); },
+    classes: /^Ifc(UnitaryEquipment|Fan|Pump|Boiler|Chiller|AirTerminalBox|AirTerminal|Tank|SpaceHeater|EnergyConversionDevice|FlowMovingDevice|FlowStorageDevice|FlowTerminal|Sensor|DistributionControlElement)$/,
+    move(p, e) { if (A.S.tool === 'equip') { Q.hover = A.snapFrom(p, e, null).p; Q.raw = p; Q.alt = !!e?.altKey; } },
+    click(p, e) { if (A.S.tool === 'equip' && !F.click(A, p)) place(A.snapFrom(p, e, null).p, p, !!e?.altKey); },
     key(e, low) { if (A.S.tool === 'equip' && low === 'r') { Q.rot = (Q.rot + 90) % 360; A.drawOverlay(); return true; } return false; },
-    escape() { return false; },
-    toolChanged() { Q.hover = null; bindRow(); },
-    refresh() { read(); bindRow(); if (Q.issues) check(); },
+    escape() { if (!F.armed) return false; F.close(); bindRow(); return true; },
+    toolChanged(name) { Q.hover = null; if (name !== 'equip') F.close(); bindRow(); },
+    refresh() { read(); bindRow(); if (Q.issues) check(); sensorProblemsSoon(); },
     settled() { for (const n of takeMepNotes()) A.host.status(t(n.key, n.fill), n.key === 'mep.move.open'); },   // FX.813: what a move of equipment did to its ducts
     ownKeys(set, k) { for (const e of Q.eqs) set.add(k + e.id); },
     snapCtx(ctx) { ctx.points = [...(ctx.points || []), ...here().flatMap((e) => e.ports.map((q) => [q.at[0], q.at[1]]))]; },
     scene,
     overlay(o) {
+      if (A.S.tool === 'equip' && F.armed) { F.overlay(o); return; }
       if (A.S.tool !== 'equip' || !Q.hover) return;
-      const b = ghost();
+      let b = ghost();
       if (!b) { o.hud = { p: Q.hover, text: t('mep.eq.err.fit') }; return; }
-      const g = outline(b, Q.hover[0], Q.hover[1], Q.rot);
+      // MW.1701: over a run the ghost snaps onto it, turned along the leg, with the two cuts marked
+      const hit = !Q.alt && Q.raw ? onRun(Q.raw, Q.values) : null;
+      let x = Q.hover[0], y = Q.hover[1], rot = Q.rot, note = '';
+      if (hit?.plan) {
+        ({ x, y, rot } = hit.plan.unit);
+        b = buildEquipment(Q.kind, hit.plan.unit.values).built;
+        const [c1, c2] = hit.plan.gap, l = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) || 1, n = [-(c2[1] - c1[1]) / l, (c2[0] - c1[0]) / l], k = Math.max(150, pxMm());
+        for (const c of [c1, c2]) o.lines.push([c[0] - n[0] * k, c[1] - n[1] * k, c[0] + n[0] * k, c[1] + n[1] * k]);
+        note = IT('mep.eq.hud.inline', { name: kindName(Q.kind) });
+      } else if (hit?.error) note = IT(hit.error.key, hit.error.fill);
+      const g = outline(b, x, y, rot);
       o.lines.push(...g.lines);
       for (const a of g.arcs) for (let i = 0; i < 24; i++) { const a0 = 2 * Math.PI * i / 24, a1 = 2 * Math.PI * (i + 1) / 24; o.lines.push([a.c[0] + a.r * Math.cos(a0), a.c[1] + a.r * Math.sin(a0), a.c[0] + a.r * Math.cos(a1), a.c[1] + a.r * Math.sin(a1)]); }
-      for (const q of b.ports) o.points.push(turn(q.at, Q.rot, Q.hover[0], Q.hover[1]));
-      o.hud = { p: Q.hover, text: kindName(Q.kind) + '\n' + t('mep.hud.z', { z: L(Q.z) }) + ' · ' + Math.round(Q.rot) + '°' };
+      for (const q of b.ports) o.points.push(turn(q.at, rot, x, y));
+      o.hud = { p: Q.hover, text: note || kindName(Q.kind) + '\n' + t('mep.hud.z', { z: L(Q.z) }) + ' · ' + Math.round(Q.rot) + '°' };
     },
     pick(key) { const e = Q.eqs.find((x) => A.kb() + x.id === key); return e ? { kind: 'mepeq', guid: e.guid, label: kindName(e.kind) } : null; },
     props,
@@ -366,7 +609,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null } = {}) {
   });
   const btn = A.root.querySelector('[data-mep-check]');
   if (btn && !btn.dataset.bound) { btn.dataset.bound = '1'; btn.addEventListener('click', () => { const m = btn.closest('details'); if (m) m.open = false; check(); }); }
-  read(); bindRow();
+  read(); bindRow(); sensorProblemsSoon();
   /** FX.1078: every port of this kind on the level, free or not: [{ eq, port, free }] (the 3D pipe tool snaps to them). */
   const ports3d = (kind) => here().flatMap((e) => e.ports.filter((q) => !kind || q.kind === kind).map((q) => ({ eq: e, port: q, free: Q.free.has(e.id + '#' + q.name) })));
   const api = { state: Q, portSnap, ports3d, fan, markOf, portWords, check, read, npsOd };

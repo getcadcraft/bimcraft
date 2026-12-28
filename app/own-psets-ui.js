@@ -13,6 +13,7 @@
  */
 import * as P from './own-psets.js';
 import * as F from './own-psets-file.js';
+import * as S2 from './shared-params-file.js';
 import { download } from './util.js';
 import { readList, writeList, readHolders, applyChanges, readScopes } from './own-psets-ifc.js';
 import { ModelWriter } from './model-write.js';
@@ -64,9 +65,13 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
     refs.panel = el('div', { 'data-ops-panel': '' });
     refs.fileIn = el('input', { type: 'file', accept: F.FILE_EXT + ',.json,application/json', hidden: true, 'data-ops-filein': '' });
     refs.fileIn.addEventListener('change', readFile);
+    // MW.1339: the shared parameter text file, by button or dropped on this dialog
+    refs.spIn = el('input', { type: 'file', accept: '.txt,text/plain', hidden: true, 'data-ops-spin': '' });
+    refs.spIn.addEventListener('change', () => { const f = refs.spIn.files?.[0]; refs.spIn.value = ''; readShared(f); });
     dlg = el('dialog', { className: 'bc-dialog bc-ops', 'data-ops-dialog': '', 'aria-label': t('ops.title') },
       el('h3', {}, t('ops.title')), el('p', { className: 'bc-muted' }, t('ops.hint')),
       el('p', { className: 'bc-lib-actions' }, btn('savefile', 'ops.file.save', chooseSave), btn('bringfile', 'ops.file.bring', () => refs.fileIn.click()), refs.fileIn),
+      el('p', { className: 'bc-lib-actions' }, btn('spread', 'ops.sp.read', () => refs.spIn.click()), btn('spwrite', 'ops.sp.write', chooseWrite), refs.spIn, el('span', { className: 'bc-muted' }, t('ops.sp.drop'))),
       refs.panel,
       el('div', { className: 'd-flex gap-3 flex-wrap' },
         el('div', {}, refs.list, field(t('ops.name'), refs.name),
@@ -81,6 +86,9 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
       refs.say,
       el('p', { className: 'bc-lib-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ops-close': '', onClick: () => dlg.close() }, t('ops.close'))));
     dlg.addEventListener('close', () => { dlg.remove(); dlg = null; refs = {}; });
+    const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+    for (const type of ['dragenter', 'dragover']) dlg.addEventListener(type, (e) => { if (hasFile(e)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; } });
+    dlg.addEventListener('drop', (e) => { if (!hasFile(e)) return; e.preventDefault(); e.stopPropagation(); readShared(e.dataTransfer.files[0]); });
   }
   function render() {
     if (!dlg) return;
@@ -176,6 +184,66 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
     }));
   }
 
+  // ---- the shared parameter file (MW.1339, shared-params-file.js) ----
+  async function readShared(file) {
+    if (!file || !dlg) return;
+    panel(); say('');
+    let r;
+    try { r = file.size > S2.MAX_BYTES ? { ok: false, error: 'toobig' } : S2.readShared(new Uint8Array(await file.arrayBuffer())); }
+    catch (e) { console.error(e); r = { ok: false, error: 'notshared' }; }
+    if (!dlg) return;
+    if (!r.ok) { say(t('ops.sp.err.' + r.error), true); return; }
+    chooseShared(r);
+  }
+  function chooseShared(parsed) {
+    const plan = S2.planShared(cur().project, parsed);
+    const groupBoxes = new Map(), paramBoxes = new Map(), modes = new Map();
+    const rows = plan.map((g) => {
+      const box = el('input', { type: 'checkbox', checked: !g.problem, disabled: !!g.problem, 'data-ops-spgroup': g.group.name });
+      groupBoxes.set(g.key, box);
+      const list = g.params.map((x) => {
+        const tickBox = el('input', { type: 'checkbox', checked: !g.problem, disabled: !!g.problem, 'data-ops-spparam': x.param.name });
+        paramBoxes.set(x.key, tickBox);
+        let mode = null;
+        if (x.clash) {
+          mode = el('select', { className: 'bc-input', 'data-ops-spmode': x.param.name, 'aria-label': t('ops.sp.clash', { name: x.param.name }) }, el('option', { value: 'mine' }, t('ops.sp.mine')), el('option', { value: 'file' }, t('ops.sp.file')));
+          modes.set(x.key, mode);
+        }
+        return el('li', {}, el('label', {}, tickBox, ' ' + x.param.name), el('span', { className: 'bc-muted' }, ' ' + x.param.type + ', ' + t('ops.kind.' + x.kind) + (x.param.description ? ': ' + x.param.description : '')),   // i18n-ignore: separators
+          ...(mode ? [' ', el('strong', {}, t('ops.sp.there')), ' ', mode, ...(x.clash.sameKind ? [] : [el('div', { className: 'text-danger' }, t('ops.sp.kinds', { have: t('ops.kind.' + x.clash.kind), file: t('ops.kind.' + x.kind) }))])] : []));
+      });
+      box.addEventListener('change', () => { for (const x of g.params) { const b = paramBoxes.get(x.key); b.checked = box.checked; b.disabled = !box.checked; } });
+      return el('div', { 'data-ops-spin-group': g.group.name }, el('label', { className: 'd-block' }, box, ' ', el('strong', {}, g.group.name)),
+        ...(g.problem ? [el('div', { className: 'text-danger' }, t('ops.sp.badgroup'))] : []), el('ul', {}, ...list));
+    });
+    panel(el('p', { className: 'bc-h' }, t('ops.sp.read.h', { groups: plan.length, params: parsed.params.length })),
+      ...(parsed.skipped.length ? [el('p', { className: 'text-danger', 'data-ops-spskipped': '' }, t('ops.sp.skipped', { n: parsed.skipped.length, lines: parsed.skipped.slice(0, 8).map((s) => s.line ?? '').filter(Boolean).join(', ') || '-' }))] : []),
+      el('div', { style: 'max-height:40vh;overflow:auto' }, ...rows), goBar('ops.sp.go', () => {
+        const { project, holders } = cur();
+        const ticked = (m) => new Set([...m].filter(([, b]) => b.checked).map(([k]) => k));
+        const r = S2.bringShared(project, parsed, { groups: ticked(groupBoxes), params: ticked(paramBoxes), clash: new Map([...modes].map(([k, s]) => [k, s.value])) }, holders);
+        if (!r.ok) { say(errText(r), true); return; }
+        if (!r.added && !r.replaced && JSON.stringify(r.project) === JSON.stringify(project)) { panel(); say(t('ops.sp.nothing')); return; }
+        if (commit(r, { label: t('ops.sp.label'), done: t('ops.sp.done', { added: r.added, replaced: r.replaced, kept: r.kept }) })) { panel(); S.sel = r.sets[0] || S.sel; render(); }
+      }));
+  }
+  function chooseWrite() {
+    const { project } = cur();
+    if (!project.sets.length) { panel(); say(t('ops.file.nosets'), true); return; }
+    say('');
+    const boxes = project.sets.map((s) => [s.name, tick(s.name, 'data-ops-tick')]);
+    panel(el('p', { className: 'bc-h' }, t('ops.sp.write.h')), el('p', { className: 'bc-muted' }, t('ops.sp.write.note')), ...boxes.map(([name, box]) => el('label', { className: 'd-block' }, box, ' ' + name)),
+      goBar('ops.sp.write.go', () => {
+        const names = boxes.filter(([, box]) => box.checked).map(([name]) => name);
+        if (!names.length) { say(t('ops.file.pick'), true); return; }
+        const r = S2.writeShared(cur().project, names);
+        // new ids are stored in the project first (one Undo), so the next write gives the same ones
+        if (r.fresh && !commit({ ok: true, project: r.project, changes: [] }, { label: t('ops.sp.label.ids') })) return;
+        download(S2.encodeUtf16(r.text), 'shared-parameters' + S2.FILE_EXT, 'text/plain;charset=utf-16le');
+        panel(); say(t('ops.sp.written', { groups: r.groups, params: r.params }));
+      }));
+  }
+
   function open() {
     if (!editor()) { status(t('model.needs.ifc'), true); return null; }
     if (dlg) return dlg;
@@ -251,8 +319,12 @@ export function mountOwnPsets({ ST, el, t, status, afterEdit = () => {}, renderC
     container.append(block);
   }
 
-  const opener = el('button', { type: 'button', hidden: true, tabIndex: -1, 'data-ops-open': '', 'aria-hidden': 'true', onClick: () => open() });
+  const opener = el('button', { type: 'button', className: 'd-none', tabIndex: -1, 'data-ops-open': '', 'aria-hidden': 'true', onClick: () => open() });
   (document.querySelector('.bc') || document.body).append(opener);
+  // MW.1339: the two commands' buttons open the dialog and go straight to the step (not [hidden]: the command registry reads that as "off")
+  const spOpener = (attr, fn) => (document.querySelector('.bc') || document.body).append(el('button', { type: 'button', className: 'd-none', tabIndex: -1, [attr]: '', 'aria-hidden': 'true', onClick: () => { if (open()) fn(); } }));
+  spOpener('data-ops-spreadopen', () => refs.spIn.click());
+  spOpener('data-ops-spwriteopen', chooseWrite);
   /** The fields of every own set as index field ids ('p:Set.Field') with their names: tag schedules list them (MW.497). */
   const fieldIds = () => P.columns(state().project).map((c) => ({ id: 'p:' + c.set + '.' + c.prop, name: c.name }));
   return { open, decorate, state, fieldIds };

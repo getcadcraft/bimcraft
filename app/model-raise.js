@@ -17,6 +17,7 @@ import { readRoofPlanes, relevelRoofPlaneIn } from './res-roofplane.js';
 import { raiseDeviceIn } from './res-elec.js';
 import { readEquipment, changeEquipmentIn } from './mep/equipment.js';
 import { placedItems, moveItemsIn } from './model-move.js';
+import { readPointElements, setElementPointsIn } from './family-ops.js';   // MW.1657
 import { val } from './ifc-util.js';
 
 export const HEIGHT_KINDS = Object.freeze(['wall', 'column', 'floor', 'beam', 'railing', 'roofplane', 'device', 'equipment', 'item']);
@@ -44,6 +45,7 @@ export function raiseIn(w, kind, guid, dz) {
   else if (kind === 'roofplane') { const r = find(readRoofPlanes(w), guid); relevelRoofPlaneIn(w, r, r.level, r.storey, r.base + dz); }
   else if (kind === 'device') raiseDeviceIn(w, guid, dz);
   else if (kind === 'equipment') { const e = find(readEquipment(w), guid); changeEquipmentIn(w, guid, { z: (e.z || 0) + dz }); }
+  else if (kind === 'ptfam') { const e = find(readPointElements(w), guid); setElementPointsIn(w, guid, e.points.map((p) => [p[0], p[1], p[2] + dz])); }   // MW.1657
   else if (kind === 'item') { const it = find(placedItems(w), guid); moveItemsIn(w, [{ guid, z: it.z + dz }]); }
   else throw Object.assign(new Error('model.move.err.kind'), { key: 'model.move.err.kind' });
 }

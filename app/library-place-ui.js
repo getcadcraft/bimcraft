@@ -24,6 +24,7 @@ import { pinGuard } from './pin-core.js';
 import { mergeJournals } from './trust-agents.js';
 import { mountItemDrag3d } from './item-drag3d.js';
 import { current as snapNow } from './snap-core.js';
+import { placingPlant } from './plant-solid.js';
 import { faceFrame, faceOrigin, boxCorners, tiltDeg, levelFor } from './face-host.js';   // MW.637: hosting on any face
 
 export function mountLibraryPlace(ctx) {
@@ -135,6 +136,9 @@ export function mountLibraryPlace(ctx) {
     const info = ST.editor.placer().info();
     if (!info.storeys.length) { status(t('place.need.storeys'), true); return; }
     ST.storeyElevs = new Map(info.storeys.map((s) => [s.id, s.elevation]));
+    // a Library plant's ghost and dialog need its drawing and size; what is kept for Copy stays the item as the Library has it
+    const kept = entry.item;
+    if (kept?.kind === 'plant') entry = { ...entry, item: placingPlant(kept), kept };
     const keep = ctx.pb.storey.value;
     ctx.pb.storey.replaceChildren(...info.storeys.map((s) => el('option', { value: String(s.id) }, s.name)));
     if (info.storeys.some((s) => String(s.id) === keep)) ctx.pb.storey.value = keep;
@@ -270,7 +274,7 @@ export function mountLibraryPlace(ctx) {
   const typedPlace = () => {
     if (!ST.placing) return;
     if (faceMode()) { status(t('place.face.none'), true); return; }
-    const typed = parseTyped(ctx.pb.xy.value, getDisplayUnits());   // GH.3-A: typed in the display unit (marks allowed: 2500 mm, 8'-2")
+    const typed = parseTyped(ctx.pb.xy.value, getDisplayUnits(), { math: true });   // GH.3-A: typed in the display unit (marks allowed: 2500 mm, 8'-2")
     const m = typed?.kind === 'abs' ? typed : null;
     if (!m) { status(t('place.typed.bad'), true); ctx.pb.xy.focus(); return; }
     const at = { x: m.x, y: m.y, rot: ST.placing.rot, snapped: false };
@@ -368,7 +372,7 @@ export function mountLibraryPlace(ctx) {
       } catch (e) { console.error(e); }
     }
     ST.placing.blocks = null; ST.placing.blocksAll = null;
-    rememberItem(entry);
+    rememberItem(entry.kept ? { ...entry, item: entry.kept } : entry);
     await rebuild(r.id);
     ctx.library.registerUse(entry, ST.ifcName);
     status(t(r.typeCreated ? 'place.done' : 'place.done.shared', { name: entry.item.name, no: ask.itemNumber }));
@@ -407,7 +411,8 @@ export function mountLibraryPlace(ctx) {
   async function rebuild(selectId) {
     const updating = t('model.updating');
     status(updating);
-    try { await rebuildNow(selectId); } finally { if (ui.status.textContent === updating) status(''); }   // 0.6 BIM-F4: not left up after the reload
+    const L = window.ccAboutLog, logged = L?.step?.(L.word('shell.actlog.step.rebuild'));   // MW.1481: Help > Activity log
+    try { await rebuildNow(selectId); } finally { logged?.end(); if (ui.status.textContent === updating) status(''); }   // 0.6 BIM-F4: not left up after the reload
   }
   async function rebuildNow(selectId) {
     ST.modelUi?.rebuilding();

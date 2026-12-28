@@ -8,19 +8,23 @@
  *   blocked() → true while light mixing or render elements are on (caustics do not combine with them)
  */
 import { VOLUME_KINDS, VOLUME_RES } from './looks.js';
+import { lenBox } from './len-box.js';
 
 const MAX_VOLUME_FILE = 64 * 1024 * 1024;
 
-export function mountMedia({ el, t, settings, SESSION, readCcvol, onStatus = () => {}, blocked = () => false }) {
+export function mountMedia({ el, t, settings, SESSION, readCcvol, onStatus = () => {}, blocked = () => false, len = null }) {
   const fog = settings.fog, vol = settings.volume, ad = settings.adaptive;
   const out = () => el('output', {}, '');
   const slider = (min, max, step, value, key) => el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value), dataset: { [key]: '' } });
   const number = (min, max, step, value, key) => el('input', { type: 'number', min: String(min), max: String(max), step: String(step), value: String(value), dataset: { [key]: '' } });
 
+  // MW.1780: the boxes whose label says metres read a typed unit, a sign and a sum, where the app gives a reader (len)
+  const metres = (i) => lenBox(i, { read: len, unit: 'm', refuse: onStatus });
+
   // ---- fog ----
   const fogOn = el('input', { type: 'checkbox', checked: fog.on, dataset: { renderFogOn: '' } });
-  const visIn = number(5, 20000, 5, fog.visibility, 'renderFogVisibility');
-  const topIn = number(1, 5000, 1, fog.top, 'renderFogTop');
+  const visIn = metres(number(5, 20000, 5, fog.visibility, 'renderFogVisibility'));
+  const topIn = metres(number(1, 5000, 1, fog.top, 'renderFogTop'));
   const leanIn = slider(-0.9, 0.9, 0.05, fog.g, 'renderFogLean'), leanOut = out();
   const fogColor = el('input', { type: 'color', value: fog.color, dataset: { renderFogColor: '' } });
   const fogRows = el('div', { dataset: { renderFogRows: '' } },
@@ -38,8 +42,8 @@ export function mountMedia({ el, t, settings, SESSION, readCcvol, onStatus = () 
   const volFile = el('input', { type: 'file', accept: '.ccvol', className: 'visually-hidden', dataset: { renderVolFile: '' } });
   const volBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { renderVolPick: '' } }, t('render.vol.pick'));
   const volName = el('span', { className: 'cc-render-note', dataset: { renderVolName: '' } }, '');
-  const sizeIn = number(0, 10000, 0.5, vol.size, 'renderVolSize');
-  const dxIn = number(-5000, 5000, 0.5, vol.dx, 'renderVolDx'), dyIn = number(-5000, 5000, 0.5, vol.dy, 'renderVolDy'), dzIn = number(-5000, 5000, 0.5, vol.dz, 'renderVolDz');
+  const sizeIn = metres(number(0, 10000, 0.5, vol.size, 'renderVolSize'));
+  const dxIn = metres(number(-5000, 5000, 0.5, vol.dx, 'renderVolDx')), dyIn = metres(number(-5000, 5000, 0.5, vol.dy, 'renderVolDy')), dzIn = metres(number(-5000, 5000, 0.5, vol.dz, 'renderVolDz'));
   const yawIn = slider(-180, 180, 5, vol.yaw, 'renderVolYaw'), yawOut = out();
   const denIn = slider(0.05, 5, 0.05, Math.min(5, vol.density), 'renderVolDensity'), denOut = out();
   const vLeanIn = slider(-0.9, 0.9, 0.05, vol.g, 'renderVolLean'), vLeanOut = out();
@@ -65,6 +69,7 @@ export function mountMedia({ el, t, settings, SESSION, readCcvol, onStatus = () 
     try {
       const v = readCcvol(new Uint8Array(await f.arrayBuffer()));
       SESSION.volume = { name: f.name, vol: v };
+      fileName = f.name;
       onStatus(t('render.vol.loaded', { file: f.name, nx: v.nx, ny: v.ny, nz: v.nz }));
       volFile.dispatchEvent(new Event('change', { bubbles: true }));   // the form notices (a new name in the settings)
     } catch (e) { onStatus(t('render.vol.bad', { error: String(e?.code || e?.message || e) })); }
@@ -90,10 +95,19 @@ export function mountMedia({ el, t, settings, SESSION, readCcvol, onStatus = () 
   let fileName = vol.name;
   return {
     fs,
+    pick() { volFile.click(); },   // MW.1621
+    /** MW.1621: put a saved view's fog and volume into the controls. */
+    load(s) {
+      const f = s.fog, v = s.volume;
+      fogOn.checked = f.on; visIn.value = String(f.visibility); topIn.value = String(f.top); leanIn.value = String(f.g); fogColor.value = f.color;
+      volOn.checked = v.on; kindSel.value = v.kind; resSel.value = String(v.res); seedIn.value = String(v.seed); fileName = v.name;
+      sizeIn.value = String(v.size); dxIn.value = String(v.dx); dyIn.value = String(v.dy); dzIn.value = String(v.dz); yawIn.value = String(v.yaw);
+      denIn.value = String(Math.min(5, v.density)); vLeanIn.value = String(v.g); volColor.value = v.color;
+    },
     read() {
       return {
         fog: { on: fogOn.checked, visibility: Number(visIn.value), top: Number(topIn.value), g: Number(leanIn.value), color: fogColor.value },
-        volume: { on: volOn.checked, kind: kindSel.value, name: SESSION.volume ? SESSION.volume.name : fileName, dx: Number(dxIn.value), dy: Number(dyIn.value), dz: Number(dzIn.value), size: Number(sizeIn.value), yaw: Number(yawIn.value), density: Number(denIn.value), g: Number(vLeanIn.value), color: volColor.value, res: Number(resSel.value), seed: Number(seedIn.value) },
+        volume: { on: volOn.checked, kind: kindSel.value, name: fileName || (SESSION.volume ? SESSION.volume.name : ''), dx: Number(dxIn.value), dy: Number(dyIn.value), dz: Number(dzIn.value), size: Number(sizeIn.value), yaw: Number(yawIn.value), density: Number(denIn.value), g: Number(vLeanIn.value), color: volColor.value, res: Number(resSel.value), seed: Number(seedIn.value) },
         adaptive: { on: adOn.checked, noise: Number(noiseIn.value) / 100, min: ad.min },
         caustics: causticsIn.checked,
       };
@@ -115,7 +129,7 @@ export function mountMedia({ el, t, settings, SESSION, readCcvol, onStatus = () 
       yawOut.value = yawIn.value + '°';
       denOut.value = String(Number(denIn.value));
       noiseOut.value = noiseIn.value + ' %';
-      volName.textContent = SESSION.volume ? SESSION.volume.name : fileName ? t('render.vol.again', { file: fileName }) : t('render.vol.none');
+      volName.textContent = SESSION.volume && (!fileName || SESSION.volume.name === fileName) ? SESSION.volume.name : fileName ? t('render.vol.again', { file: fileName }) : t('render.vol.none');
     },
   };
 }

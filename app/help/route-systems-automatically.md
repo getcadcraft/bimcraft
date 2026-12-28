@@ -3,12 +3,26 @@ title: Route ducts, drains, water and refrigerant pipes automatically
 summary: In the clash check, BimCraft finds a way round the open model for ducts, drainage by gravity, cold and hot water, and split or multi-split refrigerant pipes, and draws the runs with their fittings in one undo step. A drafting aid: sizes, slopes and checks come from the tables in the program and the numbers you type; nothing here says a design meets a code.
 section: tasks
 order: 32
-keywords: auto route, autoroute, route ducts, route pipes, drainage, sanitary, gravity, stack, vent, trap, water, hot water, return loop, recirculation, refrigerant, split, multi-split, VRF, equivalent length, branch kit, wye
+keywords: auto route, autoroute, route ducts, route pipes, drainage, sanitary, gravity, stack, vent, trap, water, hot water, return loop, recirculation, refrigerant, split, multi-split, VRF, equivalent length, branch kit, wye, 45 degrees, diagonal, two 45 elbows
 ---
 
 ## What you'll do
 
 Let BimCraft lay out a network of runs between connectors that already sit in the model, round walls and beams, then check it against numbers you can see.
+
+## Before you route
+
+Both route panels start with a check, run when the panel is shown and again when you choose another system.
+
+- **Ready to route** means no count differs from what you expect and every part has a connector for the system.
+- The table counts, level by level and for all levels, what the route feeds: air terminals (supply, return, exhaust) and units for ducts; plumbing fixtures by type for drainage and water; indoor and outdoor units and branch boxes for refrigerant pipes.
+- Type how many you expect in the **Expected** column, or press **Take the numbers from the model now** to fill every row with what is there, so that a part deleted later shows as a difference. It writes over the numbers typed for the system shown (a row with nothing found is emptied) and leaves those of other systems. A row with nothing typed is counted and never reported. The numbers are saved in the model file, and each change to them is one undo step.
+- A part with no connector for the system is named, with its level: a basin with no drain connector, a terminal with no duct connector. A toilet with no hot water connector is not a finding. A port written by another program counts when its service or its flow direction matches.
+- Click a finding to select the part and show it. Press **Check again** after a change.
+- With findings, **Route** asks once: **Route anyway** or **Cancel**. When the assistant routes ducts it does not ask; its answer lists what the check found.
+- The table is in the panel. If the **Expected** column is cut off, scroll the table sideways or widen the panel.
+
+The check counts parts and looks for connectors. It does not check sizes, flows or a code.
 
 ## Steps
 
@@ -30,6 +44,21 @@ Pipes with elbows, tees and reducers (a duct main steps down to each diffuser's 
 - Rooms are taken as boxes and the building as one box per model, so an L-shaped room or a building with a courtyard is only approximated; a sloped ceiling uses its lowest height; a room with ceilings of several heights is not told apart; joist spaces are not modelled. **Route other systems automatically** has both boxes and the **Head height** field too. **Stay inside the building** is ticked: drains, water and refrigerant lines then leave the box of the outer walls only when there is no other way. **Keep level runs above the ceiling** is not ticked, because pipes often belong in floors and walls: tick it to prefer the ceiling space. The result then gives the meters below the ceiling (or below head height) and outside, counted pipe by pipe (two pipes side by side count twice; the 150 mm straight out of a connection is not counted), and draws those pieces in the warning color until you press **Close result**. A drain below the lowest floor counts as outside. A pipe run under a room's floor is not below head height: where the model has no floor slab the space under the room is free, so model the floor slab first if pipes must not go there. The assistant can do the same: ask it to route the ducts from an outlet to named terminals with their airflows, and it answers with the same meters below the ceiling, below head height and outside, in one undo step.
 - If a route cannot be drawn, nothing is left behind in the model.
 - Hot water uses the fixture's own hot connection when its family has one, and a connection 100 mm beside the cold one when it does not.
+
+## Runs at 45 degrees and how turns are made
+
+In the lab build, 0.16. Each **pipe system** has two choices in the [Systems browser](topic:pipes-and-ducts#straight-runs-and-turns-of-a-pipe-system): **Straight runs** (Along the grid only, or Also at 45 degrees) and **Turns** (One 90 degree elbow, or Two 45 degree elbows). Water, drains, condensate and refrigerant pipes routed after you set them follow them. Ducts have no such choice.
+
+The route is found along the grid as before, and its level corners are then cut where there is room.
+
+- **Also at 45 degrees:** each corner between two level legs becomes a diagonal, as long as both legs allow after the room their fittings need. Where the diagonal would touch something in the model, cross another pipe of the network or run into a more costly room, it is made shorter or not at all. A tee stays where it was, and a corner next to it keeps the room the tee (and a drain's wye, or a branch kit) needs. A short leg between two corners can disappear into one diagonal. The straight piece out of a connection stays.
+- **Two 45 degree elbows:** each 90 degree turn that is left becomes two 45 degree elbows with a short piece between them. Where it does not fit, the single 90 stays.
+- With **Also at 45 degrees** and **One 90 degree elbow**, the diagonals meet the grid legs with 45 degree elbows, and a turn that stays at 90 degrees keeps one elbow.
+- Lengths, the drain's fall and the pressure check use the real length of every leg. A 45 degree elbow counts 0.8 of a 90 in the pressure check of water.
+- A refrigerant liquid and gas line are one path: set **both** refrigerant systems to get diagonals or two elbows. Branch kits stay on a straight leg along the grid.
+- The hot water return line has its own system (hot water return) and its own choices.
+- Moving a piece of equipment stretches the legs as before. It does not route again with these choices.
+
 ## Branch kits
 
 A branch kit is two [refnet joints](topic:split-vrf-fan-coils), one on the liquid line and one on the gas line, placed as equipment (an IfcPipeFitting "Refnet joint" each, tagged BK1-L, BK1-G and so on). The trunk is cut there: it ends on the joint's inlet and starts again on its straight outlet, at the size for what it still carries, and the branch starts on the side outlet. Move a joint or a unit and the pipes fixed to it follow. One {{ui:Undo}} takes the pipes and the joints back together.

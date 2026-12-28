@@ -6,7 +6,7 @@
 export function patchIdle(page) {
   // Home (the intro screen) covers the window on a first visit and would catch every click of a suite written for the single apps: start with it off, as the Super suites do
   page.context().addInitScript(() => { try { if (!localStorage.getItem('cc-super-home')) localStorage.setItem('cc-super-home', 'off'); } catch { /* no storage */ } }).catch(() => {});
-  const sup = u => /\/lab\/supercadcraft(?:[/?#]|$)/.test(String(u));
+  const sup = u => /\/lab\/supercad(?:studio|craft)(?:[/?#]|$)/.test(String(u));
   for (const m of ['goto', 'reload']) {
     const f = page[m].bind(page), at = m === 'goto' ? 1 : 0;
     page[m] = async (...a) => {

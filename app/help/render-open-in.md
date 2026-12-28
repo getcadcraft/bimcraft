@@ -11,7 +11,7 @@ Choose an **Open in** entry in the Engine list of {{ui:Render}} to take the scen
 ## A file for any program
 
 - **USD file** saves the scene as `.usdc` (or `.usdz` when the model carries pictures): the [same file as Save as USD](topic:usd), with materials, lamps and cameras. It keeps instancing and the exact material values. Most renderers, game engines and viewers read USD.
-- **glTF file (.glb)** saves the lighter glTF 2.0 file with materials, textures and lamps; see [Send the model to a rendering program](topic:model-for-rendering) for what it carries and leaves out.
+- **glTF file (.glb)** saves the lighter glTF 2.0 file with materials, textures, lamps, the camera of the view, the sun and repeated parts written once; see [Send the model to a rendering program](topic:model-for-rendering) for what it carries and leaves out.
 
 - **Unreal project folder (.zip)** saves the folder [Send the scene to a game engine](topic:render-unreal) writes, for a project on any computer.
 

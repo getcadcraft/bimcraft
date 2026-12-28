@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { bimTools } from './bim-agent.js';
+import { lookCommand } from './view-lamps.js';   // MW.1767: view_look
 import { t } from './i18n.js';
 
 export function mountAssistantsWire(ctx) {
@@ -16,6 +17,7 @@ export function mountAssistantsWire(ctx) {
   for (const def of bimTools({
     index: () => (ST.mode === 'ifc' && ST.model ? index() : null),
     name: () => ST.ifcName,
+    look: (spec) => { if (!ST.viewer) throw new Error('look: there is no 3D view'); return lookCommand(ST.viewer, spec); },
     properties: (k) => { const m = cur(); return m.ifc.properties(k - m.model.keyBase); },
     visibility: (how, keys) => {
       const v = ST.viewer.vis;

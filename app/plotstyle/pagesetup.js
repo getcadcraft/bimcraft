@@ -180,7 +180,7 @@ export function setupFromState(name, st, ps) {
 // Files
 
 const AREA_TYPE = { display: 0, extents: 1, window: 4, layout: 5 };   // the plot area type of a plot settings record (0 display, 1 extents, 2 limits, 3 view, 4 window, 5 layout)
-const FLAG_CENTER = 4, FLAG_STDSCALE = 16, FLAG_PLOTSTYLES = 32, FLAG_LINEWEIGHTS = 128, FLAG_UPDATE = 1024;
+const FLAG_CENTER = 4, FLAG_STDSCALE = 16, FLAG_PLOTSTYLES = 32, FLAG_LINEWEIGHTS = 128, FLAG_UPDATE = 1024, FLAG_MODEL = 1024, FLAG_VPFIRST = 512;
 
 /**
  * A setup as a plot settings record (the DWG reader's field names, millimetres), what the DWG writer and the DXF writer both take.
@@ -333,7 +333,9 @@ export function layoutPlotFields(doc, name, { styleSheetName } = {}) {
     drawingUnits: rec.drawingUnits, scaleType: rec.scaleType, scale: rec.scaleFactor, ...(rec.styleSheet ? { styleSheet: rec.styleSheet } : {}) };
   if (name ? sheet?.plotStyle : doc.meta?.plotStyles?.model) delete paper.styleSheet;   // the sheet's (or the model's) own choice of plot style table is the one the file names
   if (!name) Object.assign(paper, { name: rec.paperSize, w: rec.paperWidth, h: rec.paperHeight, units: rec.paperUnits, rotation: rec.rotation, left: rec.margins.left, bottom: rec.margins.bottom, right: rec.margins.right, top: rec.margins.top });
-  return { paper, plotFlags: rec.flags };
+  // 1024 marks the "Model" page setup (kModelType): on a layout AutoCAD treated it as the Model and left
+  // the paper out of place. A layout gets 512 (viewports first), as the layouts AutoCAD makes.
+  return { paper, plotFlags: name ? (rec.flags & ~FLAG_MODEL) | FLAG_VPFIRST : rec.flags };
 }
 
 /** The named setups as plot settings records, for the PLOTSETTINGS objects: [{ name, plot }]. */

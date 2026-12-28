@@ -74,6 +74,9 @@ def({
   params: [
     { id: 'mapping', kind: 'enum', def: 'uv', options: ['uv', 'box', 'triplanar'] },
     { id: 'width', kind: 'float', def: 1, min: 0.001, max: 1000 }, { id: 'height', kind: 'float', def: 1, min: 0.001, max: 1000 },
+    // MW.1585: the picture is this many times longer along each of the object's own axes (`group`: kept equal while stretch_link is on)
+    ...['x', 'y', 'z'].map((a) => ({ id: 'stretch_' + a, kind: 'float', def: 1, min: 0.1, max: 10, group: 'stretch', ...(a === 'z' ? { off: ['mapping', 'uv'] } : {}) })),
+    { id: 'stretch_link', kind: 'bool', def: false, link: 'stretch' },
     { id: 'sharpness', kind: 'float', def: 4, min: 1, max: 64 }, { id: 'normal_strength', kind: 'float', def: 1, min: 0, max: 8 },
     { id: 'displacement_scale', kind: 'float', def: 0.02, min: 0, max: 10 }, { id: 'thin_walled', kind: 'bool', def: false },
   ],
