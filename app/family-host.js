@@ -247,6 +247,18 @@ export function syncFamilyHosts(w) {
   } catch (e) { console.error('family hosts', e); return []; }
 }
 
+/** MW.1647: after a person moved or turned a hosted element: its place on the same host is recorded again, so it stays there
+ *  (and follows the host from there). Call once every moved element stands where it should. */
+export function keepHost(w, id) {
+  const rec = readHost(w, id);
+  if (!rec || !rec.hostGuid) return false;
+  const now = standing(w, id);
+  if (!now) return false;
+  const S = surfaceOf(buildScene(w, now.storey, { need: new Set([rec.hostGuid]) }), rec.hostGuid);
+  if (!S) return false;
+  return writeHost(w, id, { mode: rec.mode, kind: rec.kind, hostGuid: rec.hostGuid, local: localOf_(S, now.x, now.y, now.z, now.rot) });
+}
+
 /** "Pick new host": the family elements go onto the host under `at` (or the given host), in `mode`; the host record follows. One undo step. */
 export function rehostFamilyElements(guids, { mode = 'face', hostGuid = '', at = null, height = null, prefer = null } = {}) {
   return op((w) => {

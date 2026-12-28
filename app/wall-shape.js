@@ -29,6 +29,8 @@
  *     the `copy` hook (model-ops.js copyLevel calls it through model-walls.js wallShapeHooks)
  * Errors (lang keys): wshape.err.curved, wshape.err.profile, wshape.err.low, wshape.err.nofit, wshape.err.attach.
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
+import { ensureWords } from './wall-host-words.js';   // MW.1653
 import { taperOf, taperFaces } from './wall-taper.js';   // FX.1069
 import { readWalls, setWallShapeHooks, regenWalls, writeWallShape, WALL_PSET } from './model-walls.js';
 import { op } from './model-ops.js';
@@ -46,14 +48,15 @@ import { t as tr } from './i18n.js';
 import { parseShape, hasShape, shapeBody, profileAt, lineBreaks, inPoly, checkProfile, cutOutline } from './walls/shape.js';
 import { wallSide } from './quantities/rules.js';   // BK.11 (bk-quantities-10): the one stated measuring rule, shared with the schedules and TakeoffCraft
 import { hostFrame, hostOffset, openingCut, arcAxisCurve, arcOf, profileCurve } from './model-arcs.js';   // walls-shape-10: curved walls
-import { cleanHead, headProblem, headPath, openingArea, readHead, SHAPE_PSET } from './opening-heads.js';   // MW.266: shaped heads, reveal, lintel
+import { cleanHead, headProblem, openingArea, readHead, SHAPE_PSET } from './opening-heads.js';   // MW.266: shaped heads, reveal, lintel
+import { headBody } from './head-body.js';
 import { addOpening, deleteOpenings, readOpenings, dropOwnPset, DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';   // MW.266: Change to door / window / opening
 import { syncResidential } from './res-follow.js';
 
 export const OPENING_PSET = 'CadCraft_Opening';
 export const WALL_OPENING = 'wallopening';
 const PROUD = 10;
-const fail = (key) => { throw Object.assign(new Error(key), { key }); };
+const fail = (key) => { ensureWords(); throw Object.assign(new Error(key), { key }); };
 
 /** The wall's shape settings, parsed (readWalls carries them raw in wall.shape). */
 export function readShape(wall) {
@@ -78,7 +81,7 @@ function surfaceOf(w, guid, cache) {
   const r = D.roofs.find((x) => x.guid === guid);
   if (r) {
     const wallsLv = cache.levels.find((l) => l.guid === r.walls);
-    const L = wallsLv && loops(wallsLv.id), outline = L && loopAt(L.outlines, r.seed);
+    const L = wallsLv && loops(wallsLv.id), outline = L && roofOutline(r, L);
     if (outline) {
       const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wallsLv.height;
       const kinds = edgeKinds(outline.poly, L.walls, r), plate = Number.isFinite(r.plate) && r.plate > 0 ? r.plate : top;
@@ -230,10 +233,13 @@ export function readWallOpenings(w, walls = readWalls(w)) {
     const wall = byId.get(R.voidHost.get(id));
     if (!wall) continue;
     const line = w.api.GetLine(w.mid, id, false), M = w.relMatrix(wall.lp, line.ObjectPlacement.value);
-    out.push({ id, guid: val(line.GlobalId), wall: wall.id, wallGuid: wall.guid, storey: wall.storey, offset: hostOffset(wall, M, Number(ps.Width) * w.unitMm), width: Number(ps.Width) * w.unitMm, height: Number(ps.Height) * w.unitMm, sill: M[14] + wall.baseOffset, lp: line.ObjectPlacement.value, kind: WALL_OPENING, ...readExtras(w, id) });
+    out.push({ id, guid: val(line.GlobalId), wall: wall.id, wallGuid: wall.guid, storey: wall.storey, offset: hostOffset(wall, M, Number(ps.Width) * w.unitMm), width: Number(ps.Width) * w.unitMm, height: Number(ps.Height) * w.unitMm, sill: M[14] + wall.baseOffset, lp: line.ObjectPlacement.value, kind: WALL_OPENING, ...readExtras(w, id), ...hostedFrom(w, id) });
   }
   return out;
 }
+/** MW.1653: an opening repeated from the host of a hosted wall carries the host opening's GlobalId. */
+const hostedFrom = (w, id) => { const from = w.readPset(id, 'CadCraft_HostedOpening')?.Source; return from ? { from: String(from) } : {}; };
+const notHosted = (o) => { if (o?.from) fail('hostwall.err.derived'); };
 function checkOpening(wall, o) {
   if (!(o.width >= 50 && o.height >= 50) || !Number.isFinite(o.offset) || !Number.isFinite(o.sill)) fail('wshape.err.nofit');
   if (o.offset < -0.5 || o.offset + o.width > wall.len + 0.5 || o.sill - wall.baseOffset < -0.5) fail('wshape.err.nofit');
@@ -312,8 +318,7 @@ function writeOpeningBody(w, id, wall, o) {
   let item;
   if (head) {   // MW.266: the outline in the wall's face plane (arcs as arcs), pushed through the wall; a curved wall: its sag too
     const k = arcOf(wall.a, wall.b, wall.bulge), deep = d + (k ? k.R - Math.sqrt(Math.max(0, k.R * k.R - o.width * o.width / 4)) : 0);
-    const prof = w.make('IFCARBITRARYCLOSEDPROFILEDEF', 'AREA', null, w.H(profileCurve(w, headPath(head, o.width, o.height))));
-    item = w.extrudeAt(prof, w.axisFrame([0, deep, 0], [0, -1, 0], [1, 0, 0]), 2 * deep);   // the profile's x runs along the wall, its y up
+    item = headBody(w, head, o.width, o.height, deep);   // MW.1647: shared with doors and windows
   } else {
     const cut = openingCut(wall, o, PROUD + lean);   // a curved wall: jambs along the radius (as its doors and windows)
     item = cut ? w.extrude(w.profile(cut), 0, o.height) : w.box(0, -d, 0, o.width, d, o.height);
@@ -352,6 +357,7 @@ export function changeWallOpening(guid, ch) {
   return op((w) => {
     const walls = readWalls(w), o0 = readWallOpenings(w, walls).find((x) => x.guid === guid);
     if (!o0) fail('wshape.err.nofit');
+    notHosted(o0);
     const wall = walls.find((x) => x.guid === o0.wallGuid), o = { ...o0 };
     for (const k of ['offset', 'width', 'height', 'sill']) if (Number.isFinite(c[k])) o[k] = c[k];
     for (const k of ['head', 'reveal', 'lintel']) if (k in c) o[k] = c[k];   // MW.266
@@ -374,6 +380,7 @@ export function changeWallOpening(guid, ch) {
 export function removeWallOpenings(guids) {
   return op((w) => {
     const walls = readWalls(w), list = readWallOpenings(w, walls).filter((x) => guids.includes(x.guid));
+    list.forEach(notHosted);
     if (list.length) w.dropProduct(list.map((x) => x.id));
     for (const st of new Set(list.map((x) => x.storey))) regenWalls(w, st, list.filter((x) => x.storey === st).map((x) => x.wallGuid));
     return { id: null, ids: [] };
@@ -387,6 +394,7 @@ export function openingToElement(guid, kind) {
   return op((w) => {
     const walls = readWalls(w), o = readWallOpenings(w, walls).find((x) => x.guid === guid);
     if (!o) fail('model.err.noopening');
+    notHosted(o);
     const wall = walls.find((x) => x.guid === o.wallGuid);
     w.dropProduct([o.id]);
     made ||= { guid: val(w.guid()), openingGuid: val(w.guid()) };
@@ -428,6 +436,8 @@ export function setWallShape(guid, changes) {
     return { id: wall.id, ids: [wall.id] };
   });
 }
+/** MW.1346: the same inside another op (sh3d-model.js). The caller brings the wall up to date. */
+export function setWallShapeIn(w, wall, changes) { applyShape(w, wall, structuredClone(changes)); }
 /** walls-shape-10: the same change on several walls as ONE undo step (Attach top / base and Slant from a view: pick walls, then the roof). */
 export function setWallsShape(guids, changes) {
   const ch = structuredClone(changes), list = [...guids];
@@ -583,6 +593,7 @@ function copyShape(w, src, dstGuid, { guidFor, attach = (g) => g, openings = [] 
     }
   }
   for (const o of openings.filter((x) => x.wallGuid === src.guid)) {
+    if (o.from && dst.hostTie) continue;   // MW.1653: the hosted copy takes these from its own host
     try { putOpening(w, dst, { offset: o.offset, width: o.width, height: o.height, sill: o.sill - src.baseOffset + dst.baseOffset, head: o.head, reveal: o.reveal, lintel: o.lintel }, guidFor(o.guid)); wrote = true; } catch (e) { if (!e.key) throw e; }
   }
   return wrote;
@@ -635,7 +646,7 @@ function afterMove(w, before, after, guids) {
     const A = before.find((x) => x.guid === o.wallGuid), B = after.find((x) => x.guid === o.wallGuid);
     if (!A || !B) continue;
     if (A.bulge || B.bulge) {   // a curved wall: the opening keeps its distance along the arc and is set square to it again
-      if (o.offset < -0.5 || o.offset + o.width > B.len + 0.5) fail('model.err.nofit');
+      if (!o.from && (o.offset < -0.5 || o.offset + o.width > B.len + 0.5)) fail('model.err.nofit');
       const hf = hostFrame(B, o.offset, o.width);
       w.movePlacement(o.lp, hf.x, hf.y, o.sill - B.baseOffset, hf.ang);
       writeOpeningBody(w, o.id, B, o);
@@ -646,7 +657,7 @@ function afterMove(w, before, after, guids) {
     const shift = same ? (B.a[0] - A.a[0]) * uA[0] + (B.a[1] - A.a[1]) * uA[1] : 0;
     const off = o.offset - shift;
     if (Math.abs(shift) > 1e-6) w.movePlacement(o.lp, off, 0, o.sill - B.baseOffset, 0);
-    if (off < -0.5 || off + o.width > B.len + 0.5) fail('model.err.nofit');
+    if (!o.from && (off < -0.5 || off + o.width > B.len + 0.5)) fail('model.err.nofit');   // MW.1653: a repeated opening is clipped again by wall-host.js
   }
 }
 

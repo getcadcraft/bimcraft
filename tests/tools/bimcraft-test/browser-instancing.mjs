@@ -16,7 +16,7 @@ const SHOTS = 'tmp/mw962';
 fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
-const FORCE = { minSaved: 0, minCount: 2, minGroup: 0 };
+const FORCE = { minSaved: 0, minCount: 2, minGroup: 0, minTris: 0 };
 
 const browser = await launch({ webgl: true, args: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] });
 const problems = [];

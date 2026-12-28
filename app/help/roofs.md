@@ -3,7 +3,7 @@ title: Roofs: a pitch for each wall, gables, sheds, barrel, mansard, glazed and 
 summary: Set each wall under a roof to pitched, gable end or none, use the hip, gable and shed presets, lift the roof with the plate height, add fascia and soffit, and draw single roof planes where the automatic roof doesn't fit.
 section: tasks
 order: 20
-keywords: gutter, gutters, downpipe, rainwater, eave overhang, glazing on roof planes, barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer, overhang per wall, eave per side, different overhangs
+keywords: gutter, gutters, downpipe, rainwater, eave overhang, glazing on roof planes, barrel roof, arched roof, vault, mansard roof, glazed roof, conservatory roof, glass roof, panes, glazing bars, rise, radius, change a roof, edit a roof, selected roof, roof properties, undo roof, roof, pitch, per wall, gable, gable end, shed, lean-to, hip, valley, ridge, plate height, heel, fascia, soffit, eave, rake, overhang, roof plane, porch roof, dormer, gable dormer, shed dormer, overhang per wall, eave per side, different overhangs, roof outline, reshape a roof, roof grips, draw the outline again, follow the walls again
 ---
 
 ## What you'll do
@@ -44,11 +44,39 @@ Pick the roof and **Properties** shows the same settings the Roof tool has: **Pi
 
 Each change is one undo step. Several changes to the same box one after another (type `6/12`, then `7/12`, then `8/12`) join into one step, so one {{key:Ctrl}}+{{key:Z}} puts back what the roof had before the series; changing a different box starts a new step.
 
+## Change the outline of a roof made from walls
+
+A roof made with {{ui:Roof}} takes its outline from the walls until you change it. Pick the roof with {{ui:Select}} on the level above its walls. The outline has grips:
+
+- Drag a square **corner** grip to move that corner, or a round **edge** grip to move the whole edge sideways.
+- {{key:Ctrl}} (or {{key:Alt}}) on an edge grip adds a corner there; drag it to make a new hip or valley.
+- Click a corner and press {{key:Delete}}, or drag it onto the next one, to remove it.
+
+The roof is made again with each change, and one {{ui:Undo}} takes the change back. A change that the roof cannot be made from (an outline that crosses itself, no pitched side left) is refused in words and nothing changes.
+
+**Draw the outline again** (in **Properties**) replaces the whole outline: the old one shows faint and catches the pointer, and you draw the new one with corners, **Rectangle**, **Pick walls** and **Arc**, as for a floor by outline. Arcs are short straight pieces. Finish with a click on the first corner, a double-click or {{key:Enter}}; {{key:Esc}} keeps the old outline.
+
+From the first change the roof has its **own outline**:
+
+- **Moving the walls leaves the roof where it is.** The walls do not move when you change the roof, either.
+- Slope, overhang and gable stay in the **Each wall** rows, now one row per edge of the roof's outline. A corner you add splits an edge, and both halves keep its settings; removing a corner keeps those of the edge before it. Gutter eaves, outlets and glazed planes move with their edges. After drawing the outline again, a new edge drawn along an old one keeps its settings and the others take the roof's.
+- A gable edge that is no longer on a wall still gets its gable wall: as thick as the nearest wall, starting at the top of the walls, under the edge.
+- Gutters, downpipes, framing, takeoff and sheets follow the new outline. A dormer or roof window that is no longer on a face of the roof is named after the change. It is not deleted: move it or undo.
+- Barrel, mansard and profile roofs take the new outline too. Their one set of slopes and their one overhang stay as before.
+- Copying, pasting and scaling take the outline along.
+- A material painted on one face of the roof can move to a neighbouring face after you add or remove a corner; check painted faces and paint again if needed.
+
+**Follow the walls again** goes back to the walls' outline. Settings of edges that lie along a wall come back to that wall; the status line says how many edges lost their own settings.
+
 ## Plate height, fascia and soffit
 
 - **Plate height** is where the roof planes meet the outside of the walls, measured from the level's floor. Leave it blank to sit the roof on the top of the walls; type a larger value for a raised heel.
 - **Fascia height** is the board along the eaves and up the rakes. Type `0` for none.
 - **Boxed eaves** puts a level soffit under each eave, from the wall to the back of the fascia.
+
+The Roof tool has the same choices before you place a roof: **Gable overhang** (empty = the same as the overhang), **Fascia**, **Fascia height** and **Soffit**.
+
+Barrel, mansard and profile roofs take a fascia board along each of their eaves and, where the eave stands out past the wall by 5 mm or more, a level soffit back to the wall. There is no soffit under a gable end. On these three shapes the board is fixed to the end of the roof's edge, so it stands its own thickness (38 mm) beyond the overhang; a half-round barrel has no eave and gets neither.
 
 Every plane meets its wall at the plate height, so walls with different pitches keep one plate line and their eaves end at different heights, as they would be framed.
 
@@ -72,7 +100,11 @@ A barrel roof gets a gutter along each of its two long eaves, and a mansard roof
 
 ### Keep the settings on the roof type
 
-When the roof has a type, **Keep on the roof type** saves the gutter shape, width, fall and downpipe settings with the type. New roofs of that type start with them; roofs already drawn keep their own, and you can change any roof on its own afterwards. The picked eaves and placed outlets belong to one roof and are not kept on the type.
+When the roof has a type, **Keep on the roof type** saves this roof's eaves (overhang, gable overhang, fascia height and soffit) and its gutter shape, width, fall and downpipe settings with the type. New roofs of that type start with them, and choosing the type in the Roof tool fills the tool's boxes, which you can still type over. Roofs already drawn keep their own. The picked eaves and placed outlets belong to one roof and are not kept on the type.
+
+**Apply to roofs of this type** sets the eaves and gutters of every roof of the type from the type, in one {{ui:Undo}} step, and says how many roofs changed. Anything the type does not set stays as the roof has it. A wall or edge with its own overhang keeps it, and the status line says how many do.
+
+The roof type editor (**Edit the type…**) has the four eave fields; an empty box, or **Not set**, leaves that one to the roof. The **Roof types** schedule lists the types that set eaves. The type carries them in the IFC file.
 
 An assistant or script can put the same gutters on a roof it adds: see [assistants](topic:assistants). It sets the gutter shape, width, fall and downpipe, and the level the downpipes end at; picking eaves and placing outlets stay in Properties.
 
@@ -140,10 +172,20 @@ The automatic pitched roof does not take glazing; for a conservatory draw a roof
 
 1. On the level whose walls the plane sits on, open {{ui:Build}} and choose {{ui:Roof plane}}.
 2. Type the **Pitch** and, if it isn't the top of the walls, the **Eave height**.
-3. Click the corners. The first side you draw is the eave; the plane rises from it towards the rest of the shape.
+3. Click the corners. The first side you draw is the eave; the plane rises from it towards the rest of the shape. The row also has **Rectangle** (the first side, along the plan's horizontal from your first click, is the eave) and **Pick walls** (the first wall you pick gives the eave), and **Arc** for the next edge, as for [a floor by outline](topic:floors-by-outline-and-ramps).
 4. Click the first corner again, double-click, or press {{key:Enter}} to finish. {{key:Esc}} drops the corners.
 
 A roof plane doesn't follow the walls. Pick it on the level above (click inside it) to change its pitch, eave height or thickness, or press {{key:Delete}} to remove it.
+
+### Reshape the outline
+
+With {{ui:Select}}, pick the plane on the level above its walls. Drag a square corner grip or a round edge grip; {{key:Ctrl}} on an edge grip adds a corner, and a clicked corner with {{key:Delete}} removes it. The pitch and the eave height stay, the first side stays the eave and the slope is worked out again from the new outline. A glazed plane stays four corners at right angles: a drag that would break that is refused with the reason. A roof made with {{ui:Roof}} is reshaped as in [Change the outline of a roof made from walls](topic:roofs#change-the-outline-of-a-roof-made-from-walls).
+
+### Draw the outline again
+
+Pick the plane on the level above its walls and press {{ui:Draw the outline again}} in **Properties**. BimCraft goes to the level of the walls and starts the Roof plane tool, with the old outline as a faint line that catches the pointer. **The first edge you draw is the eave** (with **Rectangle**, the side where the old eave was is taken; with **Pick walls**, the first wall you pick). Finish, and the plane has the new outline with the same pitch and eave height, and you are back on the level you came from; one {{ui:Undo}} takes it back.
+
+A new outline is refused, and your sketch kept, when its first edge faces another way than the old eave (more than 45 degrees) or has corners below it, when it crosses itself, or when a glazed plane would no longer be a rectangle. {{key:Esc}} keeps the old outline. A pinned plane is not redrawn.
 
 ## Add a dormer
 
@@ -158,8 +200,11 @@ Pick it to change its kind, width, front wall, pitch or overhang in **Properties
 
 ## What's saved
 
-Roofs are IFC roofs made of one roof slab per plane, gable walls, one fascia member and one soffit covering. A barrel roof is a `BARREL_ROOF` with one arched slab and its end walls; a mansard is a `MANSARD_ROOF` with a slab for every slope. A glazed roof is a plate for every pane and one member holding all the bars. Shape and glazing settings are saved with the roof, so your own file opens again with the same roof. The roof carries its ridge, hip, valley, eave and rake lengths, and its areas, for takeoffs. A roof plane is an IFC roof with one slab.
+Roofs are IFC roofs made of one roof slab per plane, gable walls, one fascia member and one soffit covering. A barrel roof is a `BARREL_ROOF` with one arched slab and its end walls; a mansard is a `MANSARD_ROOF` with a slab for every slope. A glazed roof is a plate for every pane and one member holding all the bars. Shape and glazing settings are saved with the roof, so your own file opens again with the same roof. A roof with its own outline keeps the outline's corners with the roof in the file (an older BimCraft keeps them when it saves, but draws the roof from the walls again if it changes it). The roof carries its ridge, hip, valley, eave and rake lengths, and its areas, for takeoffs. A roof plane is an IFC roof with one slab.
 
 :::tip
 Undo takes back any roof change in one step, including a preset that changes every wall.
 :::
+
+## Shape a flat roof
+A flat roof drawn by outline takes shape points and fold lines, for falls in the deck itself: see [Shape the slab](topic:floors-by-outline-and-ramps#shape-the-slab). Sloped roof planes take no shape points.

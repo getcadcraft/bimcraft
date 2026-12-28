@@ -3,7 +3,7 @@ title: Circuits, the panel schedule and voltage drop
 summary: Make circuits that belong to a panel, each with its breaker, its cable and the devices it feeds; read the panel schedule that comes from them; check the load against the breaker, the voltage drop and the wire size; and save them in the IFC file as real circuit objects.
 section: tasks
 order: 28
-keywords: circuit, electrical circuit, breaker, circuit breaker, protective device, cable, wire size, conductor, voltage drop, ampacity, current-carrying capacity, panel schedule, distribution board, load, amps, phase, IfcDistributionCircuit, IfcProtectiveDevice, IfcCableSegment, copper, aluminium, AWG, mm2, aluminum
+keywords: outage, what goes dark, breaker off, emergency load, standby supply, rooms with no lighting, circuit, electrical circuit, breaker, circuit breaker, protective device, cable, wire size, conductor, voltage drop, ampacity, current-carrying capacity, panel schedule, distribution board, load, amps, phase, IfcDistributionCircuit, IfcProtectiveDevice, IfcCableSegment, copper, aluminium, AWG, mm2, aluminum
 ---
 
 ## What you'll do
@@ -78,6 +78,29 @@ Open {{ui:Limits and capacity table}}, say what your table is, and type or paste
 
 With a table, a wire that carries less than its breaker's rating is a problem, and a proposed size also carries the breaker's rating. Without one, BimCraft says so: sizes are judged on voltage drop only, and the capacity is not checked.
 
+## What goes dark
+
+Before you switch off a breaker, or to see what a fault would cost, ask what loses its supply. Nothing in the model changes: it only reads.
+
+**First say what matters.** Both are your own ticks; BimCraft guesses neither.
+
+- Select a device. In {{ui:Properties}} tick {{ui:Emergency load}} for an exit sign, a fire alarm panel or whatever else must keep working.
+- Click a circuit in the schedule and tick {{ui:Standby supply}} if a battery or generator feeds it, and say which. To cover every circuit of a panel, select the panel and tick {{ui:Standby supply}} in {{ui:Properties}}.
+
+**Then look.** Under the Circuits tab open {{ui:Outage}}. Tick breakers, or {{ui:Whole panel}}. You get:
+
+- the devices that are cut, by room, with their watts, highlighted in the model;
+- **Rooms with no lighting**: a room is listed when it has luminaires and every one of them is cut. A luminaire on a standby supply still counts as lit, and an exit sign is not room lighting;
+- the total load cut;
+- the emergency loads without a standby supply, and those on one;
+- the devices that are on no circuit (they are never counted as cut).
+
+Below the result is the list of **emergency loads on circuits without standby supply**, whether or not anything is ticked. The same entries appear in the Problems panel as notes once the Circuits tab has been opened, each pointing at its device. {{ui:Save CSV}} writes both lists.
+
+**What is not counted.** A panel fed from another panel is not followed: switching off the upstream one does not darken it here. A standby supply is taken at your word: its size, how long it lasts and whether it starts are not checked. Devices and circuits of linked models are not included. Nothing here says that an installation complies with a rule.
+
+Your assistant and Python scripts can ask the same with `electrical_outage`, for example `cc.electrical_outage(circuits=[guid])` or `cc.electrical_outage(panel=guid)`.
+
 ## What is in the IFC file
 
 Save as IFC and the circuits are objects another program can read:
@@ -87,11 +110,13 @@ Save as IFC and the circuits are objects another program can read:
 - the cable is an IfcCableSegment with its conductor's cross-section, its material and its length; a port joins it to the breaker. With a makeup, its number of cores is the conductors of one set times the sets, and there is one record for the phase, neutral and earth conductors, with the kind and the makeup's name;
 - the panel has an electrical IfcDistributionSystem made of its circuits, serving the building.
 
+Your two ticks are saved too: `Emergency` on a device, `Standby` and `StandbyKind` on a circuit or a panel, in the CadCraft property sets. Nothing is written until you tick.
+
 Each device still carries its circuit number as text, so older files and other schedules read as before.
 
 ## Let your assistant do it
 
-With an assistant connected (Settings, Assistants, with edits allowed) you can ask for it in words: "make circuits from the labels on panel P1, give the socket circuits 16 A breakers and 2.5 mm² copper, then check them". The tools are `circuits_list`, `circuits_check`, `panel_schedule_get`, `circuit_add`, `circuit_change`, `circuit_devices_set`, `circuits_delete`, `circuits_convert` and `circuit_settings_set`. Each edit is one undo step, and `circuits_check` says which checks it ran and how.
+With an assistant connected (Settings, Assistants, with edits allowed) you can ask for it in words: "make circuits from the labels on panel P1, give the socket circuits 16 A breakers and 2.5 mm² copper, then check them". The tools are `circuits_list`, `circuits_check`, `panel_schedule_get`, `circuit_add`, `circuit_change`, `circuit_devices_set`, `circuits_delete`, `circuits_convert`, `circuit_settings_set` and `electrical_outage` (which only reads). Each edit is one undo step, and `circuits_check` says which checks it ran and how.
 
 :::warning
 This is a design aid, not an approval. Loads are the devices' planning figures until you type real ones, no diversity is applied, the cable's route is an estimate until you type its length, and the current-carrying capacity is only as good as the table you enter. The electrician or engineer sizes the installation and checks the code.

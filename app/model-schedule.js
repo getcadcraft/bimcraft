@@ -23,22 +23,22 @@ import { headArea } from './opening-heads.js';   // MW.266
 import { cutFor } from './quantities/junctions.js';   // 0.10 BK.42 (bk-measure-10)
 import { thicknessText, thicknessKey } from './wall-taper.js';   // FX.1069: a tapered wall says "300 to 450" in the walls schedule
 
-export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null, numbers = null, cut = null, fmtVol = null }) {   // numbers (MW.492): Map(element id → element number); the walls schedule gets the column   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
+export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy = 'reported', sideOf = null, measure = null, numbers = null, cut = null, fmtVol = null, cutKey = 'cutter.sch.cut' }) {   // numbers (MW.492): Map(element id → element number); the walls schedule gets the column   // measure: BK.42, the project's method (quantity-schedules.js measureCtx); none = the default
   // 0.9 D8.12-C: a wall reported as another class (a panel, a covering) is counted as that, not as a wall (unless the working style counts the drawn class)
   const away = (x, re) => countBy !== 'drawn' && snap.reported?.get(x.id) && !re.test(snap.reported.get(x.id).cls);
-  snap = { ...snap, walls: snap.walls.filter((w) => !away(w, /^IfcWall/)), openings: snap.openings.filter((o) => !away(o, /^Ifc(Door|Window)/)) };
+  snap = { ...snap, walls: snap.walls.filter((w) => !away(w, /^IfcWall/)), openings: snap.openings.filter((o) => !away(o, /^Ifc(Door|Window)/)), curtainOpenings: (snap.curtainOpenings || []).filter((o) => !away(o, /^Ifc(Door|Window)/)) };
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);   // GH.3-A: a length column says its unit when the cells do not (every unit but feet-inches)
   const levelName = (id) => snap.levels.find((l) => l.id === id)?.name || '';
   const levelIx = (id) => snap.levels.findIndex((l) => l.id === id);
   const byMark = (a, b) => String(a.mark).localeCompare(String(b.mark), undefined, { numeric: true });
   const wallOf = new Map(snap.walls.map((w) => [w.id, w]));
   const opening = (kind) => {
-    const list = [...snap.openings.filter((o) => o.kind === kind), ...(kind === 'window' ? snap.roofWindows || [] : [])].sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || byMark(a, b));
+    const list = [...snap.openings.filter((o) => o.kind === kind), ...(kind === 'window' ? snap.roofWindows || [] : []), ...snap.curtainOpenings.filter((o) => o.kind === kind)].sort((a, b) => levelIx(a.storey) - levelIx(b.storey) || byMark(a, b));
     // 0.14 MW.153: two columns more, only when a window of the model stands out from its wall (a curved wall draws it flat)
     const proj = (o) => (kind === 'window' && o.project && !wallOf.get(o.wall)?.bulge ? o.project : null);
     const projecting = list.some(proj);
     const head = [t('model.sch.mark'), t('model.ot.type'), H(t('model.ot.width')), H(t('model.ot.height')), ...(kind === 'window' ? [H(t('model.ot.sill'))] : []), t('model.level'), t('model.sch.wall'), ...(projecting ? [t('proj.title'), H(t('proj.f.out'))] : [])];
-    const rows = list.map((o) => [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), fmtLen(o.width), fmtLen(o.height), ...(kind === 'window' ? [fmtLen(o.sill)] : []), levelName(o.storey), o.roofWindow ? t('model.roof') : wallTypeName(wallOf.get(o.wall)), ...(projecting ? [proj(o) ? t('proj.kind.' + proj(o).kind) : '', proj(o) ? fmtLen(proj(o).out) : ''] : [])]);
+    const rows = list.map((o) => [o.mark, openingTypeName(openingType(o.typeKey) || { key: o.typeKey }), fmtLen(o.width), fmtLen(o.height), ...(kind === 'window' ? [fmtLen(o.sill)] : []), levelName(o.storey), o.curtain ? t('curtain.infill.system', { n: o.system }) : o.roofWindow ? t('model.roof') : wallTypeName(wallOf.get(o.wall)), ...(projecting ? [proj(o) ? t('proj.kind.' + proj(o).kind) : '', proj(o) ? fmtLen(proj(o).out) : ''] : [])]);
     const nums = list.map((o) => [o.width, o.height, o.sill, ...(proj(o) ? [proj(o).out] : [])]);
     if (numbers && numbers.size) { head.push(t('schedule.col.elnum')); rows.forEach((r, i) => r.push(numbers.get(list[i].id) || '')); }   // MW.492: the Element number column, last
     return { head, rows, nums, total: [t('model.sch.count', { n: list.length })], ids: list.map((o) => [o.id]) };   // ids: the elements of each row (BK.94: optional classification columns)
@@ -77,13 +77,18 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
   if (cut && cut.size && fmtVol) {
     const of = (ids, k) => ids.reduce((s, i) => s + (cut.get(i)?.[k] || 0), 0);
     const all = wl.flatMap((g) => g.ids);
-    walls.head.push(t('cutter.sch.cut'), t('cutter.sch.net'));
+    walls.head.push(t(cutKey), t('cutter.sch.net'));
     walls.rows.forEach((r, i) => { const has = wl[i].ids.some((id) => cut.has(id)); r.push(has ? fmtVol(of(wl[i].ids, 'cut')) : '', has ? fmtVol(wl[i].ids.reduce((s, id) => s + (cut.get(id)?.net || 0), 0)) : ''); });
     walls.total.push(fmtVol(of(all, 'cut')), '');
+    if (all.some((id) => cut.get(id)?.add > 0)) {   // MW.1522: what solids add, beside what they take
+      walls.head.push(t('cutter.sch.added'));
+      walls.rows.forEach((r, i) => r.push(wl[i].ids.some((id) => cut.get(id)?.add > 0) ? fmtVol(of(wl[i].ids, 'add')) : ''));
+      walls.total.push(fmtVol(of(all, 'add')));
+    }
   }
   // MW.1147: one row worked out again for only some of its walls (the walls of one type that carry different classification codes): every figure the row
   // shows, from those walls alone. Hidden: the schedule's own shape does not change.
-  const elnumAt = walls.head.indexOf(t('schedule.col.elnum')), cutAt = walls.head.indexOf(t('cutter.sch.cut'));
+  const elnumAt = walls.head.indexOf(t('schedule.col.elnum')), cutAt = walls.head.indexOf(t(cutKey));
   const partRow = (i, ids) => {
     if (!wl[i]) return null;   // a row that is not one of this schedule's (rows of an opened file merged in)
     const g = wl[i], set = new Set(ids), own = ids.map((id) => perWall.get(id)).filter(Boolean);
@@ -92,6 +97,8 @@ export function schedules(snap, loops, { fmtLen, fmtArea, t, unit = '', countBy 
     row[2] = String(n); row[3] = fmtLen(sm('len')); row[4] = fmtArea(sm('gross')); row[5] = fmtArea(sm('ded')); row[6] = fmtArea(sm('area'));
     if (elnumAt >= 0) { const nn = ids.map((x) => numbers?.get(x)).filter(Boolean).sort((a, b) => Number(a) - Number(b)); row[elnumAt] = nn.length > 6 ? nn.slice(0, 6).join(', ') + ' +' + (nn.length - 6) : nn.join(', '); }
     if (cutAt >= 0 && cut && fmtVol) { const has = ids.some((id) => cut.has(id)); row[cutAt] = has ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.cut || 0), 0)) : ''; row[cutAt + 1] = has ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.net || 0), 0)) : ''; }
+    const addAt = walls.head.indexOf(t('cutter.sch.added'));
+    if (addAt >= 0 && cut && fmtVol) row[addAt] = ids.some((id) => cut.get(id)?.add > 0) ? fmtVol(ids.reduce((s, id) => s + (cut.get(id)?.add || 0), 0)) : '';
     return { cells: row, vals: { count: n, length: sm('len'), net: sm('area'), gross: sm('gross'), deductions: sm('ded') }, deductIds: snap.openings.filter((o) => set.has(o.wall)).map((o) => o.id), };
   };
   Object.defineProperty(walls, 'part', { value: partRow, enumerable: false });

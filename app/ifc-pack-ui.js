@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * ifc-pack-ui.js — "Save a copy as" in the File panel: the open IFC model, with every change, as .ifczip, .ifcxml, JSON, SQLite or HDF5 (ifc-pack.js).
- * A copy: the document keeps its name and its unsaved changes stay marked. IFC XML is IFC4 or IFC4x3, so an IFC2X3 model is moved
- * to IFC4 in the copy (and that is said).
+ * A copy: the document keeps its name and its unsaved changes stay marked. IFC XML keeps the model's schema: IFC2X3 is written in
+ * the IFC2x3 form of ifcXML, IFC4 and IFC4x3 in theirs.
  *
  *   const pack = mountPackSave({ ST, ui, status, guard, schemaPick, fileHost, root }); pack.sync();   (fileHost is read when saving)   // after the open model changed
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
-import { fileSchemaName, convertForSave, problemText } from './ifc-schema-pick.js';
 import { tidyForExport } from './ifc-export-tidy.js';
+import { stampedIfc } from './checksum/notice.js';
 
 export function mountPackSave(env) {
   const { ST, ui, status, guard, schemaPick, root } = env;
@@ -20,13 +20,8 @@ export function mountPackSave(env) {
     status(t('ifcpack.writing'));
     let bytes = tidyForExport(ST.editor.save()).bytes;
     if (schemaPick.needed()) { const c = await schemaPick.convert(bytes); if (!c) { status(t('save.cancelled')); return false; } bytes = c.bytes; }
+    if (kind === 'ifczip') bytes = await stampedIfc(bytes, status);   // MW.1726: the IFC inside the zip carries its checksum
     const said = [];
-    if (kind === 'ifcxml' && fileSchemaName(bytes) === 'IFC2X3') {
-      const c = await convertForSave(bytes, 'IFC4');
-      if (c.refused) { status(t('ifcpack.no4', { why: c.problems.slice(0, 3).map(problemText).join(' ') }), true); return false; }
-      bytes = c.bytes;
-      said.push(t('ifcpack.up4'));
-    }
     const { packIfc } = await import('./ifc-pack.js');
     const base = String(ST.ifcName || 'model').replace(/\.[^.]+$/, '');
     // the two databases take longer on a large model and hold the page: the busy card first, painted, then the work
@@ -57,11 +52,15 @@ export function mountPackSave(env) {
         el('option', { value: 'ifcxml' }, t('ifcpack.ifcxml')),
         el('option', { value: 'ifcjson' }, t('ifcpack.ifcjson')),
         el('option', { value: 'sqlite' }, t('ifcpack.sqlite')),
-        el('option', { value: 'hdf5' }, t('ifcpack.hdf5')));
+        el('option', { value: 'hdf5' }, t('ifcpack.hdf5')),
+        // MW.1340: linked data, a city model and a 3D model, each with its own choices (copyas-ui.js)
+        ...['jsonld', 'cityjson', '3dm'].map((f) => el('option', { value: f }, t('copyas.format.' + f))));
       sel.addEventListener('change', () => {
         const kind = sel.value;
         sel.value = '';
-        if (kind && ST.mode === 'ifc' && ST.editor) guard(() => save(kind));
+        if (!kind || ST.mode !== 'ifc' || !ST.editor) return;
+        if (['jsonld', 'cityjson', '3dm'].includes(kind)) guard(async () => (await import('./copyas-ui.js')).saveCopyAs({ ST, format: kind, models: env.models, status, download: (name, data, type) => env.fileHost.download(data, name, type) }));
+        else guard(() => save(kind));
       });
       at.after(sel);
     },

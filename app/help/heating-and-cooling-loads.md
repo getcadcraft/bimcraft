@@ -59,7 +59,7 @@ An air layer is worked out like any other layer, from the conductivity you type 
 - **Paste a column of U-values** from a spreadsheet into a U-value cell: they go down from that row, one per line, and the whole paste is one {{ui:Undo}} step. One bad value (outside 0 to 20) refuses the whole paste.
 - **A row with no U-value anywhere** is marked, and the line above the table counts them. The loads do not leave these out: they use a typical value (wall 0.3, roof 0.2, floor 0.25, window 1.4, door 1.6 W/m²K) until you type one.
 - **Filters** by level, kind, facing and room narrow the rows and the totals. {{ui:Download CSV}} and a sheet or layout take the same rows as the table.
-- Not listed: the zone of a room, frame share and solar factor of glazing, and neighbouring rooms that are unheated, because the loads do not model them. Curved walls and linked models are untested; thermal bridges are not rows.
+- Not listed: the zone of a room, frame share and solar factor of glazing, and neighbouring rooms that are unheated, because the loads do not model them. Curved walls are untested, and rooms of linked models have no envelope rows; thermal bridges are not rows.
 
 ## Room loads schedule
 
@@ -70,12 +70,40 @@ An air layer is worked out like any other layer, from the conductivity you type 
 - **The values are kept in the file**, in a property set named CadCraft_RoomLoads on each room (IfcSpace), so they travel with the IFC and are there the next time you work out the loads. The heating temperature, cooling temperature and air changes are also written into the standard set Pset_SpaceThermalRequirements (SpaceTemperatureWinterMin, SpaceTemperatureSummerMax, MechanicalVentilationRate), so other programs read them; a file that has only the standard set is read too, and CadCraft_RoomLoads wins where a room has both. Clearing a box takes both out.
 - **Fahrenheit.** With feet and inches (or inches) as the project unit, the two temperature columns are in degrees Fahrenheit, with their limits (heating 41 to 95 °F, cooling 59 to 95 °F); the file keeps degrees Celsius.
 - **CSV.** {{ui:CSV}} in the Schedules panel saves the Room loads schedule like any other, with the headings in the units shown.
-- **Rooms of a linked model** are listed after your own, with the link's name in brackets. They are read only: the values are the ones that file holds (the project's, grayed, where it has none). Their loads are worked out in that model, so heat loss and cooling peak show a dash.
+- **Rooms of a linked model** are listed after your own, with the link's name in brackets, with their heat loss and cooling peak. See [Rooms of linked models](topic:heating-and-cooling-loads#rooms-of-linked-models).
+
+**Room loads in detail, sheets and scripts.** The Schedules list also has {{ui:Room loads in detail}}: what each room's load is made of, in watts. For heating: the loss through the fabric, to the ground, by ventilation, and the total. For cooling: the gain through the fabric, by ventilation, from people, lighting, equipment and the sun, the peak, and the hour of the sun's peak (blank until the sun is worked out), with a total line. {{ui:CSV}} saves it. Both tables can be placed on a sheet from the sheet's list of drawings, under schedules. A sheet shows the loads as last worked out: after changing the model, work them out again. When they have not been worked out since the model was opened, the tables are not offered and a placed one is not drawn. A script or an assistant reads the same figures, the project inputs and the totals:
+
+```python
+import cadcraft as cc
+r = cc.room_loads_get()          # storey="Level 1" for one level
+if r["worked_out"]:
+    for room in r["rooms"]:
+        print(room["name"], room["heat"]["total"], room["cool"]["total"])
+else:
+    print(r["message"])
+```
+
+## Mark a result as checked
+
+A person who has looked through a result can put their name to it: {{ui:Mark as checked}}, then type the name (the one used last is filled in) and, if wanted, a note. The line then reads who checked it and on which day (the day in your own time zone), and the report starts with that line. The name is what was typed here: a record, not a proof of identity and not a professional seal.
+
+The mark stays while the figures stay the same. They are compared to six significant digits, so working the same model out again keeps the mark, and a figure that changes makes the line read that it was checked before the result changed, with the old name and date. Putting the change back (or one {{ui:Undo}}) brings the mark back. After opening a file, the line says it cannot be compared until the result has been worked out in this session. {{ui:Remove the mark}} takes it off. Marking and removing are each one {{ui:Undo}} step, and the mark is saved inside the IFC file, so it goes wherever the file goes.
+
+For the room loads, the line and the button are under the Room loads schedule and in the Heating and cooling section. The figures marked are each room's heat loss and cooling peak and the totals of this model; rooms of linked models are left out. The line is at the top of the room loads on a sheet and in the CSV. The record is in the set CadCraft_RoomLoadsCheck on the project. Some inputs are kept in this browser and not in the file (the project temperatures, air changes and gains, and typed conductivities), and the sun used for the cooling peak is worked out in the session: on another computer, or with other inputs, the loads can differ, and the mark then reads that the result changed. The loads also follow the model only when they are worked out again, so work them out again after changing walls or windows.
 
 ## Heating
 
 - **Heat loss** = Σ U × A × (inside − outside) for everything to outside + Σ U × A × (inside − ground) for floors on the ground + 0.335 × air changes an hour × the room's volume × (inside − outside). 0.335 Wh per m³ per kelvin is air's density (1.2 kg/m³) times its heat capacity (1005 J/kgK).
 - **Heating a year** = (the room's loss per degree to outside, through the fabric and the air, plus its ground loss scaled to the same difference) × the **degree-days** × 24 ÷ 1000, in kWh. Type the degree-days for the place, or {{ui:Read degree-days from a CSV…}} (one row per day or month; the last number in each row is added up). Use degree-days to the base temperature your source uses: that base already allows for the free heat of people, lights and the sun.
+
+## Outdoor air at units
+
+When a unit states [outdoor air](topic:mep-equipment), the section adds a line {{ui:Outdoor air at units}} under the total of all rooms, and a {{ui:Heating plant total}}: the rooms' heat loss plus that line. The rooms' own figures do not change. The heating value of a unit is used where it states one. The Room loads schedules and their CSV say the same two lines; there the plant total is that sheet's heat total plus the units.
+
+**Count fresh air once.** A room's air changes and a unit's outdoor air are not linked to each other, so the same air can be counted twice. When units state outdoor air and a room has more than 0.3 air changes an hour, the section says so: set the rooms' air changes to leakage only.
+
+It is sensible heat only: no heat recovery and no humidity. Units in linked models are not counted, and the figure is not written to the EnergyPlus file. The load figures of a unit and of the building follow the project's design temperatures as they are typed. Designer is responsible for confirming values.
 
 ## Cooling
 
@@ -93,6 +121,20 @@ Under the table, **Show on the model** colors every room by one load: **Heat los
 - Choose **Off** (or **Off** in the Color tab) to return to the model's own colors. Showing the scale does not change the model.
 
 Like the rest of this topic it is a design aid, not a compliance calculation.
+
+## HVAC workflow: zones, Modelica, air side
+
+Under the loads, **HVAC workflow** makes zones from the rooms, the heating system from the model's boiler, pump and heating pipes, and a Modelica model of it (Buildings, IBPSA or AixLib), with a quick check by BimCraft's own solver.
+
+**Air side and cooling** sizes an air handler with a cooling coil, a fan, the supply duct and one branch with a damper per zone from the cooling loads. Type the supply air and room temperatures, the summer outside air, the fresh air per m² and the chiller COP. It gives each zone's supply air and duct size, the coil's total and sensible power and the water it condenses, the fan and chiller power, its own Modelica text, a 24 hour cooling check and **Supply air** under **Show on the model**. A design aid: an engineer checks it. The Modelica text is not run here.
+
+## Rooms of linked models
+
+(In the lab.) The rooms (IfcSpace) of a loaded linked model are worked out from that file's own walls, windows, roofs and floors, with the project inputs above, and listed under the link's name in this section and in the Room loads schedule. Their cooling peaks include the sun where your model is, turned as the link is placed. The linked file is only read. See [Loads of linked rooms](topic:linked-models-for-services#loads-of-linked-rooms).
+
+## Show the shell
+
+Tick {{ui:Show the shell}} under the rooms' table to draw over the 3D view the surfaces the loads use: walls, windows, doors, floors and roofs on the room side, colored by kind and by what lies beyond. Point at one to read it; click it or a room's row to see that room only. See [Show the shell](topic:linked-models-for-services#show-the-shell).
 
 ## What it leaves out
 

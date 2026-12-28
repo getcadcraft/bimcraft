@@ -91,6 +91,9 @@ export function modelAdvice(m, cap = 40) {
   const out = [], per = {};
   const put = (kind, items, id, label) => { for (const [what, vars] of items) { per[kind] = (per[kind] || 0) + 1; if (per[kind] > cap) return; out.push({ code: 'advice.' + kind + '.' + what, kind, vars, part: String(id || '') + '|' + JSON.stringify(vars), about: id ? [{ kind: 'element', id: String(id), label: label || '' }] : [] }); } };
   for (const s of m.stairs || []) { if (s.kind === 'spiral') put('spiral', [...stairAdvice(s).filter(([c]) => c === 'riser'), ...spiralAdvice(s)], s.guid, 'Stair'); else put('stair', stairAdvice(s), s.guid, 'Stair'); }   // i18n-ignore: IFC names
+  // MW.1182: a foot or a floor that was asked to stand on the ground and found none, and a stair the ground has buried
+  for (const s of m.stairs || []) if (s.groundFoot && (s.footState === 'noground' || s.footState === 'buried')) put('stair', [[s.footState, {}]], s.guid, 'Stair');
+  for (const f of m.floors || []) if (f.ground?.state === 'noground') put('floor', [['noground', {}]], f.guid, 'Floor');   // i18n-ignore: an IFC name
   for (const c of m.columns || []) put('column', columnAdvice(c, c.h), c.guid, 'Column');
   for (const r of m.ramps || []) put('ramp', rampAdvice(r), r.guid, 'Ramp');
   for (const o of m.openings || []) put('opening', openingAdvice(o), o.guid, o.kind === 'window' ? 'Window' : 'Door');

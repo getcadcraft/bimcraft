@@ -11,7 +11,7 @@ import { openingType, openingTypeName } from './model-openings.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen } from './model-units.js';
 
-const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'stairs', 'ramps', 'railings', 'roofs'];
+const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'stairs', 'ramps', 'railings', 'roofs', 'placed'];
 
 export function mountElementPaste(ctx) {
   const { MS, S, root, host, ed, commit, picked, passesEdit, selectedKeys, show, exts } = ctx;
@@ -23,7 +23,7 @@ export function mountElementPaste(ctx) {
     if (!ed()) return null;
     const p = picked(), keys = selectedKeys();
     if (!p.count || passesEdit(p)) return null;   // only placed library items: bimcraft.js copies those
-    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [], stairs: [], ramps: [], railings: [], roofs: [] };
+    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [], stairs: [], ramps: [], railings: [], roofs: [], placed: [] };
     let left = Math.max(0, keys.length - p.count);
     for (const d of p.derived) {
       if (d.kind === 'floor') spec.floors.push(d.guid);
@@ -37,6 +37,7 @@ export function mountElementPaste(ctx) {
       else if (q.it.kind === 'stair') spec.stairs.push(q.it.guid);   // MW.1064
       else if (q.it.kind === 'ramp') spec.ramps.push(q.it.guid);
       else if (q.it.kind === 'railing') spec.railings.push(q.it.guid);
+      else if (q.it.kind === 'family' && q.it.e?.points) spec.placed.push(q.it.guid);   // MW.1657
       else left++;
     }
     const data = collectDrawn(new ModelWriter(ed().W, ed().api, ed().mid), spec);

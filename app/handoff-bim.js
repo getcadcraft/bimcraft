@@ -6,7 +6,7 @@
  *   bimHandoff({ scene, entries, matrixOf, name, appVersion, glb? }) → async (settings, { w, h }) → package { manifest, files }
  *     scene(settings) = the dialog's scene (render-bim.js bimScene + lamps), entries = the open models (what Export › USD gets),
  *     matrixOf(mi) = viewer.modelMatrix.
- *     glb() → {lamps, site, names} (what openRender / exportGlb already have): with { glb: true } the package also holds scene.glb.
+ *     glb(settings) → {lamps, site, names, camera, sun, repeats (MW.1700)} (what openRender / exportGlb already have): with { glb: true } the package also holds scene.glb.
  *   stageMatrix(entry, matrixOf) → the 4×4 that takes the viewer's Y-up scene to the composed USD stage world (docs/USD-CONVENTIONS § 2).
  *
  * The USD is bimUsd's (usd-bimcraft.js): Z up, each Site's own transform takes the viewer's coordinates back to the IFC file's. The
@@ -65,7 +65,7 @@ export function bimHandoff({ scene, entries, matrixOf = () => null, name = 'mode
       let extra = {};
       if (wantGlb && glb) {
         // the glTF half of "Open in …" (0.6 DC.22's For rendering file): the same scene, lamps and looks, written by glb-bim.js
-        const ctx = await glb();
+        const ctx = await glb(settings);
         extra = { 'scene.glb': (await sceneGlb(sc, { settings, ...ctx })).bytes };
       }
       return buildPackage({ manifest, usd: data, ies: manifest.iesFiles, extra });

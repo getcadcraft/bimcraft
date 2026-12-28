@@ -9,7 +9,7 @@ import { copyToLevels } from './copy-to-levels.js';
 import { openingType, openingTypeName } from './model-openings.js';
 import { fmtLen } from './model-units.js';
 
-const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'runs'];
+const KINDS = ['walls', 'openings', 'niches', 'columns', 'beams', 'floors', 'ceilings', 'runs', 'placed'];
 
 export function mountCopyToLevels(ctx) {
   const { MS, S, root, host, commit, picked, selectedKeys, show, exts } = ctx;
@@ -18,7 +18,7 @@ export function mountCopyToLevels(ctx) {
   /** The picked things, sorted for copy-to-levels.js. */
   function read() {
     const p = picked(), keys = selectedKeys();
-    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [], runs: [] };
+    const spec = { walls: p.walls, openings: p.openings, columns: [], beams: [], floors: [], ceilings: [], runs: [], placed: [] };
     let left = Math.max(0, keys.length - p.count);
     for (const d of p.derived) {
       if (d.kind === 'floor') spec.floors.push(d.guid);
@@ -29,9 +29,10 @@ export function mountCopyToLevels(ctx) {
       if (q.it.kind === 'column') spec.columns.push(q.it.guid);
       else if (q.it.kind === 'beam') spec.beams.push(q.it.guid);
       else if (q.it.kind === 'mep') spec.runs.push(q.it.guid);
+      else if (q.it.kind === 'family' && q.it.e?.points) spec.placed.push(q.it.guid);   // MW.1657
       else left++;
     }
-    const n = spec.walls.length + spec.openings.length + spec.columns.length + spec.beams.length + spec.floors.length + spec.ceilings.length + spec.runs.length;
+    const n = spec.walls.length + spec.openings.length + spec.columns.length + spec.beams.length + spec.floors.length + spec.ceilings.length + spec.runs.length + spec.placed.length;
     return { spec, n, left, picks: keys.length };
   }
 

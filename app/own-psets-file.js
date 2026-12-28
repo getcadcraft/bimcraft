@@ -17,7 +17,7 @@ export function writeSets(project, names, fileMm = 1) {
   const want = names ? new Set(names.map(low)) : null;
   const sets = (project?.sets || []).filter((s) => !want || want.has(low(s.name))).map((s) => ({
     name: s.name,
-    fields: s.fields.map((f) => ({ name: f.name, kind: f.kind, ...(f.kind === 'choice' ? { choices: [...f.list] } : {}), start: f.kind === 'length' ? P.startValue(f) * fileMm : P.startValue(f) })),
+    fields: s.fields.map((f) => ({ name: f.name, kind: f.kind, ...(f.kind === 'choice' ? { choices: [...f.list] } : {}), start: f.kind === 'length' ? P.startValue(f) * fileMm : P.startValue(f), ...(f.shared ? { shared: f.shared } : {}) })),
   }));
   return JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, sets }, null, 2) + '\n';
 }
@@ -39,7 +39,7 @@ export function readSets(text) {
       if (P.nameProblem(f.name) || f.name.trim() === '__proto__') return fail('badname', { name: f.name });
       if (f.kind === 'choice' && !(Array.isArray(f.choices) && f.choices.every((c) => typeof c === 'string'))) return fail('damaged');
       if (f.start !== undefined && !['string', 'number', 'boolean'].includes(typeof f.start)) return fail('damaged');
-      fields.push({ name: f.name, kind: f.kind, list: f.choices, start: f.start });
+      fields.push({ name: f.name, kind: f.kind, list: f.choices, start: f.start, shared: f.shared });
     }
     if (P.nameProblem(s.name) || s.name.trim() === '__proto__') return fail('badname', { name: s.name });
     const r = P.addSet(project, s.name, fields);   // the editor's own rules: kinds, choices, no name twice

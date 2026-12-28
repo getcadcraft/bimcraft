@@ -15,7 +15,7 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'te
   const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const q = new URL(req.url, 'http://x').searchParams;
-  // what the page asks the server for besides itself: an app's payload (lab/supercadcraft-app.php) and an app's own page for a frame (?embed=1)
+  // what the page asks the server for besides itself: an app's payload (lab/supercadstudio-app.php) and an app's own page for a frame (?embed=1)
   const gen = (script, slug, ext, ctype) => {
     const l = q.get('lang') || '', f = path.join(OUT, `${script}-${slug}${l ? '-' + l : ''}.${ext}`);
     if (!fs.existsSync(f)) execFileSync('php', [path.join(ROOT, `tools/super-test/${script}.php`), slug, f, l], { stdio: 'ignore' });
@@ -23,15 +23,15 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'te
   };
   // SuperCad asks the site for its own account key (super-account.js): the harness is a signed-out site, which answers 200 {signedIn:false} like the real endpoint
   if (p === '/api/account/super-connect') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ status: 'success', data: { signedIn: false } })); }
-  if (p === '/lab/supercadcraft-app' && /^[a-z0-9-]+$/.test(q.get('app') || '')) return gen('render-payload', q.get('app'), 'json', 'application/json');
-  if (/^\/lab\/[a-z0-9]+$/.test(p) && p !== '/lab/supercadcraft' && q.get('embed') === '1') return gen('render-app', p.slice(5), 'html', 'text/html');
-  if (p === '/lab/supercadcraft') { const l = new URL(req.url, 'http://x').searchParams.get('lang'); res.writeHead(200, { 'Content-Type': 'text/html' }); return fs.createReadStream(path.join(OUT, l ? `lab-${l}.html` : 'lab.html')).pipe(res); }
+  if (/^\/lab\/supercad(studio|craft)-app$/.test(p) && /^[a-z0-9-]+$/.test(q.get('app') || '')) return gen('render-payload', q.get('app'), 'json', 'application/json');
+  if (/^\/lab\/[a-z0-9]+$/.test(p) && !/^\/lab\/supercad(studio|craft)$/.test(p) && q.get('embed') === '1') return gen('render-app', p.slice(5), 'html', 'text/html');
+  if (/^\/lab\/supercad(studio|craft)$/.test(p)) { const l = new URL(req.url, 'http://x').searchParams.get('lang'); res.writeHead(200, { 'Content-Type': 'text/html' }); return fs.createReadStream(path.join(OUT, l ? `lab-${l}.html` : 'lab.html')).pipe(res); }
   const f = path.join(ROOT, 'public_html', p);
   if (!p.startsWith('/assets/') || !f.startsWith(path.join(ROOT, 'public_html')) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { missing.push(p); res.writeHead(404); return res.end('no'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); fs.createReadStream(f).pipe(res);
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
-  return { url: `http://127.0.0.1:${server.address().port}/lab/supercadcraft`, missing, close: () => server.close() };
+  return { url: `http://127.0.0.1:${server.address().port}/lab/supercadstudio`, missing, close: () => server.close() };
 }
 
 

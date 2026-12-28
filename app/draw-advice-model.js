@@ -15,12 +15,13 @@ import { readGrids } from './model-grids.js';
 import { readStairs } from './res-stair.js';
 import { readDormers } from './res-dormer.js';
 import { readPads } from './res-terrain.js';
+import { readDrawnFloors } from './model-floors.js';
 
 const safe = (fn) => { try { return fn() || []; } catch (e) { return []; } };   // a file this build cannot read a part of still gets the rest
 export function readAdvice(w) {
   const walls = safe(() => readWalls(w));
   return modelAdvice({
     levels: safe(() => readLevels(w)), walls, openings: safe(() => readOpenings(w, null, walls)), columns: safe(() => readColumns(w)),
-    ramps: safe(() => readRamps(w)), grids: safe(() => readGrids(w)).filter((g) => g.own), stairs: safe(() => readStairs(w)), dormers: safe(() => readDormers(w)), pads: safe(() => readPads(w)),
+    ramps: safe(() => readRamps(w)), grids: safe(() => readGrids(w)).filter((g) => g.own), stairs: safe(() => readStairs(w)), floors: safe(() => readDrawnFloors(w)), dormers: safe(() => readDormers(w)), pads: safe(() => readPads(w)),
   });
 }

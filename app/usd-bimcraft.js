@@ -43,8 +43,8 @@ function inv(m) {
 const str = (v) => (v && typeof v === 'object' && 'value' in v ? (v.value === '' || v.value === null || v.value === undefined ? null : v.value) : v ?? null);
 const hexOf = (c) => '#' + [0, 1, 2].map((k) => Math.round(Math.min(1, Math.max(0, c[k])) * 255).toString(16).padStart(2, '0')).join('');
 
-export async function bimUsd(entries, { format = 'usda', name = 'model', appVersion = '', matrixOf = () => null, progress = () => {} } = {}) {
-  const b = new UsdBuilder({ app: 'BimCraft', appVersion, source: name, doc: entries.map((e) => e.name).join(', ') });
+export async function bimUsd(entries, { format = 'usda', name = 'model', appVersion = '', matrixOf = () => null, progress = () => {}, up = 'z' } = {}) {
+  const b = new UsdBuilder({ app: 'BimCraft', appVersion, source: name, doc: entries.map((e) => e.name).join(', '), upAxis: up === 'y' ? 'Y' : 'Z' });   // MW.1695
   const report = { elements: 0, storeys: 0, materials: 0, models: 0, triangles: 0 };
   const mats = new Map();
   const material = (color) => {

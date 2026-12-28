@@ -21,6 +21,7 @@
  *   markTargets({ ctx, storey, example, exampleGuid, tags, scope, selected, replace }) → { items: [{ element, ref, of, existing }], left }
  *   markSpecs({ items, example, parts, view, level, ctx, ratio }) → { place: [spec], move: [spec + guid] }
  *   markClashes(list, fixed, ctx, storey, ratio, turn) → Set of keys whose tag box meets another tag's box or a wall
+ *                    (FX.1381: a mark of a run or a service piece also: a run's own size / system label)
  *   markNudge(list, fixed, ctx, storey, ratio, turn)   → { list, moved, stuck }  the nearest free place: mirrored side, then steps along
  */
 import { wallGeom } from './model-arcs.js';
@@ -337,14 +338,31 @@ function wallQuads(ctx, storey) {
   }
   return out;
 }
+/** FX.1381: where the plan writes each run's own label (mep-ui.js: upright on the page, centred beside the middle of the longest piece, to the left
+ *  of the way it was drawn). The box is deep on purpose: the label's gap from the run is in screen pixels, so it moves with the zoom. */
+function runLabelQuads(ctx, storey, ratio, turn) {
+  const out = [], font = annoMm('room') * ratio * 1.4;
+  for (const r of ctx.services?.runs || []) {
+    if (r.storey !== storey) continue;
+    const pc = longestPiece(r.pts);
+    if (!pc || pc.L <= 300) continue;
+    const slope = r.words?.slope, lines = slope ? 2 : 1;
+    const hw = Math.max(approxWidth([r.words?.size, r.words?.sys].filter(Boolean).join(' '), font), 4 * font) / 2, hh = lines * font * 1.25 / 2;
+    const n = [-(pc.b[1] - pc.a[1]) / pc.L, (pc.b[0] - pc.a[0]) / pc.L], off = Math.max(r.half || 0, 40) + hh * 2;
+    const c = [(pc.a[0] + pc.b[0]) / 2 + n[0] * off, (pc.a[1] + pc.b[1]) / 2 + n[1] * off];
+    out.push([[-hw, -hh * 2], [hw, -hh * 2], [hw, hh * 2], [-hw, hh * 2]].map((q) => { const d = unturnPt(q, turn || 0); return [c[0] + d[0], c[1] + d[1]]; }));
+  }
+  return out;
+}
 const boxOf = (spec, ctx, storey, ratio, turn) => { const g = markGeometry({ ...spec, storey }, ctx, { ratio, turn }); return g ? g.box : null; };
 /** list = [{ key, spec }], fixed = [spec] (marks that stay): the keys whose box meets another box or a wall. */
 export function markClashes(list, fixed, ctx, storey, ratio = 50, turn = 0) {
   const boxes = list.map((x) => ({ key: x.key, box: boxOf(x.spec, ctx, storey, ratio, turn) })).filter((x) => x.box);
   const fixedBoxes = (fixed || []).map((s) => boxOf(s, ctx, storey, ratio, turn)).filter(Boolean), walls = wallQuads(ctx, storey), bad = new Set();
+  const labels = runLabelQuads(ctx, storey, ratio, turn), service = new Set(list.filter((x) => SERVICE_OF.includes(x.spec.of)).map((x) => x.key));
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i].box;
-    if (walls.some((q) => overlaps(b, q)) || fixedBoxes.some((f) => overlaps(b, f))) bad.add(boxes[i].key);
+    if (walls.some((q) => overlaps(b, q)) || fixedBoxes.some((f) => overlaps(b, f)) || (service.has(boxes[i].key) && labels.some((q) => overlaps(b, q)))) bad.add(boxes[i].key);
     for (let j = i + 1; j < boxes.length; j++) if (overlaps(b, boxes[j].box)) { bad.add(boxes[i].key); bad.add(boxes[j].key); }
   }
   return bad;

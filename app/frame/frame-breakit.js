@@ -4,7 +4,7 @@
  * (frame-design.js) over its strength combinations and reports what gives way first, using study/breakit.js (copied beside this folder's
  * users; an app passes it in as `B` so this file imports nothing from outside lib/frame).
  *
- *   breakFrame(model, design, { B, connections, cancelled, onProgress }) → Promise<{ ok, error?, findings, combo, members, reserve, connections, highlight }>
+ *   breakFrame(model, design, { B, connections, secondOrder, cancelled, onProgress }) → Promise<{ ok, error?, findings, combo, members, reserve, connections, highlight }>
  *     model     a frame model with its combinations (frame-combos.js generateCombos makes them from the cases and the design code)
  *     design    the project's design settings (frame-design.js cleanDesign); without a code there is nothing to break (error 'no-code')
  *     B         study/breakit.js (reserve, rank, findingProblems)
@@ -12,6 +12,8 @@
  *               supplied by the app (DetailCraft: bolts × boltShearKN). Only what the app can state is checked; a joint with no resistance is
  *               left out and said in `notChecked`. Shear is the resultant of Vy and Vz at the member end; the axial force is checked against
  *               `axial` when given. Nothing else about a connection (bearing, block shear, welds, prying) is checked.
+ *
+ *     secondOrder  solve with the axial forces on the deflected frame, as the analysis did (frame-solve.js), the reserve too
  *
  * What it finds, in order:
  *   1. the governing combination: the strength combination with the highest member utilisation (checkFrame's per-set utilisation);
@@ -28,9 +30,10 @@ const comboScaled = (model, comboId, lam) => ({
   combos: model.combos.filter((c) => c.id === comboId).map((c) => ({ ...c, factors: c.factors.map((x) => ({ ...x, f: x.f * lam })) })),
 });
 
-export async function breakFrame(model, design, { B, connections = [], cancelled = () => false, onProgress = () => {} } = {}) {
+export async function breakFrame(model, design, { B, connections = [], secondOrder = false, cancelled = () => false, onProgress = () => {} } = {}) {
   if (!B) throw new Error('breakFrame needs study/breakit.js as B.');   // i18n-ignore: a programming error
-  const sol = solveFrame(model);
+  const so = secondOrder ? { secondOrder: true } : {};
+  const sol = solveFrame(model, so);
   if (!sol.ok) return { ok: false, error: 'no-solution', detail: sol.error };
   const chk = checkFrame(model, sol, design);
   if (!chk.ok) return { ok: false, error: chk.error };
@@ -63,8 +66,8 @@ export async function breakFrame(model, design, { B, connections = [], cancelled
     let n = 0;
     reserve = await B.reserve(async (lam) => {
       onProgress(++n);
-      const m2 = comboScaled(model, gov.id, lam), s2 = solveFrame(m2, { sets: [{ id: gov.id, kind: 'combo' }] });
-      if (!s2.ok) return Infinity;
+      const m2 = comboScaled(model, gov.id, lam), s2 = solveFrame(m2, { sets: [{ id: gov.id, kind: 'combo' }], ...so });
+      if (!s2.ok) return 1e9;                         // past the critical load (second order): the limit is reached
       const c2 = checkFrame(m2, s2, design);
       return c2.ok ? c2.max : Infinity;
     }, { cancelled, max: 16 });
@@ -109,5 +112,5 @@ export async function breakFrame(model, design, { B, connections = [], cancelled
     ...conn.filter((c) => c.util > 1).map((c) => ({ kind: 'connection', id: c.id, level: 'fail' })),
     ...(conn[0] && conn[0].util <= 1 ? [{ kind: 'connection', id: conn[0].id, level: 'weakest' }] : []),
   ];
-  return { ok: true, code: chk.code, edition: chk.edition, findings: ranked, combo: gov, combos, members: checked, reserve, connections: conn, notChecked, highlight };
+  return { ok: true, secondOrder: !!sol.secondOrder, code: chk.code, edition: chk.edition, findings: ranked, combo: gov, combos, members: checked, reserve, connections: conn, notChecked, highlight };
 }

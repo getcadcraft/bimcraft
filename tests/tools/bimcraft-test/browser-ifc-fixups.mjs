@@ -121,6 +121,7 @@ try {
   ok(walls(s0.text) === 3 && walls(s1.text) === 2, 'three walls and two walls');
   await choose([s0.file, s1.file]);
   await pickFix('merge');
+  ok(!(await page.$('[data-fx-places]')), 'no places are offered when the open model keeps none (browser-places.mjs covers them when it does)');
   await run();
   r = await saveRes(0);
   const count = (re) => (r.text.match(re) || []).length;

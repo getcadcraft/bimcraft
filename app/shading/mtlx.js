@@ -330,8 +330,9 @@ export function writeMaterialX(list, { flavor = 'open_pbr' } = {}) {
   const files = [], notes = [], body = [], used = new Set();
   const uniq = (s) => { let n = ident(s), k = 2; while (used.has(n)) n = ident(s) + '_' + k++; used.add(n); return n; };
   for (const { name, bake } of list) {
-    const M = uniq(name), size = bake.size, tile = `${f3(1 / size[0])}, ${f3(1 / size[1])}`, L = bake.layers, n = 512;
-    if (bake.mapping !== 0) notes.push('mapping:' + M);
+    const st = bake.stretch || [1, 1, 1], uvs = bake.mapping === 0 ? st : [1, 1, 1];   // MW.1585: UV placing folds the stretch into the tiling
+    const M = uniq(name), size = bake.size, tile = `${f3(1 / (size[0] * uvs[0]))}, ${f3(1 / (size[1] * uvs[1]))}`, L = bake.layers, n = 512;
+    if (bake.mapping !== 0) notes.push('mapping:' + M + (st.some((v) => v !== 1) ? ':stretch ' + st.map(String).join(' ') : ''));
     const grey = (src, k, flip = false) => { const rgb = new Uint8Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const s = ((flip ? n - 1 - y : y) * n + x) * 4 + k, o = (y * n + x) * 3; rgb[o] = rgb[o + 1] = rgb[o + 2] = src[s]; } return rgb; };
     const rgbOf = (src) => { const rgb = new Uint8Array(n * n * 3); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const s = ((n - 1 - y) * n + x) * 4, o = (y * n + x) * 3; rgb[o] = src[s]; rgb[o + 1] = src[s + 1]; rgb[o + 2] = src[s + 2]; } return rgb; };
     const normalRgb = (src) => {

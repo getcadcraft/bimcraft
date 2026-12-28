@@ -146,7 +146,7 @@ export function hotspotsPanel(c) {
   const h = hs.find((x) => x.id === E.hotSel);
   if (!h) return out;
   const set = (patch) => change(FE.setHotspot(E.fam, h.id, patch));
-  const drives = E.fam.params.filter((p) => !p.formula && !isWordKind(p.kind) && p.kind !== 'yesno' && !p.instance).map((p) => [p.key, p.label || p.key]);
+  const drives = E.fam.params.filter((p) => !p.formula && !p.lookup && !isWordKind(p.kind) && p.kind !== 'yesno' && !p.instance).map((p) => [p.key, p.label || p.key]);
   out.push(el('h3', {}, t('fam.ed.hot.title', { name: h.name || h.id })));
   out.push(el('div', { className: 'bc-fe-fields', 'data-fe-hotfields': '' },
     el('label', {}, el('span', {}, t('fam.ed.hot.name')), input({ 'data-fe-hotname': '' }, h.name || '', (v) => set({ name: v }), 10)),

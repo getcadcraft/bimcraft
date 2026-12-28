@@ -159,7 +159,7 @@ export function filterRows(rows, filters = {}, units = getDisplayUnits()) {
   const act = Object.entries(filters).filter(([, q]) => String(q ?? '').trim() !== '');
   // a size compared (<, >, =): the typed length against the element's, in any unit
   const one = (r, id, q) => {
-    const m = r.mm && id in r.mm ? /^\s*(<=|>=|<|>|=)\s*(.+)$/.exec(q) : null, want = m ? parseLen(m[2], units) : NaN;
+    const m = r.mm && id in r.mm ? /^\s*(<=|>=|<|>|=)\s*(.+)$/.exec(q) : null, want = m ? parseLen(m[2], units, { math: false }) : NaN;
     return Number.isFinite(want) && r.mm[id] !== null ? matches(Math.round(r.mm[id] * 10) / 10, m[1] + (Math.round(want * 10) / 10)) : matches(r.v[id], q);
   };
   return act.length ? rows.filter((r) => act.every(([id, q]) => one(r, id, q))) : rows;

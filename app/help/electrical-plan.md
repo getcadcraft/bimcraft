@@ -27,7 +27,7 @@ Prefer to browse by picture? Open the **Symbol palette** from {{ui:Build}} to fi
 2. Click each light it turns on. Click a linked light again to unlink it.
 3. Press {{key:Enter}} or click **Done**.
 
-The plan draws a dashed curve from the switch to each of its lights. A light's **Properties** shows which switches turn it on.
+The plan draws a dashed curve from the switch to each of its lights. A light's **Properties** shows which switches turn it on. In [Walk](topic:walk) the switch works: click it or press {{key:F}} facing it and its fittings go off and on for your visit.
 
 ## The room a device stands in
 

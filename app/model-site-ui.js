@@ -13,7 +13,7 @@
 import { readSite, siteToPlan, planToSite, setSiteOutline, placeBuilding, addLevels, splitLevels } from './model-site.js';
 import { polyProblem } from './model-floors.js';
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, fmtArea } from './model-units.js';
+import { fmtLen, parseLen, fmtArea, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 
 export function mountSite(modelUi) {
@@ -44,7 +44,7 @@ export function mountSite(modelUi) {
       bx.dataset.bound = '1';
       const go = () => {
         const x = parseLen(root.querySelector('[data-site-bx]').value, A.units()), y = parseLen(root.querySelector('[data-site-by]').value, A.units()), a = Number(root.querySelector('[data-site-bang]').value);
-        if (![x, y, a].every(Number.isFinite)) { A.host.status(t('model.err.length'), true); bindRows(); return; }
+        if (![x, y, a].every(Number.isFinite)) { A.host.status(lenWhy(t), true); bindRows(); return; }
         A.commit(placeBuilding({ at: [x, y], angle: a }), { label: t('model.site.building'), verb: t('model.verb.moved') });
       };
       for (const sel of ['[data-site-bx]', '[data-site-by]', '[data-site-bang]']) root.querySelector(sel)?.addEventListener('change', go);

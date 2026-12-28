@@ -4,7 +4,7 @@
  * mountRsuOptions(ctx) is called once by mountRes(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountRes() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { parsePitch, fmtPitch, parseLen, isMetric } from './model-units.js';
+import { parsePitch, fmtPitch, parseLen, isMetric, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 import { activeTji } from './tji-table.js';
 import { RULES as STEEL_RULES } from './steelstair/steelstair.js';
@@ -23,7 +23,7 @@ export function mountRsuOptions(ctx) {
     if (pi && !pi.dataset.bound) {
       pi.dataset.bound = '1';
       pi.addEventListener('change', () => { const d = parsePitch(pi.value); if (d >= 0 && d < 80) R.plane.pitch = d; else ctx.A.host.status(t('model.err.pitch'), true); pi.value = fmtPitch(R.plane.pitch, ctx.A.units()); });
-      bs.addEventListener('change', () => { const v = bs.value.trim(); if (!v) { R.plane.base = null; return; } const mm = parseLen(v, ctx.A.units()); if (Number.isFinite(mm)) R.plane.base = mm; else { ctx.A.host.status(t('model.err.length'), true); } bs.value = R.plane.base === null ? '' : L(R.plane.base); });
+      bs.addEventListener('change', () => { const v = bs.value.trim(); if (!v) { R.plane.base = null; return; } const mm = parseLen(v, ctx.A.units()); if (Number.isFinite(mm)) R.plane.base = mm; else { ctx.A.host.status(lenWhy(t), true); } bs.value = R.plane.base === null ? '' : L(R.plane.base); });
     }
     const fsp = root.querySelector('[data-res-frsp]');
     if (fsp && !fsp.dataset.bound) {
@@ -65,14 +65,14 @@ export function mountRsuOptions(ctx) {
     const tz = root.querySelector('[data-res-trz]');
     if (tz && !tz.dataset.bound) {
       tz.dataset.bound = '1';
-      tz.addEventListener('change', () => { const mm = parseLen(tz.value, ctx.A.units()); if (Number.isFinite(mm)) R.tr.z = mm; else ctx.A.host.status(t('model.err.length'), true); tz.value = L(R.tr.z); });
+      tz.addEventListener('change', () => { const mm = parseLen(tz.value, ctx.A.units()); if (Number.isFinite(mm)) R.tr.z = mm; else ctx.A.host.status(lenWhy(t), true); tz.value = L(R.tr.z); });
       root.querySelector('[data-res-trunit]')?.addEventListener('change', (e) => { R.tr.unit = e.target.value; });
       root.querySelector('[data-res-trmake]')?.addEventListener('click', () => makeFromSpots());
       root.querySelector('[data-res-trclear]')?.addEventListener('click', () => { R.tr.spots = []; ctx.A.drawOverlay(); });
       const fi = root.querySelector('[data-res-trfile]');
       fi?.addEventListener('change', () => { const f = fi.files?.[0]; fi.value = ''; if (f) groundFromFile(f); });
       root.querySelector('[data-res-trxml]')?.addEventListener('click', () => exportLandXml());
-      const pm = (sel, key, min) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, ctx.A.units()); if (mm >= min) R.tr.pad[key] = mm; else ctx.A.host.status(t('model.err.length'), true); i.value = L(R.tr.pad[key]); }); };
+      const pm = (sel, key, min) => { const i = root.querySelector(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, ctx.A.units()); if (mm >= min) R.tr.pad[key] = mm; else ctx.A.host.status(lenWhy(t), true); i.value = L(R.tr.pad[key]); }); };
       pm('[data-res-padmargin]', 'margin', 0); pm('[data-res-paddepth]', 'depth', -2000);
       root.querySelector('[data-res-padslope]')?.addEventListener('change', (e) => { const v = Number(String(e.target.value).replace(/:1$/, '')); if (v >= 0.1 && v <= 100) R.tr.pad.slope = v; else ctx.A.host.status(t('res.err.padslope'), true); e.target.value = R.tr.pad.slope + ':1'; });
       root.querySelector('[data-res-hdkind]')?.addEventListener('change', (e) => { R.tr.hard.kind = e.target.value; });
@@ -93,7 +93,7 @@ export function mountRsuOptions(ctx) {
       root.querySelector('[data-res-sttop]')?.addEventListener('change', (e) => { R.stair.top = e.target.value; topRow(); ctx.A.drawOverlay(); });
       root.querySelector('[data-res-stkind]')?.addEventListener('change', topRow);
       const sri = root.querySelector('[data-res-strise]');
-      sri?.addEventListener('change', () => { const mm = parseLen(sri.value, ctx.A.units()); if (mm > 0) R.stair.rise = mm; else ctx.A.host.status(t('model.err.length'), true); sri.value = L(R.stair.rise); ctx.A.drawOverlay(); });
+      sri?.addEventListener('change', () => { const mm = parseLen(sri.value, ctx.A.units()); if (mm > 0) R.stair.rise = mm; else ctx.A.host.status(lenWhy(t), true); sri.value = L(R.stair.rise); ctx.A.drawOverlay(); });
       topRow();
       // 0.11 SU.1814c: the Steel kind's rule set (lib/steelstair RULES, named as the lib names them) and tread type
       const sr = root.querySelector('[data-res-strule]');
@@ -116,7 +116,7 @@ export function mountRsuOptions(ctx) {
       root.querySelector('[data-res-hwcap]')?.addEventListener('change', (e) => { R.rail.cap = e.target.checked; });
       root.querySelector('[data-res-hwbounds]')?.addEventListener('change', (e) => { R.rail.bounds = e.target.checked; });
       const hwt = root.querySelector('[data-res-hwthick]');
-      hwt?.addEventListener('change', () => { const mm = parseLen(hwt.value, ctx.A.units()); if (mm >= 20 && mm <= 2000) R.rail.thickness = mm; else ctx.A.host.status(t('model.err.length'), true); hwt.value = L(R.rail.thickness); });
+      hwt?.addEventListener('change', () => { const mm = parseLen(hwt.value, ctx.A.units()); if (mm >= 20 && mm <= 2000) R.rail.thickness = mm; else ctx.A.host.status(lenWhy(t), true); hwt.value = L(R.rail.thickness); });
       const fenceRow = () => { const h = root.querySelector('[data-res-halfwall]'); if (h) { h.hidden = R.rail.kind !== 'halfwall'; const i = h.querySelector('[data-res-hwthick]'); if (i && document.activeElement !== i) i.value = L(R.rail.thickness); }
          const g = root.querySelector('[data-res-fence]'); if (g) g.hidden = R.rail.kind !== 'fence'; if (R.rail.kind === 'fence' && !R.rail.types) fillFenceTypes();
          const rt = root.querySelector('[data-res-railtype]'); if (rt) rt.hidden = R.rail.kind !== 'guard' && R.rail.kind !== 'handrail'; };
@@ -159,7 +159,7 @@ export function mountRsuOptions(ctx) {
       });
       fenceRow();
       const rh = root.querySelector('[data-res-rlheight]');
-      rh?.addEventListener('change', () => { const mm = parseLen(rh.value, ctx.A.units()); if (mm >= 300) { R.rail.height = mm; R.rail.typedHeight = true; R.rail.heightFromPack = false; } else ctx.A.host.status(t('model.err.length'), true); rh.value = L(R.rail.height); });
+      rh?.addEventListener('change', () => { const mm = parseLen(rh.value, ctx.A.units()); if (mm >= 300) { R.rail.height = mm; R.rail.typedHeight = true; R.rail.heightFromPack = false; } else ctx.A.host.status(lenWhy(t), true); rh.value = L(R.rail.height); });
     }
     const swi = root.querySelector('[data-res-stwidth]'), rhi = root.querySelector('[data-res-rlheight]');
     if (swi && document.activeElement !== swi) swi.value = L(R.stair.width);
@@ -170,7 +170,7 @@ export function mountRsuOptions(ctx) {
     const co = root.querySelector('[data-res-ctover]'), ct = root.querySelector('[data-res-ctthick]');
     if (co && !co.dataset.bound) {
       co.dataset.bound = '1';
-      const len = (input, key, min) => input.addEventListener('change', () => { const mm = parseLen(input.value, ctx.A.units()); if (mm >= min) R.counter[key] = mm; else ctx.A.host.status(t('model.err.length'), true); input.value = L(R.counter[key]); });
+      const len = (input, key, min) => input.addEventListener('change', () => { const mm = parseLen(input.value, ctx.A.units()); if (mm >= min) R.counter[key] = mm; else ctx.A.host.status(lenWhy(t), true); input.value = L(R.counter[key]); });
       len(co, 'overhang', 0); len(ct, 'thickness', 5);
     }
     if (co && document.activeElement !== co) co.value = L(R.counter.overhang);

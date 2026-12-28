@@ -5,7 +5,9 @@
  * are never changed.
  *
  * A look = { show: bool, style: 'asis' | 'pale' | 'color' | 'pen', color: '#rrggbb', pen (mm, 0.05–2), seeThrough (0–100, 3D),
- *            weights: 'model' | 'table', table: { <kind>: { cut, view } (mm) | null } }
+ *            weights: 'model' | 'table', table: { <kind>: { cut, view } (mm) | null },
+ *            hidden: [GlobalId] (MW.1269, a view's entry only: single elements of the link not drawn in that view), inherit: true (the entry
+ *            holds only `hidden`; the look itself is the link's default) }   hidden and inherit are written only when there is something
  *   the link's default look lives in its CadCraft_Links JSON (model-links.js, key `look`), so it travels with the IFC;
  *   a view's own entry is kept per view in the project's CadCraft_LinkLooks, one IfcText per view key (view-looks.js keys),
  *   JSON { format: 'cadcraft-linklooks', version: 1, links: { 'link-1': look } }. A view without an entry uses the link's
@@ -48,11 +50,16 @@ export function cleanTable(t) {
   }
   return out;
 }
+export const MAX_HIDDEN = 5000;
+const GUID = /^[0-9A-Za-z_$]{22}$/;
+export const cleanHidden = (list) => (Array.isArray(list) ? [...new Set(list.filter((g) => typeof g === 'string' && GUID.test(g)))].slice(0, MAX_HIDDEN) : []);
 /** A look as kept, made safe; null when it is not a look at all. */
 export function cleanLook(o) {
   if (!o || typeof o !== 'object') return null;
   const style = LINK_STYLES.includes(o.style) ? o.style : 'asis';
+  const hidden = cleanHidden(o.hidden);
   return {
+    ...(hidden.length ? { hidden, ...(o.inherit === true ? { inherit: true } : {}) } : {}),
     show: o.show !== false, style,
     color: hexOk(o.color) ? o.color.toLowerCase() : ASIS.color,
     pen: mm(o.pen) ?? ASIS.pen,
@@ -62,7 +69,14 @@ export function cleanLook(o) {
   };
 }
 /** The look a view shows for a link: the view's own entry, else the link's default, else as is. */
-export const lookFor = (link, perView) => cleanLook(perView) || cleanLook(link?.look) || { ...ASIS, table: {} };
+export function lookFor(link, perView) {
+  const own = cleanLook(perView);
+  if (own && !own.inherit) return own;
+  const { hidden, inherit, ...base } = cleanLook(link?.look) || { ...ASIS, table: {} };
+  return own?.hidden ? { ...base, hidden: own.hidden } : base;
+}
+/** MW.1269: the GlobalIds of the link's elements that a view does not draw (display only: the linked file, rooms and loads keep them). */
+export const hiddenFor = (link, perView) => new Set(lookFor(link, perView).hidden || []);
 export const isAsIs = (l) => l.show && l.style === 'asis' && l.weights === 'model' && !l.seeThrough;
 
 export function kindOfClass(cls) {

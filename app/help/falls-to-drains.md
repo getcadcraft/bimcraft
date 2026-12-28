@@ -51,6 +51,19 @@ Instead of drains you can type the heights yourself. In **Falls**, press **Heigh
 3. Under **Corner heights** type a height for any corner of the floor, or press **Pick a corner** and click the corner to jump to its box. A corner with no height of its own takes the edge height. Only the triangles at that corner change.
 4. **Fold line**, then click two points or corners: the top is a straight crease between them, and no triangle crosses it. A fold line across an opening is cut by the opening. Fold lines may meet at their ends but not cross, and a floor takes up to 80.
 
+### Slope from an edge
+
+To give the whole top an even slope down from one side:
+
+1. Under **Slope from an edge** type the **Fall** ({{ui:1:80}}, or a percentage such as 1.25 %) and the **High edge height**, the height along the side the floor falls away from.
+2. Press **Pick an edge** and click near the middle of that edge on the plan.
+
+Every corner height is set in one change, so one {{key:Mod+Z}} takes it back. Each corner gets the high edge height less the fall times its distance square to the line of that edge; a corner behind that line takes the high edge height. The plan shows an arrow square to the edge with the fall on it, and the panel says which edge the heights came from until you type a corner height yourself or stretch the floor. Moving or turning the floor keeps it.
+
+A slope that would take a corner under the **Least thickness**, or a high edge over the **Limit**, is refused in words and nothing changes. On a 4 × 3 m floor, 1:80 from the long side at 60 mm leaves 22.5 mm at the other side.
+
+Points and fold lines you already set are kept, and they bend the even slope where they are. The top is flat triangles between the heights, so a floor with more than four corners, such as an L shape, may need a fold line to keep the slope even: check the plan.
+
 The top passes through every height you set and is flat between them: inside each triangle of the plan mesh the height is the plane through its three corners. Read-outs show the **Thinnest** place and the **Thickest** place (by the name of the point or corner), and the volume. A height can not be lower than the **Least thickness**: the panel names the point and refuses. If the thickest place is over the **Limit**, a warning names it.
 
 A point inside an opening, off the floor, or at the same place as another point or a corner is refused in words. When the floor is moved, turned or mirrored its points and fold lines go with it. When you stretch the outline, a point that is now off the floor is removed (its fold lines with it) and the status line says so; a new corner takes the height of the old surface there.
@@ -62,3 +75,6 @@ A point inside an opening, off the floor, or at the same place as another point 
 - With drains, heights are measured straight to the nearest drain. This is a drawing aid, not a drainage calculation, and the starting fall is our own figure, not from a standard: check the rules where you build.
 
 The settings, what follows the floor and what is not built are in [Floors of any shape](topic:floors-by-outline-and-ramps).
+
+## On a shaped slab
+When the slab itself has been shaped ([Shape the slab](topic:floors-by-outline-and-ramps#shape-the-slab)), the finish lies on the shaped top and its heights are measured from it.

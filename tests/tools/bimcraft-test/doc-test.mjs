@@ -9,6 +9,7 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
   const D = await import(path.join(APP, 'doc-template.js'));
   const { docPdf } = await import(path.join(APP, 'doc-pdf.js'));
   const { docDocx } = await import(path.join(APP, 'doc-docx.js'));
+  const { docOdt } = await import(path.join(APP, 'doc-odt.js'));
   const { TEMPLATES, missingTags } = await import(path.join(APP, 'doc-templates.js'));
   const { unzip, parseXml } = await import(path.join(APP, 'bcf.js'));
   const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
@@ -161,6 +162,55 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
     fs.writeFileSync(path.join(tmp, 'walls.docx'), dx);
     const py = spawnSync('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip() is None)', path.join(tmp, 'walls.docx')], { encoding: 'utf8' });
     if (py.status === 0) ok(py.stdout.trim() === 'True', 'python zipfile checks every entry\'s CRC');
+    console.log('== ODT (MW.1477)');
+    const text = (b) => new TextDecoder().decode(b);
+    const openOdt = async (bytes) => {
+      const f = await unzip(bytes);
+      for (const [n, b] of f) if (n.endsWith('.xml')) { try { parseXml(text(b)); } catch (e) { ok(false, n + ' is not well-formed: ' + e.message); } }
+      return f;
+    };
+    const odt = docOdt(walls.blocks, { title: 'Walls & finishes', created: new Date('2026-10-27T12:00:00Z') });
+    const od = await openOdt(odt);
+    const dv = new DataView(odt.buffer, odt.byteOffset);
+    ok(dv.getUint32(0, true) === 0x04034b50 && dv.getUint16(6, true) === 0x0800 && dv.getUint16(8, true) === 0 && dv.getUint16(26, true) === 8 && dv.getUint16(28, true) === 0
+      && text(odt.subarray(30, 38)) === 'mimetype' && text(odt.subarray(38, 38 + 39)) === 'application/vnd.oasis.opendocument.text', 'first entry: mimetype, stored, no extra field, no data descriptor');
+    const listed = (f) => [...f.keys()].filter((n) => n !== 'mimetype' && n !== 'META-INF/manifest.xml').every((n) => text(f.get('META-INF/manifest.xml')).includes('manifest:full-path="' + n + '"'));
+    ok(['content.xml', 'styles.xml', 'meta.xml', 'META-INF/manifest.xml'].every((n) => od.has(n)) && listed(od), 'the parts are there and the manifest lists every entry');
+    const oc = text(od.get('content.xml'));
+    const count = (s, tag) => s.split('<' + tag + ' ').length + s.split('<' + tag + '>').length - 2;
+    const tables = walls.blocks.filter((b) => b.t === 'table');
+    ok(oc.includes('text:outline-level="1"') && oc.includes('Walls, linings and finishes') && count(oc, 'table:table') === tables.length && oc.includes('<table:table-header-rows>')
+      && count(oc, 'table:table-row') === tables.reduce((n, b) => n + 1 + b.rows.length, 0) && count(oc, 'table:table-cell') === tables.reduce((n, b) => n + b.head.length * (1 + b.rows.length), 0),
+    'the heading with its level, every table with its header rows, rows and cells in number');
+    ok(text(od.get('meta.xml')).includes('<dc:title>Walls &amp; finishes</dc:title>') && text(od.get('meta.xml')).includes('<meta:creation-date>2026-10-27T12:00:00Z<'), 'title escaped and created date in meta.xml');
+    ok(/fo:page-width="21cm" fo:page-height="29.7cm" style:print-orientation="portrait" fo:margin-top="2cm"/.test(text(od.get('styles.xml')))
+      && text((await unzip(docOdt([], { paper: 'letter' }))).get('styles.xml')).includes('fo:page-width="21.59cm"'), 'A4 with 2 cm margins; Letter when chosen');
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+    const all = [
+      { t: 'h', level: 2, runs: [{ s: 'Ünï 名前 <a> & "q"' }] },
+      { t: 'p', runs: [{ s: ' two  spaces\tand\ntab ' }, { s: 'bold', b: true }, { s: 'it', i: true }, { s: 'u', u: true }, { s: 'code', code: true }, { s: 'link', href: 'https://example.com/?a=1&b=2' }, { s: 'bad', href: 'javascript:x' }, { s: '\u0001\ud800 ctl ' }] },
+      { t: 'ul', items: [[{ s: 'one' }], { runs: [{ s: 'two' }], sub: { t: 'ol', items: [[{ s: 'inner' }]] } }] },
+      { t: 'ol', items: [[{ s: 'first' }]] },
+      { t: 'quote', runs: [{ s: 'quoted' }] }, { t: 'hr' }, { t: 'pagebreak' }, { t: 'p', runs: [{ s: 'page two' }] },
+      { t: 'table', head: [[{ s: 'A' }], [{ s: 'B' }]], align: ['l', 'r'], rows: [[[{ s: 'wide' }], [{ s: '' }]]], spans: [{ r: 1, c: 0, cols: 2 }] },
+      { t: 'image', data: png, width: 40, alt: 'a <picture>' },
+      { t: 'mystery', note: 'kept as plain text' },
+    ];
+    const ab = docOdt(all, { title: 'All kinds' });
+    const af = await openOdt(ab);
+    const ax = text(af.get('content.xml'));
+    ok(ax.includes('Ünï 名前 &lt;a&gt; &amp; &quot;q&quot;') && ax.includes('<text:s/>two <text:s/>spaces<text:tab/>and<text:line-break/>tab ') && !/[\u0000-\u0008]/.test(ax), 'escaping, a non-Latin name, spaces, tab and new line, control characters removed');
+    ok(['TB', 'TI', 'TU', 'TC'].every((n) => ax.includes('text:style-name="' + n + '"')) && ax.includes('xlink:href="https://example.com/?a=1&amp;b=2"') && !ax.includes('javascript:'), 'bold, italic, underline, code, a web link (no script link)');
+    ok(/two<\/text:p><text:list><text:list-item><text:p text:style-name="ListItem">inner/.test(ax) && ax.includes('text:style-name="LBullet"') && ax.includes('text:style-name="LNumber"'), 'bulleted, numbered and nested lists');
+    ok(ax.includes('<text:p text:style-name="Quote">') && ax.includes('text:style-name="Rule"') && ax.includes('<text:p text:style-name="PageBreak"></text:p><text:p text:style-name="Standard">page two') && text(af.get('content.xml')).includes('fo:break-before="page"'), 'quote, rule, page break');
+    ok(ax.includes('table:number-columns-spanned="2"') && ax.includes('<table:covered-table-cell/>'), 'a merged cell has its covered cell');
+    ok(af.has('Pictures/image1.png') && af.get('Pictures/image1.png').length === png.length && listed(af) && ax.includes('svg:width="17.000cm" svg:height="8.500cm"'), 'the picture is stored, listed, and no wider than the text');
+    ok(ax.includes('kept as plain text'), 'an unknown block is written as plain text');
+    const none = await openOdt(docOdt([]));
+    ok(text(none.get('content.xml')).includes('<office:text></office:text>') && listed(none), 'an empty document is still a whole package');
+    fs.writeFileSync(path.join(tmp, 'all.odt'), ab);
+    const opy = spawnSync('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);i=z.infolist()[0];print(z.testzip() is None and i.filename=="mimetype" and i.compress_type==0)', path.join(tmp, 'all.odt')], { encoding: 'utf8' });
+    if (opy.status === 0) ok(opy.stdout.trim() === 'True', 'python zipfile: CRCs good, mimetype first and stored');
     // FX.615: the calculation example in both exports
     const cx = out.find((o) => o.tpl.id === 'calcexample').res;
     const cpdf = docPdf(cx.blocks, { title: 'Calculation example', footer: 'Tags house' });
@@ -172,6 +222,40 @@ export async function docChecks({ APP, ROOT, WebIFC, IfcModel, quiet, ed, wallGu
     const cdx = await unzip(docDocx(cx.blocks, { title: 'Calculation example' }));
     const cxml = new TextDecoder().decode(cdx.get('word/document.xml'));
     ok(cxml.includes('litres') && cxml.includes('hinges_per_door') && /<w:t[^>]*>[\d.]+ L<\/w:t>/.test(cxml) && cxml.includes('<w:tblHeader/>'), 'and the Word file has the same table with its results and units');
+    console.log('== Text packs (several languages)');
+    const P = await import(path.join(APP, 'doc-textpack.js'));
+    const good = { format: 'cadcraft-text-pack', version: 1, name: 'T', languages: ['en', 'es'], texts: { title: { en: 'Walls {{count IfcWall}}', es: 'Muros **ya**' }, note: { en: 'a|b\nc', es: 'd' }, __proto__x: { en: 'x' } } };
+    const rp = P.readPack(JSON.stringify(good));
+    ok(!!rp.pack && rp.pack.languages.join() === 'en,es' && rp.pack.texts instanceof Map && !rp.problems.length, 'a pack is read');
+    const evil = P.readPack('{"format":"cadcraft-text-pack","version":1,"languages":["en"],"texts":{"__proto__":{"en":"p"}}}');
+    ok(evil.pack?.texts.get('__proto__').get('en') === 'p' && ({}).en === undefined, 'a name __proto__ is a name, not an object key');
+    const third = P.readPack(JSON.stringify({ ...good, texts: { a: { en: '1', es: '2', fr: '3' }, b: { en: '1', es: '2' } } })).pack;
+    ok(third.languages.join() === 'en,es,fr' && P.packMissing(third, ['a', 'b']).map((m) => m.name + ':' + m.lang).join() === 'b:fr', 'a language added to some texts is a language of the pack; the others are listed as missing');
+    const bad = [['{', 'doc.pack.err.json'], ['[1]', 'doc.pack.err.format'], [{ ...good, version: 2 }, 'doc.pack.err.format'], [{ ...good, languages: [] }, 'doc.pack.err.nolang'], [{ ...good, languages: ['a b'] }, 'doc.pack.err.langcode'],
+      [{ ...good, texts: 1 }, 'doc.pack.err.notexts'], [{ ...good, texts: { 'a b': { en: '' } } }, 'doc.pack.err.name'], [{ ...good, texts: { a: { en: 4 } } }, 'doc.pack.err.text'], [{ ...good, texts: { a: 'x' } }, 'doc.pack.err.text'],
+      [{ ...good, texts: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => ['n' + i, { en: '' }])) }, 'doc.pack.err.names'], [' '.repeat(400001), 'doc.pack.err.toobig']];
+    const en = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
+    const wrong = bad.filter(([x, k]) => { const r = P.readPack(typeof x === 'string' ? x : JSON.stringify(x)); return r.pack || r.problems[0].key !== k || !en[k]; });
+    ok(!wrong.length, 'a refused pack for each reason, each with its sentence', wrong.map((w) => w[1]).join());
+    ok(P.namesIn('{{text title}} \\{{text no}} {{ text "a.b" }} {{text title}} {{count IfcDoor}}').join() === 'title,a.b', 'names a template uses');
+    const rt = D.render('# {{text title}}\n\n{{date}} {{sum IfcWall NetSideArea}} {{calc 5 / 2}} {{text nothere}}\n\n| {{text note}} | x |\n|---|---|\n', src, { texts: rp.pack.texts, lang: 'es' });
+    ok(rt.markdown.startsWith('# Muros **ya**') && rt.markdown.includes('27/10/2026') && rt.markdown.includes(sumNsa.toFixed(2).replace('.', ',') + ' m²') && rt.markdown.includes('2,50'), 'Spanish: the texts, the date and the numbers', rt.markdown);
+    const re = D.render('{{text title}} {{text nothere}} {{date}}\n\n| {{text note}} | x |\n|---|---|\n', src, { texts: rp.pack.texts, lang: 'en' });
+    ok(re.markdown.startsWith('Walls {{count IfcWall}} [?text nothere] 10/27/2026'), 'fields inside a pack text are not read; a missing text is marked', re.markdown);
+    ok(re.missingText.join() === 'nothere' && re.blocks.find((b) => b.t === 'table').head.length === 2, 'the missing name is returned; a pack text stays in its table cell');
+    ok(D.render('{{text title}}', src).markdown.trim() === '[?text title]', 'no pack: the same gap');
+    const cb = D.render('{{#calc}}\na = {{calc [sum IfcWall NetSideArea] round 2}}\nb = [sum IfcWall NetSideArea] * 1.5\n{{/calc}}', src, { texts: rp.pack.texts, lang: 'es' });
+    ok(!cb.warnings.length, 'a calculation block still reads its numbers with a language chosen', JSON.stringify(cb.warnings));
+    const rs = TEMPLATES.find((x) => x.id === 'roomsheet2lang'), rsp = P.readPack(rs.pack).pack, used = P.namesIn(rs.text);
+    ok(used.length >= 8 && used.length <= 12 && !P.packMissing(rsp, used).length, 'the example template and its pack: ' + used.length + ' names, all in both languages');
+    const both = [...D.render(rs.text, src, { texts: rsp.texts, lang: 'en' }).blocks, { t: 'pagebreak' }, ...D.render(rs.text, src, { texts: rsp.texts, lang: 'es' }).blocks];
+    ok(docPdf(both, {}).pages === 2, 'all languages: two pages in the PDF');
+    ok(new TextDecoder().decode((await unzip(docDocx(both, {}))).get('word/document.xml')).includes('<w:br w:type="page"/>'), 'and a page break in the Word file');
+    if (process.env.DOC_ORIG) {
+      const O = await import(process.env.DOC_ORIG);
+      const diff = TEMPLATES.filter((t) => !t.pack && O.render(t.text, src).markdown !== D.render(t.text, src).markdown).map((t) => t.id);
+      ok(!diff.length, 'every example template without a pack prints as before the change', diff.join());
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -10,9 +10,9 @@
  *   acceptProposals(keys) → op     0.14 MW.517: the open proposals of an assistant become codes, one undo step (classify-propose.js)
  */
 import { op } from './model-ops.js';
-import { setCode, classificationIndex, writeProjectClassification, readProjectClassification, anyByGuid } from './classify-model.js';
+import { setCode, setDictionaryCode, classificationIndex, writeProjectClassification, readProjectClassification, anyByGuid } from './classify-model.js';
 import { SYSTEM_IDS } from './classify/classify.js';
-import { readProposals, writeProposals, proposalKey, closeProposals, direct, declineIn, changeIn } from './classify-propose.js';
+import { readProposals, writeProposals, proposalKey, closeProposals, direct, declineIn, changeIn, DICTIONARY } from './classify-propose.js';
 
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
@@ -63,9 +63,14 @@ export function acceptProposals(keys) {
       const id = find(p.guid);
       if (!id) continue;
       const c = ix.byObject.get(id) || [];
-      if (c.some((r) => r.system === p.system && !r.isDefault && r.code)) continue;
-      const edition = readProjectClassification(w).editions[p.system] || '';
-      if (setCode(w, id, p.system, p.code, p.title, { ix, edition })) ix = classificationIndex(w);
+      if (p.system === DICTIONARY) {   // MW.1463: a data dictionary class
+        if (c.some((r) => r.systemName === p.dict.name && r.code)) continue;
+        if (setDictionaryCode(w, id, p.dict, { code: p.code, name: p.title, uri: p.uri }, { ix })) ix = classificationIndex(w);
+      } else {
+        if (c.some((r) => r.system === p.system && !r.isDefault && r.code)) continue;
+        const edition = readProjectClassification(w).editions[p.system] || '';
+        if (setCode(w, id, p.system, p.code, p.title, { ix, edition })) ix = classificationIndex(w);
+      }
       done.add(k); out.push(id);
     }
     if (!out.length) refuse('classify.err.noproposal');

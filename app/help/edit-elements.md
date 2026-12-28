@@ -67,7 +67,7 @@ A pinned door, window, floor, column or beam is not changed: a click or window t
 
 ## What you should see
 
-- "Deleted: …" or "Pasted: …" in the {{ui:Changes}} list. {{key:Mod+Z}} takes the last change back; {{key:Mod+Y}} puts it back again.
+- "Deleted: …" or "Pasted: …" in the {{ui:Changes}} list. {{key:Mod+Z}} takes the last change back; {{key:Mod+Y}} puts it back again. What assistants and scripts did can be saved and played on another model: [a steps file](topic:assistants#a-steps-file-play-what-tools-did-on-another-model-in-the-lab).
 - After a delete, the status line says how many parts and openings went too.
 - Pasted elements are picked, so you can paste in place again to make a row, or delete them.
 

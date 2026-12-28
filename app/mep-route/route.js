@@ -23,8 +23,12 @@
  *     is found whenever one was found without zones); a ceiling void costs 1 (the cheap place). Risers and drops are not weighed.
  *     The zone faces become grid lines. The answer gains `lengths: { total, belowCeiling, belowHead, outside }` (mm, level runs only
  *     except total; the straight stub out of each port, `lead` long, is left out). No zones → no `lengths`, and the paths are the ones found before zones existed.
- *   legsOf(points) → [{ a, b, axis: 'x'|'y'|'z', len }] · lengthOf(points) · hitsObstacle(points, obstacles, clear) → bool
+ * `runs: 'grid45'` and `turns: 'two45'` (with `radius`, the bend radius, and `straight`) reshape the found path (bearings.js);
+ * the search itself stays on the three axes.
+ *   legsOf(points) → [{ a, b, axis: 'x'|'y'|'z'|'d', len }] · lengthOf(points) · hitsObstacle(points, obstacles, clear) → bool
  */
+
+import { shaped, shapeLine, segHitsBox, isDiagonal } from './bearings.js';
 
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const axisOf = (d) => (d[0] ? 0 : d[1] ? 1 : 2);
@@ -39,7 +43,9 @@ export function legsOf(points) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const ax = Math.abs(d[0]) > EPS ? 0 : Math.abs(d[1]) > EPS ? 1 : 2;
-    out.push({ a, b, axis: 'xyz'[ax], len: Math.abs(d[ax]) });
+    // a leg along more than one axis (a 45 degree run) is 'd', with its real length
+    if (isDiagonal(a, b)) out.push({ a, b, axis: 'd', len: Math.hypot(...d) });
+    else out.push({ a, b, axis: 'xyz'[ax], len: Math.abs(d[ax]) });
   }
   return out;
 }
@@ -49,6 +55,7 @@ export const lengthOf = (points) => legsOf(points).reduce((n, l) => n + l.len, 0
 export function hitsObstacle(points, obstacles, clear = 0) {
   for (const l of legsOf(points)) for (const o of obstacles) {
     const g = grow(o, clear);
+    if (l.axis === 'd') { if (segHitsBox(l.a, l.b, g)) return true; continue; }
     for (let k = 0; k <= 20; k++) { const t = k / 20; if (inside([l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t, l.a[2] + (l.b[2] - l.a[2]) * t], g)) return true; }
   }
   return false;
@@ -71,6 +78,7 @@ export function zoneSegments(points, zonesIn, trim = [0, 0]) {
   for (const l of legsOf(points)) {
     const base = acc; acc += l.len;
     if (l.axis === 'z') continue;
+    if (l.axis === 'd') { out.push(...diagonalSegments(l, zones, Math.max(0, t0 - base), Math.min(l.len, t1 - base))); continue; }
     const ax = 'xyz'.indexOf(l.axis), sg = Math.sign(l.b[ax] - l.a[ax]) || 1;
     // distance along the leg from a: clip to [t0, t1] (leg coordinate = a + sg * d)
     const dLo = Math.max(0, t0 - base), dHi = Math.min(l.len, t1 - base);
@@ -87,6 +95,26 @@ export function zoneSegments(points, zonesIn, trim = [0, 0]) {
     }
   }
   return out;
+}
+/** zoneSegments for one level 45 degree leg, between the distances dLo and dHi along it. */
+function diagonalSegments(l, zones, dLo, dHi) {
+  if (dHi - dLo < EPS || Math.abs(l.b[2] - l.a[2]) > 0.01) return [];
+  const at = (d) => l.a.map((v, k) => v + (l.b[k] - v) * d / l.len), cuts = new Set([dLo, dHi]), out = [];
+  for (const z of zones) for (const k of [0, 1]) {
+    const faces = [z.bb.min[k], z.bb.max[k], ...(z.prism ? z.prism.poly.map((q) => q[k]) : [])];
+    for (const v of faces) { const d = (v - l.a[k]) / (l.b[k] - l.a[k]) * l.len; if (d > dLo && d < dHi) cuts.add(d); }
+  }
+  const c = [...cuts].sort((x, y) => x - y);
+  for (let i = 1; i < c.length; i++) {
+    const z = zoneAt(at((c[i - 1] + c[i]) / 2), zones);
+    if (z && z.kind !== 'ceiling-void') out.push({ a: at(c[i - 1]), b: at(c[i]), len: c[i] - c[i - 1], kind: z.kind, under: z.under === 'head' ? 'head' : 'ceiling' });
+  }
+  return out;
+}
+/** What running at a point costs under these zones (1 = the cheap place or no zone). */
+export function zoneCostFn(zonesIn) {
+  const zones = normZones(zonesIn);
+  return zones.length ? (p) => zoneAt(p, zones)?.cost || 1 : null;
 }
 /** Level-run lengths by zone, mm (see the header); total is every leg, risers and drops included. */
 export function zoneLengths(points, zonesIn, trim = [0, 0]) {
@@ -203,8 +231,17 @@ export function route(opt) {
       if (Math.hypot(...cr) < 1e-6 && u[0] * v[0] + u[1] * v[1] + u[2] * v[2] > 0) pts.splice(pts.length - 2, 1); else break;
     }
   }
+  // runs at 45 degrees and turns as two 45 elbows: a step after the search (bearings.js)
+  let cut = null;
+  if (shaped(opt)) {
+    const c3 = Array.isArray(clearance) ? clearance : [clearance, clearance, clearance];
+    cut = shapeLine(pts, { runs: opt.runs, turns: opt.turns, radius: Number.isFinite(opt.radius) ? opt.radius : 1.5 * od, straight: Number.isFinite(opt.straight) ? opt.straight : Math.max(50, od),
+      half: c3, self: od / 2, gap: Math.max(0, c3[0] - od / 2), obstacles: opt.obstacles || [], leads, zoneCost: zoneCostFn(opt.zones) });
+    pts.length = 0; pts.push(...cut.points);
+  }
   const legs = legsOf(pts);
   const res = { ok: true, points: pts, length: legs.reduce((n, l) => n + l.len, 0), bends: legs.length - 1, climbs: legs.filter((l) => l.axis === 'z').length };
   if (zones.length) res.lengths = zoneLengths(pts, zones, [leads[0], leads[1]]);
+  if (cut) res.unsplit = cut.unsplit;
   return res;
 }

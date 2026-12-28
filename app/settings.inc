@@ -19,8 +19,8 @@
  *   bcPlanDrag  with Select, a left drag on empty plan: pan / window or crossing pick (m-1711)   default pan
  *   bcSpelling  Check spelling as I type: the browser's underlines in boxes for words (MW.404; spelling.js, localStorage bimcraft.spelling)   default on
  *   bcSelbar  Show the edit bar beside the selection (MW.1077; selbar.js, localStorage bimcraft.selbar)   default on
- *   bcSafeGraphics  start with safe graphics (MW.1058; its own key bimcraft.safeGraphics, takes effect on the next load)   default off
- *   bcSkipTiny  while the 3D view moves, leave out repeated parts smaller than 4 or 8 pixels, or none (MW.963)   default 4
+ *   (MW.1618: "3D graphics: Drawn with" is added by safe-gfx.js settingsSwitch; its own keys bimcraft.safeGraphics*)
+ *   bcSkipTiny  while the 3D view moves, leave out repeated parts smaller than 4 or 8 pixels, or none (MW.963)   default off
  *   bcIfcx    IFC5 alpha (IFCX) lab option: Open .ifcx and Export (0.9 SU.882)   default off
  *   bcIdsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; off: only a reference, the text stays in this browser)
  *   bcAuthor  your name on BCF issues (localStorage bimcraft.author; 0.5 SI.9): signed in, [data-bc-author-account] says
@@ -118,7 +118,7 @@
     <select id="bc-snap-track" class="select-cc" data-snap-track><option value="studio"></option><option value="on"><?= Lang::e('snap.set.on') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option></select></div>
   <p class="shell-hint-text"><?= Lang::e('snap.track.hint') ?></p>
   <p class="shell-hint-text"><strong><?= Lang::e('snap.set.kinds') ?></strong></p>
-  <?php foreach (['end', 'mid', 'centre', 'int', 'perp', 'on', 'edge', 'grid', 'cloud'] as $__k): ?>
+  <?php foreach (['end', 'mid', 'centre', 'int', 'perp', 'on', 'edge', 'grid', 'scanface', 'cloud'] as $__k): ?>
   <div class="shell-row"><label for="bc-snap-k-<?= $__k ?>"><?= Lang::e('snap.kind.' . $__k) ?></label>
     <select id="bc-snap-k-<?= $__k ?>" class="select-cc" data-snap-kind="<?= $__k ?>"><option value="studio"></option><option value="on"><?= Lang::e('snap.set.on') ?></option><option value="off"><?= Lang::e('snap.set.off') ?></option></select></div>
   <p class="shell-hint-text"><?= Lang::e('snap.kind.' . $__k . '.hint') ?></p>
@@ -162,6 +162,12 @@
   <label class="shell-check"><input type="checkbox" name="bcSelbar" aria-describedby="bc-set-selbar-hint"> <?= Lang::e('set.selbar') ?></label>
   <p class="shell-hint-text" id="bc-set-selbar-hint"><?= Lang::e('set.selbar.hint') ?></p>
 </fieldset>
+<?php /* MW.1463: an outside service, off to start (classify/dictionary-client.js; localStorage bimcraft.dictionary) */ ?>
+<fieldset data-sec-group="model" class="shell-set">
+  <legend><?= Lang::e('set.dictionary.legend') ?></legend>
+  <label class="shell-check"><input type="checkbox" name="bcDictionary" aria-describedby="bc-set-dictionary-hint"> <?= Lang::e('set.dictionary') ?></label>
+  <p class="shell-hint-text" id="bc-set-dictionary-hint"><?= Lang::e('set.dictionary.hint') ?></p>
+</fieldset>
 <fieldset data-sec-group="views" data-sec-group-label="<?= Lang::e('set.group.views') ?>" class="shell-set">
   <legend><?= Lang::e('set.view') ?></legend>
   <div class="shell-seg bc-set-seg4" role="radiogroup" aria-label="<?= Lang::e('set.view') ?>">
@@ -204,12 +210,6 @@
     <label><input type="radio" name="bcSkipTiny" value="8"> <?= Lang::e('set.skiptiny.8') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.skiptiny.hint') ?></p>
-</fieldset>
-<fieldset data-sec-group="views" class="shell-set" data-bc-safegfx-settings>
-  <legend title="<?= Lang::e('safegfx.set.keys') ?>"><?= Lang::e('safegfx.set.legend') ?></legend>
-  <label class="shell-check"><input type="checkbox" name="bcSafeGraphics"> <?= Lang::e('safegfx.set.label') ?></label>
-  <p class="shell-hint-text"><?= Lang::e('safegfx.set.hint') ?></p>
-  <p class="shell-hint-text" data-safe-reload role="status" hidden><?= Lang::e('safegfx.set.reload') ?></p>
 </fieldset>
 <fieldset data-sec-group="views" class="shell-set">
   <legend><?= Lang::e('set.panelfocus.legend') ?></legend>
@@ -255,7 +255,7 @@
     <label><input type="radio" name="bcEdges" value="off"> <i class="bi bi-square" aria-hidden="true"></i> <?= Lang::e('set.edges.off') ?></label>
   </div>
   <p class="shell-hint-text"><?= Lang::e('set.edges.hint') ?></p>
-  <label class="shell-check"><input type="checkbox" name="bcOfferAdopt"> <?= Lang::e('adopt.offer.setting') ?></label>
+  <label class="shell-check"><input type="checkbox" name="bcOfferAdopt"> <?= Lang::e('adopt.offer.setting.all') ?></label>
   <p class="shell-hint-text"><?= Lang::e('adopt.offer.setting.hint') ?></p>
 </fieldset>
 <fieldset data-sec-group="files" class="shell-set">
@@ -303,6 +303,8 @@
 <fieldset data-sec-group="team" class="shell-set bc-set-wide" data-bc-assist-set>
   <legend><?= Lang::e('set.assist.legend') ?></legend>
   <label class="shell-check"><input type="checkbox" name="bcAssist"> <?= Lang::e('set.assist.on') ?></label>
+  <label class="shell-check"><input type="checkbox" name="bcStepJournal"> <?= Lang::e('set.steps.journal') ?></label>
+  <p class="shell-hint-text"><?= Lang::e('set.steps.journal.hint') ?></p>
   <p class="shell-hint-text"><?= Lang::e('set.assist.hint') ?></p>
   <p class="shell-hint-text shell-assist-status" data-assist-status role="status"></p>
   <label class="shell-check bc-set-sub"><input type="checkbox" name="bcAssistRead"> <?= Lang::e('set.assist.read') ?></label>

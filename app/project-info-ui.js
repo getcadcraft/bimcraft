@@ -11,9 +11,13 @@
  *   project-info.js infoMap (rsu-sheets.js, schedule-layouts-ui.js).
  * Never sent to an assistant: nothing here, and nothing agents.js reads, includes project information (bimcraft-test project-info-test.mjs checks it).
  */
+import { readMyParty, partyName } from './party-private.js';   // MW.1639
+import { tw } from './party-words.js';
 import { ModelWriter } from './model-write.js';
-import { readProjectInfo, saveInfoOp, infoCsv, readInfoCsv, newKey, newGroupId, infoText, KINDS, LIMITS } from './project-info.js';
+import { readProjectInfo, saveInfoOp, infoCsv, readInfoCsv, newKey, newGroupId, infoText, codesText, KINDS, LIMITS, CODE_LIMITS } from './project-info.js';
 import { registerDocField, mdEscape } from './doc-fields.js';
+import { readDrawStd, COUNTRIES, cleanCountry } from './drawing-standard.js';   // MW.1687
+import { dt, countryName } from './drawing-standard-words.js';
 
 const CORE = new Set(['project.name', 'project.longname', 'project.phase']);
 
@@ -29,6 +33,7 @@ export function mountProjectInfo({ ST, el, t, status, afterEdit = () => {}, rend
     if (!w) return null;
     const key = String(arg || '').trim().toLowerCase();
     const info = readProjectInfo(w, { t: (k) => t(k) });
+    if (key === 'codes') return mdEscape(codesText(info.codes));
     if (!info.groups.some((g) => g.fields.some((f) => f.key === key))) return null;
     return mdEscape(infoText(info, key, words()));
   });
@@ -131,6 +136,35 @@ export function mountProjectInfo({ ST, el, t, status, afterEdit = () => {}, rend
     return row;
   }
 
+  /** MW.1687: the project's country, typed by the person; a ticked regulation pack's country is offered while it is empty. */
+  function countryRow() {
+    const w = writer(), code = w ? readDrawStd(w).country : '';
+    const sel = el('select', { className: 'select-cc', 'data-pi-country': '', 'aria-label': dt('model.ds.country') }, el('option', { value: '' }, dt('model.ds.country.none')),
+      ...COUNTRIES.map((c) => [countryName(c), c]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, c]) => el('option', { value: c }, n)));
+    sel.value = code;
+    const box = el('div', { className: 'bc-pi-field', 'data-pi-countryrow': '' }, el('span', { 'aria-hidden': 'true' }), el('span', {}, dt('model.ds.country')), sel);
+    const set = (v) => { if (window.bimcraftDrawStd?.setCountry(v)) { sel.value = v; box.querySelector('[data-pi-countryoffer]')?.remove(); renderChanges(); afterEdit(); } };
+    sel.addEventListener('change', () => set(sel.value));
+    if (!code && w) regsCountry(w).then((c) => {
+      if (!c || sel.value) return;
+      box.append(el('span', { 'data-pi-countryoffer': c }, el('span', { className: 'bc-muted' }, dt('model.ds.country.offered', { name: countryName(c) })), ' ',
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => set(c) }, dt('model.ds.country.take', { name: countryName(c) }))));
+    });
+    return box;
+  }
+  async function regsCountry(w) {
+    try {
+      const pid = w.api.GetLineIDsWithType(w.mid, w.W.IFCPROJECT).get(0);
+      const picked = JSON.parse((w.readPset(pid, 'CadCraft_Regulations') || {}).Settings || 'null')?.packs;
+      if (!Array.isArray(picked) || !picked.length) return '';
+      const regs = await import('./addons/regs/lib/active.js');
+      let list = regs.listPacks({ all: true, local: true });
+      if (!list.length) { await regs.loadPacks(); list = regs.listPacks({ all: true, local: true }); }
+      for (const id of picked) { const c = cleanCountry(list.find((p) => p.id === (id?.id || id))?.jurisdiction?.country); if (c) return c; }
+    } catch (e) { /* no pack to read: nothing is offered */ }
+    return '';
+  }
+
   function groupBlock(g, gi) {
     const locked = foreignGroup(g), core = g.id === 'project';
     const box = el('section', { className: 'bc-pi-group', 'data-pi-group': g.id });
@@ -143,6 +177,7 @@ export function mountProjectInfo({ ST, el, t, status, afterEdit = () => {}, rend
       gb('data-pi-gdel', t('pi.gdel'), '✕', () => { const c = copy(); c.groups = c.groups.filter((y) => y.id !== g.id); commit(c, t('pi.verb.del')); }, locked || core));
     if (locked) head.append(el('span', { className: 'bc-muted' }, t('pi.foreign')));
     const list = el('div', { className: 'bc-pi-fields' }, ...g.fields.map((f, i) => fieldRow(g, f, i)));
+    if (g.id === 'site') list.append(countryRow());
     list.addEventListener('dragover', (e) => { if (!locked) e.preventDefault(); });
     list.addEventListener('drop', (e) => {   // dropped on the empty part: the end of this group
       e.preventDefault();
@@ -169,11 +204,49 @@ export function mountProjectInfo({ ST, el, t, status, afterEdit = () => {}, rend
     return box;
   }
 
+  // ---- MW.1259 Codes adopted: one line a code; add, remove and reorder by buttons, each change one undo step
+  const CODE_COLS = [['name', 'text', CODE_LIMITS.name], ['edition', 'text', CODE_LIMITS.edition], ['adopted', 'date', 10], ['note', 'text', CODE_LIMITS.note]];
+  const codeInput = ([col, type, max], value, label) => el('input', { type, className: 'bc-input', ['data-pi-code-' + col]: '', maxLength: max, value, 'aria-label': label, placeholder: t(col === 'note' ? 'pi.codes.rownote' : 'pi.codes.' + col), autocomplete: 'off' });
+  let codeDraft = {};
+  function codesBlock() {
+    const rows = info.codes || [];
+    const change = (fn, verb) => { const c = copy(); c.codes = c.codes || []; fn(c.codes); commit(c, verb); };
+    const list = rows.map((r, i) => {
+      const inputs = CODE_COLS.map((col) => {
+        const inp = codeInput(col, r[col[0]], t(col[0] === 'note' ? 'pi.codes.rownote' : 'pi.codes.' + col[0]) + ': ' + (r.name || i + 1));
+        inp.addEventListener('change', () => change((c) => { c[i][col[0]] = inp.value; }, t('pi.verb.value')));
+        return inp;
+      });
+      const btn = (attr, label, glyph, fn, off) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', [attr]: '', title: label, 'aria-label': label + ': ' + (r.name || i + 1), disabled: off ? '' : null, onClick: fn }, glyph);
+      const swap = (d) => change((c) => { [c[i], c[i + d]] = [c[i + d], c[i]]; }, t('pi.verb.move'));
+      return el('div', { className: 'bc-pi-code', 'data-pi-code': String(i) }, ...inputs, el('span', { className: 'bc-pi-acts' },
+        btn('data-pi-code-up', t('pi.up'), '↑', () => swap(-1), i === 0), btn('data-pi-code-down', t('pi.down'), '↓', () => swap(1), i === rows.length - 1),
+        btn('data-pi-code-del', t('pi.del'), '✕', () => change((c) => c.splice(i, 1), t('pi.verb.del')))));
+    });
+    const fresh = CODE_COLS.map((col) => {
+      const inp = codeInput(col, codeDraft[col[0]] || '', t('pi.codes.new') + ': ' + t(col[0] === 'note' ? 'pi.codes.rownote' : 'pi.codes.' + col[0]));
+      inp.addEventListener('input', () => { codeDraft[col[0]] = inp.value; });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      return inp;
+    });
+    const add = () => {
+      const row = Object.fromEntries(CODE_COLS.map((col, n) => [col[0], fresh[n].value.trim()]));
+      if (!row.name) { sayErr({ key: 'pi.err.codename' }); fresh[0].focus(); return; }
+      if (rows.length >= CODE_LIMITS.rows) { sayErr({ key: 'pi.err.codesfull', fill: { n: CODE_LIMITS.rows } }); return; }
+      codeDraft = {};
+      change((c) => c.push(row), t('pi.verb.add'));
+    };
+    return el('section', { className: 'bc-pi-group', 'data-pi-codes': '' }, el('div', { className: 'bc-pi-ghead' }, el('strong', {}, t('pi.codes'))),
+      el('p', { className: 'bc-muted' }, t('pi.codes.note')), ...list,
+      el('div', { className: 'bc-pi-code bc-pi-add', 'data-pi-code-new': '' }, ...fresh, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-pi-code-add': '', onClick: add }, t('pi.codes.add'))));
+  }
+
   const body = el('div', { className: 'bc-pi-body', 'data-pi-body': '' });
   function render() {
     if (!dlg) return;
     const keep = dlg.querySelector('.bc-pi-scroll')?.scrollTop || 0;
-    body.replaceChildren(...info.groups.map((g, i) => groupBlock(g, i)));
+    const pw = writer(), mine = pw ? readMyParty(pw) : '';   // MW.1639
+    body.replaceChildren(...(mine ? [el('p', { className: 'bc-muted', 'data-party-mineline': '' }, tw('party.mine.line', { name: partyName(pw, mine) }))] : []), ...info.groups.map((g, i) => groupBlock(g, i)), codesBlock());
     const sc = dlg.querySelector('.bc-pi-scroll'); if (sc) sc.scrollTop = keep;
     if (focusKey) { body.querySelector('[data-pi-field="' + focusKey + '"] [data-pi-value]')?.focus?.({ preventScroll: true }); focusKey = null; } // i18n-ignore: CSS selector
     const e = editor();

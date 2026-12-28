@@ -38,6 +38,7 @@ import { kelvinRgb, isGlowRgb } from './coves-shape.js';
 import { ModelWriter } from './model-write.js';
 import { SOLID } from './ifc-vis.js';
 import { doorTimeline, doorMotion, leafMatrix, leafIndex } from './walk-doors.js';   // MW.70
+import { plantScales } from './plant-stage.js';   // "Show planting at"
 
 export const DEFAULT_FACE = '#e6e3dc';
 
@@ -228,49 +229,103 @@ export function bimDoorScene(viewer, settings, sunDir, paints, found, eyeAt, len
   return sc;
 }
 
+/**
+ * "Show planting at": the listed plants at a stage, about the middle of their own foot. → Map mesh or edge lines → their
+ * resized {position, normal} buffers; the view's own geometry is not touched.
+ */
+function stagedPlants(viewer, stage, paints) {
+  const out = new Map();
+  if (!stage || stage === 'mature' || !paints) return out;
+  for (const [mi, L] of viewer.layers) {
+    const pt = paints.get(mi);
+    if (!pt) continue;
+    const scales = plantScales(pt.api, pt.mid, stage), runs = [], boxes = new Map();
+    if (!scales.size) continue;
+    for (const mesh of L.meshes) {
+      const E = mesh.userData.batch?.elems, pos = mesh.geometry.getAttribute('position');
+      if (!E?.ids || mesh.userData.marker) continue;
+      for (let r = 0; r < E.ids.length; r++) {
+        const id = E.ids[r] - pt.keyBase;
+        if (!scales.has(id)) continue;
+        let b = boxes.get(id);
+        if (!b) boxes.set(id, (b = new THREE.Box3()));
+        for (let v = E.v0[r], end = E.v0[r] + E.vn[r]; v < end; v++) b.expandByPoint(new THREE.Vector3().fromBufferAttribute(pos, v));
+        runs.push({ mesh, id, from: E.v0[r], to: E.v0[r] + E.vn[r] });
+      }
+    }
+    const move = (a, from, to, id) => {
+      const b = boxes.get(id), k = scales.get(id), cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, y0 = b.min.y;
+      for (let v = from; v < to; v++) { a[v * 3] = cx + (a[v * 3] - cx) * k.s; a[v * 3 + 1] = y0 + (a[v * 3 + 1] - y0) * k.h; a[v * 3 + 2] = cz + (a[v * 3 + 2] - cz) * k.s; }
+    };
+    const own = (o) => {
+      let m = out.get(o);
+      if (!m) out.set(o, (m = { position: o.geometry.getAttribute('position').clone(), normal: o.geometry.getAttribute('normal')?.clone() || null }));
+      return m;
+    };
+    for (const { mesh, id, from, to } of runs) {
+      const m = own(mesh), k = scales.get(id), n = m.normal;
+      move(m.position.array, from, to, id);
+      if (n) for (let v = from; v < to; v++) { const x = n.getX(v) / k.s, y = n.getY(v) / k.h, z = n.getZ(v) / k.s, l = Math.hypot(x, y, z) || 1; n.setXYZ(v, x / l, y / l, z / l); }
+    }
+    for (const lines of L.edges) {
+      const ed = lines.userData.edges;
+      if (!ed?.ids) continue;
+      for (let r = 0; r < ed.ids.length; r++) {
+        const id = ed.ids[r] - pt.keyBase;
+        if (boxes.has(id)) move(own(lines).position.array, ed.s0[r] * 2, (ed.s0[r] + ed.sn[r]) * 2, id);
+      }
+    }
+  }
+  return out;
+}
+
+/** MW.1700: which element each vertex is of, for the .glb's shared parts. Not listed (non-enumerable): the renderers never copy it. */
+const withElems = (item, mesh) => (mesh.userData.space || !mesh.userData.batch?.elems ? item : Object.defineProperty(item, 'elems', { value: mesh.userData.batch.elems }));
 function sceneNow(viewer, settings, sunDir, paints) {
   const items = [], geos = [], looks = {};
   viewer.root.updateMatrixWorld(true);
+  const staged = stagedPlants(viewer, settings?.planting, paints);
   for (const [mi, L] of viewer.layers) {
     const pt = paints ? paints.get(mi) : null, axesCache = new Map();
     for (const mesh of L.meshes) {
       if (mesh.userData.marker || !shown(mesh)) continue;
       const src = mesh.geometry, count = solidCount(src);
       if (!count) continue;
+      const own = staged.get(mesh), position = own?.position || src.getAttribute('position'), normal = own?.normal || src.getAttribute('normal');
       const groups = paintedGroups(mesh, count, keyOf(mesh), pt, axesCache);
       if (groups) {
         let uv = null;   // UVs along each face's plane (metres), made once per batch when a material needs them
         for (const g0 of groups) {
           const g = new THREE.BufferGeometry();
-          g.setAttribute('position', src.getAttribute('position'));
-          g.setAttribute('normal', src.getAttribute('normal'));
+          g.setAttribute('position', position);
+          g.setAttribute('normal', normal);
           g.setIndex(new THREE.BufferAttribute(g0.index, 1));
           if (g0.look.startsWith('mat:')) {
-            uv ||= new THREE.Float32BufferAttribute(planarUVs(src.getAttribute('position').array, src.getAttribute('normal').array, [0, 1, 0]), 2);
+            uv ||= new THREE.Float32BufferAttribute(planarUVs(position.array, normal.array, [0, 1, 0]), 2);
             g.setAttribute('uv', uv);
           }
           geos.push(g);
-          items.push({ geometry: g, matrix: mesh.matrixWorld.elements.slice(), look: g0.look, mi, storey: mesh.parent?.userData?.storey ?? null });
+          items.push(withElems({ geometry: g, matrix: mesh.matrixWorld.elements.slice(), look: g0.look, mi, storey: mesh.parent?.userData?.storey ?? null }, mesh));
         }
         continue;
       }
       // the same buffers, only the solid part of the index (no copy of the model's geometry)
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', src.getAttribute('position'));
-      g.setAttribute('normal', src.getAttribute('normal'));
+      g.setAttribute('position', position);
+      g.setAttribute('normal', normal);
       if (src.index) g.setIndex(src.index);
       g.setDrawRange(0, count);
       geos.push(g);
       const key = keyOf(mesh), a = mesh.userData.batch?.color?.[3] ?? 1;
       if (a < 0.98 && !mesh.userData.space) looks[key] = 'glass';
-      items.push({ geometry: g, matrix: mesh.matrixWorld.elements.slice(), look: key, mi, storey: mesh.parent?.userData?.storey ?? null });   // mi, storey: names in glb-bim.js (0.6 DC.22)
+      items.push(withElems({ geometry: g, matrix: mesh.matrixWorld.elements.slice(), look: key, mi, storey: mesh.parent?.userData?.storey ?? null }, mesh));   // mi, storey: names in glb-bim.js (0.6 DC.22)
     }
     for (const lines of L.edges) {
       if (!shown(lines)) continue;
       const src = lines.geometry, count = solidCount(src);
       if (!count) continue;
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', src.getAttribute('position'));
+      g.setAttribute('position', staged.get(lines)?.position || src.getAttribute('position'));
       if (src.index) g.setIndex(src.index);
       g.setDrawRange(0, count);
       geos.push(g);
@@ -365,9 +420,12 @@ export function bimLamps(viewer, models) {
       const o = f.own || {}, kind = KINDS.includes(String(o.Kind).toLowerCase()) ? String(o.Kind).toLowerCase() : 'point';
       const lumens = Math.round(num(o.Lumens, 1, 200000, f.watts ? f.watts * 80 : 800));
       const w = Math.max(0.05, bb.max[0] - bb.min[0]), d = Math.max(0.05, bb.max[2] - bb.min[2]);
+      // MW.1346: a lamp whose source sits off the middle of the fixture says where: "east north up" in mm from the middle
+      const off = String(o.Offset || '').split(' ').map(Number), at = off.length === 3 && off.every(Number.isFinite) ? off : null;
       out.push({
         key, name: o.Ies ? String(o.Ies).slice(0, 80) : f.name, kind, lumens, on: !(o.On === false || String(o.On).toLowerCase() === 'false'),   // 0.11 SU.1816: a fixture with an Ies name is lit by that web (bimIes)
-        p: [(bb.min[0] + bb.max[0]) / 2, bb.min[1] - (kind === 'area' ? 0.005 : 0.03), (bb.min[2] + bb.max[2]) / 2], dir: [0, -1, 0],
+        p: at ? [(bb.min[0] + bb.max[0]) / 2 + at[0] / 1000, (bb.min[1] + bb.max[1]) / 2 + at[2] / 1000, (bb.min[2] + bb.max[2]) / 2 - at[1] / 1000]
+          : [(bb.min[0] + bb.max[0]) / 2, bb.min[1] - (kind === 'area' ? 0.005 : 0.03), (bb.min[2] + bb.max[2]) / 2], dir: [0, -1, 0],
         color: hexOk(o.Color) || '#ffe7c4', angle: Math.round(num(o.Angle, 5, 170, 60)),
         size: kind === 'area' ? [Math.min(w, 20), Math.min(d, 20)] : [0.06, 0.06],
       });

@@ -15,6 +15,8 @@ import { turnScene } from './plan-turn.js';   // MW.246
 import { tagItems } from './comforts-views.js';
 import { tagHead } from './tag-style.js';   // MW.748
 import { fillTagFields } from './anno-symbols.js';
+import { LINE_ORDER } from './line-kinds.js';   // MW.1609
+import { swatchItems, swatchHeight } from './legend-hatches.js';   // MW.1609
 
 export const LEGEND_ORDER = ['door', 'window', 'tag-door', 'tag-window', 'tag-item', 'section', 'elevation', 'callout', 'level', 'grid', 'fill'];
 export const MAX_FILLS = 12;
@@ -123,4 +125,101 @@ export function symbolLegend(entries, { x = 0, y = 0, width = 66, words = (k) =>
   rule(yy, 0.35, 0);
   for (const at of [x, x + SAMPLE_W, x + width]) items.push({ t: 'line', pts: [[at, top], [at, yy]], w: 0.25, g: 0 });
   return { items, height: y - yy, width };
+}
+
+// ------------------------------------------------------------------------------------------------ MW.1609: lines and hatches
+/**
+ * The line styles and the fills of drawn sheet items: every item the views pushed carries `lk` (line kind) or `lh` (what a fill or a
+ * hatch is). → { lines: [{ kind, w, g, dash, color }] in the table's order, each style once; hatches: [lh] in groups (cut materials,
+ * surface patterns, drafting hatches, insulation), each once, in the order first drawn }.
+ */
+export function collectDrawn(items) {
+  const lines = new Map(), hatches = new Map();
+  for (const it of items || []) {
+    if (it.lh && !hatches.has(it.lh.key)) hatches.set(it.lh.key, it.lh);
+    if (it.t !== 'line' || !it.lk) continue;
+    const shaded = it.lk === 'beyond' || it.lk === 'pale';   // a depth cue draws these in many greys: one entry, the darkest
+    const key = [it.lk, it.w, (it.dash || []).join(','), shaded ? '' : it.color || ''].join('|');
+    const had = lines.get(key);
+    if (!had) lines.set(key, { kind: it.lk, w: it.w, g: it.g || 0, dash: it.dash, color: it.color });
+    else if ((it.g || 0) < had.g) { had.g = it.g || 0; had.color = it.color; }
+  }
+  const rank = (k) => { const i = LINE_ORDER.indexOf(k); return i < 0 ? LINE_ORDER.length : i; };
+  return { lines: [...lines.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || b.w - a.w), hatches: [...hatches.values()].sort((a, b) => a.g - b.g) };
+}
+const widthText = (w) => String(Math.round(w * 100) / 100) + ' mm';   // i18n-ignore: a unit
+/**
+ * The legend with its sections (Symbols, Lines, Hatches), in columns. entries = collectSymbols(); drawn = collectDrawn(). The list
+ * wraps into further columns when it is taller than the room down to `floor`: to the left when it stands in the right half of the
+ * paper (dir -1), else to the right. `columns` > 0 fixes the number of columns. → { items, height, width, x0, columns }
+ */
+export function sectionLegend(entries, drawn, { x = 0, y = 0, width = 66, words = (k) => k, measure, floor = 32, columns = 0, dir = -1, right = Infinity, lines = true, fills = true } = {}) {
+  const est = measure || ((s, size) => String(s).length * size * PT_MM * 0.52);
+  const room = width - SAMPLE_W - 3;
+  const wrap = (name) => {
+    const out = [''];
+    for (const word of String(name).replace(/[\u0000-\u001f\u007f]/g, ' ').split(' ')) {
+      const cur = out[out.length - 1], joined = cur ? cur + ' ' + word : word;
+      if (!cur || est(joined, NAME_PT) <= room) out[out.length - 1] = joined; else out.push(word);
+    }
+    return out;
+  };
+  const row = (name, sampleH, draw) => { const t = wrap(name); return { text: t, h: Math.max(ROW, t.length * 3.4 + 2, sampleH + 3), draw }; };
+  const sections = [];
+  const symbols = (entries || []).filter((e) => !(fills && e.kind === 'fill'));
+  if (symbols.length) sections.push({ title: words('sec.symbols'), rows: symbols.map((e) => row(e.kind === 'fill' ? e.name || words(e.sketch ? 'fill.sketch' : 'fill.wall') : words(e.kind), 6, (cx, cy) => sample(e, cx, cy))) });
+  if (lines && drawn?.lines?.length) sections.push({ title: words('sec.lines'), rows: drawn.lines.map((l) => row(words('line.' + l.kind) + ', ' + widthText(l.w), 2, (cx, cy) => [{ t: 'line', pts: [[cx - 7, cy], [cx + 7, cy]], w: l.w, g: l.g, ...(l.dash ? { dash: l.dash } : {}), ...(l.color ? { color: l.color } : {}), lk: l.kind }])) });
+  if (fills && drawn?.hatches?.length) sections.push({ title: words('sec.hatches'), rows: drawn.hatches.map((h) => {
+    const name = h.name ? (h.named ? words(h.nameKey) + ': ' + h.name : h.name) : words(h.nameKey), sh = swatchHeight(h);
+    return row(name, sh, (cx, cy) => swatchItems(h, [cx - 7, cy - sh / 2, cx + 7, cy + sh / 2]));
+  }) });
+  if (!sections.length) return { items: [], height: 0, width, x0: x, columns: 0 };
+  const top = y, avail = Math.max(30, top - floor);
+  const total = sections.reduce((a, s) => a + HEAD + s.rows.reduce((b, r) => b + r.h, 0), 0);
+  const tallest = Math.max(...sections.flatMap((s) => s.rows.map((r) => r.h))) + HEAD;
+  const pack = (limit) => {
+    const cols = [[]];
+    let used = 0;
+    for (const sec of sections) {
+      sec.rows.forEach((r, i) => {
+        let head = i === 0;
+        if (used && used + r.h + (head ? HEAD : 0) > limit + 1e-6) { cols.push([]); used = 0; head = true; }
+        else if (!used) head = true;
+        if (head) { cols[cols.length - 1].push({ head: sec.title, h: HEAD }); used += HEAD; }
+        cols[cols.length - 1].push(r); used += r.h;
+      });
+    }
+    return cols;
+  };
+  let cols;
+  if (columns > 0) {   // a number of columns of your own: the lowest height that fits them
+    let limit = Math.max(tallest, total / columns);
+    cols = pack(limit);
+    for (let i = 0; cols.length > columns && i < 2000; i++) { limit += 3; cols = pack(limit); }
+  } else cols = pack(avail);
+  const GAP = 4, n = cols.length, all = n * width + (n - 1) * GAP, x0 = dir < 0 ? x - (n - 1) * (width + GAP) : Math.max(10, Math.min(x, right - all));
+  const items = [];
+  let height = 0;
+  cols.forEach((col, c) => {
+    const cx = x0 + c * (width + GAP);
+    const rule = (at, w = 0.1, g = 0.5) => items.push({ t: 'line', pts: [[cx, at], [cx + width, at]], w, g });
+    let yy = top, from = null;
+    const close = () => { if (from === null) return; rule(yy, 0.35, 0); for (const at of [cx, cx + SAMPLE_W, cx + width]) items.push({ t: 'line', pts: [[at, from], [at, yy]], w: 0.25, g: 0 }); from = null; };
+    for (const r of col) {
+      if (r.head !== undefined) {
+        close();
+        items.push({ t: 'text', s: r.head, x: cx, y: yy - 5, size: NAME_PT + 1.5, align: 'left', bold: true });
+        yy -= HEAD; rule(yy, 0.35, 0); from = yy;
+        continue;
+      }
+      const mid = yy - r.h / 2;
+      for (const it of r.draw(cx + SAMPLE_W / 2, mid)) items.push(it);
+      r.text.forEach((s, i) => items.push({ t: 'text', s, x: cx + SAMPLE_W + 2, y: mid - 0.9 + ((r.text.length - 1) / 2 - i) * 3.4, size: NAME_PT, align: 'left' }));
+      yy -= r.h;
+      rule(yy);
+    }
+    close();
+    height = Math.max(height, top - yy);
+  });
+  return { items, height, width: n * width + (n - 1) * GAP, x0, columns: n };
 }

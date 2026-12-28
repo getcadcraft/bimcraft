@@ -3,7 +3,7 @@ title: Wall shapes, split, offset, stretch and lock
 summary: Draw walls as a rectangle, polygon, arc, circle, ellipse or curve through points, on picked lines or round an outline; split them, divide them into parts, panels or courses, take a piece out, offset, box stretch, line them up and lock them to each other, to a dimension or to a grid line. Every change keeps the walls joined and is one undo step.
 section: tasks
 order: 17
-keywords: split beam, split pipe, split duct, split railing, offset beam, offset grid line, align beam, finish wall, finish walls, lining, lining wall, tiled lining, flip finish wall, swap type, change type, retype, what moved, lod, level of development, join style, mitre, miter, butt, square off, wall joins, next, runs through, disallow join, allow join, layer priority, core, priority, junction, rectangle, rotated rectangle, polygon, inscribed, circumscribed, arc, centre, center, tangent arc, circle, rotunda, ellipse, oval, curve through points, spline, smooth wall, garden wall, tolerance, wall pieces, WALLCIRCLE, WALLELLIPSE, WALLCURVE, pick lines, tab, trace, outline, magic wand, split, split with gap, divide, equal parts, panels, panel length, courses, course height, remainder, rejoin all, wall mark, gap, delete segment, rejoin, offset, copy, box stretch, marquee, stretch, align, lock, padlock, constraint, lock dimension, make equal, equal dimensions, EQ, lock to column, lock door, lock window, edit dimension, grid, lock to grid, move grid line, placement offset, join off, free-standing, grow from, measure from, centre line, inside face, outside face, disjoin, alt, center line
+keywords: split beam, split pipe, split duct, split railing, offset beam, offset grid line, align beam, finish wall, finish walls, host on a wall, hosted wall, set free, cladding, lining, lining wall, tiled lining, flip finish wall, swap type, change type, retype, what moved, lod, level of development, join style, mitre, miter, butt, square off, wall joins, next, runs through, disallow join, allow join, layer priority, core, priority, junction, rectangle, rotated rectangle, polygon, inscribed, circumscribed, arc, centre, center, tangent arc, circle, rotunda, ellipse, oval, curve through points, spline, smooth wall, garden wall, tolerance, wall pieces, WALLCIRCLE, WALLELLIPSE, WALLCURVE, pick lines, tab, trace, outline, magic wand, split, split with gap, divide, equal parts, panels, panel length, courses, course height, remainder, rejoin all, wall mark, gap, delete segment, rejoin, offset, copy, box stretch, marquee, stretch, align, lock, padlock, constraint, lock dimension, make equal, equal dimensions, EQ, lock to column, lock door, lock window, edit dimension, grid, lock to grid, move grid line, placement offset, join off, free-standing, grow from, measure from, centre line, inside face, outside face, disjoin, alt, center line
 ---
 
 ## What you'll do
@@ -45,7 +45,7 @@ A wall drawn to a point where two pieces meet is joined to them. A wall drawn to
 
 The Wall row has two more fields, used by the {{ui:Wall}} tool and the shapes:
 
-- **Offset**: the walls are drawn this far from the line you click: + to its left, − to its right, seen the way you draw.
+- **Offset**: the walls are drawn this far from the line you click: + to its left, − to its right, seen the way you draw. The preview already stands where the walls will be built, with the location line shown dash-dot through your points moved by the offset. A curved wall drawn with the plain {{ui:Wall}} tool takes no offset.
 - **Join**: untick it to draw free-standing walls. Their ends get **Disallow join** and stay free wherever they go (see [Change a wall](topic:change-a-wall-or-door)).
 
 ## The same tools in the docked ribbon
@@ -191,7 +191,24 @@ The walls are made inside the room, meet at the corners, and have a plain openin
 
 In the Properties of a finish wall, {{ui:Flip to the other face}} moves that side to the other face of the wall behind it, and the linings beside it are trimmed to suit; {{ui:Select the room's finish walls}} picks them all. A lined room has the same button.
 
-Finish walls do not follow when the room changes: delete them and make them again. Rooms bounded by curved walls have not been tried, and a curved side gets no finish wall.
+Finish walls are hosted walls (below): they follow their room's walls and take their openings (in the lab build). Rooms bounded by curved walls have not been tried, and a curved side gets no finish wall.
+
+## A wall hosted on another wall
+
+In the lab build: a wall can be hosted on another wall, as a lining, a cladding or a second leaf.
+
+1. Pick the wall that is to be hosted. In **Properties** press {{ui:Host on a wall}}.
+2. Click the other wall, near the face the picked wall is to lie against. It is laid against that face and runs along the stretch of the host it stood beside. {{key:Esc}} cancels.
+
+**Properties** of a host shows how many walls are hosted on it.
+
+A hosted wall follows its host when the host is moved, turned, made longer or shorter, given another type, split or rejoined, all in the same {{ui:Undo}} step. The host's doors, windows and wall openings go through it, and follow when they are added, moved, resized or deleted. An opening past the hosted wall's end or top is cut off there. Change an opening on the host: the copy in the hosted wall cannot be edited.
+
+In **Properties** of a hosted wall you see the host and can type the **Face**, **Gap to the face** and how far in **From the host start** and **From the host end** it runs (a negative value runs past the end). Dragging the hosted wall along its host changes the two distances; dragging it off is refused. {{ui:Set free}} unties it: it stays where it is and its openings become ordinary openings.
+
+Deleting a host asks once: {{ui:Set them free}}, {{ui:Delete them too}} or {{ui:Cancel}}. A copy made with its host stays hosted on the copy; a copy made without it is free.
+
+Curved, two-thickness, slanted and stacked walls cannot be hosts or hosted, the two must be on one level, and a wall cannot host its own host. A pinned hosted wall stays where it is when its host moves. The wall's height does not follow the host's. The tie is kept in the IFC file (`CadCraft_FinishWall`); the openings are ordinary `IfcOpeningElement`s, so other programs read the walls with their holes.
 
 ## Good to know
 
@@ -200,3 +217,5 @@ Finish walls do not follow when the room changes: delete them and make them agai
 - The locks and the joins are stored in the IFC file (the locks as `CadCraft_WallHolds` on the project, the joins as `IfcRelConnectsPathElements`), so they are there when you open the file again.
 - Curved walls can be split, rejoined and have a piece taken out; they are not offset or locked.
 - See also [Draw walls](topic:draw-walls), [Change a wall, door or window](topic:change-a-wall-or-door) and [Shape a wall](topic:wall-shape).
+
+To cut a column, floor or beam out of a wall, or a wall out of them, see [Join walls, floors, columns and beams](topic:join-elements).

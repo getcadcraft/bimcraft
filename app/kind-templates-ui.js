@@ -18,7 +18,7 @@ import { HAND_KEYS } from './hand-lines.js';
 import { LOOKS3D } from './looks3d.js';
 import { VIEW_LOOK_VALUES } from './view-looks.js';
 import { CUE_DEFAULTS, cleanCue } from './depth-cue.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 
 export function mountKindTemplates(ctx) {
   const { A, el, field, dialog, btn, run, W, chain, displayBlock, designPickers, rangeFields, anyName } = ctx;
@@ -104,22 +104,23 @@ export function mountKindTemplates(ctx) {
     const time = el('input', { type: 'number', min: 0, max: 24, step: 0.5, className: 'bc-input bc-num', 'data-kt3-time': '', value: String(v.time ?? 12) });
     const phase = select({ 'data-kt3-phase': '' }, phasePairs(), v.phase || 'all'), pale = check({ 'data-kt3-pale': '' }, v.pale);
     const explode = check({ 'data-kt3-explode': '' }, !!v.explode), crop = check({ 'data-kt3-crop': '' }, !!v.crop);
+    const soft = check({ 'data-kt3-soft': '' }, v.soft);   // MW.1805
     const dp = designPickers(v.designChoice);
-    const has = { explode: v.explode || null, crop: v.crop || null };
+    const has = { explode: v.explode || null, crop: v.crop || null, services: v.services || null };
     const exRow = tick(explode, t('model.vt.explode')), cropRow = tick(crop, t('model.vt.cloudcrop'));
     exRow.hidden = !has.explode; cropRow.hidden = !has.crop;
-    const rows = [field(t('model.vt.look'), look), field(t('model.vt.time'), time), field(t('model.ph.view'), phase), tick(pale, t('model.ph.pale')), exRow, cropRow];
+    const rows = [field(t('model.vt.look'), look), tick(soft, t('view.soft')), field(t('model.vt.time'), time), field(t('model.ph.view'), phase), tick(pale, t('model.ph.pale')), exRow, cropRow];
     const design = el('div', {}, ...dp.nodes);
     return {
       nodes: [...rows, design],
       lockable: [...rows, dp.nodes.length ? design : null],
       fill(x) {
-        look.value = x.look || 'shaded'; time.value = String(x.time ?? 12); phase.value = x.phase || 'all'; pale.checked = x.pale === true;
-        has.explode = x.explode || null; has.crop = x.crop || null;
+        soft.checked = x.soft === true; look.value = x.look || 'shaded'; time.value = String(x.time ?? 12); phase.value = x.phase || 'all'; pale.checked = x.pale === true;
+        has.explode = x.explode || null; has.crop = x.crop || null; has.services = x.services || null;
         explode.checked = !!has.explode; crop.checked = !!has.crop; exRow.hidden = !has.explode; cropRow.hidden = !has.crop;
         for (const s of design.querySelectorAll('select[data-pv-design]')) s.value = x.designChoice?.[s.dataset.pvDesign] || '';
       },
-      value: () => ({ look: look.value, time: Number(time.value), phase: phase.value, pale: pale.checked && phase.value !== 'all', explode: explode.checked ? has.explode : null, designChoice: dp.value(), crop: crop.checked ? has.crop : null }),
+      value: () => ({ look: look.value, soft: soft.checked, time: Number(time.value), phase: phase.value, pale: pale.checked && phase.value !== 'all', explode: explode.checked ? has.explode : null, designChoice: dp.value(), crop: crop.checked ? has.crop : null, services: has.services }),
     };
   }
   function open3d(name) {
@@ -137,8 +138,8 @@ export function mountKindTemplates(ctx) {
           const v = F.value(), s = readViews(ed.api, ed.mid);
           const views = s.views.map((x) => {
             if (x.name !== name) return x;
-            const { phase, pale, explode, designChoice, crop, template, look, time, ...cam } = x;
-            return { ...cam, look: v.look, time: v.time, ...(v.phase !== 'all' ? { phase: v.phase, pale: v.pale } : {}), ...(v.explode ? { explode: v.explode } : {}), ...(Object.keys(v.designChoice).length ? { designChoice: v.designChoice } : {}), ...(v.crop ? { crop: v.crop } : {}) };
+            const { phase, pale, explode, designChoice, crop, template, look, time, soft, ...cam } = x;
+            return { ...cam, look: v.look, time: v.time, ...(v.soft ? { soft: true } : {}), ...(v.phase !== 'all' ? { phase: v.phase, pale: v.pale } : {}), ...(v.explode ? { explode: v.explode } : {}), ...(Object.keys(v.designChoice).length ? { designChoice: v.designChoice } : {}), ...(v.crop ? { crop: v.crop } : {}) };
           });
           mine = writeViewsOp({ views, walks: s.walks });
         }
@@ -168,8 +169,8 @@ export function mountKindTemplates(ctx) {
   function templateFields(x) {
     const s = x.settings, U = A.units();
     if (x.kind === '3d') {
-      const F = fields3d({ look: s.look.look, time: s.look.time, phase: s.phase.view, pale: s.phase.pale, explode: s.explode, designChoice: s.designChoice, crop: s.crop });
-      return { nodes: F.nodes, value: () => { const v = F.value(); return { look: { look: v.look, time: v.time }, phase: { view: v.phase, pale: v.pale }, explode: v.explode, designChoice: v.designChoice, crop: v.crop }; } };
+      const F = fields3d({ look: s.look.look, soft: s.look.soft === true, time: s.look.time, phase: s.phase.view, pale: s.phase.pale, explode: s.explode, designChoice: s.designChoice, crop: s.crop });
+      return { nodes: F.nodes, value: () => { const v = F.value(); return { look: { look: v.look, time: v.time, ...(v.soft ? { soft: true } : {}) }, phase: { view: v.phase, pale: v.pale }, explode: v.explode, designChoice: v.designChoice, crop: v.crop }; } };
     }
     const lines = lineFields(s);
     if (x.kind === 'rcp') {
@@ -177,7 +178,7 @@ export function mountKindTemplates(ctx) {
       const under = select({ 'data-kt-underlay': '' }, [['', t('model.pv.underlay.none')], ...(A.S.data?.levels || []).slice().reverse().map((l) => [l.guid, l.name])], s.underlay);
       return {
         nodes: [F.box, field(t('model.pv.underlay'), under), ...lines.nodes],
-        value: () => { const v = F.value(); return v ? { cut: v.cut, top: v.top, scale: v.scale, detail: v.detail, hidden: v.hidden, display: v.display, turn: { turnBy: v.turnBy, turnDeg: v.turnDeg }, underlay: under.value, ...lines.value() } : t('model.err.length'); },
+        value: () => { const v = F.value(); return v ? { cut: v.cut, top: v.top, scale: v.scale, detail: v.detail, hidden: v.hidden, display: v.display, turn: { turnBy: v.turnBy, turnDeg: v.turnDeg }, underlay: under.value, ...lines.value() } : lenWhy(t); },
       };
     }
     const detail = select({ 'data-kt-detail': '' }, PLAN_DETAILS.map((d) => [d, t('model.pv.detail.' + d)]), s.detail);
@@ -185,6 +186,7 @@ export function mountKindTemplates(ctx) {
     const scales = el('datalist', { id: 'bc-kt-scales' }, ...scalesFor(U).map((q) => el('option', { value: String(q.ratio) }, q.label)));
     const crop = el('input', { type: 'text', className: 'bc-input', 'data-kt-crop': '', value: s.crop?.join(', ') || '' });
     const cutPri = x.kind === 'section' ? check({ 'data-kt-cutpri': '' }, s.cutPriority) : null;
+    const coRef = check({ 'data-kt-coref': '' }, !s.noSheetRef);   // MW.1486: callout tags name the sheet
     const cue = s.depthCue || CUE_DEFAULTS, cueOn = check({ 'data-kt-cue': '' }, !!s.depthCue);
     const len = (mm, k) => el('input', { type: 'text', className: 'bc-input', value: fmtLen(mm, U), ['data-kt-cue-' + k]: '' });
     const near = len(cue.near, 'near'), far = len(cue.far, 'far'), faint = el('input', { type: 'number', min: 5, max: 100, step: 'any', className: 'bc-input', value: String(cue.faint), 'data-kt-cue-faint': '' });
@@ -194,7 +196,7 @@ export function mountKindTemplates(ctx) {
     const phase = select({ 'data-kt-phase': '' }, phasePairs(), s.phase.view), pale = check({ 'data-kt-pale': '' }, s.phase.pale);
     return {
       nodes: [field(t('model.pv.detail'), detail), field(t('model.pv.scale'), scale), scales, field(t('proj.crop'), crop), el('p', { className: 'bc-muted' }, t('model.vt.crop.note')),
-        cutPri ? tick(cutPri, t('proj.cutpri')) : null, tick(cueOn, t('proj.cue')), cueRows, ...vd.nodes, ...dp.nodes, field(t('model.ph.view'), phase), tick(pale, t('model.ph.pale')), ...lines.nodes].filter(Boolean),
+        cutPri ? tick(cutPri, t('proj.cutpri')) : null, tick(coRef, t('model.pv.sheetref')), tick(cueOn, t('proj.cue')), cueRows, ...vd.nodes, ...dp.nodes, field(t('model.ph.view'), phase), tick(pale, t('model.ph.pale')), ...lines.nodes].filter(Boolean),
       value: () => {
         const text = crop.value.trim(), box = text ? text.split(',').map((q) => (q.trim() ? Number(q.trim()) : NaN)) : null;
         if (box && (box.length !== 4 || !box.every(Number.isFinite) || !(box[2] > box[0] && box[3] > box[1]))) return t('proj.crop_error');
@@ -202,7 +204,7 @@ export function mountKindTemplates(ctx) {
         if (cueOn.checked && !c) return t('proj.cue.error');
         const n = Number(scale.value);
         if (!(n >= 0 && n <= 10000)) return t('model.err.vr.scale');
-        return { detail: detail.value, scale: n, crop: box, ...(cutPri ? { cutPriority: cutPri.checked } : {}), depthCue: c, display: vd.value(), designChoice: dp.value(), phase: { view: phase.value, pale: pale.checked }, ...lines.value() };
+        return { detail: detail.value, scale: n, crop: box, ...(cutPri ? { cutPriority: cutPri.checked } : {}), noSheetRef: !coRef.checked, depthCue: c, display: vd.value(), designChoice: dp.value(), phase: { view: phase.value, pale: pale.checked }, ...lines.value() };
       },
     };
   }

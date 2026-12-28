@@ -4,12 +4,11 @@
  * mountNewBuilding(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { getDisplayUnits, setDisplayUnits, offeredUnits, isMetric } from './model-units.js';
+import { getDisplayUnits, setDisplayUnits, offeredUnits, isMetric, readLen } from './model-units.js';
 import { startFor, policyMark, startBlock, startSheet, startForUnits, unitsLocked } from './new-defaults-ui.js';
 import { el, num } from './ui-util.js';
 import { t } from './i18n.js';
 import { getHost } from "./host.js";   // openHost: host.recent.refused
-import { parseLength } from './libitem.js';
 import { stackLevels, levelsProblem, newBuilding } from './new-model.js';
 import { bundleFiles } from './model-picture.js';
 import { ModelWriter } from './model-write.js';
@@ -21,6 +20,9 @@ import { newBuildingOp, describeBuildings, uniqueBuildingName, refusal, suggestO
 import { fmtLen, parseLen } from './model-units.js';
 import { numbersBlock } from './building-from-numbers-ui.js';   // MW.966: a whole building from a few numbers
 import { methods as buildingMethods } from './wizard-hook.js';   // 0.12 DOME.13: building methods an add-on offers (wizard-hook.js)
+
+/** MW.1780: the level height: a bare number is mm (metric) or feet; a typed unit or a sum is read. NaN when it is not a length. */
+const typed = (text, metric) => { const r = readLen(text, metric ? 'mm' : 'ftdec'); return r.ok ? r.mm : NaN; };
 
 export function mountNewBuilding(ctx) {
   const { ST, ui, status, guard, open, openFolder, renderChanges, root } = ctx;
@@ -183,9 +185,9 @@ export function mountNewBuilding(ctx) {
       const read0 = () => {
         const choice = methodId || adding ? null : from.choice();
         const metricSel = isMetric(unitSel);   // the height's plain numbers are in the chosen system
-        if (methodId) { const h1 = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricSel ? 1 : 304.8), lv = stackLevels(1, h1, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))); return { bad: !name.value.trim() ? 'new.err.name' : levelsProblem(lv), levels: lv, name: name.value.trim(), wallType: starts.wallType(), method: methodId, units: unitSel, metric: metricSel }; }
+        if (methodId) { const h1 = start.from.height && height.value === start.heightText ? start.height : typed(height.value, metricSel), lv = stackLevels(1, h1, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))); return { bad: !name.value.trim() ? 'new.err.name' : levelsProblem(lv), levels: lv, name: name.value.trim(), wallType: starts.wallType(), method: methodId, units: unitSel, metric: metricSel }; }
         if (choice) return { bad: !name.value.trim() ? 'new.err.name' : choice.missing ? 'new.from.pick' : null, levels: [], name: name.value.trim(), choice, wallType: starts.wallType(), units: unitSel, metric: metricSel };
-        const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : parseLength(height.value, metricSel ? 1 : 304.8);   // an untouched policy height is used exactly (no trip through text)
+        const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : typed(height.value, metricSel);   // an untouched policy height is used exactly (no trip through text)
         const levels = Number.isFinite(n) && n >= 1 ? stackLevels(n, h, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))) : [];
         const bad = !name.value.trim() ? 'new.err.name' : levelsProblem(levels);
         const gen = bad ? null : numbers.read({ floors: n, floorHeight: h, wallType: starts.wallType() });   // MW.966: null = empty levels, as before
@@ -261,19 +263,20 @@ export function mountNewBuilding(ctx) {
   const modelOpen = (ed) => { try { const mid = ed.mid; return mid !== null && mid !== undefined && ed.api.IsModelOpen(mid); } catch (e) { return false; } };
   function autosaveJournal(m) {
     const file = () => { try { return m.editor?.api?.file?.(m.editor.mid) || null; } catch (e) { return null; } };
-    const meta = () => ({ name: m.name, changes: m.editor.unsavedSteps });
+    const meta = () => ({ name: m.name, changes: m.editor.unsavedSteps, tab: ST.tabs?.metaFor(m) });   // MW.1683: which tab
     const pictures = () => (m.editor ? bundleFiles(new ModelWriter(m.editor.W, m.editor.api, m.editor.mid)) : []);
     const j = withPictures(ifcJournal({ file, whole: async () => m.editor.save(), meta }), { files: pictures, meta });
     // 0.13 FX.775: a terrain with ~158,000 points takes seconds to reload; the model is closed and reopened meanwhile (editor.mid is null), and a write
     // that fires in that window used to die with "No IFC model is open" and raise "Autosave could not keep a recovery copy". Wait for the model instead.
     const ready = async () => { for (let i = 0; i < 480 && m.editor && !modelOpen(m.editor); i++) await new Promise((r) => setTimeout(r, 250)); return !!m.editor && modelOpen(m.editor); };
-    return { epoch: () => j.epoch(), base: async () => ((await ready()) && ctx.unsavedIn(m.editor) ? j.base() : null), delta: async () => ((await ready()) && ctx.unsavedIn(m.editor) ? j.delta() : null) };
+    const wanted = () => ctx.unsavedIn(m.editor) || !!ST.tabs?.keepCopy();   // MW.1683: with unsaved work in one tab, every tab keeps a copy
+    return { epoch: () => j.epoch(), base: async () => ((await ready()) && wanted() ? j.base() : null), delta: async () => ((await ready()) && wanted() ? j.delta() : null) };
   }
   function syncAutosave() {
     for (const m of ctx.models) {
       if (!m.editor) continue;
       if (!m.asDoc) m.asDoc = ctx.autosave.doc({ name: m.name, journal: autosaveJournal(m) });
-      if (ctx.unsavedIn(m.editor)) m.asDoc.changed(); else m.asDoc.clean();
+      if (ctx.unsavedIn(m.editor) || ST.tabs?.keepCopy()) m.asDoc.changed(); else m.asDoc.clean();
     }
   }
 

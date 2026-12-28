@@ -30,11 +30,19 @@ export class Visibility {
     this.proxied = new Set();    // MW.70: doors Walk draws as moving copies for now (viewer only: not saved, not part of any Hide / Isolate)
     this.options = new Set();    // MW.286: design options the 3D view does not show: apart from Hide / Isolate / layers, so none of them brings one back
     this.filtered = new Set();   // MW.876: elements a Hidden view filter takes out of the 3D view: apart from Hide / Isolate / layers
+    this.svc = new Set();        // MW.1704: systems switched off in the Services view's legend: apart from Hide / Isolate, and not saved with them
+    this.trade = new Set();      // MW.1563: trades switched off in the exploded view: apart from Hide / Isolate, and not saved with them
     this.off = new Set();        // switched off by a host's model layers (Super, BK.128): apart from the person's own Hide, untouched by showAll and isolate
   }
 
   /** The elements a host's switched-off layers hide (replaces the last set). → true when it changed. */
   setOff(keys) { const next = new Set(keys); if (next.size === this.off.size && [...next].every((k) => this.off.has(k))) return false; this.off = next; this.version++; return true; }
+
+  /** MW.1563: the elements of the trades switched off in the exploded view (replaces the last set). → true when it changed. */
+  setTrades(keys) { const next = new Set(keys); if (next.size === this.trade.size && [...next].every((k) => this.trade.has(k))) return false; this.trade = next; this.version++; return true; }
+
+  /** MW.1704: the elements of the systems switched off in the Services view (replaces the last set). → true when it changed. */
+  setServicesOff(keys) { const next = new Set(keys); if (next.size === this.svc.size && [...next].every((k) => this.svc.has(k))) return false; this.svc = next; this.version++; return true; }
 
   /** MW.286: the elements of design options not shown (replaces the last set). → true when it changed. */
   setOptions(keys) { const next = new Set(keys); if (next.size === this.options.size && [...next].every((k) => this.options.has(k))) return false; this.options = next; this.version++; return true; }
@@ -43,10 +51,10 @@ export class Visibility {
   setFiltered(keys) { const next = new Set(keys); if (next.size === this.filtered.size && [...next].every((k) => this.filtered.has(k))) return false; this.filtered = next; this.version++; return true; }
 
   /** Nothing hidden, nothing isolated. */
-  get plain() { return this.filtered.size === 0 && this.hidden.size === 0 && this.isolated === null && this.off.size === 0 && this.proxied.size === 0 && this.options.size === 0; }
+  get plain() { return this.filtered.size === 0 && this.hidden.size === 0 && this.isolated === null && this.off.size === 0 && this.proxied.size === 0 && this.options.size === 0 && this.trade.size === 0 && this.svc.size === 0; }
 
   state(key) {
-    if (this.hidden.has(key) || this.off.has(key) || this.proxied.has(key) || this.options.has(key) || this.filtered.has(key)) return HIDDEN;
+    if (this.hidden.has(key) || this.off.has(key) || this.proxied.has(key) || this.options.has(key) || this.filtered.has(key) || this.trade.has(key) || this.svc.has(key)) return HIDDEN;
     if (this.isolated === null || this.isolated.has(key)) return SOLID;
     return this.ghost ? GHOST : HIDDEN;
   }
@@ -141,12 +149,37 @@ export async function batchEdgesAsync(batch, angle = 30, { sliceMs = 12, yieldFn
   return { positions: Float32Array.from(out), ids: Uint32Array.from(ids), s0: Uint32Array.from(s0), sn: Uint32Array.from(sn) };
 }
 
+/**
+ * One id per distinct position (0.1 mm) of an element's triangle corners, in the order met: { ids: Int32Array(3 × tn), count }.
+ * PERF.81: a hash table over the rounded coordinates in typed arrays; a string per corner was most of a large element's first pick.
+ */
+export function weldIds(P, I, t0, tn, q = 1e4) {
+  const n = tn * 3, ids = new Int32Array(n);
+  let size = 16; while (size < n * 2) size *= 2;
+  const slot = new Int32Array(size), xyz = new Float64Array(n * 3), mask = size - 1;
+  let count = 0;
+  for (let c = 0; c < n; c++) {
+    const i = I[t0 * 3 + c] * 3;
+    const x = Math.round(P[i] * q), y = Math.round(P[i + 1] * q), z = Math.round(P[i + 2] * q);
+    let h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791)) >>> 0;
+    h = (h ^ (h >>> 15)) & mask;
+    for (;;) {
+      const v = slot[h] - 1;
+      if (v < 0) { slot[h] = count + 1; xyz[count * 3] = x; xyz[count * 3 + 1] = y; xyz[count * 3 + 2] = z; ids[c] = count++; break; }
+      if (xyz[v * 3] === x && xyz[v * 3 + 1] === y && xyz[v * 3 + 2] === z) { ids[c] = v; break; }
+      h = (h + 1) & mask;
+    }
+  }
+  return { ids, count };
+}
+
 /** One element's feature edges (triangles t0 … t0 + tn of an indexed batch): appended to `out` as x y z x y z. */
 export function runEdges(P, I, t0, tn, angle = 30, out = []) {
-  const cos = Math.cos(angle * Math.PI / 180), q = 1e4;
+  const cos = Math.cos(angle * Math.PI / 180);
   const n = [0, 0, 0];
   {
-    const seen = new Map();   // "a|b" (quantised vertices, sorted) → [i0, i1, nx, ny, nz]
+    const { ids, count } = weldIds(P, I, t0, tn);   // one number per quantised vertex
+    const seen = new Map();   // edge (two vertex ids, sorted, as one number) → [i0, i1, nx, ny, nz]
     for (let t = t0, tEnd = t0 + tn; t < tEnd; t++) {
       const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
@@ -155,11 +188,11 @@ export function runEdges(P, I, t0, tn, angle = 30, out = []) {
       const l = Math.hypot(n[0], n[1], n[2]);
       if (!(l > 0)) continue;   // a degenerate triangle has no normal and no edges of its own
       n[0] /= l; n[1] /= l; n[2] /= l;
-      const v = [a, b, c], h = v.map((o) => Math.round(P[o] * q) + ',' + Math.round(P[o + 1] * q) + ',' + Math.round(P[o + 2] * q));
+      const v = [a, b, c], at = (t - t0) * 3;
       for (let k = 0; k < 3; k++) {
-        const i0 = v[k], i1 = v[(k + 1) % 3], h0 = h[k], h1 = h[(k + 1) % 3];
+        const i0 = v[k], i1 = v[(k + 1) % 3], h0 = ids[at + k], h1 = ids[at + (k + 1) % 3];
         if (h0 === h1) continue;
-        const key = h0 < h1 ? h0 + '|' + h1 : h1 + '|' + h0;
+        const key = h0 < h1 ? h0 * count + h1 : h1 * count + h0;
         const other = seen.get(key);
         if (!other) { seen.set(key, [i0, i1, n[0], n[1], n[2]]); continue; }
         seen.delete(key);

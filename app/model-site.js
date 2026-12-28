@@ -152,6 +152,9 @@ const levelName = (levels, n) => {
   return tr('new.level', { n: k });
 };
 
+/** The name the next new level gets ("Level {n}", the first number not taken). */
+export const nextLevelName = (levels) => levelName(levels, levels.length + 1);
+
 const belowName = (levels) => {
   let n = levels.filter((l) => l.elevation < -0.5).length + 1;
   const used = new Set(levels.map((l) => l.name));

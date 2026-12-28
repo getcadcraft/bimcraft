@@ -15,6 +15,7 @@
 import { el } from './ui-util.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { tableToCsv, tableToXlsx } from './props-sheet.js';
+import { parquetTable } from './parquet-write.js';
 import { buildTable, pickColumns, cellState, sortRows, filterRows, fillDown, pasteEdits, applyEdits, exportTable, readColumns, withColumns, COLUMNS_KEY, replaceEdits, checkEdits, textColumns } from './find-table.js';
 import { readMaterials } from './project-materials.js';
 import { ModelWriter } from './model-write.js';
@@ -355,8 +356,9 @@ export function mountFindTable(host) {
     const ex = exportTable(S.table, rows(), S.cols), stem = String(host.fileName() || 'model').replace(/\.(ifc|ifczip|ifcxml)$/i, '');
     const name = stem + ' found.' + kind;   // i18n-ignore: the saved file's name
     try {
-      const data = kind === 'xlsx' ? new Blob([await tableToXlsx(ex)], { type: XLSX_TYPE }) : new Blob([tableToCsv(ex)], { type: 'text/csv;charset=utf-8' });
-      await host.download(name, data, kind === 'xlsx' ? XLSX_TYPE : 'text/csv');
+      const type = kind === 'xlsx' ? XLSX_TYPE : kind === 'parquet' ? 'application/vnd.apache.parquet' : 'text/csv';
+      const bytes = kind === 'xlsx' ? await tableToXlsx(ex) : kind === 'parquet' ? parquetTable(ex.head, ex.rows, { textColumns: [0] }) : tableToCsv(ex);
+      await host.download(name, new Blob([bytes], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : type }), type);
       say(t('findtable.saved', { file: name, rows: ex.rows.length }));
     } catch (err) { say(String(err.message || err), true); }
   }
@@ -368,6 +370,7 @@ export function mountFindTable(host) {
       btn('data-ftb-cols', 'findtable.cols', () => { S.chooser = !S.chooser; chooser(); }, 'bi-columns-gap'),
       btn('data-ftb-xlsx', 'findtable.xlsx', () => download('xlsx'), 'bi-file-earmark-excel'),
       btn('data-ftb-csv', 'findtable.csv', () => download('csv'), 'bi-filetype-csv'),
+      btn('data-ftb-parquet', 'findtable.parquet', () => download('parquet'), 'bi-file-earmark-binary'),
       btn('data-ftb-refresh', 'findtable.refresh', () => refresh(), 'bi-arrow-clockwise'),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ftb-replace-btn': '', 'aria-expanded': 'false', onClick: () => showReplace(rbox().hidden) }, el('i', { className: 'bi bi-input-cursor-text', 'aria-hidden': 'true' }), ' ', t('findtable.replace.open')),
       el('button', { type: 'button', className: 'btn-icon-cc', 'data-ftb-close': '', 'aria-label': t('findtable.close'), title: t('findtable.close'), onClick: () => close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),

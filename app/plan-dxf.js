@@ -122,6 +122,8 @@ export function modelDxf(model) {
       entry('DIMSTYLE', k ? h() : H.dim, H.dimT, 'AcDbDimStyleTableRecord', enc(d.name));
       for (const [name, v] of Object.entries(d.vars || {})) { const code = DIM_CODES[name]; if (code) w(code, INT_CODES.has(code) ? v | 0 : f(v)); }
       w(340, styleH.get(String(d.vars?.DIMTXSTY).toUpperCase()) || stdH);   // MW.707: the setup's dimension text style
+      const blk = d.vars?.DIMBLK && rec.get(d.vars.DIMBLK);   // MW.1687: the end block of arrows and dots
+      if (blk) w(342, blk.br);
     });
   });
   table('BLOCK_RECORD', H.brT, rec.size, () => {

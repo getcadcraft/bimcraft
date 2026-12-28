@@ -57,7 +57,7 @@ export function captureSettings(w, key) {
   const templates = readKindTemplates(w);
   if (kind === '3d') {
     const v = overlayView3d(views3d(w).views.find((x) => x.name === key.slice(3)), templates);
-    return cleanSettings(kind, { look: { look: v.look || 'shaded', time: v.time ?? 12 }, phase: { view: v.phase || 'all', pale: v.pale === true }, explode: v.explode || null, designChoice: v.designChoice || {}, crop: v.crop || null });
+    return cleanSettings(kind, { look: { look: v.look || 'shaded', time: v.time ?? 12, soft: v.soft === true }, phase: { view: v.phase || 'all', pale: v.pale === true }, explode: v.explode || null, designChoice: v.designChoice || {}, crop: v.crop || null, services: v.services || null });
   }
   const name = readTemplateRefs(w).get(key), t = templates.find((x) => x.name === name);
   const hand = t && sets(t, 'hand') ? t.settings.hand : readViewHands(w).get(key) || null, look = readViewLooks(w).get(key) || null;

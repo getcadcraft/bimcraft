@@ -45,6 +45,8 @@ An option marked "(shape simplified)" was not a plain upright block in ModelCraf
 
 Choose {{ui:Develop}} on an option. It becomes levels (added up to its number of floors), walls round its outline on every floor and a floor slab on each, in one undo step. The option leaves the list; the other options stay as they were. There is no roof yet.
 
+{{ui:Duplicate}} adds a copy of the option. An option can also be made [freeform](topic:develop-a-mass#freeform-masses), to edit its faces, edges and points.
+
 {{ui:Rename}} changes an option's name, {{ui:Remove}} takes it out of the model. Removing the current option makes the set's first other option current.
 
 ## What you should see

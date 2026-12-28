@@ -19,9 +19,13 @@ import { readRuns, runVertices, sectionOf, worldOf, readFixturePorts, carrierOf,
 import { readPorts } from './mep/ports.js';
 import { sizesFor, pipeSize } from './mep/pipes.js';   // 0.9.1 #1499: every table and the model's own pipe specs (was the US tables only)
 import { readEquipment } from './mep/equipment.js';
-import { graphFromRuns } from './mep/network.js';
+import { UNIT_KINDS, RETURN_SYSTEMS } from './mep/unit-air.js';   // MW.1247
+import { readDuctCalc } from './mep-fan-model.js';
+import { familyById } from './mep/oem-families.js';
+import { graphFromRuns, buildTree, pathTo } from './mep/network.js';
+import { inlineJoined, bridgeGraph } from './mep/place-inline.js';   // MW.1701: water and air pass through a unit cut into a run
 import { analyzePipes, analyzeDucts, DEFAULT_WSFU, DEFAULT_CURVE, cleanCurve, PIPE_K, CURVES } from './mep/flow.js';
-import { routeCables, fillByRun, scheduleRows, scheduleCsv, conduitSize, CONDUIT_TYPES, FILL_DEFAULTS } from './mep/carrier.js';
+import { routeCables, pathOf, fillByRun, scheduleRows, scheduleCsv, conduitSize, CONDUIT_TYPES, FILL_DEFAULTS } from './mep/carrier.js';
 import { parsePhotometry, computeGrid, checkTargets, DEFAULT_LLF } from './mep/photometry.js';
 import { pipeProblems, ductProblems, carrierProblems, lightingProblems, lightingNote } from './mep/problems-mep.js';
 import { storeyLoops } from './model-slabs.js';
@@ -47,6 +51,33 @@ const labelMap = (runs) => { const m = new Map(runs.map((x) => [x.id, x.sec.labe
 const portWorld = (w, cache, p) => (p.storey ? worldOf(w, p.storey, cache)(p.at) : p.at);
 const calcProps = (w, id) => { try { return w.readPset(id, CALC_PSET) || {}; } catch { return {}; } };
 
+// ------------------------------------------------------------------------------------------------ what a missing input holds back (MW.1231)
+// Fields added to the notes only (guid, id, held); `key`, `vars` and every computed result stay as they are.
+// held = run pieces on the path from the element's node to the source, plus one for the element itself.
+const heldAt = (tree, graph, key) => { const n = graph.nodeOf[key]; return n == null ? 1 : pathTo(tree, n).length + 1; };
+/**
+ * Elements a check dropped before it built its graph (no airflow, no units, no gas input). Their path is counted on a second graph that
+ * holds their points too, so the graph the check computes on is untouched. A cut that only ANOTHER dropped element makes is not counted.
+ */
+function heldDropped(runDefs, points, dropped, tol, graph) {
+  if (!dropped.length) return;
+  const side = graphFromRuns(runDefs, [...points, ...dropped.map((d, i) => ({ key: '~' + i, p: d.p }))], { tol });
+  if (side.nodeOf.src == null) return;
+  const tree = buildTree(side.segs, side.nodeOf.src);
+  const degree = new Map();
+  for (const s of side.segs) for (const n of [s.a, s.b]) degree.set(n, (degree.get(n) || 0) + 1);
+  const at = new Map(side.nodes.map((n) => [n.id, n.p]));
+  const real = (p) => graph.nodes.some((n) => Math.hypot(n.p[0] - p[0], n.p[1] - p[1], (n.p[2] || 0) - (p[2] || 0)) <= tol);
+  dropped.forEach((d, i) => {
+    const node = side.nodeOf['~' + i];
+    if (node == null) { d.note.held = 1; return; }
+    const path = pathTo(tree, node);
+    let extra = 0;
+    for (const id of path.slice(0, -1)) { const b = tree.segOf.get(id).b; if (degree.get(b) === 2 && !real(at.get(b))) extra++; }
+    d.note.held = path.length - extra + 1;
+  });
+}
+
 // ------------------------------------------------------------------------------------------------ EG.1 — supply pipes
 export function calcPipes(w, o = {}) {
   const system = o.system || 'cw', notes = [];
@@ -54,28 +85,40 @@ export function calcPipes(w, o = {}) {
   if (!runs.length) return { ok: false, key: 'calc.norun', notes };
   const cache = new Map(), wsfu = { ...DEFAULT_WSFU, ...(o.wsfu || {}) };
   // loads: fixtures' supply connectors (units by kind) and equipment typed with a flow (CadCraft_MepCalc FlowLps)
-  const loads = [], points = [];
+  const loads = [], points = [], dropped = [], owners = new Map();
   for (const q of readFixturePorts(w)) {
     if (q.domain !== 'pipe' || q.system !== system || q.flow !== 'in') continue;
     const p = worldOf(w, q.storey, cache)(q.p), fu = wsfu[q.fixture] ?? 0, typed = calcProps(w, q.owner);
     const lps = Number(typed.FlowLps) || 0, units = Number(typed.FixtureUnits) || fu;
-    if (!(units > 0 || lps > 0)) { notes.push({ key: 'calc.nounits', vars: { fixture: q.fixture || '?' } }); continue; }
-    loads.push({ key: 'fx' + q.id, fu: units, lps, label: q.fixture || 'fixture' }); points.push({ key: 'fx' + q.id, p });
+    if (!(units > 0 || lps > 0)) { const note = { key: 'calc.nounits', vars: { fixture: q.fixture || '?' }, guid: w.guidOf(q.owner), id: q.owner, held: 1 }; notes.push(note); dropped.push({ note, p }); continue; }
+    loads.push({ key: 'fx' + q.id, fu: units, lps, label: q.fixture || 'fixture' }); points.push({ key: 'fx' + q.id, p }); owners.set('fx' + q.id, q.owner);
   }
   const ports = readPorts(w);
   for (const p of ports) {
     if (p.role !== 'equipment' || p.kind !== 'pipe' || p.system !== system) continue;
     const typed = calcProps(w, p.owner);
-    if ((p.flow === 'SINK') && Number(typed.FlowLps) > 0) { loads.push({ key: 'eq' + p.id, fu: 0, lps: Number(typed.FlowLps), label: p.name || 'equipment' }); points.push({ key: 'eq' + p.id, p: portWorld(w, cache, p) }); }
+    if ((p.flow === 'SINK') && Number(typed.FlowLps) > 0) { loads.push({ key: 'eq' + p.id, fu: 0, lps: Number(typed.FlowLps), label: p.name || 'equipment' }); points.push({ key: 'eq' + p.id, p: portWorld(w, cache, p) }); owners.set('eq' + p.id, p.owner); }
   }
   for (const x of o.extraLoads || []) { loads.push({ key: x.key, fu: x.fu || 0, lps: x.lps || 0, label: x.label || x.key }); points.push({ key: x.key, p: x.p }); }
   // the source: given, else an equipment port that makes this system, else the first end of the longest run (said in the notes)
-  let src = o.source || null;
-  if (!src) { const p = ports.find((x) => x.role === 'equipment' && x.kind === 'pipe' && x.system === system && (x.flow === 'SOURCE' || x.flow === 'SOURCEANDSINK')); if (p) src = portWorld(w, cache, p); }
-  if (!src) { const longest = runs.reduce((m, x) => (x.verts.length > m.verts.length ? x : m), runs[0]); src = longest.verts[0]; notes.push({ key: 'calc.sourceguess' }); }
+  let src = o.source || null, srcOwner = null;
+  // MW.1701: a unit with a run on both sides (a booster pump) passes the water on: it is the source only when nothing else is
+  const passing = inlineJoined(w, (st) => worldOf(w, st, cache)), through = new Set(passing.map((u) => u.id));
+  const makes = (x) => x.role === 'equipment' && x.kind === 'pipe' && x.system === system && (x.flow === 'SOURCE' || x.flow === 'SOURCEANDSINK');
+  let guess = null;
+  if (!src) { const p = ports.find((x) => makes(x) && !through.has(x.owner)); if (p) src = portWorld(w, cache, p); }
+  if (!src) for (const u of passing) {   // the water comes in at the open far end of the run that feeds it
+    if (!ports.some((x) => makes(x) && x.owner === u.id)) continue;
+    const up = u.runs.find((r) => r.ends[1]?.eq === u.guid && !r.ends[0]), x = up && runs.find((r) => r.id === up.guid);
+    if (x) { src = x.verts[0]; guess = { key: 'calc.sourceguess', guid: x.id, id: x.r.id, held: 0 }; notes.push(guess); break; }
+  }
+  if (!src) { const p = ports.find(makes); if (p) { src = portWorld(w, cache, p); srcOwner = p.owner; } }
+  if (!src) { const longest = runs.reduce((m, x) => (x.verts.length > m.verts.length ? x : m), runs[0]); src = longest.verts[0]; guess = { key: 'calc.sourceguess', guid: longest.id, id: longest.r.id, held: 0 }; notes.push(guess); }
   points.push({ key: 'src', p: src });
   const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts, valves: x.valves })), points, { tol: o.tol || 60 });
+  bridgeGraph(graph, passing, o.tol || 60, srcOwner);
   if (graph.nodeOf.src == null) return { ok: false, key: 'calc.sourceoff', notes };
+  heldDropped(runs.map((x) => ({ id: x.id, verts: x.verts, valves: x.valves })), points, dropped, o.tol || 60, graph);
   const attrs = {};
   for (const x of runs) {
     const sizes = sizesFor(x.r.mat, x.r.cls).map((key) => { const p = pipeSize(x.r.mat, x.r.cls, key); return p ? { key, idMm: p.id * IN } : null; }).filter(Boolean);
@@ -86,11 +129,12 @@ export function calcPipes(w, o = {}) {
   const noLoss = [...new Set(runs.flatMap((x) => x.valves.map((v) => v.kind)).filter((k) => !(k in PIPE_K)))];
   if (noLoss.length) notes.push({ key: 'calc.inlinenoloss', vars: { kinds: noLoss.join(', ') } });
   const nodeLoads = loads.filter((l) => graph.nodeOf[l.key] != null).map((l) => ({ ...l, node: graph.nodeOf[l.key] }));
-  for (const l of loads) if (graph.nodeOf[l.key] == null) notes.push({ key: 'calc.loadoff', vars: { load: l.label } });
+  for (const l of loads) if (graph.nodeOf[l.key] == null) { const id = owners.get(l.key); notes.push({ key: 'calc.loadoff', vars: { load: l.label }, guid: id ? w.guidOf(id) : null, id, held: 1 }); }
   // #1992: a curve by key (CURVES: 'hunter-1940-valves', 'example') or a typed table; the result names the one used, and says so when it is the example
   const curve = (typeof o.curve === 'string' ? CURVES[o.curve] : cleanCurve(o.curve)) || DEFAULT_CURVE;
   if (curve.example) notes.push({ key: 'calc.curveexample' });
   const res = analyzePipes({ graph, source: graph.nodeOf.src, loads: nodeLoads, runAttrs: attrs, curve, opts: o.opts || {} });
+  if (guess) guess.held = res.segs.length;
   const lab = labelMap(runs);
   const problems = pipeProblems(res, { labelOf: lab, guidOf: (id) => id, imperial: !!o.imperial });
   const bigger = new Map();
@@ -112,7 +156,7 @@ export function calcDucts(w, o = {}) {
   const system = o.system || 'supply', notes = [];
   const runs = runsOfSystem(w, 'duct', system);
   if (!runs.length) return { ok: false, key: 'calc.norun', notes };
-  const cache = new Map(), ports = readPorts(w), terminals = [], points = [];
+  const cache = new Map(), ports = readPorts(w), terminals = [], points = [], dropped = [], owners = new Map();
   // #1992: on a return, exhaust or outside-air system the air runs from the grilles TO the fan: the network's root is the fan's or air
   // handler's INLET (a SINK port) and the terminals are the grilles' necks (SOURCE). Supply is the other way round. An air terminal
   // (IfcAirTerminal; IFC2X3 IfcFlowTerminal) is never the root; ports of the root's own element (a fan's outlet) are not terminals.
@@ -122,25 +166,39 @@ export function calcDucts(w, o = {}) {
   const mine = ports.filter((x) => x.role === 'equipment' && x.kind === 'duct' && x.system === system);
   let root = null;
   if (!o.source) root = mine.find((x) => !isTerminal(x) && x.flow === rootFlow) || mine.find((x) => !isTerminal(x) && x.flow === 'SOURCEANDSINK') || null;
+  const passing = inlineJoined(w, (st) => worldOf(w, st, cache)), through = new Set(passing.map((u) => u.id));   // MW.1701
   for (const p of mine) {
-    if (p === root || (root && p.owner === root.owner)) continue;
+    if (p === root || (root && p.owner === root.owner) || through.has(p.owner)) continue;
     if (!(isTerminal(p) || p.flow === termFlow)) continue;
     const lps = Number(calcProps(w, p.owner).AirflowLps) || 0;
-    if (!(lps > 0)) { notes.push({ key: 'calc.noairflow', vars: { name: p.ownerGuid || p.name || 'terminal' } }); continue; }
-    terminals.push({ key: 't' + p.id, lps, label: p.ownerGuid || p.name }); points.push({ key: 't' + p.id, p: portWorld(w, cache, p) });
+    if (!(lps > 0)) { const note = { key: 'calc.noairflow', vars: { name: p.ownerGuid || p.name || 'terminal' }, guid: p.ownerGuid, id: p.owner, held: 1 }; notes.push(note); dropped.push({ note, p: portWorld(w, cache, p) }); continue; }
+    terminals.push({ key: 't' + p.id, lps, label: p.ownerGuid || p.name }); points.push({ key: 't' + p.id, p: portWorld(w, cache, p) }); owners.set('t' + p.id, p);
   }
   for (const x of o.terminals || []) { terminals.push({ key: x.key, lps: x.lps, label: x.label || x.key }); points.push({ key: x.key, p: x.p }); }
   let src = o.source || null;
   if (!src && root) { src = portWorld(w, cache, root); notes.push({ key: 'calc.sourcefound', vars: { name: root.ownerGuid || root.name || '?', port: root.portName || root.name || '' } }); }
-  if (!src) { src = runs[0].verts[0]; notes.push({ key: 'calc.sourceguess' }); }
+  let guess = null;
+  if (!src) { src = runs[0].verts[0]; guess = { key: 'calc.sourceguess', guid: runs[0].id, id: runs[0].r.id, held: 0 }; notes.push(guess); }
   points.push({ key: 'src', p: src });
-  const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts })), points, { tol: o.tol || 80 });
+  // MW.1247: the runs' in-line parts (their losses are counted along the paths) and each terminal's own pressure
+  const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts, inline: x.valves.map((v, index) => ({ ...v, index, run: x.id })) })), points, { tol: o.tol || 80 });
+  const ownPa = new Map(readEquipment(w).filter((e) => Number.isFinite(e.values.terminalPa)).map((e) => [e.id, e.values.terminalPa]));
+  for (const t of terminals) { const p = owners.get(t.key); if (p && ownPa.has(p.owner)) t.termPa = ownPa.get(p.owner); }
+  let dopts = o.opts || {};
+  if (dopts.termDpPa === undefined && terminals.some((t) => t.termPa !== undefined)) dopts = { ...dopts, termDpPa: readDuctCalc(w, system, root?.ownerGuid || null).fan.termDpPa };
+  bridgeGraph(graph, passing, o.tol || 80, root?.owner ?? null);
   if (graph.nodeOf.src == null) return { ok: false, key: 'calc.sourceoff', notes };
+  heldDropped(runs.map((x) => ({ id: x.id, verts: x.verts })), points, dropped, o.tol || 80, graph);
   const attrs = {};
   for (const x of runs) attrs[x.id] = { shape: x.r.shape, wMm: x.sec.w, hMm: x.sec.h, label: ductSizeText(x.sec, !!o.imperial), mat: x.sec.flex ? 'flex' : 'galv' };
   const nodeTerms = terminals.filter((t) => graph.nodeOf[t.key] != null).map((t) => ({ ...t, node: graph.nodeOf[t.key] }));
-  for (const t of terminals) if (graph.nodeOf[t.key] == null) notes.push({ key: 'calc.loadoff', vars: { load: t.label } });
-  const res = analyzeDucts({ graph, source: graph.nodeOf.src, terminals: nodeTerms, runAttrs: attrs, opts: o.opts || {} });
+  for (const t of terminals) if (graph.nodeOf[t.key] == null) { const p = owners.get(t.key); notes.push({ key: 'calc.loadoff', vars: { load: t.label }, guid: p?.ownerGuid || null, id: p?.owner, held: 1 }); }
+  const res = analyzeDucts({ graph, source: graph.nodeOf.src, terminals: nodeTerms, runAttrs: attrs, opts: dopts });
+  if (guess) guess.held = res.segs.length;
+  for (const s of res.segs) for (const p of s.inline || []) if (p.noValue) {
+    const x = runs.find((r) => r.id === p.run);
+    notes.push({ key: 'calc.inlinenovalue', vars: { name: p.fam ? familyById(p.fam)?.name || p.fam : p.kind }, guid: p.run, id: x?.r.id, held: pathTo(res.tree, s.b).length + 1 });
+  }
   const problems = ductProblems(res, { labelOf: labelMap(runs.map((x) => ({ ...x, sec: { ...x.sec, label: ductSizeText(x.sec, !!o.imperial) } }))), guidOf: (id) => id, imperial: !!o.imperial });
   // proposals: per run, the size its biggest flow needs by equal friction (round: the diameter; rect / oval: the width, the height kept)
   const byRun = new Map();
@@ -176,6 +234,24 @@ export function calcDucts(w, o = {}) {
   }
   // FX.1215: what the fan point, balancing and duct heat results (mep-fan-model.js) read from this check: the sections, the direction and the fan that holds the settings
   return { ok: true, res, problems, proposals, notes, graph, attrs, toFan: !!toFan, rootGuid: root?.ownerGuid || null, system };
+}
+/**
+ * MW.1247: the model's units (air handlers, fans, terminal boxes), their scheduled airflow and what their runs reach: the input of
+ * mep/unit-air.js unitAirflows(). The duct systems drawn are graphed as they are; terminals take the airflow typed on them.
+ */
+export function unitNetwork(w) {
+  const eq = readEquipment(w), units = eq.filter((e) => UNIT_KINDS.includes(e.kind)), byId = new Map(units.map((e) => [e.id, e]));
+  if (!units.length) return { units: [], systems: [] };
+  const ports = readPorts(w).filter((p) => p.role === 'equipment' && p.kind === 'duct'), cache = new Map(), systems = [];
+  for (const system of ['supply', ...RETURN_SYSTEMS]) {
+    const runs = runsOfSystem(w, 'duct', system), mine = ports.filter((p) => p.system === system);
+    if (!runs.length || !mine.length) continue;
+    const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts })), mine.map((p) => ({ key: 'p' + p.id, p: portWorld(w, cache, p) })), { tol: 80 });
+    const terminals = mine.filter((p) => !byId.has(p.owner) && /AIRTERMINAL|FLOWTERMINAL/.test(p.ownerClass || '') && !/BOX/.test(p.ownerClass || ''))
+      .map((p) => ({ node: graph.nodeOf['p' + p.id], lps: Number(calcProps(w, p.owner).AirflowLps) || 0, owner: p.owner, at: portWorld(w, cache, p) })).filter((t) => t.node != null);   // MW.1615: owner, place
+    systems.push({ system, segs: graph.segs, terminals, ports: mine.filter((p) => byId.has(p.owner)).map((p) => ({ unit: p.owner, flow: p.flow, node: graph.nodeOf['p' + p.id] })) });
+  }
+  return { units: units.map((e) => ({ key: e.id, guid: e.guid, tag: e.tag, name: e.tag || e.guid.slice(-6), kind: e.kind, scheduled: e.values.scheduledFlow ?? null, ...(e.values.outdoorAir === undefined ? {} : { outdoorAir: e.values.outdoorAir }), ...(e.values.outdoorAirHeating === undefined ? {} : { outdoorAirHeating: e.values.outdoorAirHeating }) })), systems };
 }
 const roundRate = (Q, vmax) => { const D = Math.sqrt(4 * Q / (Math.PI * vmax)); return 0.02 * (1.204 / D) * vmax * vmax / 2 * 1.0 || 0.8; };   // f ≈ 0.02 at the velocity limit
 
@@ -216,7 +292,11 @@ export function calcCarriers(w, o = {}) {
   const problems = carrierProblems(fills, routes, { labelOf: (id) => lab.get(id) || id, guidOf: (id) => id });
   const rows = scheduleRows(cables, routes, { slack: o.slack, endsMm: o.endsMm });
   const proposals = fills.filter((f) => !f.fill.ok && f.kind === 'conduit' && f.bigger).map((f) => ({ guid: f.run, size: f.bigger.size }));
-  return { ok: true, routes, fills, rows, csv: scheduleCsv(rows), problems, proposals, graph };
+  // each routed cable's path: its own ends, the runs it passes and where it turns
+  const at = Object.fromEntries(points.map((p) => [p.key, p.p]));
+  const paths = new Map(cables.map((c) => [c.tag, pathOf(graph, routes.get(c.tag), { from: at[c.from], to: at[c.to], fromKey: c.from })]));
+  const runKind = new Map(runs.map((x) => [x.r.guid, { kind: x.kind, label: info[x.r.guid].label }]));
+  return { ok: true, routes, fills, rows, csv: scheduleCsv(rows), problems, proposals, graph, paths, runKind };
 }
 
 // ------------------------------------------------------------------------------------------------ EG.4 — lighting
@@ -298,20 +378,20 @@ export function calcGas(w, o = {}) {
   const notes = [], system = 'gas', words = o.words || ((k) => k);
   const runs = runsOfSystem(w, 'pipe', system);
   if (!runs.length) return { ok: false, key: 'calc.norun', notes };
-  const cache = new Map(), ports = readPorts(w), points = [], apps = [], regs = [];
+  const cache = new Map(), ports = readPorts(w), points = [], apps = [], regs = [], dropped = [], regNotes = [];
   const tags = new Map(); try { for (const e of readEquipment(w)) tags.set(e.guid, e.tag || e.kind); } catch { /* no equipment */ }
   for (const p of ports) {
     if (p.role !== 'equipment' || p.kind !== 'pipe' || p.system !== system || p.flow !== 'SINK') continue;
     const typed = calcProps(w, p.owner), kw = Number(typed.GasInputKw) || 0;
     if (apps.some((a) => a.owner === p.owner)) continue;
     const label = tags.get(p.ownerGuid) || p.ownerGuid || p.name || 'appliance';
-    if (!(kw > 0)) { notes.push({ key: 'calc.gasnoinput', vars: { name: label } }); continue; }
+    if (!(kw > 0)) { const note = { key: 'calc.gasnoinput', vars: { name: label }, guid: p.ownerGuid, id: p.owner, held: 1 }; notes.push(note); dropped.push({ note, p: portWorld(w, cache, p) }); continue; }
     apps.push({ key: 'ap' + p.id, owner: p.owner, kw, minKpa: Number(typed.MinInletKpa) || o.minKpa || 0, label }); points.push({ key: 'ap' + p.id, p: portWorld(w, cache, p) });
   }
   for (const q of readFixturePorts(w)) {   // a fixture with a gas connector
     if (q.domain !== 'pipe' || q.system !== system || q.flow !== 'in' || apps.some((a) => a.owner === q.owner)) continue;
     const typed = calcProps(w, q.owner), kw = Number(typed.GasInputKw) || 0;
-    if (!(kw > 0)) { notes.push({ key: 'calc.gasnoinput', vars: { name: q.fixture || 'fixture' } }); continue; }
+    if (!(kw > 0)) { const note = { key: 'calc.gasnoinput', vars: { name: q.fixture || 'fixture' }, guid: w.guidOf(q.owner), id: q.owner, held: 1 }; notes.push(note); dropped.push({ note, p: worldOf(w, q.storey, cache)(q.p) }); continue; }
     apps.push({ key: 'fx' + q.id, owner: q.owner, kw, minKpa: Number(typed.MinInletKpa) || o.minKpa || 0, label: q.fixture || 'fixture' }); points.push({ key: 'fx' + q.id, p: worldOf(w, q.storey, cache)(q.p) });
   }
   for (const x of o.extraLoads || []) { apps.push({ key: x.key, kw: x.kw, minKpa: x.minKpa || 0, label: x.label || x.key }); points.push({ key: x.key, p: x.p }); }
@@ -321,7 +401,7 @@ export function calcGas(w, o = {}) {
     if (v.kind !== 'regulator') continue;
     const kpa = Number(v.kpa) || 0, key = 'rg' + (ri++);
     regs.push({ key, kpa, label: x.sec.label + ' #' + ri, run: x.id }); points.push({ key, p: pointAlong(x.verts, v.s) });
-    if (!(kpa > 0)) notes.push({ key: 'calc.gasregnokpa', vars: { name: x.sec.label } });
+    if (!(kpa > 0)) { const note = { key: 'calc.gasregnokpa', vars: { name: x.sec.label }, guid: x.id, id: x.r.id, held: 1 }; notes.push(note); regNotes.push({ note, key }); }
   }
   // the source: given, else a meter or tank (equipment, gas port that sends) with its DeliveryKpa, else the first end of the longest run
   let src = o.source || null, sourceKpa = Number(o.sourceKpa) || 0;
@@ -329,11 +409,14 @@ export function calcGas(w, o = {}) {
     const p = ports.find((x) => x.role === 'equipment' && x.kind === 'pipe' && x.system === system && (x.flow === 'SOURCE' || x.flow === 'SOURCEANDSINK'));
     if (p) { src = portWorld(w, cache, p); const d = Number(calcProps(w, p.owner).DeliveryKpa) || 0; if (d > 0) sourceKpa = d; notes.push({ key: 'calc.sourcefound', vars: { name: tags.get(p.ownerGuid) || p.ownerGuid || '?', port: p.portName || p.name || '' } }); }
   }
-  if (!src) { const longest = runs.reduce((m, x) => (x.verts.length > m.verts.length ? x : m), runs[0]); src = longest.verts[0]; notes.push({ key: 'calc.sourceguess' }); }
+  let guess = null;
+  if (!src) { const longest = runs.reduce((m, x) => (x.verts.length > m.verts.length ? x : m), runs[0]); src = longest.verts[0]; guess = { key: 'calc.sourceguess', guid: longest.id, id: longest.r.id, held: 0 }; notes.push(guess); }
   if (!(sourceKpa > 0)) return { ok: false, key: 'calc.gasnopressure', notes };
   points.push({ key: 'src', p: src });
   const graph = graphFromRuns(runs.map((x) => ({ id: x.id, verts: x.verts, valves: x.valves })), points, { tol: o.tol || 60 });
   if (graph.nodeOf.src == null) return { ok: false, key: 'calc.sourceoff', notes };
+  heldDropped(runs.map((x) => ({ id: x.id, verts: x.verts, valves: x.valves })), points, dropped, o.tol || 60, graph);
+  if (regNotes.length) { const tree = buildTree(graph.segs, graph.nodeOf.src); for (const r of regNotes) r.note.held = heldAt(tree, graph, r.key); }
   const attrs = {};
   for (const x of runs) {
     const minNps = o.minNps ?? 0.5;   // fuel-gas pipe starts at NPS 1/2 (setting); a smaller tube is never proposed
@@ -345,6 +428,7 @@ export function calcGas(w, o = {}) {
   if (Math.abs(gas.rd - 0.6) > 1e-9 && Math.abs(gas.rd - 1.52) > 1e-9) notes.push({ key: 'calc.gascrinterp', vars: { rd: gas.rd } });
   const nodeOf = (list) => list.map((a) => ({ ...a, node: graph.nodeOf[a.key] ?? null }));
   const res = sizeGas({ graph, source: graph.nodeOf.src, sourceKpa, appliances: nodeOf(apps), regulators: nodeOf(regs), runAttrs: attrs, opts: { fitPct: o.fitPct ?? 20, gas, lowDropKpa: o.lowDropKpa, highDropPct: o.highDropPct } });
+  if (guess) guess.held = res.segs.length;
   const lab = labelMap(runs);
   const P = (code, severity, key, vars, about) => ({ code: 'gas.' + code, severity, part: '', msg: { key, vars }, text: words(key, vars), about: (about || []).map((id) => ({ kind: 'run', id: String(id), label: lab(id) })), source: { name: 'bimcraft.mep.gas' } });
   const kp = (v) => Math.round(v * 1000) / 1000, problems = [];

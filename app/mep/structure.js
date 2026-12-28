@@ -16,7 +16,9 @@
  * toViewer(storey, [x, y, z]) → the viewer's metres (what elementsOf returns) so both meet in one frame.
  * A drafting and coordination aid: sizes are the drawn ones; no code says how big an opening must be.
  */
-import { readRuns, mepLayout, planLayout, sectionOf, runVertices } from '../mep-model.js';
+import { readRuns, mepLayout, planLayout, sectionOf, runVertices, runEnds } from '../mep-model.js';
+import { op } from '../model-ops.js';
+import { ids } from '../ifc-util.js';
 
 export const MEP_CLASSES = ['IfcPipeSegment', 'IfcPipeFitting', 'IfcDuctSegment', 'IfcDuctFitting', 'IfcValve', 'IfcFlowSegment', 'IfcFlowFitting'];
 export const SETS = {
@@ -30,6 +32,85 @@ SETS.structure = [...SETS.walls, ...SETS.slabs, ...SETS.beams, ...SETS.columns];
 /** Walls and slabs need openings; beams and columns are clashes (a pipe through a beam is the engineer's call). */
 const OPENING_SETS = new Set([...SETS.walls, ...SETS.slabs]);
 export const DEFAULT_GAP = 25;   // mm round a sleeve or duct in an opening, a typed default, not a code value
+
+/** Beams and columns are listed by openings({ members: true }) but never cut. */
+const MEMBER_SETS = new Set([...SETS.beams, ...SETS.columns]);
+
+// ---- the sleeve size rule (MW.1279) ----
+export const RULES_PSET = 'CadCraft_SleeveRules';
+/** The row used when no table was saved, or no row matches: any system and size, 25 mm each side, rounded up to 10 mm. */
+export const DEFAULT_RULE = { system: 'any', from: 0, to: null, clearance: 25, round: 10 };
+/** A rule table as it may be kept: untrusted JSON checked row by row (mm). system = 'any' or 'pipe:<key>' / 'duct:<key>'. */
+export function sleeveRules(list) {
+  if (!Array.isArray(list)) return [];
+  const num = (v, lo, hi) => { const n = typeof v === 'string' ? (v.trim() ? Number(v.trim().replace(',', '.')) : NaN) : v === null || v === undefined ? NaN : Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+  const out = [];
+  for (const r of list.slice(0, 100)) {
+    if (!r || typeof r !== 'object') continue;
+    const system = typeof r.system === 'string' && /^(any|(pipe|duct):[\w:-]{1,40})$/.test(r.system) ? r.system : 'any';
+    out.push({ system, from: num(r.from, 0, 1e5) ?? 0, to: num(r.to, 0, 1e5), clearance: num(r.clearance, 0, 1000) ?? DEFAULT_RULE.clearance, round: num(r.round, 0, 1000) ?? DEFAULT_RULE.round });
+  }
+  return out;
+}
+/** The opening a rule asks for: the first row (in order) for the system whose size range holds the run's outside size (a pipe's
+ *  outside diameter, a duct's larger side); the outside + 2 × insulation + 2 × clearance, rounded UP to the row's step. No row
+ *  matches: DEFAULT_RULE. o: an openings() row → { w, h, clearance, round, row (index, -1 = the default) } (mm). */
+export function sizeByRule(o, rules = []) {
+  const size = Math.max(o.outer.w, o.outer.h), key = o.kind + ':' + o.system;
+  const row = rules.findIndex((r) => (r.system === 'any' || r.system === key) && size >= r.from - 1e-6 && (r.to === null || r.to === undefined || size <= r.to + 1e-6));
+  const r = row >= 0 ? rules[row] : DEFAULT_RULE;
+  const up = (v) => { const x = v + 2 * o.insulation + 2 * r.clearance; return r.round > 0 ? Math.ceil(x / r.round - 1e-6) * r.round : x; };
+  return { w: up(o.outer.w), h: up(o.outer.h), clearance: r.clearance, round: r.round, row };
+}
+const projectOf = (w) => { try { return ids(w.api, w.mid, 'IFCPROJECT')[0] ?? null; } catch (e) { return null; } };
+/** The project's saved rule table ([] = none saved). */
+export function readSleeveRules(w) {
+  const id = projectOf(w);
+  if (!id) return [];
+  try { return sleeveRules(JSON.parse(String(w.readPset(id, RULES_PSET)?.Rules || '[]'))); } catch (e) { return []; }
+}
+export function saveSleeveRules(list) {
+  const rules = sleeveRules(list);
+  return op((w) => {
+    const id = projectOf(w);
+    if (!id) throw Object.assign(new Error('mep.st.sl.err.project'), { key: 'mep.st.sl.err.project' });
+    w.upsertPset(id, RULES_PSET, [['Rules', 'IFCTEXT', JSON.stringify(rules)]]);
+    return { id: null, ids: [] };
+  });
+}
+
+/** One run's centre line as straight pieces in its storey's plan mm, each with the part (viewer key) it belongs to and that part's
+ *  width side: lay = planLayout(...).runs.get(guid). */
+export function runPieces(r, lay, keyOf) {
+  const pieces = [];
+  lay.parts.forEach((p, i) => {
+    const key = keyOf(r.parts[i]);
+    if (p.kind === 'bend') { const n = 8; let prev = null; for (let k = 0; k <= n; k++) { const a = p.th * k / n, c = Math.cos(a), s = Math.sin(a), q = [0, 1, 2].map((j) => p.center[j] + (-p.n[j] * c + p.d1[j] * s) * p.R); if (prev) pieces.push({ a: prev, b: q, key, wd: p.wd }); prev = q; } }
+    else if (p.kind === 'tee') { const [a, b] = runEnds(p); pieces.push({ a, b, key, wd: p.wd }); }
+    else pieces.push({ a: p.a, b: p.b, key, wd: p.wd });
+  });
+  return pieces;
+}
+/** Where the pieces pass through one closed body: tris [[a, b, c]], toFrame maps a plan point into the triangles' frame.
+ *  → [{ at (plan mm, the middle), through (mm along the run), s, dir (unit, plan), wd, part }] */
+export function crossingsOf(pieces, tris, toFrame, box = null) {
+  const hits = [];
+  let s0 = 0;
+  for (const pc of pieces) {
+    const A = toFrame(pc.a), B = toFrame(pc.b), Lmm = len(sub(pc.b, pc.a));
+    const bb = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.min(A[2], B[2]), Math.max(A[0], B[0]), Math.max(A[1], B[1]), Math.max(A[2], B[2])];
+    if (!box || boxesNear(bb, box, 1e-6)) for (const t of tris) { const u = segTri(A, B, t[0], t[1], t[2]); if (u !== null) hits.push({ s: s0 + u * Lmm, at: lerp(pc.a, pc.b, u), key: pc.key, wd: pc.wd, dir: mul(sub(pc.b, pc.a), 1 / (Lmm || 1)) }); }
+    s0 += Lmm;
+  }
+  hits.sort((x, y) => x.s - y.s);
+  // one crossing per face: hits on a shared triangle edge come twice
+  const uniq = hits.filter((h, i) => !i || h.s - hits[i - 1].s > 0.5), out = [];
+  for (let i = 0; i + 1 < uniq.length; i += 2) {
+    const a = uniq[i], b = uniq[i + 1];
+    out.push({ at: lerp(a.at, b.at, 0.5), through: b.s - a.s, s: a.s, dir: a.dir, wd: a.wd, part: a.key });
+  }
+  return out;
+}
 
 /** keys of a set in one model: classOf = Map(id → 'IfcWall'), keyBase added. */
 export function setKeys(classOf, set, keyBase = 0) {
@@ -103,11 +184,13 @@ export function clearances({ mep, structure, gapMm = 0, insulationOf = () => 0, 
 /**
  * Openings: each run's centre line (plan mm in its storey, from its layout) taken to the viewer's frame and crossed with the walls'
  * and slabs' triangles. runs: readRuns rows (+ keyOf(part id) → viewer key); structure: elementsOf rows with `cls`.
- * → [{ run (guid), system, kind, size label, shape, w, h (mm, the opening), insulation, gap, element (key), cls, at (plan mm on
- * the run's storey), storey, through (mm along the run), part (key of the run's part there) }]
+ * members: true adds beams and columns, their rows marked `member` (never cut).
+ * → [{ run (guid), system, kind, size label, shape, w, h (mm, the opening by the typed gap), outer { w, h } (the run itself),
+ * insulation, gap, element (key), cls, at (plan mm on the run's storey), storey, through (mm along the run), dir, wd, part (key of the
+ * run's part there) }]
  */
-export function openings({ runs, structure, toViewer, keyOf, gapMm = DEFAULT_GAP }) {
-  const walls = structure.filter((s) => OPENING_SETS.has(s.cls));
+export function openings({ runs, structure, toViewer, keyOf, gapMm = DEFAULT_GAP, members = false }) {
+  const walls = structure.filter((s) => OPENING_SETS.has(s.cls) || (members && MEMBER_SETS.has(s.cls)));
   const rows = [];
   const byStorey = new Map();
   for (const r of runs) { if (!byStorey.has(r.storey)) byStorey.set(r.storey, []); byStorey.get(r.storey).push(r); }
@@ -117,33 +200,13 @@ export function openings({ runs, structure, toViewer, keyOf, gapMm = DEFAULT_GAP
     for (const r of list) {
       const sec = sectionOf(r), lay = L.runs.get(r.guid);
       if (!sec || !lay) continue;
-      // the centre line as pieces, each with the part it belongs to (plan mm)
-      const pieces = [];
-      lay.parts.forEach((p, i) => {
-        const key = keyOf(r.parts[i]);
-        if (p.kind === 'bend') { const n = 8; let prev = null; for (let k = 0; k <= n; k++) { const a = p.th * k / n, c = Math.cos(a), s = Math.sin(a), q = [0, 1, 2].map((j) => p.center[j] + (-p.n[j] * c + p.d1[j] * s) * p.R); if (prev) pieces.push({ a: prev, b: q, key }); prev = q; } }
-        else if (p.kind === 'tee') pieces.push({ a: sub(p.at, mul(p.d, p.m)), b: add(p.at, mul(p.d, p.m)), key });
-        else pieces.push({ a: p.a, b: p.b, key });
-      });
+      const pieces = runPieces(r, lay, keyOf);
       const ins = Number(r.insulation) || 0;
-      const ow = (sec.round ? sec.w : sec.w) + 2 * ins + 2 * gapMm, oh = (sec.round ? sec.w : sec.h) + 2 * ins + 2 * gapMm;
+      const ow = sec.w + 2 * ins + 2 * gapMm, oh = (sec.round ? sec.w : sec.h) + 2 * ins + 2 * gapMm;
       for (const el of walls) {
-        // crossings along the whole line, in order: they pair up enter → leave (a closed body)
-        const hits = [];
-        let s0 = 0;
-        for (const pc of pieces) {
-          const A = toViewer(storey, pc.a), B = toViewer(storey, pc.b), Lmm = len(sub(pc.b, pc.a));
-          const bb = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.min(A[2], B[2]), Math.max(A[0], B[0]), Math.max(A[1], B[1]), Math.max(A[2], B[2])];
-          if (boxesNear(bb, el.box, 1e-6)) for (const t of trisOf(el)) { const u = segTri(A, B, t[0], t[1], t[2]); if (u !== null) hits.push({ s: s0 + u * Lmm, at: lerp(pc.a, pc.b, u), key: pc.key }); }
-          s0 += Lmm;
-        }
-        hits.sort((x, y) => x.s - y.s);
-        // one crossing per face: hits on a shared triangle edge come twice
-        const uniq = hits.filter((h, i) => !i || h.s - hits[i - 1].s > 0.5);
-        for (let i = 0; i + 1 < uniq.length; i += 2) {
-          const a = uniq[i], b = uniq[i + 1];
-          rows.push({ run: r.guid, system: r.system, kind: r.kind, sizeLabel: sec.label, shape: sec.round ? 'round' : sec.shape, w: ow, h: oh, insulation: ins, gap: gapMm,
-            element: el.key, cls: el.cls, at: lerp(a.at, b.at, 0.5), storey, through: b.s - a.s, part: a.key, s: a.s });
+        for (const c of crossingsOf(pieces, trisOf(el), (p) => toViewer(storey, p), el.box)) {
+          rows.push({ run: r.guid, system: r.system, kind: r.kind, sizeLabel: sec.label, shape: sec.round ? 'round' : sec.shape, w: ow, h: oh, outer: { w: sec.w, h: sec.round ? sec.w : sec.h }, insulation: ins, gap: gapMm,
+            element: el.key, cls: el.cls, storey, ...(MEMBER_SETS.has(el.cls) ? { member: true } : {}), ...c });
         }
       }
     }

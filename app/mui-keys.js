@@ -6,7 +6,8 @@
  */
 import { t } from './i18n.js';
 import { deleteGuard } from './plan-group-hook.js';
-import { askFirst } from './delete-guard-ui.js';
+import { askFirst, askHosted } from './delete-guard-ui.js';
+import { hostedOf } from './wall-host.js';   // MW.1653
 import { removeElements, snapshotModel } from './model-ops.js';
 import { openingTypeName, openingType } from './model-openings.js';
 
@@ -21,14 +22,25 @@ export function mountMuiKeys(ctx) {
   function deletePicked(p) {
     if (p.derived.some((d) => d.kind === 'room')) { host.status(t('model.room.nodelete'), true); return; }
     // 0.12.1 DOME.27: an add-on's thing that has to be asked about first (the Dome generator's stem wall)
-    const ask = deleteGuard(p.walls || []);
-    if (ask) { askFirst(ask).then((yes) => { if (yes) deleteNow(p); else host.status(t('model.delguard.kept')); }); return; }
-    deleteNow(p);
+    const ask = deleteGuard([...(p.walls || []), ...p.ext.filter((q) => q.it.kind === 'section').map((q) => q.it.guid)]);   // MW.1486: a section with callouts asks first
+    if (ask) { askFirst(ask).then((yes) => { if (yes) deleteHosts(p); else host.status(t('model.delguard.kept')); }); return; }
+    deleteHosts(p);
+  }
+  /** MW.1653: walls that host others: ask once whether those go too or are set free. */
+  function deleteHosts(p) {
+    const data = S.on && S.data ? S.data : pickSnapshot();
+    const hosted = p.walls.length ? hostedOf(data?.walls || [], p.walls) : [];
+    if (!hosted.length) { deleteNow(p); return; }
+    askHosted(hosted.length).then((what) => {
+      if (what === null) { host.status(t('model.delguard.kept')); return; }
+      deleteNow(what === 'delete' ? { ...p, walls: [...p.walls, ...hosted] } : p);
+    });
   }
   function deleteNow(p) {
     host.select([]);
     const base = removeElements({ walls: p.walls, openings: p.openings, derived: p.derived.map((d) => d.guid) });
-    const extOps = [...new Set(p.ext.map((q) => q.x))].map((x) => x.remove(p.ext.filter((q) => q.x === x).map((q) => q.it)));
+    const extOps = [...new Set(p.ext.map((q) => q.x))].map((x) => x.remove(p.ext.filter((q) => q.x === x).map((q) => q.it))).filter(Boolean);   // MW.1794: a module may answer nothing (a delete the person said no to)
+    if (!extOps.length && !p.walls.length && !p.openings.length && !p.derived.length) return;
     const run = !extOps.length ? base : (editor) => { let r = (p.walls.length || p.openings.length || p.derived.length) ? base(editor) : null; for (const o of extOps) { const r2 = o(editor); r = r ? { ...r2, journal: mergeJournals(r.journal, r2.journal) } : r2; } return r; };
     commit(run, { label: p.count === 1 ? p.label : t('model.elements', { n: p.count }), verb: t('model.verb.deleted') });
   }

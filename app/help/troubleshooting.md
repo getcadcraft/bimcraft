@@ -14,7 +14,7 @@ Messages appear in the status line at the bottom of the stage, in red when somet
 BimCraft did not recognize the file. Check the extension and that the file is not empty. PDFs, images and office files do not open.
 
 **".ifczip is not supported yet. Save or export the model as a plain .ifc file."** (also for `.ifcxml`)
-Unzip the `.ifczip` (it is an ordinary zip holding an `.ifc`) or export plain IFC.
+Unzip the `.ifczip` (it is an ordinary zip holding an `.ifc`) or export plain IFC. The lab build opens both `.ifczip` and `.ifcxml`: see [Files BimCraft opens and saves](topic:files).
 
 **"… is a project file BimCraft does not read yet."**
 A `.pln`, `.pla`, `.tpl` or `.bpn` file. Export IFC or DWG from it and open that: see [Open .pln and .pla project files](topic:pln-project-files).
@@ -101,7 +101,7 @@ The model is too large for the memory the browser gives the tab. Close other tab
 WebGL may be turned off or blocked. In the browser's settings, turn hardware acceleration (or graphics acceleration) on and restart the browser.
 
 **The 3D view is black, flickers or looks broken after a driver update.**
-Start again with safe graphics: press the button on the red line, tick {{ui:Start with safe graphics}} in {{ui:Settings}}, or add `?safe-graphics` to the address. See [The 3D view will not start](topic:3d-view-will-not-start).
+Choose a step further down in {{ui:Settings}} › {{ui:3D graphics}} › {{ui:Drawn with}}, or add `?safe-graphics` to the address. See [The 3D view will not start](topic:3d-view-will-not-start).
 
 ## Editing IFC
 

@@ -18,12 +18,14 @@
  *   setCarbonSettings({ rows, modules, floorArea }) / setElementFactor(guid, id)   → ops
  */
 import { ids, val, productTriangles } from './ifc-util.js';
+import { exactRound } from './curves/ifc.js';
 import { op } from './model-ops.js';
 import { cleanRow, mergeTable } from './carbon-factors.js';
 import { calcCarbon, carbonProblems } from './carbon.js';
+import { readRecipe } from './family-recipe.js';
 
 export const PSET_PROJECT = 'CadCraft_CarbonFactors', PSET_ELEMENT = 'CadCraft_Carbon';
-const SKIP = /^IFC(OPENINGELEMENT|OPENINGSTANDARDCASE|VIRTUALELEMENT|ANNOTATION|GRID|SPACE|SITE|BUILDINGSTOREY|BUILDING)$/;
+const SKIP = /^IFC(OPENINGELEMENT|OPENINGSTANDARDCASE|PROJECTIONELEMENT|VIRTUALELEMENT|ANNOTATION|GRID|SPACE|SITE|BUILDINGSTOREY|BUILDING)$/;
 const VOL = ['NetVolume', 'GrossVolume', 'Volume', 'TotalVolume'];
 const AREA = ['NetArea', 'NetSideArea', 'GrossArea', 'GrossSideArea', 'NetFloorArea', 'GrossFloorArea', 'GrossFootprintArea', 'Area', 'TotalSurfaceArea'];
 const LEN = ['Length', 'NetLength', 'GrossLength'];
@@ -129,7 +131,18 @@ function* elementSteps(w, { geometry = true, only = null } = {}) {
   for (const rid of tryIds(api, mid, 'IFCRELCONTAINEDINSPATIALSTRUCTURE')) { const r = get(w, rid); const s = hid(r?.RelatingStructure); if (s) for (const h of r.RelatedElements || []) storeyOf.set(h.value, s); }
   for (const rid of tryIds(api, mid, 'IFCRELAGGREGATES')) { const r = get(w, rid); if (r) { const p = hid(r.RelatingObject); if (p) parents.add(p); } }
   for (const id of tryIds(api, mid, 'IFCBUILDINGSTOREY')) storeyName.set(id, String(val(get(w, id)?.Name) || ''));
-  const out = [];
+  // MW.1522: what a cutting solid adds to an element is in its NetVolume, and counts under the material of the layer it was put in
+  const addedTo = new Map();
+  for (const rid of tryIds(api, mid, 'IFCRELPROJECTSELEMENT')) {
+    const r = get(w, rid), host = hid(r?.RelatingElement), part = hid(r?.RelatedFeatureElement);
+    if (!host || !part) continue;
+    const ps = (() => { try { return w.readPset(part, 'CadCraft_CutterOpening'); } catch { return null; } })();
+    if (!ps || !(Number(ps.Volume) > 0)) continue;
+    if (!addedTo.has(host)) addedTo.set(host, []);
+    addedTo.get(host).push({ material: String(ps.Material || ''), volume: Number(ps.Volume) });
+  }
+  const out = [], recipes = new Map();   // MW.1178: the cost recipe of each size (its type object), read once
+  const recipeOf = (t) => { if (!t) return null; if (!recipes.has(t)) recipes.set(t, readRecipe(w, t)); return recipes.get(t); };
   for (const id of tryIds(api, mid, 'IFCELEMENT', true)) {
     if (only && !only.has(id)) continue;   // MW.1004: the families' totals read their own elements only
     yield;
@@ -142,13 +155,19 @@ function* elementSteps(w, { geometry = true, only = null } = {}) {
     const mats = materialsOf(w, matOf.get(id)).length ? materialsOf(w, matOf.get(id)) : materialsOf(w, matOf.get(typeOf.get(id)));
     let volume = first(q, VOL), qsource = 'qto';
     if (volume === undefined && geometry) {
+      // a circle, a tube or a round hole: its profile says the true volume, the mesh has flat sides
+      try { const round = exactRound(api.geometry(mid), id); if (round) { volume = round.volume; qsource = 'geometry'; } } catch { /* the mesh then */ }
+    }
+    if (volume === undefined && geometry) {
       try { const t = productTriangles(api, mid, id, w.unitMm); if (t.indices.length) { volume = meshVolume(t.positions, t.indices, w.unitMm); qsource = 'geometry'; } } catch { /* no shape */ }
     }
     if (!Number.isFinite(volume)) { volume = undefined; qsource = 'none'; }
     const area = first(q, AREA), length = first(q, LEN);
     const props = (() => { try { return w.readPset(id, PSET_ELEMENT) || {}; } catch { return {}; } })();
-    const parts = (mats.length ? mats : [{ name: '', share: 1 }]).map((m) => ({ material: m.name, volume: volume === undefined ? undefined : volume * m.share, area, length, count: 1 }));
-    out.push({ id, guid: val(l.GlobalId), cls, name: String(val(l.Name) || ''), storey: storeyName.get(storeyOf.get(id)) || '', qsource, factorId: props.FactorId ? String(props.FactorId) : undefined, parts });
+    const added = volume === undefined ? [] : addedTo.get(id) || [], own = volume === undefined ? undefined : Math.max(0, volume - added.reduce((s, a) => s + a.volume, 0));
+    const parts = (mats.length ? mats : [{ name: '', share: 1 }]).map((m) => ({ material: m.name, volume: own === undefined ? undefined : own * m.share, area, length, count: 1 }));
+    for (const a of added) { const same = parts.find((p) => p.material === a.material); if (same) same.volume += a.volume; else parts.push({ material: a.material, volume: a.volume, area: undefined, length: undefined, count: 0 }); }
+    out.push({ id, guid: val(l.GlobalId), cls, name: String(val(l.Name) || ''), storey: storeyName.get(storeyOf.get(id)) || '', qsource, factorId: props.FactorId ? String(props.FactorId) : undefined, parts, ...(recipeOf(typeOf.get(id)) ? { recipe: recipeOf(typeOf.get(id)) } : {}) });
   }
   return out;
 }

@@ -148,6 +148,35 @@ export async function projectInfoMode({ APP, ROOT, WebIFC, IfcModel, quiet, args
   const ed3 = new IfcEditor(WebIFC, eng3);
   const idx = PR.propertyIndex(WebIFC, ed3.api, ed3.mid, model3);
   ok(idx && !/Ana Ruiz|BP-2026-114|City hall/.test(JSON.stringify(idx, (k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v))) && PI.infoValue(PI.readProjectInfo(new ModelWriter(ed3.W, ed3.api, ed3.mid)), 'client.name') === 'Ana Ruiz', 'the property index an assistant reads holds none of the project information (and the file does hold it)');
+  console.log('== MW.1259 codes adopted');
+  {
+    const { eng: e5, ed: e } = await open(new TextEncoder().encode(text));
+    const w5 = () => new ModelWriter(e.W, e.api, e.mid);
+    const put = (i) => e.modelChange(PI.saveInfoOp(i), { label: 'x', verb: 'x' });
+    const stamp = (b) => Buffer.from(b).toString('latin1').replace(/^FILE_NAME[^\n]*$/m, '').replace(/'[0-9A-Za-z_$]{22}'/g, "'GUID'");
+    const plain = PI.readProjectInfo(w5());
+    ok(Array.isArray(plain.codes) && !plain.codes.length, 'no codes to begin with');
+    // two fresh copies of the same file: one saved without a codes list (as before this list existed), one with an empty list
+    const saved = async (info) => { const { ed: x } = await open(new TextEncoder().encode(text)); x.modelChange(PI.saveInfoOp(info), { label: 'x', verb: 'x' }); return stamp(x.save()); };
+    const before = await saved({ groups: plain.groups }), after = await saved({ ...plain, codes: [] });
+    ok(after === before && !/CadCraft_CodesAdopted/.test(after), 'with no codes the file is written byte for byte as without the list (new GlobalIds and the header time aside)');
+    const rows = [{ name: 'International Building Code', edition: '2021', adopted: '2023-01-01', note: 'With local changes; see "Annex A", p. 4' }, { name: "Código Técnico ñ '\\", edition: '', adopted: '', note: '' }];
+    put({ ...plain, codes: rows });
+    const { ed: again } = await open(e.save());
+    const read = PI.readProjectInfo(new ModelWriter(again.W, again.api, again.mid));
+    ok(JSON.stringify(read.codes) === JSON.stringify(rows), 'rows read back exactly after saving as IFC: ' + JSON.stringify(read.codes));
+    ok(!read.groups.some((g) => /CodesAdopted/.test(g.name)), 'the set does not show as a group of another program');
+    put({ groups: PI.readProjectInfo(w5()).groups });
+    ok(PI.readProjectInfo(w5()).codes.length === 2, 'information saved without a codes list keeps the rows');
+    const c = PI.cleanCodes([{ name: 'x'.repeat(500), edition: 'y'.repeat(99), adopted: '2023-02-30', note: '' }, {}, null]);
+    ok(c.length === 1 && c[0].name.length === 120 && c[0].edition.length === 40 && c[0].adopted === '', 'lengths capped, an impossible date emptied, a blank row dropped');
+    ok(PI.codesText(rows) === "International Building Code 2021; Código Técnico ñ '\\" && PI.infoMap(PI.readProjectInfo(w5())).codes === PI.codesText(rows), 'the one text for a title block');
+    put({ ...PI.readProjectInfo(w5()), codes: [] });
+    ok(PI.readProjectInfo(w5()).codes.length === 0 && !/CadCraft_CodesAdopted/.test(stamp(e.save())), 'removing every row removes the set');
+    put({ ...PI.readProjectInfo(w5()), codes: rows });
+    e.modelChange(PI.clearValuesOp(), { label: 'x', verb: 'x' });
+    ok(PI.readProjectInfo(w5()).codes.length === 0, 'a template carries no codes');
+  }
   console.log(bad ? `FAIL: ${bad}` : 'project-info: all ok');
   return bad ? 1 : 0;
 }

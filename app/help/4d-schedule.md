@@ -3,7 +3,7 @@ title: Play a construction schedule on the model
 summary: Open a task list as a CSV, link each task to elements by a property, and move through the dates to see what is built, in progress and not started yet.
 section: tasks
 order: 36
-keywords: resources, crew, equipment, formwork, histogram, levelling, leveling, shortage, peak, 4d, schedule, construction sequence, timeline, phasing, programme, gantt, tasks, dates, simulation, progress, built, csv, stage, phase, work package, wbs, group, program
+keywords: status file, work status, status and cost, cost colors, color by date, late, workstatus, resources, crew, equipment, formwork, histogram, levelling, leveling, shortage, peak, 4d, schedule, construction sequence, timeline, phasing, programme, gantt, tasks, dates, simulation, progress, built, csv, stage, phase, work package, wbs, group, program
 ---
 
 ## What you'll do
@@ -44,6 +44,8 @@ The schedule is stepped picture by picture from its first date to its last, so a
 ### With no schedule
 
 With no schedule open, the same button reads {{ui:Build-up video…}}: elements appear level by level from the lowest, and inside a level in this order: foundations and structure, walls, floors and roofs, doors and windows, stairs, services, the rest. Each group gets an equal share of the time; a group with nothing in it is skipped.
+
+Without a window (in the lab), the command line makes a build-up film from the schedule inside an IFC file: `cadcraft bim house.ifc --movie build.avi --build-up schedule --view iso`. It writes a GIF, an animated PNG or a Motion JPEG AVI, or single frames with `--frames`; see [Scripts and the command line](topic:assistants).
 
 ## Stages and work packages
 
@@ -122,6 +124,30 @@ On a narrow screen the panel is a card at the bottom, with the plan above it. Op
 4. {{ui:Clear}} empties the pick. {{ui:Take the mark off}} shows when a picked element already carries a mark.
 
 The others find your name in the element's properties, under `CadCraft_SiteProgress`.
+
+## Status, cost and dates from another system
+
+{{ui:Status and cost}} colors the model by work status, by cost or by dates, with one date slider. The values come from a file that another system (a site app, a cost system, a planning tool) wrote, or from the model itself.
+
+1. Choose {{ui:Tools}} › {{ui:Status and cost…}} (or type `WORKSTATUS`).
+2. Click {{ui:From a file…}} and choose a CSV, XLSX or JSON file. A JSON file is a list of objects, or one object keyed by the element's id.
+3. Check the columns: the element (GlobalId, or else the Mark, which IFC calls Tag), status, cost, start and finish. They are guessed from the header words. Say what each status word means, how dates with dots or slashes are written (ISO dates like 2026-11-02 are always read), and the decimal mark.
+4. Read the report: rows read and matched, rows that match no element, keys met more than once (the last row wins), and numbers or dates that could not be read, by line. Nothing is written until you press {{ui:Bring in}}.
+
+The values are written to a property set on each element, `CadCraft_WorkStatus` (Status, Cost, Start, Finish, Source, ReadOn), in one undo step. They travel in the saved IFC, with the file name and your column choices. {{ui:Site progress…}} marks are never written from a file.
+
+**There is no live connection.** The file is read when you press {{ui:Update from the file}}: it uses the same column choices and writes only what changed, in one undo step. In a browser that cannot keep hold of the file, or after you reopen the page, it asks you to choose the file again. A row that has gone from the file leaves its element's values as they are.
+
+### The colors
+
+- {{ui:Values from}}: {{ui:The file's values}}, or {{ui:The model's own}} (status from Site progress marks, else from the schedule at the slider's date; cost from the price table; dates from the tasks an element is tied to).
+- {{ui:Status}}: not started, started or done on the slider's date. With a start and finish, an element is started from its start through its finish date and done the day after. Without dates the file's status word holds on every day.
+- {{ui:Cost}}: the cost done by the date in six ranges from low to high, a started element in proportion to its days, everything else grey, with the running total. The ends are automatic or typed. A started element with no start and finish is left out of the total, and the panel says how many.
+- {{ui:Dates}}: early to late by finish date. With a schedule open, elements late against the plan (finishing after it, or not done once it is over) take a warning color.
+
+Click a legend row to show only those elements. The open plan takes the same colors. The colors are on screen only; closing the panel gives the view back the colors it had (Color by, view filters, the 4D schedule). If you start another coloring while the panel is open, the panel closes and leaves it.
+
+An assistant can do the same: read a status file with a column choice, and color by status, cost or dates on a day.
 
 ## A schedule inside the file
 

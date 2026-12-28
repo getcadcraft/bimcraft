@@ -73,6 +73,8 @@ Walls that run to the level above follow it, as do columns and ramps.
 
 {{ui:Copy this level…}} (same panel) copies what is drawn on the level you are looking at to another level or to a new level on top, so a floor plan can go up the building in one step. See [Draw walls](topic:draw-walls). To copy only what you pick, to several levels at once (in the lab build, 0.14), see [Copy to levels](topic:copy-paste#copy-to-levels).
 
+From a scan (in the lab build, 0.16): the Scan to BIM add-on's {{ui:Make levels}} adds a level for every floor height it found in a point cloud (or that you typed in its table), skipping any within 150 mm of a level you have. It can also make levels at scanned ceilings (tick {{ui:Level at the ceiling}}), or one level from a click on a flat floor or ceiling of the scan ({{ui:Pick a level in 3D}}). See [Levels from a scan](topic:scan-to-walls#levels-from-a-scan-three-ways).
+
 ## Draw on a level
 
 Every {{ui:Draw}} tool works on the level chosen in the plan's level list (or picked in the {{ui:Levels}} panel): what you draw belongs to that level.

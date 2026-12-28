@@ -7,6 +7,7 @@
  *   3. a door schedule counts the door only after Make primary on Porch
  *   4. Accept primary: the elements are ordinary, the set is gone, one Undo brings everything back
  *   5. Save as IFC, reopen: sets, options and membership as before
+ *   --duplicate: Duplicate an option.  --changes: the Changes list by option and Undo in this option (MW.1407).
  *   flock /var/lock/cmp-browser.lock timeout 900 node tools/bimcraft-test/browser-mw286-design-options.mjs [--shots <dir>]   (as root; ws11a: tools/gpu-remote/run.sh --lab)
  */
 import fs from 'node:fs';
@@ -169,6 +170,89 @@ async function duplicateFlow() {
   await shot('d4-reopened');
 }
 
+/** The changes of one option (--changes, MW.1407): the Changes list names and filters by option, Undo in this option, Redo in its own option. */
+async function changesFlow() {
+  console.log('== C0. a set of two options, saved and opened again (the change list starts empty)');
+  await panel();
+  await page.fill('[data-dopt-newset]', 'Entrance'); await page.fill('[data-dopt-newfirst]', 'A');
+  await page.click('[data-dopt-addset]'); await settled();
+  await page.fill('[data-dopt-newopt="Entrance"]', 'B'); await page.click('[data-dopt-addopt="Entrance"]'); await settled();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-save]')]);
+  const file = path.join('tmp', 'mw1407-saved.ifc'); fs.mkdirSync('tmp', { recursive: true }); await dl.saveAs(file);
+  await settled();
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('[data-empty] [data-new]', { timeout: 60000 });
+  await page.setInputFiles('[data-file]', file);
+  await page.waitForFunction(() => (window.bimcraftDesignOptions?.sets().length || 0) === 1, null, { timeout: 90000 });
+  await settled();
+  const n = () => page.evaluate(() => window.bimcraftPicture.ext.ed().changes.length);
+  ok(await n() === 0, 'opened: no steps', await n());
+  const draw = async (label, y) => {
+    await page.evaluate(async ([E, label, y]) => {
+      const OPS = await import(E + 'model-ops.js'), MW = await import(E + 'model-walls.js'), A = window.bimcraftPicture.ext;
+      A.commit(OPS.drawWalls({ storey: OPS.snapshotModel(A.ed()).levels[0].guid, segs: [{ a: [1000, y], b: [5000, y] }], typeKey: MW.typeAt('int-2x4', 200), height: 3000 }), { label, verb: 'Drew' });
+    }, [E, label, y]);
+    await settled();
+  };
+  const edit = async (o) => { await panel(); await page.click(`[data-dopt-row="Entrance/${o}"] [data-dopt-edit]`); await settled(); };
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('[data-change-list] li')].map((li) => li.textContent.trim()));
+  const filter = async (v) => { await page.evaluate((v) => { const s = document.querySelector('[data-change-option-filter]'); s.value = [...s.options].find((o) => o.textContent === v).value; s.dispatchEvent(new Event('change', { bubbles: true })); }, v); await settled(); };
+  const btn = () => page.evaluate(() => { const b = document.querySelector('[data-option-undo]'); return { shown: !!b && !b.hidden && b.offsetParent !== null, off: b?.querySelector('button').disabled, why: b?.querySelector('[data-option-undo-why]').textContent || '' }; });
+  const inOpt = (o) => page.evaluate(async ([E, o]) => {
+    const DO = await import(E + 'design-options.js'), MW = await import(E + 'model-walls.js'), { ModelWriter } = await import(E + 'model-write.js');
+    const ed = window.bimcraftPicture.ext.ed(), w = new ModelWriter(ed.W, ed.api, ed.mid), mine = o ? new Set(DO.guidsOf(w, 'Entrance', o)) : null, mem = DO.membership(w);
+    return MW.readWalls(w).filter((x) => (mine ? mine.has(x.guid) : !mem.get(w.productByGuid(x.guid))?.option)).map((x) => Math.round(x.a[1])).sort((a, b) => a - b).join();
+  }, [E, o]);
+
+  console.log('== C1. two walls in A, one in the main model, one in B');
+  ok(!(await btn()).shown, 'no Undo in this option button while nothing is edited');
+  await edit('A'); await draw('A wall one', -1000); await draw('A wall two', -2000); await edit('A');
+  await draw('Main wall', -3000);
+  await edit('B'); await draw('B wall', -4000);
+  let r = await rows();
+  console.log('   Changes:', JSON.stringify(r));
+  ok(r.length === 4 && /B wall.*Option: B$/.test(r[0]) && /Main wall$/.test(r[1]) && /A wall two.*Option: A$/.test(r[2]) && /A wall one.*Option: A$/.test(r[3]), 'each line made in an option names it', JSON.stringify(r));
+  ok(await page.evaluate(() => [...document.querySelector('[data-change-option-filter]').options].map((o) => o.textContent).join()) === 'All options,Main model,B,A' || await page.evaluate(() => [...document.querySelector('[data-change-option-filter]').options].map((o) => o.textContent).join()) === 'All options,Main model,A,B', 'the filter offers All, Main model, A and B');
+  await page.locator('[data-change-option-filter]').scrollIntoViewIfNeeded().catch(() => {});
+  await shot('c1-changes');
+  await filter('A'); r = await rows();
+  ok(r.length === 2 && r.every((x) => /Option: A$/.test(x)), 'filter A: two changes', JSON.stringify(r));
+  await filter('Main model'); r = await rows();
+  ok(r.length === 1 && /Main wall/.test(r[0]), 'filter Main model: one change', JSON.stringify(r));
+  await page.evaluate(() => { const s = document.querySelector('[data-change-filter]'); s.value = 'assistants'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await settled();
+  r = await rows();
+  ok(r.length === 1 && /No steps match the filters/.test(r[0]), 'both filters apply together (assistants in the main model: none)', JSON.stringify(r));
+  await page.evaluate(() => { const s = document.querySelector('[data-change-filter]'); s.value = 'mine'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await filter('A'); r = await rows();
+  ok(r.length === 2, 'Mine and A: two changes', JSON.stringify(r));
+  await page.evaluate(() => { const s = document.querySelector('[data-change-filter]'); s.value = 'all'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await filter('All options');
+
+  console.log('== C2. Undo in this option');
+  let b = await btn();
+  ok(b.shown && !b.off && !b.why, 'while editing B the button is shown and enabled', JSON.stringify(b));
+  await page.click('[data-option-undo-btn]'); await settled();
+  ok(await inOpt('B') === '' && await n() === 3, 'it takes the B wall away', [await inOpt('B'), await n()].join(' / '));
+  b = await btn();
+  console.log('   greyed:', JSON.stringify(b));
+  ok(b.shown && b.off && /Main wall/.test(b.why), 'then greyed, naming the main-model wall', JSON.stringify(b));
+  await page.locator('[data-option-undo]').scrollIntoViewIfNeeded().catch(() => {});
+  await shot('c2-greyed');
+
+  console.log('== C3. plain Undo down past the last A change, edit B, Redo: back in A');
+  await edit('B');
+  ok(!(await btn()).shown, 'Stop editing hides the button');
+  for (let i = 0; i < 2; i++) { await page.click('[data-act="undo"]'); await settled(); }
+  ok(await inOpt('A') === '-1000' && await n() === 1, 'the main wall and the second A wall are undone', [await inOpt('A'), await n()].join(' / '));
+  await edit('B');
+  await page.click('[data-act="redo"]'); await settled();
+  ok(await inOpt('A') === '-2000,-1000' && await inOpt('B') === '', 'Redo while B is edited: the wall comes back in A, not B', [await inOpt('A'), await inOpt('B')].join(' / '));
+  ok(await page.evaluate(() => window.bimcraftDesignOptions.editing()?.option === 'B'), 'B is still edited');
+  r = await rows();
+  ok(/A wall two.*Option: A$/.test(r[0]), 'its line still says A', JSON.stringify(r));
+  b = await btn();
+  ok(b.off && /A wall two/.test(b.why), 'and it stands in the way of B\'s Undo', JSON.stringify(b));
+  await shot('c3-redone');
+}
+
 try {
   await ctx.addCookies(labCookie());
   await page.goto(BASE + '/lab/bimcraft?space=paper&workspace=standard', { waitUntil: 'load' });
@@ -195,6 +279,7 @@ try {
   ok(w0 === 4, 'the house has 4 walls in the plan', w0);
 
   if (process.argv.includes('--duplicate')) { await duplicateFlow(); throw new Error('@done'); }
+  if (process.argv.includes('--changes')) { await changesFlow(); throw new Error('@done'); }
 
   console.log('== 1. set Entrance: Canopy (primary), Porch; edit Porch, two walls and a door');
   await panel();

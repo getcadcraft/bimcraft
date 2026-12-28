@@ -69,7 +69,7 @@ function legacyLayers(w) {
       if(val(ps?.Name)!=='CadCraft_WallType') continue;
       for(const ph of ps.HasProperties || []) {
         const p=w.api.GetLine(w.mid,ph.value,false);
-        if(val(p?.Name)==='Recipe') { try { const r=JSON.parse(val(p.NominalValue)); if((!Object.hasOwn(r,'version') || r.version===1) && Array.isArray(r.layers)) layers.push(...r.layers); } catch { /* Preserve unreadable recipes untouched. */ } }
+        if(val(p?.Name)==='Recipe') { try { const r=JSON.parse(val(p.NominalValue)); if((!Object.hasOwn(r,'version') || r.version===1 || r.version===2) && Array.isArray(r.layers)) layers.push(...r.layers); } catch { /* Preserve unreadable recipes untouched. */ } }
       }
     }
   }

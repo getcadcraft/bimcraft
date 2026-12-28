@@ -65,6 +65,10 @@ function sheared(def, f, m) {
   return a;
 }
 
+/** The app's way to the true-curve figures of a definition (curves/round.js exactDef), set once: no import here, this file is carried alone. */
+let exactOf = () => null;
+export const useExactSolids = (f) => { exactOf = f; };
+
 /**
  * What a placement is made of, measured in the world: `def` with everything inside it standing at matrix m (hidden things counted: an
  * export writes them too). → {area, volume, closed, parts}: volume is the sum of the closed solids and is null unless EVERY shape with
@@ -78,7 +82,9 @@ export function figuresOf(model, def, m, depth = 0) {
     parts++;
     if (g.similar) { for (const f of def.faces.values()) area += faceArea(def, f); area *= g.s * g.s; }
     else for (const f of def.faces.values()) area += sheared(def, f, m);
-    if (info.closed) volume += Math.abs(info.volume) * g.det; else closed = false;
+    const exact = info.closed ? exactOf(def) : null;
+    if (g.similar && exact?.area > 0) area = exact.area * g.s * g.s;
+    if (info.closed) volume += (exact?.volume ?? Math.abs(info.volume)) * g.det; else closed = false;
   }
   if (depth < MAX_DEPTH) for (const i of def.insts.values()) {
     const c = model.def(i.def);
@@ -114,7 +120,9 @@ export function buildReport(model, { by = 'tag', hidden = 'skip', sel = null, pa
       byPaint.set(k, (byPaint.get(k) || 0) + faceArea(d, f));
     }
     const info = faces.length ? solidInfo(d) : null;
-    o = { faces, byPaint, hasFaces: faces.length > 0, closed: !!info && info.closed, vol: info && info.closed ? Math.abs(info.volume) : 0 };
+    const exact = info?.closed ? exactOf(d) : null;
+    if (exact?.area > 0 && byPaint.size === 1 && faces.length === d.faces.size) for (const k of byPaint.keys()) byPaint.set(k, exact.area);   // one paint: the true surface
+    o = { faces, byPaint, hasFaces: faces.length > 0, closed: !!info && info.closed, vol: info && info.closed ? exact?.volume ?? Math.abs(info.volume) : 0 };
     ownCache.set(d.id, o);
     return o;
   };

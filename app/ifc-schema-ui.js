@@ -26,13 +26,14 @@ export function mountSchemaPick({ ST, ui, status }) {
   const family = () => { try { return ST.mode === 'ifc' && ST.editor ? fileSchemaName(String(ST.editor.api.GetModelSchema(ST.editor.mid) || '')) : null; } catch (e) { return null; } };
 
   /** A modal list: title, paragraphs, optional rows, buttons ({ value, label, primary }) → the value pressed ('cancel' on Esc). */
-  function ask(title, paras, rows, buttons) {
+  function ask(title, paras, rows, buttons, extra = null) {
     return new Promise((done) => {
       const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-schema-h', 'data-ifc-schema-dialog': '' },
         el('form', { method: 'dialog' },
           el('h2', { className: 'bc-h', id: 'bc-schema-h' }, title),
           ...paras.map((x) => el('p', {}, x)),
           rows.length ? el('ul', { className: 'bc-sub', 'data-ifc-schema-notes': '' }, ...rows.map((r) => el('li', {}, r))) : null,
+          extra,
           el('p', { className: 'bc-lib-actions' }, ...buttons.map((b) => el('button', { type: 'submit', className: b.primary ? 'btn-plot btn-sm-cc' : 'btn-line btn-sm-cc', value: b.value, 'data-ifc-schema-choice': b.value }, b.label)))));
       dlg.addEventListener('close', () => { dlg.remove(); done(dlg.returnValue || 'cancel'); });
       document.body.append(dlg); dlg.showModal();
@@ -72,7 +73,7 @@ export function mountSchemaPick({ ST, ui, status }) {
         const go = await ask(t('ifc.schema.problems.title'), [t('ifc.schema.problems', { n: r.problems.length })], rowsOf(r.problems), [{ value: 'go', label: t('ifc.schema.save.43'), primary: true }, cancel]);
         if (go !== 'go') return null;
       }
-      return { bytes: r.bytes, n: r.problems.length };
+      return { bytes: r.bytes, n: r.problems.length, notes: r.converted ? r.problems : [] };
     },
     /** A package's IFC: the pick applied; refused → the file as it is, and the status says so; notes → counted in the status. */
     async out(bytes) {

@@ -17,6 +17,7 @@
  */
 import { ModelWriter } from './model-write.js';
 import { readPictures, addPicture, changePicture, removePictures, transient, embedFor, migrateFor, bundleFiles, outside, changeLayers, DRAWING_MIME } from './model-picture.js';
+import { preparePicture } from './picture-prepare.js';
 import { sniffPdf } from './pdfhost.js';
 import { choosePdfPage } from './pdf-drawing-ui.js';
 import { packDrawing, unpackDrawing, segmentsFlat, toPlan, fitFromPairs, applyFit, placementAfter, unmatchedItems, scaleFromRatio } from './pdf-drawing.js';
@@ -35,6 +36,7 @@ import * as PP from './picture-paste.js';
 import { overlaysOf, onPlanOverlay } from './plan-overlay-hook.js';   // 0.14 MW.431: a calculated map an add-on lays under the walls
 
 import { fmtLen, parseLen, fmtFine, lenMark } from './model-units.js';
+import { stampedIfc } from './checksum/notice.js';
 
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], S3 = (k) => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1], I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const deflateRaw = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
@@ -171,28 +173,8 @@ export function mountPicture(modelUi, host = {}) {
   const run = (op, label, verb) => A.commit(op, { label, verb: verb || t('pic.verb.changed'), onError: (e, why) => A.host.status(e.key && /^pic\./.test(e.key) ? t(e.key) : why, true) });
   const change = (patch, label) => { const c = cur(); if (!c) { say('pic.pick', {}, true); return; } run(changePicture(c.guid, patch), t(label)); };
 
-  /** The file, kept: a picture over the size limits is brought down first. */
-  async function prepare(file) {
-    let bytes = new Uint8Array(await file.arrayBuffer());
-    const info = P.sniff(bytes);
-    if (!info) return { error: 'pic.err.type' };
-    const sz = P.shrink(info.w, info.h);
-    if (sz.k < 1 || bytes.length > P.LIMITS.keepBytes) {
-      const bmp = await createImageBitmap(new Blob([bytes], { type: info.mime }));
-      let k = Math.min(sz.k, 1), best = null;
-      for (let i = 0; i < 4 && (!best || best.length > P.LIMITS.keepBytes); i++, k *= 0.7) {
-        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(info.w * k)); c.height = Math.max(1, Math.round(info.h * k));
-        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-        const mime = info.kind === 'png' && i === 0 ? 'image/png' : 'image/jpeg';
-        const blob = await new Promise((r) => c.toBlob(r, mime, 0.88));
-        best = new Uint8Array(await blob.arrayBuffer());
-      }
-      if (!best || best.length > P.LIMITS.keepBytes) return { error: 'pic.err.big' };
-      bytes = best;
-      return { bytes, reduced: true };
-    }
-    return { bytes };
-  }
+  /** The file, kept: a picture over the size limits is brought down first (picture-prepare.js, also used by the assistant's picture_place). */
+  const prepare = async (file) => preparePicture(new Uint8Array(await file.arrayBuffer()));
   async function insert(file, fromPdf = false) {
     if (!fromPdf && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf')) { const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer()); if (sniffPdf(head)) return insertPdf(file); }
     const lv = levelGuid();
@@ -677,6 +659,7 @@ export function mountPicture(modelUi, host = {}) {
       try { ifc = editor.save(); files = tr.result.files; } finally { tr.undo(); }
       let notes = 0;
       if (convert) { const c = await convert(ifc); if (!c) return { cancel: true }; ifc = c.bytes; notes = c.n; }
+      ifc = await stampedIfc(ifc);   // MW.1726
       const schema = convert ? (/FILE_SCHEMA\s*\(\s*\(\s*'([^']*)'/.exec(new TextDecoder('latin1').decode(ifc.subarray(0, 4096))) || [])[1] || '' : editor.api.GetModelSchema?.(editor.mid) || '';   // the schema the file now says
       const zip = await makeBundle({ ifc, modelFile: base + '.ifc', name: base, schema, pictures: files, handover, deflate: deflateRaw });
       return { notes, bytes: zip, name: base + '.ccbundle', mime: 'application/zip', types: [{ description: 'CadCraft project bundle', extensions: ['.ccbundle'] }], notice: t('pic.save.bundled', { n: files.length }) + (handover.length ? ' ' + t('handover.save.bundled', { n: handover.length }) : '') };   // i18n-ignore: a file type label

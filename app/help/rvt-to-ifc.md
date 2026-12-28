@@ -24,7 +24,7 @@ Turn a project file into an IFC file you can orbit, inspect, check and edit in B
 | Setting in the exporter | Choose | Why |
 |---|---|---|
 | IFC version | **IFC4 Reference View** for looking, checking and taking off; **IFC2X3 Coordination View 2.0** when others need IFC2X3 | Both open fully. **IFC4 Design Transfer View** opens too, with more exact shapes, but the file is larger and slower. |
-| File type | **IFC** (plain) | BimCraft does not open `.ifczip` or `.ifcxml`. |
+| File type | **IFC** (plain) | The lab build also opens `.ifczip` and `.ifcxml`; the released app does not. |
 | Phase / visible elements | The phase you mean, and **Export only elements visible in view** when you set up the 3D view for it | Leaves out what you hid on purpose. |
 | Property sets | **Export Revit property sets** and **Export IFC common property sets** | They become the property sets BimCraft shows in {{ui:Properties}}, and that {{ui:Find}}, {{ui:Color}} and {{ui:Model checks}} use. |
 | Base quantities | **Export base quantities** | {{ui:Quantity totals}} and schedules use them (lengths, areas, volumes) instead of guessing. |

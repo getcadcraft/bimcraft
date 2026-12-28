@@ -166,6 +166,16 @@ export function adopt(w, rec, suffix = plainSuffix, keys = {}) {
   return { ...done, base: family.base || '' };
 }
 
+/** MW.1283: Fill a room with a favourite: copied in once, placed at every spot, as one undo step. */
+export function placeManyOp(rec, list, suffix = plainSuffix) {
+  const keys = {}, keep = list.map(({ values = {}, ...spec }) => ({ spec, values, s0: { guid: null } }));
+  return op((w) => {
+    const got = adopt(w, rec, suffix, keys), ids = [], made = new Map();
+    for (const { spec, values, s0 } of keep) { const r = placeInto(w, { ...spec, family: got.key, values }, s0); ids.push(...r.ids); for (const [g, id] of r.made) made.set(g, id); }
+    return { id: ids[0] ?? null, ids, made };
+  });
+}
+
 /** Place a favourite that stands on a floor: copy it in and place the size with these values, as one undo step. */
 export function placeOp(rec, { values = {}, ...spec }, suffix = plainSuffix) {
   const keys = {}, s0 = { guid: null };

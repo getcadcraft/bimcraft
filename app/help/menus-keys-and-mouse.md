@@ -48,6 +48,20 @@ Saving a built-in style makes your own copy ("My Home design"); the built-in one
 - **Pan the plan and drawings with**: any of the left, middle and right buttons. {{key:Space}} and drag pans too; a left drag pans only where a click would not pick or draw.
 - **Drag in the 3D views**: {{ui:Each view's own}} keeps BimCraft's buttons (left orbits, right pans). Or set each button to orbit, pan, zoom or nothing; {{key:Shift}} with the button swaps orbit and pan. A click without dragging still picks.
 
+## Typing a length
+
+In the lab build, length boxes of the building read what you type the same way: in Properties, the levels list, the drawing panels and the box you type into while drawing. The engineering calculation windows and add-ons read their own fields, and paper sizes such as pen widths are plain numbers.
+
+- A number on its own is in the unit you picked: millimeters, centimeters, meters, inches or decimal feet. With feet and inches it is inches. A box whose label names a unit, such as **Focus distance (m)**, reads a number on its own in that unit.
+- Add a unit to use another: `3.2 m`, `45mm`, `6"`, `12'-6"`, `2' 6 1/2"`.
+- A sign is kept: `-500`, `+500`, `-0'6"`.
+- Sums work, with `+ - * /` and brackets: `2400/3`, `1200 + 45mm`, `(12'+3')/2`. Each length may carry its own unit; a length times a plain number is a length. `12'-6"` is one length, not a subtraction.
+- With a comma for the decimal mark in your language, `1,5` is one and a half. In English, `1,200` is twelve hundred. The box you type into while drawing is different: there a comma separates two values (`1200,3400` is a point), so type thousands without a comma and decimals with a point.
+
+When a box cannot read what you typed it keeps the old value and says why: **Unit not known**; **Could be feet or inches: add a unit** (in feet and inches, `2' + 6` could mean six inches or six feet: type `2' + 6"`); a division by zero; or two lengths multiplied, which makes an area.
+
+Cells of a table, such as a schedule, read one length but no sums, so that text like `1-2` stays text.
+
 ## Help and About
 
 {{key:F1}} or the {{ui:Help}} button opens this help beside the drawing. The Help menu also holds {{ui:About BimCraft}}, which shows the version and edition you are running, a link to the app's page and a {{ui:Report a problem}} button; the command palette finds it too. In the lab build, {{ui:Report a problem}} also asks what kind of report it is ({{ui:A problem}}, {{ui:An idea}} or {{ui:A question}}) and has two boxes, both off until you tick them: {{ui:Attach the activity log}} (what the page noted: errors with file names only, the Problems list, your steps if that box is ticked; never your email, keys, paths, what you typed into a drawing or the file's contents; {{ui:See what is sent}} shows the exact text) and {{ui:Attach a copy of the open file}} (grayed in this app for now: it says so beside the box). Only our staff see them and they are deleted after 14 days. Nothing is read or sent until you press {{ui:Send}}.
@@ -56,12 +70,18 @@ Saving a built-in style makes your own copy ("My Home design"); the built-in one
 
 {{ui:Export}} saves the style in use as a small `.ccinput.json` file; {{ui:Import…}} adds one, from another computer or from a colleague. An imported file can only point at BimCraft's own commands: anything else in it (a command this version doesn't have, a key that doesn't work here) is left out and counted in the status line. {{ui:Delete this style}} removes one of your own.
 
+### As a plain list
+
+In the lab build, {{ui:Save keys as text}} writes the keys of the style in use as a text file, one line each: `key = command`, for example `Ctrl+Shift+L = Line`. Lines that start with `#` or `;` are comments. Change or add lines, then {{ui:Read keys from text}} says what would be new, what would replace another key, what is the same and which lines are refused, with their line numbers; nothing changes until you press {{ui:Read them}}.
+
+A command named in the file gets exactly the keys the file lists for it (three at most); commands the file does not name keep theirs. A command is matched by the name shown in {{ui:Customize…}} or by its identifier. Keys the browser keeps, such as `Ctrl+W`, are refused. Reading into a built-in style makes your own copy, and {{ui:Undo reading keys}} puts things back until you change the style again. A file holds up to 2,000 lines of 200 characters.
+
 :::note
 These settings stay in this browser. {{ui:Use this style in every app}} under the style cards makes every app open in its matching style (its own toolbar, a menu bar, a ribbon or Drafting classic; {{ui:Viewer}} is BimCraft's alone and has no match elsewhere), with the changes you made in each app; an app without a matching style keeps its own. Choosing another style in one app changes only that app.
 :::
 
 Related: [Keyboard and mouse](topic:keyboard) · [BimCraft settings](topic:settings) · [Coming from other BIM and drawing programs](topic:coming-from)
 
-## Two more key sets in BimCraft
+## More key sets in BimCraft
 
-Settings, Menus, keys and mouse also lists **Building modeler keys** (two-letter keys: W then L is Wall, D then R is Door, M then V is Move) and **Push and pull modeler keys** (single letters: L line, R rectangle, M move, Q rotate, S scale, E erase, T tape measure). Two more sets follow: **Drafting program keys** (L line, M then V move, C then O copy, R then O rotate, M then I mirror, S then C scale, T then R trim, O offset, E erase, D then I dimension, T then X text, Z then E fit the view, W wall) and **Mesh modeler keys** (G move, R rotate, S scale, X delete, Shift+D duplicate, H hide, Alt+H show all, 1 front, 3 side, 7 top, the period key fits the view; W, D and N are Wall, Door and Window). They change keys only: the menus stay those of the default style. Hover a card to see every key a set gives before you choose it; after choosing, the list stays under the style. If a key is also used for another command by one of your own styles, the list says so, and your own style keeps its keys. Choose the default style again and its keys come back.
+Settings, Menus, keys and mouse also lists **Building modeler keys** (two-letter keys: W then L is Wall, D then R is Door, M then V is Move) and **Push and pull modeler keys** (single letters: L line, R rectangle, M move, Q rotate, S scale, E erase, T tape measure). Two more sets follow: **Drafting program keys** (L line, M then V move, C then O copy, R then O rotate, M then I mirror, S then C scale, T then R trim, O offset, E erase, D then I dimension, T then X text, Z then E fit the view, W wall) and **Mesh modeler keys** (G move, R rotate, S scale, X delete, Shift+D duplicate, H hide, Alt+H show all, 1 front, 3 side, 7 top, the period key fits the view; W, D and N are Wall, Door and Window). A fifth set, **Building modeler keys, Ctrl style** is for people who come from a building modeler that works with Ctrl and a letter and the function keys: {{key:Ctrl+D}} move, {{key:Ctrl+Shift+D}} copy, {{key:Ctrl+E}} rotate, {{key:Ctrl+M}} mirror, {{key:Ctrl+U}} array, {{key:Ctrl+K}} scale, {{key:Ctrl+Alt+D}} duplicate, {{key:Ctrl+Alt+K}} Find a command, {{key:F2}} plan view, {{key:F3}} 3D view, {{key:Ctrl+'}} fit the view, M measure. Because {{key:Ctrl+D}} is Move here and {{key:Ctrl+K}} is Scale, Duplicate and Find a command take the Ctrl+Alt keys. {{key:F3}} no longer switches object snaps in this set; use the snap button. The drawing tools keep the default style's keys. All five change keys only: the menus stay those of the default style. Hover a card to see every key a set gives before you choose it; after choosing, the list stays under the style. If a key is also used for another command by one of your own styles, the list says so, and your own style keeps its keys. Choose the default style again and its keys come back.

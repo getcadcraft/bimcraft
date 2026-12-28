@@ -65,7 +65,7 @@ try {
   await page.waitForSelector('[data-pspec-dialog][open]');
   const groups = await page.$$eval('[data-pspec-starter] optgroup', (g) => g.map((x) => x.label + ': ' + x.querySelectorAll('option').length));
   console.log('groups', groups.join(' | '));
-  ok(groups.length === 2 && await page.$$eval('[data-pspec-starter] option', (o) => o.length) === 14, 'the starter list: two region groups, thirteen starters');
+  ok(groups.length === 2 && await page.$$eval('[data-pspec-starter] option', (o) => o.length) === 19, 'the starter list: two region groups, eighteen starters');
   await page.selectOption('[data-pspec-starter]', 'steel-sch40-nps');
   await page.waitForSelector('[data-pspec-row]');
   const rowsT = await page.$$eval('[data-pspec-row]', (r) => r.map((x) => ['name', 'od', 'wall', 'id'].map((c) => x.querySelector('[data-pspec-c="' + c + '"]')?.value).join(' / ')));

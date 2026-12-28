@@ -9,7 +9,7 @@
  */
 import { planFrom2d, buildFrom2d, readBuilt, matchBuilt, entitiesFromModel, entitiesFromJson, unitsMmOf } from './from2d.js';
 import { ModelWriter } from '../model-write.js';
-import { fmtLen, parseLen } from '../model-units.js';
+import { fmtLen, parseLen, lenWhy } from '../model-units.js';
 import { el } from '../ui-util.js';
 
 export function mountFrom2d(modelUi) {
@@ -76,7 +76,7 @@ export function mountFrom2d(modelUi) {
     function replan() {
       err.textContent = '';
       const d = parseLen(zd.querySelector('input').value, A.units()), p = parseLen(zp.querySelector('input').value, A.units());
-      if (!Number.isFinite(d) || !Number.isFinite(p) || d < 0 || p < 0) { err.textContent = t('model.err.length'); return; }
+      if (!Number.isFinite(d) || !Number.isFinite(p) || d < 0 || p < 0) { err.textContent = lenWhy(t); return; }
       S.zDuct = d; S.zPipe = p;
       S.plan = S.entities ? planFrom2d(S.entities, { unitsMm: S.unitsMm, zDuct: d, zPipe: p }) : null;
       draw();

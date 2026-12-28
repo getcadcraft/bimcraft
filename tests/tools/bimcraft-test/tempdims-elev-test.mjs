@@ -5,7 +5,7 @@
  * model, and that each apply sends the right setter (spies in place of the model operations).
  *   node tools/bimcraft-test/tempdims-elev-test.mjs
  */
-import { elevFigures, OPS } from '../../public_html/assets/apps/bimcraft/dev/tempdims-elev.js';
+import { elevFigures, alongWall, crossingSpans, OPS } from '../../public_html/assets/apps/bimcraft/dev/tempdims-elev.js';
 import { frameOf } from '../../public_html/assets/apps/bimcraft/dev/elev-edit.js';
 
 let pass = 0, fail = 0;
@@ -39,7 +39,8 @@ check(F.head, 2400, ['changeOpening', 'opening', 'WIN', { sill: 1200 }], 'head: 
 check(F.width, 1500, ['changeOpening', 'opening', 'WIN', { width: 1500, sizeName: '1500x1200' }], 'width with its size name');
 check(F.height, 1000, ['changeOpening', 'opening', 'WIN', { height: 1000, sizeName: '1200x1000' }], 'height with its size name');
 check(F.fromstart, 500, ['changeOpening', 'opening', 'WIN', { offset: 500 }], 'from the start');
-check(F.fromend, 500, ['changeOpening', 'opening', 'WIN', { offset: 6000 - 500 - 1200 }], 'from the end');
+check(F.fromend, 2000, ['changeOpening', 'opening', 'WIN', { offset: 6000 - 2000 - 1200 }], 'from the end');
+check(F.fromend, 500, undefined, 'from the end into the door: refused, nothing sent');
 check(F.next, 100, ['changeOpening', 'opening', 'WIN', { offset: 4500 - 100 - 1200 }], 'to the next opening');
 // seen from the other side, the start is on the right and the values do not change
 F = figs({ opening: 'WIN' }, north);
@@ -106,6 +107,51 @@ check(F.height, 2500, ['changeColumn', 'column', 'C2', { height: 2500 }], 'a fre
 F = figs({ beam: 'B1' }, south, kmodel);
 ok(near(F.beamtop.value, 2900), 'a beam\'s top above its level: 2900');
 check(F.beamtop, 3000, ['changeBeam', 'beam', 'B1', { topOffset: 0 }], 'a beam: its top offset moves by the difference');
+
+console.log('== MW.1784 walls that cross or butt in');
+const host = { ...wall, topLevel: null };
+// a wall butting in from the north side between the door (at 300) and the window (at 3000): its faces stand at 1800 and 2000
+const butt = { id: 11, guid: 'BUTT', storey: 1, a: [1900, 0], b: [1900, 2500], t: 200, len: 2500, height: 3000, holes: [] };
+const corner = { id: 12, guid: 'CORNER', storey: 1, a: [0, 0], b: [0, 3000], t: 200, len: 3000, height: 3000, holes: [] };
+const d2 = { ...door, offset: 300 }, w2 = { ...win, offset: 3000 };
+const bm = { levels, walls: [host, butt, corner], openings: [d2, w2], floors: [] };
+const spans = crossingSpans(bm, host);
+ok(spans.length === 1 && spans[0].guid === 'BUTT' && near(spans[0].s0, 1800) && near(spans[0].s1, 2000), 'the butting wall crosses at 1800 to 2000; the corner wall is not one', JSON.stringify(spans));
+F = figs({ opening: 'DOOR' }, south, bm);
+ok(F.fromstart && F.nextwall && !F.next && !F.fromend && near(F.nextwall.value, 1800 - 1200), 'door: to the wall start and to the butting wall\'s face (600)', JSON.stringify(Object.values(F).map((d) => [d.id, d.value])));
+check(F.nextwall, 100, ['changeOpening', 'opening', 'DOOR', { offset: 800 }], 'typed against the wall face');
+check(F.fromstart, 20000, undefined, 'past the end: refused');
+F = figs({ opening: 'WIN' }, south, bm);
+ok(F.prevwall && F.fromend && !F.prev && !F.fromstart && near(F.prevwall.value, 1000), 'window: to the butting wall\'s other face (1000) and to the wall end', JSON.stringify(Object.values(F).map((d) => [d.id, d.value])));
+F = figs({ opening: 'WIN' }, north, bm);
+ok(near(F.prevwall.value, 1000) && F.prevwall.a[0] > F.fromend.a[0], 'from the other side the crossing wall is drawn on the right');
+const low = { ...bm, walls: [host, { ...butt, height: 800 }] };
+ok(figs({ opening: 'WIN' }, south, low).prev && !figs({ opening: 'WIN' }, south, low).prevwall, 'a wall lower than the sill is no neighbor of the window');
+ok(crossingSpans({ ...bm, walls: [host, { ...butt, a: [1000, 0], b: [3000, 0] }] }, host).length === 0, 'a wall running beside it is not one');
+ok(crossingSpans({ ...bm, walls: [host, { ...butt, a: [1900, 600] }] }, host).length === 0, 'a wall stopping short of it is not one');
+ok(figs({ opening: 'DOOR' }, south, { ...bm, walls: [host, { ...butt, a: [5800, 0], b: [5800, 2000] }] }).next, 'a crossing wall past the next opening leaves the figure to the opening');
+
+console.log('== MW.1784 reversed wall, the other face');
+// the same wall drawn from east to west: stations count from x = 6000
+const rev = { ...host, a: [6000, 0], b: [0, 0] };
+const rm = { levels, walls: [rev, butt, corner], openings: [{ ...door, offset: 6000 - 1200 }], floors: [] };
+for (const face of ['left', 'right']) {
+  const list = Object.fromEntries(alongWall(rm, rev, { ...rm.openings[0], face }).map((d) => [d.id, d]));
+  ok(near(list.prevwall.value, 4800 - 4200) && list.fromend && !list.next, face + ' face, reversed: 600 to the butting wall', JSON.stringify(Object.values(list).map((d) => [d.id, d.value])));
+}
+const L = alongWall(rm, rev, { ...rm.openings[0], face: 'left' }).find((d) => d.id === 'fromend').value, R = alongWall(rm, rev, { ...rm.openings[0], face: 'right' }).find((d) => d.id === 'fromend').value;
+ok(Math.abs(Math.abs(L - R) - 200) < 1e-6 && Math.abs(Math.max(L, R) - 400) < 1e-6, 'each face counts from its own end at the corner (inner 200, outer 400)', L + ' ' + R);
+
+console.log('== MW.1784 curved wall, along the curve');
+// a half circle of radius 3000: 9424.8 long
+const arc = { ...host, a: [0, 0], b: [6000, 0], bulge: 1, len: Math.PI * 3000 };
+const mid = [3000, -3000];   // bulge + bows to the right of a → b
+const spoke = { ...butt, a: mid, b: [3000, -1000], len: 2000 };
+const am = { levels, walls: [arc, spoke], openings: [{ ...door, offset: 1000 }], floors: [] };
+const al = Object.fromEntries(alongWall(am, arc, am.openings[0]).map((d) => [d.id, d]));
+const half = arc.len / 2;
+ok(al.nextwall && al.nextwall.s1 < half && al.nextwall.s1 > half - 140 && near(al.nextwall.value, al.nextwall.s1 - 1900), 'the figure runs along the curve to the spoke\'s face', JSON.stringify(al.nextwall && [al.nextwall.s0, al.nextwall.s1, half]));
+ok(Math.abs(al.fromstart.value - 1000) < 40, 'and from the start along the curve', String(al.fromstart?.value));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

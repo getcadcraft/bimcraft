@@ -46,7 +46,7 @@ function kept(link, key, make) {
   return m.get(k);
 }
 /** Triangles of a product in the model's own millimetres (Z up). */
-function trianglesMm(w, id) {
+export function trianglesMm(w, id) {
   let Ci = null;
   try { Ci = inv4([...w.api.GetCoordinationMatrix(w.mid)]); } catch (e) { Ci = null; }
   const t = productTriangles(w.api, w.mid, id, w.unitMm, Ci);

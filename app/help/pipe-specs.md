@@ -103,7 +103,7 @@ The sizing and pressure-drop calculations read the spec's inside diameter. When 
 
 Properties of the run lists each one with {{ui:Remove}}; the run closes up again.
 
-The pressure-drop calculation counts a fitting loss for gate, ball, globe and check valves only. The other kinds, dampers and manufacturers' families add no loss there: allow for them in your own check. They are counted in the **Fittings and valves** schedule and in the takeoff, and written to IFC as valves, a filter (the strainer) and dampers with two connected ports.
+The pipe pressure-drop calculation counts a fitting loss for gate, ball, globe and check valves only; the other pipe kinds add no loss there: allow for them in your own check. On ducts, volume dampers, fire dampers and families count their loss: see [Size pipes and ducts](topic:mep-calculations). They are counted in the **Fittings and valves** schedule and in the takeoff, and written to IFC as valves, a filter (the strainer) and dampers with two connected ports.
 
 ## A manufacturer's model as a family
 

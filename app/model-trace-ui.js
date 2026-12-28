@@ -20,7 +20,7 @@ import { explodeUnderlay, packDetail, MAX_ITEMS } from './drafting-explode.js'; 
 import { WALL_TYPES, wallType, typeThickness } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingTypeName } from './model-openings.js';
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 import { createPlans } from './model-plans-ui.js';   // 0.7 DC.116 (session trace): a PDF or a scan, page by page, one level each
 
@@ -277,7 +277,7 @@ export function mountTrace(modelUi, o) {
     const field = (label, i) => el('label', { className: 'bc-dlg-field' }, el('span', {}, label), i);
     const apply = () => {
       const x = parseLen(dx.value, units), y = parseLen(dy.value, units), a = Number(String(ang.value).replace(',', '.').replace('°', ''));
-      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(a)) { err.textContent = t('model.err.length'); return; }
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(a)) { err.textContent = lenWhy(t); return; }
       dlg.close();
       const bb = boundsOf(u);
       if (x || y || a) move(u, { dx: x, dy: y, angle: a, about: bb ? [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2] : null });
@@ -366,5 +366,5 @@ export function mountTrace(modelUi, o) {
   });
   A.root.querySelector('[data-trace-open]')?.addEventListener('click', () => { const m = A.root.querySelector('[data-res-tools]'); if (m) m.open = false; if (!A.S.on) return; open(); });
   if (typeof window !== 'undefined') window.bimcraftTrace = { state: R, open, offerDrop, snapNear, get parts() { return R.parts; } };   // for tests
-  return { state: R, open, offerDrop, visChanged };
+  return { state: R, open, offerDrop, visChanged, shown: (u) => (A ? visible(u) : true) };   // shown: is this drawing drawn now (Design checks, Against the drawing)
 }

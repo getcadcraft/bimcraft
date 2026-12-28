@@ -20,7 +20,7 @@
 import { DIMS, RR_START, MIN_ALPHA, R2_A, GOLD_A, LIGHT, MAT_FLAG, LIGHT_SCALE, LIGHT_FLOATS, HW, IES_THETA, IES_PHI, PORTAL_FLOATS, GROUND_OBJ, ELEMENT_COUNT, MAT_VEC4, MAPPING, TEXPROJ_DIM0, HDR_FLAG, VCOL_FLOATS } from './pt-spec.js';
 import { TABLE_LAYOUT, TABLE_FLOATS, N_SPEC, N_COND, N_FUZZ } from './pt-tables.js';
 import { LAMBDA_NM } from './pt-ggx.js';
-import { VOL } from './pt-volume.js';
+import { VOL, BODY_FOG_G } from './pt-volume.js';
 import { CAUS } from './pt-caustic.js';
 
 export const WG = 64;
@@ -414,12 +414,13 @@ struct Mat {
   coat: f32, coatRough: f32, coatIor: f32, coatDark: f32, aniso: f32,
   fuzz: f32, fuzzRough: f32, film: f32, filmUm: f32, filmIor: f32,
   sss: f32, sssG: f32, opacity: f32, coatAniso: f32, eta: f32, coatEF: f32, cauchyB: f32, beer: bool,
+  glow: f32, glowD: f32,
 }
 fn matParams(m: u32) -> Mat {
   let o = m * ${MAT_VEC4}u;
   let v0 = MAT[o]; let v1 = MAT[o + 1u]; let v2 = MAT[o + 2u]; let v3 = MAT[o + 3u]; let v4 = MAT[o + 4u]; let v5 = MAT[o + 5u];
   let v6 = MAT[o + 6u]; let v7 = MAT[o + 7u]; let v8 = MAT[o + 8u]; let v9 = MAT[o + 9u]; let v10 = MAT[o + 10u];
-  let v13 = MAT[o + 13u]; let v14 = MAT[o + 14u]; let v15 = MAT[o + 15u];
+  let v13 = MAT[o + 13u]; let v14 = MAT[o + 14u]; let v15 = MAT[o + 15u]; let v17 = MAT[o + 17u];
   let fl = u32(v3.w);
   let mut3 = v15.xyz;
   return Mat(v0.xyz * v0.w, v1.xyz, v3.xyz, v5.xyz * v5.w, v6.xyz, v8.xyz, v10.xyz, mut3,
@@ -427,7 +428,7 @@ fn matParams(m: u32) -> Mat {
     clamp(v6.w, 0.0, 1.0), clamp(v7.x, 0.0, 1.0), max(1.0001, v7.y), clamp(v7.z, 0.0, 1.0), clamp(v7.w, 0.0, 1.0),
     clamp(v8.w, 0.0, 1.0), clamp(v9.x, 0.0, 1.0), clamp(v9.y, 0.0, 1.0), max(0.0, v9.z), max(1.0001, v9.w),
     clamp(v10.w, 0.0, 1.0), clamp(v13.w, -1.0, 1.0), clamp(v14.x, 0.0, 1.0), clamp(v14.y, 0.0, 1.0), select(v2.y, max(1e-4, v14.z), v14.z > 0.0), v14.w, v15.w,
-    any(mut3 > vec3f(0.0)));
+    any(mut3 > vec3f(0.0)), clamp(v17.z, 0.0, 1.0), max(1e-6, v17.w));
 }
 fn frDielectric(cosI: f32, etaIn: f32) -> f32 {
   var c = clamp(cosI, -1.0, 1.0);
@@ -1522,8 +1523,11 @@ fn texSurface(tri: u32, hu: f32, hv: f32, inst: u32, mi: u32, ngW: vec3f, nsIn: 
   var dpu = vec3f(0.0);
   var dpv = vec3f(0.0);
   var frame = false;
+  let inv = vec3f(1.0) + MAT[mo + 18u].xyz;   // MW.1585: the inverse stretch per axis
+  var su = 1.0;
+  var sv = 1.0;
   if (mapping == ${MAPPING.BOX}u || mapping == ${MAPPING.TRIPLANAR}u) {
-    let pm = TRI[tri * 3u].xyz + hu * e1 + hv * e2;
+    let pm = (TRI[tri * 3u].xyz + hu * e1 + hv * e2) * inv;
     let gr = cross(e1, e2);
     let gl = length(gr);
     let a = select(vec3f(0.0, 0.0, 1.0), abs(gr) / gl, gl > 0.0);
@@ -1543,6 +1547,12 @@ fn texSurface(tri: u32, hu: f32, hv: f32, inst: u32, mi: u32, ngW: vec3f, nsIn: 
     dpu = unitAx(iu);
     dpv = unitAx(iv);
     frame = true;
+    su = inv[iu];
+    sv = inv[iv];
+  } else if (mapping == ${MAPPING.UV}u) {
+    su = inv.x;
+    sv = inv.y;
+    uv = uv * vec2f(su, sv);
   }
   let n = nsIn;
   if ((flags & ${MAT_FLAG.NORMAL_TEX}u) == 0u) { return TexS(uv, n); }
@@ -1568,8 +1578,8 @@ fn texSurface(tri: u32, hu: f32, hv: f32, inst: u32, mi: u32, ngW: vec3f, nsIn: 
   var x = clamp((255.0 * tx.x - 128.0) / 127.0, -1.0, 1.0);
   var y = clamp((255.0 * tx.y - 128.0) / 127.0, -1.0, 1.0);
   let z = sqrt(max(0.0, 1.0 - x * x - y * y));
-  x = x * str;
-  y = y * str;
+  x = x * (str * su);
+  y = y * (str * sv);
   let tr = tw - n * dot(n, tw);
   if (!(length(tr) > 1e-12)) { return TexS(uv, n); }
   let T = normalize(tr);
@@ -1613,7 +1623,7 @@ fn surfaceAt(h: THit, pathIx: u32, s: u32, k: u32) -> Surf {
     let V = (hf7 >> 4u) + tri * ${VCOL_FLOATS}u;
     tint = b0 * vec3f(LD[V], LD[V + 1u], LD[V + 2u]) + h.u * vec3f(LD[V + 4u], LD[V + 5u], LD[V + 6u]) + h.v * vec3f(LD[V + 8u], LD[V + 9u], LD[V + 10u]);
   }
-  if (u32(MAT[mo + 16u].z) != ${MAPPING.UV}u || (u32(MAT[mo + 3u].w) & ${MAT_FLAG.NORMAL_TEX}u) != 0u) {
+  if (u32(MAT[mo + 16u].z) != ${MAPPING.UV}u || (u32(MAT[mo + 3u].w) & ${MAT_FLAG.NORMAL_TEX}u) != 0u || any(MAT[mo + 18u].xyz != vec3f(0.0))) {
     let ts = texSurface(tri, h.u, h.v, h.inst, mi, ng, ns, uv, pathIx, s, k);
     return Surf(ng, ts.ns, ts.uv, mi, bitcast<u32>(A3.w), obj, tint);
   }
@@ -1842,7 +1852,27 @@ const BODY = {
   RIN[g.x].hit = vec4f(h.t, bitcast<f32>(S.mat), S.uv.x, S.uv.y);
   RIN[g.x].ng = vec4f(S.ng, bitcast<f32>(S.light));   // the light this triangle is (bits; 0xffffffff = none), RN.3
   RIN[g.x].ns = vec4f(S.ns, bitcast<f32>(S.obj));
-  RIN[g.x].tint = vec4f(S.tint, 1.0);
+  RIN[g.x].tint = vec4f(S.tint, -1.0);
+  // inside a body (pt-ref.js): read straight from the record (v3.w flags, v12 fog color, v15 extinction, v17 scatter and glow)
+  let mo = S.mat * ${MAT_VEC4}u;
+  let v17 = MAT[mo + 17u];
+  if (!(v17.y > 0.0 || v17.z > 0.0) || (u32(MAT[mo + 3u].w) & ${MAT_FLAG.THIN}u) != 0u) { return; }
+  let facing = dot(S.ng, P.d.xyz);
+  if (v17.y > 0.0 && facing > 0.0) {
+    let pixF = bitcast<u32>(P.o.w);
+    let tf = -log(1.0 - vrnd(pixF % PS.w, pixF / PS.w, PS.s, ${VOL.DIM0}u + ${VOL.STRIDE}u * (bitcast<u32>(P.beta.w) & 255u) + ${VOL.STRIDE - 1}u)) / v17.y;
+    if (tf < h.t) {
+      RIN[g.x].hit = vec4f(tf, bitcast<f32>(MEDIUM), 0.0, 0.0);
+      RIN[g.x].ng = vec4f(MAT[mo + 12u].xyz * exp(-MAT[mo + 15u].xyz * tf), ${BODY_FOG_G});
+    }
+    return;
+  }
+  if (v17.z > 0.0 && facing < 0.0) {
+    let hp = P.o.xyz + P.d.xyz * h.t;
+    let eps = 1e-4 * max(1.0, max(abs(hp.x), max(abs(hp.y), abs(hp.z))));
+    let back = traceClosest(hp - S.ng * eps, -S.ng, INF);
+    if (back.slot != NONE) { RIN[g.x].tint.w = back.t + eps; }
+  }
 }`,
   shade: `
 fn pushShadow(o: vec3f, d: vec3f, tmax: f32, c: vec3f, pix: u32, bits: u32, e0: vec3f, e1: vec3f, e2: vec3f) {
@@ -2038,10 +2068,28 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
     }
   }
 
-  // NEE
+  // NEE. A glowing material: half the time the light is looked for behind the body instead (each then counts twice).
   var pk0 = LPick(NOLIGHT, 0.0, 0.0);
   if (nl > 0u) { pk0 = pickLight(sp, smp(px, py, s, dim + ${DIMS.LIGHT_PICK}u)); }
-  if (pk0.i != NOLIGHT) {
+  let thick = select(-1.0, P.tint.w, p.glow > 0.0 && front && !(p.trans > 0.0));
+  let backLit = thick >= 0.0 && smp(px, py, s, ${VOL.DIM0}u + ${VOL.STRIDE}u * depth + ${VOL.STRIDE - 2}u) < 0.5;
+  let half = select(1.0, 2.0, thick >= 0.0);
+  if (backLit && pk0.i != NOLIGHT) {
+    let xb = sp - ng * (thick + eps);
+    let lb = sampleLight(pk0.i, xb, smp(px, py, s, dim + ${DIMS.LIGHT_U}u), smp(px, py, s, dim + ${DIMS.LIGHT_V}u), pk0.u);
+    if (lb.ok) {
+      let cbk = -dot(ng, lb.wi);
+      if (cbk > 0.0 && any(lb.L > vec3f(0.0))) {
+        let c = beta * p.base * lb.L * (half * p.glow * exp(-thick / p.glowD) * cbk / (PI * pk0.prob * lb.pdf));
+        var bits = groupOfL(pk0.i) | (depth << 13u);
+        var e0 = vec3f(0.0);
+        if (nE >= ${ELEMENT_COUNT}u) { bits = bits | ((select(3u + 2u * catSlot(catv), 2u, scat == 0u)) << 9u); e0 = c * select(ratio, vec3f(1.0), scat == 0u); }
+        let tEnd = select(lb.dist - eps, INF, lb.dist >= INF);
+        if (tEnd > 0.0) { pushShadow(xb, lb.wi, tEnd, c, pix, bits, e0, vec3f(0.0), vec3f(0.0)); }
+      }
+    }
+  }
+  if (!backLit && pk0.i != NOLIGHT) {
     let li = pk0.i;
     let pick = pk0.prob;
     let ls = sampleLight(li, sp, smp(px, py, s, dim + ${DIMS.LIGHT_U}u), smp(px, py, s, dim + ${DIMS.LIGHT_V}u), pk0.u);
@@ -2051,7 +2099,7 @@ fn contrib(pix: u32, c: vec3f, g: u32, bounces: u32, catv: u32, ratio: vec3f) {
       if (any(ev.xyz > vec3f(0.0)) && any(ls.L > vec3f(0.0))) {
         let gs = select(-1.0, 1.0, dot(ng, ls.wi) >= 0.0);
         let pl = pick * ls.pdf;
-        let kL = beta * ls.L * mis(pl, ev.w) / pl * select(1.0, aoK, kindOf(li) == ${LIGHT.ENV}u);
+        let kL = beta * ls.L * (half * mis(pl, ev.w) / pl) * select(1.0, aoK, kindOf(li) == ${LIGHT.ENV}u);
         let c = ev.xyz * kL;
         var bits = groupOfL(li) | (depth << 13u);
         var e0 = vec3f(0.0);

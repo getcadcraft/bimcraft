@@ -14,8 +14,10 @@
 import { SNAP_KINDS, KIND_IDS, ANGLE_STEPS, DEFAULT_ANGLE, effective, setCurrent, cleanApp, cleanStudio, appDefaults, studioDefaults, parseAngle, store } from './snap-core.js';
 import { fmtLen, parseLen } from './model-units.js';
 
+const WHAT = ['coreFace', 'coreCenter', 'location', 'layer', 'faceMid'];
+
 export function mountSnapSettings(modelUi, { t, status }) {
-  const labelMap = () => (eff.labels ? Object.fromEntries(KIND_IDS.map((k) => [k, t('snap.label.' + k)])) : null);
+  const labelMap = () => (eff.labels ? Object.fromEntries([...KIND_IDS.map((k) => [k, t('snap.label.' + k)]), ...WHAT.map((w) => ['what:' + w, t('snap.label.' + w)])]) : null);   // MW.1711: the Wall tool's line names
   // the plan view is made when a model opens (and again later): hand it the kind names at each redraw
   const A = modelUi.extend({
     overlay: () => { const pv = A?.pv?.(); if (pv) pv.snapLabels = labelMap(); },

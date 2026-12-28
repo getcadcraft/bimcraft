@@ -9,12 +9,14 @@ import { PlanView } from './model-planview.js';
 import { rclickGroups, openRclickMenu } from './rclick-menu.js';
 import { registerRclick, contextOf, collect } from './rclick-context.js';   // FX.1326
 import { t } from './i18n.js';
+import { tagArrange } from './tag-arrange-ui.js';   // MW.1706
 import { mountSelbar } from './selbar-ui.js';   // MW.1077
 
 // FX.1326: the old hand-written chain is five providers now, same order, same answers (each window.bimcraftXxx.rclick still works on its own).
 // Add-ons register theirs through window.bimcraftRclick.register(name, fn, { order }).
 const ON = (c) => (c.empty ? null : c.key);
 const ctxGroup = (ids) => ({ group: 'context', ids: ids || [] });   // what applies to the pick: ONE block above the first separator
+registerRclick('tags', (c) => (c.kinds.has('tag') ? ctxGroup(['modify.align', 'modify.distribute', 'annot.leader.straighten']) : null), { order: 5 });   // MW.1706
 registerRclick('adopt', (c) => ctxGroup(window.bimcraftAdopt?.rclick(ON(c))), { order: 20 });
 registerRclick('display', (c) => ctxGroup(window.bimcraftViewDisplay?.rclick(ON(c), c.where)), { order: 30 });
 registerRclick('jog', (c) => ctxGroup(window.bimcraftSectionJog?.rclick(c.key)), { order: 40 });   // MW.491: Add a jog / Remove jogs on a section line
@@ -40,7 +42,7 @@ export function mountMuiLayout(ctx) {
     if (!MS.pv) {
       MS.pv = new PlanView(ui.canvas, { move: onMove, click: onClick, dblclick: onDbl, down: onDown, up: onUp, leave: () => { S.last = null; S.hover = null; host.coords?.()?.plan(null, ctx.level(), S.planM); host.coords?.()?.dodge?.(null); drawOverlay(); }, contextmenu: (p, e) => onContext(e, 'plan', MS.pv.hit(e.clientX, e.clientY)) });
       MS.pv.padBottom = 40;   // the status line
-      MS.pv.lookOf = () => { const vl = window.bimcraftViewLooks, k = vl?.openKey?.(); return k && vl ? vl.legendFor(k) : window.bimcraftColor?.legend?.() || null; };   // MW.63: the Color tab's look fills the plan too
+      MS.pv.lookOf = () => { const vl = window.bimcraftViewLooks, k = vl?.openKey?.(); return (k && vl ? vl.legendFor(k) : window.bimcraftColor?.legend?.()) || window.bimcraftIdsLook?.() || null; };   // MW.63: the Color tab's look fills the plan too; MW.1608: else the IDS colors
       window.addEventListener('bimcraft-look', () => MS.pv?.render());
       // the Draw bar changes height with the tool; content it now covers is brought back into view (only a plan you have not moved)
       MS.pv.barBoxFn = () => { const c = ui.canvas.getBoundingClientRect(), b = ui.bar.getBoundingClientRect(); return b.width > 0 ? { w: b.right - c.left + 12, h: b.bottom - c.top + 12 } : null; };
@@ -56,7 +58,8 @@ export function mountMuiLayout(ctx) {
     const wall = keys.length === 1 && (S.data?.walls || []).some((w) => kb() + w.id === keys[0]);
     let allPinned = false;
     try { const p = window.bimcraftModify?.pinState?.(); allPinned = !!p && p.n > 0 && p.pinned === p.n; } catch (err) { allPinned = false; }
-    const kindOf = (k) => {   // what a picked key is: door | window | wallopening | wall | furniture | other (FX.1326)
+    const kindOf = (k) => {   // what a picked key is: door | window | wallopening | wall | furniture | tag | other (FX.1326)
+      if (where === 'plan' && tagArrange()?.isTag(k)) return { kind: 'tag' };   // MW.1706
       const o = (S.data?.openings || []).find((x) => kb() + x.id === k);
       if (o) return { kind: o.kind === 'window' ? 'window' : 'door', id: o.id, guid: o.guid };
       const w = (S.data?.walls || []).find((x) => kb() + x.id === k);
@@ -81,6 +84,8 @@ export function mountMuiLayout(ctx) {
     if (!canDraw()) return false;
     if (S.tool !== 'select' || S.chain || S.placeHook || S.drag) { if (where === 'plan') endChain(); return false; }
     if (typeof key === 'string' && key.startsWith('elevmark:')) key = null;   // a default elevation mark is not a model element (as a click)
+    // MW.1698: the context menu KEY on a picked plan dimension shows its menu, wherever the key's event lands
+    if ((key === null || key === undefined) && e && e.button !== 2 && !e.ctrlKey && e.pointerType !== 'touch') { const ks = selectedKeys(); if (ks.length === 1 && window.bimcraftAnnos?.dimAt?.(ks[0])) key = ks[0]; }
     const on = key !== null && key !== undefined;
     if (on && !selectedKeys().includes(key)) host.select([key]);
     const groups = menuGroups(where, key, e);

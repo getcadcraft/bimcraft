@@ -17,13 +17,13 @@ import { IfcEditor } from './ifc-edit.js';
 import { ModelWriter } from './model-write.js';
 import { snapshotModel, drawWalls, placeOpening, op } from './model-ops.js';
 import { importFamily, placeFamily, familyFile, familyWriter, setFamilyDetail } from './family-ops.js';
-import { readFamily, familyIndex, sizeValues, instanceValues } from './family-model.js';
+import { readFamily, familyIndex, sizeValues, instanceValues, PREVIEW } from './family-model.js';
 import { ids } from './ifc-util.js';
 
 const blank = () => new TextEncoder().encode(newBuilding({ name: 'Family', levels: stackLevels(1, 3000, () => 'Level 1'), fileName: 'family.ifc', now: new Date() }));   // i18n-ignore: names inside a scratch file nobody sees
 
-export async function familyScratch(WebIFC, IfcModel) {
-  const eng = await IfcModel.create(WebIFC, null);
+export async function familyScratch(WebIFC, IfcModel, opts) {   // `opts`: the engine's (Node passes its Boolean library: { manifold })
+  const eng = await IfcModel.create(WebIFC, null, opts);
   const view = IfcModel.sharing(eng);
   async function fresh(bytes = blank()) {
     await eng.load(bytes);
@@ -31,13 +31,14 @@ export async function familyScratch(WebIFC, IfcModel) {
     return { ed, levels: snapshotModel(ed).levels };
   }
   return {
-    async preview(recipe, values = {}, { wallThickness = 140, deps = [], detail = 'auto' } = {}) {
+    async preview(recipe, values = {}, { wallThickness = 140, deps = [], detail = 'auto', points = null } = {}) {
       const r = readFamily(recipe);
       if (!r.ok) return { error: r.errors[0] };
       const fam = { ...r.family, key: 'fam-preview0' };
       const { ed, levels } = await fresh();
       const L1 = levels[0].guid;
       try {
+        PREVIEW.voids = true;   // MW.1647
         for (const d of deps) ed.modelChange(importFamily({ ...d, sizes: [], revision: undefined }, { key: d.key }));   // the families it holds, under their own keys
         if (detail !== 'auto') ed.modelChange(setFamilyDetail(detail));
         ed.modelChange(importFamily({ ...fam, sizes: [] }, { key: fam.key }));
@@ -47,10 +48,10 @@ export async function familyScratch(WebIFC, IfcModel) {
           ed.modelChange(drawWalls({ storey: L1, segs: [{ a: [-(len - v.Width) / 2, 0], b: [(len + v.Width) / 2, 0] }], typeKey: wallThickness <= 100 ? 'int-2x4' : 'ext-2x6', height: Math.max(2700, (v.Height || 0) + 900) }));
           const wall = snapshotModel(ed).walls[0].guid;
           ed.modelChange(placeOpening({ wall, family: fam.key, values: v, instance: instanceValues(fam, values), offset: (len - v.Width) / 2, width: v.Width, height: v.Height, sill: fam.kind === 'window' ? 900 : 0 }));
-        } else ed.modelChange(placeFamily({ storey: L1, family: fam.key, values, instance: instanceValues(fam, values), x: 0, y: 0 }));
+        } else ed.modelChange(placeFamily({ storey: L1, family: fam.key, values, instance: instanceValues(fam, values), x: 0, y: 0, ...(fam.points && points ? { points } : {}) }));
       } catch (e) {
         return { error: { key: e.key || 'fam.err.expr', fill: e.fill || { where: '', why: e.message } } };
-      }
+      } finally { PREVIEW.voids = false; }
       const bytes = ed.save();
       const model = await view.load(bytes);
       return { bytes, model, api: view.api };

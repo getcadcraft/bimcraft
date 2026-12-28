@@ -15,6 +15,14 @@
  *   copyToDraftingView({ guids, target?, name?, scale?, level }) → op ({ view, copied, skipped })
  *       guids = drafting items and drawn annotations of any view; a name already taken gets a number
  *   Errors: model.err.dv.name, .scale, .gone, .nothing, model.err.nolevel
+ *
+ * MW.1290: a view brought in from a file remembers where it came from: `src` { file (name only), view (its name there),
+ * on (YYYY-MM-DD), print (fingerprint of what was drawn) }, in the view's JSON; a view without it is written as before.
+ *   fingerprint(packedView) → 16 hex digits          reusedViews(w) → the views with a src, each with `now` (its own print)
+ *   compareWithFile(reused, packs, fileName) → [{ id, name, view, state: 'same' | 'file-changed' | 'here-changed' |
+ *       'both-changed' | 'gone', renamed, pack }]
+ *   updateFromFile(list: [{ id, pack }], { file, on }) → op (one undo step: content replaced; id, name, places kept)
+ *   readChecks(w) → [{ on, file, counts }]           recordCheck({ on, file, results }) → op (at most 50 kept)
  */
 import { op } from './model-ops.js';
 import { ids, val } from './ifc-util.js';
@@ -35,6 +43,16 @@ const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 const json = (s) => { try { const v = JSON.parse(s || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 export const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 export const cleanScale = (x) => { const v = Number(x); return Number.isFinite(v) && v >= 0.1 && v <= 10000 ? v : null; };
+export const MAX_SRC = 200, MAX_CHECKS = 50;
+const oneLine = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, MAX_SRC);
+/** A file's name with no folder path. */
+export const cleanFile = (s) => oneLine(String(s ?? '').split(/[\\/]/).pop());
+const cleanDay = (s) => (/^\d{4}-\d\d-\d\d$/.test(String(s)) ? String(s) : '');
+function cleanSrc(x) {
+  if (!x || typeof x !== 'object') return null;
+  const file = cleanFile(x.file), view = oneLine(x.view);
+  return file && view ? { file, view, on: cleanDay(x.on), print: /^[0-9a-f]{16}$/.test(String(x.print)) ? x.print : '' } : null;
+}
 const num = (id) => Number(/(\d+)$/.exec(id)?.[1] || 0);
 
 export function readDraftingViews(w) {
@@ -43,7 +61,8 @@ export function readDraftingViews(w) {
     const d = isDraftingId(id) ? json(v) : null;
     const name = d ? cleanName(d.name) : '';
     if (!name) continue;
-    out.push({ id, name, scale: cleanScale(d.scale) || DEFAULT_SCALE, level: String(d.level || '') });
+    const src = cleanSrc(d.src);
+    out.push({ id, name, scale: cleanScale(d.scale) || DEFAULT_SCALE, level: String(d.level || ''), ...(src ? { src } : {}) });
     if (out.length >= MAX_VIEWS) break;
   }
   return out.sort((a, b) => num(a.id) - num(b.id));
@@ -55,7 +74,7 @@ export function freeName(taken, name) {
   if (!have.has(name.toLowerCase())) return name;
   for (let n = 2; ; n++) { const next = name.slice(0, MAX_NAME - String(n).length - 1) + ' ' + n; if (!have.has(next.toLowerCase())) return next; }
 }
-const write = (w, v) => w.upsertPset(project(w), DV_PSET, [[v.id, 'IFCTEXT', JSON.stringify({ v: 1, name: v.name, scale: v.scale, level: v.level })]]);
+const write = (w, v) => w.upsertPset(project(w), DV_PSET, [[v.id, 'IFCTEXT', JSON.stringify({ v: 1, name: v.name, scale: v.scale, level: v.level, ...(v.src ? { src: v.src } : {}) })]]);
 /** The next free id: a deleted view's row stays (empty), so its id is not handed to a sheet still pointing at it. */
 function nextId(w) {
   const ps = w.readPset(project(w), DV_PSET) || {};
@@ -119,6 +138,7 @@ export function freeAnno(rec, ctx, storey) {
   };
   if (spec.refs) { spec.refs = spec.refs.map(free); if (spec.refs.some((r) => !r)) return null; }
   if (spec.ref) { spec.ref = free(spec.ref); if (!spec.ref) return null; }
+  if (spec.along) { spec.along = spec.along.map(free); if (spec.along.some((r) => !r)) delete spec.along; }   // MW.1698
   return spec;
 }
 function gather(w, items, annos) {
@@ -155,7 +175,7 @@ function fill(w, view, pack, keepOrder) {
   for (const s of pack.items) addDraftingIn(w, { ...usable(s), order: keepOrder ? s.order : undefined, view: key, level: view.level });
   for (const s of pack.annos) savePlanAnnoIn(w, { ...s, view: key, level: view.level });
 }
-export function addPackedViews(packs, { level } = {}) {
+export function addPackedViews(packs, { level, file = '', on = '' } = {}) {
   const list = JSON.parse(JSON.stringify(packs || []));
   return op((w) => {
     if (!list.length) refuse('model.err.dv.nothing');
@@ -164,6 +184,8 @@ export function addPackedViews(packs, { level } = {}) {
       const v = create(w, { name: cleanName(p.name) || 'Detail', scale: cleanScale(p.scale) || DEFAULT_SCALE, level });   // i18n-ignore: a name for a view another file left unnamed
       fill(w, v, p, true);
       if (p.pens?.length) setPensIn(w, draftingKey(v.id), p.pens);
+      const src = cleanSrc({ file, view: p.name, on, print: fingerprint(p) });
+      if (src) write(w, { ...v, src });
       made.push({ id: v.id, name: v.name, from: p.name });
     }
     return { id: project(w), ids: [], views: made };
@@ -197,5 +219,98 @@ export function copyToDraftingView({ guids, target = null, name = '', scale = DE
     else { if (!nm) refuse('model.err.dv.name'); if (!sc) refuse('model.err.dv.scale'); v = create(w, { name: nm, scale: sc, level }); }
     fill(w, v, pack, false);
     return { id: project(w), ids: [], view: v.id, name: v.name, copied: pack.items.length + pack.annos.length, skipped: pack.skipped };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ MW.1290: the source
+const PRINT_SKIP = new Set(['id', 'guid', 'storey', 'level', 'view', 'order']);
+/** A value in a settled form: keys sorted, numbers to 0.001, no ids, nothing empty. */
+function settled(v) {
+  if (typeof v === 'number') return Math.round(v * 1000) / 1000 + 0;
+  if (Array.isArray(v)) return v.map(settled);
+  if (!v || typeof v !== 'object') return v;
+  const out = {};
+  for (const k of Object.keys(v).sort()) if (!PRINT_SKIP.has(k) && v[k] !== undefined && v[k] !== null && v[k] !== '') out[k] = settled(v[k]);
+  return out;
+}
+/**
+ * What is drawn in a packed view (packViews), as a short hash: FNV-1a, 64 bits. The items count in their drawing order; the
+ * notes and pens (always on top, or one per category) in a settled order. The view's name and what insert leaves out do not count.
+ */
+export function fingerprint(pack) {
+  const sorted = (list) => (list || []).map((x) => JSON.stringify(settled(x))).sort();
+  const text = JSON.stringify([settled(pack?.scale || DEFAULT_SCALE), (pack?.items || []).map((x) => settled(x)), sorted(pack?.annos), sorted(pack?.pens)]);
+  let h = 0xcbf29ce484222325n;
+  for (const b of new TextEncoder().encode(text)) h = BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n);
+  return h.toString(16).padStart(16, '0');
+}
+/** The views that came from a file, each with the fingerprint of what it holds now. */
+export function reusedViews(w) {
+  const views = readDraftingViews(w).filter((v) => v.src);
+  const packs = packViews(w, views.map((v) => v.id));
+  return views.map((v, i) => ({ ...v, now: fingerprint(packs[i]) }));
+}
+/**
+ * Each reused view against the views of one file (their packs). Views from a file of this name are compared; when none has
+ * this name (the file was renamed), all are. A view is found by its name there, then by what it draws (renamed in the file).
+ */
+export function compareWithFile(reused, packs, fileName = '') {
+  const file = cleanFile(fileName), named = reused.filter((v) => v.src.file === file);
+  const list = named.length ? named : reused;
+  const there = (packs || []).map((p) => ({ pack: p, name: oneLine(p.name), print: fingerprint(p) }));
+  const taken = new Set(list.map((v) => v.src.view.toLowerCase()));
+  return list.map((v) => {
+    const want = v.src.view.toLowerCase();
+    let hit = there.find((x) => x.name === v.src.view) || there.find((x) => x.name.toLowerCase() === want), renamed = '';
+    if (!hit) {   // not a view another entry knows by name
+      hit = there.find((x) => !taken.has(x.name.toLowerCase()) && (x.print === v.src.print || x.print === v.now));
+      if (hit) renamed = hit.name;
+    }
+    const base = { id: v.id, name: v.name, view: v.src.view, renamed, pack: hit?.pack || null };
+    if (!hit) return { ...base, state: 'gone' };
+    const fileChanged = hit.print !== v.src.print, hereChanged = v.now !== v.src.print;
+    const state = v.now === hit.print ? 'same' : fileChanged && hereChanged ? 'both-changed' : fileChanged ? 'file-changed' : hereChanged ? 'here-changed' : 'same';
+    return { ...base, state };
+  });
+}
+/** Replace what reused views hold with the file's (list of { id, pack }): one undo step; id, name and places on sheets stay. */
+export function updateFromFile(list, { file = '', on = '' } = {}) {
+  const todo = (list || []).map((x) => ({ id: x.id, pack: JSON.parse(JSON.stringify(x.pack || null)) }));
+  return op((w) => {
+    if (!todo.length) refuse('model.err.dv.nothing');
+    const views = readDraftingViews(w), done = [];
+    for (const { id, pack } of todo) {
+      const have = views.find((x) => x.id === id);
+      if (!have || !have.src || !pack) refuse('model.err.dv.gone');
+      const key = draftingKey(id), pens = readViewPens(w).get(key) || [];
+      removeDraftingInViews(w, new Set([key]));
+      const annos = annosIn(w, new Set([key])).map((a) => a.id);
+      if (annos.length) w.dropProduct(annos);
+      const v = { ...have, scale: cleanScale(pack.scale) || have.scale };
+      fill(w, v, pack, true);
+      // pens for single elements are this view's own; the ones by category come from the file
+      if (pens.length || pack.pens?.length) setPensIn(w, key, [...pens.filter((o) => o.scope?.by !== 'category'), ...(pack.pens || [])]);
+      write(w, { ...v, src: cleanSrc({ file: file || have.src.file, view: pack.name, on, print: fingerprint(pack) }) || have.src });
+      done.push({ id, name: v.name });
+    }
+    return { id: project(w), ids: [], views: done };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ MW.1290: the checks
+const STATES = ['same', 'file-changed', 'here-changed', 'both-changed', 'gone'];
+export function readChecks(w) {
+  const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, DV_PSET), list = json(ps?.checks);
+  return (Array.isArray(list) ? list : []).filter((c) => c && c.file).map((c) => ({ on: cleanDay(c.on), file: cleanFile(c.file), counts: Object.fromEntries(STATES.map((s) => [s, Number(c.counts?.[s]) || 0])) })).slice(-MAX_CHECKS);
+}
+/** Note a check on the project; a view found under a new name in the file is looked for under that name from now on. */
+export function recordCheck({ on = '', file = '', results = [] } = {}) {
+  const renamed = results.filter((r) => r.renamed).map((r) => [r.id, r.renamed]);
+  const entry = { on: cleanDay(on), file: cleanFile(file), counts: Object.fromEntries(STATES.map((s) => [s, results.filter((r) => r.state === s).length])) };
+  return op((w) => {
+    const views = readDraftingViews(w);
+    for (const [id, name] of renamed) { const v = views.find((x) => x.id === id); if (v?.src) write(w, { ...v, src: { ...v.src, view: oneLine(name) } }); }
+    w.upsertPset(project(w), DV_PSET, [['checks', 'IFCTEXT', JSON.stringify([...readChecks(w), entry].slice(-MAX_CHECKS))]]);
+    return { id: project(w), ids: [] };
   });
 }

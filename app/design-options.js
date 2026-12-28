@@ -17,9 +17,9 @@
  */
 import { op } from './model-ops.js';   // model-ops and model-slabs import this file back: nothing of theirs is used while the modules load
 import { ids } from './ifc-util.js';
-import { SETS_PSET, MEMBER_PSET, LIMITS, rawSets, membership, readSets, hiddenFor, clean, isTypeLine } from './design-option-read.js';
+import { SETS_PSET, MEMBER_PSET, LIMITS, rawSets, membership, readSets, hiddenFor, clean, isTypeLine, editOption, followEditing } from './design-option-read.js';
 
-export { SETS_PSET, MEMBER_PSET, LIMITS, membership, readSets, choiceOf, hiddenFor, countNotPrimary, cleanChoice, hiddenInModel, withoutHidden, itemHidden, roomWallsHidden } from './design-option-read.js';
+export { SETS_PSET, MEMBER_PSET, LIMITS, membership, readSets, editOption, setEditing, choiceOf, hiddenFor, countNotPrimary, cleanChoice, hiddenInModel, withoutHidden, itemHidden, roomWallsHidden } from './design-option-read.js';
 
 const refuse = (key, fill) => { throw Object.assign(new Error(key), { key, fill }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
@@ -86,14 +86,11 @@ export function acceptPrimary(set) {
 }
 
 /** What a section, elevation or 3D view with this stored choice leaves out, the option being edited shown: GlobalIds. */
-export const viewHidden = (w, choice) => hiddenFor(w, editing ? { ...(choice || {}), [editing.set]: editing.option } : choice || {});
+export const viewHidden = (w, choice) => { const e = editOption(); return hiddenFor(w, e ? { ...(choice || {}), [e.set]: e.option } : choice || {}); };
 // ---- edit mode: what is made while one option is edited belongs to it (the shared op() commit calls markMade, model-ops.js)
-let editing = null;
-export const editOption = () => editing;
-/** Start (set, option) or stop (no arguments) editing an option. Nothing is written; the choice lives in the browser. */
-export function setEditing(set, option) { editing = set && option ? { set, option } : null; return editing; }
 const FRAME = ['IFCPROJECT', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY'];
 export function markMade(w, made) {
+  const editing = editOption();
   if (!editing || !made.length) return;
   const s = rawSets(w).get(editing.set);
   if (!s || !s.options.includes(editing.option)) return;
@@ -118,7 +115,7 @@ export function renameOption(set, from, to) {
     if (n !== from && s.options.includes(n)) refuse('model.err.do.dup');
     writeSet(w, set, { options: s.options.map((o) => (o === from ? n : o)), primary: s.primary === from ? n : s.primary });
     for (const [id, m] of membership(w)) if (m.set === set && m.option === from) mark(w, id, set, n);
-    if (editing && editing.set === set && editing.option === from) editing = { set, option: n };
+    followEditing(set, from, { set, option: n });
     return { id: project(w), ids: [] };
   });
 }
@@ -129,7 +126,7 @@ export function removeOption(set, option) {
     for (const [id, m] of membership(w)) if (m.set === set && m.option === option) mark(w, id, '', '');
     const rest = s.options.filter((o) => o !== option);
     writeSet(w, set, { options: rest, primary: s.primary === option ? rest[0] : s.primary });
-    if (editing && editing.set === set && editing.option === option) editing = null;
+    followEditing(set, option, null);
     return { id: project(w), ids: [] };
   });
 }
@@ -138,7 +135,7 @@ export function removeSet(set) {
     need(w, set);
     for (const [id, m] of membership(w)) if (m.set === set) mark(w, id, '', '');
     writeSet(w, set, null);
-    if (editing && editing.set === set) editing = null;
+    followEditing(set, null, null);
     return { id: project(w), ids: [] };
   });
 }

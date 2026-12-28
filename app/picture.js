@@ -15,6 +15,7 @@
  *   moveBy(pic, dx, dy) · moveByPoints(pic, from, to) · turn(pic, deg) · fade(pic, 0..1) · lock(pic, bool) → patch   (each refuses when locked)
  *   fitTo(pic, [x0, y0, x1, y1]) → patch   centred in a box (the plan's view), unscaled
  *   toBase64(bytes) · fromBase64(text) · chunks(text, n) · join(parts)   the picture's bytes as text properties of 30 000 characters
+ *   mmPerPxFromScale(dpi, n) · mmPerPxFromPoints(a, b, mm) · centreFor({ w, h, mm, angle, at, anchor })   placing at a known scale (MW.1607)
  *   shrink(w, h, maxSide) → { w, h, k }    the size a picture is brought down to when it is too big to keep (the host draws it again)
  *   pictureProblems(pics, { t }) → [problem]   shared Problems (docs/0.8-PROBLEMS-SPEC.md): missing / unreadable bytes, not scaled yet
  *   LIMITS = { keepBytes, maxSide, minOpacity, perLevel, embedBytes }
@@ -160,6 +161,27 @@ export function shrink(w, h, maxSide = LIMITS.maxSide) {
   if (m <= maxSide) return { w, h, k: 1 };
   const k = maxSide / m;
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)), k };
+}
+
+// ---- placing a picture at a known scale (MW.1607): the file's units are its pixels (for a PDF page, its points), x right and y DOWN ----
+/** Millimetres in the plan per file pixel of a drawing printed or scanned at `dpi`, drawn at 1:n. */
+export function mmPerPxFromScale(dpi, n) {
+  if (!(dpi > 0) || !Number.isFinite(dpi)) refuse('pic.err.dpi');
+  if (!(n > 0) || !Number.isFinite(n)) refuse('pic.err.scalen');
+  return 25.4 / dpi * n;
+}
+/** Millimetres in the plan per file pixel, from two pixel points that are `mm` apart in the world. */
+export function mmPerPxFromPoints(a, b, mm) {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!(d > 1e-6)) refuse('pic.err.samepoint');
+  if (!(mm > 0) || !Number.isFinite(mm)) refuse('pic.err.distance');
+  return mm / d;
+}
+/** The plan point of the picture's CENTRE when `anchor` ('center', 'bottom_left' or a pixel [u, v]) is to lie at `at`, the picture turned by `angle` degrees. */
+export function centreFor({ w, h, mm, angle = 0, at, anchor = 'center' }) {
+  const [u, v] = anchor === 'center' ? [w / 2, h / 2] : anchor === 'bottom_left' ? [0, h] : anchor;
+  const ox = (u - w / 2) * mm, oy = (h / 2 - v) * mm, a = angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [r6(at[0] - (ox * c - oy * s)), r6(at[1] - (ox * s + oy * c))];
 }
 
 // ---- bytes as text (a property of an IFC file is text) ----

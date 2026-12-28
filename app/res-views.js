@@ -44,15 +44,21 @@ export function modelTriangles(model, M, { skip = null, classes = null } = {}) {
     for (let t = 0; t < I.length / 3; t++) {
       const key = T[t];
       if (skip && skip.has(key)) continue;
-      const cls = model.classOf?.get(key - kb) || '';
+      // MW.1535: the ground is drawn as ground also when it is saved as a slab, and each of its layers is cut by itself
+      const G = model.groundLayers?.key === key ? model.groundLayers : null;
+      const cls = G ? 'IfcGeographicElement' : model.classOf?.get(key - kb) || '';
       if (classes && !classes.test(cls)) continue;
-      let e = map.get(key);
-      if (!e) { e = { key, cls, list: [] }; map.set(key, e); }
+      const at = G?.layers.length > 1 && b.color ? G.layers.reduce((m, l, i) => (dist(l.rgb, b.color) < dist(G.layers[m].rgb, b.color) ? i : m), 0) : -1;
+      const id = at < 0 ? key : key + '/' + at;
+      let e = map.get(id);
+      if (!e) { e = { key, cls, list: [], ...(at < 0 ? {} : { layer: G.layers[at] }) }; map.set(id, e); }
       for (let k = 0; k < 3; k++) { const v = I[3 * t + k] * 3; e.list.push(...ap(P[v], P[v + 1], P[v + 2])); }   // M takes viewer metres to plan mm
     }
   }
-  return [...map.values()].map((e) => ({ key: e.key, cls: e.cls, tris: Float64Array.from(e.list) }));
+  return [...map.values()].map((e) => ({ key: e.key, cls: e.cls, tris: Float64Array.from(e.list), ...(e.layer ? { layer: e.layer } : {}) }));
 }
+
+const dist = (a, c) => (a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2 + (a[2] - c[2]) ** 2;
 
 /** A triangle (9 numbers, view coords x, y, depth) clipped to depth ≥ d0: 0, 1 or 2 triangles. */
 function clipTri(t, d0, side = 1) {
@@ -77,13 +83,14 @@ export function projectView(elements, options = {}) {
   if (!Array.isArray(dir) || dir.length !== 2 || !dir.every(Number.isFinite) || Math.abs(Math.hypot(...dir)-1)>1e-8 || !Number.isFinite(far) || far<0 || (cut && (!Array.isArray(cut.o)||cut.o.length!==2||!cut.o.every(Number.isFinite)))) throw new Error('Invalid projected view plane/depth');   // i18n-ignore: a programming error
   const byKey = new Map((walls||[]).map(w=>[w.key??w.id,{...w,junctionUnsupported:!isolatedWall(w,walls)}]));
   const marks = cut ? new Map() : elevationMarks(walls, openings);
-  const sourced = elements.map(e=>byKey.has(e.key)&&!options.cutters?.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:marks.has(e.key)?{...e,extra:marks.get(e.key)}:e);
+  const givesWay = new Set((options.cutPriority?.joins || []).map((j) => j.lose));   // MW.1531: a wall that gives way is drawn from its cut mesh
+  const sourced = elements.map(e=>byKey.has(e.key)&&!options.cutters?.has(e.key)&&!givesWay.has(e.key)?{...e,edges:wallSurfaceEdges(byKey.get(e.key),openings)}:marks.has(e.key)?{...e,extra:marks.get(e.key)}:e);
   const view = projectMeshView(sourced, options);
   if (!walls) return view;
   let sec = trimSection(beamBlockSection(wallSectionGraphics(view, walls, openings, materials, options), options.floors, options), options.trims, options);   // MW.624: trims and drawn-profile members cut hatched
   if (options.cutters?.size) sec = cutSectionFaces(sec, options.cutters, cut, dir, (p, l) => (l.patternLines ? patSegments(p, [], l.patternLines, patScale(l.patternLines, options.scale || 50)) : ['diagonal', 'crosshatch'].includes(l.fill) ? hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75) : []));   // MW.375
   // 0.14 MW.495: where two cut elements overlap, the one with the higher cut priority is drawn whole (a section only; off: as drawn before)
-  if (cut && options.cutPriority && options.cutUse !== false) sec.cuts = resolveViewCuts(sec.cuts, options.cutPriority, (p, l) => (l.hatchSpec ? hatchSegments(p, [], l.hatchSpec.pattern, l.hatchSpec.k) : l.patternLines ? patSegments(p, [], l.patternLines, patScale(l.patternLines, options.scale || 50)) : hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75)));   // MW.624: a trim keeps its own pattern
+  if (cut && options.cutPriority && (options.cutUse !== false || options.cutPriority.joins?.length)) sec.cuts = resolveViewCuts(sec.cuts, { ...options.cutPriority, use: options.cutUse !== false }, (p, l) => (l.hatchSpec ? hatchSegments(p, [], l.hatchSpec.pattern, l.hatchSpec.k) : l.patternLines ? patSegments(p, [], l.patternLines, patScale(l.patternLines, options.scale || 50)) : hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (options.scale || 50) / 75)));   // MW.624: a trim keeps its own pattern
   return {...sec,groundY:0,...(options.box?{crop:options.box}:{})};
 }
 
@@ -126,11 +133,12 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
       let dd = Infinity, DD = -Infinity;
       for (let k = 0; k < 3; k++) { const x = T[i + 3 * k], y = T[i + 3 * k + 1], z = T[i + 3 * k + 2]; const d = x * dir[0] + y * dir[1]; t.push(x * right[0] + y * right[1], z, d); dd = Math.min(dd, d); DD = Math.max(DD, d); }
       if (DD < c0 || dd > d1) continue;
-      if (cutting && dd < c0 && DD > c0) {
-        // the cut through this triangle: a segment of the poché outline
+      if (cutting && dd < c0 && DD >= c0) {
+        // the cut through this triangle: a segment of the poché outline. MW.1655: a point exactly on the cut counts as behind it, so a cut
+        // through a mesh point (a slab's shape point) keeps its outline closed
         const pts = [];
-        for (let k = 0; k < 3; k++) { const a = [t[3 * k], t[3 * k + 1], t[3 * k + 2]], b = [t[(3 * k + 3) % 9], t[(3 * k + 4) % 9], t[(3 * k + 5) % 9]]; if ((a[2] - c0) * (b[2] - c0) < 0) { const f = (c0 - a[2]) / (b[2] - a[2]); pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } }
-        if (pts.length === 2) segs.push(pts);
+        for (let k = 0; k < 3; k++) { const a = [t[3 * k], t[3 * k + 1], t[3 * k + 2]], b = [t[(3 * k + 3) % 9], t[(3 * k + 4) % 9], t[(3 * k + 5) % 9]]; if ((a[2] < c0) !== (b[2] < c0)) { const f = (c0 - a[2]) / (b[2] - a[2]); pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); } }
+        if (pts.length === 2 && Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) > 0.01) segs.push(pts);
       }
       for (const c of cutting ? clipTri(t, c0) : [t]) tri.push(...(Number.isFinite(d1) ? clipTri(c, d1, -1) : [c]));
     }
@@ -145,7 +153,7 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
     });
     const extra = e.extra?.map((pair) => pair.map(([x, y, z]) => [x * right[0] + y * right[1], z, x * dir[0] + y * dir[1]]));   // 0.14 MW.221: marks drawn besides its edges
     view.push({ key: e.key, cls: e.cls, tri, src: e.tris, edges, extra });
-    if (segs.length) cuts.push({ key: e.key, cls: e.cls, loops: chain(segs) });
+    if (segs.length) cuts.push({ key: e.key, cls: e.cls, loops: chain(segs), ...(e.layer ? { layer: e.layer } : {}) });
   }
   if (!view.length) return { lines: [], cuts, bounds: null, n: 0 };
   const ground = (c) => /Geographic/.test(c);

@@ -12,6 +12,7 @@
  *
  * input = {
  *   doors / things (0.16 MW.1041, door-clear.js's header): the doors and what may stand in their swing; group 'doorclear'
+ *   terminals / ceilings / notFlatCeilings (0.16 MW.1471, ceiling-terminals.js's header); group 'ceilingterminals'
  *   walls:    [{ guid, storey, a, b, len, t, base, height, shaped, external?, building?, buildingName? }]            plan mm of the level; base = height of the wall's foot, model z
  *   openings: [{ guid, kind ('door' | 'window' | 'gap'), wall, offset, width, height, top (above the wall's foot), sillAbs (above the level), name }]
  *   doorPoints: [{ guid, storey, points: [[x, y]] }]                            doors not hosted on a BimCraft wall (their placement)
@@ -28,8 +29,12 @@
  * }
  */
 import { bearingFindings, cleanBearing } from './beam-bearing.js';
+import { offDrawingFindings, cleanOffDrawing } from './off-drawing.js';
 import { doorClearFindings } from './door-clear.js';   // 0.16 MW.1041: Door clearance (it imports nothing from here)
-import { LIVING_START, LIVING_RANGE, LIVING_UNITS } from './living-checks.js';   // 0.13 MW.100: the Living group's limits join ours
+import { ceilingTerminalFindings } from './ceiling-terminals.js';   // 0.16 MW.1471: Ceiling air terminals
+import { outsideShell } from './outside-shell.js';   // 0.16 MW.1586: Outside the shell (it imports nothing)
+import { say as shellSay } from './outside-words.js';
+import { LIVING_START, LIVING_RANGE, LIVING_UNITS, roleOf, wordsOf, FIXTURE_WORDS } from './living-checks.js';   // 0.13 MW.100: the Living group's limits join ours
 export const DESIGN_START = {
   endRoom: 50,        // mm of wall left between an opening and the end of its wall, or the face of the wall it meets
   topRoom: 100,       // mm of wall left over the head of an opening
@@ -46,6 +51,9 @@ export const DESIGN_START = {
   groundHang: 300,    // mm of open gap between the ground and a wall's base
   groundRise: 20,     // mm the ground may be higher 1 m out than at the wall (water runs to the wall)
   doorLanding: 900,   // mm deep in front of each side of a door that is kept clear (0 = the landing part off; 0.16 MW.1041)
+  ceilTouch: 5,       // mm a terminal may reach over a ceiling grid line or edge and still be a touch (0.16 MW.1471)
+  ceilHeight: 25,     // mm a terminal's face may stand off the ceiling's underside (0 = off)
+  shellTol: 20,       // mm a part may come past the outside face of the walls, or above the roof (0.16 MW.1586)
   ...LIVING_START,    // 0.13 MW.100: people, legShort, legLong, sumMax, turnDia, walkMin, perBath, perWc
 };
 /** Where the person's typed limits are kept (this browser). */
@@ -53,7 +61,7 @@ export const LIMITS_KEY = 'bimcraft.designlimits';
 /** The typed limits as stored; {} when none, or with no window (then the starting figures hold). Never throws. */
 export function readTypedLimits() { try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(LIMITS_KEY)) || '{}') || {}; } catch (e) { return {}; } }
 export const DESIGN_FIELDS = Object.keys(DESIGN_START);
-const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], roomLive: [0, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500], groundStep: [100, 5000], groundBuried: [0, 3000], groundHang: [0, 3000], groundRise: [0, 1000], doorLanding: [0, 3000], ...LIVING_RANGE};
+const LIMITS = { endRoom: [0, 2000], topRoom: [0, 2000], roomMin: [0.1, 100], roomLive: [0, 100], stairWidth: [300, 5000], stairRiser: [50, 500], stairTread: [100, 800], headroom: [1000, 4000], rampSlope: [2, 50], rampWidth: [300, 5000], guardDrop: [50, 5000], guardHeight: [300, 2500], groundStep: [100, 5000], groundBuried: [0, 3000], groundHang: [0, 3000], groundRise: [0, 1000], doorLanding: [0, 3000], ceilTouch: [0, 200], ceilHeight: [0, 1000], shellTol: [0, 2000], ...LIVING_RANGE};
 /** What each box measures: 'mm' (shown in the person's length unit), 'm2', 'ratio' (1 : n). */
 export const DESIGN_UNITS = { roomMin: 'm2', roomLive: 'm2', rampSlope: 'ratio', ...LIVING_UNITS };
 
@@ -80,7 +88,9 @@ export const BASIS_FIELD = {
 };
 Object.assign(BASIS_FIELD, { roomsmall: 'roomLive' });   // 0.16 MW.1153
 Object.assign(BASIS_FIELD, { 'door.landing': 'doorLanding' });   // 0.16 MW.1041
+Object.assign(BASIS_FIELD, { 'ct.across': 'ceilTouch', 'ct.edge': 'ceilTouch', 'ct.height': 'ceilHeight' });   // 0.16 MW.1471
 Object.assign(BASIS_FIELD, { groundburied: 'groundBuried', groundhang: 'groundHang', groundfall: 'groundRise' });   // 0.15 MW.688
+Object.assign(BASIS_FIELD, { shellpast: 'shellTol', shellout: 'shellTol', shellroof: 'shellTol' });   // 0.16 MW.1586
 const BASIS_METHOD = { treadnarrow: 'spiral', windernarrow: 'spiral' };
 /** → { kind: 'ours', yours } | { kind: 'method', method } for a finding's kind; `from` = cleanLimits().from. Never null. */
 export function basisOf(kind, from = {}) {
@@ -325,15 +335,17 @@ export function edgeChecks(input, v) {
  * Which walls are outside walls: the file says so (`external`: Pset_WallCommon IsExternal, or an exterior wall type), or at least two of three
  * points along the wall have a closed room on one side and none on the other. A wall with a room on neither side is not called outside (we
  * cannot tell a fence from a partition), and a level with no closed rooms has only the file's word to go on. → Set of wall GlobalIds.
+ * FX.1380: the file's word gives way when the rooms show the wall is inside (a room on both sides all along it): an interior wall drawn
+ * with the default (exterior) wall type is not an outside wall. A courtyard, patio or terrace closed by walls is not such a room.
  */
 export function outsideWalls(input) {
   const out = new Set(), rooms = new Map();
   for (const r of input.rooms || []) { if (!rooms.has(r.storey)) rooms.set(r.storey, []); rooms.get(r.storey).push(r); }
   const inRoom = (list, p) => list.some((r) => inPoly(p, r.poly) && !(r.holes || []).some((h) => inPoly(p, h)));
   for (const w of input.walls || []) {
-    if (w.external === true) { out.add(w.guid); continue; }
     const list = rooms.get(w.storey);
-    if (!list || !(w.len > 0)) continue;
+    if (w.external === true && !insideByRooms(w, list, input.walls, inRoom)) { out.add(w.guid); continue; }
+    if (w.external === true || !list || !(w.len > 0)) continue;
     const reach = w.t / 2 + 60;
     let hits = 0;
     const samples = w.len < 600 ? [0.5] : [0.25, 0.5, 0.75];
@@ -345,6 +357,29 @@ export function outsideWalls(input) {
     if (hits >= Math.min(2, samples.length)) out.add(w.guid);
   }
   return out;
+}
+/** Names of closed spaces that are out of doors (English, Spanish, French, as typed): a wall beside one is not inside. */
+const OPEN_AIR = /(^|[^\p{L}])(courtyard|light\s*-?\s*well|patio|terrace|terraza|terrasse|balcony|balc[oó]n|balcon|porch|deck|yard|garden|jard[ií]n|cour)(?![\p{L}])/iu;
+/** FX.1380: a room (not an open-air one) on both sides at every sample along the wall. A sample whose probe stands in another wall (a T joint) is passed over. */
+function insideByRooms(w, list, walls, inRoom) {
+  if (!list || !(w.len > 0)) return false;
+  const indoor = list.filter((r) => !OPEN_AIR.test((r.labels || [r.name]).filter(Boolean).join(' ')));
+  const others = walls.filter((o) => o.guid !== w.guid && o.storey === w.storey);
+  const inWall = (p) => others.some((o) => {
+    const n = o.bulge ? 24 : 1;
+    for (let i = 0; i < n; i++) if (segDist(p, wallPoint(o, o.len * i / n), wallPoint(o, o.len * (i + 1) / n)) <= o.t / 2 + 1) return true;
+    return false;
+  });
+  const reach = w.t / 2 + 60;
+  let both = 0;
+  for (const f of w.len < 600 ? [0.5] : [0.2, 0.35, 0.5, 0.65, 0.8]) {
+    const s = w.len * f, p = wallPoint(w, s), q = wallPoint(w, Math.min(w.len, s + 5)), q0 = wallPoint(w, Math.max(0, s - 5));
+    const dx = q[0] - q0[0], dy = q[1] - q0[1], l = Math.hypot(dx, dy) || 1, n = [-dy / l, dx / l];
+    const sides = [1, -1].map((k) => [p[0] + n[0] * reach * k, p[1] + n[1] * reach * k]), found = sides.map((c) => inRoom(indoor, c));
+    if (found[0] && found[1]) both++;
+    else if (!sides.some((c, i) => !found[i] && inWall(c))) return false;
+  }
+  return both > 0;
 }
 const WAY_IN = (o) => o.kind === 'door' || (o.kind === 'gap' && o.sillAbs <= 50 && o.height >= 1800);
 /**
@@ -397,17 +432,98 @@ export function bedroomChecks(input) {
 
 export function runDesignChecks(input, limits = {}) {
   const { values: v, from } = cleanLimits(limits);
-  const rooms = roomChecks(input, v), beds = bedroomChecks(input), doors = doorClearFindings(input, v);
+  const rooms = roomChecks(input, v), beds = bedroomChecks(input), doors = doorClearFindings(input, v), tiles = ceilingTerminalFindings(input, v);
   // Beam bearing keeps its own figures, in the model (beam-bearing.js)
   const seats = input.bearing ? bearingFindings(input.bearing, cleanBearing(input.bearing.raw, input.bearing.imperial)) : { findings: [], free: [], counted: 0 };
-  const findings = [...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...stairLevelChecks(input), ...edgeChecks(input, v), ...seats.findings, ...doors.findings];
+  // Against the drawing keeps its own figures, in the model (off-drawing.js)
+  const off = input.offDrawing ? offDrawingFindings(input.offDrawing, cleanOffDrawing(input.offDrawing.raw)) : { findings: [], counted: { walls: 0, columns: 0, levels: 0 }, skipped: { levels: 0, elements: 0, curved: 0 } };
+  const shell = input.shell ? outsideShell(input.shell, v.shellTol, { wall: (x) => shellSay('dc.shell.word.wall'), atWall: (name) => shellSay('dc.f.shell.wall', { wall: name }) }) : { findings: [], counted: 0 };   // 0.16 MW.1586
+  const findings = [...shell.findings, ...off.findings, ...openingChecks(input, v), ...entryChecks(input), ...rooms.findings, ...beds.findings, ...stairChecks(input, v), ...stairLevelChecks(input), ...edgeChecks(input, v), ...seats.findings, ...doors.findings, ...tiles.findings];
   for (const f of findings) f.basis = f.basis || basisOf(f.kind, from);   // 0.14 MW.595
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act' ? -1 : 1));
   const shaped = new Set((input.walls || []).filter((w) => w.shaped).map((w) => w.guid));
   return {
     findings,
     freeEnds: seats.free,
-    counted: { beams: seats.counted, openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length, doors: doors.counted.doors, doorThings: doors.counted.things },
+    offDrawing: { counted: off.counted, skipped: off.skipped },
+    counted: { beams: seats.counted, openings: (input.openings || []).filter((o) => o.kind !== 'gap').length, rooms: rooms.counted, bedrooms: beds.counted, stairs: (input.stairs || []).length, ramps: (input.ramps || []).length, floors: (input.slabs || []).filter((s) => s.edge).length, doors: doors.counted.doors, doorThings: doors.counted.things, ceilingTerminals: tiles.counted, shellParts: shell.counted },
     skipped: [{ kind: 'shapedwall', n: (input.openings || []).filter((o) => shaped.has(o.wall) && o.kind !== 'gap').length }].filter((x) => x.n),
   };
+}
+
+// ---------------------------------------------------------------------------------------------- Fixtures against a table (MW.1259)
+// The person's own table (kind, level or All, wanted) against the fixtures found in the model. No code table is built in: every number is theirs.
+export const FIXTURE_KINDS = ['toilet', 'basin', 'shower', 'bath', 'sink', 'urinal', 'fountain'];
+export const FIXTURE_TEXT_MAX = 20000;
+const FIXTURE_ROLE = { wc: 'toilet', basin: 'basin', shower: 'shower', bath: 'bath', sink: 'sink' };
+/** The words a table line may name a kind by (a plural s is allowed). */
+const KIND_NAMES = { toilet: 'toilet', wc: 'toilet', basin: 'basin', washbasin: 'basin', lavatory: 'basin', shower: 'shower', bath: 'bath', bathtub: 'bath', sink: 'sink', urinal: 'urinal', 'drinking fountain': 'fountain', fountain: 'fountain' };   // i18n-ignore: words a typed table line may use (data)
+const kindNamed = (s) => { const k = String(s).toLowerCase().replace(/\s+/g, ' ').trim(); return KIND_NAMES[k] || KIND_NAMES[k.replace(/s$/, '')] || null; };
+const SANITARY_TYPE = { TOILETPAN: 'toilet', WASHHANDBASIN: 'basin', SHOWER: 'shower', BATH: 'bath', SINK: 'sink', URINAL: 'urinal' };
+
+/** What fixture a piece is: the person's mark first, then its family, then whole words of its name, then the class's own type. null = not one. */
+export function fixtureKindOf(piece, marks = {}) {
+  const marked = marks && piece.guid ? marks[piece.guid] : undefined;
+  if (marked) return FIXTURE_ROLE[roleOf(piece, marks)] || null;
+  const byFamily = FIXTURE_ROLE[roleOf({ family: piece.family }, {})];
+  if (byFamily) return byFamily;
+  const text = ' ' + wordsOf(piece.name, piece.label, String(piece.family || '').replace(/^generic:/, '')).join(' ') + ' ';
+  for (const [kind, words] of Object.entries(FIXTURE_WORDS)) if (words.some((w) => text.includes(' ' + w + ' '))) return kind;
+  const role = roleOf(piece, {});
+  if (role) return FIXTURE_ROLE[role] || null;
+  return SANITARY_TYPE[piece.sanitary] || null;
+}
+
+/**
+ * The typed table: one line 'kind, level, wanted' (comma, semicolon or tab; a header line allowed; level All or empty = every level).
+ * → { rows: [{ line, kind, level ('' = every level), wanted }], errors: [{ line, code: 'parts' | 'kind' | 'wanted', text }] }
+ */
+export function fixtureTable(text) {
+  const rows = [], errors = [];
+  let first = true;
+  String(text || '').slice(0, FIXTURE_TEXT_MAX).split(/\r\n|\r|\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const parts = line.split(sep).map((x) => x.trim());
+    while (parts.length > 3 && parts[parts.length - 1] === '') parts.pop();
+    const header = first && parts.length >= 2 && !kindNamed(parts[0]) && !/^\d+$/.test(parts[parts.length - 1]);
+    first = false;
+    if (header) return;
+    const bad = (code) => errors.push({ line: i + 1, code, text: line.slice(0, 120) });
+    if (parts.length < 3) return bad('parts');
+    const kind = kindNamed(parts[0]), wanted = parts[parts.length - 1], level = parts.slice(1, -1).join(sep === '\t' ? ' ' : sep + ' ').trim();
+    if (!kind) return bad('kind');
+    if (!/^\d{1,6}$/.test(wanted)) return bad('wanted');
+    rows.push({ line: i + 1, kind, level: /^all$/i.test(level) ? '' : level, wanted: Number(wanted) });
+  });
+  return { rows, errors };
+}
+
+/** pieces: [{ guid, family, name, sanitary?, storey, level (name) }] → [{ kind, level, storey, guid }] */
+export function fixtureCount(pieces = [], marks = {}) {
+  const out = [];
+  for (const p of pieces) { const kind = fixtureKindOf(p, marks); if (kind) out.push({ kind, level: p.level || '', storey: p.storey ?? null, guid: p.guid }); }
+  return out;
+}
+
+/**
+ * → { lines: [{ line, kind, level, wanted, found, diff, guids, storey, noLevel }], unnamed: [{ kind, level, storey, found, guids }] }
+ * levels = [{ storey, name }]; a level is matched by name without regard to case. unnamed: the fixtures no line of the table counts.
+ */
+export function fixtureCompare(rows, found, levels = []) {
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  const lines = rows.map((r) => {
+    const mine = found.filter((f) => f.kind === r.kind && (r.level === '' || same(f.level, r.level)));
+    const lv = r.level === '' ? null : levels.find((l) => same(l.name, r.level));
+    return { ...r, found: mine.length, diff: mine.length - r.wanted, guids: mine.map((f) => f.guid), storey: lv ? lv.storey : null, noLevel: r.level !== '' && !lv };
+  });
+  const rest = new Map();
+  for (const f of found) {
+    if (rows.some((r) => r.kind === f.kind && (r.level === '' || same(f.level, r.level)))) continue;
+    const k = f.kind + '|' + f.level;
+    if (!rest.has(k)) rest.set(k, { kind: f.kind, level: f.level, storey: f.storey, found: 0, guids: [] });
+    const g = rest.get(k); g.found++; g.guids.push(f.guid);
+  }
+  return { lines, unnamed: [...rest.values()] };
 }

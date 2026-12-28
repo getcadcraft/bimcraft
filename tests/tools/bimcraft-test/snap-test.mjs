@@ -54,6 +54,25 @@ export async function snapMode({ APP, ROOT }) {
   ok(r.kind === 'end' || r.kind === 'centre', 'feature points snap');
   r = snapPoint([1005, 1003], { walls: [], feats: list.filter((f) => f.kind === 'centre') }, { tol });
   ok(r.kind === 'centre' && near(r.p[0], 1000), 'column centre → centre');
+  console.log('== snap: scan wall faces');
+  const sf = await imp('scan-faces.js');
+  const xy = [];
+  for (const x of [0, 200]) for (let y = 0; y <= 4000; y += 15) xy.push(x + (y % 3) - 1, y);   // a wall seen from both sides, 200 mm thick
+  for (let x = 700; x <= 2000; x += 25) for (let y = 500; y <= 1800; y += 25) xy.push(x, y);    // a filled table top: no line
+  const faces = sf.scanFaces(Float64Array.from(xy), xy.length / 2);
+  ok(faces.length === 2 && faces.every((f) => Math.abs(f.a[0] - f.b[0]) < 1) && near(Math.min(...faces.map((f) => f.a[0])), 0, 2) && near(Math.max(...faces.map((f) => f.a[0])), 200, 2), 'both faces of a thick wall, none from a filled blob', JSON.stringify(faces));
+  const stray = [60, 3000];
+  const ctx = { nearest: (p, t) => [[0, 2000], [200, 2000], stray].filter((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= t).sort((a, b) => Math.hypot(a[0] - p[0], a[1] - p[1]) - Math.hypot(b[0] - p[0], b[1] - p[1]))[0] || null,
+    faceAt: (p, t) => { const f = sf.nearestFace(faces, p[0], p[1], t); return f ? { p: f.p, d: f.d, off: (q) => sf.offFace(f.face, q) } : null; } };
+  r = snapPoint([30, 2010], ctx, { tol });
+  ok(r.kind === 'scanface' && near(r.p[0], 0, 2) && near(r.p[1], 2010, 0.5), 'on a fitted face: the face line, ahead of its points', JSON.stringify(r));
+  r = snapPoint([55, 3000], ctx, { tol });
+  ok(r.kind === 'cloud' && near(r.p[0], 60), 'a single point clear of the face is still caught', JSON.stringify(r));
+  ok(core.RANK.scanface < core.RANK.cloud && core.RANK.scanface > core.RANK.perp, 'ranked just above the scanned point');
+  withSet({ kinds: { scanface: false } }, null);
+  r = snapPoint([30, 2010], ctx, { tol });
+  ok(r.kind === 'cloud', 'face snap switched off: the point again', r.kind);
+  reset();
   console.log('== snap: settings');
   withSet({ kinds: { perp: false } }, null);
   r = snapPoint([2500, 50], { walls: [H] }, { tol, from: [2500, 3000] });
@@ -122,6 +141,44 @@ export async function snapMode({ APP, ROOT }) {
   const mem = new Map(), stg = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
   const st = core.store(stg, 'k'); st.set({ a: 1 });
   ok(st.get().a === 1 && core.store({ getItem() { throw new Error('x'); } }, 'k').get() === null, 'storage round trip and a blocked storage never throws');
+  reset();
+  console.log('== snap: the Wall tool catches location and core lines (MW.1711)');
+  const { wallSnapLines } = await imp('wall-snap.js');
+  // finish 15, core 90, finish 12 = 117; drawn left to right, outside left: exterior +58.5, core faces +43.5 and -46.5, core centre -1.5
+  const layers = [{ t: 15 }, { t: 90, core: true }, { t: 12 }];
+  const W = { a: [0, 0], b: [4000, 0], t: 117, extSide: 'left', justification: 'coreExterior', assembly: { layers } };
+  const ctxW = (ref, walls = [W]) => ({ walls, wallLines: (w) => wallSnapLines(w, ref) });
+  r = snapPoint([10, 55], ctxW('coreExterior'), { tol });
+  ok(r.kind === 'end' && near(r.p[0], 0) && near(r.p[1], 43.5) && r.what === 'coreFace', '(a) by core face exterior: the end of its core face, not the finish corner 15 mm away', JSON.stringify(r));
+  r = snapPoint([10, 55], ctxW('outside'), { tol });
+  ok(near(r.p[1], 58.5) && r.kind === 'end', 'by the exterior face: the face corner', JSON.stringify(r));
+  r = snapPoint([10, 45], ctxW('center'), { tol });
+  ok(r.kind === 'end' && near(r.p[1], 0), '(a) by centre: the centre end wins', JSON.stringify(r));
+  r = snapPoint([10, -55], ctxW('coreInterior'), { tol });
+  ok(near(r.p[1], -46.5), 'by core face interior: the inner core face', JSON.stringify(r));
+  r = snapPoint([2000, 62], ctxW('outside'), { tol });
+  ok(r.kind === 'mid' && near(r.p[0], 2000) && near(r.p[1], 58.5) && r.what === 'faceMid', '(b) the middle of a face', JSON.stringify(r));
+  r = snapPoint([2000, -4], ctxW('coreCenter'), { tol: 40 });
+  ok(r.kind === 'mid' && near(r.p[1], -1.5) && r.what === 'coreCenter', '(b) the middle of the core centre line', JSON.stringify(r));
+  r = snapPoint([1000, 40], ctxW('coreExterior'), { tol });
+  ok(r.kind === 'on' && near(r.p[1], 43.5), 'nearest on the core face', JSON.stringify(r));
+  r = snapPoint([1000, 55], ctxW('center'), { tol });
+  ok(r.kind === 'on' && near(r.p[1], 0), 'drawing by centre: the centre line before a nearer face', JSON.stringify(r));
+  r = snapPoint([1000, 40], ctxW('outside'), { tol });
+  ok(r.kind === 'on' && near(r.p[1], 58.5), 'drawing by a face: a face before the location line', JSON.stringify(r));
+  r = snapPoint([1010, 45], ctxW('coreExterior'), { tol, from: [1010, 2000] });
+  ok(r.kind === 'perp' && near(r.p[0], 1010) && near(r.p[1], 43.5), 'perpendicular on the core face', JSON.stringify(r));
+  const bare = { a: [0, 0], b: [4000, 0], t: 117, extSide: 'left', justification: 'center', assembly: { layers: [{ t: 117 }] } };
+  r = snapPoint([10, 55], ctxW('coreExterior', [bare]), { tol });
+  ok(near(r.p[1], 58.5) && !r.what, 'a wall with no core: the core choice falls back to the face', JSON.stringify(r));
+  ok(wallSnapLines(bare, 'coreCenter').length === 3, 'a wall with no core has no core lines');
+  r = snapPoint([10, 55], ctxW('coreExterior', [{ a: [0, 0], b: [4000, 0], t: 117 }]), { tol });
+  ok(r.kind === 'end', 'a queued wall with no type still snaps', JSON.stringify(r));
+  // (c) every other tool: what snapPoint() offers is the same whether or not the walls carry their lines
+  const plain = [{ a: [0, 0], b: [4000, 0], t: 117 }, { a: [4000, 0], b: [4000, 3000], t: 117 }];
+  const rich = plain.map((w) => ({ ...W, a: w.a, b: w.b }));
+  const sweep = (walls, o) => { const out = []; for (let x = -100; x <= 4100; x += 50) for (const y of [-80, -46, -10, 0, 10, 43, 60, 140]) out.push(snapPoint([x, y], { walls }, { tol, ...o })); return JSON.stringify(out.map((q) => ({ p: q.p, kind: q.kind, what: q.what }))); };
+  for (const o of [{}, { from: [1000, 2000] }, { from: [0, 0], ortho: true }, { align: true, from: [500, 900] }]) ok(sweep(plain, o) === sweep(rich, o), '(c) without the Wall tool\'s lines the targets are unchanged ' + JSON.stringify(o));
   reset();
   console.log(`snap: ${pass} passed, ${fail} failed`);
   if (!fail) console.log('  all ok');

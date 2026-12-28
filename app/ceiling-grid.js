@@ -11,6 +11,7 @@
  * Tolerances are in mm; nothing here compares floats with ===.
  */
 import { CEILING_PATTERNS } from './model-slabs.js';
+import { gridOrigin } from './ceiling-origin.js';
 
 const EPS = 0.5;                 // mm
 const MAX_CELLS = 40000;         // a runaway grid (a 1 mm panel on a big roof) draws nothing instead of freezing the page
@@ -77,7 +78,7 @@ export function ceilingPanels(poly, holes = [], spec = null) {
   const { u, v } = spec;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const ox = Number.isFinite(spec.ox) ? spec.ox : (x0 + x1) / 2 - u / 2, oy = Number.isFinite(spec.oy) ? spec.oy : (y0 + y1) / 2 - v / 2;
+  const [ox, oy] = gridOrigin(poly, spec);
   const ang = (spec.angle || 0) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
   const to = (p) => [(p[0] - ox) * ca + (p[1] - oy) * sa, -(p[0] - ox) * sa + (p[1] - oy) * ca];   // world → grid frame
   const back = (p) => [ox + p[0] * ca - p[1] * sa, oy + p[0] * sa + p[1] * ca];                       // grid frame → world

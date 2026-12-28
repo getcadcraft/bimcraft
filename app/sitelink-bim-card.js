@@ -6,6 +6,8 @@
  *   createOwned(env) → { sendMine(), controls(row, data) → element | null, restore(id), nextRev() }
  *     env = { el, t, store, channel, book() → SiteBook, ed() → editor, status, redraw() }
  */
+import { lenBox } from './render/len-box.js';
+import { boxReader } from './model-units.js';
 import * as SL from './sitelink.js';
 import { ModelWriter } from './model-write.js';
 import { packageFromModel, changeFor } from './sitelink-bim-out.js';
@@ -57,6 +59,7 @@ export function createOwned(env) {
     const kind = row.kind, id = row.id;
     if (kind === 'wall') {
       const inp = el('input', { type: 'number', step: 'any', min: '0', value: String(data.thickness), className: 'form-control form-control-sm', 'data-sl-wall-thickness': true, style: 'width:6rem' });
+      lenBox(inp, { read: boxReader(t), unit: 'mm', refuse: (why) => { inp.title = why; } });   // MW.1780
       return el('span', { className: 'd-inline-flex gap-1 align-items-center' }, el('label', {}, t('sl.b.wall.thickness') + ' '), inp,
         el('button', { type: 'button', className: 'btn-line btn-xs-cc', 'data-sl-ask': true, onClick: () => { const v = Number(inp.value); if (v > 0) ask(id, { thickness: v }); } }, t('sl.b.ask', { app: t('sl.b.civil') })));
     }

@@ -31,6 +31,7 @@ import { readBeams, changeBeam, removeBeams } from './model-beams.js';
 import { readColumns, changeColumn, removeColumns } from './model-columns.js';
 import { readStairs, stairHeight, stairLayout, changeStair, removeStairs, stairErrorKey } from './res-stair.js';
 import { readLevels } from './model-levels.js';
+import { calloutRoot } from './views-model.js';   // MW.1486
 import { readDerived } from './model-slabs.js';
 import { pinGuardProps } from './pin-core.js';
 import { ids } from './ifc-util.js';
@@ -42,14 +43,19 @@ export const NOTES_PSET = 'CadCraft_ViewNotes';
 export const DIMS_PSET = 'CadCraft_ViewDims';
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
-const KEY_RE = /^elevation:(north|east|south|west)$|^section:[0-9A-Za-z_$]{22}$/;
+const KEY_RE = /^elevation:(north|east|south|west)$|^section:[0-9A-Za-z_$]{22}$|^callout:callout-\d+$/;   // MW.1486: a callout of one of these edits as they do
 export const isEditView = (k) => KEY_RE.test(String(k || ''));
 /** MW.762: views that hold notes and dimensions: the above, and an unrolled elevation (which has no section plane to edit in). */
 const holdsNotes = (k) => isEditView(k) || /^unrolled:unrolled-\d{1,4}$/.test(String(k || ''));
 
 /** The frame of a view: `levels` [{ id, guid, elevation }], `sections` the section lines (res-sheets.js readSectionLines). */
-export function frameOf(key, { levels, sections = [] }) {
+export function frameOf(key, { levels, sections = [], callouts = [] }) {
   if (!isEditView(key)) return null;
+  if (key.startsWith('callout:')) {   // MW.1486: the frame of the section or elevation it was drawn on, under its own key
+    const r = calloutRoot(callouts, key.slice(8), new Set(), new Set(sections.map((s) => s.guid)));
+    const F = r && (r.kind === 'section' || r.kind === 'elevation') ? frameOf(r.kind + ':' + r.ref, { levels, sections }) : null;
+    return F ? { ...F, key } : null;
+  }
   const ground = levels.find((l) => Math.abs(l.elevation) < 1) || levels.slice().sort((a, b) => Math.abs(a.elevation) - Math.abs(b.elevation))[0];
   if (key.startsWith('elevation:')) {
     const dir = elevationDirs[key.slice(10)];
@@ -165,7 +171,7 @@ export function readKinds(w) {
       const height = stairHeight(w, st, levels).height;
       let outline = [];
       try { outline = stairLayout({ ...st, height }).outline || []; } catch (e) { outline = []; }
-      return { guid: st.guid, storey: st.storey, outline, height };
+      return { guid: st.guid, storey: st.storey, outline, height: height + (st.baseOffset || 0) };   // MW.1182: the top from the level
     });
   } catch (e) { out.stairs = []; }
   return out;
@@ -248,7 +254,7 @@ export function stairTopInView(guid, dz, { level = null } = {}) {
       if (!(to.elevation > me.elevation + 100)) refuse('model.err.ev.stairtop');
       return changeStair(guid, { top: 'level', topLevel: to.guid });
     }
-    return changeStair(guid, { top: 'rise', rise: stairHeight(w, st, levels).height + dz });
+    return changeStair(guid, { top: 'rise', rise: stairHeight(w, st, levels).height + (st.baseOffset || 0) + dz });
   });
 }
 /** The picked floor, roof, beam, column or stair removed (one undo step). kind: 'floor' | 'roof' | 'beam' | 'column' | 'stair'. */
@@ -266,7 +272,8 @@ export function catchHeight(items, y, tol, skip = null) {
   const edge = (it, of) => { if (it.guid === skip) return; for (const v of [it.y0, it.y1]) if (Math.abs(v - y) <= tol && (!best || Math.abs(v - y) < Math.abs(best.y - y))) best = { y: v, what: 'edge', of }; };
   for (const w of items.walls || []) edge(w, 'wall');
   for (const o of items.openings || []) edge(o, o.kind);
-  for (const k of ['slabs', 'beams', 'columns', 'stairs']) for (const it of items[k] || []) edge(it, k === 'slabs' ? it.kind : k.slice(0, -1));
+  for (const c of items.ceilings || []) edge(c, 'ceiling');   // MW.1720
+  for (const k of ['slabs', 'beams', 'columns', 'stairs', 'curtains', 'ramps', 'footings']) for (const it of items[k] || []) edge(it, k === 'slabs' ? it.kind : k.slice(0, -1));
   return best;
 }
 

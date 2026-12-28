@@ -12,6 +12,8 @@
  *                         GlobalId to put it on), height_mm, angle_deg, circuit, load_w, tag. A wall device lands on the nearest wall face within 600 mm
  *                         of `at` (the way a click does) and faces into the room; ceiling devices hang from the ceiling at `at`
  *   device_change   edit  one device by GlobalId: tag, circuit, load_w, height_mm, at (a wall device re-snaps to the nearest wall face), angle_deg
+ *   devices_seat    edit  devices already placed, onto the walls of one linked model within a reach (MW.1294)
+ *   parts_seat      edit  any placed part (fixtures, radiators, terminals, furniture, pipes, ducts, devices) onto them (MW.1482, res-seat.js)
  *   lights_set     edit  link lights to a switch or sensor (add them), or unlink them
  *   devices_delete  edit  remove devices; switches forget the lights that go
  *   devices_list    read  the devices of a level (or all): kind, tag, circuit, load, height, host wall, linked lights
@@ -23,7 +25,8 @@ import { ToolError } from './host.js';
 import { snapshotModel } from './model-ops.js';
 import { ModelWriter } from './model-write.js';
 import { readWalls } from './model-walls.js';
-import { DEVICES, KINDS, wallSpot, readDevices, placeDevices, changeDevice, removeDevices, isLight, isSwitch } from './res-elec.js';
+import { DEVICES, KINDS, wallSpot, readDevices, placeDevices, changeDevice, removeDevices, isLight, isSwitch, planSeat, seatDevices, SEAT_REACH } from './res-elec.js';
+import { seatables, planSeatParts, seatParts, SEAT_GAP, SEAT_CLEARANCE } from './res-seat.js';
 import { linkWallsAt, pickLinks } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): a wall device can sit on a wall of a loaded linked model
 
 const LIMIT = 1000;
@@ -140,6 +143,58 @@ export function elecTools(env) {
         await edit('change ' + d.tag, changeDevice(a.guid, ch));
         const n = readDevices(W()).find((x) => x.guid === a.guid);
         return { guid: a.guid, tag: n?.tag ?? d.tag };
+      },
+    },
+    {
+      name: 'devices_seat', group: 'edit', rollbackPreview: true, title: 'Seat devices on a linked model\'s walls',
+      description: 'Seats devices that are already placed (sockets, switches, panels and other wall devices) onto the walls of ONE loaded linked model, in one undo step. Each goes to the nearest wall face of that link within `reach` mm, facing the room side it is on now; its mounting height and circuit stay. Walls of this model and of other links are ignored. The answer lists what was seated (moved_mm) and what was left, with why: "reach" (no wall of the link within reach), "ceiling" (a ceiling device), "pinned", "level". Check the circuits again afterwards: cable lengths change.',
+      inputSchema: obj({
+        devices: { type: 'array', minItems: 1, maxItems: 500, description: 'GlobalIds of the devices (from devices_list).', items: GUID('A device\'s GlobalId.') },
+        link: { type: 'string', description: 'The linked model\'s id (or name) from links_list.', minLength: 1, maxLength: 255 },
+        reach: { type: 'number', description: 'How far a device may move to a wall face, in millimeters.', minimum: SEAT_REACH.min, maximum: SEAT_REACH.max, default: SEAT_REACH.start },
+      }, ['devices', 'link']),
+      outputSchema: obj({
+        seated: { type: 'array', maxItems: 500, description: 'Devices now on a wall of the link.', items: obj({ guid: { type: 'string', maxLength: 64 }, tag: { type: 'string', maxLength: 20 }, moved_mm: { type: 'number', minimum: 0, maximum: 100000 }, wall: { type: 'string', maxLength: 64 } }) },
+        left: { type: 'array', maxItems: 500, description: 'Devices left where they were.', items: obj({ guid: { type: 'string', maxLength: 64 }, tag: { type: 'string', maxLength: 20 }, why: { type: 'string', maxLength: 20 } }) },
+      }),
+      run: async (a) => {
+        const found = pickLinks(a.link);
+        if (found.length !== 1 || ['links', 'all', 'auto'].includes(a.link)) throw new ToolError('not_found', 'No loaded linked model "' + a.link + '".', { next: ['Call links_list: only loaded links can host a device.'] });
+        const link = found[0].id;
+        const devs = new Map(readDevices(W()).map((d) => [d.guid, d]));
+        const miss = a.devices.find((g) => !devs.has(g));
+        if (miss) throw new ToolError('not_found', 'No device with GlobalId ' + miss + '. Nothing was moved.', { next: ['Call devices_list to get the devices\' ids.'] });
+        const opts = { link, reach: a.reach ?? SEAT_REACH.start, wallsOf: (storey, id) => linkWallsAt(W(), storey, id) };
+        const plan = planSeat(W(), a.devices, opts);
+        if (plan.writes.length) await edit('seat ' + plan.writes.length + ' device' + (plan.writes.length > 1 ? 's' : ''), seatDevices(a.devices, opts));
+        const tag = (x) => ({ ...x, tag: devs.get(x.guid)?.tag ?? '' });
+        return { seated: plan.seated.map(tag), left: plan.left.map(tag) };
+      },
+    },
+    {
+      name: 'parts_seat', group: 'edit', rollbackPreview: true, title: 'Seat parts on a linked model\'s walls',
+      description: 'Seats placed parts (fixtures, radiators, equipment, air terminals, ceiling and wall devices, furniture, library items, straight pipe and duct runs) on the nearest wall of ONE loaded linked model, in one undo step. A part\'s back goes on the wall face (or `gap` off it), height kept. A run within 5 degrees of a wall is made parallel at its clearance; runs joined to it stay joined. Left parts say why: reach, angle (not along a wall), bent, pinned, hosted, tear (a connection would break), level. Seated parts follow the link.',
+      inputSchema: obj({
+        parts: { type: 'array', minItems: 1, maxItems: 500, description: 'GlobalIds of the parts (devices, equipment, library items, pipe or duct runs).', items: GUID('A part\'s GlobalId.') },
+        link: { type: 'string', description: 'The linked model\'s id (or name) from links_list.', minLength: 1, maxLength: 255 },
+        reach: { type: 'number', description: 'How far from a wall face a part may be, in millimeters.', minimum: SEAT_REACH.min, maximum: SEAT_REACH.max, default: SEAT_REACH.start },
+        gap: { type: 'number', description: 'Gap between a part\'s back and the wall face, in millimeters. Electrical wall devices always mount on the face.', minimum: SEAT_GAP.min, maximum: SEAT_GAP.max, default: SEAT_GAP.start },
+        pipe_clearance: { type: 'number', description: 'Clear distance from the wall face to the outside of a pipe (insulation included), in millimeters.', minimum: SEAT_CLEARANCE.min, maximum: SEAT_CLEARANCE.max, default: SEAT_CLEARANCE.pipe },
+        duct_clearance: { type: 'number', description: 'Clear distance from the wall face to the outside of a duct (insulation included), in millimeters.', minimum: SEAT_CLEARANCE.min, maximum: SEAT_CLEARANCE.max, default: SEAT_CLEARANCE.duct },
+      }, ['parts', 'link']),
+      outputSchema: obj({
+        seated: { type: 'array', maxItems: 500, description: 'Parts now on a wall of the link.', items: obj({ guid: { type: 'string', maxLength: 64 }, kind: { type: 'string', maxLength: 20 }, moved_mm: { type: 'number', minimum: 0, maximum: 100000 }, turned_deg: { type: 'number', minimum: -180, maximum: 180 }, wall: { type: 'string', maxLength: 64 } }) },
+        left: { type: 'array', maxItems: 500, description: 'Parts left where they were.', items: obj({ guid: { type: 'string', maxLength: 64 }, kind: { type: 'string', maxLength: 20 }, why: { type: 'string', maxLength: 20 } }) },
+      }),
+      run: async (a) => {
+        const found = pickLinks(a.link);
+        if (found.length !== 1 || ['links', 'all', 'auto'].includes(a.link)) throw new ToolError('not_found', 'No loaded linked model "' + a.link + '".', { next: ['Call links_list: only loaded links can host a part.'] });
+        const known = new Set(seatables(W()).map((x) => x.guid)), miss = a.parts.find((g) => !known.has(g));
+        if (miss) throw new ToolError('not_found', 'No part that can be seated has GlobalId ' + miss + '. Nothing was moved.', { next: ['Use devices_list and the model\'s element lists to get the parts\' ids.'] });
+        const opts = { link: found[0].id, reach: a.reach ?? SEAT_REACH.start, gap: a.gap ?? SEAT_GAP.start, clearance: { pipe: a.pipe_clearance, duct: a.duct_clearance }, wallsOf: (storey, id) => linkWallsAt(W(), storey, id) };
+        const plan = planSeatParts(W(), a.parts, opts);
+        if (plan.writes.devices.length || plan.writes.parts.length || plan.writes.runs.size) await edit('seat ' + plan.seated.length + ' part' + (plan.seated.length > 1 ? 's' : ''), seatParts(a.parts, opts));
+        return { seated: plan.seated, left: plan.left };
       },
     },
     {

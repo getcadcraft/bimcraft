@@ -109,7 +109,7 @@ export function mountDrafting(modelUi, views) {
   }
 
   // ---- MW.657: insulation and repeating detail: their options ----
-  const lenOf = (text) => { const v = parseTyped(String(text), A.units()); return v?.kind === 'len' && v.len > 0 ? v.len : null; };
+  const lenOf = (text) => { const v = parseTyped(String(text), A.units(), { math: true }); return v?.kind === 'len' && v.len > 0 ? v.len : null; };
   const numOf = (text) => { const v = Number(String(text).replace(',', '.')); return Number.isFinite(v) && v > 0 ? v : null; };
   function bindOne(sel, read, show, set) {
     const i = $(sel);
@@ -630,7 +630,7 @@ export function mountDrafting(modelUi, views) {
       if (name === 'dpiece') { const v = Number(String(text).replace(',', '.')); if (!Number.isFinite(v)) { A.host.status(t('model.err.typed'), true); return false; } D.angle = v; bindRow(); A.drawOverlay(); return true; }
       if (name === 'dpsave') { D.name = String(text).trim().slice(0, 80); bindRow(); const nm = $('[data-dp-name]'); if (nm) nm.value = D.name; return true; }
       if (name === 'dcircle' && D.pts.length === 1) {   // a number is a radius; d200 / Ø200 is a diameter
-        const dia = /^\s*(?:d|ø|Ø)\s*(.+)$/i.exec(text), n = parseTyped(dia ? dia[1] : text, A.units());
+        const dia = /^\s*(?:d|ø|Ø)\s*(.+)$/i.exec(text), n = parseTyped(dia ? dia[1] : text, A.units(), { math: true });
         if (!n || n.kind !== 'len' || !(n.len > 0)) { A.host.status(t('model.err.typed'), true); return false; }
         const c = D.pts[0], r = dia ? n.len / 2 : n.len;
         D.pts = [];
@@ -639,7 +639,7 @@ export function mountDrafting(modelUi, views) {
         return true;
       }
       if (name === 'darc' && D.pts.length === 2) {   // a typed radius: the arc bulges to the pointer's side of the chord
-        const n = parseTyped(text, A.units());
+        const n = parseTyped(text, A.units(), { math: true });
         if (!n || n.kind !== 'len' || !(n.len > 0)) { A.host.status(t('model.err.typed'), true); return false; }
         const [p0, p1] = D.pts, a = arcFromRadius(p0, p1, n.len, D.at || [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 1]);
         if (!a) { A.host.status(t('model.err.dr.short'), true); return false; }
@@ -648,7 +648,7 @@ export function mountDrafting(modelUi, views) {
         A.drawOverlay();
         return true;
       }
-      const v = parseTyped(text, A.units());
+      const v = parseTyped(text, A.units(), { math: true });
       if (!v) { A.host.status(t('model.err.typed'), true); return false; }
       const last = D.pts[D.pts.length - 1] || null;
       let q = null;

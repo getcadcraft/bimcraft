@@ -13,6 +13,11 @@
  *   setMaterial({ guids, material }) → op   material = a project material id (readMaterials). The element gets that one material (and its
  *        colour on the shape). Walls and floors whose material is made of layers by their type are skipped (change the type).
  *
+ *   moveToLevel({ guids, level, withBranch: true })   MW.1279: an item's connected pipe or duct branch moves with it (relevel-branch.js);
+ *        everything keeps its height above its level. An item standing on a wall is seated on the wall at the same place on the new
+ *        level (none there: the whole move is refused). result adds branchParts and openAt: [{ id, name }] (the tees left open).
+ *        planMove(…, { withBranch }) says the same without writing; its skipped has why 'branch.err.*' or 'relevel.err.nowall'.
+ *
  * How a move is written: the element's placement is made relative to the new level (PlacementRelTo), it is contained in the new level, and
  * the level-dependent values are written again by the element's own writer (updateWall, remakeColumn, remakeBeam, writeFloorShape).
  */
@@ -33,6 +38,10 @@ import { readRamps, changeRampIn } from './model-ramps.js';
 import { readRailings, setRailingIn, RAIL_PSET } from './res-railing.js';
 import { readRoofPlanes, relevelRoofPlaneIn } from './res-roofplane.js';
 import { ids, val, deleteLine } from './ifc-util.js';
+import { readFamilyElements } from './family-ops.js';   // MW.1279: placed families (a basin) move too
+import { readHost, writeHost, dropHost, buildScene, surfaceOf, hostLocal } from './family-host.js';
+import { readFixturePorts } from './mep-model.js';
+import { branchOf, moveBranch } from './relevel-branch.js';
 
 const fail = (key, extra = {}) => { throw Object.assign(new Error(key), { key, ...extra }); };
 
@@ -61,6 +70,7 @@ const kindOf = (w) => {
   for (const x of readBeams(w)) m.set(x.guid, { kind: 'beam', x });
   for (const x of readDrawnFloors(w)) m.set(x.guid, { kind: 'floor', x });
   for (const x of placedItems(w)) m.set(x.guid, { kind: 'item', x });
+  for (const x of readFamilyElements(w)) if (!m.has(x.guid)) m.set(x.guid, { kind: 'item', x: { ...x, family: x.family } });   // MW.1279
   for (const x of readStairs(w)) m.set(x.guid, { kind: 'stair', x });   // 0.15 MW.619 resume: stairs, ramps, railings and roof planes
   for (const x of readRamps(w)) m.set(x.guid, { kind: 'ramp', x });
   for (const x of readRailings(w)) m.set(x.guid, { kind: 'railing', x });
@@ -68,6 +78,48 @@ const kindOf = (w) => {
   for (const x of readRoofPlanes(w)) m.set(x.guid, { kind: 'roofplane', x: { ...x, host: x.storey, storey: lv.find((l) => l.guid === x.level)?.id ?? null } });   // a roof plane is "on" its level but held by the level above
   return m;
 };
+
+// ---- MW.1279: the wall an item stands on, on another level ----
+const WALL_REACH = 100;
+function probes(w, x) {
+  return [[x.x, x.y], ...readFixturePorts(w).filter((p) => p.owner === x.id).map((p) => [p.p[0], p.p[1]])];
+}
+/** The distance from p to a straight wall's centre line, when p is beside the wall's length; else Infinity. */
+function offWall(p, wl) {
+  const dx = wl.b[0] - wl.a[0], dy = wl.b[1] - wl.a[1], L = Math.hypot(dx, dy) || 1, s = ((p[0] - wl.a[0]) * dx + (p[1] - wl.a[1]) * dy) / L;
+  if (wl.bulge || s < -1 || s > L + 1) return { d: Infinity };
+  return { d: Math.abs((p[0] - wl.a[0]) * dy - (p[1] - wl.a[1]) * dx) / L, u: [dx / L, dy / L] };
+}
+/** null = the item stands on no wall; else { wall } (the wall at the same place on the target level) or { wall: null }. */
+function seatOf(w, x, from, to, walls) {
+  const host = x.family ? readHost(w, x.id) : null, at = probes(w, x);
+  let on = null;
+  for (const wl of walls.filter((q) => q.storey === from)) {
+    for (const p of at) {
+      const o = offWall(p, wl), near = o.d <= wl.t / 2 + WALL_REACH, hosted = host?.kind === 'wall' && host.hostGuid === wl.guid;
+      if ((hosted || (!host?.hostGuid && near)) && o.u && (!on || o.d < on.d)) on = { wl, p, d: o.d, u: o.u };
+    }
+  }
+  if (!on) return null;
+  let best = null;
+  for (const wl of walls.filter((q) => q.storey === to)) {
+    const o = offWall(on.p, wl);
+    if (!o.u || Math.abs(o.u[0] * on.u[1] - o.u[1] * on.u[0]) > 0.001 || Math.abs(o.d - on.d) > 10) continue;
+    if (!best || Math.abs(o.d - on.d) < best.off) best = { wl, off: Math.abs(o.d - on.d) };
+  }
+  return { wall: best?.wl || null };
+}
+/** What an item's branch and wall say about a move: { branch, seat, why } (why = the reason it is refused). */
+function branchPlan(w, x, target, walls, withBranch) {
+  let branch = null;
+  if (withBranch) {
+    try { branch = branchOf(w, { id: x.id, storey: x.storey }); }
+    catch (e) { if (!e.key) throw e; return { why: e.key, fill: e.fill }; }
+  }
+  const seat = branch || x.family ? seatOf(w, x, x.storey, target.id, walls) : null;
+  if (seat && !seat.wall && (withBranch || readHost(w, x.id)?.kind === 'wall')) return { why: 'relevel.err.nowall' };
+  return { branch, seat };
+}
 
 /** The top of a member (column or beam) on the new level: { topLevel, topOffset, height } for writeColumn / writeBeam. */
 function topFor(levels, e, old, target, keep, absTopFrom) {
@@ -83,14 +135,15 @@ function topFor(levels, e, old, target, keep, absTopFrom) {
   return { topLevel: '', topOffset: 0, height: old.elevation + absTopFrom - target.elevation };
 }
 
-export function moveToLevel({ guids = [], level, keep = 'height' } = {}) {
+export function moveToLevel({ guids = [], level, keep = 'height', withBranch = false } = {}) {
   const list = [...new Set(guids)];
+  if (withBranch) keep = 'offset';   // MW.1279: a branch keeps its heights above the floor, so its item does too
   return op((w) => {
     const levels = readLevels(w), target = levels.find((l) => l.guid === level);
     if (!target) fail('relevel.err.nolevel');
     if (keep !== 'height' && keep !== 'offset') fail('relevel.err.keep');
     const all = kindOf(w), walls = readWalls(w), opens = readOpenings(w, null, walls);
-    const out = { moved: [], skipped: [], ids: [], id: null };
+    const out = { moved: [], skipped: [], ids: [], id: null, branchParts: 0, openAt: [] };
     const storeys = new Set([target.id]);
     const skip = (guid, kind, why) => out.skipped.push({ guid, kind, why });
     for (const guid of list) {
@@ -150,13 +203,29 @@ export function moveToLevel({ guids = [], level, keep = 'height' } = {}) {
           recontain(w, id, above.id);
           relevelRoofPlaneIn(w, { ...x, storey: above.id }, target.guid, above.id, keep === 'height' ? x.base + dz : x.base);
           storeys.add(above.id);
-        } else {   // a placed library item
+        } else {   // a placed library item or family
+          const plan = branchPlan(w, x, target, walls, withBranch);
+          // a refused branch stops the whole move: nothing is half moved
+          if (plan.why && withBranch) fail(plan.why, { fill: plan.fill });
+          if (plan.why) { skip(guid, kind, plan.why); continue; }
           const lp = w.api.GetLine(w.mid, id, false).ObjectPlacement.value;
           if (!rehome(w, id, target.id)) { skip(guid, kind, 'place'); continue; }
-          w.movePlacement(lp, x.x, x.y, keep === 'height' ? x.z + dz : x.z, Math.round(x.rot * 1e6) / 1e6);
+          const z = keep === 'height' ? (x.z || 0) + dz : (x.z || 0);
+          w.movePlacement(lp, x.x, x.y, z, Math.round(x.rot * 1e6) / 1e6);
+          if (x.family) {   // its host record follows: onto the wall on the new level, or none
+            const host = readHost(w, id);
+            if (host && plan.seat?.wall && host.kind === 'wall') {
+              const S = surfaceOf(buildScene(w, target.id), plan.seat.wall.guid);
+              if (S) writeHost(w, id, { mode: host.mode, kind: 'wall', hostGuid: plan.seat.wall.guid, local: hostLocal(S, x.x, x.y, z, x.rot) });
+            } else if (host) dropHost(w, id);
+          }
+          if (plan.branch) {
+            const b = moveBranch(w, plan.branch, old.id, target.id);
+            out.branchParts += b.parts; out.openAt.push(...b.openAt.map((o) => ({ ...o, level: old.name })));
+          }
         }
       } catch (e) {
-        if (e && e.key) { skip(guid, kind, e.key); continue; }
+        if (e && e.key && !withBranch) { skip(guid, kind, e.key); continue; }
         throw e;
       }
       storeys.add(old.id);
@@ -207,7 +276,8 @@ export function setMaterial({ guids = [], material, favourite = null, copyName }
 }
 
 /** What moveToLevel would do, without writing: { would: [{guid, kind}], skipped } (the assistant's dry run). */
-export function planMove(w, { guids = [], level, keep = 'height' } = {}) {
+export function planMove(w, { guids = [], level, keep = 'height', withBranch = false } = {}) {
+  if (withBranch) keep = 'offset';
   const levels = readLevels(w), target = levels.find((l) => l.guid === level);
   if (!target) fail('relevel.err.nolevel');
   const all = kindOf(w), out = { would: [], skipped: [] };
@@ -217,7 +287,11 @@ export function planMove(w, { guids = [], level, keep = 'height' } = {}) {
     if (hit.x.storey === target.id) out.skipped.push({ guid, kind: hit.kind, why: 'same' });
     else if (isPinned(w, hit.x.id)) out.skipped.push({ guid, kind: hit.kind, why: 'pinned' });
     else if (keep === 'height' && (hit.kind === 'stair' || hit.kind === 'ramp')) out.skipped.push({ guid, kind: hit.kind, why: 'height' });
-    else out.would.push({ guid, kind: hit.kind });
+    else {
+      const b = hit.kind === 'item' ? branchPlan(w, hit.x, target, readWalls(w), withBranch) : {};
+      if (b.why) out.skipped.push({ guid, kind: hit.kind, why: b.why, fill: b.fill });
+      else out.would.push({ guid, kind: hit.kind, ...(b.branch ? { parts: b.branch.parts } : {}) });
+    }
   }
   return out;
 }

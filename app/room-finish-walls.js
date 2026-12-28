@@ -25,6 +25,7 @@ import { spaceHeight } from './space-boundaries.js';
 import { readWallOpenings, putOpening } from './wall-shape.js';
 import { offsetSides } from './room-draw.js';
 import { ids } from './ifc-util.js';
+import { tieFrom, writeTie } from './wall-host.js';   // MW.1653
 
 export const FINISH_PSET = 'CadCraft_FinishWall';
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -77,7 +78,7 @@ export function carriedOpenings(fin, walls, openings, height) {
 
 export function readFinish(w, id) {
   const ps = w.readPset(id, FINISH_PSET);
-  return ps ? { room: String(ps.Room || ''), roomName: String(ps.RoomName || ''), host: String(ps.Host || ''), side: Number(ps.Side), sides: Number(ps.Sides), face: ps.Face === 'other' ? 'other' : 'room' } : null;
+  return ps && ps.Room ? { room: String(ps.Room), roomName: String(ps.RoomName || ''), host: String(ps.Host || ''), side: Number(ps.Side), sides: Number(ps.Sides), face: ps.Face === 'other' ? 'other' : 'room' } : null;
 }
 /** Every finish wall of the file (or of one room): { guid, id, storey, a, b, t, …readFinish }. */
 export function finishWallsOf(w, room = null, walls = readWalls(w)) {
@@ -144,6 +145,9 @@ export function flipFinishWall(guid) {
     w.upsertPset(wall.id, FINISH_PSET, [['Face', 'IFCLABEL', face]]);
     // the linings either side run to this one while it is in the room, and on to the host's face when it is not
     const target = face === 'room' ? { p: a, u: unit(sub(b, a)) } : { p: [host.a[0] + n[0] * roomSide * host.t / 2, host.a[1] + n[1] * roomSide * host.t / 2], u };
+    // MW.1653: its tie now says the other face (the neighbours below only get longer or shorter along their hosts)
+    const moved = readWalls(w).find((x) => x.guid === guid), tie = tieFrom(host, moved);
+    if (tie) writeTie(w, wall.id, tie);
     const changed = [];
     for (const x of finishWallsOf(w, f.room, before)) {
       if (x.guid === guid || x.storey !== wall.storey || x.face !== 'room') continue;

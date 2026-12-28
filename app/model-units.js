@@ -11,8 +11,9 @@
  *   parseTyped("@1200,-300", 'mm') → { kind: 'rel', dx, dy }   what the wall tool takes from the keyboard (see below)
  */
 import { parseLength } from './libitem.js';
-import { parseTo } from './unit-table.js';   // 0.7 UNITS: the shared table (lib/units; a copy: tools/units/sync.mjs)
+import { parseTo, readNumber } from './unit-table.js';   // 0.7 UNITS: the shared table (lib/units; a copy: tools/units/sync.mjs)
 import { defaultUnit, fillSelect, isOn } from './unit-prefs.js';
+import { calc } from './m3d/lencalc.js';   // MW.1780: a copy (tools/modelcraft-test/m3d-sync.mjs; canonical cadcraft/dev)
 
 /*
  * Display units and the toolbar selector: Joel (yisraelk), getcadcraft/bimcraft PR #4 (0.7). Since 0.7 UNITS they are
@@ -76,23 +77,90 @@ export function defaultUnits(lang = (typeof navigator !== 'undefined' && navigat
   return /^en-(US|LR|MM)$/i.test(lang) ? 'ftin' : 'mm';
 }
 
-/** Text → millimetres (NaN when it is not a length). Bare numbers: inches ('ftin') or millimetres ('mm'). */
-export function parseLen(text, units = 'ftin') {
-  const s = String(text ?? '').trim();
-  if (!s) return NaN;
-  // 12' 6" without the dash, 12'6, 6 1/2 (inches), 1/2"
-  let v = parseLength(s, FACTOR[units] || INCH);
-  if (Number.isFinite(v)) return v;
-  let m = s.match(/^(-?\d+(?:\.\d+)?)\s*'\s*-?\s*(\d+(?:\.\d+)?)?(?:\s+(\d+)\/(\d+))?\s*"?$/);
-  if (m) return Math.sign(Number(m[1]) || 1) * (Math.abs(Number(m[1])) * 12 + Number(m[2] || 0) + (m[3] ? Number(m[3]) / Number(m[4]) : 0)) * INCH;
-  m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
-  if (m && !isMetric(units)) return (Number(m[1]) + Number(m[2]) / Number(m[3])) * INCH;
-  m = s.match(/^(-?)\s*(\d+)\/(\d+)$/);
-  if (m && !isMetric(units) && Number(m[3])) return (m[1] ? -1 : 1) * Number(m[2]) / Number(m[3]) * INCH;
-  // any other length mark in the shared table (0.7 UNITS): 2.5 dm, 3 yd, 1 ch, 10 US ft, 400 nm
-  const r = parseTo(s, 'length', 'mm');
-  return r.ok ? r.value : NaN;
+/**
+ * MW.1780: a typed length with its sign, its unit and a sum. → { ok: true, mm } | { ok: false, code, pos, text }
+ *   code: 'empty' | 'syntax' | 'unit' (`text` is the mark not known) | 'ambiguous' (a bare number added to a length in a
+ *   feet-and-inches project) | 'zero' (divided by zero) | 'area' (two lengths multiplied)
+ *   math: false reads one length only (table cells and filters: "1-2" stays text). comma: true where a decimal comma is used
+ *   (default: the page's own language), so an English "1,200" is 1200 and not 1.2.
+ * The feet-and-inches forms are tried before arithmetic (12'-6" is not a subtraction). The calculator is m3d/lencalc.js.
+ */
+export function readLen(text, units = 'ftin', { math = true, comma } = {}) {
+  let s = plainMarks(text);
+  if (!s) return { ok: false, code: 'empty', pos: 0, text: '' };
+  if (math) s = readCommas(s, comma ?? usesDecimalComma());
+  const bare = FACTOR[units] || INCH;
+  const one = oneLength(s, units);
+  if (one) return { ok: true, mm: one.value * (one.unit ? 1 : bare) };
+  if (!math) return refusal(s, 'syntax');
+  const atom = (t) => oneLength(t, units);
+  const r = calc(s, atom, { plain: bare });
+  if (!r.ok) {
+    if (r.code === 'length') return refusal(r.text, 'syntax', r.pos);
+    return { ok: false, code: r.code === 'divide' ? 'zero' : r.code === 'area' ? 'area' : 'syntax', pos: r.pos, text: r.text };
+  }
+  // feet and inches: 2' + 6 could mean six inches or six feet. A bare number that joins a length changes the answer when
+  // the unit of a bare number changes; one that only multiplies or divides does not.
+  if (units === 'ftin' && r.unit === 1) {
+    const again = calc(s, atom, { plain: bare * 7 });
+    if (again.ok && Math.abs(again.value - r.value) > 1e-9) return { ok: false, code: 'ambiguous', pos: 0, text: '' };
+  }
+  return Number.isFinite(r.value) ? { ok: true, mm: r.value + 0 } : { ok: false, code: 'syntax', pos: 0, text: '' };
 }
+
+const plainMarks = (text) => String(text ?? '').replace(/[′’‘`´]/g, "'").replace(/[″“”]/g, '"').replace(/''/g, '"').replace(/[−–—]/g, '-').replace(/\s+/g, ' ').trim();
+/** Does the language the page is shown in write 1,5 for one and a half? */
+export function usesDecimalComma(lang) {
+  const l = lang || (typeof document !== 'undefined' && document.documentElement?.lang) || (typeof navigator !== 'undefined' && navigator.language) || 'en';
+  try { return new Intl.NumberFormat(l).format(1.5).includes(','); } catch { return false; }
+}
+function readCommas(s, comma) {
+  if (!s.includes(',')) return s;
+  // where the point is the decimal mark, 1,200 and 12,000,000.5 are thousands (0,500 is not)
+  if (!comma) s = s.replace(/(^|[^\d.,])([1-9]\d{0,2}(?:,\d{3})+)(?![\d,])/g, (all, lead, n) => lead + n.replace(/,/g, ''));
+  return s.replace(/(\d),(?=\d)/g, '$1.');
+}
+
+/** One length, no arithmetic, its leading sign kept → { value (mm, or a bare number), unit } | null. */
+function oneLength(text, units) {
+  let s = String(text).trim(), sign = 1;
+  if (s[0] === '-' || s[0] === '+') { if (s[0] === '-') sign = -1; s = s.slice(1).trim(); }
+  if (!s || s[0] === '-' || s[0] === '+') return null;
+  // a bare number, fraction or mixed number is in the display unit (the factor is the caller's)
+  const n = readNumber(s);
+  if (n !== null) return Number.isFinite(n) ? { value: sign * n, unit: false } : null;
+  let m = s.match(/^(\d+(?:\.\d+)?)\s*'\s*-?\s*(\d+(?:\.\d+)?)?(?:\s+(\d+)\/(\d+))?\s*"?$/);
+  let v = m ? (Number(m[1]) * 12 + Number(m[2] || 0) + (m[3] ? Number(m[3]) / Number(m[4]) : 0)) * INCH : parseLength(s, FACTOR[units] || INCH);
+  // any other length mark in the shared table (0.7 UNITS): 2.5 dm, 3 yd, 1 ch, 10 US ft, 400 nm
+  if (!Number.isFinite(v)) { const r = parseTo(s, 'length', 'mm'); v = r.ok ? r.value : NaN; }
+  return Number.isFinite(v) ? { value: sign * v, unit: true } : null;
+}
+/** 'unit' when a number is followed by a mark no length has, else `code`. */
+function refusal(text, code, pos = 0) {
+  const m = /^[-+]?[\d.,/\s'"]*\d[\d.,/\s'"]*?\s*([\p{L}µ°%#]+)\.?$/u.exec(String(text).trim());
+  if (m && !parseTo('1 ' + m[1], 'length', 'mm').ok) return { ok: false, code: 'unit', pos, text: m[1] };
+  return { ok: false, code, pos, text: String(text) };
+}
+
+let lastRefusal = null;
+/** Text → millimetres (NaN when it is not a length). Bare numbers: inches ('ftin') or the display unit. */
+export function parseLen(text, units = 'ftin', opt) {
+  const r = readLen(text, units, opt);
+  lastRefusal = r.ok || r.code === 'empty' ? null : r;
+  return r.ok ? r.mm : NaN;
+}
+/** Why the last parseLen refused, as { key, vars } for the language system (the general line when it did not refuse). */
+export function lenWhyKey(r = lastRefusal) {
+  if (!r || r.ok || r.code === 'empty') return { key: 'model.err.length', vars: {} };
+  return { key: 'model.err.length.' + r.code, vars: r.code === 'unit' ? { unit: r.text } : {} };
+}
+export const lenWhy = (t, r) => { const w = lenWhyKey(r); return t(w.key, w.vars); };
+/** For a box whose label names its unit (render/len-box.js): text → { ok, value in `unit` } | { ok: false, why }. */
+export const boxReader = (t) => (text, unit = 'm') => {
+  const u = unit === 'ft' ? 'ftdec' : unit;
+  const r = readLen(text, u);
+  return r.ok ? { ok: true, value: r.mm / (FACTOR[u] || INCH) } : { ok: false, why: lenWhy(t, r) };
+};
 
 /**
  * What the wall tool (and anything placed by points) takes from the keyboard after the first point:
@@ -102,23 +170,23 @@ export function parseLen(text, units = 'ftin') {
  *   1200,3400        a point                                               → { kind: 'abs', x, y }
  * → null when it is none of these.
  */
-export function parseTyped(text, units = 'ftin') {
+export function parseTyped(text, units = 'ftin', { math = false } = {}) {   // MW.1780: the drawing boxes pass math
   const s = String(text ?? '').trim();
   if (!s) return null;
   const pair = (t) => {
     const parts = splitPair(t);
     if (!parts) return null;
-    const a = parseLen(parts[0], units), b = parseLen(parts[1], units);
+    const a = parseLen(parts[0], units, { math }), b = parseLen(parts[1], units, { math });
     return Number.isFinite(a) && Number.isFinite(b) ? [a, b] : null;
   };
   if (s.startsWith('@')) { const p = pair(s.slice(1)); return p ? { kind: 'rel', dx: p[0], dy: p[1] } : null; }
   const lt = s.indexOf('<');
   if (lt > 0) {
-    const len = parseLen(s.slice(0, lt), units), angle = Number(s.slice(lt + 1).trim().replace(/°$/, ''));
+    const len = parseLen(s.slice(0, lt), units, { math }), angle = Number(s.slice(lt + 1).trim().replace(/°$/, ''));
     return Number.isFinite(len) && len > 0 && Number.isFinite(angle) ? { kind: 'polar', len, angle } : null;
   }
   if (/[,;]/.test(s)) { const p = pair(s); return p ? { kind: 'abs', x: p[0], y: p[1] } : null; }
-  const len = parseLen(s, units);
+  const len = parseLen(s, units, { math });
   return Number.isFinite(len) && len > 0 ? { kind: 'len', len } : null;
 }
 

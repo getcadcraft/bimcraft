@@ -1,0 +1,709 @@
+{
+ "protocol": "cadcraft.embed",
+ "mark": "embed",
+ "version": 2,
+ "versions": [
+  1,
+  2
+ ],
+ "envelope": {
+  "cadcraft": "embed",
+  "v": "the version",
+  "id": "a string or number you choose, or null; the answer carries it",
+  "type": "the message name"
+ },
+ "maxBytes": 157286400,
+ "timeoutMs": 30000,
+ "errorCodes": [
+  "unknown",
+  "version",
+  "mode",
+  "refused",
+  "bad",
+  "fetch",
+  "toobig",
+  "format",
+  "timeout"
+ ],
+ "messages": [
+  {
+   "type": "hello",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Asks the frame to say ready. Send it until you hear ready.",
+   "fields": [],
+   "answer": "ready",
+   "errors": [
+    "version"
+   ]
+  },
+  {
+   "type": "open",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Opens a model in place of the one in the frame. Give url or bytes, not both. The frame may first ask the person a question (a length unit, unsaved changes).",
+   "fields": [
+    {
+     "name": "url",
+     "type": "string",
+     "needed": false,
+     "limit": "an http or https address, fetched by the visitor's browser with no cookies"
+    },
+    {
+     "name": "bytes",
+     "type": "ArrayBuffer",
+     "needed": false,
+     "limit": "the file itself; at most 157286400 bytes"
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "needed": false,
+     "limit": "the file name, at most 255 characters"
+    },
+    {
+     "name": "saveFormat",
+     "type": "string",
+     "needed": false,
+     "limit": "what Save hands over: ifc or ifcxml (ifc by default)"
+    }
+   ],
+   "answer": "ack (name, elements, levels, views), and an opened message",
+   "errors": [
+    "bad",
+    "toobig",
+    "fetch",
+    "format",
+    "refused",
+    "version"
+   ]
+  },
+  {
+   "type": "fit",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Shows the whole model.",
+   "fields": [],
+   "answer": "ack",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "levels",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Asks for the levels.",
+   "fields": [],
+   "answer": "levels",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "views",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Asks for the saved views.",
+   "fields": [],
+   "answer": "views",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "view",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Goes to a saved view.",
+   "fields": [
+    {
+     "name": "view",
+     "type": "string",
+     "needed": true,
+     "limit": "the id of a saved view, at most 255 characters"
+    }
+   ],
+   "answer": "ack, and a view message",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "camera",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Asks where the camera is.",
+   "fields": [],
+   "answer": "camera",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "setCamera",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Moves the camera.",
+   "fields": [
+    {
+     "name": "eye",
+     "type": "array",
+     "needed": true,
+     "limit": "three numbers, in metres in the model's own coordinates, Z up, each within 1000000000"
+    },
+    {
+     "name": "target",
+     "type": "array",
+     "needed": true,
+     "limit": "three numbers, in metres in the model's own coordinates, Z up, each within 1000000000"
+    },
+    {
+     "name": "up",
+     "type": "array",
+     "needed": false,
+     "limit": "three numbers, in metres in the model's own coordinates, Z up, each within 1000000000"
+    },
+    {
+     "name": "fov",
+     "type": "number",
+     "needed": false,
+     "limit": "degrees, over 1 and under 170"
+    }
+   ],
+   "answer": "ack",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "select",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Selects elements.",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array of strings",
+     "needed": true,
+     "limit": "at most 5000 element ids, each 1 to 64 characters"
+    }
+   ],
+   "answer": "ack (count)",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "hide",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Hides elements.",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array of strings",
+     "needed": true,
+     "limit": "at most 5000 element ids, each 1 to 64 characters"
+    }
+   ],
+   "answer": "ack (count)",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "isolate",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Shows only these elements.",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array of strings",
+     "needed": true,
+     "limit": "at most 5000 element ids, each 1 to 64 characters"
+    }
+   ],
+   "answer": "ack (count)",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "showAll",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Shows everything again.",
+   "fields": [],
+   "answer": "ack",
+   "errors": [
+    "bad"
+   ]
+  },
+  {
+   "type": "mode",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Switches between looking and editing without loading the model again. Only a frame whose address allows editing can be switched to edit.",
+   "fields": [
+    {
+     "name": "to",
+     "type": "string",
+     "needed": true,
+     "limit": "view or edit"
+    }
+   ],
+   "answer": "ack (mode)",
+   "errors": [
+    "bad",
+    "refused"
+   ]
+  },
+  {
+   "type": "get",
+   "from": "page",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Asks for the model as it is now, without a Save. While looking it needs download=1 in the address.",
+   "fields": [
+    {
+     "name": "format",
+     "type": "string",
+     "needed": false,
+     "limit": "ifc or ifcxml (ifc by default)"
+    }
+   ],
+   "answer": "got",
+   "errors": [
+    "bad",
+    "refused",
+    "toobig"
+   ]
+  },
+  {
+   "type": "saved",
+   "from": "page",
+   "modes": [
+    "edit"
+   ],
+   "say": "Your answer to save: you have the file. Without it, within 30 seconds, the frame says the page did not take the file and the model stays unsaved.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "number",
+     "needed": true,
+     "limit": "the n of the save you are answering"
+    },
+    {
+     "name": "ok",
+     "type": "boolean",
+     "needed": false,
+     "limit": "false to refuse the file (true by default)"
+    }
+   ],
+   "answer": "nothing (error if no such save is waiting)",
+   "errors": [
+    "bad",
+    "mode"
+   ]
+  },
+  {
+   "type": "ready",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "The frame is listening. Sent when the frame may speak to your page, and in answer to hello.",
+   "fields": [
+    {
+     "name": "mode",
+     "type": "string",
+     "needed": true,
+     "limit": "view or edit"
+    },
+    {
+     "name": "canEdit",
+     "type": "boolean",
+     "needed": true,
+     "limit": "may the mode be switched to edit"
+    },
+    {
+     "name": "app",
+     "type": "string",
+     "needed": true,
+     "limit": "bimcraft"
+    },
+    {
+     "name": "version",
+     "type": "string",
+     "needed": true,
+     "limit": "the app version"
+    },
+    {
+     "name": "protocol",
+     "type": "string",
+     "needed": true,
+     "limit": "cadcraft.embed"
+    },
+    {
+     "name": "versions",
+     "type": "array",
+     "needed": true,
+     "limit": "the protocol versions spoken: 1, 2"
+    }
+   ]
+  },
+  {
+   "type": "opened",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "A model is on screen.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "needed": true
+    },
+    {
+     "name": "elements",
+     "type": "number",
+     "needed": true
+    },
+    {
+     "name": "levels",
+     "type": "array",
+     "needed": true,
+     "limit": "{ id, name, on }"
+    },
+    {
+     "name": "views",
+     "type": "array",
+     "needed": true,
+     "limit": "{ id, name }"
+    }
+   ]
+  },
+  {
+   "type": "selection",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "What the person picked.",
+   "fields": [
+    {
+     "name": "ids",
+     "type": "array of strings",
+     "needed": true,
+     "limit": "at most 200"
+    },
+    {
+     "name": "count",
+     "type": "number",
+     "needed": true,
+     "limit": "the true count"
+    },
+    {
+     "name": "class",
+     "type": "string",
+     "needed": true
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "needed": true
+    }
+   ]
+  },
+  {
+   "type": "view",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "The frame went to a saved view.",
+   "fields": [
+    {
+     "name": "view",
+     "type": "string",
+     "needed": true
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "needed": true
+    }
+   ]
+  },
+  {
+   "type": "error",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Something was refused.",
+   "fields": [
+    {
+     "name": "code",
+     "type": "string",
+     "needed": true,
+     "limit": "unknown, version, mode, refused, bad, fetch, toobig, format, timeout"
+    },
+    {
+     "name": "message",
+     "type": "string",
+     "needed": true,
+     "limit": "for the person who writes the page"
+    },
+    {
+     "name": "of",
+     "type": "string",
+     "needed": false,
+     "limit": "the type that was refused"
+    },
+    {
+     "name": "versions",
+     "type": "array",
+     "needed": false,
+     "limit": "with code version"
+    }
+   ]
+  },
+  {
+   "type": "ack",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "Done.",
+   "fields": [
+    {
+     "name": "of",
+     "type": "string",
+     "needed": true,
+     "limit": "the type answered"
+    }
+   ]
+  },
+  {
+   "type": "views",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "The saved views.",
+   "fields": [
+    {
+     "name": "views",
+     "type": "array",
+     "needed": true,
+     "limit": "{ id, name }, at most 500"
+    }
+   ]
+  },
+  {
+   "type": "levels",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "The levels.",
+   "fields": [
+    {
+     "name": "levels",
+     "type": "array",
+     "needed": true,
+     "limit": "{ id, name, on }, at most 500"
+    }
+   ]
+  },
+  {
+   "type": "camera",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "The camera.",
+   "fields": [
+    {
+     "name": "eye",
+     "type": "array",
+     "needed": true,
+     "limit": "three numbers"
+    },
+    {
+     "name": "target",
+     "type": "array",
+     "needed": true,
+     "limit": "three numbers"
+    },
+    {
+     "name": "up",
+     "type": "array",
+     "needed": true,
+     "limit": "three numbers"
+    },
+    {
+     "name": "fov",
+     "type": "number",
+     "needed": true,
+     "limit": "degrees"
+    },
+    {
+     "name": "units",
+     "type": "string",
+     "needed": true,
+     "limit": "m"
+    },
+    {
+     "name": "upAxis",
+     "type": "string",
+     "needed": true,
+     "limit": "z"
+    }
+   ]
+  },
+  {
+   "type": "changed",
+   "from": "frame",
+   "modes": [
+    "edit"
+   ],
+   "say": "Editing only: the model has, or no longer has, changes your page has not taken.",
+   "fields": [
+    {
+     "name": "dirty",
+     "type": "boolean",
+     "needed": true
+    }
+   ]
+  },
+  {
+   "type": "save",
+   "from": "frame",
+   "modes": [
+    "edit"
+   ],
+   "say": "Editing only: the person saved (or made a file in the frame). Keep the bytes and answer saved.",
+   "fields": [
+    {
+     "name": "n",
+     "type": "number",
+     "needed": true,
+     "limit": "the number of this save"
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "needed": true,
+     "limit": "the file name"
+    },
+    {
+     "name": "format",
+     "type": "string",
+     "needed": true,
+     "limit": "ifc or ifcxml, or another file's ending (an export: csv, pdf, ...)"
+    },
+    {
+     "name": "size",
+     "type": "number",
+     "needed": true,
+     "limit": "bytes"
+    },
+    {
+     "name": "bytes",
+     "type": "ArrayBuffer",
+     "needed": true,
+     "limit": "the file, transferred; at most 157286400 bytes"
+    }
+   ]
+  },
+  {
+   "type": "got",
+   "from": "frame",
+   "modes": [
+    "view",
+    "edit"
+   ],
+   "say": "The answer to get.",
+   "fields": [
+    {
+     "name": "format",
+     "type": "string",
+     "needed": true,
+     "limit": "ifc or ifcxml"
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "needed": true
+    },
+    {
+     "name": "size",
+     "type": "number",
+     "needed": true,
+     "limit": "bytes"
+    },
+    {
+     "name": "bytes",
+     "type": "ArrayBuffer",
+     "needed": true,
+     "limit": "the file, transferred; at most 157286400 bytes"
+    }
+   ]
+  }
+ ]
+}
