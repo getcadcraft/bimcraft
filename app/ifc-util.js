@@ -104,6 +104,23 @@ export function val(v) {
   return v;
 }
 
+/** The set `name` that `id` has itself, as { property: value }, or null. It is found through the engine's own reverse index (built
+ *  once, and again after an edit), so asking for one set reads no other element's relations (FX.1315). The same answer as
+ *  ModelWriter's readPset, which goes through every relation of the file for each new writer. */
+export function readOwnPset(api, mid, id, name) {
+  const rels = api.file ? api.file(mid).inverse('IFCRELDEFINESBYPROPERTIES', 'RelatedObjects').get(Number(id)) || []
+    : ids(api, mid, 'IFCRELDEFINESBYPROPERTIES').filter((rid) => (api.GetLine(mid, rid, false)?.RelatedObjects || []).some((h) => h.value === Number(id)));
+  for (const rid of rels) {
+    const d = api.GetLine(mid, rid, false)?.RelatingPropertyDefinition?.value;
+    const set = d ? api.GetLine(mid, d, false) : null;
+    if (!set || val(set.Name) !== name) continue;
+    const out = {};
+    for (const h of set.HasProperties || []) { const p = api.GetLine(mid, h.value, false); if (p?.Name) out[val(p.Name)] = val(p.NominalValue); }
+    return out;
+  }
+  return null;
+}
+
 const PREFIX = { EXA: 1e21, PETA: 1e18, TERA: 1e15, GIGA: 1e12, MEGA: 1e9, KILO: 1e6, HECTO: 1e5, DECA: 1e4, DECI: 100, CENTI: 10, MILLI: 1, MICRO: 1e-3, NANO: 1e-6 };
 
 /** mm per length unit of the file (project units; SI metre with prefix, or a conversion-based unit). */

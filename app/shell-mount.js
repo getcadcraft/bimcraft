@@ -12,7 +12,7 @@
  *   mountBimShell({ ifc, editor, model, mode, ... accessors }) → { host, changed }   changed(): call after any edit, undo, redo, open or save
  */
 import { ModelWriter } from './model-write.js';
-import { ids as idsOfType, val, deleteLine, lengthUnitMm } from './ifc-util.js';
+import { ids as idsOfType, val, deleteLine, lengthUnitMm, readOwnPset } from './ifc-util.js';
 import { assistantPrefs, ASSIST_KEY } from './host.js';
 import { t as tr } from './i18n.js';
 import { mountShellModules as mountCore } from './shell-mount-core.js';   // the doc's block, shared (0.11 PERF.74)
@@ -32,19 +32,11 @@ export function readShell(api, mid) {
   const out = { calcs: null, reasons: null, docinfo: null };
   const pid = projectId(api, mid);
   if (pid === null) return out;
-  for (const rid of idsOfType(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
-    const r = api.GetLine(mid, rid, false);
-    if (!(r?.RelatedObjects || []).some((h) => h.value === pid)) continue;
-    const d = r.RelatingPropertyDefinition?.value ? api.GetLine(mid, r.RelatingPropertyDefinition.value, false) : null;
-    if (!d || val(d.Name) !== SHELL_PSET) continue;
-    for (const h of d.HasProperties || []) {
-      const p = api.GetLine(mid, h.value, false), n = String(val(p?.Name) || ''), v = val(p?.NominalValue);
-      for (const [k, row] of Object.entries(KEYS)) {
-        if (n !== row || typeof v !== 'string' || v.length > MAX_JSON) continue;
-        try { const j = JSON.parse(v); if (j && typeof j === 'object') out[k] = j; } catch { /* a damaged row reads as no sheets */ }
-      }
-    }
-    break;
+  const set = readOwnPset(api, mid, pid, SHELL_PSET) || {};
+  for (const [k, row] of Object.entries(KEYS)) {
+    const v = set[row];
+    if (typeof v !== 'string' || v.length > MAX_JSON) continue;
+    try { const j = JSON.parse(v); if (j && typeof j === 'object') out[k] = j; } catch { /* a damaged row reads as no sheets */ }
   }
   return out;
 }
