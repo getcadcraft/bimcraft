@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * viewer-instances.js — the viewer's drawing of repeated elements (ifc-instances.js): one instanced mesh per shape and colour in a
+ * viewer-instances.js — the viewer's drawing of repeated elements (ifc-instances.js): one instanced mesh per shape and color in a
  * model, its edge lines and see-through copy, each placement shown, hidden or picked on its own. viewer3d.js keeps these apart from
  * its merged meshes; a feature that needs every triangle on the page (walk, measure, color by property, renders …) has the viewer
  * turn them into merged meshes first (Viewer3D.flatten).
@@ -127,7 +127,7 @@ function swap(list, size, a, b) {
   list.copyWithin(a * size, b * size, (b + 1) * size);
   list.set(spare.subarray(0, size), b * size);
 }
-/** Moves the placements to draw to the front of a mesh's lists (matrices, and any colours and keys alongside). → how many */
+/** Moves the placements to draw to the front of a mesh's lists (matrices, and any colors and keys alongside). → how many */
 function toFront(draw, mesh, keys) {
   const m = mesh.instanceMatrix.array, col = mesh.instanceColor?.array;
   let a = 0, b = draw.length - 1, moved = false;

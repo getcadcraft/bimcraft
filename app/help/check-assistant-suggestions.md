@@ -31,6 +31,8 @@ With these ticks the assistant can read the model and propose changes. The model
 
 To have an assistant that may edit ask only about bigger changes, choose **Balanced** under **How often the assistant asks** in the {{ui:Suggestions}} panel. See [How often the assistant asks](topic:assistants#how-often-the-assistant-asks-just-do-it-balanced-ask-me).
 
+An assistant working on your files without a window can be told to ask too, but a change it holds there does not arrive here: it is only reported to the assistant. See [Without a window](topic:assistants#without-a-window-scripts-and-the-command-line).
+
 ## 2. Get a first suggestion
 
 Switch to the 3D view first, with **3D** in the view bar under the drawing: that is where the drafts are drawn. Then connect an assistant in CadCraft Studio and ask it, for example, "draw a 6 by 4 meter room on Level 1". To practice without an assistant, choose **New building**, open the browser's console and run this script, which plays the assistant's part:
@@ -89,10 +91,27 @@ When an assistant shows a plan (a card with **Apply** and **Discard**) and you p
 - Under it, the Design checks are run again on the model. Findings that were not there before the plan, on an element the plan made or changed, are listed grouped by the check's title; click one to select the element and zoom to it. Only BimCraft's core checks run, with your own typed figures.
 - **Close** removes the receipt. A new plan from the assistant also replaces it. **Undo** still takes the whole batch back in one step.
 
+### What was made or changed is lit up
+
+In the 3D view, the elements the batch made are lit green and the elements it changed are lit ochre, drawn over whatever stands in front of them. Press **Clear highlight** on the card to remove the colors. They also go when you select something else, edit the model, or a new plan arrives. Removed elements and rooms have nothing to light.
+
+### Replay the build
+
+Press **Replay the build** on the card. The elements the batch made are hidden, then appear one step at a time while the view moves to each step. A line reads, for example, **Step 3 of 4: Wall, Door**, and names anything the step removed. A step with nothing to draw, such as one that only removes or changes data, is told together with the next one.
+
+- **Pause** holds the current step, **Resume** carries on, **Step** shows the next one and holds, and **Stop** ends the replay.
+- At the end, or on **Stop**, what is hidden, the view and your selection are as they were before.
+- Moving the view yourself (drag, wheel, a view preset) stops the replay and shows everything again; the view stays where you put it.
+- With reduced motion switched on in your system, the view jumps to each step instead of gliding.
+- A replay changes only what you see. Nothing is saved in the model or in a saved view. Leave Walk before you press it.
+
+This is not **Replay a steps file**, which makes changes in a model; see [Let an AI assistant work with your model](topic:assistants).
+
 The comparison is made in memory: nothing is saved by it and the model is not changed by the check.
 
 ## Good to know
 
 - Opening another file or reloading the page takes the list off the panel. What was waiting in a saved building is kept: see below.
-- If you edit the model while changes wait, the panel says they were suggested before your edit. Look before you accept.
+- If you edit the model while changes wait, the panel says they were suggested before your edit, and the assistant is told with its next result. Look before you accept.
+- A planned batch (the card with **Apply** and **Discard**) says out of date as soon as the model changes, and **Apply** is off with the reason. Ask for a new preview. See [When a preview or a suggestion goes out of date](topic:assistants#when-a-preview-or-a-suggestion-goes-out-of-date-in-the-lab).
 - A change that can no longer be made, for example because you deleted its wall, is marked as not applied; the others are still made.

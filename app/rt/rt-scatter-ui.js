@@ -14,6 +14,7 @@
  *   onScatter() — called after a set changed (rt-view hands the new lists to rt.setScatter)
  */
 import { scatter, cleanScatter, SCATTER_DEFAULTS } from './rt-scatter.js';
+import { lenBox } from '../render/len-box.js';
 import { buildScene, sceneHit } from '../compute/bvh-scene.js';
 import { basis } from '../render/looks.js';
 
@@ -103,14 +104,16 @@ export function createScatterPanel({ h, t, adapter, preset, view, onScatter }) {
       cb.addEventListener('change', upd); w.addEventListener('change', upd);
       items.append(h('label', { className: 'rt-scatter-item' }, cb, h('span', { text: S.itemName(e.slug, t) }), w));
     }
+    const metres = (i) => lenBox(i, { read: adapter.len, unit: 'm', refuse: (why) => { msg.textContent = why; } });   // MW.1780
     const nums = [
       ['density', t('rt.scatter.density'), 0.1, 0.001, 400], ['clearance', t('rt.scatter.clearance'), 0.1, 0, 100],
       ['rotate', t('rt.scatter.rotate'), 15, 0, 360], ['slope', t('rt.scatter.slope'), 5, 0, 90],
-    ].map(([k, label, step, min, max]) => { const i = numIn(s[k], step, min, max); i.addEventListener('change', () => set({ [k]: Number(i.value) })); return field(label, i); });
+    ].map(([k, label, step, min, max]) => { const i = numIn(s[k], step, min, max); if (k === 'clearance') metres(i); i.addEventListener('change', () => set({ [k]: Number(i.value) })); return field(label, i); });
     const s0 = numIn(s.scale[0], 0.1, 0.05, 20), s1 = numIn(s.scale[1], 0.1, 0.05, 20);
     const scaleUpd = () => set({ scale: [Number(s0.value), Number(s1.value)] });
     s0.addEventListener('change', scaleUpd); s1.addEventListener('change', scaleUpd);
     const h0 = numIn(s.height[0], 0.5, -1e6, 1e6), h1 = numIn(s.height[1], 0.5, -1e6, 1e6);
+    metres(h0); metres(h1);
     const hUpd = () => set({ height: [h0.value === '' ? null : Number(h0.value), h1.value === '' ? null : Number(h1.value)] });
     h0.addEventListener('change', hUpd); h1.addEventListener('change', hUpd);
     const tilt = h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(s.tilt) });

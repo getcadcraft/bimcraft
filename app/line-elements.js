@@ -8,7 +8,8 @@
  * and area boundary, upright reference plane, grid line. Drawing and model lines (and the grid lines of an imported file) are
  * `edgeOnly`: something to trim to, never changed. MW.660: an open drafting polyline is also listed once whole, `trimOnly`: Trim cuts
  * and extends it along its own path (Corner, Split, Offset and Align leave it alone). Runs and railings are paths: their own corners stay, and a trim works on the
- * path. Strip footings (made from the walls), ramps (their length follows the rise) and roof or face glazing are not line elements.
+ * path. MW.1183: a straight ramp (its run; a new one sets it by length) and a strip footing drawn along its own line are line elements
+ * too; a curved ramp is edgeOnly. The strip of a foundation made from the walls and roof or face glazing are not.
  *
  *   readLineElements(w, storeyId) → [{ kind, guid, id, storey, a, b, pts, t, tag?, edgeOnly? }]   runs: pts = [x, y, z] (slope applied)
  *   lineOf(el) → { a, b, half }
@@ -28,13 +29,16 @@ import { readBeams, remakeBeam, writeBeamIn } from './model-beams.js';
 import { readRuns, runVertices, sectionOf, setRunIn, placeRunIn, regenMep } from './mep-model.js';
 import { readRailings, setRailingIn, placeRailingIn } from './res-railing.js';
 import { readCurtains, setCurtainIn, copyCurtainIn } from './model-curtain.js';
+import { sliceTop } from './curtain-top.js';   // MW.1408: a system's top profile follows a trim and a split
 import { readBounds, changeBound, addBound } from './room-bounds.js';
 import { syncDerived } from './model-slabs.js';
 import { readRefPlanes, setRefPlaneIn, copyRefPlaneIn, readModelLines, linePoints3, localOf } from './model-workplane.js';
 import { readGrids, toPlan, changeGridAxisIn, moveGridAxes } from './model-grids.js';
 import { readDrafting, setLinePointsIn as changeDraftingIn, isUpright } from './drafting.js';
-import { fromPlane } from './workplane/plane.js';
+import { fromPlane, frame as makeFrame } from './workplane/plane.js';
 import { pinGuard } from './pin-core.js';
+import { readRamps, rampLayout, changeRampIn, writeRampIn, moveRampIn, xformRampIn, RAMP_DEFAULTS } from './model-ramps.js';   // MW.1183
+import { readFootings, writeFooting, regenStrips } from './model-footings.js';
 
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -75,6 +79,19 @@ export function readLineElements(w, storey) {
       out.push(el('curtain', c, P(fromPlane(c.frame, R.u0, R.v0)), P(fromPlane(c.frame, R.u1, R.v0)), { t: c.mullion.depth, parts: c.parts }));
     }
   });
+  safe(() => {   // MW.1183: ramps (a curved one only to trim to) and drawn strip footings
+    for (const r of readRamps(w)) {
+      if (r.storey !== storey) continue;
+      if (r.shape === 'curved') {
+        const L = rampLayout(r, r.riseUsed);
+        if (!L.error) out.push({ ...el('ramp', r, L.arrowPts[0], L.arrowPts[L.arrowPts.length - 1], { t: r.width, parts: r.parts, edgeOnly: true, curvedRamp: true }), pts: L.arrowPts });
+        continue;
+      }
+      const a = r.start, g = r.angle * Math.PI / 180;
+      out.push(el('ramp', r, a, [a[0] + Math.cos(g) * r.runUsed, a[1] + Math.sin(g) * r.runUsed], { t: r.width, parts: r.parts, mode: r.mode }));
+    }
+  });
+  safe(() => { for (const f of readFootings(w, storey)) if (f.kind === 'strip') out.push(el('footing', f, f.a, f.b, { t: f.width })); });
   safe(() => { for (const x of readBounds(w, storey)) out.push(el('separator', x, x.a, x.b)); });
   safe(() => {
     for (const r of readRefPlanes(w)) {
@@ -167,6 +184,7 @@ function along(r, lo, hi) {
 // ---- finding the element again inside a writer ----
 const find = (list, guid) => list.find((x) => x.guid === guid) || refuse('line.err.gone');
 const pin = (w, id) => pinGuard(w, id);
+export const RAMP_LEAST = 300;   // MW.1183: the least run either part of a split ramp keeps, mm
 /** A plan vector of a level as a model-mm vector (curtain systems and reference planes are held in model mm). */
 function worldVec(w, storey, d) {
   const L = localOf(w, storey), X = L.D([1, 0, 0]), Y = L.D([0, 1, 0]);   // the model axes seen from the level
@@ -189,7 +207,7 @@ function gridOver(lines, u0, u1, was0, was1, spacing) {
 export function setLines(changes) {
   const list = changes.map((c) => ({ el: { kind: c.el.kind, guid: c.el.guid, storey: c.el.storey, tag: c.el.tag, a: [...c.el.a], b: [...c.el.b] }, a: xy(c.a), b: xy(c.b), pts: c.pts ? c.pts.map((p) => [...p]) : null }));
   return op((w) => {
-    const walls = [], runStoreys = new Set(), roomStoreys = new Set(), made = [];
+    const walls = [], runStoreys = new Set(), roomStoreys = new Set(), stripStoreys = new Set(), made = [];
     for (const c of list) {
       const { kind, guid, storey } = c.el;
       if (kind === 'wall') { walls.push({ guid, a: c.a, b: c.b }); continue; }
@@ -220,8 +238,33 @@ export function setLines(changes) {
         pin(w, x.id);
         const P = localOf(w, storey).P, a0 = P(fromPlane(x.frame, R.u0, R.v0)), u = unit(a0, P(fromPlane(x.frame, R.u1, R.v0)));
         const at = (p) => R.u0 + (p[0] - a0[0]) * u[0] + (p[1] - a0[1]) * u[1];
-        const u0 = Math.min(at(c.a), at(c.b)), u1 = Math.max(at(c.a), at(c.b));
-        made.push(setCurtainIn(w, { ...x, outline: rect(u0, u1, R.v0, R.v1), linesU: gridOver(x.linesU, u0, u1, R.u0, R.u1, x.spacingU) }));
+        let u0 = Math.min(at(c.a), at(c.b)), u1 = Math.max(at(c.a), at(c.b)), frame = x.frame;
+        const off = (p) => Math.abs((p[0] - a0[0]) * u[1] - (p[1] - a0[1]) * u[0]);
+        if (Math.max(off(c.a), off(c.b)) > 0.5) {   // MW.1675: an end dragged off the line: the system turns about its other end
+          const b0 = P(fromPlane(x.frame, R.u1, R.v0));
+          let [s, e] = [c.a, c.b];
+          if ((e[0] - s[0]) * u[0] + (e[1] - s[1]) * u[1] < 0) [s, e] = [e, s];
+          const len = dist(s, e);
+          if (!(len > 1)) refuse('line.err.gone');
+          const keepEnd = dist(e, b0) < dist(s, a0), fixed = keepEnd ? e : s, uf = keepEnd ? R.u1 : R.u0;
+          const d = worldVec(w, storey, [(e[0] - s[0]) / len, (e[1] - s[1]) / len]);
+          const o0 = P(x.frame.o), move = worldVec(w, storey, [fixed[0] - o0[0], fixed[1] - o0[1]]);
+          const y = x.frame.y, cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+          const sign = cross(x.frame.x, y).reduce((t, v, i) => t + v * x.frame.n[i], 0) >= 0 ? 1 : -1;
+          frame = makeFrame([x.frame.o[0] + move[0] - d[0] * uf, x.frame.o[1] + move[1] - d[1] * uf, x.frame.o[2]], cross(d, y).map((v) => v * sign), d);
+          u0 = keepEnd ? R.u1 - len : R.u0; u1 = keepEnd ? R.u1 : R.u0 + len;
+        }
+        made.push(setCurtainIn(w, { ...x, frame, outline: rect(u0, u1, R.v0, R.v1), linesU: gridOver(x.linesU, u0, u1, R.u0, R.u1, x.spacingU), topProfile: sliceTop(x.topProfile, u0 - R.u0, u1 - R.u0) }));
+      } else if (kind === 'ramp') {   // MW.1183: the new ends set its length; the rise stays
+        const r = find(readRamps(w), guid);
+        let angle = Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]) * 180 / Math.PI;
+        if (Math.abs(((angle - r.angle) % 360 + 540) % 360 - 180) < 1e-4) angle = r.angle;
+        made.push(changeRampIn(w, guid, { start: c.a, angle, mode: 'length', length: dist(c.a, c.b) }).id);
+      } else if (kind === 'footing') {
+        const f = find(readFootings(w), guid);
+        pin(w, f.id);
+        made.push(writeFooting(w, { ...f, a: c.a, b: c.b }));
+        stripStoreys.add(f.storey);
       } else if (kind === 'separator') {
         pin(w, find(readBounds(w), guid).id);
         const x = changeBound(w, guid, { a: c.a, b: c.b });
@@ -241,6 +284,7 @@ export function setLines(changes) {
     if (walls.length) made.push(...reshapeWallsIn(w, walls).ids);
     for (const st of runStoreys) regenMep(w, st);
     for (const st of roomStoreys) syncDerived(w, st);
+    for (const st of stripStoreys) regenStrips(w, st);
     return { id: made[0] ?? null, ids: made };
   });
 }
@@ -262,8 +306,9 @@ export function splitLine(e, s) {
       if (x.bulge) refuse('line.err.split.curved');
       pin(w, x.id);
       const p = cut(x.a, x.b, 100);
-      first = remakeBeam(w, { ...x, b: p, cutB: '' });
-      second = writeBeamIn(w, { ...x, guid: undefined, a: p, cutA: '' });
+      const at = Math.hypot(p[0] - x.a[0], p[1] - x.a[1]);   // MW.1227: each blockout stays where it is, on the side its middle is
+      first = remakeBeam(w, { ...x, b: p, cutB: '', blockouts: x.blockouts.filter((o) => o.along < at) });
+      second = writeBeamIn(w, { ...x, guid: undefined, a: p, cutA: '', blockouts: x.blockouts.filter((o) => o.along >= at).map((o) => ({ ...o, along: o.along - at })) });
     } else if (E.kind === 'pipe' || E.kind === 'duct') {
       const r = find(readRuns(w), guid);
       pin(w, r.id);
@@ -276,10 +321,14 @@ export function splitLine(e, s) {
       const t = (s - s0) / dist(V[i], V[i + 1]), p = V[i].map((v, k) => v + (V[i + 1][k] - v) * t);
       const one = [...V.slice(0, i + 1), p].filter((q, k, l) => !k || dist3(q, l[k - 1]) > 0.5), two = [p, ...V.slice(i + 1)].filter((q, k, l) => !k || dist3(q, l[k - 1]) > 0.5);
       const s3 = len3(one);
-      setRunIn(w, { ...r, ...along(r, 0, s3), points: stored(one, r.slope), ends: [r.ends?.[0] || null, null] });
+      // MW.1240: a declared change of material stays with its end; the new ends at the cut carry none
+      const mark = (end) => (r.matChange === end || r.matChange === 'both' ? { matChange: end, coupling: r.coupling } : { matChange: '', coupling: '' });
+      // MW.1239: an indirect discharge mark stays with its end too
+      const open = (end) => ({ indirect: r.indirect === end || r.indirect === 'both' ? end : '' });
+      setRunIn(w, { ...r, ...along(r, 0, s3), ...mark('first'), ...open('first'), points: stored(one, r.slope), ends: [r.ends?.[0] || null, null] });
       const { id, parts, guid: g0, storey: st, ...rest } = r;
       void id; void parts; void g0;
-      const made = placeRunIn(w, { ...rest, ...along(r, s3, len3(V)), storey: w.guidOf(st), points: stored(two, r.slope), ends: [null, r.ends?.[1] || null], guid: w.gid() });
+      const made = placeRunIn(w, { ...rest, ...along(r, s3, len3(V)), ...mark('second'), ...open('second'), storey: w.guidOf(st), points: stored(two, r.slope), ends: [null, r.ends?.[1] || null], guid: w.gid() });
       const after = readRuns(w);
       const newGuid = [...made.made.keys()][0];
       return { id: after.find((x) => x.guid === newGuid)?.parts[0] ?? null, ids: [...(after.find((x) => x.guid === guid)?.parts || []), ...made.ids] };
@@ -301,9 +350,33 @@ export function splitLine(e, s) {
       if (!R) refuse('line.err.gone');
       pin(w, x.id);
       if (!(s >= 100 && s <= R.u1 - R.u0 - 100)) refuse('line.err.split.end');
-      const um = R.u0 + s, side = (u0, u1) => ({ outline: rect(u0, u1, R.v0, R.v1), linesU: x.linesU.filter((l) => l.at > u0 + 1 && l.at < u1 - 1) });
-      second = copyCurtainIn(w, { ...x, ...side(um, R.u1) }, w.gid());
-      first = setCurtainIn(w, { ...x, ...side(R.u0, um) });
+      const um = R.u0 + s, side = (u0, u1) => ({ outline: rect(u0, u1, R.v0, R.v1), linesU: x.linesU.filter((l) => l.at > u0 + 1 && l.at < u1 - 1), topProfile: sliceTop(x.topProfile, u0 - R.u0, u1 - R.u0) });
+      // MW.1675: each half keeps the corner settings of the outer end it has
+      second = copyCurtainIn(w, { ...x, ...side(um, R.u1), cornerSet: [null, x.cornerSet[1]] }, w.gid());
+      first = setCurtainIn(w, { ...x, ...side(R.u0, um), cornerSet: [x.cornerSet[0], null] });
+    } else if (E.kind === 'ramp') {   // MW.1183: the first ends and the second starts at the height the ramp has there
+      const r = find(readRamps(w), guid);
+      pin(w, r.id);
+      if (r.shape === 'curved') refuse('line.err.ramp.curved');
+      const L = rampLayout(r, r.riseUsed);
+      if (L.error) refuse(L.error);
+      if (!(s >= RAMP_LEAST && s <= L.run - RAMP_LEAST)) refuse('line.err.ramp.split.end');
+      if (L.pieces.some((q) => q.kind === 'landing' && s > q.s0 + 0.5 && s < q.s1 - 0.5)) refuse('line.err.ramp.split.landing');
+      const q = L.pieces.find((x) => x.kind === 'flight' && s <= x.s1 + 0.5);
+      const z = q.z0 + (q.z1 - q.z0) * Math.max(0, Math.min(1, (s - q.s0) / (q.s1 - q.s0)));
+      const at = L.P(s, 0);
+      const { id, parts, storey: st, guid: g0, ...rest } = r;
+      void parts; void g0;
+      second = writeRampIn(w, { ...RAMP_DEFAULTS, ...rest, storey: w.guidOf(st), guid: w.gid(), start: at, mode: 'length', length: L.run - s, rise: r.riseUsed - z, base: (r.base || 0) + z }).id;
+      first = changeRampIn(w, guid, { mode: 'length', length: s, rise: z, topLevel: '' }).id;
+      void id;
+    } else if (E.kind === 'footing') {
+      const f = find(readFootings(w), guid);
+      pin(w, f.id);
+      const p = cut(f.a, f.b, f.width);
+      second = writeFooting(w, { ...f, id: null, guid: undefined, a: p, b: f.b });
+      first = writeFooting(w, { ...f, b: p });
+      regenStrips(w, f.storey);
     } else if (E.kind === 'separator') {
       const x = find(readBounds(w), guid);
       pin(w, x.id);
@@ -356,6 +429,12 @@ export function offsetLine(e, d) {
     } else if (E.kind === 'curtain') {
       const x = find(readCurtains(w), guid);
       id = copyCurtainIn(w, { ...x, frame: shiftFrame(x.frame, worldVec(w, storey, step)) }, w.gid());
+    } else if (E.kind === 'ramp') {   // MW.1183
+      id = xformRampIn(w, guid, { pt: (p) => [p[0] + step[0], p[1] + step[1]], ang: (a) => a, flip: false }, w.gid()).id;
+    } else if (E.kind === 'footing') {
+      const f = find(readFootings(w), guid);
+      id = writeFooting(w, { ...f, id: null, guid: undefined, a: [f.a[0] + step[0], f.a[1] + step[1]], b: [f.b[0] + step[0], f.b[1] + step[1]] });
+      regenStrips(w, f.storey);
     } else if (E.kind === 'separator') {
       const x = find(readBounds(w), guid);
       id = addBound(w, { storey: x.storey, kind: x.kind, scheme: x.scheme, a: [x.a[0] + step[0], x.a[1] + step[1]], b: [x.b[0] + step[0], x.b[1] + step[1]] }).id;
@@ -369,7 +448,7 @@ export function offsetLine(e, d) {
 }
 
 export function moveLinesIn(w, moves) {
-  const runStoreys = new Set(), roomStoreys = new Set(), made = [];
+  const runStoreys = new Set(), roomStoreys = new Set(), stripStoreys = new Set(), made = [];
   for (const m of moves) {
     const { kind, guid, storey } = m.el, d = [m.dx, m.dy], mv = (p) => (p.length > 2 ? [p[0] + d[0], p[1] + d[1], p[2]] : [p[0] + d[0], p[1] + d[1]]);
     if (kind === 'beam') {
@@ -390,6 +469,14 @@ export function moveLinesIn(w, moves) {
       const x = find(readCurtains(w), guid);
       pin(w, x.id);
       made.push(setCurtainIn(w, { ...x, frame: shiftFrame(x.frame, worldVec(w, storey, d)) }));
+    } else if (kind === 'ramp') {   // MW.1183: its shape stays
+      pin(w, find(readRamps(w), guid).id);
+      made.push(moveRampIn(w, guid, d[0], d[1]));
+    } else if (kind === 'footing') {
+      const f = find(readFootings(w), guid);
+      pin(w, f.id);
+      made.push(writeFooting(w, { ...f, a: mv(f.a), b: mv(f.b) }));
+      stripStoreys.add(f.storey);
     } else if (kind === 'separator') {
       const x = find(readBounds(w), guid);
       pin(w, x.id);
@@ -406,6 +493,7 @@ export function moveLinesIn(w, moves) {
   }
   for (const st of runStoreys) regenMep(w, st);
   for (const st of roomStoreys) syncDerived(w, st);
+  for (const st of stripStoreys) regenStrips(w, st);
   return made;
 }
 export function moveLines(moves) {

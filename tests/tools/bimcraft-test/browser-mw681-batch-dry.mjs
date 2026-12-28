@@ -14,7 +14,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 
-const browser = await launch({ webgl: true });
+// ip=<the server holding this lab> spki=<its certificate's key hash>: for when the public name points elsewhere and the lab has a test certificate
+const arg = (n) => process.argv.find((x) => x.startsWith(n + '='))?.slice(n.length + 1), ip = arg('ip'), spki = arg('spki');
+const browser = await launch({ webgl: true, ...(ip && process.env.CC_GPU_REMOTE === '1' ? { args: ['--host-resolver-rules=MAP getcadcraft.com ' + ip, ...(spki ? ['--ignore-certificate-errors-spki-list=' + spki] : [])] } : {}) });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await ctx.addCookies(labCookie());
@@ -31,7 +33,13 @@ try {
     await page.evaluate(() => window.bimcraftControl.configure({ enabled: true, groups: ['read', 'edit'] }));
   };
   await open('tools/bimcraft-test/mw681-empty.ifc');   // a new building: two levels, nothing drawn
-  const rpc = (method, params) => page.evaluate(([m, p]) => window.bimcraftControl.handle({ jsonrpc: '2.0', id: 1, method: m, params: p }, 'mw681', { name: 'Test script', version: '1' }), [method, params]);
+  const once = (method, params) => page.evaluate(([m, p]) => window.bimcraftControl.handle({ jsonrpc: '2.0', id: 1, method: m, params: p }, 'mw681', { name: 'Test script', version: '1' }), [method, params]);
+  // the app says it is busy for a moment after a file is opened: ask again, as its message says
+  const rpc = async (method, params) => {
+    let r = await once(method, params);
+    for (let i = 0; i < 90 && /opening or saving a file/.test(r?.result?.content?.[0]?.text || ''); i++) { await page.waitForTimeout(1000); r = await once(method, params); }
+    return r;
+  };
   const call = async (name, args) => (await rpc('tools.call', { name, arguments: args })).result;
   const val = async (name, args) => (await call(name, args))?.structuredContent;
   const state = async () => {

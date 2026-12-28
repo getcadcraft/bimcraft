@@ -10,6 +10,7 @@ import { t } from './i18n.js';
 import { getDisplayUnits, fmtPaper } from './model-units.js';   // GH.3-A: a layout's size in the display unit
 import { openBundle, layerIndex, viewPlan, viewTree, storeyGuids } from './bundle-open.js';
 import { groupProps } from './prop-map.js';
+import { changedNotice } from './checksum/notice.js';
 
 const ERR = ['notzip', 'zip64', 'broken', 'toomany', 'nomanifest', 'json', 'format', 'version', 'depth', 'model', 'nomodel', 'toolarge', 'encrypted', 'method'];
 const KIND_ICON = { plan: 'bi-grid-3x3', section: 'bi-distribute-vertical', elevation: 'bi-building', interior_elevation: 'bi-door-open', detail: 'bi-zoom-in', worksheet: 'bi-file-earmark', '3d': 'bi-box', document_3d: 'bi-box', schedule: 'bi-table', list: 'bi-list-ul', other: 'bi-eye' };
@@ -44,6 +45,7 @@ export function mountBundle(ctx) {
     render();
     const n = m.views.length, k = m.layouts.length;
     ctx.status(t('bundle.opened', { file: file.name, views: t('bundle.n.views', { n, count: num(n) }), layouts: t('bundle.n.layouts', { n: k, count: num(k) }) }), false, true);
+    if (b.changed) ctx.status(b.changed, true);   // MW.1726
   }
 
   /** Open (or open again, after a layout's DWG took the stage) the bundle's model. */
@@ -52,6 +54,7 @@ export function mountBundle(ctx) {
     try { data = await b.index.read(b.manifest.model.file); } catch (e) { throw Object.assign(new Error(bundleError(e, b.file.name)), { userFacing: true }); }
     try { await adoptFromBundle(b.index); } catch (e) { /* pictures missing: Problems says so */ }   // 0.8 D8.8: the bundle's pictures/ files, before the model reads its references
     try { await adoptHandover(b.index); } catch (e) { /* a handover file missing: its record says it is not loaded */ }   // 0.10 BK.114
+    b.changed = await changedNotice(data, b.file.name);   // MW.1726
     await ctx.openModel(data, new File([data], b.manifest.model.file.split('/').pop()));
   }
 

@@ -67,6 +67,8 @@ const SPEC = {
   sunshades: [C('mark'), C('level', 'text', null, 'level'), C('kind'), C('width', 'length', 0, null, false), C('size', 'length', 1, null, false), C('needed', 'length', 2, null, false), C('shaded'), C('sun', 'text', null, null, false)],
   // MW.152 floor falls: floor, level, drains, fall, thickness at the drains, thickest, area, volume
   floorfalls: [C('floor', 'text', null, 'type'), C('level', 'text', null, 'level'), C('drains'), C('fall'), C('atdrain', 'length', 0, null, false), C('thickest', 'length', 1, null, false), C('area', 'area', 2), C('volume', 'volume', 3)],
+  // MW.1655 ground regions: name, kind, material, area, area on the slope, volume
+  groundregions: [C('name', 'text', null, 'type'), C('kind'), C('material'), C('area', 'area', 0), C('slope', 'area', 1), C('volume', 'volume', 2)],
   beamlengths: [C('order', 'length', 0, null, false), C('count', 'count', 1), C('length', 'length', 2)],
   walltakeoff: [C('type', 'text', null, 'type'), C('unit'), C('mortar'), C('count', 'count', 0), C('length', 'length', 1), C('net', 'area', 2), C('rate'), C('amount'), C('per'), C('units'), C('mortarvolume'), C('lintels', 'count', 6), C('lintellength', 'length', 7)],
 };
@@ -262,7 +264,13 @@ export function layOut(table, layout, { units, t, project = '', standard = offic
     table = g.table; layout = g.layout;
   }
   const s = withStandard(layout || {}, standard, table);
-  const laid = applyLayout(table, s.layout, { fmt: fmtOf(units), words: { total: t('model.sch.total'), subtotal: t('sched.subtotal'), none: t('sched.novalue') }, vars: { ...Object.fromEntries(Object.entries(info).map(([k, v]) => ['@' + k, v])), schedule: table.title, project } });
+  // MW.1259: a schedule whose total is a count line ("12 doors") words it again for the rows a filter lists
+  const countLine = table.total && table.total[0] === t('model.sch.count', { n: table.rows.length }) ? (n) => t('model.sch.count', { n }) : undefined;
+  const laid = applyLayout(table, s.layout, { fmt: fmtOf(units), words: { total: t('model.sch.total'), subtotal: t('sched.subtotal'), none: t('sched.novalue'), count: countLine }, vars: { ...Object.fromEntries(Object.entries(info).map(([k, v]) => ['@' + k, v])), schedule: table.title, project } });
+  // MW.1259: a filtered schedule says so under its table, on a sheet as in the panel
+  const said = (s.layout.filters || []).map((f) => ({ f, j: table.cols.findIndex((c) => c.id === f.column) })).filter((x) => x.j >= 0)
+    .map(({ f, j }) => t(f.op === 'notOneOf' ? 'sched.filter.said.not' : 'sched.filter.said.one', { column: table.head[j], values: f.values.map((v) => v || t('sched.novalue')).join('; ') }));
+  if (said.length) laid.note = [laid.note, t('sched.filter.said', { rules: said.join(' · ') })].filter(Boolean).join(' ');
   return { laid, from: s.from, layout: s.layout };
 }
 /** A laid-out schedule in the shape the panel, the sheets and the CSV take. `laid` stays on it for the figure links. */

@@ -139,17 +139,22 @@ export function planHull(body) {
   return [...lo.slice(0, -1), ...up.slice(0, -1)].map((q) => [r2(q[0]), r2(q[1])]);
 }
 
-/** The line an in-line family sits on: its two ports must be of one kind, face away from each other, on one line. */
-export function inlineFrame(fam) {
-  if (!fam || fam.ports.length !== 2) return { ok: false, error: 'mep.oem.err.twoports' };
-  const [p, q] = fam.ports;
+/** MW.1701: the line two connections sit on: of one kind, facing away from each other, on one line. p, q = { kind, at: [x, y, z], axis }.
+ *  One test for a family on a run and for a unit that cuts a run (mep/place-inline.js). */
+export function portFrame(p, q) {
   if (p.kind !== q.kind) return { ok: false, error: 'mep.oem.err.samekind' };
-  const a = [p.x, p.y, p.z], b = [q.x, q.y, q.z], L = len(sub(b, a));
+  const a = p.at.slice(), b = q.at.slice(), L = len(sub(b, a));
   if (!(L >= 1)) return { ok: false, error: 'mep.oem.err.apart' };
   const ex = norm(sub(b, a));
   // each port faces out of the body along the line (within about 3 degrees)
   if (dot(p.axis, ex) > -0.9986 || dot(q.axis, ex) < 0.9986) return { ok: false, error: 'mep.oem.err.inline' };
   return { ok: true, a, b, ex, L, kind: p.kind };
+}
+/** The line an in-line family sits on: its two ports must be of one kind, face away from each other, on one line. */
+export function inlineFrame(fam) {
+  if (!fam || fam.ports.length !== 2) return { ok: false, error: 'mep.oem.err.twoports' };
+  const [p, q] = fam.ports;
+  return portFrame({ kind: p.kind, at: [p.x, p.y, p.z], axis: p.axis }, { kind: q.kind, at: [q.x, q.y, q.z], axis: q.axis });
 }
 /** Put an in-line family on a run: its first port at `at`, its line along `d` (unit), its own Z as near `up` as it can be. */
 export function placeInline(fam, at, d, up = [0, 0, 1]) {

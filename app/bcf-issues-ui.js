@@ -6,9 +6,18 @@
  * MW.235: the fields (person, due date, priority, labels, type), editing, the filters, several views per issue, BCF 2.1 or 3.0 and
  * Make issues (ST.issuesApi.make(items), called by Check against IDS and the clash results). The rules are in issue-fields.js.
  */
+import { ModelWriter } from './model-write.js';   // MW.1639
+import { readResponsibilities } from './responsibilities.js';
+import { partyControl, lockLine, forPartyChoice } from './party-ui.js';
+import { filterTopics } from './party-copy.js';
+import { isOthers, partyName } from './party-private.js';
+import { tw } from './party-words.js';
 import { toIfcPoint, toIfcDir, newGuid, fromIfcPoint, fromIfcDir, writeBcf, readBcf, dueDay, dueStamp } from './bcf.js';
 import { isLate, peopleOf, labelsOf, statusesOf, filterSort, editTopic, addView, removeView, moveView, mergeMade } from './issue-fields.js';
 import { t } from './i18n.js';
+import { bcfIn, bcfOut, mergeTopics } from './issue-markups.js';   // MW.1659: markups drawn over an issue's views
+import { mountIssueMarkups } from './issue-markups-ui.js';
+import { kw } from './issue-markups-words.js';
 import { MAX_PLANES, planeFromPoint } from './section-volume.js';
 import { el } from './ui-util.js';
 import * as WebIFC from './ifc/api.js';
@@ -69,6 +78,12 @@ export function mountBcfIssues(ctx) {
     const vp = tp0.viewpoints[ST.issueView];
     ST.currentIssue = tp0.guid;
     if (!vp) { renderIssues(); return; }
+    if (vp.view2d) {   // MW.1659: a view of a sheet, plan, section or elevation
+      MK.showView(vp.view2d).then((ok) => { if (!ok) status(kw('mk.view.gone'), true); });
+      renderIssues();
+      return;
+    }
+    window.bimcraftElevEdit?.close?.();
     ST.modelUi?.need3d?.();   // a view is a camera of the 3D view
     const C = frameC(), idx = guidIndex();
     let missing = 0;
@@ -184,7 +199,7 @@ export function mountBcfIssues(ctx) {
       keepAuthor(who.value.trim());   // SI.9: the account's own name is not kept as a typed one
       addLabel(d);
       const now = nowIso();
-      const vp = captureViewpoint();
+      const vp = MK.capture2d(captureViewpoint());   // MW.1659: a 2D view on screen is what is captured
       const f = fieldsOf(d, null);
       const tp = { guid: newGuid(), ...f, type: f.type || 'Issue', author: who.value.trim() || accountName() || 'BimCraft', created: now, comments: [], viewpoints: [vp] };
       if (f.description) tp.comments.push({ guid: newGuid(), date: now, author: tp.author, text: f.description, viewpoint: vp.guid });
@@ -205,20 +220,37 @@ export function mountBcfIssues(ctx) {
     ST.madeUndo = null;
     renderIssues();
   }
+  // MW.1639: who an issue or a comment is private to; another party's is shown read only
+  const writer = () => (ST.editor?.mid != null ? new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid) : null);
+  const marked = (next) => put({ ...next, modified: nowIso(), modifiedAuthor: me().author });
+  function privacyRows(tp) {
+    const rows = [];
+    const whole = partyControl({ writer, value: tp.privateTo || '', status, label: tw('party.issue'), attr: 'data-party-issue', onChange: (p) => { const next = { ...tp }; if (p) next.privateTo = p; else delete next.privateTo; marked(next); } });
+    if (whole) rows.push(whole);
+    const list = (tp.comments || []).map((c, i) => {
+      const box = partyControl({ writer, value: c.privateTo || '', status, label: tw('party.comment'), attr: 'data-party-comment', onChange: (p) => { const comments = tp.comments.map((x, k) => { if (k !== i) return x; const y = { ...x, guid: x.guid || newGuid() }; if (p) y.privateTo = p; else delete y.privateTo; return y; }); marked({ ...tp, comments }); } });
+      return box ? el('li', {}, el('p', { className: 'bc-sub' }, (c.author || '?') + ': ' + c.text), box) : null;
+    }).filter(Boolean);
+    if (list.length) rows.push(el('ul', { className: 'bc-issue-views', 'data-party-comments': '' }, list));
+    return rows;
+  }
+  const othersIssue = (tp) => { const w = tp.privateTo ? writer() : null; return !!w && isOthers(w, tp.privateTo); };
   function editForm(tp) {
     const d = ST.issueDraft;
+    if (othersIssue(tp)) return el('div', { className: 'bc-issue-form', 'data-bcf-edit-form': tp.guid }, lockLine(writer(), tp.privateTo), el('p', { className: 'bc-muted' }, tw('party.readonly', { name: partyName(writer(), tp.privateTo) })), ...privacyRows(tp).slice(1));
     const views = el('ul', { className: 'bc-issue-views', 'data-bcf-views': '' }, tp.viewpoints.map((v, i) => {
       const small = (attr, icon, label, onClick, disabled = false) => el('button', { type: 'button', className: 'bc-forget btn-icon-cc', [attr]: String(i), title: label, 'aria-label': label, disabled, onClick }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }));
       return el('li', {},
-        el('button', { type: 'button', className: 'bc-linkbtn', 'data-bcf-view-show': String(i), onClick: () => showIssue(tp, i) }, t('bcf.views.one', { i: i + 1 })),
+        el('button', { type: 'button', className: 'bc-linkbtn', 'data-bcf-view-show': String(i), onClick: () => showIssue(tp, i) }, t('bcf.views.one', { i: i + 1 }) + (v.view2d ? ': ' + v.view2d.name : '')),
         small('data-bcf-view-up', 'bi-arrow-up', t('bcf.views.up', { i: i + 1 }), () => { ST.issueView = i - 1; put(moveView(tp, i, -1, me())); }, i === 0),
         small('data-bcf-view-down', 'bi-arrow-down', t('bcf.views.down', { i: i + 1 }), () => { ST.issueView = i + 1; put(moveView(tp, i, 1, me())); }, i === tp.viewpoints.length - 1),
         small('data-bcf-view-remove', 'bi-x', t('bcf.views.remove', { i: i + 1 }), () => { ST.issueView = 0; put(removeView(tp, i, me())); }));
     }));
     const form = el('form', { className: 'bc-issue-form', 'data-bcf-edit-form': tp.guid }, ...fieldRows(d, t('bcf.f.description')),
+      ...privacyRows(tp),
       el('p', { className: 'bc-h' }, t('bcf.views.head', { n: tp.viewpoints.length })), views,
       el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bcf-view-add': '', onClick: () => {
-        const next = addView(tp, captureViewpoint(), me());
+        const next = addView(tp, MK.capture2d(captureViewpoint()), me());
         ST.currentIssue = tp.guid; ST.issueView = next.viewpoints.length - 1;
         put(next);
         status(t('bcf.views.added', { i: next.viewpoints.length, title: tp.title || t('bcf.untitled') }));
@@ -264,20 +296,22 @@ export function mountBcfIssues(ctx) {
       day ? el('span', { 'data-issue-due': day }, t('bcf.due', { date: day })) : null,
       late ? el('span', { className: 'bc-chip bc-chip-late', 'data-issue-late': '' }, t('bcf.late')) : null,
       tp.priority ? el('span', { 'data-issue-priority': tp.priority }, t('bcf.priority', { p: priorityLabel(tp.priority) })) : null,
-      ...(tp.labels || []).map((l) => el('span', { className: 'bc-chip', 'data-issue-label': l }, l))].filter(Boolean);
+      ...(tp.labels || []).map((l) => el('span', { className: 'bc-chip', 'data-issue-label': l }, l)),
+      tp.privateTo && writer() ? lockLine(writer(), tp.privateTo) : null].filter(Boolean);
     const step = (by, attr, icon, label) => el('button', { type: 'button', className: 'bc-forget btn-icon-cc', [attr]: '', title: label, 'aria-label': label, disabled: at + by < 0 || at + by >= tp.viewpoints.length, onClick: () => showIssue(tp, at + by) }, el('i', { className: 'bi ' + icon, 'aria-hidden': 'true' }));
     return el('li', {}, el('div', { className: 'bc-issue' + (current ? ' is-current' : '') + (late ? ' is-late' : ''), 'data-issue': tp.guid },
       snap ? el('img', { src: pictureOf(snap), alt: '' }) : el('span', { className: 'bc-issue-noimg', 'aria-hidden': 'true' }),
       el('div', {}, el('p', { className: 'bc-issue-title' }, el('button', { type: 'button', className: 'bc-linkbtn', 'data-issue-title': tp.guid, onClick: () => showIssue(tp) }, tp.title || t('bcf.untitled'))),
         el('p', { className: 'bc-issue-meta' }, statusLabel(tp.status) + ' · ' + t('bcf.meta', { author: tp.author || '?', date: (tp.created || '').slice(0, 10) })),   // i18n-ignore: a separator
         facts.length ? el('p', { className: 'bc-issue-meta bc-issue-facts' }, facts) : null,
+        current && tp.viewpoints.some((v) => v.view2d) ? el('p', { className: 'bc-issue-meta', 'data-issue-views2d': '' }, tp.viewpoints.map((v, i) => (v.view2d ? el('button', { type: 'button', className: 'bc-linkbtn', 'data-issue-view2d': v.view2d.key, onClick: () => showIssue(tp, i) }, v.view2d.name) : null)).filter(Boolean)) : null,   // MW.1659
         el('p', { className: 'bc-issue-btns' },
           el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-issue-show', 'data-issue-show': tp.guid, onClick: () => showIssue(tp) }, t('bcf.show')),
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-issue-edit': tp.guid, 'aria-expanded': String(editing), onClick: () => { ST.issueDraft = editing ? null : draftOf(tp); renderIssues(); } }, t('bcf.edit'))),
         current && tp.viewpoints.length > 1 ? el('p', { className: 'bc-issue-step', 'data-issue-step': String(at) }, step(-1, 'data-view-prev', 'bi-chevron-left', t('bcf.views.prev')), el('span', {}, t('bcf.views.n', { i: at + 1, n: tp.viewpoints.length })), step(1, 'data-view-next', 'bi-chevron-right', t('bcf.views.next'))) : null),
       el('button', { type: 'button', className: 'bc-forget btn-icon-cc', 'aria-label': t('bcf.delete', { title: tp.title }), title: t('bcf.delete', { title: tp.title }), onClick: () => {
         ST.issues = ST.issues.filter((x) => x !== tp); ST.madeUndo = null; if (ST.issueDraft?.guid === tp.guid) ST.issueDraft = null; renderIssues();
-      } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))), editing ? editForm(tp) : null);
+      } }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))), current ? MK.row() : null, editing ? editForm(tp) : null);   // MW.1659: the Markup row under the chosen issue
   }
 
   const bcfVersion = () => { try { return localStorage.getItem('bimcraft.bcf.version') === '3.0' ? '3.0' : '2.1'; } catch (e) { return ST.bcfVersion || '2.1'; } };
@@ -293,6 +327,11 @@ export function mountBcfIssues(ctx) {
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bcf-open': '', onClick: () => ui.bcfInput.click() }, t('bcf.open')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bcf-save': '', disabled: !ST.issues.length, onClick: () => guard(saveIssues) }, t('bcf.save', { n: ST.issues.length })),
         version)];
+    {   // MW.1639: "For party" for the issue file: private issues and comments of others are left out
+      const choice = forPartyChoice(writer(), 'data-party-bcf');
+      const sel = choice.row?.querySelector('select');
+      if (sel) { sel.value = ST.bcfForParty || ''; sel.addEventListener('change', () => { ST.bcfForParty = sel.value; }); kids.push(el('p', {}, choice.row)); }
+    }
     if (ST.madeUndo) kids.push(el('p', { className: 'bc-note', 'data-bcf-made': '' }, ST.madeUndo.said + ' ',
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-bcf-made-undo': '', onClick: undoMade }, t('bcf.made.undo'))));
     if (ST.issueForm) kids.push(newForm());
@@ -304,6 +343,8 @@ export function mountBcfIssues(ctx) {
       kids.push(el('ul', { className: 'bc-issues', 'data-issue-list': '' }, shown.map(issueRow)));
     }
     ui.issues.replaceChildren(...kids);
+    MK.save();   // MW.1659: the issues are kept in the model
+    MK.refreshRows();
   }
 
   // ---- Make issues (from Check against IDS and the clash results)
@@ -357,14 +398,28 @@ export function mountBcfIssues(ctx) {
     if (!ST.madeUndo || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || e.target.closest('input, textarea, select')) return;
     e.preventDefault(); e.stopPropagation(); undoMade();
   });
-  ST.issuesApi = { make };
+  /** 0.16 MW.1586: findings ([{ title, description, guids }]) saved as a BCF file of their own, one topic each with a view of its elements; the Issues list is not changed. → { n, file } | null */
+  async function saveBcfOf(items, what) {
+    if (ST.mode !== 'ifc' || !ST.model || !items.length) return null;
+    ST.modelUi?.need3d?.();
+    const now = new Date().toISOString(), who = me().author;
+    const topics = whileFraming(() => items.map((it) => { const vp = viewOn(it.guids); return { guid: newGuid(), title: it.title, description: it.description, status: 'Open', type: 'Issue', author: who, created: now, comments: [], viewpoints: vp ? [vp] : [{ guid: newGuid(), selection: it.guids }] }; }));
+    const file = String(models[0]?.name || ST.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '') + ' ' + String(what).replace(/[\\/:*?"<>|]+/g, ' ') + '.bcf'; // i18n-ignore: file name of the saved BCF
+    const proj = ST.ifc.api.GetLineIDsWithType(ST.model.modelID, WebIFC.IFCPROJECT), projGuid = proj.size() ? ST.ifc.api.GetLine(ST.model.modelID, proj.get(0)).GlobalId?.value : null;
+    download(file, await writeBcf({ topics: bcfOut(topics), file: { name: models[0]?.name || ST.ifcName, ifcProject: projGuid, date: null }, version: bcfVersion() }), 'application/octet-stream');
+    return { n: topics.length, file };
+  }
+  ST.issuesApi = { make, saveBcf: saveBcfOf };
   async function saveIssues() {
     const proj = ST.ifc.api.GetLineIDsWithType(ST.model.modelID, WebIFC.IFCPROJECT);
     const projGuid = proj.size() ? ST.ifc.api.GetLine(ST.model.modelID, proj.get(0)).GlobalId?.value : null;
-    const bytes = await writeBcf({ topics: ST.issues, file: { name: models[0]?.name || ST.ifcName, ifcProject: projGuid, date: null }, version: bcfVersion() });
+    const party = ST.bcfForParty && writer() && readResponsibilities(writer()).parties.some((p) => p.id === ST.bcfForParty) ? ST.bcfForParty : '';   // MW.1639
+    const out = party ? filterTopics(ST.issues, party) : { topics: ST.issues, left: { issues: 0, comments: 0 } };
+    await MK.pictures(out.topics);   // MW.1659: every view's picture, with its markups
+    const bytes = await writeBcf({ topics: bcfOut(out.topics), file: { name: models[0]?.name || ST.ifcName, ifcProject: projGuid, date: null }, version: bcfVersion() });
     const name = (models[0]?.name || ST.ifcName).replace(/\.ifc$/i, '') + ' issues.bcf';
     download(name, bytes, 'application/octet-stream');
-    status(t('bcf.saved', { file: name, n: ST.issues.length }));
+    status(t('bcf.saved', { file: name, n: out.topics.length }) + (out.left.issues || out.left.comments ? ' ' + tw('party.bcf.left', out.left) : ''));
   }
   ui.bcfInput?.addEventListener('change', () => {
     const f = ui.bcfInput.files[0];
@@ -373,14 +428,15 @@ export function mountBcfIssues(ctx) {
     guard(async () => {
       let r;
       try { r = await readBcf(new Uint8Array(await f.arrayBuffer())); } catch (e) { throw Object.assign(new Error(t('bcf.unreadable', { file: f.name, why: e.message })), { userFacing: true }); }
-      const known = new Set(ST.issues.map((x) => x.guid));
-      for (const tp of r.topics) if (!known.has(tp.guid)) ST.issues.push(tp);
+      const merged = mergeTopics(ST.issues, bcfIn(r.topics));   // MW.1659: an issue already in the list takes what is new
+      ST.issues = merged.list;
       ST.madeUndo = null;
       renderIssues();
-      status(t('bcf.read', { n: r.topics.length, file: f.name }) + (r.notes.length ? ' ' + t('bcf.read.notes', { n: r.notes.length, first: r.notes[0] }) : ''));
+      status(t('bcf.read', { n: r.topics.length, file: f.name }) + ' ' + kw('mk.merged', merged) + (r.notes.length ? ' ' + t('bcf.read.notes', { n: r.notes.length, first: r.notes[0] }) : ''));
     });
   });
   window.bimcraftIssues = { list: () => ST.issues.map((x) => ({ guid: x.guid, title: x.title, status: x.status, viewpoints: x.viewpoints.length, assignedTo: x.assignedTo || '', due: dueDay(x.dueDate), labels: x.labels || [], priority: x.priority || '', modified: x.modified || '', modifiedAuthor: x.modifiedAuthor || '', selection: x.viewpoints[0]?.selection || [], description: x.description || '' })), show: (g) => showIssue(ST.issues.find((x) => x.guid === g)), capture: captureViewpoint };   // for tests
 
+  const MK = mountIssueMarkups({ ST, status, renderIssues, frameC, authorOf, accountName, captureViewpoint, root: ctx.root || document, afterEdit: () => ctx.afterEdit?.() });   // MW.1659
   return { guidIndex, guidOf, frameC, renderIssues };
 }

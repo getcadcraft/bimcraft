@@ -156,6 +156,8 @@ export function mountBimShell(a) {
     },
     ...lessonsOf({ ifc: a.ifc, model: a.model, mode: a.mode, saved: a.saved }),
     rev: () => (a.editor() ? a.editor().changes.length + ':' + a.editor().undone.length : 0),
+    // MW.1546: the model state for Suggest's stale mark: the newest change's serial (a coalesced edit keeps it, so its time too)
+    serial: () => { const e = a.editor(); if (!e) return null; const l = e.changes[e.changes.length - 1]; return e.changes.length + ':' + (l?.serial || 0) + ':' + (l?.coalesceT || 0); },
     document: () => ({ docId: a.name(), path: '', name: a.name(), fresh: a.mode() !== 'dwg' && (!ready() || !!a.editor().isNew) }),   // fresh: never saved, nothing is kept for it (MW.1006)
     dirty: () => (a.dirty ? !!a.dirty() : !a.saved()),   // 2026-11-09: the tab title's unsaved mark (assets/js/app-doc-title.js); 2026-12-09: the same test as the title bar's (changes not yet saved), not "never saved"
     // MW.778: what the app allows is what its own Settings gave the channel (BimCraft keeps it with its settings); the stored record adds the per-file rules

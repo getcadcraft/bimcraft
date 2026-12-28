@@ -3,7 +3,7 @@ title: Views, view ranges and your own sheets
 summary: Find every plan, elevation, section, 3D view, schedule and sheet in the project browser, set how each plan is cut and what it shows, make callouts, draw lines and hatches in one view, keep settings in view templates, and arrange sheets of your own.
 section: tasks
 order: 34
-keywords: view template for sections, view template for elevations, ceiling plan template, 3d view template, apply template to views, copy view template, plan region, plan regions, high window, split level, mezzanine, planregion, depth cueing, fade distant lines, scope box, scope boxes, crop from, dependent view, dependent views, split view, match line, matchline, turn plan, rotate view, rotated plan, north up, true north, square to a wall, angled wing, annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, engineer scale, 1" = 20', ANSI C, ANSI D, ANSI E, order sheets, discipline order, sheet index, arrange sheets, layout, pdf, plan view settings, browser
+keywords: view template for sections, view template for elevations, ceiling plan template, 3d view template, apply template to views, copy view template, plan region, plan regions, high window, split level, mezzanine, planregion, depth cueing, fade distant lines, scope box, scope boxes, crop from, dependent view, dependent views, split view, match line, matchline, turn plan, rotate view, rotated plan, north up, true north, square to a wall, angled wing, annotations only, check annotations, fade the model, hide the model, isolate annotations, callout, callout view, callout on a section, callout on an elevation, detail frame, detail view, enlarged plan, drafting, detail lines, drafting lines, hatch, hatch region, filled region, fill pattern, reflected ceiling plan, rcp, ceiling plan, ceiling grid, light fixtures, project browser, views, view range, crop, crop region, crop view, view scale, underlay, show another level, halftone, cut plane, cut height, top, bottom, view depth, visibility, categories, hide in view, view template, templates, sheet, sheets, title block, viewport, scale, engineer scale, 1" = 20', ANSI C, ANSI D, ANSI E, order sheets, discipline order, sheet index, arrange sheets, layout, pdf, plan view settings, browser
 ---
 
 ## What you'll do
@@ -18,11 +18,13 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
    - **Ceiling plans**: each level's reflected ceiling plan (below).
    - **Callouts**: each callout with the view it is drawn on, and {{ui:New callout}}. **Missing** lists callouts whose view is gone.
    - **Elevations** and **Sections**: the four sides and every section line. Click one to open it as a view in the same drawing area where the plans show, the way a floor plan opens. The open one is marked as current, and a click on a plan row takes you back to the plan. The drawing set (the sheets these views are drawn on) has its own button, {{ui:Drawing set…}}, under **Sheets**. See [Edit in elevations and sections](topic:edit-in-elevations).
-   - **3D views**: the views you saved with {{ui:Views}}. A view saved while a point cloud is open also keeps the cloud's crop box, and going to the view sets it again; a view saved without one leaves the box as it is (see [Show a point cloud beside the model](topic:point-clouds)).
+   - **3D views**: the views you saved with {{ui:Views}}. A view saved while a point cloud is open also keeps the cloud's crop box, and going to the view sets it again; a view saved without one leaves the box as it is (see [Show a point cloud beside the model](topic:point-clouds)). A view can also keep its own [render settings](topic:render#settings-kept-with-a-saved-view). A 3D view on a sheet that keeps render settings is drawn with its brightness and white balance; one that keeps none is drawn as before.
    - **Schedules**: click one to show it under the plan.
    - **Sheets**: the sheets you made, {{ui:New sheet}}, and {{ui:Drawing set…}} for the whole set made from the model.
    - **View templates**, with {{ui:New template}}, and **Links** (the linked models).
    - Many views? Keep them in folders of your own with {{ui:By folder}} (see Folders of your own, below).
+
+An issue's markups drawn on a plan, section or elevation show in that view and in the sheets that place it. See [Issues and BCF files](topic:issues-bcf#draw-markups-over-an-issues-views).
 
 ## Set a plan's view range
 
@@ -38,6 +40,10 @@ Work the way BIM projects are organized: every view in one list, each plan cut w
 The plan is cut again at once, and the drawing set and your sheets follow it. A point cloud's slice follows the cut height too.
 
 A wall, column or stair that runs up through several levels is shown on those plans as its own **Show on levels** and **Drawn there as** say (see Draw walls). Sheets, print, PDF and DXF use the same plan, so they follow.
+
+## A sheet of the elements you pick
+
+Pick elements, right-click and choose {{ui:Sheet for the selection}}: a sheet with a plan, two elevations, a section, an angled view and a parts list of those elements alone. See [Sheet for the selection](topic:sheets#sheet-for-the-selection).
 
 ## Crop a plan, give it a scale, show another level under it
 
@@ -144,7 +150,7 @@ It is drawn the same way round as the floor plan (a reflected plan, not a mirror
 
 ## Make a callout
 
-A callout shows part of a plan larger, at its own scale, as a view of its own: a kitchen, a stair, a wall corner.
+A callout shows part of a plan, section or elevation larger, at its own scale, as a view of its own: a kitchen, a stair, the eaves.
 
 1. Show the plan, ceiling plan or callout it belongs to.
 2. Choose {{ui:Annotate}} › {{ui:Callout}} on the plan's bar (or {{ui:New callout}} in the browser), then click one corner of the area and the opposite corner. {{key:Esc}} stops.
@@ -154,11 +160,20 @@ A callout shows part of a plan larger, at its own scale, as a view of its own: a
 6. To rename it on the plan, double-click its tag with {{ui:Select}} and type the name there ({{key:Enter}} keeps it, {{key:Esc}} leaves it as it was; {{key:F2}} works too). A name another callout already has is refused.
 7. To detail what is in it on its own, open its slider button and choose {{ui:Save as a detail file}}. Every element that reaches into the rectangle, from just under the level to just over the next one, goes into a new IFC file with its types, materials and openings, at the same coordinates as in the model. Elements go whole (a wall keeps its full length), and the model is not changed.
 
-A callout shows what its view shows: the same cut, the same categories, a ceiling plan's ceilings. A callout of a callout works the same way. Put a callout on a sheet like a plan; its tag then says where it is (`1 / A-501`: the first view on sheet A-501). {{ui:Print}} in a callout prints just that area at its scale.
+A callout shows what its view shows: the same cut, the same categories, a ceiling plan's ceilings. A callout of a callout works the same way. Put a callout on a sheet like a plan; its tag then says where it is (`1 / A-501`: the first view on sheet A-501), and `–` while it is on no sheet. The reference follows when the sheet is renumbered or the view is moved or taken off. A callout on several sheets names the first by sheet number; rest the pointer on its tag to read them all. It is drawn on screen, in print and PDF, in DXF and DWG and on sheets. To draw the name alone, turn off **Sheet reference on callouts** in the plan's view settings, or in a floor plan's view template (a ceiling plan keeps its own tick, with a template or without); it is on for every plan, so plans you already have get the line under each tag. (In the lab.) {{ui:Print}} in a callout prints just that area at its scale.
 
 **Section and elevation marks** say the same once their view is on a sheet: a section head reads its letter with `3 / A301` under it (the third view on sheet A301), and an elevation marker carries it beside its circle. The mark follows when the view moves to another sheet and drops the reference when the view is taken off. A view placed on several sheets shows the first of them. (In the lab.)
 
-Deleting a callout also deletes the callouts drawn inside it, and the lines and hatches drawn in them (you are asked first). If the level a callout is drawn on is deleted, the callout stays under **Missing** until you delete it, and the sheets it is on report it as missing.
+### On a section or elevation
+
+1. Open the section or elevation.
+2. Choose {{ui:Callout}} in the view's bar (or {{ui:New callout}} in the browser), then drag a rectangle round the part. Give it a name and a scale ({{ui:Name}}, {{ui:Scale}}; 1:10, or 1" = 1'-0" in feet and inches, is offered) and choose {{ui:Use these settings}}.
+3. The frame and its tag are drawn on that view. With {{ui:Select}}, drag the frame's edge to move it, or a grip to resize it (click the edge first to show the grips); {{key:Delete}} removes it. Each is one undo step.
+4. Click the tag, or the callout in the browser, to open it. It opens as a view of its own, with that view's detail level, cut priority and look. Notes, dimensions, tags, lines and hatches you add there belong to the callout. A callout can be drawn inside it.
+
+The frame and tag are part of the section or elevation wherever it is placed: on its sheets, in PDF, SVG, DXF and DWG, the tag 5 mm in radius on paper as on plans. The tag reads the callout's name and, under it, the place and number of the sheet that draws the callout (`1 / A-501`), or `–`. Put the callout on a sheet from the sheet's view list like a plan; the sheet draws only the framed part. A copy of a section or elevation made with Duplicate view does not draw these frames. For a worked example see [Draw a detail from a section](topic:draw-a-detail-from-a-section). To draw the name alone, untick **Sheet reference on callouts** in the view's settings, or in a view template for sections or elevations. The frame stays at its place in the view: if you move a jog of a section afterwards, check that the frame still holds the part you meant. A section that is deleted takes its callouts with it (you are asked first when you delete it in a plan). An older version of BimCraft opens the file and leaves these callouts out. (In the lab.)
+
+Deleting a callout also deletes the callouts drawn inside it, and the lines and hatches drawn in them (you are asked first when there are callouts inside it). If the level a callout is drawn on is deleted, the callout stays under **Missing** until you delete it, and the sheets it is on report it as missing.
 
 ## Draw lines and hatches in one view
 
@@ -213,6 +228,8 @@ The 3D view has no Annotations only.
 A plan, elevation or section can show **White model** or **Pastel by kind**, its own or the 3D view's: open the Color tab and choose from **Look in <view>**. The look is saved with the view in the model, a duplicated view takes it along, and sheets and the PDF show it. See [Color elements by a property](topic:color-by-property).
 
 ## Keep the settings in a view template
+
+In the ribbon layouts, {{ui:View}} > {{ui:Visibility/Graphics}} opens the settings of the plan, ceiling plan, elevation or section in front, and {{ui:View Templates}} opens them at the template choice. In the 3D view the first opens the filters on the Color tab and the second shows the templates in the Project browser. (In the lab.)
 
 1. Click {{ui:New template}} in the browser, or {{ui:Save as a template…}} in a plan's view range (that plan then uses it).
 2. Give it a name, set the heights and categories, and click {{ui:Save the template}}.
@@ -314,10 +331,29 @@ A project with two hundred views is easier to read when the Project browser grou
 - **Right-click** it for {{ui:Open view}} or {{ui:Open all views of this sheet}}. In the Project Browser, the small button on a sheet's row, {{ui:Open its views}}, does the same.
 - With view tabs on, each view opens in a tab of its own; without them the first opens and the status line names the others.
 - A placed schedule opens the schedule. A title block, a picture or a note block has no view, and the status line says so.
-- The sheet editor closes to show the view: sheet changes you had not saved are not kept. Opening a view changes nothing in the model and adds no undo step.
+- The sheet editor closes to show the view: sheet changes you had not saved are not kept (use {{ui:Activate}}, below, to keep them). Opening a view changes nothing in the model and adds no undo step.
 - **On sheet**: an open view that is placed on a sheet shows {{ui:On sheet A-101}} above it (several sheets: a short list). Click it to open that sheet; the view's frame flashes.
 
 A sheet of your own can also carry general notes you write yourself, a symbol legend and a keynote legend that wraps: see [Elevations, sections and sheets](topic:sheets).
+
+### Work on the model through a view on a sheet (in the lab build)
+
+1. In the sheet editor, click a placed plan, ceiling plan, section or elevation and choose {{ui:Activate}} (also in its right-click menu). A double-click and {{key:Enter}} still open the view in its own window.
+2. The sheet stays behind, pale, and the view itself is laid over its place on the sheet at the same scale, turn and crop. Tools, snaps, {{ui:Properties}} and Undo work as they do in the view's own window, because it is that view. A plan turned on the sheet is shown turned. The view cannot be zoomed or panned while it is in its place.
+3. Go back with {{ui:Deactivate}} on the pale sheet, with {{key:Esc}} when no tool is running and nothing is picked, or by double-clicking beside the view. The sheet editor returns with the changes you had not saved, and draws its views again from the model.
+4. Saving the project while a view is active saves the sheet too.
+
+Schedules, legends, drawing views and 3D views cannot be activated: use {{ui:Open view}} for those.
+
+### Crop a view on the sheet (in the lab build)
+
+Click a placed view, choose {{ui:Crop}} and drag a handle on its edge or corner. The part you keep stays where it was on the sheet, at the same scale, and the sheet, the PDF, printing and the sheet sets show only that part. {{ui:Reset crop}} brings the whole view back.
+
+This crop belongs to one placed view on one sheet. The view's own crop (above) changes the view everywhere and is applied first; the crop on the sheet leaves the view's window and its other placements whole. Schedules and 3D views are not cropped this way.
+
+### Viewport types (in the lab build)
+
+{{ui:Viewport type}} on a placed view says what is drawn round it: {{ui:Title with line}} (the default, as before), {{ui:Title only}}, {{ui:No title}} or {{ui:Framed}}. {{ui:Edit types}} adds your own, each with or without the title, line, scale and frame, and renames, changes or deletes them; changes apply at once to every view that uses the type. A type used on a sheet cannot be deleted. The types are kept with the project. An older BimCraft opens the sheet but draws every view as {{ui:Title with line}} and uncropped, and saving the sheet there drops the crop and type.
 
 ## Same positions on every sheet
 
@@ -349,6 +385,6 @@ All of this is kept in the IFC file as property sets other programs leave alone:
 Other BIM programs call the cut a view range or cut plane, templates view templates or view settings, drafting lines detail lines, and hatch regions filled regions. The ideas are the same; the view settings do not travel to them.
 :::
 
-A plan can show the sun's ground shadow for a date and time: see [Sun shadows and the sun path](topic:sun-shadows).
+A plan can show the sun's ground shadow for a date and time: see [Sun shadows and the sun path](topic:sun-shadows). A view placed on a sheet can keep a named sun of its own, picked under {{ui:Sun}}.
 
 A plan can show one option of each set of [design options](topic:design-options); the choice is in the view's properties and is kept with the view.

@@ -11,7 +11,10 @@ import { boundsOf } from './ifc-vis.js';
 import { fromViewer } from './ifc-place.js';
 import { el } from './ui-util.js';
 import { deleteGuard } from './plan-group-hook.js';   // 0.12.1 DOME.27
-import { askFirst } from './delete-guard-ui.js';
+import { askFirst, askHosted } from './delete-guard-ui.js';
+import { hostedOf } from './wall-host.js';   // MW.1653
+import { readWalls } from './model-walls.js';
+import { ModelWriter } from './model-write.js';
 
 export function mountEditMenu(ctx) {
   const { ST, libItems, status, guard, clearProps, showMany } = ctx;
@@ -163,11 +166,24 @@ export function mountEditMenu(ctx) {
     if (c?.kind === 'drawn') ST.modelUi?.pasteDrawn?.(c, how, !!c.model && c.model === ST.modelTag);
   }
 
+  /** MW.1653: walls that host others are in the list: ask; "delete them too" adds those to the list. → true when nothing is to be deleted. */
+  async function askAboutHosted(list) {
+    let walls = [];
+    try { walls = readWalls(new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid)); } catch (e) { console.error(e); return false; }
+    const ids = new Set(list.map((id) => ST.editor.now(id)));
+    const hosted = hostedOf(walls, walls.filter((x) => ids.has(x.id)).map((x) => x.guid));
+    if (!hosted.length) return false;
+    const what = await askHosted(hosted.length);
+    if (what === null) { status(t('model.delguard.kept')); return true; }
+    if (what === 'delete') list.push(...walls.filter((x) => hosted.includes(x.guid)).map((x) => x.id));
+    return false;
+  }
   /** Delete the picked elements (with their parts and openings) — or Cut: copy them first. One undo step. */
   async function deletePicked(isCut) {
     const list = editable(), refused = picks().length - list.length;
     // 0.12.1 DOME.27: an add-on's thing that has to be asked about first (the Dome generator's stem wall)
     if (!isCut) {
+      if (await askAboutHosted(list)) return;   // MW.1653
       const guids = list.map((id) => { try { return ST.ifc.api.GetLine(ST.model.modelID, id).GlobalId?.value; } catch (e) { return null; } }).filter(Boolean);
       const ask = deleteGuard(guids);
       if (ask && !(await askFirst(ask))) { status(t('model.delguard.kept')); return; }

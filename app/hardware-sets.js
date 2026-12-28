@@ -90,6 +90,10 @@ export function readDoors(w) {
     const name = String(val(w.api.GetLine(w.mid, s, false)?.Name) || '');
     for (const h of r.RelatedElements || []) level.set(h.value, name);
   }
+  for (const rid of ids(w.api, w.mid, 'IFCRELAGGREGATES')) {   // MW.1475: a door that is a part (of a curtain wall) has its whole's level
+    const r = w.api.GetLine(w.mid, rid, false), name = level.get(r?.RelatingObject?.value);
+    if (name !== undefined) for (const h of r.RelatedObjects || []) if (!level.has(h.value)) level.set(h.value, name);
+  }
   const read = propReader(w);
   const doors = list.map((id) => {
     const l = w.api.GetLine(w.mid, id, false);

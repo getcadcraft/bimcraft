@@ -3,7 +3,7 @@ title: Classification codes (Uniclass, OmniClass, UniFormat)
 summary: Give every element and type a classification code, choose which systems a project uses, search the Uniclass tables that come with the app, load your office's own licensed tables, and show the codes in schedules. The codes are written into the IFC file for other software.
 section: tasks
 order: 18
-keywords: classification, classify, code, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, table, element code, type code, default code, IfcClassification, IfcClassificationReference, cobie, schedule column, csv, licence, license
+keywords: data dictionary, bsdd, buildingsmart, dictionary lookup, property set, classification, classify, code, uniclass, omniclass, uniformat, nbs, csi, ef, ss, pr, table, element code, type code, default code, IfcClassification, IfcClassificationReference, cobie, schedule column, csv, licence, license
 ---
 
 ## What you'll do
@@ -45,6 +45,23 @@ An assistant you have connected (Settings › Assistants) can read the model and
 - A code you give by hand while a suggestion waits closes that suggestion.
 - Open suggestions are saved in the IFC file, in the project's own property set `CadCraft_ClassificationProposals`, and come back when the file is opened again. Other programs do not read them as codes. Accepted codes are ordinary classification references. A suggestion alone does not make the file "changed": save after you accept, or make any other change, for the file to keep them.
 - Text from the assistant (the reason) is shown as plain text only. An empty tab says how suggestions get there.
+
+## Look up a class in the data dictionary
+
+The buildingSMART Data Dictionary is an online service that lists the classes and properties of many classification systems. BimCraft can look a class up in it and put it on your elements. It is **off** until you switch it on.
+
+1. Open Settings and, under {{ui:Data dictionary}}, tick {{ui:Data dictionary lookup}}. **What is sent:** the words you search and the entries you open go to the buildingSMART Data Dictionary (with the address of this site and your network address, as with any web request). Your model, its elements and your file are not sent. With the switch off nothing is sent at all. No account or key is needed.
+2. Pick elements, then open {{ui:Project classification…}} and choose the tab {{ui:Dictionary}} (or {{ui:Look up in the data dictionary…}} in the Properties section).
+3. Choose a dictionary (name, version and the organization that owns it; type in the box above the list to narrow it) and a language. The license the dictionary states is shown under the list: read it before you rely on its entries.
+4. Type a word and press Enter. Open a class by its code to read its definition, its address and its properties.
+5. {{ui:Apply to selection}} gives the picked elements the class: the dictionary's name and version, the code, the name and the entry's address. It is one undo step. An element keeps one class per dictionary.
+6. {{ui:Add its properties}} creates the ticked properties under their property sets, empty or with the default the dictionary gives. A property the element or its type already has is left as it is. In a standard property set (its name starts with Pset_ or Qto_) a property is written under its code, such as FireRating, which is what other software reads. A property with allowed values becomes a pick list in Properties (in an IFC2X3 file an empty one is a plain text box).
+
+The class is saved in the IFC file as an IfcClassification and an IfcClassificationReference with the entry's address, so other programs read it and the link is shown again when the file is opened. In schedules, {{ui:Group by}} offers each dictionary whose classes elements carry.
+
+The lookup works where the service accepts requests from the app. If the service cannot be reached you get a message and the rest of the dialog works as before. A measured value with a unit is added as a plain number with the unit in the property's description, so it is never read in the project's units by mistake.
+
+An assistant you have connected can search the dictionary and read a class while the switch is on, and can **propose** a class for elements; it is applied only when you accept it.
 
 ## Good to know
 

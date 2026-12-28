@@ -27,10 +27,10 @@ export function hazenWilliams(Q, D, C = 130) {
   return (10.67 * Q ** 1.852 / (C ** 1.852 * D ** 4.871)) * WATER.rho * G;
 }
 /** Darcy–Weisbach friction loss for water, Pa/m (eps in m). */
-export function darcyWater(Q, D, eps = 0.0000015) {
+export function darcyWater(Q, D, eps = 0.0000015, water = WATER) {
   if (!(Q > 0) || !(D > 0)) return 0;
-  const V = Q / (Math.PI * D * D / 4), Re = V * D / WATER.nu;
-  return (colebrook(Re, eps / D) / D) * WATER.rho * V * V / 2;
+  const V = Q / (Math.PI * D * D / 4), Re = V * D / water.nu;
+  return (colebrook(Re, eps / D) / D) * water.rho * V * V / 2;
 }
 export const velocity = (Q, D) => (D > 0 ? Q / (Math.PI * D * D / 4) : 0);
 
@@ -101,10 +101,36 @@ export function demandFor(fu, curve = DEFAULT_CURVE) {
 export const PIPE_K = { elbow90: 0.9, tee_run: 0.6, tee_branch: 1.8, gate: 0.2, ball: 0.1, globe: 10, check: 2.5, reducer: 0.3 };
 /** Loss coefficients C for duct fittings (smooth radius elbows, branch takeoffs) — rounded, labelled defaults; ASHRAE's duct fitting database is not reproduced. */
 export const DUCT_C = { elbow90: 0.25, elbow90_round: 0.2, tee_run: 0.1, tee_branch: 0.8, transition: 0.15 };
+/** MW.1247: loss coefficients of a FULLY OPEN damper in a duct, on the velocity pressure of its run. Rounded typical values after the published
+ *  handbook figures for open butterfly and curtain fire dampers (ASHRAE Handbook, Fundamentals, the Duct Design chapter, duct fittings); labeled
+ *  defaults, no maker's table. A manufacturer's family has no usual value: it counts nothing until one is typed. */
+export const DAMPER_K = { 'damper-volume': 0.2, 'damper-fire': 0.15 };
+/** THE loss of a run's in-line parts at velocity V (m/s): a typed pressure wins, else typed or usual coefficient × velocity pressure.
+ *  → [{ kind, fam, index, run, pa, k, typed: 'pa' | 'k' | null, noValue }] */
+export function inlineLosses(parts, V, rho = AIR.rho) {
+  return (parts || []).map((v) => {
+    const base = { kind: v.kind, fam: v.fam || null, index: v.index, run: v.run };
+    if (Number.isFinite(v.lossPa)) return { ...base, pa: v.lossPa, k: null, typed: 'pa', noValue: false };
+    const k = Number.isFinite(v.lossK) ? v.lossK : DAMPER_K[v.kind];
+    return Number.isFinite(k) ? { ...base, pa: k * rho * V * V / 2, k, typed: Number.isFinite(v.lossK) ? 'k' : null, noValue: false } : { ...base, pa: 0, k: null, typed: null, noValue: true };
+  });
+}
+/** MW.1247: what makes up the fan pressure along the critical path: friction, fittings, each in-line part, the typed equipment loss, and the
+ *  terminal's own pressure when it is counted. → [{ what: 'friction'|'fittings'|'inline'|'equip'|'terminal', pa, kind?, fam?, typed?, noValue? }] */
+export function criticalLosses(res) {
+  const c = res.critical;
+  if (!c) return [];
+  const segs = new Map(res.segs.map((s) => [s.id, s])), path = c.path.map((id) => segs.get(id));
+  const sum = (f) => path.reduce((a, s) => a + f(s), 0);
+  const equip = Number(res.opts?.equipDp) || 0;
+  return [{ what: 'friction', pa: sum((s) => s.friction * 1) }, { what: 'fittings', pa: sum((s) => s.fittings) },
+    ...path.flatMap((s) => (s.inline || []).map((p) => ({ what: 'inline', ...p }))),
+    ...(equip > 0 ? [{ what: 'equip', pa: equip }] : []), ...(res.termIncluded ? [{ what: 'terminal', pa: res.critTermPa }] : [])];
+}
 const bendK = (K90, deg) => K90 * Math.min(1.5, Math.max(0, deg / 90));
 
 /** Pressure (Pa) lost in the fittings of one segment: its bends, valves and the junction it leaves (a tee branch when it is not the biggest child). */
-function fittingLoss(seg, V, rho, K, branchOf, round) {
+export function fittingLoss(seg, V, rho, K, branchOf, round) {
   let k = 0;
   for (const a of seg.bends || []) if (a > 15) k += bendK(round ? (K.elbow90_round ?? K.elbow90) : K.elbow90, a);
   for (const v of seg.valves || []) k += K[v] ?? 0;
@@ -112,7 +138,7 @@ function fittingLoss(seg, V, rho, K, branchOf, round) {
   return k * rho * V * V / 2;
 }
 /** For each seg: 'run' | 'branch' | null — at a junction the child carrying the most is the run, the others branch. */
-function junctions(tree, flow) {
+export function junctions(tree, flow) {
   const out = new Map();
   for (const [node, kids] of tree.children) {
     if (kids.length < 2) continue;
@@ -191,8 +217,9 @@ export function analyzeDucts({ graph, source, terminals, runAttrs, opts = {} }) 
     let needDe = null;
     if (Q > 0) needDe = o.method === 'velocity' ? Math.sqrt(4 * Q / (Math.PI * o.vmax)) : diameterAtRate(Q, o.rate, ROUGHNESS[mat] ?? ROUGHNESS.galv);
     const aspect = a.shape === 'round' || !(w && h) ? 1 : Math.max(w, h) / Math.min(w, h);
-    const dp = rate * s.length + fit + 0;     // ducts: static head cancels in air at building heights (stack effect is ignored, said in the help)
-    segs.set(id, { id, run: s.run, a: s.a, b: s.b, length: s.length, flow: Q, V, rate, de, friction: rate * s.length, fittings: fit, dp, size: a.label || '', needDeMm: needDe ? needDe * 1000 : null, aspect,
+    const inline = s.inline?.length ? inlineLosses(s.inline, V) : null;   // MW.1247
+    const dp = rate * s.length + fit + (inline ? inline.reduce((n, p) => n + p.pa, 0) : 0);     // ducts: static head cancels in air at building heights (stack effect is ignored, said in the help)
+    segs.set(id, { ...(inline ? { inline } : {}), id, run: s.run, a: s.a, b: s.b, length: s.length, flow: Q, V, rate, de, friction: rate * s.length, fittings: fit, dp, size: a.label || '', needDeMm: needDe ? needDe * 1000 : null, aspect,
       status: !(w > 0) ? 'nosize' : Q <= 0 ? 'noflow' : needDe && de < needDe * 0.98 ? 'small' : (o.method === 'velocity' ? V > o.vmax * 1.02 : rate > o.rate * 1.1) ? 'fast' : 'ok', aspectHigh: aspect > o.maxAspect });
   }
   const res = [];
@@ -202,9 +229,12 @@ export function analyzeDucts({ graph, source, terminals, runAttrs, opts = {} }) 
     let dp = 0; for (const id of path) dp += segs.get(id).dp;
     res.push({ ...t, reached: true, path, dp });
   }
-  const crit = res.filter((r) => r.reached).reduce((m, r) => (!m || r.dp > m.dp ? r : m), null);
-  for (const r of res) if (r.reached && crit) r.damperPa = crit.dp - r.dp;    // pressure the balancing damper must take up
-  return { tree, segs: [...segs.values()], terminals: res, critical: crit, fanPa: crit ? crit.dp + (o.equipDp || 0) : 0, cycles: tree.cycles, unreached: tree.unreached, opts: o };
+  // MW.1247: a terminal may carry its own pressure (termPa); the others take opts.termDpPa (the fan fold's value). Without any own pressure nothing changes.
+  const own = res.some((r) => r.reached && Number.isFinite(r.termPa));
+  const termOf = (r) => (own ? (Number.isFinite(r.termPa) ? r.termPa : Number(o.termDpPa) || 0) : 0);
+  const crit = res.filter((r) => r.reached).reduce((m, r) => (!m || r.dp + termOf(r) > m.dp + termOf(m) ? r : m), null);
+  for (const r of res) if (r.reached && crit) r.damperPa = crit.dp + termOf(crit) - (r.dp + termOf(r));    // pressure the balancing damper must take up
+  return { tree, segs: [...segs.values()], terminals: res, critical: crit, fanPa: crit ? crit.dp + termOf(crit) + (o.equipDp || 0) : 0, ...(own && crit ? { termIncluded: true, critTermPa: termOf(crit) } : {}), cycles: tree.cycles, unreached: tree.unreached, opts: o };
 }
 /** The round diameter (m) giving `rate` Pa/m at Q — sizing.js bisection. */
 function diameterAtRate(Q, rate, eps) {

@@ -16,12 +16,13 @@ import { makeUndoReporter } from './undo-report.js';
 export function mountUndoHook({ changes, undoOne, win = typeof window !== 'undefined' ? window : null }) {
   const depth = () => changes().length;
   const post = (type, data) => { try { win?.dispatchEvent(new CustomEvent('cc-undo-report', { detail: { type, data } })); } catch { /* no window */ } };
-  let running = false, last = depth();
+  let running = false, muted = false, last = depth();
   const labelOf = () => changes().at(-1)?.label || '';
   const rep = makeUndoReporter({ depth, post, undoOne: () => { running = true; try { undoOne(); } finally { running = false; } }, label: labelOf });
   const hook = {
     rep,
-    settle() { const d = depth(); if (d > last && !running) rep.stepDone(labelOf()); last = d; },
+    settle() { const d = depth(); if (d > last && !running && !muted) rep.stepDone(labelOf()); last = d; },
+    mute(on) { muted = !!on; last = depth(); },   // MW.1683: another tab's list is another list, not new steps
     undone() { last = depth(); if (!running) rep.undone(); },
     redone() { last = depth(); rep.redone(); },
   };

@@ -10,7 +10,7 @@
  */
 import { el } from './ui-util.js';
 import { op } from './model-ops.js';
-import { parseLen } from './model-units.js';
+import { parseLen, lenWhy } from './model-units.js';
 import { dragEdge, startFrame, cropOwner, HANDLES } from './elev-crop.js';
 import { setProjectedView, setProjectedIn } from './projected-views.js';
 import { viewContext, viewSettings, followedBox } from './scope-views.js';
@@ -94,7 +94,7 @@ export function mountElevCrop(EV) {
       const inp = el('input', { type: 'text', className: 'bc-input field-cc', size: 9, 'data-ev-depth': '', value: L0(sl.depth), 'aria-label': t('model.ev.depth') });
       const put = () => {
         const mm = parseLen(inp.value, A().units());
-        if (!Number.isFinite(mm) || mm < 0) { K.hintText(t('model.err.length')); inp.value = L0(sl.depth); return; }
+        if (!Number.isFinite(mm) || mm < 0) { K.hintText(lenWhy(t)); inp.value = L0(sl.depth); return; }
         if (mm !== sl.depth) K.commit(changeSectionLine(sl.guid, { depth: mm }), t('model.ev.depth'));
         inp.value = L0(mm);
       };

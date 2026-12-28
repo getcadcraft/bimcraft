@@ -7,6 +7,7 @@
  *
  *   new MaterialTable({resolveImage(key) → Promise<{w, h, data}> | null})   resolveImage: pictures that are not library textures
  *   create(name, graph?, source?) → id   duplicate(id) → id   remove(id)   rename(id, name)   setGraph(id, graph)
+ *   setInside(id, inside | null)   the body's tint, fog and glow (shading/inside.js), saved with the material
  *     source (MT.3): where a material came from — {library: 'librarycraft', uuid, version, license, attribution, url} — kept with
  *     it in the file (its credit) and shown in the Shading panel; findSource(uuid, version) → id | null
  *   get(id) → {id, graph, rev} | null      list() → [that]      has(id)      size
@@ -28,6 +29,7 @@ import { newGraph, cleanGraph } from './graph.js';
 import { bakeMaterial } from './bake.js';
 import { imageKeys, libraryImage } from './images.js';
 import { setDocumentMaterials, setDocumentDecals, material as libMaterial } from '../render/materials.js';
+import { cleanInside, needsBody } from './inside.js';
 import { cleanDecal, newDecalId, LIMIT as DECAL_LIMIT } from './decal.js';
 
 export const ID_RE = /^m[a-z0-9]{8}$/;
@@ -74,7 +76,19 @@ export class MaterialTable {
   }
   duplicate(id) {
     const m = this.get(id);
-    return m ? this.create(m.graph.name, JSON.parse(JSON.stringify(m.graph)), m.source || null) : null;
+    if (!m) return null;
+    const copy = this.create(m.graph.name, JSON.parse(JSON.stringify(m.graph)), m.source || null);
+    if (m.inside) this.setInside(copy, m.inside);
+    return copy;
+  }
+  /** What the material is like inside its body (shading/inside.js), or null for none. */
+  setInside(id, inside) {
+    const m = this.get(id);
+    if (!m) return;
+    const c = cleanInside(inside);
+    if (c) m.inside = c; else delete m.inside;
+    m.rev++;
+    this._drop(id); this.publish(); this._changed(id);
   }
   findSource(uuid, version) { for (const m of this.mats.values()) if (m.source && m.source.uuid === uuid && m.source.version === version) return m.id; return null; }
   remove(id) {
@@ -164,20 +178,23 @@ export class MaterialTable {
     return {
       id, cat: 'mine', node: true, tex: null, bump: 0, rev,
       get name() { return T.get(id)?.graph.name || ''; },
-      get color() { return small().color; },
+      // a see-through body shows its tint (else its fog's color) flat in the views and the fast render
+      get color() { const i = T.get(id)?.inside; return needsBody(i) ? (i.tint && i.tint !== '#ffffff' ? i.tint : i.fog > 0 ? i.fogColor : '#dce8ee') : small().color; },
+      get inside() { return T.get(id)?.inside || null; },
       get rough() { return small().rough; },
       get metal() { return small().metal; },
-      get glass() { return small().glass; },
+      get glass() { return needsBody(T.get(id)?.inside) ? Math.max(0.6, small().glass) : small().glass; },
       get pbr() { return T.bake(id, 512).pbr; },
       get size() { return small().size; },
       get mapping() { return small().mapping; },
+      get stretch() { return small().stretch; },   // MW.1585
       get geo() { return small().geo; },   // a graph that reads geometry (shading/geo.js): how the renderers find its two values
       bake: (size = 512) => T.bake(id, size),
       layers: (size = 512) => {
         const b = T.bake(id, size), L = b.layers;
         if (!L.base && !L.data && !L.emit) return null;
         return { base: L.base, data: L.data, emit: L.emit, size: b.size, rough: b.flags.rough, normal: b.flags.normal, metal: b.flags.metal,
-          opacity: b.flags.opacity, geo: b.geo, mapping: b.mapping, sharpness: b.sharpness, normalStrength: b.normalStrength };
+          opacity: b.flags.opacity, geo: b.geo, mapping: b.mapping, stretch: b.stretch, sharpness: b.sharpness, normalStrength: b.normalStrength };
       },
     };
   }
@@ -186,7 +203,7 @@ export class MaterialTable {
 
   toJSON() {
     if (!this.mats.size) return null;
-    return { format: 'cc-materials', version: 1, materials: this.list().map((m) => ({ id: m.id, graph: m.graph, ...(m.source ? { source: m.source } : {}) })),
+    return { format: 'cc-materials', version: 1, materials: this.list().map((m) => ({ id: m.id, graph: m.graph, ...(m.source ? { source: m.source } : {}), ...(m.inside ? { inside: m.inside } : {}) })),
       ...(this.decals.size ? { decals: this.decalList() } : {}) };
   }
   load(j) {
@@ -198,7 +215,8 @@ export class MaterialTable {
         const r = cleanGraph(x.graph);
         dropped += r.dropped ? 1 : 0;
         const src = cleanSource(x.source);
-        this.mats.set(x.id, { id: x.id, graph: r.graph, rev: 1, ...(src ? { source: src } : {}) });
+        const inside = cleanInside(x.inside);
+        this.mats.set(x.id, { id: x.id, graph: r.graph, rev: 1, ...(src ? { source: src } : {}), ...(inside ? { inside } : {}) });
       }
       for (const x of Array.isArray(j.decals) ? j.decals : []) {
         const c = this.decals.size < DECAL_LIMIT ? cleanDecal(x) : null;

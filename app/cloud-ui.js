@@ -416,7 +416,7 @@ export function installClouds(host) {
     });
     b.at.addEventListener('input', () => { const [lo, hi] = sliceRange(slice.axis); slice.at = lo + (hi - lo) * Number(b.at.value); applySlice(); fillAt(); });
     b.thick.addEventListener('change', () => {
-      const v = parseLen(String(b.thick.value).replace(',', '.'), getDisplayUnits()) / 1000;   // metres inside
+      const v = parseLen(String(b.thick.value), getDisplayUnits()) / 1000;   // metres inside
       if (!(v > 0 && v <= 5)) { host.status(t('pc.slice.thick.bad.u', { max: lenMark(5000, getDisplayUnits()) }), true); b.thick.value = fmt(pref.thick); return; }
       pref.thick = v; save(); applySlice(); fillAt();
     });
@@ -492,6 +492,12 @@ export function installClouds(host) {
     layer: () => layer,
     /** 0.14: the crop box (model space, see cloud-crop.js) → crop | null (none made) | undefined (no cloud); setCrop(crop | null) sets it, as going to a saved view does. */
     crop: () => (cloud ? cropUi.get() : undefined),
+    /** For the typed and kept place (places-ui.js): the placement with and without the alignment, the file → meters matrix, the cloud's middle. */
+    frames() {
+      if (!cloud) return null;
+      if (!placeM) settle();
+      return { placed: placed(), placeM, base: base(), mid: [0, 1, 2].map((k) => (cloud.min[k] + cloud.max[k]) / 2 - cloud.origin[k]) };
+    },
     cropTest: { ...cropUi, frameForTest: modelFrame },   // for tests: handles(), project(local), fitSelection() …
     setCrop(c) { if (!cloud) return; cropUi.set(c); cropChanged(); },
     /** DF.22: adjust(m) sets an extra viewer-space 4 × 4 (column-major, applied after the placement as it is now; null = none)

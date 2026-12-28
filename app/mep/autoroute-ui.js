@@ -19,6 +19,7 @@ import { DUCT_SYSTEMS } from '../mep-model.js';
 import { ModelWriter } from '../model-write.js';
 import { val } from '../ifc-util.js';
 import { getDisplayUnits, isMetric, parseLen, fmtLen } from '../model-units.js';
+import { mountPrecheck } from './route-precheck-ui.js';   // MW.1561: parts and connectors checked before routing
 
 export function mountAutoroute(ctx) {
   const t = ctx.t, el = ctx.el;
@@ -35,6 +36,7 @@ export function mountAutoroute(ctx) {
     return out;
   }
   const rs = mountRouteSystems(ctx);
+  const pc = mountPrecheck({ ctx, what: () => 'ducts' });
   const imperial = () => !isMetric(getDisplayUnits());
   const num = (s) => { const v = Number(String(s ?? '').trim().replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
 
@@ -90,6 +92,8 @@ export function mountAutoroute(ctx) {
     const outs = all.filter((x) => x.p.direction === 'out'), ins = all.filter((x) => x.p.direction === 'in' && x.key.split('|')[0] !== S.source.split('|')[0]);
     if (!outs.some((x) => x.key === S.source)) S.source = outs[0]?.key || '';
     const kids = [el('h4', { className: 'bc-sub' }, t('mep.ar.title')), el('p', { className: 'bc-muted' }, t('mep.ar.intro'))];
+    const check = pc.node();
+    if (check) kids.push(check);
     if (!outs.length || !ins.length) {
       kids.push(el('p', { className: 'bc-muted', 'data-ar-empty': '' }, t('mep.ar.empty')));
       return el('div', { className: 'bc-clash-wrap' }, el('div', { className: 'bc-clash bc-mep-route', 'data-mep-route': '' }, ...kids), rs.node());
@@ -114,7 +118,9 @@ export function mountAutoroute(ctx) {
     kids.push(field('clear', 'data-ar-clear', t('mep.ar.clear')), field('h', 'data-ar-h', t('mep.ar.h')), field('rate', 'data-ar-rate', t(imperial() ? 'mep.ar.rate.in' : 'mep.ar.rate.mm')));
     const tick = (k, attr, lbl) => { const i = el('input', { type: 'checkbox', [attr]: '' }); i.checked = S[k]; i.addEventListener('change', () => { S[k] = i.checked; }); return el('label', {}, i, ' ', lbl); };
     kids.push(tick('keepCeil', 'data-ar-ceil', t('mep.ar.ceil')), tick('inside', 'data-ar-inside', t('mep.ar.inside')), field('head', 'data-ar-head', t('mep.ar.head', { d: fmtLen(HEAD_MM, units) })));
-    kids.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ar-route': '', disabled: S.busy, onClick: () => { run(); } }, t('mep.ar.route'))));
+    kids.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ar-route': '', disabled: S.busy, onClick: () => { pc.guard(run); } }, t('mep.ar.route'))));
+    const ask = pc.askNode();
+    if (ask) kids.push(ask);
     if (S.msg) kids.push(el('p', { className: 'bc-muted', 'data-ar-msg': '' }, S.msg));
     if (S.lens) {
       const m = (mm) => (isMetric(units) ? (Math.round(mm / 100) / 10).toLocaleString('en', { maximumFractionDigits: 1 }) + ' m' : fmtLen(mm, units));   // i18n-ignore: unit marks
@@ -130,10 +136,11 @@ export function mountAutoroute(ctx) {
     S.source = source; S.picked = new Set(terminals.map((x) => x.key)); S.flow = {};
     for (const x of terminals) S.flow[x.key] = String(imperial() ? Math.round(x.airflowLps * 2.118880 * 100) / 100 : x.airflowLps);   // the panel's box is cfm when the model shows inches
     S.keepCeil = !!keepCeil; S.inside = !!inside; S.headMm = headMm > 0 ? headMm : null;
+    const findings = pc.findings();   // MW.1561: what the check found before this route, handed back with the result
     try { await run(); } finally { S.headMm = null; }
-    return { last: S.last, msg: S.msg };
+    return { last: S.last ? { ...S.last, precheck: findings } : null, msg: S.msg, precheck: findings };
   }
-  const api = { node, run, state: S, portList, routeWith };
+  const api = { node, run, state: S, portList, routeWith, precheck: pc };
   if (typeof window !== 'undefined') window.bimcraftMepRoute = api;   // for tests
   return api;
 }

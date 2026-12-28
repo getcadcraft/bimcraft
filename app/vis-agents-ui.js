@@ -6,7 +6,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
-import { assistantStatusText } from './host.js';   // FX.1351: the same status sentence as Settings > Assistants in the other apps
+import { showAssistantStatus } from './host.js';   // FX.1351: the same status sentence as Settings > Assistants in the other apps
 
 export function mountVisAgents(ctx) {
   const { ST, $, ui, status, boxRoundPick, settings, settingsDlg, fileHost, clearProps } = ctx;
@@ -26,6 +26,7 @@ export function mountVisAgents(ctx) {
   function syncVis() {
     ST.traceUi?.visChanged();   // 0.13 FX.884: the plan's drawing underlays follow Hide and Show
     ctx.ui.classList?.querySelector('[data-weld-toggle]')?.ccSync();   // 0.14: the Welds box follows too
+    ST.multiTree?.sync();   // the level list of several models follows Hide, Isolate and Show all
     for (const b of ctx.visButtons) {
       const why = visWhyNot(b.dataset.vis);
       b.setAttribute('aria-disabled', why ? 'true' : 'false');
@@ -74,7 +75,7 @@ export function mountVisAgents(ctx) {
       ban.querySelector('p').textContent = on.length ? t(c.groups.includes('edit') ? 'assist.banner.edit' : c.groups.includes('suggest') ? 'assist.banner.suggest' : 'assist.banner.read', { client: who }) + (c.groups.includes('interface') ? ' ' + t('assist.banner.interface') : '') : '';
     }
     const stat = settingsDlg?.querySelector('[data-assist-status]');   // FX.1351: what the switch really does now (off, offered to the browser's assistant, connected)
-    if (stat) { stat.textContent = assistantStatusText(c, c.title); stat.setAttribute('data-assist-link', c.enabled ? c.link : 'off'); }
+    if (stat) showAssistantStatus(c, stat);
     const list = settingsDlg?.querySelector('[data-bc-assist-log] ol');
     if (list && settingsDlg.open) {
       const rows = c.log.slice(-50).reverse();

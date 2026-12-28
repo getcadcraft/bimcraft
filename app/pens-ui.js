@@ -24,6 +24,9 @@ import { builtinTable, exportTable, readTableFile, setPens, penOf, LINEWEIGHTS, 
 import { readStyle } from './work-style.js';
 import { composeSheet, setPdf, PAPERS } from './res-sheets.js';
 import { ModelWriter } from './model-write.js';
+import { readDrawStd, emptyState } from './drawing-standard.js';   // MW.1687
+import { mountDrawStd } from './drawing-standard-ui.js';
+import { setActiveDrawing } from './dim-ends.js';
 import { el } from './ui-util.js';
 
 const KEY = 'bimcraft.pens';
@@ -37,10 +40,13 @@ const CAT_WORD = { IfcSlab: 'model.pv.cat.slabs', IfcRoof: 'model.pv.cat.roofs',
 const CSS = `.bc-pt-table { border-collapse: collapse; margin: .5rem 0; font-size: var(--fs-sm, .875rem); }
 .bc-pt-table th, .bc-pt-table td { text-align: left; padding: .2rem .5rem; border-bottom: var(--pen-1, 1px) solid var(--line); }
 .bc-pt-sw { display: inline-block; width: .9rem; height: .9rem; border: 1px solid var(--line); vertical-align: middle; }
-.bc-pt-table input[type=color] { width: 2.2rem; height: 1.6rem; padding: 0; border: 0; background: none; vertical-align: middle; }`;
+.bc-pt-table input[type=color] { width: 2.2rem; height: 1.6rem; padding: 0; border: 0; background: none; vertical-align: middle; }
+.bc-ds-row { flex-basis: 100%; }
+.bc-ds-note { display: block; }
+.bc-ds-offer { position: fixed; right: 1rem; bottom: 3rem; z-index: 60; max-width: 22rem; padding: .75rem 1rem; background: var(--sheet, #fff); color: var(--ink, #111); border: var(--pen-2, 2px) solid var(--action, #2563eb); border-radius: var(--radius, 4px); }`;
 export function mountPens(modelUi) {
   if (typeof document !== 'undefined' && !document.getElementById('bc-pt-css')) { const st = document.createElement('style'); st.id = 'bc-pt-css'; st.textContent = CSS; document.head.append(st); }
-  const R = { legacy: load(), file: new Map(), hands: null, ps: { project: null, views: new Map(), own: [] }, cvd: '', print: { mode: '', table: null, name: '' }, scope: 'wall', weight: 2.5, dash: 'solid', color: '', show3d: false, painted: false };
+  const R = { legacy: load(), file: new Map(), hands: null, ps: { project: null, views: new Map(), own: [] }, cvd: '', print: { mode: '', table: null, name: '' }, scope: 'wall', weight: 2.5, dash: 'solid', color: '', show3d: false, painted: false, ds: emptyState() };
   let A = null;
   const t = (...a) => A.t(...a);
   const W = () => { const ed = A.ed(); return ed ? new ModelWriter(ed.W, ed.api, ed.mid) : null; };
@@ -57,6 +63,8 @@ export function mountPens(modelUi) {
     R.hands = w ? handContext(w) : null;
     try { R.ps = w ? readPenSets(w) : { project: null, views: new Map(), own: [] }; } catch (e) { R.ps = { project: null, views: new Map(), own: [] }; }
     { const b = resolveBase(R.ps.project, 0, R.ps.own); setDrawingPalette(b?.palette || null); }   // sheets and the PDF print in the project's palette
+    try { R.ds = w ? readDrawStd(w) : emptyState(); } catch (e) { R.ds = emptyState(); }
+    setActiveDrawing(R.ds);   // MW.1687: dimension ends and dashes, for every drawing
     try { R.print = w ? readPrintStyle(w) : { mode: '', table: null, name: '' }; } catch (e) { R.print = { mode: '', table: null, name: '' }; }
     setActive(printMode() === 'table' ? currentTable() : null);
   }
@@ -146,6 +154,7 @@ export function mountPens(modelUi) {
       tb.value = own ? '=' + own : (R.print.table?.name || 'monochrome');
       tb.disabled = printMode() !== 'table';
     }
+    DS.fill();
     const hint = q('[data-pen-printnote]');
     if (hint) hint.textContent = R.print.mode ? '' : t('model.pens.print.default', { what: t(printMode() === 'table' ? 'model.pens.print.table' : 'model.pens.print.shown') });
   }
@@ -160,7 +169,7 @@ export function mountPens(modelUi) {
     let why = null;
     A.commit(setPenChoice(key, next), { label: t('model.ps.what'), verb: t('model.verb.changed'), onError: (e, w) => { why = w; } });
     if (why) { A.host.status(why, true); return false; }
-    readFile(); psFill(); A.host.redraw?.();
+    readFile(); psFill(); DS.fill(); A.host.redraw?.();
     return true;
   }
   function psOwn(list) {
@@ -262,6 +271,7 @@ export function mountPens(modelUi) {
       hr.addEventListener('change', () => { const h = handOf(); if (h) putHand({ hand: h.hand, strength: Number(hr.value) / 100 }); });
       row.querySelector('[data-pen-count]')?.before(el('label', {}, el('span', {}, t('model.pens.hand')), ' ', hs, ' ', hr), el('span', { className: 'bc-sub', 'data-pen-handnote': '', hidden: true }), keepB, el('label', {}, el('span', {}, t('model.pens.print')), ' ', pm), tb, ed, el('span', { className: 'bc-sub', 'data-pen-printnote': '' }));
       psExtend(row);
+      DS.row(row);   // MW.1687: the drawing standard, above the pens
     }
   }
   function setPrint(ch) {
@@ -344,6 +354,7 @@ export function mountPens(modelUi) {
   }
   const classOf = (key) => { const m = A.host.model?.(); return m?.classOf?.get(key - A.kb()) || ''; };
 
+  const DS = mountDrawStd({ A: new Proxy({}, { get: (_, p) => A[p] }), R, readFile: () => readFile(), refill: () => { fill(); psFill(); } });
   A = modelUi.extend({
     tools: ['pens'],
     draftingViews: true,   // MW.236: line pens for a drafting view's drafting and dimensions
@@ -377,7 +388,7 @@ export function mountPens(modelUi) {
     },
     printPlan,
     toolChanged(name) { if (name === 'pens') { bind(); fill(); } },
-    refresh() { R.seen = A.S.data; readFile(); bind(); fill(); psFill(); if (R.show3d) paint3d(); },
+    refresh() { R.seen = A.S.data; readFile(); bind(); fill(); psFill(); DS.fill(); if (R.show3d) paint3d(); },
   });
   bind();
   addEventListener('bimcraft-workstyle', () => { readFile(); fill(); });

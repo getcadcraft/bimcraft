@@ -3,27 +3,24 @@
 /**
  * browser-on-ground.mjs — MW.516 in /lab/bimcraft (headless): sloping ground (spot heights, a 1:10 fall to the west), a fence (Follows the slope, then Stepped), a column
  * with Base: On the ground, a garden wall with Base on the ground (Step 200), a pad that changes the ground (all three set again, one Ctrl+Z), the ground removed.
- *   flock /var/lock/cmp-browser.lock nice -n 10 timeout 300 node tools/bimcraft-test/browser-on-ground.mjs
+ *   tools/gpu-remote/run.sh --session mw1182 --lab --timeout 600 -- tools/bimcraft-test/browser-on-ground.mjs
+ * MW.1182 adds: a porch stair with Bottom: On the ground (Properties), a lower ground, one Undo, back At the level; a floor by outline with Top: On the ground.
  */
-import { execFileSync } from 'node:child_process';
+// gpu-with: public_html/assets/apps/bimcraft/dev/res-terrain.js public_html/assets/apps/bimcraft/dev/fence-bim.js public_html/assets/apps/bimcraft/dev/model-columns.js public_html/assets/apps/bimcraft/dev/wall-shape.js public_html/assets/apps/bimcraft/dev/model-walls.js public_html/assets/apps/bimcraft/dev/model-write.js public_html/assets/apps/bimcraft/dev/model-ops.js public_html/assets/apps/bimcraft/dev/res-stair.js public_html/assets/apps/bimcraft/dev/model-floors.js
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'https://getcadcraft.com';
-const SHOTS = path.join(REPO, 'tmp/shots/mw516-on-ground'); fs.mkdirSync(SHOTS, { recursive: true });
+const SHOTS = path.join(REPO, 'tmp/shots/mw1182-on-ground'); fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
 const t0 = Date.now();
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimonground'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const G = await import('../gpu-remote/browser.mjs');
+const browser = await G.launch({ webgl: true });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(G.labCookie());
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error' && !/429/.test(m.text())) problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
@@ -49,7 +46,7 @@ const startOffset = async () => { await page.click('[data-wall-tools] > summary'
 
 // the page loads each module as <file>?v=<mtime>; a module is the same instance only at the same address
 const APPDIR = path.join(REPO, 'public_html/assets/apps/bimcraft/dev');
-const mod = (n) => page.evaluate(async ([n, v]) => { const u = '/assets/apps/bimcraft/dev/' + n + '?v=' + v; window.__m ||= {}; window.__m[n] = await import(u); return u; }, [n, Math.floor(fs.statSync(path.join(APPDIR, n)).mtimeMs / 1000)]);
+const mod = (n) => page.evaluate(async ([n, v]) => { const seen = performance.getEntriesByType('resource').map((r) => new URL(r.name)).find((x) => x.pathname === '/assets/apps/bimcraft/dev/' + n); const u = seen ? seen.pathname + seen.search : '/assets/apps/bimcraft/dev/' + n + '?v=' + v; window.__m ||= {}; window.__m[n] = await import(u); return u; }, [n, fs.existsSync(path.join(APPDIR, n)) ? Math.floor(fs.statSync(path.join(APPDIR, n)).mtimeMs / 1000) : 0]);
 const run = (fn, arg) => page.evaluate(fn, arg);
 try {
   await page.click('[data-empty] [data-new]');
@@ -150,6 +147,113 @@ try {
   await page.click('[data-act="undo"]'); await page.waitForTimeout(400); await settled();
   const sel = await run(() => { const S = window.bimcraftPlan.state; return S.data.walls.length; });
   ok(sel >= 5, 'back with the ground (undo of the removal)', sel);
+  console.log('== MW.1182: a porch stair with its foot on the ground, a terrace on the ground');
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.evaluate(() => { try { localStorage.removeItem('bimcraft.walls'); } catch (e) { /* none */ } });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Porch on the ground'); await page.fill('[data-new-levels]', '2'); await page.fill('[data-new-height]', '3000 mm');
+  await page.click('[data-new-ok]');
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])'); await settled();
+  await page.click('[data-model-layout="plan"]'); await page.waitForTimeout(300);
+  await page.click('[data-wall-shapes] > summary'); await page.click('[data-mtool="wrect"]'); await settled();
+  await planClick(0, 0); await planClick(8000, 6000); await page.keyboard.press('Escape'); await settled();
+  for (const n of ['res-terrain.js', 'res-stair.js', 'model-floors.js', 'model-write.js']) await mod(n);
+  await run(async () => { await window.__m['res-terrain.js'].loadTin(); });
+  const lvs = await run(() => window.bimcraftPlan.state.data.levels.map((l) => l.guid));
+  await run(() => {
+    const M = window.__m, A = window.bimcraftRes.api, pts = [];
+    for (let x = -20000; x <= 20000; x += 2500) for (let y = -20000; y <= 20000; y += 2500) pts.push({ x, y, z: x / 10 - 600 });
+    A.commit(M['res-terrain.js'].placeTerrain({ source: 'sketch', points: pts, interval: 500 }), { label: 'Terrain', verb: 'Placed' });
+  });
+  await settled(); await page.waitForTimeout(1200); await settled();
+  // the porch stair outside the house (up a typed rise of 900), a stair inside up to level 2 under a floor there, a terrace outside
+  await run((lvs) => {
+    const M = window.__m, A = window.bimcraftRes.api;
+    A.commit(M['res-stair.js'].placeStair({ level: lvs[0], start: [-2500, 3000], angle: 0, kind: 'straight', top: 'rise', rise: 900, riserMax: 190, tread: 280, width: 1000 }), { label: 'Stair', verb: 'Placed' });
+    A.commit(M['model-floors.js'].placeDrawnFloor({ storey: lvs[1], points: [[200, 200], [7800, 200], [7800, 5800], [200, 5800]], thickness: 250, offset: 0 }), { label: 'Floor', verb: 'Placed' });
+    A.commit(M['res-stair.js'].placeStair({ level: lvs[0], start: [1000, 1500], angle: 0, kind: 'straight', width: 1000 }), { label: 'Stair', verb: 'Placed' });
+    A.commit(M['model-floors.js'].placeDrawnFloor({ storey: lvs[0], points: [[9000, 1000], [13000, 1000], [13000, 5000], [9000, 5000]], thickness: 200, offset: 0 }), { label: 'Floor', verb: 'Placed' });
+  }, lvs);
+  await settled(); await page.waitForTimeout(800); await settled();
+  const st = () => run(() => {
+    const M = window.__m, A = window.bimcraftRes.api, ed = A.ed(), w = new M['model-write.js'].ModelWriter(ed.W, ed.api, ed.mid), S = M['res-stair.js'], T = M['res-terrain.js'];
+    const stairs = S.readStairs(w).map((s) => { const L = S.stairLayout({ ...s, height: S.stairHeight(w, s).height }); const g = T.groundLookup(w, s.storey);
+      return { guid: s.guid, foot: !!s.groundFoot, start: s.start, n: L.n, riser: L.riser, base: L.base || 0, ground: g ? g(s.start[0], s.start[1]) : null, endX: L.walk[L.walk.length - 1][0] }; });
+    const floors = M['model-floors.js'].readDrawnFloors(w).map((f) => ({ guid: f.guid, offset: f.offset, on: !!f.ground, holes: f.openings.length, x: f.points[0][0] }));
+    return { stairs, floors };
+  });
+  const porch = async () => (await st()).stairs.find((s) => s.start[0] < 0 && s.start[1] > 2500);
+  const inner = async () => (await st()).stairs.find((s) => s.start[1] < 2500);
+  const terrace = async () => (await st()).floors.find((f) => f.x > 8000);
+  const pick = async (x, y) => { await page.keyboard.press('Escape'); await page.click('[data-wall-tools] > summary').catch(() => {}); await page.click('[data-mtool="select"]').catch(() => {}); await settled(); await planClick(x, y); await page.waitForTimeout(600); };
+  const choose = async (q, v) => { await page.selectOption(q, v); await settled(); await page.waitForTimeout(700); await settled(); };
+  const a = await porch();
+  await pick(a.start[0] + 420, 3000);
+  const b0 = await run(() => { const s = document.querySelector('[data-mp-stbottom]'); return s ? { v: s.value, o: [...s.options].map((x) => x.textContent.trim()), dis: s.disabled, label: s.closest('dd')?.previousElementSibling?.textContent.trim() } : null; });
+  ok(b0 && b0.label === 'Bottom' && b0.o.join('|') === 'At the level|On the ground' && b0.v === 'level' && !b0.dis, 'the porch stair shows Bottom: At the level | On the ground', b0);
+  await shot('5-stair-level');
+  const risersText = () => run(() => document.querySelector('[data-mp-strisers]')?.textContent.trim());
+  const t0r = await risersText();
+  await choose('[data-mp-stbottom]', 'ground');
+  const b = await porch(), t1r = await risersText();
+  ok(b.foot && Math.abs(b.base - b.ground) < 1 && b.n > a.n && b.riser <= 190.001 && Math.abs(b.endX - a.endX) < 0.5, 'On the ground: the foot is on the ground, more risers, the top end has not moved', { a: { n: a.n, endX: a.endX }, b });
+  ok(t0r !== t1r, 'the risers in Properties changed: ' + t0r + ' -> ' + t1r);
+  await shot('6-stair-ground');
+  const wells = () => run(() => { const M = window.__m, A = window.bimcraftRes.api, ed = A.ed(), w = new M['model-write.js'].ModelWriter(ed.W, ed.api, ed.mid), W = ed.W; const out = []; const v = ed.api.GetLineIDsWithType(ed.mid, W.IFCOPENINGELEMENT); for (let k = 0; k < v.size(); k++) { const id = v.get(k); const ps = w.readPset(id, 'CadCraft_StairWell'); if (!ps) continue; const js = JSON.stringify(ed.api.GetLine(ed.mid, id, true).Representation, (key, val) => (key === 'expressID' ? undefined : val)); out.push(js); } return out; });
+  const i0 = await inner(), w0 = await wells();
+  await pick(i0.start[0] + 400, 1500);
+  await choose('[data-mp-stbottom]', 'ground');
+  const i1 = await inner(), w1 = await wells();
+  ok(i1.foot && Math.abs(i1.endX - i0.endX) < 0.5 && w0.length === 1 && w1.length === 1, 'the inside stair goes down to the ground under the house: the top end stays, one stairwell', { endX: [i0.endX, i1.endX], wells: [w0.length, w1.length], n: [i0.n, i1.n] });
+  console.log('   stairwell shape unchanged: ' + (w0[0] === w1[0]));
+  console.log('== lower the ground 400: more risers in the same step; one Undo');
+  const raise = (mm) => run((mm) => { const M = window.__m, A = window.bimcraftRes.api, ed = A.ed(), w = new M['model-write.js'].ModelWriter(ed.W, ed.api, ed.mid); A.commit(M['res-terrain.js'].changeTerrain(M['res-terrain.js'].readTerrain(w).guid, { raise: mm }), { label: 'Ground', verb: 'Changed' }); }, mm);
+  await raise(-400); await settled(); await page.waitForTimeout(1500); await settled();
+  const c = await porch();
+  ok(c.n > b.n && c.start[0] < b.start[0] - 1 && Math.abs(c.base - c.ground) < 1 && Math.abs(c.endX - b.endX) < 0.5, 'the stair gained risers, its foot moved out and is on the lower ground', { b, c });
+  await shot('7-stair-lowered');
+  await undo(); await settled();
+  const d = await porch();
+  ok(d.n === b.n && Math.abs(d.start[0] - b.start[0]) < 0.1 && Math.abs(d.ground - b.ground) < 0.1, 'one Undo restores the ground and the stair together', { b, d });
+  await page.click('[data-model-layout="3d"]'); await page.waitForTimeout(2500); await shot('8-3d');
+  await page.click('[data-model-layout="plan"]'); await page.waitForTimeout(600);
+  console.log('== raise the ground over the top of the porch stair: buried; then At the level');
+  await raise(1900); await settled(); await page.waitForTimeout(1200); await settled();
+  const e = await porch();
+  await pick(e.start[0] + 100, 3000);
+  const fs1 = await run(() => document.querySelector('[data-mp-stfootstate]')?.textContent.trim() || null);
+  ok(e.n === 2 && /buried/.test(fs1 || ''), 'ground above the top: two risers, named as buried', { n: e.n, fs1 });
+  await shot('9-buried');
+  await undo(); await settled();
+  const f = await porch();
+  await pick(f.start[0] + 420, 3000);
+  await choose('[data-mp-stbottom]', 'level');
+  const g = await porch();
+  ok(!g.foot && g.n === a.n && Math.abs(g.start[0] - a.start[0]) < 0.1 && g.base === 0, 'At the level: the same start and count as before', { a, g });
+  console.log('== the terrace: Top: On the ground');
+  await pick(11000, 3000);
+  const top0 = await run(() => { const s = document.querySelector('[data-mp-fltopmode]'); return s ? { v: s.value, o: [...s.options].map((x) => x.textContent.trim()), off: !!document.querySelector('[data-mp-fltop]') } : null; });
+  ok(top0 && top0.v === 'level' && top0.o.join('|') === 'At the level|On the ground' && top0.off, 'the floor shows Top: At the level | On the ground, with its offset', top0);
+  await choose('[data-mp-fltopmode]', 'ground');
+  const u = await run(() => ({ at: [...(document.querySelector('[data-mp-flgroundat]')?.options || [])].map((o) => o.textContent.trim()), above: document.querySelector('[data-mp-flgroundabove]')?.value, corner: document.querySelector('[data-mp-flcorner]')?.textContent.trim(), off: !!document.querySelector('[data-mp-fltop]') }));
+  ok(u.at.join('|') === 'Highest point|Lowest point|Middle of the outline' && /^0/.test(u.above || '') && /underside|in the ground/.test(u.corner || '') && !u.off, 'Measured at, Above the ground 0 and the ground under the lowest corner', u);
+  const top = async () => (await terrace()).offset;
+  ok((await terrace()).on && Math.abs((await top()) - 700) < 1, 'highest point: the top is at 700 (x = 13000)', await top());
+  await shot('10-floor-high');
+  await choose('[data-mp-flgroundat]', 'low');
+  ok(Math.abs((await top()) - 300) < 1, 'lowest point: 300', await top());
+  await choose('[data-mp-flgroundat]', 'mid');
+  ok(Math.abs((await top()) - 500) < 1, 'middle of the outline: 500', await top());
+  await page.fill('[data-mp-flgroundabove]', '150 mm'); await page.press('[data-mp-flgroundabove]', 'Enter'); await settled(); await page.waitForTimeout(700); await settled();
+  ok(Math.abs((await top()) - 650) < 1, 'Above the ground 150: 650', await top());
+  await raise(-400); await settled(); await page.waitForTimeout(1500); await settled();
+  ok(Math.abs((await top()) - 250) < 1, 'the ground 400 lower: the top follows to 250', await top());
+  await shot('11-floor-lowered');
+  await undo(); await settled();
+  ok(Math.abs((await top()) - 650) < 1, 'one Undo restores it', await top());
+  await page.click('[data-model-layout="3d"]'); await page.waitForTimeout(2500); await shot('12-3d');
 } catch (e) { fail++; console.log('  FAIL threw: ' + (e.stack || e)); try { await shot('x-error'); } catch (e2) { /* gone */ } }
 if (problems.length) { console.log('page problems:'); for (const p of problems) console.log('  ' + p); }
 fail += problems.length ? 1 : 0;

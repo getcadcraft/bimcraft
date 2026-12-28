@@ -15,7 +15,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 
-const browser = await launch({ webgl: true });
+// ip=<the server holding this lab> spki=<its certificate's key hash>: for when the public name points elsewhere and the lab has a test certificate
+const arg = (n) => process.argv.find((x) => x.startsWith(n + '='))?.slice(n.length + 1), ip = arg('ip'), spki = arg('spki');
+const browser = await launch({ webgl: true, ...(ip && process.env.CC_GPU_REMOTE === '1' ? { args: ['--host-resolver-rules=MAP getcadcraft.com ' + ip, ...(spki ? ['--ignore-certificate-errors-spki-list=' + spki] : [])] } : {}) });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 await ctx.addCookies(labCookie());
@@ -25,7 +27,7 @@ page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' 
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
 try {
-  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle', timeout: 180000 });
   console.log(await machine(page));
   await page.setInputFiles('[data-file]', path.join(REPO, 'tools/bimcraft-test/mw681-empty.ifc'));
   await page.waitForFunction(() => /^Opened .*mw681-empty/.test(document.querySelector('[data-status]')?.textContent || ''), null, { timeout: 90000 });
@@ -132,12 +134,44 @@ try {
   ok(await rec.count() === 0, 'the receipt was replaced by the new plan');
   await page.click('[data-batch-discard]');
   ok(await card.count() === 0 && await rec.count() === 0, 'Discard closes');
+
+  console.log('== 5. MW.1628: a wall over a wall shows the error in the preview and in the receipt');
+  const found0 = await val('model_errors_check', {});
+  const over = [{ tool: 'walls_add', args: { level, points: [[23000, 4000], [29000, 4000]] } }];
+  const pv = await val('ifc_batch', { steps: over, preview: true, label: 'wall over a wall' });
+  ok(pv?.would?.errors?.length === 1 && pv.would.errors[0].kind === 'walls_overlap', 'the preview answer carries errors', JSON.stringify(pv?.would?.errors)?.slice(0, 300));
+  await card.waitFor({ timeout: 20000 });
+  const inCard = await page.locator('[data-batch-errors]').innerText();
+  ok(/Build errors the plan would leave/i.test(inCard) && /overlap/i.test(inCard), 'the preview card lists it', inCard);
+  await page.locator('[data-batch-errors]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(REPO, 'tmp/mw1628-preview.png') });
+  await page.click('[data-batch-apply]');
+  await rec.waitFor({ timeout: 30000 });
+  const inReceipt = await page.locator('[data-receipt-errors]').innerText();
+  ok(/Build errors/i.test(inReceipt) && /Two walls overlap over/.test(inReceipt), 'the receipt lists it', inReceipt);
+  console.log('     ' + inReceipt.replace(/\n+/g, ' / '));
+  await page.locator('[data-receipt-errors]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(REPO, 'tmp/mw1628-receipt.png') });
+  await val('selection_set', { guids: [] }).catch(() => {});
+  await page.locator('[data-receipt-errors] [data-receipt-go]').first().click();
+  await page.waitForTimeout(1000);
+  ok((await val('selection_get', {}))?.selected?.length >= 1, 'a click on the error selects the walls');
+  const found = await val('model_errors_check', {});
+  ok(found.count === found0.count + 1, 'model_errors_check lists it', JSON.stringify(found));
+  const bad = found.errors.find((e) => e.kind === 'walls_overlap');
+  await val(bad.fix.tool, bad.fix.args);
+  ok((await val('model_errors_check', { kinds: ['walls_overlap'] })).count === 0, 'its fix clears it', JSON.stringify(bad.fix));
+  await page.click('[data-receipt-close]');
+  const single = await val('walls_add', { level, points: [[23000, 0], [29000, 0]] });
+  ok(single?.errors?.[0]?.kind === 'walls_overlap' && typeof single.errorsBefore === 'number', 'a single tool answers with errors', JSON.stringify(single)?.slice(0, 300));
+  const lv = await val('level_set', { level, elevation: 3000, shift_above: false });
+  ok(Array.isArray(lv?.levels) && Array.isArray(lv.errors), 'level_set in the window', JSON.stringify(lv)?.slice(0, 300));
 } catch (e) {
   fail++; console.log('  FAIL threw: ' + e.stack);
   await page.screenshot({ path: path.join(REPO, 'tmp/mw768-fail.png') }).catch(() => {});
 } finally {
   const heard = problems.length;
-  for (let i = problems.length - 1; i >= 0; i--) if (/status of 429 .*\/api\/(account\/library-session|library\/connect-auto)/.test(problems[i])) problems.splice(i, 1);
+  for (let i = problems.length - 1; i >= 0; i--) if (/status of 429 .*\/api\/(account\/library-session|library\/connect-auto|v1\/hardware)/.test(problems[i])) problems.splice(i, 1);
   console.log('     429 rate-limit console lines set aside: ' + (heard - problems.length));
   ok(!problems.length, 'no console errors', problems.slice(0, 5).join(' | '));
   await browser.close();

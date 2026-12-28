@@ -223,7 +223,7 @@ export function panelSvg(panel, { words = {}, title = '' } = {}) {
     else if (p.kind === 'plate') parts.push(`<text x="${r1(x + 40)}" y="${r1(yy(p.y, h) - fs * 0.2)}" font-size="${r1(fs * 0.8)}">${esc(p.mark)}</text>`);
   }
   if (panel.spec.kind === 'wall') for (const o of (panel.spec.openings || [])) {
-    const x = margin + o.x, y = yy((panel.pieces.find((q) => q.kind === 'plate')?.h ?? 38) + (o.sill || 0), o.height);
+    const x = margin + o.x, y = yy(o.sill || 0, o.height);   // measured from the panel's underside, as wallPanel cuts it
     parts.push(`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(o.width)}" height="${r1(o.height)}" fill="none" stroke="#2a6" stroke-width="${r1(fs / 10)}" stroke-dasharray="${r1(fs)} ${r1(fs / 2)}"/>`);
   }
   // overall dimensions
@@ -237,6 +237,13 @@ export function panelSvg(panel, { words = {}, title = '' } = {}) {
 
 // ---- what the model file keeps ----
 
+/** An id no panel has and no placed piece still carries: a panel's pieces are found by it, so one is never given twice. */
+export function newPanelId(state, kind) {
+  const used = new Set([...(state.framing?.panels || []).map((p) => p.id), ...state.members.map((m) => m.panel).filter(Boolean)]);
+  let n = (state.framing?.panels.length || 0) + 1;
+  while (used.has('p' + n + kind[0])) n++;
+  return 'p' + n + kind[0];
+}
 export function cleanPanelSpec(j) {
   if (!j || typeof j !== 'object') return null;
   const kind = ['wall', 'floor', 'roof'].includes(j.kind) ? j.kind : null;
@@ -333,20 +340,21 @@ export function placePanel(panel, place = {}) {
 // ---- PDF panel sheets (0.8 round 3, EG.6) ----
 
 /**
- * The shop sheet of one panel as a page for pdf.js: the panel to scale with every piece marked, the overall dimensions, the cut list and the title
- * block, A3 landscape. `words` = { sheet, panel, material, mark, piece, size, length, count, total, timber, lgs, scale, date, pieces, note, kinds: {stud: …}, kind } as the
+ * The shop sheets of one panel as pages for pdf.js: the panel to scale with every piece marked, the overall dimensions, the cut list and the title
+ * block, A3 landscape; then as many sheets as the rest of a long cut list needs. `words` = { sheet, panel, material, mark, piece, size, length, count, total, timber, lgs, scale, date, pieces, note, kinds: {stud: …}, kind } as the
  * language file has them (the caller passes the translated words; defaults are English).
  */
-export function panelPage(panel, { title = '', project = '', words = {}, date = '' } = {}) {
+export function panelPages(panel, { title = '', project = '', words = {}, date = '' } = {}) {
   const w = { sheet: 'Framing panel', mark: 'Mark', piece: 'Piece', size: 'Size', length: 'Length (mm)', count: 'Count', total: 'Total (m)', scale: 'Scale', pieces: 'pieces', note: 'Dressed sizes; check against the code tables and the engineer.', kinds: {}, ...words };
-  const items = [], W = 420, H = 297, M = 12;
+  const items = [], W = SHEET_W, H = SHEET_H, M = SHEET_M;
   const draw = { x: M, y: 70, w: W - 2 * M, h: H - 70 - 34 };
   const pw = panel.width || 1000, ph = panel.height || 1000;
   const k = Math.min(draw.w / pw, draw.h / ph), ox = draw.x + (draw.w - pw * k) / 2, oy = draw.y + (draw.h - ph * k) / 2;
   const wall = panel.spec.kind === 'wall' || panel.spec.kind === 'roof';
   const X = (x) => ox + x * k, Y = (y, h) => (wall ? oy + y * k : oy + (ph - y - h) * k);   // the page's y is up; a floor's span runs down the page
   const rect = (x, y, rw, rh, o = {}) => items.push({ k: 'path', pts: [[x, y], [x + rw, y], [x + rw, y + rh], [x, y + rh]], closed: true, w: o.w ?? 0.25, dash: o.dash || null, fill: !!o.fill });
-  items.push({ k: 'path', pts: [[M, M], [W - M, M], [W - M, H - M], [M, H - M]], closed: true, w: 0.5, dash: null, fill: false });
+  const frameOf = () => ({ k: 'path', pts: [[M, M], [W - M, M], [W - M, H - M], [M, H - M]], closed: true, w: 0.5, dash: null, fill: false });
+  items.push(frameOf());
   const roof = panel.spec.kind === 'roof';
   for (const pc of panel.pieces) {
     if (roof && pc.kind === 'rafter') {
@@ -360,8 +368,7 @@ export function panelPage(panel, { title = '', project = '', words = {}, date = 
     else if (pc.kind === 'plate') items.push({ k: 'text', x: X(pc.x) + 2, y: Y(pc.y, hh) + hh * k + 1, s: pc.mark, h: 2.8, align: 'left', rot: 0, bold: false });
   }
   if (panel.spec.kind === 'wall') for (const o of (panel.spec.openings || [])) {
-    const base = panel.pieces.find((q) => q.kind === 'plate')?.h ?? 38;
-    rect(X(o.x), Y(base + (o.sill || 0), o.height), o.width * k, o.height * k, { w: 0.2, dash: [2, 1] });
+    rect(X(o.x), Y(o.sill || 0, o.height), o.width * k, o.height * k, { w: 0.2, dash: [2, 1] });
   }
   // overall dimensions
   items.push({ k: 'path', pts: [[X(0), oy - 8], [X(pw), oy - 8]], closed: false, w: 0.2, dash: null, fill: false });
@@ -369,24 +376,44 @@ export function panelPage(panel, { title = '', project = '', words = {}, date = 
   items.push({ k: 'path', pts: [[ox - 8, oy], [ox - 8, oy + ph * k]], closed: false, w: 0.2, dash: null, fill: false });
   items.push({ k: 'text', x: ox - 11, y: oy + ph * k / 2, s: String(Math.round(ph)), h: 3.2, align: 'center', rot: Math.PI / 2, bold: false });
   // title and cut list (top band), title block (bottom)
-  items.push({ k: 'text', x: M + 3, y: H - M - 9, s: title || w.sheet, h: 6, align: 'left', rot: 0, bold: true });
-  const rows = cutList(panel);
-  const cols = [[w.mark, 14], [w.piece, 30], [w.size, 20], [w.length, 24], [w.count, 14], [w.total, 18]];
-  let y = H - M - 20;
-  const row = (cells, bold) => { let x = M + 3; cells.forEach((c, i) => { items.push({ k: 'text', x, y, s: String(c), h: 3.2, align: 'left', rot: 0, bold }); x += cols[i][1]; }); y -= 4.4; };
-  row(cols.map((c) => c[0]), true);
-  const perCol = 8;
-  rows.slice(0, perCol).forEach((r) => row([r.mark, w.kinds[r.kind] || r.kind, r.size, Math.round(r.length * 10) / 10, r.count, r.total], false));
-  if (rows.length > perCol) { y = H - M - 20; const save = cols.map((c) => c[1]); const shift = 125; const rr = rows.slice(perCol, 2 * perCol); let x0 = M + 3 + shift; items.push({ k: 'text', x: x0, y, s: cols.map((c) => c[0]).join('  '), h: 3.2, align: 'left', rot: 0, bold: true }); y -= 4.4; for (const r of rr) { let x = x0; [r.mark, w.kinds[r.kind] || r.kind, r.size, Math.round(r.length * 10) / 10, r.count, r.total].forEach((c, i) => { items.push({ k: 'text', x, y, s: String(c), h: 3.2, align: 'left', rot: 0, bold: false }); x += save[i]; }); y -= 4.4; } }
-  items.push({ k: 'path', pts: [[M, M + 12], [W - M, M + 12]], closed: false, w: 0.25, dash: null, fill: false });
+  const rows = cutList(panel), here = LIST_COLS * 8;
+  listRows(items, rows.slice(0, here), w, H - M - 20, 8);
   const foot = [project, `${w.scale} 1:${Math.max(1, Math.round(1 / k))}`, `${panel.summary.pieces} ${w.pieces}`, date].filter(Boolean).join('   ');
-  items.push({ k: 'text', x: M + 3, y: M + 6, s: foot, h: 3.4, align: 'left', rot: 0, bold: false });
-  items.push({ k: 'text', x: M + 3, y: M + 2, s: w.note, h: 2.6, align: 'left', rot: 0, bold: false });
-  return { w: W, h: H, items };
+  const footer = (list, s) => {
+    list.push({ k: 'path', pts: [[M, M + 12], [W - M, M + 12]], closed: false, w: 0.25, dash: null, fill: false });
+    list.push({ k: 'text', x: M + 3, y: M + 6, s, h: 3.4, align: 'left', rot: 0, bold: false });
+    list.push({ k: 'text', x: M + 3, y: M + 2, s: w.note, h: 2.6, align: 'left', rot: 0, bold: false });
+  };
+  footer(items, foot);
+  // the rows the first sheet has no room for: sheets of the list alone, under the same title
+  const pages = [{ w: W, h: H, items }], deep = Math.floor((H - 2 * M - 40) / LIST_LINE);
+  for (let i = here; i < rows.length; i += LIST_COLS * deep) {
+    const more = [frameOf()];
+    listRows(more, rows.slice(i, i + LIST_COLS * deep), w, H - M - 20, deep);
+    footer(more, [project, date].filter(Boolean).join('   '));
+    pages.push({ w: W, h: H, items: more });
+  }
+  pages.forEach((p, i) => p.items.push({ k: 'text', x: M + 3, y: H - M - 9, s: (title || w.sheet) + (pages.length > 1 ? ` (${i + 1}/${pages.length})` : ''), h: 6, align: 'left', rot: 0, bold: true }));
+  return pages;
 }
 
-/** One page for each panel, as a PDF (pdf.js): { bytes, missing } */
+const SHEET_W = 420, SHEET_H = 297, SHEET_M = 12, LIST_COLS = 3, LIST_LINE = 4.4;
+/** The cut list's rows from height y down, `deep` to a column and the columns side by side, each under its own heading. */
+function listRows(items, rows, w, y, deep) {
+  const cols = [[w.mark, 14], [w.piece, 30], [w.size, 20], [w.length, 24], [w.count, 14], [w.total, 18]];
+  const line = (cells, x, yy, bold) => cells.forEach((c, i) => { items.push({ k: 'text', x, y: yy, s: String(c), h: 3.2, align: 'left', rot: 0, bold }); x += cols[i][1]; });
+  for (let c = 0; c * deep < rows.length; c++) {
+    const x = SHEET_M + 3 + c * 125;
+    line(cols.map((q) => q[0]), x, y, true);
+    rows.slice(c * deep, (c + 1) * deep).forEach((r, i) => line([r.mark, w.kinds[r.kind] || r.kind, r.size, Math.round(r.length * 10) / 10, r.count, r.total], x, y - (i + 1) * LIST_LINE, false));
+  }
+}
+
+/** The first sheet of a panel (all of it but a long cut list's last rows). */
+export const panelPage = (panel, o) => panelPages(panel, o)[0];
+
+/** One page for each panel, more when its cut list is long, as a PDF (pdf.js): { bytes, missing } */
 export async function panelsPdf(panels, o = {}) {
-  const lists = panels.map((p, i) => panelPage(p, { ...o, title: (o.names && o.names[i]) || '' }));
+  const lists = panels.flatMap((p, i) => panelPages(p, { ...o, title: (o.names && o.names[i]) || '' }));
   return toPdf(lists, { title: o.title || 'Framing panels' });
 }

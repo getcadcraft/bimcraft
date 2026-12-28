@@ -52,6 +52,18 @@ The heads are drawn upright at their paper size on plans, on elevations and sect
 
 The types are kept in the IFC file, in a property set of the project. The grid itself is written as before, so other programs show their own heads. Door and window tags and the four built-in elevation marks keep their shapes.
 
+## Grid heads that crowd each other
+
+When two parallel grid lines stand so close that their heads would lie on each other on a plan, one head is drawn to the side. Its line ends where it did; a short piece at 45 degrees carries the head until the two are clear by 1 mm of paper. Heads at both ends of the lines are treated the same way.
+
+- It is worked out for each plan at that plan's scale: at 1:100 two lines 300 mm apart need it, at 1:20 they do not. A plan with no scale of its own shows its heads at a fixed size on screen, so zooming out can move a head.
+- With two heads, the line with the earlier label stays straight (2 before 2.1). In a run of three or more, the middle one stays and the others fan out to both sides.
+- Only the drawing changes. The grid lines, their grips, dimensions to them and the IFC file's grid lines are the same. A click on a moved head picks its line.
+- The plan, the sheets, the plan PDF and DXF and DWG show the same places.
+- To turn it off, pick a grid line and untick {{ui:Move crowded heads apart}} in {{ui:Properties}}. It applies to every line of the grid, is one step to undo and is kept in the IFC file.
+
+An end with no head (a type with {{ui:None}}, or {{ui:Bubbles}} off at that end) takes no part. Not built: moving a head by hand, moving heads on elevations and sections, comparing the heads of lines that are not parallel, and keeping heads clear of dimensions, text or walls.
+
 ## Show a grid line in one area only
 
 A building with wings often has grid lines that belong to one wing. Draw a scope box around the wing (see [Views and sheets](topic:views-and-sheets)), pick the grid line and choose the box under {{ui:Show in}} in {{ui:Properties}}, or tick the line in the box's own settings. The line then stops at the box on the plans of the box's levels, and in sections and elevations that crop from a box.
@@ -81,3 +93,5 @@ A plan shows it only where its cut height passes through the column. With column
 :::note
 A grid that came in a file from another program is shown, and the tools snap to it, but its lines cannot be changed here.
 :::
+
+To cut a column, floor or beam out of a wall, or a wall out of them, see [Join walls, floors, columns and beams](topic:join-elements).

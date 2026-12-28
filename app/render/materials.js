@@ -22,9 +22,14 @@
 
 const M = (id, cat, color, look, tex = null, bump = 0.6) => ({ id, cat, color, rough: look[0], metal: look[1], glass: look[2] || 0, tex, bump });
 /** MW.521: a gem: clear, solid, with its own index and Abbe number (diamond: n 2.417, V 55) so the path tracer splits its light into colours. */
+/** A surface that gives off light (lamp shades, bulbs): brightness in cd/m2 (nits), in its own colour. */
+const G = (m, glow) => ({ ...m, glow });
+/** MW.521: a gem: clear, solid, with its own index and Abbe number. */
 const GEM = (id, color, ior, abbe) => ({ ...M(id, 'glass', color, [0.02, 0, 0.95]), ior, disp: abbe });
 
 export const CATEGORIES = ['brick', 'siding', 'roofing', 'wood', 'stone', 'tile', 'concrete', 'finish', 'ground', 'glass', 'metal'];
+
+const LAB = new URL(import.meta.url).pathname.includes('/dev/');
 
 export const MATERIALS = [
   M('brick-red', 'brick', '#94503c', [0.85, 0], { kind: 'brick', color: '#9c4a35', mortar: '#bdb5a8', size: [0.9, 0.6], seed: 11 }),
@@ -62,6 +67,39 @@ export const MATERIALS = [
   GEM('gem-diamond', '#f4f8ff', 2.417, 55),
   M('metal-steel', 'metal', '#9aa0a6', [0.35, 1]),
   M('metal-dark', 'metal', '#3d4247', [0.45, 1]),
+  // Library object finishes (docs/LIBRARY-FINISHES-SPEC.md). LAB ONLY until the work is scheduled: a release is cut into
+  // /assets/apps/<app>/<version>/, so these are not there.
+  ...(LAB ? [
+  // Library object finishes (docs/LIBRARY-FINISHES-SPEC.md): appliances, fixtures, casework paint, upholstery, lamps.
+  M('stainless-brushed', 'metal', '#b9bcbd', [0.34, 1], { kind: 'brushed', color: '#c2c5c6', size: [0.6, 0.6], seed: 101 }, 0.08),
+  M('chrome', 'metal', '#d9dbdd', [0.08, 1]),
+  M('brass-brushed', 'metal', '#b99a62', [0.3, 1], { kind: 'brushed', color: '#c3a56c', size: [0.4, 0.4], seed: 102 }, 0.05),
+  M('metal-black', 'metal', '#232426', [0.42, 0.6]),
+  M('enamel-white', 'finish', '#ecebe6', [0.18, 0]),
+  M('porcelain-white', 'finish', '#f2f1ec', [0.07, 0]),
+  M('paint-white', 'finish', '#e9e6de', [0.42, 0]),
+  M('paint-sage', 'finish', '#7f9079', [0.45, 0]),
+  M('paint-navy', 'finish', '#33465c', [0.45, 0]),
+  M('plastic-black', 'finish', '#1d1e20', [0.34, 0]),
+  M('rubber-black', 'finish', '#17181a', [0.85, 0]),
+  M('glass-black', 'glass', '#0a0b0d', [0.05, 0]),
+  M('quartz-white', 'stone', '#e2dfd8', [0.14, 0], { kind: 'concrete', color: '#e5e2db', size: [1.2, 1.2], seed: 103 }, 0.05),
+  M('fabric-oatmeal', 'finish', '#b5a990', [0.95, 0], { kind: 'fabric', color: '#bcb097', size: [0.25, 0.25], seed: 104 }, 0.5),
+  M('fabric-slate', 'finish', '#566675', [0.95, 0], { kind: 'fabric', color: '#5b6b7b', size: [0.25, 0.25], seed: 105 }, 0.5),
+  M('fabric-rust', 'finish', '#9a5236', [0.95, 0], { kind: 'fabric', color: '#a2573a', size: [0.25, 0.25], seed: 106 }, 0.5),
+  M('fabric-cream', 'finish', '#d8cfbb', [0.95, 0], { kind: 'fabric', color: '#ded5c1', size: [0.25, 0.25], seed: 107 }, 0.5),
+  M('veneer-oak', 'wood', '#ad8154', [0.45, 0], { kind: 'veneer', color: '#b98d5c', size: [1.2, 0.6], seed: 108 }, 0.12),
+  M('veneer-walnut', 'wood', '#5e3f2c', [0.4, 0], { kind: 'veneer', color: '#684732', size: [1.2, 0.6], seed: 109 }, 0.12),
+  M('veneer-oak-up', 'wood', '#ad8154', [0.45, 0], { kind: 'veneer', color: '#b98d5c', size: [0.6, 1.2], seed: 108, turn: true }, 0.12),
+  M('veneer-walnut-up', 'wood', '#5e3f2c', [0.4, 0], { kind: 'veneer', color: '#684732', size: [0.6, 1.2], seed: 109, turn: true }, 0.12),
+  M('veneer-maple', 'wood', '#d9b98a', [0.42, 0], { kind: 'veneer', color: '#e3c596', size: [1.2, 0.6], seed: 110 }, 0.12),
+  M('veneer-maple-up', 'wood', '#d9b98a', [0.42, 0], { kind: 'veneer', color: '#e3c596', size: [0.6, 1.2], seed: 110, turn: true }, 0.12),
+  M('veneer-cherry', 'wood', '#8c4a30', [0.4, 0], { kind: 'veneer', color: '#97523a', size: [1.2, 0.6], seed: 111 }, 0.12),
+  M('veneer-cherry-up', 'wood', '#8c4a30', [0.4, 0], { kind: 'veneer', color: '#97523a', size: [0.6, 1.2], seed: 111, turn: true }, 0.12),
+  M('leather-cognac', 'finish', '#8d5030', [0.42, 0]),
+  G(M('shade-linen', 'finish', '#eadcb9', [0.9, 0]), 260),
+  G(M('bulb-warm', 'finish', '#ffd9a0', [0.5, 0]), 6000),
+  ] : []),
 ];
 
 const BY_ID = new Map(MATERIALS.map((m) => [m.id, m]));
@@ -119,8 +157,19 @@ export function geoUV(geo, p, n, m = null) {
   return out;
 }
 
+/**
+ * MW.1585: a node material's stretch per axis of the object (shading output node). Box and triplanar: the point is divided before
+ * it is projected (boxStretch, for planarUV); UV: the picture's repeat is (uvStretch). null = none, so nothing changes.
+ */
+const matOf = (key) => (typeof key === 'string' ? material(key.startsWith('mat:') ? key.slice(4) : key) : key);
+export function boxStretch(key) { const m = matOf(key), s = m && m.node && (m.mapping === 1 || m.mapping === 2) && m.stretch; return s && s.some((v) => v !== 1) ? s : null; }
+export function uvStretch(key) { const m = matOf(key), s = m && m.node && m.mapping === 0 && m.stretch; return s && (s[0] !== 1 || s[1] !== 1) ? [s[0], s[1]] : null; }
+/** The tile a mesh's own UVs are multiplied by: box and triplanar materials shown by UVs take the X and Y stretch here. */
+export function uvTile(key, size) { const s = boxStretch(key); return s ? [size[0] / s[0], size[1] / s[1]] : size; }
+
 /** u level along the surface, v up it (metres). n need not be unit length. */
-export function planarUV(p, n, up = [0, 0, 1]) {
+export function planarUV(p, n, up = [0, 0, 1], stretch = null) {
+  if (stretch) p = [p[0] / stretch[0], p[1] / stretch[1], p[2] / stretch[2]];   // MW.1585: the two axes used are divided by their stretch
   const nl = Math.hypot(n[0], n[1], n[2]) || 1, nx = n[0] / nl, ny = n[1] / nl, nz = n[2] / nl;
   const ud = nx * up[0] + ny * up[1] + nz * up[2];
   let ux, uy, uz;

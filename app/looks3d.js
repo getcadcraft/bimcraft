@@ -25,6 +25,9 @@ export const MOODS = ['day', 'evening', 'night'];
 export const MOOD_TIME = { day: 12, evening: 17, night: 23 };
 export const DEFAULT_TIME = 12;
 export const TRI_BUDGET = 400000;
+/** MW.1805 Soft shading (looks3d-pass.js): how far round a point is looked at (metres of the model), how dark at most, and the
+ *  number of places looked at when the view rests and while it moves. */
+export const SOFT = Object.freeze({ radius: 0.5, strength: 0.85, samples: Object.freeze({ still: 32, moving: 16 }) });
 export const cleanMood = (x) => (MOODS.includes(x) ? x : 'day');
 export function cleanTime(x) { const n = Number(x); return Number.isFinite(n) ? Math.round(Math.min(24, Math.max(0, n)) * 10) / 10 : DEFAULT_TIME; }
 export function moodOfTime(h) {

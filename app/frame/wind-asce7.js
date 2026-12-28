@@ -15,6 +15,7 @@
  *
  *   kz(z_mm, exposure) · ke(ze_m) · kzt(K1, K2, K3) · velocityPressure({ V, exposure, z, Kzt, Kd, Ke, edition }) → Pa
  *   windStories({ V, exposure, edition, Kzt, Kd, Ke, G, enclosure, floors: [{ id, z }], base, h?, B, L, cpLee? }) → { qh, Cpl, rows, total, warnings }
+ *       heights z, h and base are model levels; Kz goes by the height above the ground (ASCE 7-16 Table 26.10-1), taken at `base`
  *       B = plan size across the wind, L = along it (mm); rows [{ id, z, band: [lo, hi], qz, pWind, pLee, F, minimum }] (Pa, N), lowest first
  *   windCase(model, { id, name, dir: 'X'|'Y', sign, forces, ecc }) → a load case (floorCase of loads-asce7.js)
  */
@@ -49,7 +50,7 @@ export function windStories(p) {
   if (!floors.length) return { qh: 0, rows: [], total: 0, warnings: [{ code: 'no-floors' }] };
   const top = floors[floors.length - 1].z;
   const h = Math.max(p.h ?? top, base + 1);
-  const q = (z) => velocityPressure({ V, exposure, z, Kzt, Kd, Ke, edition });
+  const q = (z) => velocityPressure({ V, exposure, z: z - base, Kzt, Kd, Ke, edition });
   const qh = q(h);
   const LB = L / B;
   const typed = p.cpLee !== undefined && p.cpLee !== null;

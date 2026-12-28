@@ -1,42 +1,45 @@
 ---
 title: The 3D view will not start (WebGL is off)
-summary: BimCraft draws its 3D view with the browser's 3D graphics, called WebGL. When the browser will not start WebGL, BimCraft cannot draw the model. This page says why that happens and how to turn it on.
+summary: BimCraft draws its 3D view with the browser's 3D graphics, called WebGL. In the lab build BimCraft then draws it with the processor. This page says how the view steps down after a failed start, why WebGL may be off and how to turn it on.
 section: trouble
 order: 5
-keywords: safe graphics, safe mode, safe-graphics, black view, flicker, broken view, webgl, 3d view, will not start, blank, black, error creating webgl context, three, graphics, graphics card, gpu, hardware acceleration, firefox, librewolf, waterfox, tor, mullvad, brave, chrome, edge, safari, privacy, resist fingerprinting, driver, blocklist, remote desktop, virtual machine
+keywords: safe graphics, safe mode, safe-graphics, black view, flicker, broken view, webgl, 3d view, will not start, blank, black, error creating webgl context, three, graphics, graphics card, gpu, hardware acceleration, firefox, librewolf, waterfox, tor, mullvad, brave, chrome, edge, safari, privacy, resist fingerprinting, driver, blocklist, remote desktop, virtual machine, drawn with, processor, no graphics card, light graphics, slow view, faster view
 ---
 
-## Safe graphics
+## When the 3D view does not start
 
-Safe graphics starts BimCraft with the plainest 3D drawing. Use it when the 3D view is black, flickers or looks broken after a graphics driver update, or when the red line below offers {{ui:Start again with safe graphics}}.
+(In the lab build, 0.17.) A graphics driver can draw the 3D view black, flickering or not at all. BimCraft then steps down, one step at a time. None of the steps changes your file.
 
-With safe graphics on, BimCraft:
+| Drawn with | What it leaves out |
+| --- | --- |
+| {{ui:Graphics card (full)}} | nothing |
+| {{ui:Safe graphics (plainest settings)}} | smoothed edges, shadows, sharp high-density drawing; the browser chooses the graphics card |
+| {{ui:Processor (no graphics card)}} | all of the above, and textures, the surroundings and visual effects |
 
-- draws with edge smoothing off and the browser's default graphics card choice;
-- draws at the standard screen resolution, one pixel per pixel;
-- never draws shadows, and holds {{ui:Look}} and {{ui:Mood}} at their plainest choice (the Time controls rest);
-- draws the live view with WebGL 2 at its lowest quality, and says so above its status line (your stored {{ui:Drawn with}} choice is kept);
-- computes as a computer with no graphics card would, and turns off the path-traced render and the headset view ("Off while safe graphics is on").
+**By itself:**
 
-Sections, filled cut faces, picking, hide and isolate, plans, schedules and Save as IFC work as before. The line "Safe graphics is on" shows in the 3D view while it is on.
+- If the 3D view did not finish starting last time (the tab froze or crashed), the next start is one step down. Closing or reloading the page in the ordinary way does not count.
+- If the browser refuses one way of drawing, the next one is tried at once, without a reload.
+- If the drawing is lost twice in one visit, the next start is one step down.
+- The step that drew the view is kept on this computer and used next time.
 
-**Switch it on** in any of three ways:
+While a step below the top is in use, a note on the 3D view names it, says why, and has {{ui:Try full graphics again}}. The activity log has the same line.
 
-1. Press {{ui:Start again with safe graphics}} on the red line when the 3D view will not start, or after the 3D view loses its drawing surface twice. BimCraft asks about unsaved changes first, then loads the page again.
-2. Tick {{ui:Start with safe graphics}} in {{ui:Settings}} › {{ui:BimCraft}} (a line says it takes effect when the page is loaded again).
-3. Add `?safe-graphics` to the address (or `?safe-graphics=1`) and load the page.
+**Choose it yourself:** {{ui:Settings}} › {{ui:3D graphics}} › {{ui:Drawn with}}. {{ui:For this computer}} uses the step kept here. A choice takes effect when the page is loaded again. For one visit, add `?graphics=webgl2`, `?graphics=safe` or `?graphics=cpu` to the address; `?graphics=auto` forgets what is kept. `?safe-graphics` still works and means safe graphics.
 
-**Switch it off:** untick {{ui:Start with safe graphics}} and load the page again, or add `?safe-graphics=0` to the address to start one time without it (the setting stays as it is).
+**Light graphics is for speed, safe graphics is for trouble.** If the view draws but turns slowly, choose {{ui:Light graphics}} under {{ui:Drawn with}}: it turns off smoothed edges, shadows and sharp high-density drawing, and draws plain surfaces. Night and the other moods, the looks, the fittings’ light, the render window and the live view stay. BimCraft also offers it once, on a computer with a modest graphics chip or after about three seconds of slow drawing while you turn or walk: press {{ui:Use Light graphics}}, or {{ui:Dismiss}} to leave things as they are. The view starts again to use the choice; with a file open or unsaved work it waits until you press {{ui:Start again now}}, because the open file closes; save first. When safe graphics is chosen too, safe graphics wins.
 
-Safe graphics does not help when the browser gives no WebGL at all: the rest of this page is for that case. The choice is kept in this browser on this computer, not in the model. It covers BimCraft's own views only, not the other apps or the Studio window.
+**Drawn by the processor** needs no graphics card. It draws faces in their material's colour with one light from where you look, edges and lines, section cuts and see-through faces; picking, snapping and selecting work as usual (picking a point of a point cloud needs the graphics card), and pictures of the view can be saved. While you turn the view it is drawn coarser, and sharp again when you stop. It was tested with about 200,000 triangles; a much larger model turns more slowly. The render window, the live view, several views in one picture, the red and cyan view and the headset view need the graphics card and say so.
+
+In BimCraft, safe graphics and the processor also hold {{ui:Look}} and {{ui:Mood}} at their plainest choice, draw the live view with WebGL 2 at its lowest quality, and turn off the path-traced render and the headset view. The choice covers BimCraft's own views, not the Studio window.
 
 ## What you see
 
-A red line at the bottom of BimCraft that says the browser would not start 3D graphics (WebGL), and no model in the 3D view. Plans, schedules and files still open; only views that draw in 3D are affected.
+In the lab build BimCraft draws with the processor when the browser will not start 3D graphics (WebGL), and a note on the view says so; the rest of this page is for getting the faster drawing back. In earlier versions: a red line at the bottom that says the browser would not start 3D graphics, and no model in the 3D view. Plans, schedules and files still open; only views that draw in 3D are affected.
 
 ## What is going on
 
-BimCraft does not draw 3D itself. It asks the browser for a 3D drawing surface (WebGL), and the browser hands it to your graphics card. If the browser answers "no", BimCraft has nothing to draw on. Nothing is wrong with your file or your account, and nothing was lost.
+For its faster drawing BimCraft does not draw 3D itself. It asks the browser for a 3D drawing surface (WebGL), and the browser hands it to your graphics card. If the browser answers "no", the lab build draws with the processor; earlier versions have nothing to draw on. Nothing is wrong with your file or your account, and nothing was lost.
 
 The browser says no for one of these reasons:
 

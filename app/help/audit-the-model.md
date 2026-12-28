@@ -1,9 +1,9 @@
 ---
 title: Audit the model: rooms, tags, LOD, clashes and interfaces
-summary: Run ready checks for unnamed rooms, missing tags, elements below the level of development the project stage asks for, clashes between disciplines, LOD 350 interfaces, walls their roof does not cover and floor area claimed twice or by no room. Advice only: nothing is blocked.
+summary: Run ready checks for unnamed rooms, missing tags, elements below the level of development the project stage asks for, clashes between disciplines, LOD 350 interfaces, walls their roof does not cover, floor area claimed twice or by no room, and likely mistakes such as a solid glass block or a door of an unlikely size. Advice only: nothing is blocked.
 section: tasks
 order: 175
-keywords: audit, check, unnamed room, missing tag, mark, lod, level of development, milestone, stage, clash, discipline, coordination, interface, lod 350, opening, lintel, header, penetration, sleeve, pipe, duct, attached wall, roof cover, room area, overlapping rooms, unclaimed floor, slab, problems, check report, advisory
+keywords: audit, likely mistakes, glass block, solid mass, unlikely size, limits, outside the building, check, unnamed room, missing tag, mark, lod, level of development, milestone, stage, clash, discipline, coordination, interface, lod 350, opening, lintel, header, penetration, sleeve, pipe, duct, attached wall, roof cover, room area, overlapping rooms, unclaimed floor, slab, problems, check report, advisory
 ---
 
 ## What you'll do
@@ -29,6 +29,7 @@ Look over the whole model in one go before you issue it. The audit runs ready ru
 - **Recognized elements nobody has checked**: walls, doors, windows and rooms read from a PDF, a scan or a drawing that are still unverified. See [Mark elements as checked or field-verified](topic:verification).
 - **Walls attached to a roof**: walls whose top is attached to a roof that does not cover them. See below.
 - **Room area on a floor**: floor area that two rooms claim, or that no room claims. See below.
+- **Likely mistakes**: glass modeled as a block, solid masses where rooms would be, parts of an unlikely size and parts outside the building. See below.
 
 ## Walls attached to a roof
 
@@ -51,6 +52,38 @@ Stretches under 50 mm are ignored. A curved wall is followed in steps of 250 mm 
 A click on a finding picks the rooms or the floor and zooms to the place. Areas up to {{ui:Smallest floor area to list}} are left out (0.5 m² to start with). The size you type is kept on this computer.
 
 To see the counts, areas and open findings of the model on one page, with snapshots and targets, see [Model dashboard](topic:model-dashboard).
+
+## Likely mistakes
+
+These checks look for things that were probably not meant. Each finding says the size it found and the limit or range.
+
+- **Glass as a block**: a wall, floor, plate or other part whose own material is glass (every layer, air gaps aside) and that is more than 60 mm thick. Glass wool, glass fiber, glass blocks and glazed tiles are not taken for glass.
+- **Solid masses**: a wall over 1 m thick, a floor or roof over 1.5 m thick, a generic part (IFC building element proxy) that fills more than 80 % of a room, or one solid over 50 m³. Land, terrain, footings, piles and base slabs are left out. A large floor slab can be over 50 m³ and be right: raise the limit or mark it.
+- **Unlikely size**: below the low figure is a note, above the high one a warning.
+
+| Part | Usual range |
+|---|---|
+| Door width | 0.5 to 2.5 m |
+| Door height | 1.8 to 3.5 m |
+| Window width | 0.2 to 6 m |
+| Wall height | 0.3 to 20 m |
+| Wall thickness | 40 mm to 1 m |
+| Column side | 80 mm to 2.5 m |
+| Beam depth | 50 mm to 3 m |
+| Stair riser | 100 to 220 mm |
+| Stair going | 200 to 450 mm |
+| Floor or roof thickness | 50 mm to 1.5 m |
+| Room height | 2 to 12 m |
+
+- **Outside the building**: the findings of the Design check [Outside the shell](topic:design-checks), as notes, with the same "Meant to stick out" marks and the tolerance it starts with (20 mm).
+
+Walls, doors, windows, columns, beams and stairs made in BimCraft are read from their own sizes. Parts from another program are measured from their solid, turned to fit, so a wall that stands at an angle does not read as thick; a floor or roof reads its thickness even when sloped. Curved, L-shaped or hollow parts are measured on the low side, so they may be missed. Windows, doors and curtain walls are not checked for solid glass, because their frame and glass cannot always be told apart. A room's height is checked only where the room has a solid in the model, and stairs from another program only when the file says their riser and going; figures that do not fit the flight's own height are skipped.
+
+To change a limit, click {{ui:Limits}} beside the rule set and type over the figure. The limits are kept in the model, so they travel with the project; {{ui:Back to the usual values}} puts them back. When a finding is as you intend, click {{ui:Meant}} on it in the Problems list: it is hidden, the count of hidden findings is shown under the result, and {{ui:Take off the Meant marks}} brings them back. Each is one undo step, and the marks are saved in the IFC file.
+
+The starting figures are BimCraft's own, not taken from a code or standard.
+
+A new rule set starts ticked, so the audit that the [command line](topic:command-line) runs now lists these findings too, under their own heading.
 
 ## The LOD each stage asks for
 

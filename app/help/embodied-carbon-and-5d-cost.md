@@ -8,7 +8,7 @@ keywords: classification sums, cost by code, uniclass, omniclass, resources, lab
 
 ## Embodied carbon
 
-On the **Energy/Cost** tab of the right panel, open **Embodied carbon**. Each element's quantity (volume, area or length) is multiplied by a factor from the table, by life-cycle module: the product stage is required, transport and waste are optional. Totals come by material, class and storey, and per square meter of floor.
+On the **Energy/Cost** tab of the right panel, open **Embodied carbon**. Each element's quantity (volume, area or length) is multiplied by a factor from the table, by life-cycle module: the product stage is required, transport and waste are optional. Totals come by material, class and storey, and per square meter of floor. Where the file states no volume, a circle or hollow circle section and a round hole are worked out from the true circle; other shapes are measured from the drawn shape.
 
 **The factor table is yours.** The rows that come with BimCraft are generic starter values of the right order of magnitude. They are not from a database, are marked unchecked, and need replacing with the source you use (an EPD, a national database, or your firm's figures). Edit rows in the pane, or import and export the table as CSV or JSON. Rows you add override the starter row with the same id. The table is saved in the model.
 
@@ -26,7 +26,7 @@ This section, **Waste** and **By chapter** are in the lab build.
 
 Under **Price table**, press **Open price list (XLSX or CSV)** and choose the list your office keeps, as it is. A CSV may use commas, semicolons or tabs, and decimal commas or points; both are detected. A box shows the first ten rows with a choice above each column: **Article number**, **Text**, **Unit**, **Unit price**, **Chapter**, **Waste %** or **Keywords**. The program guesses them from the heading words (in the languages of the app) and, when there are no headings, from what the columns hold: a column of numbers with two decimals is the price, a short repeating word is the unit. Change any column, choose another **Sheet** if the workbook has several, or set the **First data row**, then press **OK**. The columns you chose are remembered for the next list with the same headings.
 
-Rows with no price are skipped and counted in the message. A row whose unit is not one the program knows (m3, m2, m, kg, item, and the feet and yard units) is not read and is counted too. The price is read as the material price per unit; a kg price also needs a density, so give it in the table after reading. The words in the text column become the keywords that map the price to the model, unless there is a **Keywords** column (separate words with a bar). Edit the keywords afterwards if the model's materials are named differently.
+Rows with no price are skipped and counted in the message. A row whose unit is not one the program knows (m3, m2, m, kg, item, and the feet and yard units) is not read and is counted too. The price is read as the material price per unit; a kg price also needs a density, so give it in the table after reading. The words in the text column become the keywords that map the price to the model, unless there is a **Keywords** column (separate words with a bar). Edit the keywords afterwards if the model's materials are named differently. A family size can instead have a [cost recipe](topic:families#the-cost-recipe-of-a-size), a list of the price rows one element takes; such elements are priced by it, not by the keywords.
 
 ## Waste
 
@@ -35,6 +35,8 @@ Each price has a **Waste %** box in the price table (0 by default, or the list's
 ## By chapter
 
 Type a **Chapter** on a price, for example `03.20 Masonry`: a code, then the title. A dot or a dash in the code splits the levels (up to three), so `03.20` sits under `03`. After **Cost the schedule**, **By chapter** shows a tree with a subtotal and a share of the total for each chapter; each chapter folds. Prices with no chapter, and the time lines, are under **No chapter**, so the chapters add up to the total. **Export estimate (CSV)** and **Export estimate (XLSX)** write the chapter row, its lines, then its subtotal, in that order, and the total last. The chapter and the waste are kept in the model with the price table; a copy opened by an older version drops the chapter and keeps the rest.
+
+The same price table also prices the difference between two versions of the model: [Compare two versions of a model](topic:compare-versions) shows cost before, now and difference (in the lab, 0.16).
 
 ## Costs that run with time
 
@@ -80,6 +82,10 @@ Each price-table cost item also carries a **material resource** (the material ra
 **Compare** takes two versions, or one version and the present plan. It lists the lines added and removed, lines repriced (the unit price changed), lines whose quantity changed (the model changed), tasks whose dates moved, tasks added or removed, and the totals per month side by side with the difference. **Export comparison (CSV)** writes the same rows. Two versions in different currencies are not compared.
 
 Not tried: several thousand lines in one version, and versions across a change of currency.
+
+## Costs as colors
+
+{{ui:Tools}} › {{ui:Status and cost…}} colors the model by cost on a chosen day, from these prices or from a status file: see [Status, cost and dates from another system](topic:4d-schedule#status-cost-and-dates-from-another-system).
 
 ## Currency
 

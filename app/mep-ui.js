@@ -22,14 +22,16 @@
  * FX.1078 (mep/pipes-3d-ui.js, pipes-3d.js, connect-ports.js, port-material.js): the same tools work in the 3D view (pointer snaps to ports, run ends and
  * lines; V = a vertical leg; grips on a picked run; C = connect two ports with a proposed square route); a port or connector may name the pipe material.
  */
+import { UT } from './energy-units-strings.js';   // MW.1617: the room sensor's name
 import { gasSettings, calcGas } from './mep-calc.js';   // MW.452: the gas table on schedules and sheets
 import { gasPipeTable } from './mep/gas-table.js';
-import { inlineFits, readRuns, placeRun, changeRun, setRunSlope, removeRuns, addValve, removeValve, replaceValve, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains, doubleKey,
+import { runWordKey, okCoupling, inlineFits, readRuns, placeRun, changeRun, setRunSlope, removeRuns, addValve, moveValve, removeValve, replaceValve, setInlineLoss, mepLayout, planLayout, sectionOf, runVertices, runDefaults, drainMinimum, along, runLength, readFixturePorts, drainPlan, sizeDrains, planReslope, reslopeDrains, doubleKey, runEnds,
   PIPE_SYSTEMS, DUCT_SYSTEMS, VALVE_KINDS, DUCT_SHAPES, DUCT_TYPES, ductTypeOf, ductTypeFields, systemLabel, systemColor, SYSTEM_LOOK, pipeForFlow, ductForFlow, ductLoss, runSchedules } from './mep-model.js';
 import { MATERIALS, CLASSES, DEFAULT_CLASS, sizesFor, pipeSize, standardOf, stdFor, projectStandard, setProjectStandard, PLUMBING_STANDARDS, BR_MAX_VELOCITY } from './mep/pipes.js';
-import { readModelStandard, saveModelStandard } from './mep/standard.js';   // 0.8 SU.955 (mep-08)
+import { readModelStandard, saveModelStandard, readDesignFall, saveDesignFall, okDesignFall } from './mep/standard.js';   // 0.8 SU.955 (mep-08); MW.1240: the design fall
+import { canChangeMaterial, hasDesignFall, canBeIndirect } from './mep/connections.js';   // MW.1240
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
 import { flexMax, saveFlexMax } from './mep/flex.js';
 import { el } from './ui-util.js';
 import { withSlope, withEndHeights, endHeights } from './mep/slope.js';   // MW.327: a fall on any run
@@ -37,16 +39,24 @@ import { mountEquipment } from './mep/equip-ui.js';
 import { mountUnderfloor } from './mep/ufh-ui.js';   // FX.889: underfloor heating loops
 import { mountSystems } from './systems-ui.js';   // MW.499
 import { mountPcf } from './mep/pcf-ui.js';   // 0.8 IND.4: PCF in and out
-import { spooled, sheetsFor, readSpools, ductCutListOf, csvOf, SPOOL_DEFAULT_MAX, DUCT_PIECE_DEFAULT } from './mep/spools.js';
+import { spooled, spoolable, sheetsFor, readSpools, ductCutListOf, csvOf, SPOOL_DEFAULT_MAX, DUCT_PIECE_DEFAULT } from './mep/spools.js';
 import { spoolPdf, spoolCsvRows } from './mep/spool-sheet.js';
 // 0.9.1 #1499 / #1493: a person's pipe specs, more in-line components, manufacturers' families, radiators and convectors
 import { isSpecMaterial, specOfMaterial } from './mep/pipe-specs.js';
 import { mountPipeSpecs } from './mep/pipe-specs-ui.js';
+import { mountPipeStock } from './mep/pipe-stock-ui.js';   // s-3359: Build › Pipe cut plan
 import { INLINE, OEM_KIND } from './mep/inline.js';
+import { DAMPER_K } from './mep/flow.js';   // MW.1247
+import * as CU from './mep-calc-units.js';
 import { modelFamilies, familyById, inlineFrame, sizeFits } from './mep/oem-families.js';
 import { mountOemFamilies } from './mep/oem-families-ui.js';
+import { mountCatalog } from './mep/catalog-ui.js';   // FX.1395: the visual catalog, placed by dragging
 import './mep/equip-more.js';
-import { equipmentSchedule } from './mep/equipment.js';
+import { equipmentSchedule, EQUIPMENT } from './mep/equipment.js';
+import { LAST as HYD_LAST, readOutputs } from './mep/hydronic-model.js';   // MW.1587
+import { HT } from './mep/hydronic-strings.js';
+import { statesOutdoorAir } from './mep/unit-air.js';   // MW.1562
+import { outdoorAirNow } from './energy-bim-ui.js';
 import { applyMaterial } from './mep/port-material.js';   // FX.1078
 import { systemsFit, joinAny, setJoinAny, refusal } from './mep/system-fit.js';   // FX.1078: only like joins like
 import { fanPorts, hitFan, tickOf } from './mep/port-fan.js';   // FX.1078: ports on one spot are drawn apart on the plan
@@ -82,6 +92,8 @@ export function mountMep(modelUi) {
     pts: [], hover: null, refused: null, markAt: null, snapRun: null, valveHover: null, snapPort: null, ends: [null, null],
     pipe: { ...runDefaults('pipe', 'cw'), z: 2438.4, slopeAuto: true },
     duct: { ...runDefaults('duct', 'supply'), z: 2600, flow: 0, rate: 0 },
+    // MW.1797: Cable tray is the Duct tool with the tray system. `air` is what Duct goes back to, `tray` the tray's own size.
+    air: null, tray: { w: 300, h: 60 },
     valve: 'gate',
   };
   let A = null, EQ = null, P3 = null, SY = null;
@@ -89,8 +101,38 @@ export function mountMep(modelUi) {
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
-  const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
+  const hint = (key) => { const h = A.root.querySelector('[data-model-hint]') || A.root.ownerDocument.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };   // the PRO layouts move the line out of the root
   const opts = () => (A.S.tool === 'duct' ? R.duct : R.pipe);
+  const trayOn = () => R.duct.system === 'tray';
+  /** The hint of the running tool: the Duct tool says tray while its system is Cable tray. */
+  const toolHint = (next) => hint('mep.hint.' + (A.S.tool === 'duct' && trayOn() ? 'tray' : A.S.tool) + (next ? '2' : ''));
+  const noteAir = () => { const D = R.duct; if (!DUCT_SYSTEMS[D.system]?.carrier) R.air = { system: D.system, shape: D.shape, w: D.w, h: D.h, flex: !!D.flex }; };
+  /** Which of the Duct and Cable tray buttons is the active one. */
+  function syncTray() {
+    noteAir();
+    const on = A.S.tool === 'duct', tray = on && trayOn();
+    for (const b of A.root.querySelectorAll('[data-mep-tray]')) b.setAttribute('aria-pressed', tray ? 'true' : 'false');
+    for (const b of A.root.querySelectorAll('[data-mtool="duct"]')) b.setAttribute('aria-pressed', on && !tray ? 'true' : 'false');
+  }
+  /** A tray and an air duct each keep their own section: → sets the Duct tool's system and brings that section with it. */
+  function setDuctSystem(system) {
+    const D = R.duct, carrier = DUCT_SYSTEMS[system]?.carrier;
+    if (system === 'tray' && !trayOn()) { noteAir(); Object.assign(D, { system, shape: 'rect', flex: false, w: R.tray.w, h: R.tray.h }); return; }
+    if (trayOn() && !carrier) {
+      R.tray = { w: D.w, h: D.h };
+      Object.assign(D, R.air || (({ shape, w, h }) => ({ shape, w, h, flex: false }))(runDefaults('duct', 'supply')));
+    } else if (trayOn() && system !== 'tray') R.tray = { w: D.w, h: D.h };
+    else noteAir();
+    D.system = system;
+  }
+  /** The Cable tray button: the tray system at the tray's size, then the Duct tool. */
+  function drawTray() {
+    setDuctSystem('tray');
+    A.setTool('duct');
+    bindRows();
+  }
+  /** The Duct button after a tray: back to the last air system and its section. */
+  const leaveTray = () => { if (trayOn()) setDuctSystem(R.air?.system || 'supply'); };
   const kindNow = () => (A.S.tool === 'duct' ? 'duct' : 'pipe');
   const imperial = () => !isMetric(A.units());   // GH.3-A: cm and m are metric too
   const sizeLabel = (sec) => (sec.kind === 'pipe' && sec.p?.metric ? sec.label : sec.kind === 'pipe' && !imperial() && sec.p?.dn ? 'DN' + sec.p.dn : sec.kind === 'duct' && imperial() ? (sec.round ? Math.round(sec.w / IN) + '"Ø' : Math.round(sec.w / IN) + '×' + Math.round(sec.h / IN)) : sec.label);   // i18n-ignore: size marks
@@ -272,13 +314,13 @@ export function mountMep(modelUi) {
   function finish() {
     const pts = R.pts.slice(), ends = R.ends;
     R.pts = []; R.ends = [null, null];
-    hint(A.S.tool === 'duct' ? 'mep.hint.duct' : 'mep.hint.pipe');
+    toolHint();
     if (pts.length < 2) return;
     const kind = kindNow(), o = opts();
     const spec = kind === 'pipe'
       ? { storey: levelGuid(), kind, system: o.system, mat: o.mat, cls: o.cls, size: o.size, slope: o.slope, points: pts, ends, insulation: specOfMaterial(o.mat)?.insulation || 0 }   // 0.9.1: a spec's default insulation
       : { storey: levelGuid(), kind, system: o.system, shape: o.shape, flex: !!o.flex && o.shape === 'round', w: o.w, h: o.shape === 'round' ? o.w : o.h, flow: o.flow || 0, points: pts, ends };
-    commit(placeRun(spec), { label: t(kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.drew') });
+    commit(placeRun(spec), { label: t(runWordKey(spec)), verb: t('model.verb.drew') });
   }
 
   // ---- what a level shows ----
@@ -303,7 +345,7 @@ export function mountMep(modelUi) {
       for (let i = 0; i <= n; i++) { const a = p.th * i / n, c = Math.cos(a), s = Math.sin(a); out.push([p.center[0] + (-p.n[0] * c + p.d1[0] * s) * p.R, p.center[1] + (-p.n[1] * c + p.d1[1] * s) * p.R, p.center[2] + (-p.n[2] * c + p.d1[2] * s) * p.R]); }
       return out;
     }
-    if (p.kind === 'tee') return [[p.at[0] - p.d[0] * p.m, p.at[1] - p.d[1] * p.m, p.at[2]], [p.at[0] + p.d[0] * p.m, p.at[1] + p.d[1] * p.m, p.at[2]]];
+    if (p.kind === 'tee') return runEnds(p);
     return [p.a, p.b];
   }
   const planLen = (pts) => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
@@ -453,6 +495,8 @@ export function mountMep(modelUi) {
           sym.poly = S.poly;
         }
         if (p.double) doubleLabel(p, key, half(sec));
+        // MW.1587: the return pipe of a heating or chilled water system is drawn dashed
+        if (r.leg === 'return' && (r.system === 'hhw' || r.system === 'chw')) { sym.dashed.push(...sym.lines, ...sym.thin); sym.lines = []; sym.thin = []; }
         sc.symbols.push(sym);
         if (p.kind === 'segment' && (!longest || pl > longest.l)) longest = { l: pl, p, key };
       });
@@ -486,6 +530,7 @@ export function mountMep(modelUi) {
     if (!A.ed()) return;
     let v = null;
     try { v = readModelStandard(W()); } catch (e) { v = null; }
+    try { R.designFall = readDesignFall(W()); } catch (e) { R.designFall = null; }   // MW.1240
     if (v !== projectStandard()) { setProjectStandard(v); useStandard(v); }
   }
   /** The bar's pipe starts again from the standard's usual material for its system (nothing is touched while a run is half drawn). */
@@ -500,7 +545,7 @@ export function mountMep(modelUi) {
     const P = R.pipe, D = R.duct;
     if (q('[data-mep-sys]') && !q('[data-mep-sys]').dataset.bound) {
       q('[data-mep-sys]').dataset.bound = '1';
-      const len = (sel, fn) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm)) fn(mm); else A.host.status(t('model.err.length'), true); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.dispatchEvent(new Event('change')); } }); };
+      const len = (sel, fn) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm)) fn(mm); else A.host.status(lenWhy(t), true); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.dispatchEvent(new Event('change')); } }); };
       // another system: its usual material under the standard of the material in use (PVC esgoto after PVC soldável)
       q('[data-mep-sys]').addEventListener('change', (e) => { const d = runDefaults('pipe', e.target.value, undefined, stdFor(P.mat)); Object.assign(P, { system: d.system, mat: d.mat, cls: d.cls, size: d.size }); if (P.slopeAuto) P.slope = d.slope; bindRows(); });
       // 0.8 SU.955: the model's plumbing standard; new runs start under it (runs already drawn keep theirs)
@@ -510,6 +555,19 @@ export function mountMep(modelUi) {
         setProjectStandard(v); useStandard(v); bindRows();
         A.host.status(t(v ? 'mep.std.done' : 'mep.std.cleared', { std: v ? t('mep.std.' + v) : '' }));
       });
+      // MW.1240: the model's design fall for drains, in percent; empty = none
+      q('[data-mep-designfall]')?.addEventListener('change', (e) => {
+        const raw = e.target.value.trim(), v = raw ? okDesignFall(raw) : null;
+        // the box still has the focus after Enter, so what stands in it is written here, not by bindRows
+        if (raw && v === null) { e.target.value = R.designFall == null ? '' : String(R.designFall); A.host.status(t('mep.designfall.err'), true); return; }
+        if (v !== (R.designFall ?? null)) {
+          A.commit(saveDesignFall(v), { label: t('mep.designfall'), verb: t('model.verb.changed') });
+          R.designFall = v;
+          A.host.status(v === null ? t('mep.designfall.cleared') : t('mep.designfall.done', { v }));
+        }
+        e.target.value = v === null ? '' : String(v);
+        bindRows();
+      });
       q('[data-mep-mat]')?.addEventListener('change', (e) => { P.mat = e.target.value; P.cls = DEFAULT_CLASS[P.mat]; const s = sizesFor(P.mat, P.cls); if (!s.includes(P.size)) P.size = s[Math.min(s.length - 1, Math.floor(s.length / 3))]; autoSlope(); bindRows(); });
       q('[data-mep-cls]')?.addEventListener('change', (e) => { P.cls = e.target.value; const s = sizesFor(P.mat, P.cls); if (!s.includes(P.size)) P.size = s[0]; bindRows(); });
       q('[data-mep-size]')?.addEventListener('change', (e) => { P.size = e.target.value; autoSlope(); bindRows(); });
@@ -517,7 +575,7 @@ export function mountMep(modelUi) {
       const riser = (o, mm) => { if (R.pts.length && Math.abs(R.pts[R.pts.length - 1][2] - mm) > 1) { const l = R.pts[R.pts.length - 1]; R.pts.push([l[0], l[1], mm]); } o.z = mm; };
       len('[data-mep-z]', (mm) => riser(P, mm));
       q('[data-mep-slope]')?.addEventListener('change', (e) => { const v = parseSlope(e.target.value); if (Number.isFinite(v) && v >= 0 && v < 0.2) { P.slope = v; P.slopeAuto = false; } else A.host.status(t('mep.err.slope'), true); bindRows(); });
-      q('[data-mep-dsys]')?.addEventListener('change', (e) => { D.system = e.target.value; });
+      q('[data-mep-dsys]')?.addEventListener('change', (e) => { setDuctSystem(e.target.value); bindRows(); if (A.S.tool === 'duct') toolHint(!!R.pts.length); });
       q('[data-mep-shape]')?.addEventListener('change', (e) => { Object.assign(D, ductTypeFields(e.target.value)); if (D.shape === 'oval' && !(D.w > D.h)) D.w = D.h * 2; bindRows(); });
       len('[data-mep-w]', (mm) => { if (mm >= 50) D.w = mm; });
       len('[data-mep-h]', (mm) => { if (mm >= 50) D.h = mm; });
@@ -531,6 +589,7 @@ export function mountMep(modelUi) {
     }
     fill(q('[data-mep-std]'), [['', t('mep.std.none')], ...PLUMBING_STANDARDS.map((v) => [v, t('mep.std.' + v)])], projectStandard() || '');
     fill(q('[data-mep-sys]'), sysList('pipe'), P.system);
+    const df = q('[data-mep-designfall]'); if (df && document.activeElement !== df) df.value = R.designFall == null ? '' : String(R.designFall);   // MW.1240
     // 0.9.1 #1499: a spec that left the model (Undo, another file) takes the bar back to the system's usual pipe
     if (isSpecMaterial(P.mat) && !MATERIALS.includes(P.mat)) { const d0 = runDefaults('pipe', P.system); Object.assign(P, { mat: d0.mat, cls: d0.cls, size: d0.size }); }
     fill(q('[data-mep-mat]'), MATERIALS.map((m) => [m, matLabel(m)]), P.mat);
@@ -538,6 +597,7 @@ export function mountMep(modelUi) {
     const clsRow = q('[data-mep-cls]')?.closest('label'); if (clsRow) clsRow.hidden = isSpecMaterial(P.mat);   // a spec has no classes: its sizes are the whole list
     fill(q('[data-mep-size]'), pipeSizes(P), P.size);
     fill(q('[data-mep-dsys]'), sysList('duct'), D.system);
+    syncTray();
     fill(q('[data-mep-shape]'), DUCT_TYPES.map((s) => [s, t('mep.shape.' + s)]), ductTypeOf(D));
     if (String(R.valve).startsWith('oem:') && !familyById(R.valve.slice(4))) R.valve = 'gate';
     fill(q('[data-mep-valve]'), valveChoices(), R.valve);
@@ -570,9 +630,11 @@ export function mountMep(modelUi) {
     if (items.length !== 1) return null;
     const r = R.runs.find((x) => x.guid === items[0].guid);
     if (!r) return null;
-    const meta = { label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.changed'), reselect: partKeys(r.guid) };
+    const meta = { label: t(runWordKey(r)), verb: t('model.verb.changed'), reselect: partKeys(r.guid) };
     const run = (ch) => commit(ch.slopeChange ? setRunSlope(r.guid, ch.slopeChange) : changeRun(r.guid, ch), meta);
     kit.field(t('mep.system'), kit.select(sysList(r.kind), r.system, 'data-mp-mepsys', (v) => run(r.kind === 'pipe' ? { system: v, slope: r.slope || (PIPE_SYSTEMS[v]?.drain ? drainMinimum({ ...r, system: v }) || 0 : 0) } : { system: v })));
+    // MW.1587: the flow or the return pipe of a heating or chilled water system (empty: the calculation works it out)
+    if (r.kind === 'pipe' && (r.system === 'hhw' || r.system === 'chw')) kit.field(HT('hyd.col.leg'), kit.select([['', HT('hyd.from.none')], ['flow', HT('hyd.leg.flow')], ['return', HT('hyd.leg.return')]], r.leg || '', 'data-mp-mepleg', (v) => run({ leg: v })));
     if (r.kind === 'pipe') {
       // a material's nearest size by outside diameter when the run changes table or spec (0.9.1: specs name their sizes their own way)
       const nearSize = (v, c) => { const s = sizesFor(v, c); if (s.includes(r.size)) return r.size; const od = r.sec?.od || 0; return s.reduce((b, z) => (Math.abs((pipeSize(v, c, z)?.od || 0) * IN - od) < Math.abs((pipeSize(v, c, b)?.od || 0) * IN - od) ? z : b), s[0]); };
@@ -586,6 +648,10 @@ export function mountMep(modelUi) {
       kit.field(t('mep.slope'), sl);
       const min = drainMinimum(r);
       if (min !== null) kit.rows.push(el('dt', {}, ''), el('dd', { className: r.slope + 1e-9 < min ? 'bc-input-err' : 'bc-muted', 'data-mp-mepmin': '' }, t(r.slope + 1e-9 < min ? 'mep.slope.under' : 'mep.slope.min', { min: fmtSlope(min, A.units()) })));
+      // MW.1240: the fall as modeled, the model's design fall and the code minimum on one line
+      const design = hasDesignFall(r) ? R.designFall ?? null : null;
+      if (PIPE_SYSTEMS[r.system]?.drain && (min !== null || design !== null)) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-muted', 'data-mp-mepfallline': '' }, [t('mep.fallline.fall', { slope: fmtSlope(r.slope, A.units()) }), design === null ? '' : t('mep.fallline.design', { slope: fmtSlope(design / 100, A.units()) }), min === null ? '' : t('mep.fallline.min', { slope: fmtSlope(min, A.units()) })].filter(Boolean).join(' · ')));
+      joinRows(r, kit, run);
       if (r.system === 'san') drainRows(r, kit, run);
     } else {
       kit.field(t('mep.shape'), kit.select(DUCT_TYPES.map((s) => [s, t('mep.shape.' + s)]), ductTypeOf(r), 'data-mp-mepshape', (v) => { const f = ductTypeFields(v); run({ ...f, h: f.shape === 'round' ? r.w : (f.shape === 'oval' && !(r.w > r.h) ? r.w / 2 : r.h) }); }));
@@ -598,6 +664,18 @@ export function mountMep(modelUi) {
       if (loss) kit.rows.push(el('dt', {}, t('mep.loss')), el('dd', { 'data-mp-meploss': '' }, t('mep.losstext', { v: loss.V.toFixed(imperial() ? 0 : 1) + ' ' + t(imperial() ? 'mep.unit.fpm' : 'mep.unit.ms'), rate: loss.rate.toFixed(imperial() ? 3 : 2) + ' ' + t(imperial() ? 'mep.unit.inwg' : 'mep.unit.pam') })));
     }
     slopeRows(r, kit, run);
+    // MW.1239: an end that drains through an air gap is meant to be open
+    if (canBeIndirect(r)) {
+      kit.field(t('mep.indirect'), kit.select([['', t('mep.indirect.none')], ['first', t('mep.slopefrom.first')], ['second', t('mep.slopefrom.last')], ['both', t('mep.indirect.both')]], r.indirect, 'data-mp-mepindirect', (v) => run({ indirect: v })));
+      kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-mepindirectnote': '' }, t('mep.indirect.note')));
+    }
+    // MW.1240: a declared change of pipe material on drain, vent and storm runs
+    if (canChangeMaterial(r)) {
+      kit.field(t('mep.matchange'), kit.select([['', t('mep.matchange.none')], ['first', t('mep.slopefrom.first')], ['second', t('mep.slopefrom.last')], ['both', t('mep.matchange.both')]], r.matChange, 'data-mp-mepmatchange', (v) => run({ matChange: v })));
+      const cp = el('input', { type: 'text', className: 'bc-input', value: r.coupling, maxLength: 80, size: 24, 'data-mp-mepcoupling': '' });
+      cp.addEventListener('change', () => { const v = okCoupling(cp.value); cp.value = v; if (v !== r.coupling) run({ coupling: v }); });
+      kit.field(t('mep.coupling'), cp);
+    }
     // 0.7 LC.9: insulation thickness — the clearance the structure checks keep (nothing is drawn for it)
     kit.field(t('mep.insulation'), kit.lenInput(r.insulation || 0, 'data-mp-mepins', (mm) => run({ insulation: Math.max(0, mm) }), { allowZero: true }));
     // height: the whole run up or down (its first point's height)
@@ -636,13 +714,32 @@ export function mountMep(modelUi) {
         A.host.status(fit2 && !fit2.ok ? t('mep.oem.warn.size', { name: fam2.name, have: fit2.nominal || fit2.have, want: sizeLabel(r.sec) }) : t('mep.valve.replaced', { from: valveName(v), to: valveName(vv) }), !!(fit2 && !fit2.ok));
       });
       kit.field(t('mep.valve.at', { kind: valveName(v), at: L(v.s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelvalve', () => commit(removeValve(r.guid, i), meta)), repl);
+      // s-3355: slide it along the pipe (the pipe on one side gets shorter, on the other longer)
+      const pos = kit.lenInput(v.s, 'data-mp-mepvalveat', (mm) => commit(moveValve(r.guid, i, mm), meta), { min: 1 });
+      pos.setAttribute('aria-label', valveName(v) + ': ' + t('mep.valve.movefrom'));
+      kit.field(t('mep.valve.movefrom'), pos);
+      // MW.1247: what a duct's part loses: a coefficient (the usual one stands in the box as a hint) or a typed pressure, which wins
+      if (r.kind === 'duct') {
+        const imp = imperial(), usual = DAMPER_K[v.kind], who = valveName(v);
+        const box = (key, shown, hint, label, read) => {
+          const i2 = el('input', { type: 'text', inputMode: 'decimal', className: 'bc-input bc-num', size: 7, value: shown, placeholder: hint, ['data-mp-mep' + key]: String(i), 'aria-label': who + ': ' + label });
+          i2.addEventListener('change', () => {
+            const text = i2.value.trim(), n = text === '' ? null : read(text);
+            if (n !== null && !(Number.isFinite(n) && n >= 0)) { A.host.status(t('mep.err.number'), true); i2.value = shown; return; }
+            commit(setInlineLoss(r.guid, i, n === null ? {} : { [key === 'lossk' ? 'lossK' : 'lossPa']: n }), meta);
+          });
+          kit.field(label, i2);
+        };
+        box('lossk', v.lossK === undefined ? '' : String(v.lossK), usual === undefined ? t('mep.inl.nok') : String(usual), t('mep.inl.k'), (s) => Number(s.replace(',', '.')));
+        box('losspa', v.lossPa === undefined ? '' : CU.field('airpressure', v.lossPa, imp), '', t('mep.inl.pa', { unit: CU.mark('airpressure', imp) }), (s) => CU.read('airpressure', s, imp));
+      }
       // 0.9.1 #1499: a family is drawn at its own size, never stretched; said here when its ports are not the run's size
       const fam = v.kind === OEM_KIND ? familyById(v.fam) : null, fit = fam && r.sec ? sizeFits(fam, r.sec) : null;
       if (fit && !fit.ok) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-mepfamsize': '' }, t('mep.oem.warn.size', { name: fam.name, have: fit.nominal || fit.have, want: sizeLabel(r.sec) })));
       else if (v.kind !== OEM_KIND) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t('mep.valve.schematic')));
     });
-    // 0.7 LC.9: steel spools — the rules, the field welds, the sheets
-    if (r.kind === 'pipe' && r.mat === 'steel') {
+    // 0.7 LC.9: pipe spools — the rules, the field welds, the sheets
+    if (spoolable(r)) {
       const on = el('input', { type: 'checkbox', 'data-mp-mepspool': '' });
       on.checked = spooled(r);
       on.addEventListener('change', () => run(on.checked ? { spoolMax: r.spoolMax || SPOOL_DEFAULT_MAX, line: r.line || nextLine(r) } : { spoolMax: 0 }));
@@ -658,7 +755,7 @@ export function mountMep(modelUi) {
         kit.field(t('mep.sp.count', { n }), kit.button(t('mep.sp.pdf'), 'data-mp-mepspoolpdf', () => spoolFiles(r, 'pdf')), kit.button(t('mep.sp.csv'), 'data-mp-mepspoolcsv', () => spoolFiles(r, 'csv')));
       }
     }
-    return { title: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') + ' ' + sizeLabel(r.sec) + ' ' + systemLabel(r.kind, r.system) };
+    return { title: t(runWordKey(r)) + ' ' + sizeLabel(r.sec) + ' ' + systemLabel(r.kind, r.system) };
   }
 
   // ---- spools (0.7 LC.9): the next free line number of a system; the sheets of a run as PDF or CSV ----
@@ -718,6 +815,16 @@ export function mountMep(modelUi) {
   }
   const runLabel = (guid) => { const r = R.runs.find((x) => x.guid === guid); return r ? (sizeLabel(r.sec) + ' ' + systemLabel(r.kind, r.system)) : guid.slice(0, 6); };
 
+  /** MW.1162: how a branch joins the pipe it meets (shown on a branch and on a run that has the choice already), and on a branch or the
+   *  pipe it meets, why a fixture fitting that was asked for is not made. */
+  function joinRows(r, kit, run) {
+    const lay = R.lay.get(r.storey), mine = lay?.runs.get(r.guid);
+    const isBranch = !!lay && [...lay.runs.values()].some((x) => x.parts.some((p) => p.kind === 'tee' && (p.branchGuid === r.guid || p.run2 === r.guid)));
+    if (isBranch || r.junction) kit.field(t('mep.join'), kit.select([['', t('mep.join.tee')], ['wye', t('mep.join.wye')], ['fixture', t('mep.join.fixture')]], r.junction || '', 'data-mp-mepjoin', (v) => run({ junction: v || null })));
+    const why = mine?.fixWhy || mine?.parts.find((p) => p.fixWhy)?.fixWhy;
+    if (why) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-muted', 'data-mp-mepjoinwhy': '' }, t(why)));
+    else if (r.junction === 'wye') kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t('mep.join.wye.note')));
+  }
   /** A sanitary run: branch or building drain, the fixture units it carries and the size they need, Size the drains. */
   function drainRows(r, kit, run) {
     kit.field(t('mep.role'), kit.select([['branch', t('mep.role.branch')], ['main', t('mep.role.main')]], r.role, 'data-mp-meprole', (v) => run({ role: v })));
@@ -746,14 +853,27 @@ export function mountMep(modelUi) {
   function fitNote(fit) {
     if (!fit) return '';
     const n = fit.len !== null ? L(fit.len) : fit.cb2 !== undefined ? t('mep.sched.fit.tee2', { run: L(fit.c), branch: L(fit.cb), branch2: L(fit.cb2) }) : fit.cb !== null ? t('mep.sched.fit.tee', { run: L(fit.c), branch: L(fit.cb) }) : L(fit.c);
-    return ' · ' + t(fit.by === 'spec' ? 'mep.sched.fit.spec' : 'mep.sched.fit.run', { n });
+    return ' · ' + t(fit.by === 'spec' ? 'mep.sched.fit.spec' : fit.by === 'catalogue' ? 'mep.sched.fit.catalogue' : 'mep.sched.fit.run', { n });
   }
   function schedules() {
     if (!A.S.on || !A.ed()) return {};
     // sg-2460/2461: the equipment schedule (every kind, the wall-hung boiler and the manifold too), also with no run drawn
     let eqRows = [];
     try { eqRows = equipmentSchedule(W()); } catch (e) { console.error(e); }
-    const eqTable = eqRows.length ? { mepeq: { head: [t('mep.eq.kind'), t('mep.size'), t('mep.eq.ports'), t('mep.count')], rows: eqRows.map((x) => [t('mep.eq.kind.' + x.kind), L(x.w) + ' × ' + L(x.d) + ' × ' + L(x.h) + (x.kind === 'manifold' ? ' · ' + t('mep.eq.outlets', { n: x.values.outlets }) : ''), String(x.ports), String(x.n)]) } } : {};   // i18n-ignore: size marks
+    // MW.1562: three more columns once a unit states outdoor air: its two flows (each unit's) and the heat they need (all the units in the row)
+    const oaRows = eqRows.some((x) => statesOutdoorAir(x.values)), oa = oaRows ? outdoorAirNow(A.host) : null, watts = new Map((oa?.rows || []).map((r) => [r.key, r.watts]));
+    const flow = (v) => (v === undefined ? '' : CU.field('airflow', v, imperial()));
+    const oaHead = oaRows ? [t('mep.eq.col.oa', { unit: CU.mark('airflow', imperial()) }), t('mep.eq.col.oaheating', { unit: CU.mark('airflow', imperial()) }), t('mep.eq.col.oaheat')] : [];
+    const oaCells = (x) => (oaRows ? [flow(x.values.outdoorAir), flow(x.values.outdoorAirHeating), statesOutdoorAir(x.values) ? (x.ids.reduce((s, id) => s + (watts.get(id) || 0), 0) / 1000).toFixed(1) : ''] : []);
+    // MW.1587: the heat and cooling output of each piece (typed on it, else what the last calculation gave it from its room)
+    const worked = new Map();
+    for (const [k, v] of Object.entries(HYD_LAST)) for (const u of v.res.units || []) worked.set(k + u.id, u.outputW);
+    let outputs = () => [], outHead = [];
+    try {
+      const wr = W(), vals = eqRows.map((x) => ['heatW', 'coolW'].map((key) => [...new Set(x.ids.map((id) => readOutputs(wr, id)[key] ?? worked.get((key === 'heatW' ? 'hhw' : 'chw') + id)).filter((v) => v > 0).map((v) => String(Math.round(v))))].join(' / ')));
+      if (vals.some((v) => v[0] || v[1])) { outHead = [HT('hyd.eq.heat'), HT('hyd.eq.cool')]; const at = new Map(eqRows.map((x, i) => [x, vals[i]])); outputs = (x) => at.get(x); }
+    } catch (e) { console.error(e); }
+    const eqTable = eqRows.length ? { mepeq: { head: [t('mep.eq.kind'), t('mep.size'), t('mep.eq.ports'), t('mep.count'), ...oaHead, ...outHead], rows: eqRows.map((x) => [UT('mep.eq.kind.' + x.kind), L(x.w) + ' × ' + L(x.d) + ' × ' + L(x.h) + (x.kind === 'manifold' ? ' · ' + t('mep.eq.outlets', { n: x.values.outlets }) : ''), String(x.ports), String(x.n), ...oaCells(x), ...outputs(x)]), ...(oaRows ? { note: t('energy.oa.designer'), total: [t('energy.oa.total'), '', '', '', '', '', ((oa?.total || 0) / 1000).toFixed(1), ...outHead.map(() => '')] } : {}) } } : {};   // i18n-ignore: size marks
     if (!R.runs.length) { R.sched = { mepeq: eqRows }; return eqTable; }
     const S = runSchedules(W()), sys = (k, s) => systemLabel(k, s);
     const len = (mm) => L(mm), area = (mm2) => imperial() ? (Math.round(mm2 / 92903.04 * 10) / 10) + ' ' + t('mep.unit.sf') : (Math.round(mm2 / 1e5) / 10) + ' m²';   // i18n-ignore: unit
@@ -771,7 +891,13 @@ export function mountMep(modelUi) {
     } catch (e) { /* no gas to size */ }
     return {
       ...eqTable, ...gasTable,
-      pipes: { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces')], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0))] },   // i18n-ignore: size mark
+      pipes: (() => {
+        // MW.1587: heating and chilled water pipes add their Leg and Flow (last calculated, else as applied to the run)
+        const water = pipes.some((x) => x.leg !== undefined), flowOf = (x) => { const hit = HYD_LAST[x.system]?.res.pipes.find((p) => p.guid === x.run); return hit ? hit.flowLps : x.lps || null; };
+        const legOf = (x) => x.leg || HYD_LAST[x.system]?.res.pipes.find((p) => p.guid === x.run)?.leg;
+        const more = (x) => (water ? [x.leg === undefined ? '' : legOf(x) ? HT('hyd.leg.' + legOf(x)) : '', x.leg === undefined || !flowOf(x) ? '' : flowOf(x).toFixed(3)] : []);
+        return { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces'), ...(water ? [HT('hyd.col.leg'), HT('hyd.col.designflow')] : [])], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n), ...more(x)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0)), ...(water ? ['', ''] : [])] };   // i18n-ignore: size mark
+      })(),
       ducts: { head: [t('mep.system'), t('mep.shape'), t('mep.size'), t('mep.length'), t('mep.surface')], rows: ducts.map((x) => [sys('duct', x.system), t('mep.shape.' + (x.flex ? 'flex' : x.shape)), sizeLabel({ kind: 'duct', round: x.shape === 'round', w: x.w, h: x.h, label: x.label }), len(x.length), area(x.area)]), total: ['', '', '', len(ducts.reduce((s, x) => s + x.length, 0)), area(ducts.reduce((s, x) => s + x.area, 0))] },
       mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + (x.what === 'tee2' ? doubleKey('', x.system) : x.what) + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
     };
@@ -809,7 +935,7 @@ export function mountMep(modelUi) {
           const where = p.kind === 'bend' ? p.p0 : p.kind === 'tee' ? p.at : p.a;
           const what = p.kind === 'valve' ? valveName(p.valve) : t('mep.fit.' + (p.double ? doubleKey(p.form, r.system) : p.face ? 'tap.' + p.face : p.kind) + (r.kind === 'duct' && p.kind === 'reducer' ? '.duct' : ''));
           const sizeText = p.kind === 'reducer' ? sizeLabel(p.from) + ' × ' + sizeLabel(p.to) : p.double ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) + ' × ' + sizeLabel(p.branchSec2) : p.kind === 'tee' ? sizeLabel(sec) + ' × ' + sizeLabel(p.branchSec) : sizeLabel(sec);
-          const key = def(['fit', r.kind, r.system, p.double ? (p.form === 'wye' ? 'wye2' : 'tee2') : p.face ? 'tap.' + p.face : p.kind, p.valve?.kind || '', p.valve?.fam || '', sizeText, p.kind === 'bend' ? Math.round(p.th * 180 / Math.PI) : ''].join(':'), { name: what + ' ' + sizeText + (p.kind === 'bend' ? ' ' + Math.round(p.th * 180 / Math.PI) + '°' : '') + ', ' + systemLabel(r.kind, r.system), type: 'count' });
+          const key = def(['fit', r.kind, r.system, p.double ? doubleKey(p.form, 'cw') : p.face ? 'tap.' + p.face : p.kind, p.valve?.kind || '', p.valve?.fam || '', sizeText, p.kind === 'bend' ? Math.round(p.th * 180 / Math.PI) : ''].join(':'), { name: what + ' ' + sizeText + (p.kind === 'bend' ? ' ' + Math.round(p.th * 180 / Math.PI) + '°' : '') + ', ' + systemLabel(r.kind, r.system), type: 'count' });
           lv.counts.push({ item: key, at: [where[0], where[1]] });
         }
       });
@@ -820,7 +946,7 @@ export function mountMep(modelUi) {
     tools: ['pipe', 'duct', 'valve', 'weld'],
     hint: (name) => 'mep.hint.' + name,
     typed: () => false,
-    classes: /^Ifc(PipeSegment|PipeFitting|DuctSegment|DuctFitting|Valve|Damper|Filter|FlowSegment|FlowFitting|FlowController|FlowTreatmentDevice)$/,
+    classes: /^Ifc(PipeSegment|PipeFitting|DuctSegment|DuctFitting|CableCarrierSegment|CableCarrierFitting|Valve|Damper|Filter|FlowSegment|FlowFitting|FlowController|FlowTreatmentDevice)$/,
     move(p, e) {
       if (A.S.tool === 'valve') { const n = runNear(p, valveRunKind(), A.pv().pxToMm(12)); R.valveHover = n ? { r: n.r, a: n.a } : null; return; }
       if (A.S.tool === 'weld') { const n = runNear(p, 'pipe', A.pv().pxToMm(12)); R.valveHover = n ? { r: n.r, a: n.a } : null; return; }
@@ -830,7 +956,7 @@ export function mountMep(modelUi) {
       if (A.S.tool === 'weld') {
         const n = runNear(p, 'pipe', A.pv().pxToMm(12));
         if (!n) { A.host.status(t('mep.err.nopipe'), true); return; }
-        if (!spooled(n.r)) { A.host.status(t(n.r.mat === 'steel' ? 'mep.sp.err.none' : 'mep.sp.err.steel'), true); return; }
+        if (!spooled(n.r)) { A.host.status(t(spoolable(n.r) ? 'mep.sp.err.none' : 'mep.sp.err.steel'), true); return; }
         commit(changeRun(n.r.guid, { fieldWelds: [...n.r.fieldWelds, Math.round(n.a.s * 10) / 10].sort((a, b) => a - b) }), { label: t('mep.tool.weld'), verb: t('model.verb.placed'), reselect: partKeys(n.r.guid) });
         return;
       }
@@ -849,7 +975,8 @@ export function mountMep(modelUi) {
       if (R.refused) { A.host.status(t('mep.fit.refused', { why: R.refused }), true); return; }   // FX.1078: nothing is drawn or joined there
       if (R.pts.length && Math.hypot(q[0] - R.pts.at(-1)[0], q[1] - R.pts.at(-1)[1]) < 1 && !R.snapRun) return;
       addPoint(q);
-      if (R.pts.length) hint(A.S.tool === 'duct' ? 'mep.hint.duct2' : 'mep.hint.pipe2');
+      syncTray();   // a port may have given the run its system
+      if (R.pts.length) toolHint(true);
     },
     dbl() { if (A.S.tool !== 'valve' && A.S.tool !== 'weld') finish(); },
     key(e) {
@@ -859,8 +986,8 @@ export function mountMep(modelUi) {
       if (e.key === 'Backspace' && R.pts.length) { R.pts.pop(); P3?.redraw(); return true; }
       return false;
     },
-    escape() { if (P3?.escape()) return true; if (R.pts.length) { R.pts = []; R.ends = [null, null]; hint('mep.hint.' + A.S.tool); return true; } return false; },
-    toolChanged(name) { P3?.toolChanged(name); R.short = null; R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
+    escape() { if (P3?.escape()) return true; if (R.pts.length) { R.pts = []; R.ends = [null, null]; toolHint(); return true; } return false; },
+    toolChanged(name) { P3?.toolChanged(name); R.short = null; R.pts = []; R.ends = [null, null]; R.hover = null; R.valveHover = null; bindRows(); if (name === 'duct') toolHint(); if (['pipe', 'duct', 'valve', 'weld'].includes(name)) { const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; } },
     refresh() { syncStandard(); read(); bindRows(); P3?.refresh(); },
     picked() { P3?.picked(); },
     ownKeys(set, k) { for (const r of R.runs) for (const p of r.parts) set.add(k + p); },
@@ -887,7 +1014,7 @@ export function mountMep(modelUi) {
       else if (o.hud && R.snapRun?.port) o.hud.text += '\n' + fixWords(R.snapRun.port);
       if (R.refused && R.hover) o.hud = { p: R.hover, text: R.refused };
     },
-    pick(key) { const r = runOfKey(key); return r ? { kind: 'mep', guid: r.guid, storey: r.storey, label: t(r.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe') } : null; },
+    pick(key) { const r = runOfKey(key); return r ? { kind: 'mep', guid: r.guid, storey: r.storey, label: t(runWordKey(r)) } : null; },
     props,
     remove(items) { return removeRuns([...new Set(items.map((x) => x.guid))]); },
     schedules,
@@ -900,13 +1027,21 @@ export function mountMep(modelUi) {
   if (typeof window !== 'undefined') window.bimcraftMep = { state: R, api: A, commit };   // for tests (commit: a change through the panel's own refusal handling, #1989)
   // Settings > BimCraft > Join pipes of different systems (FX.1078; off by default)
   for (const cb of document.querySelectorAll('[data-mep-joinany]')) { cb.checked = joinAny(); cb.addEventListener('change', () => { setJoinAny(cb.checked); A.host.status(t('mep.fit.setting') + ': ' + t(cb.checked ? 'mep.fit.on' : 'mep.fit.off')); }); }
-  P3 = mountPipes3d({ A, R, t, L, takeFromPort, opts, kindNow, addPoint, finish, commit, portsHere, visible, elevOf, runOfKey, partKeys, EQ: () => EQ, joinAny, misfit, fixWords, whyNot: (theirs, mine) => (joinAny() || systemsFit(kindNow(), mine, theirs) ? null : refusal(kindNow(), theirs, mine, 'port', t, systemLabel)), hint2: () => hint(A.S.tool === 'duct' ? 'mep.hint.duct2' : 'mep.hint.pipe2') });   // FX.1078
+  P3 = mountPipes3d({ A, R, t, L, takeFromPort, opts, kindNow, addPoint, finish, commit, portsHere, visible, elevOf, runOfKey, partKeys, EQ: () => EQ, joinAny, misfit, fixWords, whyNot: (theirs, mine) => (joinAny() || systemsFit(kindNow(), mine, theirs) ? null : refusal(kindNow(), theirs, mine, 'port', t, systemLabel)), hint2: () => { syncTray(); toolHint(true); } });   // FX.1078
   if (typeof window !== 'undefined') window.bimcraftPipes3d = P3;   // for tests
-  EQ = mountEquipment(modelUi, { underfloor: mountUnderfloor(modelUi) });   // 0.7 LC.9: equipment with ports, the Connections check
+  for (const b of A.root.querySelectorAll('[data-mep-tray]')) b.addEventListener('click', () => { drawTray(); const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; });
+  // capture: the air system is back before the tool starts
+  for (const b of A.root.querySelectorAll('[data-mtool="duct"]')) b.addEventListener('click', () => { leaveTray(); }, true);
+  EQ = mountEquipment(modelUi, { underfloor: mountUnderfloor(modelUi), fmtSlope, runs: () => R.runs.filter(visible), commitMep: commit });   // 0.7 LC.9: equipment with ports, the Connections check
   mountFrom2d(modelUi);
   SY = mountSystems(modelUi, { runs: () => R.runs });   // MW.499: the Systems browser
   mountPipeSpecs(modelUi);        // 0.9.1 #1499: Build › Pipe specs…
+  mountPipeStock(modelUi, A);     // s-3359: stock lengths, cutting plan, purchasing list
   mountOemFamilies(modelUi, { changed: () => { const b = A.root.querySelector('[data-eq-fields]'); if (b) b.dataset.kind = ''; bindRows(); } });   // 0.9.1 #1499: Build › Families…
+  // FX.1395: the visual catalog (mep/catalog-ui.js)
+  mountCatalog(modelUi, { R, EQ: () => EQ, runs: () => R.runs, visible, elevOf, runOfKey, levelGuid, commit, addPoint, takeFromPort,
+    opts: (kind) => (kind ? R[kind] : opts()),
+    zOf: (kind) => EQUIPMENT[kind]?.z ?? (['diffuser', 'grille'].includes(kind) ? 2700 : 0) });
   const dcBtn = A.root.querySelector('[data-mep-ductcut]');
   if (dcBtn && !dcBtn.dataset.bound) { dcBtn.dataset.bound = '1'; dcBtn.addEventListener('click', () => { const m = dcBtn.closest('details'); if (m) m.open = false; ductCut(); }); }
   return { state: R, equipment: EQ };

@@ -86,6 +86,28 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
 
   console.log('== EG.2 conduit, tray, cables');
   {
+    // MW.1293: the path a routed cable takes — points from end to end, bends and runs
+    const legSum = (pts) => pts.slice(1).reduce((a, q, i) => a + (q.hop || pts[i].hop ? 0 : Math.hypot(q.p[0] - pts[i].p[0], q.p[1] - pts[i].p[1], q.p[2] - pts[i].p[2])), 0);
+    const go = (runs, from, to) => {
+      const g = N.graphFromRuns(runs, [{ key: 'A', p: from }, { key: 'B', p: to }], { tol: 150 });
+      const route = CA.routeCables(g, [{ tag: 'C', from: 'A', to: 'B', odMm: 10 }]).get('C');
+      return { route, path: CA.pathOf(g, route, { from, to, fromKey: 'A' }) };
+    };
+    const deg = (p) => p.bends.map((b) => Math.round(b.angleDeg)).join();
+    const line = go([{ id: 'T1', verts: [[0, 0, 0], [5000, 0, 0]] }], [500, 100, 0], [4500, 0, 0]);
+    ok(line.path.points.length === 3 && line.path.points[0].hop && !line.path.points[2].hop && line.path.bends.length === 0 && near(line.path.hopsMm, 100, 1e-6) && near(legSum(line.path.points), line.route.lengthMm, 1), 'path, straight: end, carrier, end; the 100 mm hop is marked and is no bend');
+    const corner = go([{ id: 'T1', verts: [[0, 0, 0], [6000, 0, 0]] }, { id: 'T2', verts: [[6000, 0, 0], [6000, 4000, 0]] }], [500, 100, 0], [6100, 3500, 0]);
+    ok(deg(corner.path) === '90' && corner.path.bends[0].p[0] === 6000 && corner.path.points.filter((q) => q.hop).length === 2 && corner.path.runs.map((r) => r.run).join() === 'T1,T2' && near(legSum(corner.path.points), corner.route.lengthMm, 1), 'path, one corner where two runs join: one bend of 90 degrees, legs add to the route length');
+    const rev = go([{ id: 'T2', verts: [[6000, 4000, 0], [6000, 0, 0]] }, { id: 'T1', verts: [[6000, 0, 0], [3000, 0, 0], [0, 0, 0]] }], [500, 0, 0], [6000, 3500, 0]);
+    ok(rev.path.points.map((q) => q.p.slice(0, 2).join('/')).join(' ') === '500/0 3000/0 6000/0 6000/3500' && deg(rev.path) === '90' && near(legSum(rev.path.points), 9000, 1), 'path through runs drawn backwards: points still go from the first end to the second, none doubled');
+    const tee = go([{ id: 'T1', verts: [[0, 0, 0], [8000, 0, 0]] }, { id: 'T2', verts: [[4000, 0, 0], [4000, 3000, 0]] }], [0, 0, 0], [4000, 3000, 0]);
+    ok(deg(tee.path) === '90' && tee.path.bends[0].p[0] === 4000 && near(legSum(tee.path.points), 7000, 1) && !tee.path.points.some((q) => q.hop), 'path through a tee: it turns off where the branch leaves');
+    const riser = go([{ id: 'T1', verts: [[0, 0, 0], [6000, 0, 0]] }, { id: 'T2', verts: [[6000, 0, 0], [6000, 4000, 0]] }, { id: 'R', verts: [[6000, 4000, 0], [6000, 4000, 1500]] }], [500, 100, 0], [6000, 4100, 1450]);
+    ok(deg(riser.path) === '90,90' && riser.path.bends[1].p.join() === '6000,4000,0' && near(legSum(riser.path.points), riser.route.lengthMm, 1) && near(riser.path.runs.reduce((a, r) => a + r.mm, 0), riser.route.lengthMm, 1), 'path up a riser: two bends, the tray corner and the turn up into the conduit');
+    const none = go([{ id: 'T1', verts: [[0, 0, 0], [5000, 0, 0]] }], [500, 0, 0], [500, 3000, 0]);
+    ok(!none.route.found && none.route.why === 'ends' && none.path === null, 'no path for a cable whose end is on no carrier');
+  }
+  {
     // 3 cables of 5 mm in EMT 1/2 (ID 15.8): area 3·19.63 = 58.9 mm² of 196.1 → 30.0 %; limit for 3 cables 40 % → ok
     const f = CA.conduitFill({ idMm: 15.8, cables: [{ odMm: 5, n: 3 }] });
     ok(near(f.pct, 30.04, 0.05) && f.limitPct === 40 && f.ok, 'conduit fill: three 5 mm cables in EMT 1/2 are 30.0 % of 40 %');
@@ -233,6 +255,8 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     go(C.placeCarrier({ kind: 'conduit', storey: lvl, points: [[8000, 5000, 2800], [8000, 8000, 2800]], type: 'emt', size: '1/2' }), 'conduit');
     const runs = M.readRuns(w()).filter((r) => M.carrierOf(r));
     ok(runs.length === 2 && runs.some((r) => r.system === 'conduit' && r.size === '1/2' && r.mat === 'emt' && Math.abs(r.w - 17.9) < 0.01) && runs.some((r) => r.system === 'tray' && r.w === 300), 'a tray and a conduit are drawn as runs of their own systems (conduit OD 17.9 mm for EMT 1/2)');
+    // MW.1797: a tray run is named as a tray, not a duct
+    ok(M.runWordKey(runs.find((r) => r.system === 'tray')) === 'mep.run.tray' && M.runWordKey(runs.find((r) => r.system === 'conduit')) === 'mep.run.duct', 'a tray run takes the tray words; a conduit keeps the duct words');
     const bytes = new TextDecoder().decode(ed.save());
     ok(schema === 'IFC4' ? /IFCCABLECARRIERSEGMENT\([^)]*\.CABLETRAYSEGMENT\./.test(bytes) && /\.CONDUITSEGMENT\./.test(bytes) && /IFCCABLECARRIERFITTING|IFCCABLECARRIERSEGMENT/.test(bytes) : /IFCFLOWSEGMENT/.test(bytes), 'saved as ' + (schema === 'IFC4' ? 'IfcCableCarrierSegment (CABLETRAYSEGMENT / CONDUITSEGMENT)' : 'IfcFlowSegment (IFC2X3)'));
     ok(/IFCDISTRIBUTIONPORT\([^;]*\.CABLECARRIER\./.test(bytes) || schema === 'IFC2X3', 'IFC4 ports are CABLECARRIER ports');
@@ -301,6 +325,15 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       ok(ck.fills.length === 2 && ck.scheduleCsv.startsWith('tag,circuit') && Array.isArray(ck.problems), 'carriers_check: fill per run, the schedule and Problems');
       err = null; try { T.carriers_check.run({ cablesCsv: 'a,b\n1,2\n3,4' }); } catch (e) { err = e; }
       ok(err?.code === 'invalid_argument' && err.next.length, 'carriers_check with a bad list: invalid_argument and how to write one');
+      const csv = `tag,od,n,from,to\nC1,10,3,"${at(0, 5000, 2800)}","${at(8000, 8000, 2800)}"\nC2,10,1,"${at(0, 5000, 2800)}","${at(0, 20000, 2800)}"\n`;
+      const cp = T.cable_path_get.run({ tag: 'C1', cablesCsv: csv });
+      ok(cp.found && cp.carriers.length === 2 && cp.bends.length === 1 && cp.bends[0].angle_deg === 90 && near(cp.length_mm, 11000, 5) && near(cp.runs.reduce((a, r) => a + r.length_mm, 0), cp.length_mm, 1) && near(cp.points[0].x, Number(String(at(0, 5000, 2800)).split(',')[0]), 0.1) && cp.schedule_length_m > 11, 'cable_path_get: carriers, points, the bend and the lengths in mm', JSON.stringify(cp));
+      const cn = T.cable_path_get.run({ tag: 'C2', cablesCsv: csv });
+      ok(!cn.found && cn.why === 'ends' && cn.reason === 'end not on a carrier', 'cable_path_get, not found: the schedule\'s reason');
+      const cl = T.cable_path_get.run({ all: true, cablesCsv: csv });
+      ok(cl.total === 2 && cl.cables.length === 2 && !cl.cut, 'cable_path_get all: true: every cable of the list');
+      err = null; try { T.cable_path_get.run({ tag: 'C9', cablesCsv: csv }); } catch (e) { err = e; }
+      ok(err?.code === 'not_found', 'cable_path_get with an unknown tag: not_found');
       const ca = await T.carrier_add.run({ level: lvl, kind: 'tray', points: [[0, 6000, 2800], [3000, 6000, 2800]], widthMm: 200, depthMm: 75 });
       ok(!!ca.run, 'carrier_add draws a tray and returns its id');
       err = null; try { await T.photometry_set.run({ elements: [fx0 || dg], name: 'x.ies', text: 'not a photometric file at all, just some words of the right length' }); } catch (e) { err = e; }
@@ -323,7 +356,7 @@ export async function egMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
       const posted = [];
       const saved = [];
       const ui = UI.mountMepCalc(pane, { w: () => w(), save: async (name, text) => saved.push([name, text]), apply: async (label, op) => ed.modelChange(op, { label }), problems: { source: () => ({ set: (l) => posted.push(l) }) } });
-      ok(find(pane, (n) => n.attrs['data-mepc-tab']).length === 7, 'the pane has seven tabs: pipes, ducts, ventilation, gas, cables, lighting, circuits (0.12 FX.480; MW.452; MW.574)');
+      ok(find(pane, (n) => n.attrs['data-mepc-tab']).length === 9, 'the pane has nine tabs: pipes, ducts, ventilation, gas, cables, lighting, circuits, missing inputs, equipment weights (0.12 FX.480; MW.452; MW.574; MW.1231; MW.1241)');
       ui.state.pipes.system = 'zz';
       await click(find(pane, (n) => n.attrs['data-mepc-check'] === 'pipes')[0]);
       ok(/mepc\.err\.norun|no runs/i.test(pane.textContent) && posted.at(-1).length === 0, 'a system with no runs: the pane says so and clears its Problems');

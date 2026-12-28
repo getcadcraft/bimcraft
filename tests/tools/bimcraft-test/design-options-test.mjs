@@ -277,6 +277,63 @@ export async function designOptionsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) 
     void gMainFloor;
   }
 
+  console.log('== the change list: each step stamped with the option it was made in; Redo goes back there (MW.1407)');
+  {
+    ed = await boot(new TextEncoder().encode(N.newBuilding({ name: 'Do3', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 'do3.ifc', now: new Date('2026-12-23T12:00:00Z') })));
+    ed.modelChange(DO.addSet('Entrance', 'A')); ed.modelChange(DO.addOption('Entrance', 'B'));
+    const top = () => ed.changes[ed.changes.length - 1];
+    const optOf = (g) => DO.membership(W()).get(W().productByGuid(g))?.option || '';
+    const A = { set: 'Entrance', option: 'A' }, B = { set: 'Entrance', option: 'B' }, is = (c, o) => JSON.stringify(c.option || null) === JSON.stringify(o);
+    ok(ed.changes.every((c) => !c.option), 'a step made while no option is edited carries no stamp');
+    DO.setEditing('Entrance', 'A');
+    const a1 = mk([0, 0], [3000, 0]), a2 = mk([0, 2000], [3000, 2000]);
+    ok(is(top(), A) && is(ed.changes[ed.changes.length - 2], A), 'two walls drawn while A is edited are stamped A', top().option);
+    DO.setEditing();
+    mk([0, 4000], [3000, 4000]);
+    ok(!top().option, 'a main-model wall has no stamp');
+    // Redo: in the option the step was made in, not the one edited now
+    ed.undo(); ed.undo();
+    ok(W().productByGuid(a2) === null, 'undone down to and past the last A wall');
+    DO.setEditing('Entrance', 'B');
+    ed.redo();
+    ok(optOf(a2) === 'A' && is(top(), A), 'Redo while B is edited: the wall comes back in A', [optOf(a2), top().option]);
+    ok(DO.editOption()?.option === 'B', 'and B is still the option edited', DO.editOption());
+    const n0 = DO.membership(W()).size;
+    ed.redo();
+    ok(DO.membership(W()).size === n0 && !top().option, 'Redo of a main-model step while B is edited stays in the main model', [DO.membership(W()).size, n0, top().option]);
+    // Redo that throws: the choice in force still comes back
+    ed.undo();
+    ed.undone[ed.undone.length - 1].again = { run: () => { throw new Error('no'); } };
+    let threw = false; try { ed.redo(); } catch (e) { threw = true; }
+    ok(threw && DO.editOption()?.option === 'B' && ed.undone.length === 1, 'a Redo that throws puts the edited option back and keeps the step', [threw, DO.editOption()]);
+    // grouped steps
+    DO.setEditing('Entrance', 'A');
+    const mark = ed.changes.length;
+    const g1 = mk([0, 6000], [3000, 6000]);
+    DO.setEditing();
+    const g2 = mk([0, 8000], [3000, 8000]);
+    const g = ed.group(mark, 'two');
+    ok(g.kind === 'group' && is(g, A), 'a group carries the stamp of its first step', g.option);
+    ed.undo();
+    DO.setEditing('Entrance', 'B');
+    ed.redo();
+    ok(optOf(g1) === 'A' && optOf(g2) === '' && is(top(), A) && DO.editOption()?.option === 'B', 'a group redone: each step back where it was made', [optOf(g1), optOf(g2), top().option]);
+    // merged steps keep the first stamp
+    DO.setEditing('Entrance', 'B');
+    const co = { key: 'x', merge: (x) => x, ms: 1e9 };
+    ed.modelChange(OPS.op(() => ({ id: 0, ids: [] })), { coalesce: co });
+    DO.setEditing();
+    ed.modelChange(OPS.op(() => ({ id: 0, ids: [] })), { coalesce: co });
+    ok(is(top(), B), 'a merged step keeps the stamp of its first', top().option);
+    // a rename of the edited option while it is replayed: the choice in force follows
+    DO.setEditing('Entrance', 'B');
+    ed.modelChange(DO.renameOption('Entrance', 'B', 'B2'));
+    ok(DO.editOption()?.option === 'B2' && top().option?.option === 'B2', 'rename: editing and the step follow the new name', [DO.editOption(), top().option]);
+    ed.undo(); DO.setEditing('Entrance', 'B'); ed.redo();
+    ok(DO.editOption()?.option === 'B2', 'Redo of the rename: editing follows again', DO.editOption());
+    DO.setEditing();
+  }
+
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

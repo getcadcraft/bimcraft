@@ -7,7 +7,8 @@
  *
  *   renderStill(scene, settings, {w, h, onProgress(frac, canvas), signal, previewEvery}) → Promise<{blob, w, h, passes, ms, stopped}>
  *   renderFrames(scene, settings, {w, h, frames, frameAt(i), onFrame(i, canvas), onProgress(i, frac), signal, passes}) → {frames, ms, stopped}
- *     (0.6 LC.10: video frames through one renderer; see below)
+ *     (0.6 LC.10: video frames through one renderer; see below. MW.1333: frameAt may answer {skip: true}: the canvas is handed on as it is.
+ *     MW.1789: frameAt may answer display {stops, wb, view}: that frame's own exposure, white balance and tone curve)
  *   webglInfo() → {ok, halfFloat, renderer}
  *
  *   scene = {
@@ -34,6 +35,7 @@
  */
 
 import * as THREE from 'three';
+import { sunHalfAngle, warmthTint } from './light-tune.js';
 import { QUALITY, SKIES, NIGHT, SHADOW_LAMPS, lampCandela, lampAt, lookFor, farPlane, basis, hemisphere, sunDisc, halton } from './looks.js';
 import { libMaterial, imageTextureReady, imageMaterial } from './three-mats.js';
 import { cameraStops } from './pt-camera.js';
@@ -84,7 +86,19 @@ function material(look, clipping) {
   return new THREE.MeshStandardMaterial({ ...common, shadowSide: THREE.BackSide });
 }
 
-export async function renderStill(scene, settings, { w, h, onProgress, signal, previewEvery = 4 } = {}) {
+/** MW.1481: a still render's start, end or stop in Help > Activity log. */
+export async function renderStill(scene, settings, opts = {}) {
+  const L = globalThis.ccAboutLog, name = L?.word?.('shell.actlog.step.render');
+  L?.step?.(L.word('shell.actlog.step.job', { name })).end();
+  const done = L?.step?.(L.word('shell.actlog.step.job.done', { name }));
+  try {
+    const r = await renderPasses(scene, settings, opts);
+    if (r.stopped) L?.step?.(L.word('shell.actlog.step.job.stopped', { name })).end(); else done?.end();
+    return r;
+  } catch (e) { done?.fail(e); throw e; }
+}
+
+async function renderPasses(scene, settings, { w, h, onProgress, signal, previewEvery = 4 } = {}) {
   const t0 = performance.now();
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
   const passes = QUALITY[settings.quality] || QUALITY.good;
@@ -100,7 +114,8 @@ export async function renderStill(scene, settings, { w, h, onProgress, signal, p
 /**
  * Frames of an animation (0.6 LC.10) through one renderer: the model, sky, ground and lights are set up once; each frame
  * moves the camera and any placements that move, then accumulates its passes from nothing, as a still does.
- *   frameAt(i) → {camera?(aspect) → {world, proj}, matrices?: [number[16] | null] (per scene item, null = as it was)}
+ *   frameAt(i) → {camera?(aspect) → {world, proj}, matrices?: [number[16] | null] (per scene item, null = as it was),
+ *                  display?: {stops, wb, view} (MW.1789; absent = the settings' own)}
  *   onFrame(i, canvas) (awaited) gets the finished, tone-mapped frame; onProgress(i, frac) after every few passes.
  *   → {frames: how many were finished, ms, stopped}
  */
@@ -114,16 +129,21 @@ export async function renderFrames(scene, settings, { w, h, frames, frameAt, onF
     for (; i < frames; i++) {
       if (signal?.aborted) break;
       const f = (frameAt && frameAt(i)) || {};
-      if (f.matrices) r.setMatrices(f.matrices);
-      const done = await r.accumulate((f.camera || scene.camera)(w / h), n, { signal, previewEvery: Math.max(4, n), onProgress: (k) => onProgress?.(i, k) });
-      if (done < n) break;   // stopped inside the frame: not finished, so not handed on
+      if (!f.skip) {   // MW.1333: skip = the canvas already holds this picture (a held view), or words will cover it (a title card)
+        r.setDisplay(f.display || null);   // MW.1789: a saved view's own exposure, white balance and tone for this frame
+        if (f.matrices) r.setMatrices(f.matrices);
+        const done = await r.accumulate((f.camera || scene.camera)(w / h), n, { signal, previewEvery: Math.max(4, n), onProgress: (k) => onProgress?.(i, k) });
+        if (done < n) break;   // stopped inside the frame: not finished, so not handed on
+      } else if (!(i % 8)) await new Promise((res) => setTimeout(res));   // the page stays responsive
       await onFrame(i, r.canvas);
     }
     return { frames: i, ms: Math.round(performance.now() - t0), stopped: i < frames };
   } finally { r.dispose(); }
 }
 
-/** The scene set up once in an offscreen renderer → {canvas, accumulate(camSpec, passes, opts) → passes done, setMatrices(list), dispose()}. */
+/** The tone curves of pt-post.js VIEWS as three draws them ('filmic' and unknown names: the renderer's own ACES). */
+const TONES = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, standard: THREE.LinearToneMapping };
+/** The scene set up once in an offscreen renderer → {canvas, accumulate(camSpec, passes, opts) → passes done, setMatrices(list), setDisplay(d), dispose()}. */
 async function prepare(scene, settings, w, h) {
   const sky0 = SKIES[settings.sky] || SKIES.clear;
   // the sun below the horizon: night, unless it is the white studio (lamps light the model then)
@@ -223,14 +243,18 @@ async function prepare(scene, settings, w, h) {
     // ---- the sky: a gradient dome around the model (the background; the ground fogs into its horizon colour) and the
     // same dome filtered for image light and reflections ----
     const SKY_R = R * 150;
-    const dome = skyDome(sky, up);
+    const tint = warmthTint(settings.warmth), warm = settings.warmth && settings.warmth !== 6500;   // the light of the sun and sky, and the sky as seen
+    const warmed = (col) => { if (warm) { col.r *= tint[0]; col.g *= tint[1]; col.b *= tint[2]; } return col; };
+    if (warm) warmed(three.fog.color);
+    const warmDome = (d) => { for (const u of Object.values(d.material.uniforms || {})) if (u.value && u.value.isColor) warmed(u.value); return d; };
+    const dome = warmDome(skyDome(sky, up));
     dome.scale.setScalar(SKY_R);
     dome.position.set(c[0], c[1], c[2]);
     dome.frustumCulled = false;
     three.add(dome);
     const pm = new THREE.PMREMGenerator(renderer);
     const skyScene = new THREE.Scene();
-    const domeEnv = skyDome(sky, up);
+    const domeEnv = warmDome(skyDome(sky, up));
     skyScene.add(domeEnv);
     const env = pm.fromScene(skyScene, 0, 0.1, 100);
     three.environment = env.texture;
@@ -254,7 +278,9 @@ async function prepare(scene, settings, w, h) {
     const sunOn = !!scene.sun && (scene.sun[0] * up[0] + scene.sun[1] * up[1] + scene.sun[2] * up[2]) > 0.02 && sky.sun > 0;
     const sun = new THREE.DirectionalLight(sky.tint, sunOn ? sky.sun : 0);
     const skyL = new THREE.DirectionalLight(sky.skyTint, sky.sky * (sunOn || night ? 1 : 1.35));
+    warmed(sun.color); warmed(skyL.color);
     const lights = sunOn ? [sun, skyL] : [skyL];
+    const discDeg = sunHalfAngle(settings.softness, 1.5);
     for (const L of lights) {
       L.castShadow = true;
       L.shadow.mapSize.set(2048, 2048);
@@ -333,8 +359,8 @@ async function prepare(scene, settings, w, h) {
       blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false,
     });
     const outMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: accRT.texture }, k: { value: 1 } }, vertexShader: quadVS,
-      fragmentShader: 'uniform sampler2D map; uniform float k; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb * k, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+      uniforms: { map: { value: accRT.texture }, k: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: quadVS,
+      fragmentShader: 'uniform sampler2D map; uniform float k; uniform vec3 tint; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb * tint * k, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
       depthTest: false, depthWrite: false, toneMapped: true,
     });
     disposables.push(quad.geometry, addMat, outMat);
@@ -361,7 +387,7 @@ async function prepare(scene, settings, w, h) {
         for (let k = 0; k < 4; k++) { e[k * 4] += jx * e[k * 4 + 3]; e[k * 4 + 1] += jy * e[k * 4 + 3]; }
         cam.projectionMatrix.fromArray(e);
         cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-        if (sunOn) place(sun, sunDisc(scene.sun, i, 1.5));
+        if (sunOn) place(sun, sunDisc(scene.sun, i, discDeg));
         place(skyL, hemisphere(i, up));
         placeLamps(i);
         renderer.setRenderTarget(passRT);
@@ -385,7 +411,14 @@ async function prepare(scene, settings, w, h) {
       list.forEach((m, k) => { const o = objs[k]; if (m && o) o.matrix.fromArray(m); });
       three.updateMatrixWorld(true);
     };
-    return { canvas, accumulate, setMatrices, dispose };
+    // MW.1789: display = {stops, wb, view} for the frames that follow, null = the settings' own
+    const base = renderer.toneMappingExposure;
+    const setDisplay = (d) => {
+      renderer.toneMappingExposure = d ? Math.pow(2, d.stops) : base;
+      renderer.toneMapping = (d && TONES[d.view]) || THREE.ACESFilmicToneMapping;
+      outMat.uniforms.tint.value.set(...((d && d.wb) || [1, 1, 1]));
+    };
+    return { canvas, accumulate, setMatrices, setDisplay, dispose };
   } catch (e) {
     dispose();
     throw e;

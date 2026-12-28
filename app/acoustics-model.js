@@ -11,12 +11,14 @@
  * Finishes are the person's choice (the model does not say what is on a wall). The result is acoustics.js reverb() for each room.
  */
 import { namedRooms } from './people-model.js';
-import { readWalls, wallHeight } from './model-walls.js';
+import { readWalls, wallHeight, wallsThrough, PLAN_CUT } from './model-walls.js';
+import { thicknessAt } from './wall-taper.js';
 import { readOpenings } from './model-openings.js';
 import { readDerived } from './model-slabs.js';
 import { reverb, MATERIALS, PERSON_ABSORPTION, furnishingFor } from './acoustics.js';
 import { ids } from './ifc-util.js';
 import { roomModel } from './simplify.js';
+import { wallGeom } from './model-arcs.js';
 
 /** The model's material names (project-materials.js) → this file's absorption keys; a material not listed here (siding, framing, insulation …) is not a finish. */
 export const MODEL_FINISH = { gypsum: 'gypsum', plaster: 'plaster', render: 'plaster', brick: 'brick', cmu: 'concrete', block: 'concrete', concrete: 'concrete' };
@@ -139,4 +141,56 @@ export function acousticsGeometry(room, opts = {}) {
   const g = roomModel({ poly: room.poly.map(m), height: room.height_m, floor: room.set.floor, ceiling: room.set.ceiling, wall: room.set.wall, edges: room.edges,
     openings: (room.openings || []).map((o) => ({ at: m(o.at), width: o.width / 1000, height: o.height / 1000, sill: o.sill / 1000, key: o.key })) }, opts);
   return { ...g, origin: [x0, y0] };
+}
+
+/**
+ * MW.1276: the pairs of rooms that have a wall between them (between.js works out what carries through it).
+ *   roomPairs(ed, rooms = acousticsRooms(ed)) → [{ key, a, b (room ids), area_m2, walls: [{ guid, key, t (mm), mat, area_m2 }],
+ *        openings: [{ guid, kind: 'door'|'window', wall (guid), area_m2 }] }]
+ * A wall is between two rooms where an edge of each room's outline runs along one of its two faces and the two stretches overlap by more than
+ * MIN_SHARED; rooms that only meet at a corner do not. The shared area is that length times the lower room's height (doors included).
+ * `key` of a wall names its construction (type and thickness), `mat` is its material only when the wall is one layer of one material: a
+ * layered wall is not a solid panel, so nothing is guessed for it.
+ */
+export const MIN_SHARED = 100;   // mm
+export function roomPairs(ed, rooms = acousticsRooms(ed)) {
+  const { w, levels } = namedRooms(ed), walls = readWalls(w), ops = readOpenings(w, null, walls), pairs = new Map();
+  for (const lv of levels) {
+    const here = rooms.filter((r) => r.level === lv.guid);
+    if (here.length < 2) continue;
+    const through = levels.length > 1 ? wallsThrough(walls, levels, lv.id, PLAN_CUT) : [];   // as storeyLoops: walls that run up through this level
+    for (const wl of [...walls.filter((x) => x.storey === lv.id), ...through]) {
+      const g = wallGeom(wl), tol = 30;
+      const sides = [[], []];   // the stretches [from, to, room] on each face
+      for (const r of here) {
+        for (const ring of [r.poly, ...(r.holes || [])]) {
+          for (let i = 0; i < ring.length; i++) {
+            const p0 = ring[i], p1 = ring[(i + 1) % ring.length], q0 = g.param(p0), q1 = g.param(p1), qm = g.param([(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]);
+            const half = thicknessAt(wl, Math.max(0, Math.min(g.L, qm.s))) / 2;
+            if (![q0, q1, qm].every((q) => Math.abs(Math.abs(q.off) - half) <= tol) || q0.off * q1.off <= 0) continue;
+            const from = Math.max(0, Math.min(q0.s, q1.s)), to = Math.min(g.L, Math.max(q0.s, q1.s));
+            if (to > from) sides[qm.off > 0 ? 0 : 1].push([from, to, r]);
+          }
+        }
+      }
+      for (const [a0, a1, ra] of sides[0]) for (const [b0, b1, rb] of sides[1]) {
+        const from = Math.max(a0, b0), to = Math.min(a1, b1);
+        if (ra.id === rb.id || to - from <= MIN_SHARED) continue;
+        const [x, y] = here.indexOf(ra) < here.indexOf(rb) ? [ra, rb] : [rb, ra], key = x.id + '|' + y.id;
+        if (!pairs.has(key)) pairs.set(key, { key, a: x.id, b: y.id, area_m2: 0, walls: [], openings: [] });
+        const P = pairs.get(key), H = Math.min(x.height_m, y.height_m), area = ((to - from) / 1000) * H;
+        const layers = wl.assembly?.layers || [], mat = layers.length === 1 ? MODEL_FINISH[layers[0].mat] : null;
+        P.area_m2 += area;
+        const t = Math.round(thicknessAt(wl, (from + to) / 2)), ckey = (wl.typeKey || wl.typeName || '') + '/' + t;
+        const have = P.walls.find((v) => v.guid === wl.guid);
+        if (have) have.area_m2 += area; else P.walls.push({ guid: wl.guid, key: ckey, t, mat: mat === 'plaster' ? null : mat || null, area_m2: area });
+        for (const o of ops) {
+          const mid = o.offset + o.width / 2;
+          if (o.wallGuid !== wl.guid || mid < from || mid > to || P.openings.some((v) => v.guid === o.guid)) continue;
+          P.openings.push({ guid: o.guid, kind: o.kind, wall: wl.guid, area_m2: (o.width / 1000) * Math.min(o.height / 1000, H) });
+        }
+      }
+    }
+  }
+  return [...pairs.values()];
 }

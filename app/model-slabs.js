@@ -32,6 +32,7 @@
  * Thickness, Gables), Qto_RoofBaseQuantities (GrossArea, NetArea, ProjectedArea). Each keeps a ShapeKey (a short hash of
  * what its shape was made from), so an unchanged one is left alone.
  */
+import { roofOutline, isOwn } from './roof-outline.js';   // MW.1654
 import { roomWallsHidden } from './design-option-read.js';   // MW.286
 import { ids, val, inv4, mul4, apply4 } from './ifc-util.js';
 import { round } from './model-write.js';
@@ -85,6 +86,7 @@ export function storeyLoops(w, storey, choice = {}) {
  * MW.686: a floor or ceiling its room has let go of keeps the outline it had (Held, HeldPoints "x,y;…|x,y;…": the outline, then its holes;
  * file units) → the loop, or null for one that follows.
  */
+const roofPoints = (w, ps) => { const p = ptsOf(ps.Points).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm]); return p.length >= 3 ? p : null; };   // MW.1654
 function heldOf(w, ps) {
   if (!(ps.Held === true || /^(\.?T\.?|true)$/i.test(String(ps.Held ?? '')))) return null;
   const rings = String(ps.HeldPoints || '').split('|').map((s) => ptsOf(s).map((q) => [q[0] * w.unitMm, q[1] * w.unitMm])).filter((r) => r.length >= 3);
@@ -162,7 +164,7 @@ export function readDerived(w) {
     if (!ps) continue;
     const l = w.api.GetLine(w.mid, id, false);
     out.roofs.push({ id, guid: val(l.GlobalId), storey: so.get(id) ?? null, walls: ps.WallsLevel || '', seed: seedOf(ps), pitch: Number(ps.PitchDegrees), overhang: Number(ps.Overhang) * w.unitMm,
-      thickness: Number(ps.Thickness) * w.unitMm, gables: String(ps.Gables || '').split(',').filter((x) => x !== '').map(Number), key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', parts: partsOf(w, id),
+      thickness: Number(ps.Thickness) * w.unitMm, points: roofPoints(w, ps), gables: String(ps.Gables || '').split(',').filter((x) => x !== '').map(Number), key: ps.ShapeKey || '', typeKey: ps.TypeKey || '', parts: partsOf(w, id),
       // RC.1: per-wall edges, rake overhang, plate height (0 = the walls' top), fascia height (0 = none), soffit
       edges: ps.Edges || '', rake: ps.Rake !== undefined && ps.Rake !== null ? Number(ps.Rake) * w.unitMm : null, plate: Number(ps.PlateHeight || 0) * w.unitMm,
       fascia: ps.FasciaHeight !== undefined && ps.FasciaHeight !== null ? Number(ps.FasciaHeight) * w.unitMm : 0, soffit: ps.Soffit === true || /^(\.?T\.?|true)$/i.test(String(ps.Soffit ?? '')),
@@ -356,16 +358,23 @@ function pickLoop(w, storey, seed, mode) {
 }
 
 // ---- roofs ----
-export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, gables = [], thickness = 8 * IN, guid, edges = '', rake = null, plate = 0, fascia = ROOF_DEFAULTS.fascia, soffit = true, typeKey = '', shape = null, gutters = null, glazing = null, host: hostLevel = null } = {}) {
+export function addRoof(w, { storey, seed, pitch = 26.565, overhang, gables = [], thickness = 8 * IN, guid, edges = '', rake, plate = 0, fascia, soffit, typeKey = '', shape = null, gutters = null, glazing = null, host: hostLevel = null, points = null } = {}) {
   const shp = withProfile(w, readShape(shape));   // MW.1054
   if (shp?.error) throw Object.assign(new Error(shp.error), { key: shp.error });
   const rty = typeKey ? ensureTypeLine(w, 'roof', typeKey).type : null;   // BK.24: a typed roof is as thick as its type
   if (rty) thickness = typeTotal(rty);
+  // MW.1708: the type's eaves fill only what the caller left out (the tool and file readers pass their own)
+  const te = rty?.eaves || {};
+  overhang = overhang ?? te.overhang ?? 12 * IN;
+  rake = rake ?? te.rake ?? null;
+  fascia = fascia ?? te.fasciaHeight ?? ROOF_DEFAULTS.fascia;
+  soffit = soffit ?? te.soffit ?? true;
   if (rty && gutters == null && rty.gutters) gutters = rty.gutters;   // MW.613: a new roof of a type takes the type's gutters and downpipes (the roof's own setting is the override)
   const L = storeyLoops(w, storey);
-  const outline = loopAt(L.outlines, seed);
+  const own = isOwn({ points }) ? points : null;
+  const outline = roofOutline({ seed, points: own }, L);
   if (!outline) throw Object.assign(new Error('model.err.nobuilding2'), { key: 'model.err.nobuilding2' });
-  const kinds = edgeKinds(outline.poly, L.walls, { pitch, overhang, rake, gables, edges, shape: shp });
+  const kinds = edgeKinds(outline.poly, L.walls, { pitch, overhang, rake, gables, edges, shape: shp, points: own });
   const plan = roofGeometry(outline.poly, kinds, { thickness, plate: 0, fascia, soffit });
   if (plan.error) throw Object.assign(new Error(plan.error), { key: plan.error });
   const levels = readLevels(w), lv = levelOf(levels, storey);
@@ -382,8 +391,9 @@ export function addRoof(w, { storey, seed, pitch = 26.565, overhang = 12 * IN, g
     ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(thickness))], ['Gables', 'IFCLABEL', gables.join(',')], ['SeedX', 'IFCLENGTHMEASURE', round(w.u(seed[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(seed[1]))], ['ShapeKey', 'IFCIDENTIFIER', ''],
     ['Edges', 'IFCTEXT', edges || null], ['Rake', 'IFCLENGTHMEASURE', rake === null || rake === undefined ? null : round(w.u(rake))], ['PlateHeight', 'IFCLENGTHMEASURE', round(w.u(plate || 0))],
     ['FasciaHeight', 'IFCLENGTHMEASURE', round(w.u(fascia || 0))], ['Soffit', 'IFCBOOLEAN', !!soffit], ['TypeKey', 'IFCIDENTIFIER', typeKey || null], ...shapeRows(w, shp), ...(cleanGutters(gutters) ? [['Gutters', 'IFCTEXT', JSON.stringify(cleanGutters(gutters))]] : []), ...(cleanGlazing(glazing) ? [['Glazing', 'IFCTEXT', JSON.stringify(cleanGlazing(glazing))]] : [])]);
+  if (own) w.upsertPset(id, ROOF_PSET, [['Points', 'IFCTEXT', own.map((p) => `${round(w.u(p[0]), 4)},${round(w.u(p[1]), 4)}`).join(';')]]);   // MW.1654
   if (rty) assignType(w, id, 'roof', typeKey);
-  writeRoof(w, { id, guid: g, storey: host.id, walls: wallsGuid, seed, pitch, overhang, gables, thickness, key: '', parts: [], edges, rake, plate, fascia, soffit, shape: shp, gutters: cleanGutters(gutters), glazing: cleanGlazing(glazing) }, { outline, levels, L });
+  writeRoof(w, { points: own, id, guid: g, storey: host.id, walls: wallsGuid, seed, pitch, overhang, gables, thickness, key: '', parts: [], edges, rake, plate, fascia, soffit, shape: shp, gutters: cleanGutters(gutters), glazing: cleanGlazing(glazing) }, { outline, levels, L });
   return { id, guid: g };
 }
 
@@ -393,7 +403,7 @@ function writeRoof(w, r, ctx = {}) {
   const wallsLv = levels.find((l) => l.guid === r.walls);
   if (!wallsLv) return false;
   const L = ctx.L || storeyLoops(w, wallsLv.id);
-  const outline = ctx.outline || loopAt(L.outlines, r.seed);
+  const outline = ctx.outline || roofOutline(r, L);
   if (!outline) return false;
   // the roof sits on the tallest wall's top (or its own plate height), in its own storey's axes
   const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wallsLv.height;
@@ -404,7 +414,7 @@ function writeRoof(w, r, ctx = {}) {
   if (r.shape?.error) return false;   // MW.1054: a profile that no longer gives a line: the roof stays as it was made
   const made = writeRoofParts(w, r, { wallsLv, L, outline, top });
   if (!made) return false;
-  const sd = labelPoint(outline.poly);
+  const sd = isOwn(r) ? r.seed : labelPoint(outline.poly);   // MW.1654: its own outline keeps the seed that finds the walls again
   w.upsertPset(r.id, ROOF_PSET, [...(r.shape?.kind === 'profile' && !r.shape.gone ? shapeRows(w, r.shape).filter((q) => q[0] === 'ProfileSection') : []), ['SeedX', 'IFCLENGTHMEASURE', round(w.u(sd[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(sd[1]))], ['ShapeKey', 'IFCIDENTIFIER', key]]);
   return true;
 }
@@ -584,8 +594,8 @@ export function updateDerived(w, guid, ch = {}) {
     // a roof that can't be made with the new numbers is refused, not left broken
     const levels = readLevels(w), wl = levels.find((l) => l.guid === x.walls);
     if (wl) {
-      const SL = storeyLoops(w, wl.id), o = loopAt(SL.outlines, x.seed);
-      const nx = { pitch: ch.pitch ?? x.pitch, overhang: ch.overhang ?? x.overhang, gables: ch.gables ?? x.gables, edges: typeof ch.edges === 'string' ? ch.edges : x.edges, rake: ch.rake ?? x.rake, shape: newShape };
+      const SL = storeyLoops(w, wl.id), o = roofOutline(x, SL);
+      const nx = { pitch: ch.pitch ?? x.pitch, overhang: ch.overhang ?? x.overhang, gables: ch.gables ?? x.gables, edges: typeof ch.edges === 'string' ? ch.edges : x.edges, rake: ch.rake ?? x.rake, shape: newShape, points: x.points };
       const pl = o && roofGeometry(o.poly, edgeKinds(o.poly, SL.walls, nx), { thickness: ch.thickness > 0 ? ch.thickness : x.thickness, fascia: ch.fascia ?? x.fascia, soffit: ch.soffit ?? x.soffit });
       if (pl?.error) throw Object.assign(new Error(pl.error), { key: pl.error });
     }

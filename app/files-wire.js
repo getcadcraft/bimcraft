@@ -15,7 +15,7 @@ export function mountFilesWire(ctx) {
   root.querySelectorAll('[data-sample-open]').forEach((b) => b.addEventListener('click', openSampleHouse));
   // 2026-11-20: in the lab, /lab/bimcraft?open=<name>.ifc opens a file staff put in /lab-files/ (a made model handed over by link); same open path as a chosen file
   { const labFile = /^\/lab\//.test(location.pathname) ? new URLSearchParams(location.search).get('open') : null;
-    if (labFile && /^[a-z0-9][a-z0-9-]{0,79}\.ifc$/.test(labFile)) fetch('/lab-files/' + labFile).then(async (r) => { if (!r.ok) throw new Error('HTTP ' + r.status); await open(new File([await r.blob()], labFile, { type: 'application/octet-stream' }), labFile); }).catch((err) => status(t('ui.hint.trysample.fail', { why: err.message }), true)); }
+    if (labFile && !document.body.classList.contains('embed-frame') && /^[a-z0-9][a-z0-9-]{0,79}\.ifc$/.test(labFile)) fetch('/lab-files/' + labFile).then(async (r) => { if (!r.ok) throw new Error('HTTP ' + r.status); await open(new File([await r.blob()], labFile, { type: 'application/octet-stream' }), labFile); }).catch((err) => status(t('ui.hint.trysample.fail', { why: err.message }), true)); }
   // i18n-ignore: CSS, selector, class name or search keywords: no words a person reads (words-11)
   { const regSample = () => window.ccPalette?.register?.([{ id: 'bim-sample', label: t('ui.hint.trysample'), group: 'file', keywords: 'sample example demo try house ifc', run: openSampleHouse }]); if (window.ccPalette) regSample(); else window.addEventListener('load', regSample); }
   root.querySelectorAll('[data-pick-folder]').forEach((b) => b.addEventListener('click', () => {

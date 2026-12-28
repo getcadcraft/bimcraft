@@ -11,6 +11,7 @@
  *     materials [{ index, name, diffuse [r,g,b,a], transparency }],
  *     blocks Map(id → { id, name, objects [uuid], linked }),
  *     objects [{ attrs (objects.js readAttributes), geom (objects.js record), userText [{ key, value, on }] }],
+ *     userText [{ key, value }]  (the document's),
  *     unread { kind → n }  (records of a class read as "not read yet"),  unreadable n  (records that would not read),
  *     notes [{ key, vars }]
  *   }
@@ -37,7 +38,7 @@ export function read3dm(bytes, opts = {}) {
   const ctx = { ar, depth: 0, limits };
   const out = {
     version: ar.version, onVersion: 0, application: '', units: { system: 2, name: 'mm', metres: 1e-3 }, tolerance: 0.001,
-    layers: [], materials: [], blocks: new Map(), objects: [], unread: {}, unreadable: 0, notes: [],
+    layers: [], materials: [], blocks: new Map(), objects: [], userText: [], unread: {}, unreadable: 0, notes: [],
   };
   const top = ar.reader();
   let sawObjects = false;
@@ -53,6 +54,7 @@ export function read3dm(bytes, opts = {}) {
       case TC.MATERIAL_TABLE: table(r, TC.MATERIAL_RECORD, ctx, out, (o) => { out.materials.push(o && o.cls === 'material' && !o.unread ? o : { cls: 'material', unread: true, name: '', diffuse: null }); }); break;
       case TC.IDEF_TABLE: table(r, TC.IDEF_RECORD, ctx, out, (o) => { if (o && o.cls === 'instanceDefinition' && !o.unread && o.id) out.blocks.set(o.id, o); }); break;
       case TC.OBJECT_TABLE: sawObjects = true; objectTable(r, ctx, out); break;
+      case TC.USER_TABLE: try { documentText(r, out); } catch { /* a damaged user table is an extra: the file still opens */ } break;
       default: break;
     }
   }
@@ -107,6 +109,18 @@ function settings(r, out) {
     } catch { /* keep millimetres */ }
   }
 }
+
+/** The user table that holds the document's user strings; tables of other owners are left alone. */
+function documentText(r, out) {
+  const id = r.sub(r.expect(TC.USER_TABLE_UUID));
+  if (id.uuid() !== DOCUMENT_STRINGS) return;
+  const rec = r.sub(r.expect(TC.USER_RECORD));
+  const cls = rec.sub(rec.expect(TC.CLASS));
+  cls.sub(cls.expect(TC.CLASS_UUID));
+  cls.sub(cls.expect(TC.CLASS_DATA));
+  out.userText = readUserText(cls);
+}
+const DOCUMENT_STRINGS = '06F3218E-F5EC-4F6C-B74C-14583F0ED7BC';
 
 /** A table of records, each a chunk of `recTc` holding one class. A record that will not read is counted and skipped. */
 function table(r, recTc, ctx, out, take) {

@@ -75,6 +75,13 @@ try {
   await page.fill('[data-cloudbar] [data-cloud-angle]', '0'); await page.dispatchEvent('[data-cloudbar] [data-cloud-angle]', 'change');
   s = await st();
   ok(off(s.box, E.box) < 0.05, 'back at 0° it is on the building again');
+  // MW.1527: the typed move beside the turn (places-ui.js)
+  await page.evaluate(() => { document.querySelector('[data-cloud-move]').open = true; });
+  const typedX = async (v) => { await page.fill('[data-cloud-move] [data-axis="X"]', v); await pclick('[data-cloud-move] button[type="submit"]'); await page.waitForTimeout(800); return st(); };
+  s = await typedX('2 m');
+  ok(Math.abs(s.box[0][0] - E.box[0][0] - 2) < 0.05 && Math.abs(s.box[1][1] - E.box[1][1]) < 0.05, 'typed X 2 m moves the scan 2 m along X', [s.box, E.box]);
+  s = await typedX('0');
+  ok(off(s.box, E.box) < 0.05, 'and 0 puts it back');
   await shot('02-bar-turned');
   // the cut in the 3D view and picking
   await page.click('[data-cloud-slice="top"]');

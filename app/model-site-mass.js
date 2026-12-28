@@ -23,6 +23,8 @@ import { addBuilding, buildingsOf, storeyNames, uniqueBuildingName } from './bui
 import { ids, val, apply4 } from './ifc-util.js';
 import { scaleT } from './model-write.js';
 import { ringArea as area } from './geom2d.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { readCage, limitOfCage, sliceAt, zRange } from './mass-cage.js';   // MW.1366
+import { developFreeIn } from './mass-link.js';
 
 export const MASS_PSET = 'CadCraft_SiteMass';
 /** MW.966: what a city model said about a building (cityjson-mass.js writes it on the mass). */
@@ -53,9 +55,22 @@ function solidOfPset(ps) {
   if (!txt) return null;
   try {
     const a = JSON.parse(txt);
+    if (a && a.cage) return null;   // MW.1366: a freeform mass (cageOfPset)
     const list = (Array.isArray(a) ? a : []).map((b) => ({ pts: (b.p || []).map((q) => [Number(q[0]), Number(q[1])]), z0: Number(b.z) || 0, h: Number(b.h) }));
     return list.length && list.every((b) => b.pts.length >= 3 && b.pts.every((q) => q.every(Number.isFinite)) && b.h > 0) ? list : null;
   } catch (e) { return null; }
+}
+
+/** MW.1366: the freeform cage of pset property Solid, or null. */
+function cageOfPset(ps) {
+  const txt = String(ps?.Solid ?? '').trim();
+  if (!txt.startsWith('{')) return null;
+  try { return readCage(JSON.parse(txt).cage); } catch (e) { return null; }
+}
+/** The largest outline on the ground of a freeform mass: what stands for its footprint. */
+export function cageFootprint(cage) {
+  const m = limitOfCage(cage), [lo] = zRange(m), loops = sliceAt(m, lo + 0.5).loops;
+  return loops.sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] || null;
 }
 
 export function readMasses(w) {
@@ -67,6 +82,8 @@ export function readMasses(w) {
     let pts = footprintOf(w, id);
     const solid = solidOfPset(ps);   // 0.14 MW.594: a mass whose faces were pulled (a faceted BREP) says its bodies here
     if (solid) pts = solid[0].pts.map((q) => q.slice());
+    const cage = cageOfPset(ps);
+    if (cage) pts = cageFootprint(cage);
     if (!pts || pts.length < 3) continue;
     if (area(pts) < 0) pts = pts.reverse();
     const building = w.storeyOfId(id);
@@ -79,7 +96,7 @@ export function readMasses(w) {
     out.push({
       id, guid: val(line.GlobalId), name: val(line.Name) || '', massId: String(ps.MassId || ''), use: String(ps.Use || ''), floors: Math.round(Number(ps.Floors) || 0),
       floorHeight: (Number(ps.FloorHeight) || 0) * w.unitMm, footprint: Number(ps.FootprintArea) || 0, gfa: Number(ps.GrossFloorArea) || 0,
-      base: String(ps.BaseOnSlope || ''), parcel: String(ps.Parcel || ''), building, storeys: levels.filter((l) => mine.has(l.id)).map((l) => l.id), pts, solid,
+      base: String(ps.BaseOnSlope || ''), parcel: String(ps.Parcel || ''), building, storeys: levels.filter((l) => mine.has(l.id)).map((l) => l.id), pts, solid, cage,
       // 0.15 MW.695: a neighboring building fetched from the map sits on the site with no storeys until it is developed
       neighbor: ps.Neighbor === 'yes', roofKind: String(ps.RoofKind || ''), pitch: Number(ps.RoofPitch) || 0, attrs: w.readPset(id, CITY_PSET), height: (Number(ps.Height) || 0) * w.unitMm, heightFrom: String(ps.HeightFrom || ''), source: String(ps.Source || ''), key: String(ps.Key || ''),
     });
@@ -117,13 +134,15 @@ function ownBuilding(w, m) {
 }
 
 export function developMass({ guid, typeKey = 'ext-2x6', roof = false }) {
-  return op((w) => {
+  const freeInfo = {};
+  const run = op((w) => {
     let m = readMasses(w).find((x) => x.guid === guid);   // (a proxy is not among the classes byGuid indexes)
     if (!m) refuse('model.err.mass.none');
     const proxy = m.id;
     if (m.neighbor && !m.storeys.length && m.pts.length >= 3) m = { ...m, ...ownBuilding(w, m) };
     if (!m.storeys.length) refuse('model.err.mass.nostoreys');
     if (m.pts.length < 3 || Math.abs(area(m.pts)) < 1) refuse('model.err.mass.shape');
+    if (m.cage) return developFreeIn(w, m, { wallType: typeKey, info: freeInfo });   // MW.1366: walls, floors and roof on its faces
     const levels = readLevels(w).filter((l) => m.storeys.includes(l.id));
     // MW.966: a roof only when asked, of the kind the mass states (a city model's), else flat (change it in Properties). A kind this footprint cannot take falls back.
     let kind = roof ? m.roofKind || 'flat' : '';
@@ -137,4 +156,6 @@ export function developMass({ guid, typeKey = 'ext-2x6', roof = false }) {
     w.dropProduct([proxy]);
     return { id: walls[0] ?? null, ids: [...walls, ...floors, ...roofs], made: new Map() };
   });
+  run.info = freeInfo;   // MW.1366: a freeform mass says here what was made and what was not
+  return run;
 }

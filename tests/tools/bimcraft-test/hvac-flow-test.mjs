@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { loads, INPUTS } from '../../public_html/assets/apps/bimcraft/dev/energy-bim.js';
 import { makeZones, zoneTotals, useOf } from '../../public_html/assets/apps/bimcraft/dev/hvac-zones.js';
-import { buildSystem, toModelica, lint, simulate, compare, best, LIBRARIES } from '../../public_html/assets/apps/bimcraft/dev/hvac-modelica.js';
+import { buildSystem, toModelica, lint, simulate, compare, best, sweepSupply, LIBRARIES } from '../../public_html/assets/apps/bimcraft/dev/hvac-modelica.js';
 let pass = 0, fail = 0;
 const ok = (c, m) => { try { assert.ok(c, m); pass++; } catch (e) { fail++; console.log('FAIL', m); } };
 
@@ -70,5 +70,18 @@ ok(rows[1].flow > rows[0].flow, 'lower delta T, more flow');
 ok(rows[1].yearly < rows[0].yearly, 'COP 3.5 cuts the yearly energy');
 ok(best(rows) && typeof best(rows).name === 'string', 'a cheapest alternative with typed prices');
 ok(compare([{ name: 'a', system: sys }], { annualHeat: 1000 })[0].cost === null && best(compare([{ name: 'a', system: sys }], { annualHeat: 1000 })) === null, 'no prices typed, no cost made up');
+const sw = sweepSupply((a, b) => buildSystem({ zones: Z.zones, supplyT: a, returnT: b }), { from: 35, to: 55, step: 5, spread: 10, cop: 3.5, copAt: 45, copPerK: 0.1, annualHeat: totZ.annual, prices: { energy: 0.2, sourcePerKw: 100, pipePerM: 50, radiatorPerKw: 80 } });
+ok(sw.length === 5 && sw[0].name === '35/25' && Math.abs(sw[0].eff - 4.5) < 1e-9 && Math.abs(sw[4].eff - 2.5) < 1e-9, 'sweep: five temperatures, the COP moves with the supply as typed');
+ok(sw[0].sizeFactor !== null && sw[0].yearly < sw[4].yearly && best(sw) !== null, 'sweep: a colder supply uses less energy; the lowest total is found');
+const swb = sweepSupply((a, b) => buildSystem({ zones: Z.zones, supplyT: a, returnT: b }), { from: 35, to: 70, step: 35, spread: 15, base: sys });
+ok(swb.length === 2 && Math.abs(swb[1].sizeFactor - 1) < 1e-9 && swb[0].sizeFactor > 2, 'sweep: radiator size is relative to the first system (70/55)', swb.map((r) => r.sizeFactor));
+ok(sweepSupply(() => sys, { from: 50, to: 40, spread: 10 }).length === 0, 'sweep: nothing for an empty range');
+// the model's own IfcZone groups win over the rule; a room in none keeps the rule
+{ const own = new Map([['g4', 'Sleeping'], ['g5', 'Sleeping']]);
+  const Zi = makeZones(L, { by: ['ifczone'], ifcZones: own });
+  const zs = Zi.zones.find((z) => z.ifcZone === 'Sleeping');
+  ok(zs && zs.name === 'Sleeping' && zs.rooms.length === 2, 'IfcZone rooms form one zone with its name');
+  ok(Zi.zones.length >= 2 && Zi.zones.reduce((a, z) => a + z.rooms.length, 0) === 6, 'every other room is still zoned');
+  ok(Math.abs(zoneTotals(Zi.zones).heat - zoneTotals(Z.zones).heat) < 1e-6, 'zone heat is unchanged by the grouping'); }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -24,6 +24,7 @@
  *                                                    pack carries one with its dated source (pack field `engineer_review`); openPlaces?() → bool opens the place picker
  *   stairCheck? { label() → string, open() }          (0.14 MW.219) a button in the Stair tool's options that opens the add-on's list of stairs
  *   packs?() → [{ id, name, edition, jurisdiction, review }]   the packs a check report names (REG.1d)
+ *   occupantLimit?() → { m2, pack, clause } | null   (MW.1491) the ticked packs' smallest floor area per person, for the occupancy check
  * }
  * The add-on also applies its stair limits itself (res-stair.js useStairLimits) and undoes that when it is switched off.
  */

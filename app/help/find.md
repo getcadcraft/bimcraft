@@ -35,7 +35,7 @@ Click {{ui:Table}} next to {{ui:Find}} (or the table button beside a saved set) 
 3. To fill a value down, click the cell that holds it, press {{key:Shift}}+{{key:Down}} to pick the cells below, and press {{key:Ctrl}}+{{key:D}}.
 4. Click a column heading to sort. Type in the box under a heading to filter: words match anywhere, {{key:=}} means exactly, {{key:<}} and {{key:>}} (also `<=` and `>=`) compare numbers, `!` excludes.
 5. Click a row: the element is picked and shown. The element picked in the view marks its row.
-6. {{ui:Excel}} and {{ui:CSV}} save exactly the columns and rows shown. The file can be changed and read back with {{ui:Properties from spreadsheet}}.
+6. {{ui:Excel}} and {{ui:CSV}} save exactly the columns and rows shown. The file can be changed and read back with {{ui:Properties from spreadsheet}}. {{ui:Parquet}} saves the same columns and rows as a Parquet file for data tools; it cannot be read back.
 
 Every edit goes in through the same writer as {{ui:Properties from spreadsheet}}: the elements keep their ids, and a value an element takes from its type is written to the element only. Each typed cell, each paste and each fill down is one step for {{ui:Undo}}. The line under the table counts what changed and what was not written, and why.
 

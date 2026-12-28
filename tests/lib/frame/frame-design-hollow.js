@@ -83,8 +83,8 @@ export const AISC = {
   },
   shear(p, fy, E) {
     if (p.kind === 'RHS') {
-      const C = cv(p.ht, 5, fy, E);                                                                                 // G4 → G2.2: kv = 5, h = clear flat (outside − 3t)
-      return { z: { phiVn: 0.9 * 0.6 * fy * (2 * p.h * p.t) * C, clause: 'G4' }, y: { phiVn: 0.9 * 0.6 * fy * (2 * p.b * p.t) * Math.min(1, cv(p.bt, 5, fy, E)), clause: 'G4' } };
+      const C = cv(p.ht, 5, fy, E);                                                                                 // G4 → G2.2: Aw = 2 h t, kv = 5, h = clear flat (outside − 3t)
+      return { z: { phiVn: 0.9 * 0.6 * fy * (2 * p.ht * p.t * p.t) * C, clause: 'G4' }, y: { phiVn: 0.9 * 0.6 * fy * (2 * p.bt * p.t * p.t) * Math.min(1, cv(p.bt, 5, fy, E)), clause: 'G4' } };
     }
     const Fcr = Math.min(0.78 * E / Math.pow(p.dt, 1.5), 0.6 * fy);                                                // (G5-2b): the lower of the two expressions
     const v = { phiVn: 0.9 * Fcr * p.A / 2, clause: 'G5' };                                                         // (G5-1)

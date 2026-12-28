@@ -43,7 +43,7 @@ export function viewSun({ A, model }) {
     const sunAt = (when) => {
       const site = A.sunSiteHere?.(), kernel = A.sunKernel?.();
       if (!site) return null;
-      const t = when || sunTime(), sun = sunAtLocal(site, t.date, t.minutes);
+      const t = when || sunTime(key), sun = sunAtLocal(site, t.date, t.minutes);
       if (sun.bad) return null;
       const out = { loops: [], tone: sunView(key).tone, down: !sun.up, date: t.date, minutes: t.minutes, alt: sun.alt, az: sun.az, tooBig: false };
       if (!sun.up) return out;

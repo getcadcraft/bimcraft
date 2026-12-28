@@ -123,3 +123,7 @@ The PDF is drawn as lines and text, so it stays sharp at any zoom and its text c
 
 - The schedules list what the drawing tools made. Doors and windows from another program show in Quantity totals instead.
 - To price the job, hand the quantities to TakeoffCraft: see [Quantities to TakeoffCraft](topic:takeoff). The CSV download stays for a spreadsheet.
+
+## Issue markups
+
+A plan's PDF, DWG and DXF include the issue markups drawn on it, on a layer named **Markups** (`MARKUPS` in DWG and DXF). Untick {{ui:Print markups}} in the {{ui:Markup}} row to leave them out. See [Issues and BCF files](topic:issues-bcf#draw-markups-over-an-issues-views).

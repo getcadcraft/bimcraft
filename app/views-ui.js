@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { printable } from './party-private.js';   // MW.1639
 import { PLAN_DETAILS } from './wall-plan-graphics.js';
+import { lw } from './sheet-legend-words.js';   // MW.1609
 import { STAIR_DETAILS, STAIR_NUMBERS, cleanStairSettings } from './stair-plan-graphics.js';   // MW.81
 import { readProjectedView, setProjectedView, readOwnProjectedView } from './projected-views.js';
 import { mountKindTemplates } from './kind-templates-ui.js';   // MW.289: templates of ceiling plans, elevations, sections and 3D views
@@ -40,12 +42,15 @@ import { CUE_DEFAULTS, cleanCue } from './depth-cue.js';   // MW.685
  * IFC: views-model.js. Test hook: window.bimcraftViews = { state, api }.
  */
 import { readNoteSets, saveNoteSet, deleteNoteSet, readCalcSets, saveCalcSet, deleteCalcSet, readPlanViews, readTemplates, readSheets, readSheetOrder, saveSheetOrder, effectiveView, setPlanView, saveTemplate, deleteTemplate, saveSheet, deleteSheet, underlaySegments, ceilingGrid, RCP_DEFAULTS,
-  readCallouts, saveCallout, deleteCallout, calloutRoot, calloutsInside, parseViewKey, placedViewTarget, sheetsOfView, sheetRefOf } from './views-model.js';
+  readCallouts, saveCallout, deleteCallout, calloutRoot, calloutsInside, parseViewKey, placedViewTarget, sheetsOfView, sheetRefOf, calloutSheetRef } from './views-model.js';
 import { cleanDisplay, setCategory, countElements } from './view-display.js';   // MW.486
 import { mountDrafting } from './drafting-ui.js';
 import { mountViewTiles } from './view-tiles.js';   // MW.643: Tile Views with chosen tiles, view sets
 import { mountDraftingViews, readDraftingViews } from './drafting-views-ui.js';   // MW.236: views with no model in them
 import { isDraftingId, idOfKey } from './drafting-views.js';
+import { sunList, placedSunTime } from './sun-shadows-state.js';   // MW.1411
+import { projectedRoot, calloutScales } from './view-callouts.js';   // MW.1486
+import { setPlanGroups } from './plan-group-hook.js';   // MW.1486
 import { readCopies, copyRoot, annotationKey, duplicateView, saveCopy, makeOwn, deleteCopy, projectedKind, canDepend } from './view-copies.js';   // 0.9 D8.12-A
 import { readFolders } from './view-folders.js';   // MW.75
 import { mountFolderUi, getMode, keyOfRow } from './view-folders-ui.js';
@@ -74,6 +79,9 @@ import { readViewMarks } from './elev-marks.js';
 import { readIssues } from './issue-set.js';   // MW.318
 import { mountSheetMarks } from './sheet-marks-ui.js';   // MW.318: revision clouds, revision table, key plan, scale bar, north mark
 import { mountNotesPicker, mountOwnNotes, mountCalcBlocks } from './sheet-notes-ui.js';   // 0.10 BK.157: standard notes from a regulation pack
+import { mountViewportUi } from './viewport-ui.js';   // MW.1529: viewport types and the crop on the sheet
+import { mountViewportActivate } from './viewport-activate.js';   // MW.1529: work on the model through a placed view
+import { readViewportTypes } from './views-model.js';
 import { composeSheet, arrangeSheet, setPdf, sheetSvg, PAPERS, scalesFor, readSectionLines, sectionTitle, isPortrait, baseKey, portraitKey, parseScale } from './res-sheets.js';
 import { openTitleDesigner } from './title-designer.js';
 import { readProjectInfo } from './project-info.js';   // 0.13 MW.83: the designer lists the project's fields by group   // 0.9 D8.17: draw your own title block
@@ -82,8 +90,10 @@ import { ModelWriter } from './model-write.js';
 import { readSets as readDesignSets } from './design-options.js';   // MW.286
 import { readLimits } from './model-site-limits.js';   // MW.577
 import { mul4, inv4 } from './ifc-util.js';
-import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
 import { labelPapers } from './paper-labels.js';
+import { mountElementSheetUi } from './element-sheet-ui.js';   // MW.1649
+import { readElementSheets, setAxonAngles } from './element-sheet.js';
 import { el } from './ui-util.js';
 
 import { schedNameKey } from './schedule-data.js';   // FX.643: a schedule's name key
@@ -124,6 +134,8 @@ const CSS = `
 .bc-sh-ov { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bc-sh-ov rect { fill: transparent; stroke: var(--action); stroke-width: .6; stroke-dasharray: 3 2; cursor: move; touch-action: none; }
 .bc-sh-ov rect[aria-selected="true"] { stroke-width: 1.2; stroke-dasharray: none; }
+.bc-sh-ov rect[data-sh-crophandle] { fill: #fff; stroke: var(--action); stroke-width: .5; stroke-dasharray: none; cursor: crosshair; }
+.bc-sh-ov polygon[data-sh-cropline] { stroke: var(--action); stroke-width: .6; stroke-dasharray: 3 2; }
 .bc-sh-ov rect[data-sh-flash] { stroke-width: 2.4; stroke-dasharray: none; animation: bc-sh-flash 1.6s ease-out 2; }
 @keyframes bc-sh-flash { 0%, 100% { stroke: var(--action); } 50% { stroke: #e0a100; fill: rgba(224, 161, 0, .25); } }
 @media (prefers-reduced-motion: reduce) { .bc-sh-ov rect[data-sh-flash] { animation: none; fill: rgba(224, 161, 0, .25); } }
@@ -193,7 +205,7 @@ export function mountViewsBim(modelUi, o = {}) {
       if (cp.mode === 'linked') { const p = parseViewKey(cp.of); const e = rangeOf(levelId, kind, p?.kind === 'callout' ? p.ref : null); return e ? { ...e, callout: cp.id } : e; }
       if (cp.mode === 'dependent') { const p = parseViewKey(cp.of); const e = rangeOf(levelId, kind, p?.kind === 'callout' ? p.ref : null) || { ...plainRange(), kind }; const { cropBox, ...rest } = e; return { ...rest, crop: cp.range.crop, callout: cp.id }; }   // MW.656: all of its parent's, its own crop
       const e = effectiveView({ ...cp.range, kind }, R.templates, levelOf(levelId)?.height || 3000, kind);
-      return { ...e, crop: cp.range.crop, ...(cp.range.template ? {} : { scale: cp.range.scale }), callout: cp.id };
+      return { ...e, crop: cp.range.crop, ...(cp.range.template ? {} : { scale: cp.range.scale }), callout: cp.id, ...(cp.range.only ? { only: cp.range.only, overall: cp.range.overall, axis: cp.range.axis } : {}) };   // MW.1649: a plan of chosen elements alone
     }
     const v = (kind === 'rcp' ? R.rcps : R.views).get(levelId);
     const c = callout ? R.callouts.find((x) => x.id === callout) : null;
@@ -226,6 +238,7 @@ export function mountViewsBim(modelUi, o = {}) {
     const p = parseViewKey(key);
     if (!p) return '';
     if (p.kind === 'callout') return R.callouts.find((c) => c.id === p.ref)?.name || copyOf(p.ref)?.name || t('model.co.gone');
+    if (p.kind === 'elevation' || p.kind === 'section') return anyName(key);   // MW.1486
     const lv = levelByGuid(p.ref);
     return lv ? t(p.kind === 'rcp' ? 'model.co.of.rcp' : 'model.co.of.plan', { level: lv.name }) : t('model.co.gone');
   }
@@ -279,7 +292,10 @@ export function mountViewsBim(modelUi, o = {}) {
     const label = (x) => x.number || x.name || t('model.sh.untitled');
     R.onSheet.replaceChildren(...on.map((x, n) => el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-on-sheet-open': x.sheetId, title: t('model.sh.onsheet.open', { sheet: label(x) }), onClick: () => openSheet(x.sheetId, { flash: x.placedId }) }, (n === 0 ? t('model.sh.onsheet', { sheet: label(x) }) : label(x)))));
   }
+  /** MW.1486: the root of a callout drawn on a section or elevation (null: a plan's, or gone). */
+  const projOf = (id) => { let secs = []; try { const w = W(); secs = w ? readSectionLines(w) : []; } catch (e) { secs = []; } return projectedRoot(R.callouts, id, new Set(secs.map((x) => x.guid))); };
   function openCallout(id) {
+    if (R.callouts.some((c) => c.id === id) && projOf(id)) { if (!A.S.on) modelUi.show(true); A.ask('elevationOpen', 'callout:' + id); return; }
     const r = rootOf(id), lv = r ? levelByGuid(r.level) : null;
     if (!lv) { A.host.status(t('model.co.missing'), true); return; }
     if (!A.S.on) modelUi.show(true);
@@ -301,15 +317,31 @@ export function mountViewsBim(modelUi, o = {}) {
     const key = viewKey();
     if (!key) return;
     const r = bubbleR();
+    // MW.1269: the view's switch "Sheet reference on callouts" (on unless turned off, or off in its template)
+    const refs = !rangeOf(A.S.level, A.S.kind, A.S.callout)?.noSheetRef;
     for (const c of R.callouts) {
       if (c.parent !== key || !rootOf(c.id)) continue;
       // MW.246: the rectangle is square to the page of the view it is drawn on
       const T = scene.turn || 0, box = viewCrop(c.crop, T), [p0, p1, p2, p3] = rectCorners(box, T), at = tagOf(c, r, T), k = Math.SQRT1_2;
       const lead = unturnPt([box[2] + r * 1.6 - r * k, box[3] + r * 1.6 - r * k], T);
       scene.symbols.push({ key: null, callout: c.id, lines: [[...p0, ...p1], [...p1, ...p2], [...p2, ...p3], [...p3, ...p0], [...p2, ...lead]], arcs: [{ c: at, r, a0: 0, a1: Math.PI * 2 }] });
-      const ref = sheetRef('callout:' + c.id);
-      scene.rooms.push({ key: null, callout: c.id, at, label: ref ? [c.name, ref] : [c.name] });
+      const on = refs ? calloutSheetRef(c.id, R.sheets) : null;
+      scene.rooms.push({ key: null, callout: c.id, at, label: refs ? [c.name, on ? t('model.co.ref', { n: on.n, sheet: on.number }) : '\u2013'] : [c.name] });
     }
+  }
+  /** MW.1269: resting the pointer on a callout's tag says every sheet that draws it. */
+  function tagTip(e) {
+    const canvas = e.target;
+    if (canvas?.tagName !== 'CANVAS' || !canvas.closest('[data-plan-wrap]')) return;
+    let tip = '';
+    const key = A.S.on ? viewKey() : null, p = key && A.pv()?.toPlan(e.clientX, e.clientY);
+    if (p && !rangeOf(A.S.level, A.S.kind, A.S.callout)?.noSheetRef) {
+      const r = bubbleR(), c = R.callouts.find((x) => x.parent === key && rootOf(x.id) && Math.hypot(p[0] - tagOf(x, r)[0], p[1] - tagOf(x, r)[1]) <= r * 1.15);
+      const on = c ? calloutSheetRef(c.id, R.sheets) : null;
+      if (on) tip = t('model.co.tip', { name: c.name, sheets: [on.number, ...on.more].join(', ') });
+    }
+    if (tip) { canvas.title = tip; canvas.dataset.coTip = '1'; }
+    else if (canvas.dataset.coTip) { canvas.removeAttribute('title'); delete canvas.dataset.coTip; }
   }
   /** Select tool: a click on a callout's tag opens it. */
   function tagClick(p) {
@@ -347,6 +379,10 @@ export function mountViewsBim(modelUi, o = {}) {
   /** The Callout tool: two corners on the view shown (a plan, a ceiling plan, a callout); `edit` = draw an existing one's again. */
   function startCallout(edit = null) {
     if (!A.S.on) modelUi.show(true);
+    // MW.1486: on a section or elevation the rectangle is dragged in that view
+    const open = A.ask('elevationKey');
+    if (!edit && open && window.bimcraftViewCallouts?.start()) return;
+    if (edit && projOf(edit)) { const c = R.callouts.find((x) => x.id === edit); A.ask('elevationOpen', c.parent); window.bimcraftViewCallouts?.start(edit); return; }
     if (edit) { const c = R.callouts.find((x) => x.id === edit); const p = c ? parseViewKey(c.parent) : null; if (p?.kind === 'callout') openCallout(p.ref); else { const lv = p ? levelByGuid(p.ref) : null; if (lv) A.showKind(lv.id, p.kind); } }
     R.co = { edit, a: null, at: null };
     A.setTool('callout');
@@ -396,10 +432,10 @@ export function mountViewsBim(modelUi, o = {}) {
     const c = R.callouts.find((x) => x.id === id);
     if (!c) return;
     const nm = el('input', { type: 'text', className: 'bc-input', 'data-co-name': '', value: c.name, maxLength: 60 });
-    const u = A.units();
-    const scale = el('select', { className: 'select-cc', 'data-co-scale': '' }, el('option', { value: '0' }, t('model.pv.scale.fit')), ...scalesFor(u).map((x) => el('option', { value: String(x.ratio) }, x.label)));
-    scale.value = scalesFor(u).some((x) => x.ratio === c.scale) ? String(c.scale) : '0';
-    const missing = !rootOf(id);
+    const u = A.units(), list = projOf(id) ? calloutScales(isMetric(u), scalesFor(u)) : scalesFor(u);   // MW.1486: detail scales for a section's or elevation's
+    const scale = el('select', { className: 'select-cc', 'data-co-scale': '' }, el('option', { value: '0' }, t('model.pv.scale.fit')), ...list.map((x) => el('option', { value: String(x.ratio) }, x.label)));
+    scale.value = list.some((x) => x.ratio === c.scale) ? String(c.scale) : '0';
+    const missing = !rootOf(id) && !projOf(id);
     dialog({ 'data-co-dialog': '' }, t('model.co.title', { name: c.name }),
       [field(t('model.co.name'), nm), field(t('model.pv.scale'), scale), el('p', { className: 'bc-muted', 'data-co-parent': '' }, t(missing ? 'model.co.parent.missing' : 'model.co.parent', { name: viewName(c.parent) })),
         el('p', { className: 'bc-muted' }, t('model.co.note'))],
@@ -559,8 +595,9 @@ export function mountViewsBim(modelUi, o = {}) {
     for (const x of KT().rows()) tpls.push(row({ 'data-pb-tpl': x.name, 'data-pb-tplkind': x.kind }, x.name, () => KT().edit(x.name), el('span', { className: 'bc-pb-tag' }, t('model.vt.tag', { kind: x.kindName, n: x.users }))));
     // 0.6 DC.117 (c): callouts (under the view each is drawn on), and those whose parent is gone
     const coEdit = (c) => el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', 'data-pb-coedit': c.id, title: t('model.co.edit', { name: c.name }), 'aria-label': t('model.co.edit', { name: c.name }), onClick: () => editCallout(c.id) }, icon('bi-sliders'));
-    const live = R.callouts.filter((c) => rootOf(c.id)), gone = R.callouts.filter((c) => !rootOf(c.id));
-    const callouts = live.map((c) => row({ 'data-pb-callout': c.id, 'aria-current': A.S.on && A.S.callout === c.id ? 'true' : null, title: viewName(c.parent) }, c.name, () => openCallout(c.id), el('span', { className: 'bc-pb-tag' }, viewName(c.parent)), coEdit(c), dupButton('callout:' + c.id)));
+    const shown = new Set(R.callouts.filter((c) => rootOf(c.id) || projOf(c.id)).map((c) => c.id));   // MW.1486
+    const live = R.callouts.filter((c) => shown.has(c.id)), gone = R.callouts.filter((c) => !shown.has(c.id));
+    const callouts = live.map((c) => row({ 'data-pb-callout': c.id, 'aria-current': (A.S.on && A.S.callout === c.id) || evKey() === 'callout:' + c.id ? 'true' : null, title: viewName(c.parent) }, c.name, () => openCallout(c.id), el('span', { className: 'bc-pb-tag' }, viewName(c.parent)), coEdit(c), dupButton('callout:' + c.id)));
     // 0.9 D8.12-A: duplicated views (those whose source is gone are listed under Missing)
     const secSet = new Set(secs.map((x) => x.guid));
     const cpLive = R.copies.filter((c) => copyRoot(R.copies, R.callouts, c.id, { levels: levelGuids(), sections: secSet }));
@@ -599,7 +636,7 @@ export function mountViewsBim(modelUi, o = {}) {
       group('callouts', t('model.pb.callouts'), left(callouts).length, left(callouts).length ? left(callouts) : [el('li', { className: 'bc-pb-tag' }, t('model.pb.nocallouts'))], [small({ 'data-pb-newcallout': '' }, t('model.pb.newcallout'), () => startCallout(), 'bi-plus-lg')]),
       group('copies', t('model.pb.copies'), left(copiesRows).length, left(copiesRows).length ? left(copiesRows) : [el('li', { className: 'bc-pb-tag' }, t('model.pb.nocopies'))]),
       ...(missing.length ? [group('missing', t('model.pb.missing'), missing.length, missing)] : []),
-      group('drafting', t('model.pb.draftings'), left(draftings).length, left(draftings).length ? left(draftings) : [el('li', { className: 'bc-pb-tag' }, t('model.pb.nodraftings'))], [small({ 'data-pb-newdrafting': '' }, t('model.dv.newcmd'), () => DV.openNew(), 'bi-plus-lg'), small({ 'data-pb-dvinsert': '' }, t('model.dv.insert'), () => DV.openInsert(), 'bi-file-earmark-arrow-down')]),   // MW.236
+      group('drafting', t('model.pb.draftings'), left(draftings).length, left(draftings).length ? left(draftings) : [el('li', { className: 'bc-pb-tag' }, t('model.pb.nodraftings'))], [small({ 'data-pb-newdrafting': '' }, t('model.dv.newcmd'), () => DV.openNew(), 'bi-plus-lg'), small({ 'data-pb-dvinsert': '' }, t('model.dv.insert'), () => DV.openInsert(), 'bi-file-earmark-arrow-down'), small({ 'data-pb-dvcheck': '' }, t('model.dv.check'), () => DV.openCheck(), 'bi-file-earmark-diff')]),   // MW.236
       group('elev', t('model.pb.elevations'), left(elevs).length, left(elevs)),
       group('sections', t('model.pb.sections'), left(sections).length, left(sections).length ? left(sections) : [el('li', { className: 'bc-pb-tag' }, t('model.pb.nosections'))]),
     ];
@@ -719,12 +756,16 @@ export function mountViewsBim(modelUi, o = {}) {
       return el('label', {}, c, t('model.pv.cat.' + key));
     });
     const vd = displayBlock(vals.display, prefix, prefix === 'pv');   // MW.486
+    // MW.1269: callout tags name the sheet that draws them (view settings and view templates)
+    const refTick = prefix === 'pv' || prefix === 'vt' ? el('input', { type: 'checkbox', ['data-' + prefix + '-sheetref']: '' }) : null;
+    if (refTick) refTick.checked = !vals.noSheetRef;
     const box = el('div', {},
       el('div', { className: 'bc-pv-grid' }, field(t('model.pv.cut'), inp.cut), field(t('model.pv.top'), inp.top), rcp ? null : field(t('model.pv.bottom'), inp.bottom), rcp ? null : field(t('model.pv.depth'), inp.depth), field(t('model.pv.scale'), scale), field(t('model.pv.detail'), detail)),
       el('p', { className: 'bc-muted' }, t(rcp ? 'model.pv.rcp.note' : 'model.pv.range.note')),
       turn.box,
       stairBox,
       el('h3', { className: 'bc-pv-h' }, t('model.pv.cats')), el('div', { className: 'bc-pv-cats' }, ...cats),
+      refTick ? el('p', { className: 'bc-pv-cats' }, el('label', {}, refTick, t('model.pv.sheetref'))) : null,
       ...vd.nodes);
     const value = () => {
       const g = (i) => (i.value.trim() === '' ? 0 : parseLen(i.value, u));
@@ -738,9 +779,10 @@ export function mountViewsBim(modelUi, o = {}) {
       Object.assign(out, tv);
       out.stairs = cleanStairSettings({ detail: stairSel.value, numbers: stairNum.value, text: stairText.checked, breakLine: stairBreak.checked, above: stairAbove.checked });
       out.display = vd.value();
+      if (refTick) out.noSheetRef = !refTick.checked;
       return out;
     };
-    const disable = (on) => { for (const i of box.querySelectorAll('input, select, [data-pv-turn-pick]')) i.disabled = on; };
+    const disable = (on) => { for (const i of box.querySelectorAll('input, select, [data-pv-turn-pick]')) i.disabled = on && !(rcp && i === refTick); };
     return { box, value, disable };
   }
   /**
@@ -838,7 +880,7 @@ export function mountViewsBim(modelUi, o = {}) {
       el('form', { method: 'dialog' }, el('div', { className: 'dlg-head-cc' }, el('h2', { className: 'bc-h', id }, title), el('button', { type: 'button', className: 'btn-icon-cc', 'aria-label': t('dialog.close'), title: t('dialog.close'), onClick: () => dlg.close() }, el('i', { className: 'bi bi-x-lg', 'aria-hidden': 'true' }))),
         el('div', { className: 'dlg-body-cc' }, ...body, err), el('div', { className: 'dlg-foot-cc' }, ...buttons)));
     dlg.querySelector('form').addEventListener('submit', (e) => { const why = onSubmit(e.submitter?.value, e); if (why) { e.preventDefault(); err.textContent = why; } });
-    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('close', () => { if (!dlg.hasAttribute('data-aside')) dlg.remove(); });   // MW.1529: a sheet stepped aside for Activate is kept
     A.root.append(dlg);
     dlg.showModal();
     return dlg;
@@ -856,12 +898,25 @@ export function mountViewsBim(modelUi, o = {}) {
   function boxesOf(s) {
     const input = A.ask('sheetInput'), opts = A.ask('sheetOpts') || { paper: 'tabloid', units: A.units() };
     if (!input) return null;
-    input.callouts = calloutInput(); input.draftings = DV?.sheetInput() || [];
+    input.callouts = calloutInput(input); input.viewportTypes = readViewportTypes(W()); input.draftings = DV?.sheetInput() || [];
     let FM = { formats: [], titleBlocks: [] };
     try { FM = readFormats(W()); registerPapers(FM.formats, PAPERS); } catch (e) { /* the built-ins */ }
     const paper = PAPERS[s.paper] ? s.paper : opts.paper, tb = FM.titleBlocks.find((b) => b.id === (s.titleBlock || 'strip')), fm = FM.formats.find((f) => paperKey(f) === paper);
     const made = composeSheet({ ...s, titleBlockSpec: tb && tb.id !== 'strip' ? tb : null, margin: fm?.margin ?? null }, input, { ...opts, paper, units: opts.units || A.units() });
     return { views: made.views.map((v) => ({ i: v.i, box: v.box, locked: !!s.views[v.i]?.locked })), area: areaOf(PAPERS[paper], fm?.margin ?? 10), label: (s.number ? s.number + ' ' : '') + (s.title || t('model.sh.untitled')) };
+  }
+  /** MW.1292: what the sheet tools ask about a sheet as it would be drawn: its drawing area, the views' boxes (sheet mm) and the schedules that can be placed. */
+  function sheetFacts(s) {
+    if (W() && !A.S.data) A.prepareWorkspace?.();
+    const input = A.ask('sheetInput'), opts = A.ask('sheetOpts') || { paper: 'tabloid', units: A.units() };
+    if (!input) return null;
+    read();
+    input.callouts = calloutInput(input); input.viewportTypes = readViewportTypes(W()); input.draftings = DV?.sheetInput() || [];
+    let FM = { formats: [], titleBlocks: [] };
+    try { FM = readFormats(W()); registerPapers(FM.formats, PAPERS); } catch (e) { /* the built-ins */ }
+    const paper = PAPERS[s.paper] ? s.paper : opts.paper, tb = FM.titleBlocks.find((b) => b.id === (s.titleBlock || 'strip')), fm = FM.formats.find((f) => paperKey(f) === paper);
+    const made = composeSheet({ ...s, titleBlockSpec: tb && tb.id !== 'strip' ? tb : null, margin: fm?.margin ?? null }, input, { ...opts, paper, units: opts.units || A.units() });
+    return { area: made.area || areaOf(PAPERS[paper], fm?.margin ?? 10), views: made.views.map((v) => ({ i: v.i, box: v.box })), schedules: (input.schedules || []).map((x) => ({ key: x.ref, title: x.title })) };
   }
   /** MW.298: Apply positions on saved sheets from the Project browser: one undo step for all the sheets. */
   function openApplyPositions() {
@@ -934,6 +989,7 @@ export function mountViewsBim(modelUi, o = {}) {
     const cutPri=el('input',{type:'checkbox','data-pj-cutpri':'',checked:settings.cutPriority!==false});   // 0.14 MW.495
     // MW.577: this view's flood lines; offered when the site has a flood record
     const flood=el('input',{type:'checkbox','data-pj-flood':'',checked:settings.floodLine!==false});
+    const coRef=el('input',{type:'checkbox','data-pj-coref':'',checked:settings.noSheetRef!==true});   // MW.1486
     let hasFlood=false; try { const w=W(); hasFlood=!!w&&readLimits(w).floods.length>0; } catch (e) { hasFlood=false; }
     const floodValue=()=>(hasFlood?{floodLine:flood.checked}:{});
     // MW.685: depth cueing (depth-cue.js): on/off, from where lines start to fade, where they are faintest, and how faint
@@ -946,7 +1002,7 @@ export function mountViewsBim(modelUi, o = {}) {
     cueRows.hidden=!had; cueOn.addEventListener('change',()=>{cueRows.hidden=!cueOn.checked;});
     const cueValue=()=>cueOn.checked?cleanCue({near:parseLen(cueNear.value,A.units()),far:parseLen(cueFar.value,A.units()),faint:Number(cueFaint.value)}):null;
     const body=[el('p',{},t('proj.scope')),field(t('model.pv.detail'),detail),field(t('model.pv.scale'),scale),field(t('proj.crop'),crop),...(key.startsWith('section:')?[el('label',{className:'d-block'},cutPri,' ',t('proj.cutpri'))]:[]),
-      el('label',{className:'d-block'},cueOn,' ',t('proj.cue')),cueRows,...(hasFlood?[el('label',{className:'d-block'},flood,' ',t('proj.floodline'))]:[])];
+      el('label',{className:'d-block'},cueOn,' ',t('proj.cue')),cueRows,...(cp?[]:[el('label',{className:'d-block'},coRef,' ',t('model.pv.sheetref'))]),...(hasFlood?[el('label',{className:'d-block'},flood,' ',t('proj.floodline'))]:[])];
     const cropKey = cp ? 'callout:' + cp.id : key;   // MW.701: Crop from: its own, or a scope box
     body.push(...(SB?.cropFields(cropKey, key) || []));
     if(settings.issue)body.unshift(el('p',{role:'alert'},settings.issue));
@@ -966,7 +1022,7 @@ export function mountViewsBim(modelUi, o = {}) {
       const cue=cueValue();
       if(cueOn.checked&&!cue)return t('proj.cue.error');
       if (cp) return runIn(saveCopy(cp.id, { range: { detail: detail.value, scale: Number(scale.value), crop: values, cutPriority: cutPri.checked, depthCue: cue, floodLine: hasFlood ? flood.checked : settings.floodLine !== false, display: vd.value(), designChoice: dp.value(), ...phaseValue() } }), { label: cp.name, verb: t('model.verb.changed') }) || SB?.applyCrop(cropKey) || null;
-      let ch={detail:detail.value,scale:Number(scale.value),crop:values,depthCue:cue,display:vd.value(),designChoice:dp.value(),...phaseValue(),...floodValue(),...(key.startsWith('section:')?{cutPriority:cutPri.checked}:{})};
+      let ch={detail:detail.value,scale:Number(scale.value),crop:values,depthCue:cue,display:vd.value(),designChoice:dp.value(),...phaseValue(),...floodValue(),...(key.startsWith('section:')?{cutPriority:cutPri.checked}:{}),noSheetRef:!coRef.checked};
       const T=KB?.template();
       if(T) {   // MW.289: what the template sets is not written as the view's own
         ch={display:{byElement:vd.value().byElement,byCategory:KB.mode()==='copy'?T.settings.display.byCategory:settings.display?.byCategory},...floodValue(),...(sets(T,'crop')?{}:{crop:values})};
@@ -977,13 +1033,14 @@ export function mountViewsBim(modelUi, o = {}) {
     });
     // MW.289: a template chosen shows its values in the fields it sets, which are then marked and locked
     // [control, the template key that sets it, say so beside it]
-    const lockable=()=>[[detail,'detail'],[scale,'scale'],[crop,'crop'],[cutPri,'cutPriority'],[cueOn,'depthCue'],[cueRows,'depthCue',false],[vd.nodes[0],'display'],[vd.nodes[2],'display'],...dp.nodes.slice(1).map((n)=>[n,'designChoice']),[pjPh,'phase'],[pjPale,'phase',false]]
+    const lockable=()=>[[detail,'detail'],[scale,'scale'],[crop,'crop'],[cutPri,'cutPriority'],[cueOn,'depthCue'],[cueRows,'depthCue',false],[vd.nodes[0],'display'],[vd.nodes[2],'display'],...dp.nodes.slice(1).map((n)=>[n,'designChoice']),[pjPh,'phase'],[pjPale,'phase',false],...(cp?[]:[[coRef,'noSheetRef']])]
       .map(([n,k,say])=>[n.closest('.bc-dlg-field')||n.closest('label')||n,k,say!==false]);
     const fill=(v)=>{
       detail.value=v.detail; scale.value=v.scale; crop.value=v.crop?.join(', ')||''; cutPri.checked=v.cutPriority!==false;
       const c=v.depthCue||CUE_DEFAULTS; cueOn.checked=!!v.depthCue; cueRows.hidden=!v.depthCue; cueNear.value=L(c.near); cueFar.value=L(c.far); cueFaint.value=c.faint;
       for(const n of vd.nodes) { for(const i of n.querySelectorAll('[data-pj-ht]'))i.checked=!!v.display?.byCategory?.[i.getAttribute('data-pj-ht')]?.halftone; for(const i of n.querySelectorAll('[data-pj-st]'))i.value=v.display?.byCategory?.[i.getAttribute('data-pj-st')]?.seeThrough||0; }
       for(const n of dp.nodes) for(const s of n.querySelectorAll?.('select[data-pv-design]')||[])s.value=v.designChoice?.[s.dataset.pvDesign]||'';
+      coRef.checked=v.noSheetRef!==true;
       pjPh.value=cleanPhaseView(v.phase); pjPale.checked=v.pale===true; pjPale.disabled=pjPh.value==='all';
     };
     KB?.onChange((T,mode)=>{
@@ -1005,7 +1062,7 @@ export function mountViewsBim(modelUi, o = {}) {
     const v = cp ? { ...cp.range } : (rcp ? R.rcps : R.views).get(lv.id) || { ...(rcp ? RCP_DEFAULTS : { cut: 1200, top: 0, bottom: 0, depth: 50, scale: 0 }), hiddenClasses: [], hiddenGuids: [], template: '', crop: null, underlay: '' };
     const tpl = el('select', { className: 'select-cc', 'data-pv-template': '' }, el('option', { value: '' }, t('model.pv.notpl')), ...R.templates.map((x) => el('option', { value: x.name }, x.name)));
     tpl.value = v.template || '';
-    const show = (name) => { const x = R.templates.find((q) => q.name === name); return x ? { cut: x.cut, top: x.top, bottom: x.bottom, depth: x.depth, hidden: x.hidden, scale: x.scale, detail: x.detail, stairs: x.stairs, turnBy: x.turnBy, turnDeg: x.turnDeg, display: x.display } : { cut: v.cut, top: v.top, bottom: v.bottom, depth: v.depth, hidden: v.hiddenClasses, scale: v.scale, detail: v.detail, stairs: v.stairs, turnBy: v.turnBy, turnDeg: v.turnDeg, display: v.display }; };
+    const show = (name) => { const x = R.templates.find((q) => q.name === name); return x ? { cut: x.cut, top: x.top, bottom: x.bottom, depth: x.depth, hidden: x.hidden, scale: x.scale, detail: x.detail, stairs: x.stairs, turnBy: x.turnBy, turnDeg: x.turnDeg, display: x.display, noSheetRef: rcp ? v.noSheetRef : x.noSheetRef } : { noSheetRef: v.noSheetRef, cut: v.cut, top: v.top, bottom: v.bottom, depth: v.depth, hidden: v.hiddenClasses, scale: v.scale, detail: v.detail, stairs: v.stairs, turnBy: v.turnBy, turnDeg: v.turnDeg, display: v.display }; };
     const KB = rcp && !cp ? KT().block('rcp:' + levelGuid, 'rcp') : null;   // MW.289: a ceiling plan takes a template of its own kind
     let F = rangeFields(show(tpl.value), 'pv', rcp);
     const holder = el('div', {}, F.box);
@@ -1049,16 +1106,16 @@ export function mountViewsBim(modelUi, o = {}) {
       (what) => {
         if (what === 'cancel' || !what) return null;
         const val = F.value();
-        if (!val) return t('model.err.length');
+        if (!val) return lenWhy(t);
         if (what === 'astpl') { closeAndTemplate(val, levelGuid); return null; }
         if (KB) {   // MW.289: under a template only the view's own settings are written
           const T = KB.template();
           let own = null;
-          if (T) own = setPlanView(levelGuid, { hiddenGuids: hidden, crop, display: { byElement: val.display.byElement, byCategory: KB.mode() === 'copy' ? T.settings.display.byCategory : v.display?.byCategory }, designChoice: dp.value() }, 'rcp');
+          if (T) own = setPlanView(levelGuid, { hiddenGuids: hidden, crop, display: { byElement: val.display.byElement, byCategory: KB.mode() === 'copy' ? T.settings.display.byCategory : v.display?.byCategory }, designChoice: dp.value(), noSheetRef: val.noSheetRef }, 'rcp');
           if (T || what === 'newtpl') {
             if (!own) {
               if (!(val.cut > 0 && val.cut <= (val.top || lv.height))) return t('model.err.vr.order');
-              own = setPlanView(levelGuid, { cut: val.cut, top: val.top, bottom: 0, depth: 0, scale: val.scale, detail: val.detail, hiddenClasses: val.hidden, hiddenGuids: hidden, turnBy: val.turnBy, turnDeg: val.turnDeg, crop, underlay: under.value, display: val.display, designChoice: dp.value() }, 'rcp');
+              own = setPlanView(levelGuid, { cut: val.cut, top: val.top, bottom: 0, depth: 0, scale: val.scale, detail: val.detail, hiddenClasses: val.hidden, hiddenGuids: hidden, turnBy: val.turnBy, turnDeg: val.turnDeg, crop, underlay: under.value, display: val.display, designChoice: dp.value(), noSheetRef: val.noSheetRef }, 'rcp');
             }
             const op = KB.op(own);
             if (what === 'newtpl') { setTimeout(() => KT().askNew('rcp:' + levelGuid, op), 0); return null; }
@@ -1067,8 +1124,8 @@ export function mountViewsBim(modelUi, o = {}) {
             return why;
           }
         }
-        const own = { hiddenGuids: hidden, crop, underlay: under.value, display: val.display, designChoice: dp.value() };   // MW.486, MW.286
-        const ch = tpl.value ? { template: tpl.value, ...own } : { cut: val.cut, top: val.top, bottom: val.bottom, depth: val.depth, scale: val.scale, detail: val.detail, stairs: val.stairs, hiddenClasses: val.hidden, turnBy: val.turnBy, turnDeg: val.turnDeg, template: '', ...own };
+        const own = { hiddenGuids: hidden, crop, underlay: under.value, display: val.display, designChoice: dp.value(), ...(rcp ? { noSheetRef: val.noSheetRef } : {}) };   // MW.486, MW.286, MW.1269
+        const ch = tpl.value ? { template: tpl.value, ...own } : { cut: val.cut, top: val.top, bottom: val.bottom, depth: val.depth, scale: val.scale, detail: val.detail, stairs: val.stairs, hiddenClasses: val.hidden, turnBy: val.turnBy, turnDeg: val.turnDeg, noSheetRef: val.noSheetRef, template: '', ...own };
         // MW.246: Square to a wall with no line picked yet goes on to pick one; a turn that changes fits the view again
         const square = val.pick || (!tpl.value && val.turnBy === 'wall' && v.turnBy !== 'wall' && !val.turnDeg);
         if (square) { ch.turnBy = v.turnBy || ''; ch.turnDeg = v.turnDeg || 0; }
@@ -1094,7 +1151,7 @@ export function mountViewsBim(modelUi, o = {}) {
     sync();
     KB?.onChange((T, mode) => {
       KT().lock([under.closest('.bc-dlg-field')], false);
-      F = rangeFields(T ? { cut: T.settings.cut, top: T.settings.top, bottom: 0, depth: 0, hidden: T.settings.hidden, scale: T.settings.scale, detail: T.settings.detail, ...T.settings.turn, display: { byElement: v.display?.byElement, byCategory: T.settings.display.byCategory } } : show(''), 'pv', rcp);
+      F = rangeFields(T ? { cut: T.settings.cut, top: T.settings.top, bottom: 0, depth: 0, hidden: T.settings.hidden, scale: T.settings.scale, detail: T.settings.detail, ...T.settings.turn, display: { byElement: v.display?.byElement, byCategory: T.settings.display.byCategory }, noSheetRef: v.noSheetRef } : show(''), 'pv', rcp);
       holder.replaceChildren(F.box);
       under.value = T ? T.settings.underlay : v.underlay || '';
       if (T) {
@@ -1131,7 +1188,7 @@ export function mountViewsBim(modelUi, o = {}) {
         if (what === 'cancel' || !what) return null;
         if (what === 'delete') return run(deleteTemplate(x.name), { label: x.name, verb: t('model.verb.deleted') });
         const val = F.value();
-        if (!val) return t('model.err.length');
+        if (!val) return lenWhy(t);
         const clean = nm.value.replace(/\s+/g, ' ').trim();
         if (!clean || R.templates.some((q) => q.name === clean && q.name !== name)) return t('model.err.vr.name');
         if (!(val.bottom <= val.cut && (val.top === 0 || val.cut <= val.top) && val.depth >= 0)) return t('model.err.vr.order');
@@ -1165,9 +1222,9 @@ export function mountViewsBim(modelUi, o = {}) {
   function composeOwnSheets(input, opts) {
     const w = W();
     if (!w || !input) return [];
-    input.callouts = calloutInput();
+    input.callouts = calloutInput(input); input.viewportTypes = readViewportTypes(W());
     input.draftings = DV?.sheetInput() || [];
-    try { input.noteSets = readNoteSets(w); } catch (e) { input.noteSets = []; }
+    try { input.noteSets = readNoteSets(w).filter((s) => printable(w, s.privateTo)); } catch (e) { input.noteSets = []; }   // MW.1639
     try { input.calcSets = readCalcSets(w); } catch (e) { input.calcSets = []; }   // MW.565
     let FM = { formats: [], titleBlocks: [] };
     try { FM = readFormats(w); registerPapers(FM.formats, PAPERS); } catch (e) { /* the built-ins */ }
@@ -1178,10 +1235,10 @@ export function mountViewsBim(modelUi, o = {}) {
     });
   }
   function openSheet(id, pre = null) {   // pre.view: a view key ('elevation:north', 'section:<guid>', 'rcp:<guid>') put on the new sheet (0.13 BV.3: the browser's plot button)
-    const input = A.ask('sheetInput');
+    let input = A.ask('sheetInput');
     const opts = A.ask('sheetOpts') || { paper: 'tabloid', units: A.units() };
     if (!input) { A.host.status(t('model.sh.nomodel'), true); return; }
-    input.callouts = calloutInput();
+    input.callouts = calloutInput(input); input.viewportTypes = readViewportTypes(W());
     input.draftings = DV?.sheetInput() || [];   // MW.236
     if (id) read();   // MW.318: an issue recorded since (it gives the sheet's clouds their letter) is read before the sheet opens
     const have = id ? R.sheets.find((s) => s.id === id) : null;
@@ -1305,7 +1362,7 @@ export function mountViewsBim(modelUi, o = {}) {
     // MW.222: note sets of your own (the model's) and the symbol legend
     let noteSets = null;
     const sets = () => noteSets || (noteSets = (() => { try { return readNoteSets(W()); } catch (e) { return []; } })());
-    const ownPick = mountOwnNotes({ D, draw: () => draw(), status: (m, e) => A.host.status(m, e), icon, L, parse: (s) => parseLen(s, units), dialog, btn, sets,
+    const ownPick = mountOwnNotes({ D, draw: () => draw(), status: (m, e) => A.host.status(m, e), icon, L, parse: (s) => parseLen(s, units), dialog, btn, sets, writer: () => { try { return W(); } catch (e) { return null; } },   // MW.1639
       save: (set) => { let id = set.id || ''; const make = saveNoteSet(set); const why = runIn((ed) => { const r = make(ed); id = r.noteSet; return r; }, { label: t('ns.what', { name: String(set.name || '').trim() }), verb: set.id ? t('model.verb.changed') : t('model.verb.made') }); noteSets = null; return why ? { why } : { id }; },
       remove: (id) => { const name = sets().find((x) => x.id === id)?.name || ''; const why = runIn(deleteNoteSet(id), { label: t('ns.what', { name }), verb: t('model.verb.deleted') }); noteSets = null; return why; },
       usedOn: (id) => { try { return readSheets(W()).filter((s) => s.ownNotes?.some((p) => p.set === id)).length; } catch (e) { return 0; } },
@@ -1321,10 +1378,22 @@ export function mountViewsBim(modelUi, o = {}) {
     const symBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sh-symbols': '', 'aria-pressed': D.symbolLegend ? 'true' : 'false', title: t('model.sh.symbols.tip') }, icon('bi-diagram-2'), ' ' + t('model.sh.symbols'));
     const symBack = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sh-symbols-column': '', hidden: true }, t('model.sh.symbols.column'));
     symBtn.addEventListener('click', () => {
-      if (D.symbolLegend) delete D.symbolLegend; else { D.symbolLegend = {}; if (!D.views.length) A.host.status(t('model.sh.symbols.empty')); }
-      symBtn.setAttribute('aria-pressed', D.symbolLegend ? 'true' : 'false'); draw();
+      if (D.symbolLegend) delete D.symbolLegend; else { D.symbolLegend = { lines: true, fills: true }; if (!D.views.length) A.host.status(t('model.sh.symbols.empty')); }   // MW.1609: a new legend lists lines and hatches too
+      symBtn.setAttribute('aria-pressed', D.symbolLegend ? 'true' : 'false'); paintSym(); draw();
     });
-    symBack.addEventListener('click', () => { D.symbolLegend = {}; draw(); });
+    symBack.addEventListener('click', () => { delete D.symbolLegend.x; delete D.symbolLegend.y; draw(); });
+    // MW.1609: what the legend lists besides the symbols, and in how many columns; shown while the sheet has a legend
+    const symCheck = (key) => {
+      const box = el('input', { type: 'checkbox', 'data-sh-legend': key });
+      box.addEventListener('change', () => { if (!D.symbolLegend) return; if (box.checked) D.symbolLegend[key] = true; else delete D.symbolLegend[key]; draw(); });
+      return [box, el('label', { title: lw('sleg.opt.' + key + '.tip') }, box, ' ' + lw('sleg.opt.' + key))];
+    };
+    const [symLines, symLinesL] = symCheck('lines'), [symFills, symFillsL] = symCheck('fills');
+    const symCols = el('select', { className: 'bc-mb-select field-cc', 'data-sh-legend-columns': '' }, el('option', { value: '' }, lw('sleg.opt.columns.auto')), ...[1, 2, 3, 4].map((n) => el('option', { value: String(n) }, String(n))));
+    symCols.addEventListener('change', () => { if (!D.symbolLegend) return; if (symCols.value) D.symbolLegend.columns = Number(symCols.value); else delete D.symbolLegend.columns; draw(); });
+    const symOpts = el('span', { className: 'bc-sh-legend-opts', 'data-sh-legend-opts': '' }, symLinesL, ' ', symFillsL, ' ', el('label', {}, lw('sleg.opt.columns') + ' ', symCols));
+    const paintSym = () => { symOpts.hidden = !D.symbolLegend; symLines.checked = !!D.symbolLegend?.lines; symFills.checked = !!D.symbolLegend?.fills; symCols.value = D.symbolLegend?.columns ? String(D.symbolLegend.columns) : ''; symCols.disabled = !(D.symbolLegend?.lines || D.symbolLegend?.fills); };
+    paintSym();
     const fitNote = el('div', { className: 'bc-sh-sel', 'data-sh-fitnote': '', role: 'status', hidden: true });
     const stage = el('div', { className: 'bc-sh-stage', 'data-sh-stage': '' });
     const marks = mountSheetMarks({ D, stage, size: () => PAPERS[D.paper], draw: () => draw(), status: (m, e) => A.host.status(m, e), icon, selView: () => sel });   // MW.318
@@ -1333,7 +1402,7 @@ export function mountViewsBim(modelUi, o = {}) {
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sh-add': kind + ':' + x.ref, onClick: () => add(kind, x.ref) }, t('model.sh.add')))))] : [];
     const src = el('div', { className: 'bc-sh-src', 'data-sh-src': '' },
       ...srcList('plan', input.plans, t('model.pb.plans')), ...srcList('rcp', input.rcps || [], t('model.pb.rcps')), ...srcList('callout', input.callouts || [], t('model.pb.callouts')), ...srcList('drafting', input.draftings || [], t('model.pb.draftings')), ...srcList('elevation', input.elevations, t('model.pb.elevations')), ...srcList('interior', input.interiors || [], t('comforts.ie.src')),   // 0.6 round 2 (bim-comforts_PART_2)
-      ...srcList('section', input.sections, t('model.pb.sections')), ...srcList('unrolled', input.unrolled || [], t('model.un.group')), ...srcList('view3d', input.views3d || [], t('model.pb.views3d')), ...srcList('schedule', input.schedules, t('model.pb.schedules')));
+      ...srcList('section', input.sections, t('model.pb.sections')), ...srcList('unrolled', input.unrolled || [], t('model.un.group')), ...srcList('view3d', input.views3d || [], t('model.pb.views3d')), ...srcList('site', input.sites || [], t('sdr.site')), ...srcList('roofplan', input.roofplans || [], t('sdr.roof')), ...srcList('buildup', input.buildups || [], t('sdr.buildups')), ...srcList('schedule', input.schedules, t('model.pb.schedules')));
     function add(kind, ref) {
       const [pw, ph] = PAPERS[D.paper];
       const n = D.views.length;
@@ -1344,11 +1413,12 @@ export function mountViewsBim(modelUi, o = {}) {
     }
     function draw() {
       const tb = tbOf(), fm = FM.formats.find((f) => paperKey(f) === D.paper);
-      input.noteSets = sets(); input.calcSets = csets();
+      input.noteSets = sets().filter((x) => printable(W(), x.privateTo)); input.calcSets = csets(); input.viewportTypes = readViewportTypes(W());
       try { input.issues = readIssues(W()).issues; } catch (e) { input.issues = []; }   // MW.318: the revision table and the clouds' current revision
       sheet = composeSheet({ ...D, titleBlockSpec: tb && tb.id !== 'strip' ? tb : null, margin: fm?.margin ?? null }, input, { ...opts, paper: D.paper, units });
       const [pw, ph] = PAPERS[D.paper];
-      stage.innerHTML = sheetSvg(sheet, { paper: D.paper });   // generated here: text in it is escaped
+      stage.innerHTML = sheetSvg(window.bimcraftIssueMarkups ? { ...sheet, items: sheet.items.filter((x) => !x.own) } : sheet, { paper: D.paper });   // generated here: text in it is escaped; MW.1659: markups are drawn once, by their own overlay
+      stage.bcRedraw = draw; window.bimcraftIssueMarkups?.sheetDrawn(stage, D, sheet.views);   // MW.1659: the issues' markups are drawn over it
       stage.style.maxWidth = 'calc(56vh * ' + (pw / ph).toFixed(4) + ')';   // the whole dialog stays in the window
       const svgNS = 'http://www.w3.org/2000/svg';
       const ov = document.createElementNS(svgNS, 'svg');
@@ -1391,8 +1461,10 @@ export function mountViewsBim(modelUi, o = {}) {
         ov.append(r);
       }
       stage.append(ov);
+      vp.overlay(ov, sheet.views);   // MW.1529: the crop handles
       marks.afterDraw();   // MW.318
       symBack.hidden = D.symbolLegend?.x === undefined;
+      paintSym();
       const said = [...(sheet.overflow || []).map((o) => t(o.calc ? 'sheet.calc.overflow' : 'sheet.own.overflow', { name: o.name, n: o.n })), ...(sheet.unfilled?.length ? [t('sheet.own.unfilled', { fields: sheet.unfilled.map((f) => '{' + f + '}').join(' ') })] : []), ...(sheet.uncut || []).map((name) => t('model.sh.3d.uncut', { name }))];
       fitNote.hidden = !said.length;
       fitNote.replaceChildren(...said.map((x) => el('span', { className: 'bc-input-err' }, x)));
@@ -1401,9 +1473,19 @@ export function mountViewsBim(modelUi, o = {}) {
       renderSel();
     }
     let refocus = false, applying = false, dragEnd = 0, tap = { i: -1, t: 0 };
+    // MW.1529
+    const vp = mountViewportUi({ D, el, t, icon, field, dialog, btn, W, run: runIn, status: (m, e) => A.host.status(m, e), paper: () => PAPERS[D.paper], sel: () => sel, draw: () => draw(), activate: (i) => activation.start(i) });
+    const activation = mountViewportActivate({ A, el, t, D, btn,
+      sheet: () => sheet, dialogBox: () => dlg, openPlaced, placedTarget: (i) => placedViewTarget(D, i), menuClose: () => menuClose(), viewKey: () => viewKey(), elevation: A.ask('elevationFrame'),
+      dirty: () => { const s = D.id && R.sheets.find((x) => x.id === D.id), key = (x) => JSON.stringify([x.number, x.title, x.paper, x.views, x.titleBlock || '', x.fields || {}, x.legend || []]); return !s || key(s) !== key(D); },
+      /** the sheet as it draws now (the model may have changed), for the pale backdrop and the frame */
+      compose: () => { const next = A.ask('sheetInput'); if (next) { input = next; input.callouts = calloutInput(input); input.draftings = DV?.sheetInput() || []; } draw(); return sheet; },
+      svg: (s) => sheetSvg(s, { paper: D.paper }), paper: () => PAPERS[D.paper],
+      save: () => { const { titleBlockSpec, margin, ...keep } = D; void titleBlockSpec; void margin; const why = runIn(saveSheet(keep), { label: t('model.sh.what', { n: D.number || D.title }), verb: D.id ? t('model.verb.changed') : t('model.verb.made') }); if (!why && !D.id) D.id = R.sheets.find((s) => s.number === D.number && s.title === D.title)?.id || null; return why; },
+      back: (i) => { sel = i; refocus = true; draw(); } });
     stage.addEventListener('dblclick', (e) => { if (!e.target.closest?.('[data-sh-view]')) A.host.status(t('model.sh.open.block'), true); });   // MW.73: the title block, a picture or a note has no view to open
     stage.addEventListener('contextmenu', (e) => { if (!e.target.closest?.('[data-sh-view]')) e.preventDefault(); });
-    const viewName = (v) => (input[v.kind === 'plan' ? 'plans' : v.kind === 'rcp' ? 'rcps' : v.kind === 'callout' ? 'callouts' : v.kind === 'drafting' ? 'draftings' : v.kind === 'elevation' ? 'elevations' : v.kind === 'interior' ? 'interiors' : v.kind === 'section' ? 'sections' : v.kind === 'unrolled' ? 'unrolled' : v.kind === 'view3d' ? 'views3d' : 'schedules'] || []).find((x) => x.ref === v.ref)?.title || v.ref;
+    const viewName = (v) => (input[v.kind === 'site' ? 'sites' : v.kind === 'roofplan' ? 'roofplans' : v.kind === 'buildup' ? 'buildups' : v.kind === 'plan' ? 'plans' : v.kind === 'rcp' ? 'rcps' : v.kind === 'callout' ? 'callouts' : v.kind === 'drafting' ? 'draftings' : v.kind === 'elevation' ? 'elevations' : v.kind === 'interior' ? 'interiors' : v.kind === 'section' ? 'sections' : v.kind === 'unrolled' ? 'unrolled' : v.kind === 'view3d' ? 'views3d' : 'schedules'] || []).find((x) => x.ref === v.ref)?.title || v.ref;
     /** MW.73: open placed views from the sheet editor. The sheet editor is a dialog: it closes first (it would cover the view); a draft with changes not saved says so. */
     const savedLike = () => !have || JSON.stringify([D.number, D.title, D.paper, D.views]) === JSON.stringify([have.number, have.title, have.paper, have.views]);
     function openFromSheet(placed) {
@@ -1421,6 +1503,7 @@ export function mountViewsBim(modelUi, o = {}) {
       menuClose();
       const item = (label, fn, attr) => el('button', { type: 'button', role: 'menuitem', ...attr, onClick: () => { menuClose(); fn(); } }, label);
       menu = el('div', { className: 'bc-sh-menu', role: 'menu', 'data-sh-menu': '' }, item(t('model.sh.open.view'), () => openFromSheet([i]), { 'data-sh-menu-open': '' }), item(t('model.sh.open.all'), () => openFromSheet(null), { 'data-sh-menu-all': '' }),
+        item(t('model.vp.activate'), () => activation.start(i), { 'data-sh-menu-activate': '' }),
         item(t(D.views[i]?.locked ? 'model.sp.unlock' : 'model.sp.lock'), () => { if (D.views[i]) { if (D.views[i].locked) delete D.views[i].locked; else D.views[i].locked = true; sel = i; refocus = true; draw(); } }, { 'data-sh-menu-lock': '' }),
         ...(!D.views[i]?.locked ? readSheetPositions(W()).flatMap((p) => p.slots.map((_, n) => item(t('model.sp.moveto', { name: p.name, n: n + 1 }), () => spMove(i, p, n), { 'data-sh-menu-slot': p.id + ':' + (n + 1) }))) : []));
       menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px'; menu.style.top = Math.max(4, Math.min(e.clientY, window.innerHeight - 90 - 28 * Math.min(8, menu.children.length))) + 'px'; menu.style.maxHeight = '60vh'; menu.style.overflowY = 'auto';
@@ -1529,6 +1612,12 @@ export function mountViewsBim(modelUi, o = {}) {
       const turnBits = [];
       if (v.kind === 'view3d') {   // 0.14 MW.353: a 3D view has a box size instead of a scale
         for (const k of ['w', 'h']) { const i = el('input', { type: 'text', className: 'bc-input bc-num', 'data-sh-box': k, value: L(v[k]) }); i.addEventListener('change', () => { if (applying) return; applying = true; try { try { const n = round1(parseLen(i.value, units)); if (n >= 20 && n <= 2000) v[k] = n; } catch (e) { /* kept */ } refocus = false; draw(); } finally { applying = false; } }); turnBits.push(field(t('model.sh.3d.' + k), i)); }
+        // 0.16 MW.1631: the view as the rendered picture, or as line work
+        const words = { draw: 'Draw as', picture: 'Picture', lines: 'Lines' }, w3 = (k) => { const s = t('model.sh.3d.' + k); return s === 'model.sh.3d.' + k ? words[k] : s; };
+        const how = el('select', { className: 'select-cc', 'data-sh-draw': '' }, el('option', { value: '' }, w3('picture')), el('option', { value: 'lines' }, w3('lines')));
+        how.value = v.draw === 'lines' ? 'lines' : '';
+        how.addEventListener('change', () => { if (how.value) v.draw = 'lines'; else delete v.draw; refocus = false; draw(); });
+        turnBits.push(field(w3('draw'), how));
       } else if (v.kind !== 'schedule') {
         const setTurn = (deg) => { const d = normDeg(deg); if (d) v.turn = d; else delete v.turn; refocus = true; draw(); };
         const tin = el('input', { type: 'text', inputmode: 'decimal', className: 'bc-input bc-num', 'data-sh-turn': '', value: String(v.turn || 0) });
@@ -1542,22 +1631,51 @@ export function mountViewsBim(modelUi, o = {}) {
         const quarter = (k, step, ic) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sh-turn-step': String(step), title: t('model.sh.turn.' + k), 'aria-label': t('model.sh.turn.' + k) }, icon(ic)); b.addEventListener('click', () => setTurn((v.turn || 0) + step)); return b; };
         turnBits.push(field(t('model.sh.turn'), tin), quarter('left', 90, 'bi-arrow-counterclockwise'), quarter('right', -90, 'bi-arrow-clockwise'));
       }
+      // MW.1649: the angled view's two angles are the view's own (one undo step, at once: the drawing follows)
+      if (/^axon:/.test(v.ref)) {
+        const id = v.ref.slice(5), rec = readElementSheets(W()).get(id);
+        if (rec) for (const k of ['down', 'round']) {
+          const i = el('input', { type: 'text', inputmode: 'decimal', className: 'bc-input bc-num', ['data-sh-axon-' + k]: '', value: String(rec[k]) });
+          i.addEventListener('change', () => {
+            if (applying) return;
+            const n = Number(i.value.trim().replace(/°$/, '').replace(',', '.'));
+            if (!i.value.trim() || !Number.isFinite(n)) { bad.textContent = t('model.sh.turn.bad'); return; }
+            applying = true;
+            try {
+              const why = run(setAxonAngles(id, { [k]: n }), { label: t('model.es.axon.part'), verb: t('model.verb.changed') });
+              if (why) { bad.textContent = why; return; }
+              const next = A.ask('sheetInput'); if (next) { input = next; input.callouts = calloutInput(input); input.draftings = DV?.sheetInput() || []; }
+              refocus = false; draw();
+            } finally { applying = false; }
+          });
+          turnBits.push(field(t('model.es.axon.' + k), i));
+        }
+      }
       const rm = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-sh-remove': '' }, icon('bi-x-lg'), ' ' + t('model.sh.remove'));
       rm.addEventListener('click', () => { D.views.splice(sel, 1); sel = -1; draw(); });
       const name = viewName(v);
+      const vpBits = vp.bits(v, me);   // MW.1529: viewport type, crop, Activate
       // 0.14 MW.548: the view's own phase view and Other phases pale (plans)
       const phSel = el('select', { className: 'select-cc', 'data-sh-phase': '' }, ...PHASE_VIEWS.map((m) => el('option', { value: m }, t('eg59.view.' + m)))); phSel.value = cleanPhaseView(v.phase);
       const paleBox = el('input', { type: 'checkbox', 'data-sh-pale': '' }); paleBox.checked = v.pale === true; paleBox.disabled = phSel.value === 'all';
       phSel.addEventListener('change', () => { v.phase = phSel.value === 'all' ? undefined : phSel.value; if (!v.phase) v.pale = undefined; draw(); });
       paleBox.addEventListener('change', () => { v.pale = paleBox.checked || undefined; draw(); });
       const phaseBits = ['plan', 'rcp', 'callout', 'elevation', 'section'].includes(v.kind) ? [field(t('model.ph.view'), phSel), field(t('model.ph.pale'), paleBox)] : [];
-      selBar.replaceChildren(el('strong', {}, name), field(t('model.sh.scale'), scale), field(t('model.sh.scale.type'), typed), bad, ...turnBits, ...phaseBits, field(t('model.sh.pos.x'), pos('x')), field(t('model.sh.pos.y'), pos('y')), rm, missing || '', el('span', { className: 'bc-muted' }, t('model.sh.pos.hint')));
+      // MW.1411: the sun this placed view keeps: the view's own, the project sun or a named one (it follows later changes of that sun)
+      const suns = sunList(), sunBits = [];
+      if (['plan', 'callout', 'elevation', 'section'].includes(v.kind) && (suns.length || v.sunId)) {
+        const sunSel = el('select', { className: 'select-cc', 'data-sh-sun': '' }, el('option', { value: '' }, t('sun.suns.view')), el('option', { value: 'project' }, t('sun.suns.project')), ...suns.map((s) => el('option', { value: s.id }, s.name)));
+        sunSel.value = v.sunId && placedSunTime(v.sunId) ? v.sunId : '';
+        sunSel.addEventListener('change', () => { const at = sunSel.value ? placedSunTime(sunSel.value) : null; if (at) { v.sunId = sunSel.value; v.sun = at.date + '|' + at.minutes; } else { delete v.sunId; delete v.sun; } refocus = false; draw(); });
+        sunBits.push(field(t('sun.suns.pick'), sunSel));
+      }
+      selBar.replaceChildren(el('strong', {}, name), field(t('model.sh.scale'), scale), field(t('model.sh.scale.type'), typed), bad, ...turnBits, ...phaseBits, ...sunBits, field(t('model.sh.pos.x'), pos('x')), field(t('model.sh.pos.y'), pos('y')), ...vpBits, rm, missing || '', el('span', { className: 'bc-muted' }, t('model.sh.pos.hint')));
     }
     const buttons = [btn('save', t('model.sh.save'), { 'data-sh-save': '' }, true), btn('pdf', t('model.sh.pdf'), { 'data-sh-pdf': '' })];
     if (have) buttons.push(btn('delete', t('model.sh.delete'), { 'data-sh-delete': '' }));
     buttons.push(btn('cancel', t('model.sh.close')));
     const dlg = dialog({ 'data-sh-dialog': '' }, have ? t('model.sh.edit') : t('model.sh.new'),
-      [el('div', { className: 'bc-sh-head' }, field(t('model.sh.number'), num), field(t('model.sh.titlef'), title), field(t('res.sh.paper'), paper), field(t('sh.orient'), orient), field(t('sf.tb'), tbSel), formatsBtn, arrange, spSave, spApply, keynotesBtn, keyFileBtn, notesPick.button, ownPick.button, calcPick.button, symBtn, symBack, ...marks.buttons, keyFile), fieldsBox,
+      [el('div', { className: 'bc-sh-head' }, field(t('model.sh.number'), num), field(t('model.sh.titlef'), title), field(t('res.sh.paper'), paper), field(t('sh.orient'), orient), field(t('sf.tb'), tbSel), formatsBtn, arrange, spSave, spApply, keynotesBtn, keyFileBtn, notesPick.button, ownPick.button, calcPick.button, symBtn, symOpts, symBack, ...marks.buttons, keyFile), window.bimcraftIssueMarkups?.row() || null, fieldsBox,
         el('div', { className: 'bc-sh-body' }, src, el('div', {}, stage, selBar, fitNote, legendBox, legendNote, fitRow, notesPick.panel, ownPick.panel, calcPick.panel, marks.panel)), el('p', { className: 'bc-muted' }, t('model.sh.note'))],
       buttons,
       (what, e) => {
@@ -1672,7 +1790,7 @@ export function mountViewsBim(modelUi, o = {}) {
     });
     const importSvg = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-importsvg': '', onClick: () => svgFile.click() }, icon('bi-filetype-svg'), ' ' + t('sf.importsvg'));
     const drawTb = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sf-drawtb': '', onClick: () => openTitleDesigner({
-      el, dialog, btn, field, t, groups: (() => { try { return readProjectInfo(W(), { t: (k) => t(k) }).groups; } catch (e) { return []; } })(), papers: [['a4', 297, 210], ['a3', 420, 297], ['a2', 594, 420], ['a1', 841, 594], ['a0', 1189, 841], ['letter', 279.4, 215.9], ['tabloid', 431.8, 279.4]].map(([k, w, h]) => ({ label: (/^a\d$/.test(k) ? k.toUpperCase() : t('paper.name.' + k)) + ' · ' + w + ' × ' + h + ' mm', size: [w, h] })),   // i18n-ignore: "w × h mm"
+      el, dialog, btn, field, t, groups: (() => { try { return [...readProjectInfo(W(), { t: (k) => t(k) }).groups, { name: t('pi.codes'), fields: [{ key: 'codes', name: t('pi.codes') }] }]; } catch (e) { return []; } })(), papers: [['a4', 297, 210], ['a3', 420, 297], ['a2', 594, 420], ['a1', 841, 594], ['a0', 1189, 841], ['letter', 279.4, 215.9], ['tabloid', 431.8, 279.4]].map(([k, w, h]) => ({ label: (/^a\d$/.test(k) ? k.toUpperCase() : t('paper.name.' + k)) + ' · ' + w + ' × ' + h + ' mm', size: [w, h] })),   // i18n-ignore: "w × h mm"
       save: (name, svg) => { const why = runIn(saveFormat({ kind: 'titleblock', name, place: 'svg', svg }), { label: String(name).trim(), verb: t('model.verb.made') }); if (!why) draw(); return why; } }) }, icon('bi-pencil-square'), ' ' + t('sf.draw'));
     const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'data-sf-file': '' });
     file.addEventListener('change', async () => {
@@ -1695,11 +1813,18 @@ export function mountViewsBim(modelUi, o = {}) {
   }
   const round1 = (v) => Math.round(v * 10) / 10;
   /** 0.6 DC.117 (c): what a sheet can show of each callout (one whose parent is gone is not offered: it is missing). */
-  function calloutInput() {
-    return [...R.callouts, ...R.copies.filter((c) => !projectedKind(c.base))].map((c) => {
+  /** MW.1507: what Make in Sheet sets needs beyond rsu-sheets.js's input (registered as A.ask('sheetExtras')). */
+  function sheetExtras(input) {
+    read();
+    input.callouts = calloutInput(input); input.viewportTypes = readViewportTypes(W()); input.draftings = DV?.sheetInput() || [];
+    return input;
+  }
+  function calloutInput(input = null) {
+    const proj = input?.projCallouts || [];   // MW.1486: callouts of sections and elevations come drawn (rsu-sheets.js)
+    return [...proj, ...[...R.callouts, ...R.copies.filter((c) => !projectedKind(c.base))].map((c) => {
       const r = rootOf(c.id), lv = r ? levelByGuid(r.level) : null;
-      return lv ? { ref: c.id, level: lv.guid, title: c.name, dependent: c.mode === 'dependent', get scene() { return this._scene || (this._scene = Object.assign(A.sceneFor(lv.id, r.kind, c.id), { lookKey: c.mode === 'linked' || c.mode === 'dependent' ? annotationKey(R.copies, c.id) : 'callout:' + c.id })); } } : null;   // MW.63: the look the view shows
-    }).filter(Boolean);
+      return lv ? { ref: c.id, level: lv.guid, title: c.name, dependent: c.mode === 'dependent', sunScene(at) { return r.kind === 'rcp' ? this.scene : { ...this.scene, sunShadow: A.sunShadowAt(lv.id, { when: at }, c.id) }; }, get scene() { return this._scene || (this._scene = Object.assign(A.sceneFor(lv.id, r.kind, c.id), { lookKey: c.mode === 'linked' || c.mode === 'dependent' ? annotationKey(R.copies, c.id) : 'callout:' + c.id })); } } : null;   // MW.63: the look the view shows
+    }).filter(Boolean)];
   }
 
   // --------------------------------------------------------------------------- the crop tool (0.6 DC.117): two corners
@@ -1809,9 +1934,14 @@ export function mountViewsBim(modelUi, o = {}) {
     }
   }
 
+  let elementSpec = null;
   A = modelUi.extend({
     composeOwnSheets,   // MW.269
-    dependentPlans: () => calloutInput().filter((c) => c.dependent),   // MW.656: the set's DWG / DXF carries them too
+    sheetExtras,   // MW.1507
+    openSheetById: (id) => { read(); openSheet(id); },   // MW.1649: the sheet just made for the selection
+    elementSheetSpec: (guids) => elementSpec?.(guids) || null,   // MW.1649: the assistant tool sheet_for_elements
+    sheetFacts,   // MW.1292: for the sheet tools (agents.js, addons-wire.js)
+    dependentPlans: () => calloutInput().filter((c) => c && c.dependent),   // MW.656: the set's DWG / DXF carries them too
     tools: ['crop', 'callout', 'turnline'],
     hint: (name) => (name === 'turnline' ? 'model.hint.turnline' : name === 'crop' ? (R.crop?.a ? 'model.hint.crop2' : 'model.hint.crop') : name === 'callout' ? (R.co?.a ? 'model.hint.callout2' : 'model.hint.callout') : null),
     typed: () => false,
@@ -1843,6 +1973,11 @@ export function mountViewsBim(modelUi, o = {}) {
   VT = mountViewTiles(modelUi, { A, R, el, field, dialog, btn, runIn, t, W, openSheet, composeOwnSheets, elevationViews, read });   // MW.643
   DV = mountDraftingViews(modelUi, { A, R, el, icon, field, dialog, btn, runIn, t, rerender: () => render() });   // MW.236
   mountDrafting(modelUi, { viewKey, viewName, copyToDrafting: () => DV.copyToDrafting() });   // 0.6 DC.117 (d)
+  const esUi = mountElementSheetUi(A, { el, t, fmt: L, labelPapers,   // MW.1649: Sheet for the selection
+    papers: () => Object.keys(PAPERS).filter((k) => !k.startsWith('fmt:') && !isPortrait(k)).map((k) => [k, /^a\d$/.test(k) ? k.toUpperCase() : t('res.sh.paper.' + k)]),
+    blocks: () => { let list = []; try { list = readFormats(W()).titleBlocks; } catch (e) { /* the built-ins */ } return (list.length ? list : [{ id: 'strip', builtin: true }]).map((b) => ({ id: b.id, name: b.builtin ? t('sf.tb.' + b.id) : b.name })); } });
+  elementSpec = esUi.toolSpec;
+  A.root.addEventListener('pointermove', tagTip);   // MW.1269
   A.root.addEventListener('bc-elev-view', () => { render(); renderOnSheet(); });   // FX.612: an elevation opened or closed in the plan pane: the open row shows as current
   /** F28-A: the bottom bar and Properties share the authoritative effective settings and transaction. */
   function workspaceSettings(levelId = A.S.level) {
@@ -1871,8 +2006,18 @@ export function mountViewsBim(modelUi, o = {}) {
     for (const s of secs.filter((x) => x.kind !== 'elevation')) out.push({ key: 'section:' + s.guid, name: sectionTitle(s), kind: 'section' });
     return out;
   }
-  const api = { drafting: DV, copyToDrafting: () => DV.copyToDrafting(), elevationViews, openRange, openTemplate, open3dSettings: (name) => KT().open3d(name), openSheet, render, rangeOf, startCrop, startCallout, openCallout, editCallout, viewKey, backToParent, workspaceSettings, setWorkspaceSettings,
-    askDuplicate, editCopy, openCopy, copies: () => R.copies, anyName, openFormats };   // 0.9 D8.12-A
+  const api = { askDelete, drafting: DV, copyToDrafting: () => DV.copyToDrafting(), elevationViews, openRange, openProjected, openTemplate, open3dSettings: (name) => KT().open3d(name), openSheet, render, rangeOf, startCrop, startCallout, openCallout, editCallout, viewKey, backToParent, workspaceSettings, setWorkspaceSettings,
+    askDuplicate, editCopy, openCopy, copies: () => R.copies, anyName, openFormats,   // 0.9 D8.12-A
+    openPlacedView: (sheetId, placedId) => { read(); const s = R.sheets.find((x) => x.id === sheetId); return s ? openPlaced(s, [placedId]) : 0; } };   // MW.1790: a finding's "Go to"
+  // MW.1486: deleting a section that has callouts asks first, as deleting a callout with callouts inside it does
+  setPlanGroups({ id: 'bc-section-callouts', groups: () => [], preview: () => ({}), move: async () => ({ message: '' }),
+    guardDelete(guids) {
+      const w = W(); if (!w) return null;
+      const all = readCallouts(w), keys = new Set(guids.map((g) => 'section:' + g)), top = all.filter((c) => keys.has(c.parent));
+      if (!top.length) return null;
+      const n = new Set(top.flatMap((c) => [c.id, ...calloutsInside(all, c.id)])).size;
+      return { title: t('model.co.del.section'), lines: [t('model.co.del.sectionn', { n })], yes: t('model.co.del.sectionyes') };
+    } });
   if (typeof window !== 'undefined') window.bimcraftViews = { state: R, api };   // for tests
   return api;
 }

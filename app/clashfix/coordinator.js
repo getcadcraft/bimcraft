@@ -26,6 +26,7 @@ import { findClashes, pairKey } from './geom.js';
 import { DISCIPLINE_IDS, DISCIPLINES, mergeLimits, COSTS, ownerOf } from './disciplines.js';
 import { evaluate, applyActions, checks } from './sandbox.js';
 import { ruleProposer } from './proposers.js';
+import { mergeJogs, valveInJog } from './services.js';
 
 const sig = (p) => JSON.stringify(p.actions);
 let seq = 0;
@@ -33,14 +34,19 @@ let seq = 0;
 export function coordinate(model, { clashes = null, disciplines = DISCIPLINE_IDS, proposers = {}, extra = [], limits = null, costs = COSTS } = {}) {
   const L = mergeLimits(limits);
   const baseline = (clashes || findClashes(model.elements, { tolerance: L.tolerance, allowed: model.allowed })).map((c) => ({ ...c, id: c.id || pairKey(c.a, c.b) }));
-  const result = { limits: L, costs, baseline, items: baseline.map((c) => ({ clash: c, proposals: [], refused: [] })), considered: 0 };
+  const result = { limits: L, costs, baseline, items: baseline.map((c) => ({ clash: c, proposals: [], refused: [], notes: [] })), considered: 0 };
   for (const it of result.items) {
     for (const d of disciplines) {
       const fn = proposers[d] === undefined ? ruleProposer(d) : proposers[d];
       if (!fn) continue;
       let ps = [];
       try { ps = fn(model, it.clash, L) || []; } catch (e) { ps = []; }
-      for (const p of ps) addProposal(result, model, { ...p, discipline: p.discipline || d, clash: it.clash.id }, { quiet: p.by !== 'assistant' });
+      const note = (n) => { if (!it.notes.some((m) => m.key === n.key && JSON.stringify(m.vars) === JSON.stringify(n.vars))) it.notes.push(n); };
+      for (const n of ps.notes || []) note(n);
+      for (const p of ps) {
+        const s = addProposal(result, model, { ...p, discipline: p.discipline || d, clash: it.clash.id }, { quiet: p.by !== 'assistant' });
+        if (!s.ok && s.refused?.some((r) => r.code === 'branch')) note({ key: 'note.branch', vars: {} });
+      }
     }
   }
   for (const p of extra) addProposal(result, model, p);
@@ -96,7 +102,14 @@ const kindsOf = (model) => {
   return (clash) => [by.get(clash.a) || '', by.get(clash.b) || ''].sort().join('|');
 };
 /** What makes two proposals the same fix for the same sort of clash. */
-const likeKey = (kinds, it, p) => [kinds(it.clash), p.discipline, p.title?.key || '', opsOf(p)].join('\n');
+const likeKey = (kinds, it, p, model) => {
+  const run = movedRun(model, p), a = p.actions[0];
+  // an assistant's jog is like the built-in one that goes the same way
+  const title = p.title?.key === 'p.assistant' && a?.op === 'crossover' ? 'p.crossover.' + (a.dz > 0 ? 'over' : 'under') : p.title?.key || '';
+  return [kinds(it.clash), p.discipline, title, opsOf(p), run?.system || '', run?.sizeLabel || ''].join('\n');
+};
+/** The run a proposal moves (null when it moves none). */
+export const movedRun = (model, p) => { const e = model.elements.find((x) => x.id === p.actions[0]?.element); return e?.path ? e : null; };
 /** A fix like another must not do worse than it: settle the clash if that one does, and add no new clash or broken rule if that one adds none. */
 const asGood = (q, p) => (!p.resolved || q.resolved) && (p.newClashes.length > 0 || !q.newClashes.length) && (p.breaks.length > 0 || !q.breaks.length);
 
@@ -105,7 +118,7 @@ export function likeIndex(list) {
   const kinds = kindsOf(list.model), byKey = new Map();
   for (const it of list.result.items) {
     for (const p of it.proposals) {
-      const k = likeKey(kinds, it, p);
+      const k = likeKey(kinds, it, p, list.model);
       let row = byKey.get(k);
       if (!row) byKey.set(k, row = []);
       row.push({ it, p });
@@ -119,7 +132,7 @@ export function likeOf(list, proposalId, index = likeIndex(list)) {
   const f = list.find(proposalId);
   if (!f) return [];
   const out = [], done = new Set([f.it]);
-  for (const { it, p } of index.byKey.get(likeKey(index.kinds, f.it, f.p)) || []) {   // proposals are best first: the first that will do
+  for (const { it, p } of index.byKey.get(likeKey(index.kinds, f.it, f.p, list.model)) || []) {   // proposals are best first: the first that will do
     if (done.has(it) || p.ok === false || !asGood(p, f.p) || list.stateOf(p.id) === 'rejected') continue;
     done.add(it);
     if (!decided(list, it)) out.push(p);
@@ -138,8 +151,17 @@ export class ReviewList {
     const mine = this.touches(f.p);
     for (const q of this.accepted()) {
       if (q.clash === f.p.clash) continue;
-      if ([...this.touches(q)].some((x) => mine.has(x))) return { ok: false, code: 'conflict', with: q.id };
+      const shared = [...this.touches(q)].filter((x) => mine.has(x));
+      // two jogs of one run may both be taken (MW.1501); anything else that changes one element twice may not
+      const jogs = (r, x) => r.actions.every((a) => a.element !== x || a.op === 'crossover') && r.actions.some((a) => a.element === x);
+      if (shared.some((x) => !jogs(q, x) || !jogs(f.p, x))) return { ok: false, code: 'conflict', with: q.id };
     }
+    const by = new Map(this.model.elements.map((e) => [e.id, e]));
+    const all = [...this.accepted().filter((q) => q.clash !== f.p.clash), f.p].flatMap((q) => q.actions);
+    const m = mergeJogs(all, by, this.result.limits);
+    if (m.clash) return { ok: false, code: 'conflict' };
+    if (m.dense) return { ok: false, code: 'too_dense', vars: { max: m.dense.max, per: m.dense.per } };
+    if (m.actions.some((a) => a.op === 'crossover' && by.get(a.element) && valveInJog(by.get(a.element), a.segment, a.from, a.to))) return { ok: false, code: 'valve' };
     for (const q of f.it.proposals) if (q.id !== id && this.state.get(q.id) === 'accepted') this.state.delete(q.id);
     this.state.set(id, 'accepted');
     return { ok: true };
@@ -152,6 +174,9 @@ export class ReviewList {
     const kinds = kindsOf(this.model), pair = kinds(f.it.clash), taking = new Set(like.map((q) => q.clash));
     for (const it of this.result.items) {
       if (it === f.it || taking.has(it.clash.id) || kinds(it.clash) !== pair) continue;
+      // by system and size: a clash with no such run in it is not one that was passed over
+      const run = movedRun(this.model, f.p);
+      if (run?.system && run.sizeLabel && ![it.clash.a, it.clash.b].some((x) => { const e = this.model.elements.find((y) => y.id === x); return e?.system === run.system && e.sizeLabel === run.sizeLabel; })) continue;
       if (!it.proposals.some((q) => q.discipline === f.p.discipline) && !decided(this, it)) { skipped.push({ clash: it.clash.id, why: 'none' }); continue; }
       const same = it.proposals.find((q) => q.discipline === f.p.discipline && q.title?.key === f.p.title?.key && opsOf(q) === opsOf(f.p));
       skipped.push({ clash: it.clash.id, why: decided(this, it) || (same && this.stateOf(same.id) === 'rejected') ? 'decided' : 'none' });

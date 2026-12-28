@@ -13,7 +13,7 @@
  *
  * Not built (every result says so in `notes`): preloaded and slip-resistant bolts (§3.9), long joints (§3.8), packing, countersunk and oversized or
  * slotted holes, prying in bolted tension joints, the component method for moment joints (JRC chapter 3: a moment end plate is "not checked"),
- * splices and mitres, the directional weld method (§4.5.3.2), the column web and flange at a beam joint, the base plate stiffness.
+ * axial force on a shear tab or an end plate, a base moment about the column's weak axis or with uplift, the hold of the anchors in the concrete and their tension with shear, splices and mitres, the directional weld method (§4.5.3.2), the column web and flange at a beam joint, the base plate stiffness.
  *
  *   cleanJointNA(x)                         → the steel National Annex (frame-design-en.js) plus gammaC (1.5) and betaJ (2/3)
  *   boltClass(name)                         → { name, fub, fyb, alphaV } (JRC Table 2.1 and 2.4)         boltStressArea(d)  As, mm²
@@ -219,19 +219,20 @@ const isEN = (g) => Boolean(GRADES.en[g]);
 
 /**
  * checkConnection(desc, forces, na) → { ok, checked, rows, governing, notes }.
- *   forces: { VEd, NEd, MEd, VhEd } in N and N·mm. VEd is the end shear (sheartab, endplate; or the base shear), NEd the axial force (tension positive for a
+ *   forces: { VEd, NEd, MEd, MzEd, VhEd } in N and N·mm (MzEd: the part of MEd about a column's weak axis). VEd is the end shear (sheartab, endplate; or the base shear), NEd the axial force (tension positive for a
  *   gusset or an end plate; compression positive for a base plate), MEd the moment.
- *   desc: plain numbers from the host (see joint-check-ui.js for DetailCraft). `checked` false = nothing was checked (the reason is in `notes`).
+ *   desc: plain numbers from the host (see joint-check-ui.js for DetailCraft). `checked` false = nothing was checked, or a part of it could not be and
+ *   nothing that was fails: that is no pass (the reason is in `notes`, `notChecked.…`; `rows` keeps what was worked out).
  */
 export function checkConnection(desc, forces = {}, naIn = {}) {
   const na = cleanJointNA(naIn);
-  const F = { VEd: Math.abs(forces.VEd || 0), NEd: forces.NEd || 0, MEd: Math.abs(forces.MEd || 0), VhEd: Math.abs(forces.VhEd || 0) };
+  const F = { VEd: Math.abs(forces.VEd || 0), NEd: forces.NEd || 0, MEd: Math.abs(forces.MEd || 0), MzEd: Math.abs(forces.MzEd || 0), VhEd: Math.abs(forces.VhEd || 0) };
   const out = { ok: true, checked: false, rows: [], governing: null, notes: [], edition: EDITION, source: SOURCE };
   const finish = () => {
     out.rows = out.rows.filter((r) => fin(r.ratio) || r.ratio === Infinity);
     out.governing = out.rows.reduce((g, r) => (!g || r.ratio > g.ratio ? r : g), null);
     out.ok = out.rows.every((r) => r.ratio <= 1 + 1e-9);
-    out.checked = out.rows.length > 0;
+    out.checked = out.rows.length > 0 && !(out.incomplete && out.ok);
     return out;
   };
   const cls = boltClass(desc.boltClass);
@@ -249,6 +250,12 @@ export function checkConnection(desc, forces = {}, naIn = {}) {
   else if (desc.type === 'baseplate') baseplate(desc, F, na, cls, out);
   else if (desc.type === 'gusset') gusset(desc, F, na, cls, out);
   return finish();
+}
+
+/** An axial force beside the shear has no row here: over 5 % of the smallest shear resistance it is no pass. */
+function axialLeftOut(F, out) {
+  if (Math.abs(F.NEd) / 1000 <= 0.05 * Math.min(...out.rows.filter((r) => r.unit === 'kN').map((r) => r.Rd))) return;
+  out.incomplete = true; out.notes.push('notChecked.axial');
 }
 
 function sheartab(d, F, na, cls, out) {
@@ -278,6 +285,7 @@ function sheartab(d, F, na, cls, out) {
   }
   out.bolt = { Fv, FbPlate: bp.FbRd, FbWeb: bw.FbRd, kPlate: bp.k1, aPlate: bp.alphaB, kWeb: bw.k1, aWeb: bw.alphaB };
   out.notes.push('eccentricityIgnored', 'axialIgnored');
+  axialLeftOut(F, out);
 }
 
 function headerPlate(d, F, na, cls, out) {
@@ -297,6 +305,7 @@ function headerPlate(d, F, na, cls, out) {
   }
   out.bolt = { Fv, FbSupport: bs.FbRd, FbPlate: bpl.FbRd };
   out.notes.push('endplateShearOnly');
+  axialLeftOut(F, out);
 }
 
 function baseplate(d, F, na, cls, out) {
@@ -313,20 +322,27 @@ function baseplate(d, F, na, cls, out) {
   const As = an.As ?? boltStressArea(an.d);
   const fuk = an.fuk || cls?.fub;
   const BtRd = 0.9 * fuk * As / na.gammaM2;
+  const bends = M > Math.max(1e3, 1e-6 * Math.abs(N) * col.hc);      // more than the solver's rounding (1 N·m)
+  const notChecked = (why) => { out.incomplete = true; out.notes.push('notChecked.' + why); };
   const nAnch = an.n || 4, nTension = Math.max(1, Math.floor(nAnch / 2));
-  if (N < 0) {                                                       // tension: the anchors carry it
+  const m = tStubM({ ec: an.ec, awf: d.weldThroat }), leff = tStubLeff1({ m, ea: an.ea, eb: an.eb, p: an.p, b: pl.b });
+  const T = tStubTension({ leff, t: pl.t, fy: pf.fy, m, nBolts: nTension, BtRd }, na);      // one side: the plate beside one flange, and its anchors
+  if (N < 0) {                                                       // tension: the anchors carry it, and the plate bends between them and the flanges
     out.rows.push(row('anchorTension', 'EN 1993-1-8 Table 3.4', 90, kN(-N), kN(nAnch * BtRd)));
-  } else if (M <= 0) {
+    if (m > 0) out.rows.push(row('basePlateUplift', 'EN 1993-1-8 §6.2.4', 128, kN(-N), kN(2 * T.FT12Rd), 'kN', { unverified: true }));      // a T-stub on each side; the report has it for a moment only
+    else notChecked('baseUplift');
+    out.notes.push('baseUpliftOpen');
+    if (bends) notChecked('baseTensionMoment');                      // the anchors of one side take more than their share: no rule for it here
+  } else if (N > 0 || !bends) {                                      // the whole of N on the plate, with a moment too: the moment only takes contact away
     out.rows.push(row('concreteBearing', 'EN 1993-1-8 §6.2.5', 127, kN(N), kN(NRd)));
   }
   if (M > 0 && N >= 0) {
-    const m = tStubM({ ec: an.ec, awf: d.weldThroat });
-    const leff = tStubLeff1({ m, ea: an.ea, eb: an.eb, p: an.p, b: pl.b });
-    const T = tStubTension({ leff, t: pl.t, fy: pf.fy, m, nBolts: nTension, BtRd }, na);
     const mm = baseMoment({ NEd: N, FT: T.FTRd, rt: col.hc / 2 + an.ec, hc: col.hc, bc: col.bc, tf: col.tf, fy: pf.fy, t: pl.t, fjd }, na);
     out.base = { ...out.base, m, leff, FT12: T.FT12Rd, FT3: T.FT3Rd, MRd: mm.MRd, beff: mm.beff, rc: mm.rc, momentValid: mm.ok };
     if (mm.ok) out.rows.push(row('baseMoment', 'EN 1993-1-8 §6.2.8', 129, M / 1e6, mm.MRd / 1e6, 'kNm'));
-    else out.notes.push('baseMomentInvalid');
+    else if (bends) { out.notes.push('baseMomentInvalid'); notChecked('baseMoment'); }
+    // MRd is the strong axis': its lever arm and the flange under compression. About the weak axis there is no rule here; 1 % of MRd is let by
+    if (F.MzEd > Math.max(1e3, 1e-6 * N * col.hc, mm.ok ? 0.01 * mm.MRd : 0)) notChecked('baseWeakMoment');
     const Mpl = col.Wpl * cf.fy / na.gammaM0;
     out.base.Mpl = Mpl;
   }

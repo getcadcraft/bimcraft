@@ -32,7 +32,7 @@ Anda memerlukan file `.ifc`. Sebagian besar program BIM mengekspornya; di Revit 
 
 Ini tersedia di versi lab.
 
-Jika model besar berisi banyak elemen dengan bentuk yang sama (jendela yang sama dipasang berulang kali), BimCraft menyimpan bentuknya satu kali dan menggambarnya di setiap tempat. Model terbuka lebih cepat dan memakai lebih sedikit memori. Anda memilih, menyembunyikan, mengisolasi, dan memotong elemen satu per satu, seperti sebelumnya. Model yang lebih kecil digambar seperti biasa.
+Jika model besar berisi banyak elemen rinci dengan bentuk yang sama (fitting atau perabot yang sama dipasang berulang kali), BimCraft menyimpan bentuknya satu kali dan menggambarnya di setiap tempat. Model terbuka lebih cepat dan memakai lebih sedikit memori. Anda memilih, menyembunyikan, mengisolasi, dan memotong elemen satu per satu, seperti sebelumnya. Model yang lebih kecil digambar seperti biasa. Properti semua elemen baru dibaca saat sebuah panel pertama kali memerlukannya (warna menurut properti, filter, fase), sehingga pada model yang sangat besar panel tersebut perlu waktu sebentar saat pertama kali dibuka.
 
 Mengukur, berjalan, {{ui:Color}} menurut properti, tampilan terurai, dan render memerlukan semua segitiga. Saat pertama kali Anda memakai salah satunya, BimCraft membangunnya, lalu model memakai memori sebanyak sebelumnya sampai Anda membukanya lagi. Tidak ada pengaturan.
 

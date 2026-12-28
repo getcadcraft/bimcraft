@@ -45,7 +45,10 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const isRun = (of) => of === 'duct' || of === 'pipe';
-export const viewKindOf = (key) => (String(key).startsWith('section:') ? 'section' : 'elevation');
+/** MW.1398: a saved 3D view's key is '3d:' + its name. Its marks keep `offset` in screen pixels (x right, y up) from the middle of the element. */
+export const key3d = (name) => '3d:' + name;
+export const is3dView = (k) => typeof k === 'string' && k.startsWith('3d:') && k.length > 3 && k.length <= 203;
+export const viewKindOf = (key) => (String(key).startsWith('section:') ? 'section' : is3dView(key) ? '3d' : 'elevation');
 
 export function markContext(w) {
   const levels = readLevels(w);
@@ -143,7 +146,7 @@ const clean = (o) => (o.of === 'step' ? {
   view: o.view, of: o.of, el: String(o.el), src: srcFor(o.of, markSrcOf(o.src)), shape: MARK_SHAPES.includes(o.shape) ? o.shape : defaultShape(o.of), leader: !!o.leader,
   offset: [Math.round(o.offset[0]), Math.round(o.offset[1])],
 });
-const good = (o) => o && isEditView(o.view) && (o.of === 'step' ? Number.isInteger(o.step) && o.step >= 1 && pt(o.at) : MARK_OF.includes(o.of)) && typeof o.el === 'string' && o.el && pt(o.offset);
+const good = (o) => o && (isEditView(o.view) || (is3dView(o.view) && o.of !== 'step')) && (o.of === 'step' ? Number.isInteger(o.step) && o.step >= 1 && pt(o.at) : MARK_OF.includes(o.of)) && typeof o.el === 'string' && o.el && pt(o.offset);
 
 export function readViewMarks(w, key = null) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, MARKS_PSET), out = [];
@@ -158,6 +161,17 @@ export function readViewMarks(w, key = null) {
 }
 /** New marks (no id) and changed ones (with their id), in one step. */
 export const saveViewMarks = (list) => applyViewMarks(list, []);
+/** MW.1706: marks moved by their own [dx, dy] view mm ([{ id, by }]), in one step; `by` adds to where each stands when the op runs. */
+export function moveViewMarks(moves) {
+  const M = moves.map((m) => ({ id: m.id, by: [m.by[0], m.by[1]] }));
+  return op((w) => {
+    const have = new Map(readViewMarks(w).map((m) => [m.id, m]));
+    if (!M.length || !M.every((m) => have.has(m.id))) refuse('model.err.gone');
+    const pj = project(w);
+    w.upsertPset(pj, MARKS_PSET, M.map(({ id, by }) => { const { id: _, ...m } = have.get(id); return [id, 'IFCTEXT', JSON.stringify(clean({ ...m, offset: [m.offset[0] + by[0], m.offset[1] + by[1]] }))]; }));
+    return { id: pj, ids: [] };
+  });
+}
 /** The same, taking the marks `gone` (their ids) away in the same step (MW.601: Number risers). */
 export function applyViewMarks(list, gone = []) {
   const L = list.map((m) => ({ ...m })), G = [...gone];
@@ -173,6 +187,13 @@ export function applyViewMarks(list, gone = []) {
     w.upsertPset(pj, MARKS_PSET, rows);
     return { id: pj, ids: [] };
   });
+}
+/** MW.1398: inside a writer run, the marks of the 3D view `from` follow it to the name `to`; no `to` (the view is deleted) takes them away. */
+export function carry3dMarks(w, from, to = null) {
+  const mine = readViewMarks(w, key3d(from));
+  if (!mine.length) return 0;
+  w.upsertPset(project(w), MARKS_PSET, mine.map(({ id, ...m }) => [id, 'IFCTEXT', to ? JSON.stringify(clean({ ...m, view: key3d(to) })) : '']));
+  return mine.length;
 }
 export function removeViewMarks(list) {
   const L = [...list];

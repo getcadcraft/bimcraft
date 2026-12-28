@@ -20,6 +20,7 @@ import { wallMap } from './model-arcs.js';
 import { readStairs, stairLayout, stairHeight } from './res-stair.js';
 import { levelRooms } from './furnish-model.js';
 import { buildScene, attachDoors, simulate, travelDistances, peopleProblems } from './people-sim.js';
+import { widthCheck, resolveLoads, occupancyCheck } from './exit-widths.js';   // MW.1296: exit widths by occupant scenario
 
 /** Names of rooms people pass through or stand in only briefly: they hold nobody unless a count is typed. */
 export const UNOCCUPIED = /corridor|hall(way)?\b|stair|lobby|vestibule|closet|storage|store\b|wc\b|toilet|restroom|bath|mech|elevator|lift|shaft|garage|utility|laundry|riser/i;
@@ -50,7 +51,7 @@ export function namedRooms(ed) {
     for (const r of levelRooms(ed, lv.guid)) {
       const sp = spaces.find((s) => s.storey === lv.id && inPoly(r.poly, s.seed[0], s.seed[1]));
       const name = sp ? [sp.number, sp.name].filter(Boolean).join(' ') : '';
-      rooms.push({ id: lv.guid + ':' + r.index, name: name || 'Room ' + (r.index + 1), tagged: !!name, level: lv.guid, levelName: lv.name, poly: r.poly, holes: r.holes, area_m2: r.area / 1e6, occupied: !(sp && UNOCCUPIED.test(name)), index0: r.index, centroid: r.centroid });
+      rooms.push({ id: lv.guid + ':' + r.index, number: sp?.number || '', name: name || 'Room ' + (r.index + 1), tagged: !!name, level: lv.guid, levelName: lv.name, poly: r.poly, holes: r.holes, area_m2: r.area / 1e6, occupied: !(sp && UNOCCUPIED.test(name)), index0: r.index, centroid: r.centroid });
     }
   }
   return { w, levels, rooms };
@@ -113,4 +114,40 @@ export function runPeople(ed, opts = {}) {
 export function roomCounts(ed, { m2PerPerson = 10, loads = {} } = {}) {
   const { rooms } = namedRooms(ed);
   return rooms.map((r) => { const auto = r.occupied ? Math.floor(r.area_m2 / m2PerPerson) : 0, own = loads[r.id]; return { id: r.id, name: r.name, level: r.level, levelName: r.levelName, area_m2: Math.round(r.area_m2 * 10) / 10, occupied: r.occupied, auto, count: own !== undefined && own !== '' && own !== null ? Math.max(0, Math.floor(Number(own)) || 0) : auto }; });
+}
+
+/**
+ * MW.1296: exit widths for named scenarios, the one function the panel and the assistant tool call.
+ *   exitWidthCheck(ed, { mmPerPerson, scenarios: [{ name, m2PerPerson, loads }] }) → { scene, levels, notes, names: Map opening id → { exit, n }, results: [{ name, m2PerPerson, dropped, people, rooms, rows, findings }] }
+ * Counts follow People in each room (roomCounts); the widths are the doors' widths as the model has them.
+ */
+export function exitWidthCheck(ed, { mmPerPerson, scenarios, blocked } = {}) {
+  const { scene, levels, notes } = peopleScene(ed);
+  const rooms = roomCounts(ed), names = new Map();
+  let door = 0, stair = 0;
+  for (const o of scene.openings) names.set(o.id, o.kind === 'stair' ? { exit: false, stair: true, n: ++stair } : { exit: !!o.exit, n: ++door });
+  const results = (scenarios || []).map((sc) => {
+    const { loads, dropped } = resolveLoads(sc.loads, rooms);
+    const counts = Object.fromEntries(roomCounts(ed, { m2PerPerson: sc.m2PerPerson, loads }).map((r) => [r.id, r.count]));
+    const check = widthCheck(scene, counts, { mmPerPerson, blocked });
+    return check && { name: sc.name, m2PerPerson: sc.m2PerPerson, dropped, ...check };
+  });
+  return { scene, levels, notes, names, results: results.filter(Boolean) };
+}
+
+/**
+ * MW.1491: how many people each room holds in a scenario, against the limit and against what its doors let out (the panel and the
+ * assistant's occupancy_check call this one).
+ *   occupancyFor(ed, { scenarios, mmPerPerson, packLimit }) → { levels: [{ id (GlobalId), eid, name }], results: [{ name, people, dropped, rows, findings }] }
+ */
+export function occupancyFor(ed, { scenarios, mmPerPerson, packLimit } = {}) {
+  const { scene, levels } = peopleScene(ed);
+  const rooms = roomCounts(ed), info = new Map(namedRooms(ed).rooms.map((r) => [r.id, { number: r.number, area_m2: r.area_m2 }]));
+  const results = (scenarios || []).map((sc) => {
+    const { loads, dropped } = resolveLoads(sc.loads, rooms);
+    const counts = Object.fromEntries(roomCounts(ed, { m2PerPerson: sc.m2PerPerson, loads }).map((r) => [r.id, r.count]));
+    const check = occupancyCheck(scene, info, counts, { mmPerPerson, limit: sc.minM2PerPerson, packLimit });
+    return { name: sc.name, dropped, people: check.rows.reduce((s, r) => s + r.people, 0), ...check };
+  });
+  return { levels: levels.map((l) => ({ id: l.guid, eid: l.id, name: l.name })), results };
 }

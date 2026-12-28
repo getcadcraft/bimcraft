@@ -60,7 +60,7 @@ export function stairSteps(stair, height) {
       into = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
       if (dot([c[0] - a[0], c[1] - a[1]], into) > 0) into = [-into[0], -into[1]];
     }
-    steps.push({ k, a, b, into, z0: (k - 1) * L.riser, z1: k * L.riser, poly: e ? e.poly : null, tread: !!e?.tread });
+    steps.push({ k, a, b, into, z0: (L.base || 0) + (k - 1) * L.riser, z1: (L.base || 0) + k * L.riser, poly: e ? e.poly : null, tread: !!e?.tread });
   }
   return { n: L.n, treads: L.treads, going: L.tread, rise: L.riser, width: stair.width, steps };
 }

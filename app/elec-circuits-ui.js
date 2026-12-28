@@ -17,12 +17,13 @@
 import { t } from './i18n.js';
 import { checkPanelSpaces, spaceProblems } from './elec-panel-space.js';
 import { SETTINGS_DEFAULTS, SPACE_FIGURES } from './elec-circuits.js';
-import { fmtLen, parseLen, getDisplayUnits } from './model-units.js';
+import { fmtLen, parseLen, getDisplayUnits, boxReader } from './model-units.js';
 import { readDevices, isBoard } from './res-elec.js';
 import { readCircuits, readElecSettings, setElecSettings, addCircuit, changeCircuit, removeCircuits, assignDevices, circuitsFromLabels, readMakeups, setMakeups, setMakeup, checkCircuits, applySizes, panelSchedule, scheduleCsv } from './elec-circuits.js';
 import { BREAKERS_IEC, BREAKERS_US, sizeList } from './elec-wire.js';
 import { loadedLinks, roomsFor } from './link-source.js';
 import { loadsByRoom } from './elec-loads.js';
+import { readOutage, outage, emergencyGaps, roomName, outageCsv } from './elec-outage.js';   // MW.1299: what goes dark
 import { isMetric } from './display-units.js';   // MW.269: cable lengths in feet in an inch project (stored in meters)
 
 const f1 = (x) => (Number.isFinite(x) ? String(Math.round(x * 10) / 10) : '');
@@ -36,13 +37,27 @@ export function mountCircuits(app, redraw) {
     n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
     return n;
   };
-  const S = { sel: new Set(), mk: null, mkPick: '', panel: '', pick: '', said: '', check: null, loads: null, roomsFrom: 'auto', set: null };
+  const S = { off: new Set(), whole: false, outOpen: false, shown: '', sel: new Set(), mk: null, mkPick: '', panel: '', pick: '', said: '', check: null, loads: null, roomsFrom: 'auto', set: null };
   let src = null, spaceSeen = null;
   /** The check of the space around the panels, worked out once per state of the model (it reads every element's shape). */
   const spaceCheck = (devs) => {
     const key = app.stamp?.() || [];
     if (!spaceSeen || !key.length || key.some((k, i) => k !== spaceSeen.key[i])) spaceSeen = { key, result: checkPanelSpaces(app.w(), devs ? { devices: devs } : {}) };
     return spaceSeen.result;
+  };
+  // MW.1299: emergency loads on circuits with no standby supply, as notes in Problems, each pointing at its device
+  let noteSrc = null;
+  const postGaps = (gaps) => {
+    try {
+      noteSrc ||= (app.problems || globalThis.window?.ccProblems)?.source?.({ id: 'bimcraft.elec.emergency', kind: 'check', label: t('elc.out.gaps.title') });
+      noteSrc?.set(gaps.map((g) => ({ code: 'elec.emergency.standby', severity: 'note', text: t('elc.out.p', { tag: g.tag, panel: g.panel, n: g.number }), about: [{ kind: 'element', id: g.guid, label: g.tag }] })));
+    } catch { /* the shell's Problems are not loaded */ }
+  };
+  const modelChanged = () => {
+    if (!noteSrc) return;
+    let gaps = [];
+    try { const w = app.w(), o = readOutage(w); gaps = emergencyGaps(o.circuits, o.devices).gaps; } catch (e) { /* not an IFC model any more */ }
+    postGaps(gaps);
   };
   const post = (list) => { try { src ||= app.problems?.source?.({ id: 'bimcraft.elec.circuits', kind: 'engine', label: t('elc.title') }); src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
   const say = (text) => { S.said = text; };
@@ -54,7 +69,12 @@ export function mountCircuits(app, redraw) {
   function editor(c, devs, row) {
     const inp = (key, value, attrs = {}) => {
       const i = el('input', { type: 'text', class: 'form-control form-control-sm', value: value ?? '', 'data-elc-f': key, ...attrs });
-      i.addEventListener('change', () => { const v = i.value.trim(); const num = ['breakerA', 'volts', 'lengthM'].includes(key); run(t('elc.verb.change'), changeCircuit(c.guid, { [key]: num ? Number(v || 0) * (key === 'lengthM' && !isMetric(units()) ? 0.3048 : 1) : v }, { units: units() })); });
+      i.addEventListener('change', () => {
+        let v = i.value.trim(); const num = ['breakerA', 'volts', 'lengthM'].includes(key);
+        // MW.1780: the cable length reads a typed unit and a sum (a bare number is metres, or feet where the label says ft)
+        if (key === 'lengthM' && v !== '') { const r = boxReader(t)(v, isMetric(units()) ? 'm' : 'ft'); if (!r.ok) { say(r.why); redraw(); return; } v = String(r.value); }
+        run(t('elc.verb.change'), changeCircuit(c.guid, { [key]: num ? Number(v || 0) * (key === 'lengthM' && !isMetric(units()) ? 0.3048 : 1) : v }, { units: units() }));
+      });
       return i;
     };
     const sel = (key, value, options) => {
@@ -83,7 +103,60 @@ export function mountCircuits(app, redraw) {
       lab(t('elc.f.size'), inp('size', c.size, { maxlength: 20, list: 'elc-sizes', placeholder: metric ? '2.5' : '12 AWG' })), dl('elc-sizes', sizeList(S.set?.sizes === 'awg' || (!metric && S.set?.sizes !== 'metric') ? 'awg' : 'metric').map((x) => x.label)),
       lab(t(isMetric(units()) ? 'elc.f.length' : 'elc.f.length.ft'), inp('lengthM', c.lengthM ? (isMetric(units()) ? c.lengthM : Number((c.lengthM / 0.3048).toPrecision(6))) : '', { inputmode: 'decimal', placeholder: row && !row.lengthTyped && row.lengthM ? (isMetric(units()) ? t('elc.f.length.auto', { m: f1(row.lengthM) }) : t('elc.f.length.auto.ft', { ft: f1(row.lengthM / 0.3048) })) : '' })),
       el('p', { style: 'margin:0.5rem 0 0.25rem;font-weight:600' }, t('elc.edit.devices')), el('div', { 'data-elc-devs': true, style: 'display:grid;gap:0.15rem;max-height:14rem;overflow:auto' }, devRows.length ? devRows : el('span', {}, t('elc.edit.nodevices'))),
+      standbyFields(c.standby, c.standbyKind, 'data-elc-standby', (ch) => run(t('elc.verb.standby'), changeCircuit(c.guid, ch, { units: units() }))),
       el('p', { style: 'margin-top:0.5rem' }, button(t('elc.delete'), () => { S.pick = ''; return run(t('elc.verb.delete'), removeCircuits([c.guid])); }, { 'data-elc-delete': c.guid })));
+  }
+
+  /** MW.1299: the Standby supply tick with what it is (a battery, a generator). */
+  function standbyFields(on, kind, hook, apply) {
+    const cb = el('input', { type: 'checkbox', checked: on, [hook]: true });
+    cb.addEventListener('change', () => apply(cb.checked && !kind ? { standby: true, standbyKind: t('elc.out.battery') } : { standby: cb.checked }));
+    const i = el('input', { type: 'text', class: 'form-control form-control-sm', maxlength: 60, value: kind || '', [hook + '-kind']: true, 'aria-label': t('elc.out.standby.kind'), placeholder: t('elc.out.battery') });
+    i.addEventListener('change', () => apply({ standbyKind: i.value }));
+    return el('div', { style: 'margin-top:0.35rem' }, el('label', { style: 'display:flex;gap:0.35rem;align-items:center' }, cb, el('span', {}, t('elc.out.standby'))), lab(t('elc.out.standby.kind'), i));
+  }
+
+  /** MW.1299: breakers (or the whole panel) off: what is cut, which rooms have no lighting, which emergency loads have no standby. Reads only. */
+  function outageSection(w, mine) {
+    const from = roomsFor(w, 'auto'), o = readOutage(w, from.rooms);
+    for (const g of [...S.off]) if (!mine.some((c) => c.guid === g)) S.off.delete(g);   // only the panel shown
+    const chosen = S.whole || S.off.size > 0;
+    const res = chosen ? outage(o.circuits, o.devices, o.rooms, S.whole ? { panel: S.panel } : { off: [...S.off] }) : null;
+    const gaps = emergencyGaps(o.circuits, o.devices);
+    postGaps(gaps.gaps);
+    // highlight the devices cut in the views, only when the choice changed
+    const key = res ? res.devices.map((r) => r.guid).join() : '';
+    if (key !== S.shown) { const was = S.shown; S.shown = key; queueMicrotask(() => { if (key) (app.highlight || app.show)?.(res.devices.map((r) => r.guid)); else if (was) app.unshow?.(); }); }
+    const what = (r) => r.tag + ' ' + t('res.el.kind.' + r.kind);   // i18n-ignore: tag and name
+    const supply = (r) => (r.standby ? t('elc.out.onstandby', { kind: r.standbyKind || t('elc.out.standby') }) : t('elc.out.cut'));
+    const link = (r, text) => el('button', { type: 'button', class: 'btn btn-link p-0 text-start align-baseline', style: 'font-size:inherit', on: { click: () => app.show?.([r.guid]) } }, text);
+    const items = (hook, title, list, text) => el('div', { [hook]: true }, el('p', { style: 'margin:0.5rem 0 0.15rem;font-weight:600' }, title),
+      list.length ? el('ul', { style: 'padding-left:1rem;margin:0' }, ...list.map((r) => el('li', { 'data-elc-out-item': r.guid }, link(r, text(r))))) : el('p', { style: 'margin:0;opacity:0.85' }, t('elc.out.none')));
+    const panelTick = (g, checked, text, hook, disabled, fn) => {
+      const cb = el('input', { type: 'checkbox', checked, disabled, [hook]: g });
+      cb.addEventListener('change', () => { fn(cb.checked); redraw(); });
+      return el('label', { style: 'display:flex;gap:0.35rem;align-items:center' }, cb, el('span', {}, text));
+    };
+    const rooms = (i) => roomName(o.rooms, i) || t('elc.out.noroom');
+    const table = res?.devices.length ? el('table', { 'data-elc-out-table': true, style: 'width:100%;border-collapse:collapse;margin:0.35rem 0' },
+      el('thead', {}, el('tr', {}, ...['room', 'device', 'watts', 'supply'].map((k) => el('th', { style: 'text-align:left' }, t('elc.out.h.' + k))))),
+      el('tbody', {}, ...res.devices.map((r) => el('tr', { 'data-elc-out-row': r.guid }, el('td', {}, rooms(r.room)), el('td', {}, link(r, what(r))), el('td', {}, String(Math.round(r.watts))), el('td', {}, supply(r)))))) : null;
+    const result = res ? el('div', { 'data-elc-out-result': true },
+      table || el('p', {}, t('elc.out.nothing')),
+      el('p', { 'data-elc-out-dark': true }, res.rooms_dark.length ? t('elc.out.dark', { names: res.rooms_dark.map(rooms).join(', ') }) : t(o.rooms.length ? 'elc.out.dark.none' : 'elc.out.norooms')),
+      el('p', { 'data-elc-out-total': true }, t('elc.out.total', { n: Math.round(res.watts) })),
+      items('data-elc-out-nostandby', t('elc.out.nostandby'), res.emergency_without_standby, what),
+      items('data-elc-out-onstandby', t('elc.out.standbylist'), res.emergency_on_standby, (r) => what(r) + ' · ' + supply(r)),
+      res.unassigned.length ? el('p', { 'data-elc-out-unassigned': true }, t('elc.out.unassigned', { names: res.unassigned.map((d) => d.tag).join(', ') })) : null) : null;
+    return el('details', { 'data-elc-outage': true, style: 'margin:0.5rem 0', open: S.outOpen, on: { toggle: (e) => { S.outOpen = e.target.open; } } }, el('summary', {}, t('elc.out.title')),   // i18n-ignore: CSS
+      el('p', { style: 'opacity:0.85' }, t('elc.out.intro')),
+      panelTick('panel', S.whole, t('elc.out.whole'), 'data-elc-out-panel', false, (on) => { S.whole = on; }),
+      S.whole ? el('p', { 'data-elc-out-fed': true, style: 'opacity:0.85' }, t('elc.out.fed')) : null,
+      el('div', { style: 'margin:0.25rem 0 0.25rem 1rem' }, ...mine.map((c) => panelTick(c.guid, S.whole || S.off.has(c.guid), t('elc.out.breaker', { n: c.number, name: c.name }), 'data-elc-out', S.whole, (on) => { if (on) S.off.add(c.guid); else S.off.delete(c.guid); }))),
+      result,
+      items('data-elc-gaps', t('elc.out.gaps.title'), gaps.gaps, (r) => what(r) + ' · ' + t('elc.out.breaker.at', { panel: r.panel, n: r.number })),
+      gaps.unassigned.length ? el('p', { 'data-elc-gaps-unassigned': true }, t('elc.out.gaps.unassigned', { names: gaps.unassigned.map((d) => d.tag).join(', ') })) : null,
+      app.save ? el('p', { style: 'margin-top:0.5rem' }, button(t('elc.out.csv'), () => app.save('outage.csv', outageCsv(res, gaps, { t, rooms: o.rooms })), { 'data-elc-out-csv': true })) : null);
   }
 
   /** MW.498: the circuit's makeup: one from the project's list, or own values (sets, kind, phase conductors, neutral, earth). */
@@ -229,7 +302,7 @@ export function mountCircuits(app, redraw) {
       el('p', { 'data-elc-say': true, style: 'white-space:pre-wrap' }, S.said), el('div', { style: 'overflow-x:auto' }, table), mkSet,
       el('p', { 'data-elc-phases': true }, t('elc.phases', { a: sch.phases.A, b: sch.phases.B, c: sch.phases.C })),
       picked ? editor(picked, devs, chk.circuits.find((c) => c.guid === picked.guid)) : el('p', { style: 'opacity:0.85' }, t(sch.rows.length ? 'elc.pick' : 'elc.none')),
-      probs, notes, makeups(), settings(), loads(w));
+      probs, notes, makeups(), settings(), loads(w), outageSection(w, mine));
   }
-  return { node, state: S };
+  return { node, state: S, modelChanged };
 }

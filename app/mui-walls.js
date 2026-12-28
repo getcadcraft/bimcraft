@@ -12,7 +12,9 @@ import { t } from './i18n.js';
 import { typeThickness, typeName, locationLine, wallOutlines } from './model-walls.js';
 import { drawWalls, drawWallPath, changeWalls } from './model-ops.js';
 import { placementReference, placementPath } from './wall-placement.js';
-import { parseLen, parseTyped, fmtLen, fmtAngle } from './model-units.js';
+import { wallSnapLines, lineKind, pathLines, locationStrip, locationLegend } from './wall-snap.js';   // MW.1711
+import { locationOffset, CORELESS_LINE } from './model-walls.js';
+import { parseLen, parseTyped, fmtLen, fmtAngle, lenWhy } from './model-units.js';
 import { fitOffset } from './model-openings.js';
 import { taperedRow, freeFacePoints } from './wall-taper.js';   // FX.1069: the thickness grips' preview
 
@@ -24,7 +26,8 @@ export function mountMuiWalls(mc) {
   /** Walls to snap to: a curved wall gives its ends and the middle of its arc as points (it has no straight face). */
   function snapWalls(list, points) {
     const pts = points.slice(), walls = [];
-    for (const w of list) { if (w.bulge) pts.push(w.a, w.b, arcMid(w.a, w.b, w.bulge)); else walls.push({ a: w.a, b: w.b, t: w.t }); }
+    // MW.1711: the location line and the layers ride along for the Wall tool's snaps (snapAt); other tools' snaps do not read them
+    for (const w of list) { if (w.bulge) pts.push(w.a, w.b, arcMid(w.a, w.b, w.bulge)); else walls.push({ a: w.a, b: w.b, t: w.t, justification: w.justification, extSide: w.extSide, assembly: w.assembly, ts: w.ts }); }
     return { walls, points: pts };
   }
   function snapCtx() {
@@ -36,7 +39,9 @@ export function mountMuiWalls(mc) {
 
   function snapAt(p, e, trackBase) {   // trackBase (0.14 #2596): the fixed end of a grid line being dragged: its line counts where it crosses a tracked one
     const from = S.chain?.points[S.chain.points.length - 1] || null;
-    const res = snapPoint(p, snapCtx(), { tol: MS.pv.pxToMm(mc.SNAP_PX), from, ortho: !!e?.shiftKey, round: from ? mc.round() : 0, align: S.tool === 'wall' });
+    const sctx = snapCtx();
+    if (S.tool === 'wall') sctx.wallLines = (w) => wallSnapLines(w, S.wall.reference);   // MW.1711: core and layer lines, in the order of the line drawn with
+    const res = snapPoint(p, sctx, { tol: MS.pv.pxToMm(mc.SNAP_PX), from, ortho: !!e?.shiftKey, round: from ? mc.round() : 0, align: S.tool === 'wall' });
     return mc.TR ? mc.TR.snap(p, res, { from: trackBase || from, tol: MS.pv.pxToMm(mc.SNAP_PX), shift: !!e?.shiftKey }) : res;   // 0.12 (#1976): object snap tracking (bim-track.js)
   }
   // FX.81: the readout box steps aside when the wall being drawn (or the pointer) runs under it
@@ -122,8 +127,11 @@ export function mountMuiWalls(mc) {
     else if (S.tool === 'select') { clearTimeout(S.mkTimer); S.mkTimer = 0; exts.some((x) => x.selectDbl?.(p, e)); }   // 0.14 MW.488: the name at a marker
     else extTool(S.tool)?.dbl?.(p, e);
   }
-  /** The location line drawn: the centre line, the outside face or the inside face (Wall › Reference). */
-  const justOf = (ref) => (ref === 'outside' ? 'exterior' : ref === 'inside' ? 'interior' : 'center');
+  /** The location line drawn with, as the wall stores it (Wall › Reference): centre, a face or a core line. */
+  const justOf = (ref, type = null) => {
+    const just = lineKind(ref);
+    return type && CORELESS_LINE[just] && !type.layers?.some((l) => l.core) ? CORELESS_LINE[just] : just;   // no core: the finish line stands in
+  };
   /**
    * A curved wall (0.6 round 2, Wall › Shape: Arc): its start, its end, then a point on the arc (or a typed arc height). Drawn
    * on a face (Reference), its centre line is that arc moved over by half its thickness (the same turn). The chain goes on
@@ -140,19 +148,20 @@ export function mountMuiWalls(mc) {
     const above = mc.levelAbove();
     const top = mc.drawTop(above);
     const side = S.wall.side;   // 0.6.1 FIX-061-WALL-SIDE: the Outside select counts on the centre line too (it was always left)
-    const seg = arcCentre(a, b, bg, th);
+    const seg = arcCentre(a, b, bg, type);
     S.arcEnd = null;
     const closing = closesChain(pts, b, 1);
     pts.push(b);
-    commit(stacked(drawWalls({ storey: mc.level().guid, segs: [{ a: seg.a, b: seg.b, bulge: bg, justification: justOf(S.wall.reference) }], typeKey: S.wall.typeKey, extSide: side, ...top })),
+    commit(stacked(drawWalls({ storey: mc.level().guid, segs: [{ a: seg.a, b: seg.b, bulge: bg, justification: justOf(S.wall.reference, type) }], typeKey: S.wall.typeKey, extSide: side, ...top })),
       { label: typeName(type), verb: t('model.verb.drew'), preview: [{ ...seg, t: th, bulge: bg }], chain: S.chain });
     if (closing) { const n = S.chain.guids.length + 1; endChain(); host.status(t('model.room.closed', { n })); }
     drawOverlay();
   }
-  /** The centre line of an arc drawn on a face: the same turn, its ends moved square to it by half the thickness. */
-  function arcCentre(a, b, bg, th) {
-    if (S.wall.reference === 'center' || !bg) return { a, b };
-    const off = th / 2 * (S.wall.reference === 'outside' ? -1 : 1) * (S.wall.side === 'left' ? 1 : -1), g = wallGeom({ a, b, bulge: bg });
+  /** The centre line of an arc drawn on a face or a core line: the same turn, its ends moved square to it by that line's distance. */
+  function arcCentre(a, b, bg, type) {
+    const off = -locationOffset(justOf(S.wall.reference, type), typeThickness(type), S.wall.side, type);
+    if (!off) return { a, b };
+    const g = wallGeom({ a, b, bulge: bg });   // a straight "arc" (no height) moves over the same way
     return { a: g.at(0, off), b: g.at(g.L, off) };
   }
   function wallPoint(q) {
@@ -224,7 +233,7 @@ export function mountMuiWalls(mc) {
       // a distance from the nearer end of the wall face the preview shows
       const d = parseLen(text, S.units), h = S.hover, o = S.open[S.tool];
       if (h?.roof) return false;   // 0.14 MW.221: a roof window is placed by the pointer
-      if (!h || !Number.isFinite(d) || d < 0) { host.status(t(h ? 'model.err.length' : 'model.typed.wall'), true); return false; }
+      if (!h || !Number.isFinite(d) || d < 0) { host.status(h ? lenWhy(t) : t('model.typed.wall'), true); return false; }
       const [e0, e1] = h.ends, nearStart = h.s < (e0 + e1) / 2;
       const offset = nearStart ? e0 + d : e1 - d - o.width, fit = fitOffset(h.wall, o.width, offset);
       if (fit === null || Math.abs(fit - offset) > 0.5) { host.status(t('model.err.nofit'), true); return false; }
@@ -234,12 +243,12 @@ export function mountMuiWalls(mc) {
     // 0.6 round 2: a curved wall's arc height (to the side the pointer is on), once its end is set
     if (S.tool === 'wall' && S.wall.shape === 'arc' && S.chain && S.arcEnd) {
       const h = parseLen(text, S.units), a = S.chain.points[S.chain.points.length - 1], b = S.arcEnd;
-      if (!Number.isFinite(h)) { host.status(t('model.err.length'), true); return false; }
+      if (!Number.isFinite(h)) { host.status(lenWhy(t), true); return false; }
       const p = S.last?.snap?.p, side = p ? Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) || 1 : 1;
       arcPoint(b, bulgeFromHeight(a, b, side * Math.abs(h)));
       return true;
     }
-    const v = parseTyped(text, S.units);
+    const v = parseTyped(text, S.units, { math: true });
     if (!v) { host.status(t('model.err.typed'), true); return false; }
     const pts = S.chain?.points;
     const last = pts ? pts[pts.length - 1] : null;
@@ -260,6 +269,18 @@ export function mountMuiWalls(mc) {
     return true;
   }
 
+  /**
+   * MW.1711: the straight walls a click at `b` makes, worked out exactly as wallPoint() does: `path` their centre lines (location
+   * line, outside and the typed Offset applied), `line` the location line through the clicked points (moved by Offset).
+   */
+  function plannedStraight(pts, b, type) {
+    const set = drawSet(), side = S.wall.side, ref = S.wall.reference, t0 = typeThickness(type), points = [...pts, b];
+    let path;
+    if (root.classList.contains('ws-active') || ref.startsWith('core')) path = placementPath(set.shift(points), type, ref, side);
+    else path = wallPath(points, t0, ref, side, set.offset ? set.offset + (ref === 'center' ? 0 : t0 / 2 * (ref === 'outside' ? -1 : 1) * (side === 'left' ? 1 : -1)) : undefined);
+    return { path, line: set.shift(points), join: set.join };
+  }
+
   function drawOverlay() {
     if (!MS.pv) return;
     const o = { walls: [], lines: [], dashed: [], points: [], dims: [], symbols: [] };
@@ -273,12 +294,13 @@ export function mountMuiWalls(mc) {
       if (S.arcEnd) o.points.push(S.arcEnd);
       if (p && S.arcEnd) {
         const bg = Math.max(-BULGE_MAX, Math.min(BULGE_MAX, bulgeThrough(a, p, S.arcEnd))), th = typeThickness(mc.projectWallType(S.wall.typeKey));
-        const c = arcCentre(a, S.arcEnd, bg, th);
+        const c = arcCentre(a, S.arcEnd, bg, mc.projectWallType(S.wall.typeKey));
         o.walls.push(previewOutline({ a: c.a, b: c.b, t: th, bulge: Math.abs(bg) < 1e-6 ? 0 : bg }));
         const g = wallGeom({ a, b: S.arcEnd, bulge: bg });
+        locationStrip(o, pathLines([a, S.arcEnd], [Math.abs(bg) < 1e-6 ? 0 : bg]));
         o.hud = { p, text: fmtLen(g.L, S.units) + (g.arc ? '  R ' + fmtLen(g.arc.R, S.units) : '') + '\n' + t('comforts.hud.archeight', { h: fmtLen(Math.abs(arcHeight(a, S.arcEnd, bg)), S.units) }) };
       } else if (p) {
-        o.dashed.push([a[0], a[1], p[0], p[1]]);
+        locationStrip(o, [[a[0], a[1], p[0], p[1]]]);
         o.hud = { p, text: fmtLen(Math.hypot(p[0] - a[0], p[1] - a[1]), S.units) + '\n' + t('comforts.hud.arcend') };
       }
     } else if (S.tool === 'wall' && S.chain) {
@@ -289,8 +311,9 @@ export function mountMuiWalls(mc) {
         const type0 = mc.projectWallType(S.wall.typeKey);   // 0.10 FX.190: a just-saved type is not readable while the model reloads: no preview that frame
         if (L >= 1 && type0) {
           const type = type0, seg = { a, b, t: typeThickness(type) };
-          const path = root.classList.contains('ws-active') || S.wall.reference.startsWith('core') ? placementPath([...pts, b], type, S.wall.reference, S.wall.side) : wallPath([...pts, b], seg.t, S.wall.reference, S.wall.side);
-          o.walls.push(previewOutline(path.at(-1) || seg));
+          const plan = plannedStraight(pts, b, type);
+          o.walls.push(previewOutline({ ...(plan.path.at(-1) || seg), off: plan.join.joinOff }));
+          locationStrip(o, pathLines(plan.line));
           const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI + activeTurn();
           o.hud = { p: b, text: fmtLen(L, S.units) + '  ' + fmtAngle(ang) + (closesChain(pts, b, 1) ? '\n' + t('model.hud.close') : '') };
           o.dims.push({ a, b, off: seg.t / 2 + MS.pv.pxToMm(18), text: fmtLen(L, S.units) });
@@ -327,6 +350,7 @@ export function mountMuiWalls(mc) {
     if (S.dropGhost?.poly) { o.walls.push(S.dropGhost.poly); if (S.dropGhost.text) o.hud = { p: S.dropGhost.at, text: S.dropGhost.text }; }
     if (S.fixedMark && MS.pv) { const q = S.fixedMark, r = MS.pv.pxToMm(7); o.symbols.push({ lines: [[q[0] - r, q[1] - r, q[0] + r, q[1] + r], [q[0] - r, q[1] + r, q[0] + r, q[1] - r]], arcs: [{ c: q, r, a0: 0, a1: 2 * Math.PI }] }); }   // 0.9 FX.67: the side that holds
     if (S.hiEdge) o.lines.push(S.hiEdge);   // a roof's wall row hovered in Properties (RC.1)
+    if (o.guideSegs?.some((g) => g.location)) locationLegend(S.tool, ui.hint, t('wall.locline.hint'));
     MS.pv.setOverlay(o);
   }
   /** The preview wall joined to the walls already there (so a corner looks as it will). */

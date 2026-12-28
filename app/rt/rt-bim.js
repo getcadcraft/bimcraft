@@ -4,12 +4,12 @@
  * (from its copy of rt/). BimCraft's hook hands over what its Render dialog already builds (render-bim.js), so the live view
  * shows the same elements, paints and lamps as a rendered picture.
  *
- *   bimLive({viewer, scene(settings), sun(settings), sunBase(), settings(), key?}) → adapter
+ *   bimLive({viewer, scene(settings), sun(settings), sunBase(), settings(), key?, onView?, openView?}) → adapter
  *     viewer = viewer3d.js Viewer3D (its three camera: Y up, metres); scene(st) = render-bim.js bimScene + bimLamps as the Render
  *     dialog makes them; sun(st) = bimSun(site, st, place); key() = something that changes when the shown model changes (the
  *     hook's own change counter); without one the adapter looks at the viewer's meshes, their visibility and draw ranges
  */
-export function bimLive({ viewer, scene, sun, sunBase, settings = () => ({}), key = null }) {
+export function bimLive({ viewer, scene, sun, sunBase, settings = () => ({}), key = null, onView = null, openView = null }) {
   const own = () => {
     let k = '';
     for (const m of viewer.meshes || []) k += m.id + (m.visible ? '+' : '-') + (m.geometry && m.geometry.drawRange ? m.geometry.drawRange.count : '') + ',';
@@ -32,5 +32,6 @@ export function bimLive({ viewer, scene, sun, sunBase, settings = () => ({}), ke
     settings,
     sunBase,
     sun: (when) => sun({ ...(settings() || {}), sun: when }),
+    ...(onView ? { onView, openView } : {}),   // MW.1789: the saved view that is open (rt-view.js)
   };
 }

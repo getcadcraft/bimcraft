@@ -4,17 +4,19 @@
  * views-ui.js, which keeps the list read (R.dviews) and hands in its dialog kit.
  *   Project browser › Drafting views: [data-pb-drafting=<id>] opens one, [data-pb-dvedit=<id>] its settings (name, scale, Delete),
  *     [data-pb-dvdup=<id>] duplicate, [data-pb-plot] a new sheet with it; New drafting view [data-pb-newdrafting]; Insert views from
- *     a file [data-pb-dvinsert]. The same two commands are in the Annotate menu [data-dv-new], [data-dv-insert].
+ *     a file [data-pb-dvinsert]; Check against a file [data-pb-dvcheck] (MW.1290: what was brought in from a file against that
+ *     file now, Update per view [data-dv-update=<id>]); a view's source line [data-pb-dvsrc=<id>] and its picture on hover or
+ *     keyboard focus [data-dv-preview]. The same two commands are in the Annotate menu [data-dv-new], [data-dv-insert].
  *   Annotate › Copy to a drafting view [data-dv-copy]: the drafting and drawn annotations picked in the view shown.
  *   While one is open the plan pane shows it alone (no 3D beside it), model tools are off (mui-tools.js) and the model bar says
  *     which view it is [data-dv-chip], with the way back [data-dv-back].
  * Model: drafting-views.js.
  */
 import { ModelWriter } from './model-write.js';
-import { readDraftingViews, saveDraftingView, deleteDraftingView, duplicateDraftingView, packViews, addPackedViews, copyToDraftingView, draftingKey, isDraftingId, freeName, cleanScale } from './drafting-views.js';
+import { readDraftingViews, saveDraftingView, deleteDraftingView, duplicateDraftingView, packViews, addPackedViews, copyToDraftingView, draftingKey, isDraftingId, freeName, cleanScale, reusedViews, compareWithFile, updateFromFile, readChecks, recordCheck } from './drafting-views.js';
 import { readDrafting } from './drafting.js';
 import { readPlanAnnos } from './plan-annos.js';
-import { parseScale } from './res-sheets.js';
+import { parseScale, viewPreviewSvg } from './res-sheets.js';
 import { isMetric } from './model-units.js';
 
 export const scaleLabel = (s) => '1:' + s;   // i18n-ignore: a scale ratio
@@ -194,17 +196,24 @@ export function mountDraftingViews(modelUi, kit) {
     if (f) await fromFile(f);
   });
   function openInsert() { if (ready()) fileInput.click(); }
-  /** Read the drafting views of another project file (opened beside this one, read, closed: nothing of it stays). */
-  async function fromFile(file) {
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const writer = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
+  /** Read the drafting views of another project file (opened beside this one, read, closed: nothing of it stays). null: not read, and the status says why. */
+  async function readPacks(file) {
     const e = A.ed();
-    if (!e) return;
+    if (!e) return null;
     let packs = null;
     try {
       const mid = e.api.OpenModel(new Uint8Array(await file.arrayBuffer()), { COORDINATE_TO_ORIGIN: false });
       if (!(mid >= 0)) throw new Error('not an IFC file');   // i18n-ignore: caught below
       try { const w = new ModelWriter(e.W, e.api, mid); packs = packViews(w, readDraftingViews(w).map((v) => v.id)); }
       finally { e.api.CloseModel(mid); }
-    } catch (err) { console.warn(err); A.host.status(t('model.dv.file.bad', { file: file.name }), true); return; }
+    } catch (err) { console.warn(err); A.host.status(t('model.dv.file.bad', { file: file.name }), true); return null; }
+    return packs;
+  }
+  async function fromFile(file) {
+    const packs = await readPacks(file);
+    if (!packs) return;
     if (!packs.length) { A.host.status(t('model.dv.file.none', { file: file.name }), true); return; }
     const boxes = packs.map((p, i) => el('input', { type: 'checkbox', checked: true, 'data-dv-pick': String(i) }));
     dialog({ 'data-dv-insertdialog': '' }, t('model.dv.insert.head', { file: file.name }),
@@ -213,11 +222,100 @@ export function mountDraftingViews(modelUi, kit) {
         if (what !== 'ok') return null;
         const take = packs.filter((p, i) => boxes[i].checked);
         if (!take.length) return t('model.dv.insert.pick');
-        const x = runKeep(addPackedViews(take, { level: homeLevel()?.guid }), { label: file.name, verb: t('model.verb.added') });
+        const x = runKeep(addPackedViews(take, { level: homeLevel()?.guid, file: file.name, on: today() }), { label: file.name, verb: t('model.verb.added') });
         if (x.why) return x.why;
         if (x.r) A.host.status(t('model.dv.inserted', { n: x.r.views.length, names: x.r.views.map((v) => v.name).join(', ') }) + (take.some((p) => p.skipped) ? ' ' + t('model.dv.copy.skipped', { n: take.reduce((s, p) => s + p.skipped, 0) }) : ''), false);
         return null;
       });
+  }
+
+  // ---- MW.1290: Check against a file ----
+  const checkInput = el('input', { type: 'file', accept: '.ifc', hidden: true, 'data-dv-checkfile': '' });
+  A.root.append(checkInput);
+  checkInput.addEventListener('change', async () => {
+    const f = checkInput.files[0];
+    checkInput.value = '';
+    if (f) await checkFile(f);
+  });
+  function openCheck() {
+    if (!ready()) return;
+    if (!R.dviews.some((v) => v.src)) { A.host.status(t('model.dv.check.none'), true); return; }
+    checkInput.click();
+  }
+  const stateText = (state, name) => ({ 'same': t('model.dv.state.same', { name }), 'file-changed': t('model.dv.state.file', { name }), 'here-changed': t('model.dv.state.here', { name }), 'both-changed': t('model.dv.state.both', { name }), 'gone': t('model.dv.state.gone', { name }) }[state]);
+  const countsText = (c) => t('model.dv.check.counts', { same: c.same, file: c['file-changed'], here: c['here-changed'], both: c['both-changed'], gone: c.gone });
+  async function checkFile(file) {
+    const packs = await readPacks(file);
+    if (!packs) return;
+    const reused = reusedViews(writer()), results = compareWithFile(reused, packs, file.name);
+    if (!results.length) { A.host.status(t('model.dv.check.none'), true); return; }
+    const earlier = readChecks(writer()).slice(-5).reverse();
+    const why = runIn(recordCheck({ on: today(), file: file.name, results }), { label: file.name, verb: t('model.verb.added') });
+    if (why) { A.host.status(why, true); return; }
+    const rows = new Map();
+    let all = null;
+    /** One undo step for all of `list`. */
+    function update(list) {
+      const x = runKeep(updateFromFile(list.map((r) => ({ id: r.id, pack: r.pack })), { file: file.name, on: today() }), { label: list.map((r) => r.name).join(', '), verb: t('model.verb.changed') });
+      if (x.why) { A.host.status(x.why, true); return; }
+      for (const r of list) {
+        r.done = true;
+        const li = rows.get(r.id);
+        li.querySelector('[data-dv-state]').textContent = t('model.dv.state.updated', { name: r.name });
+        for (const b of li.querySelectorAll('button, [data-dv-warn]')) b.remove();
+      }
+      if (all && !results.some((r) => r.state === 'file-changed' && !r.done)) all.remove();
+      A.host.status(t('model.dv.update.done', { names: list.map((r) => r.name).join(', ') }), false);
+    }
+    const line = (r) => {
+      const li = el('li', { 'data-dv-result': r.id, 'data-state': r.state }, el('span', { 'data-dv-state': '' }, stateText(r.state, r.name)));
+      if (r.renamed) li.append(el('span', { className: 'bc-muted' }, ' ' + t('model.dv.state.renamed', { name: r.renamed })));
+      if (r.state !== 'same' && r.state !== 'gone') {
+        const mine = r.state !== 'file-changed';
+        const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-dv-update': r.id, 'aria-label': t('model.dv.update.one', { name: r.name }) }, t('model.dv.update'));
+        b.addEventListener('click', () => {
+          if (!mine || b.hasAttribute('data-dv-sure')) { update([r]); return; }
+          b.setAttribute('data-dv-sure', '');   // what was drawn here goes: asked a second time
+          b.textContent = t('model.dv.update.yes');
+          b.setAttribute('aria-label', t('model.dv.update.yes'));
+          li.append(el('span', { className: 'bc-muted', 'data-dv-warn': '', role: 'alert' }, t('model.dv.update.warn')));
+        });
+        li.append(b);
+      }
+      rows.set(r.id, li);
+      return li;
+    };
+    const list = el('ul', { className: 'bc-dv-results' }, ...results.map(line));
+    const body = [list];
+    const others = reused.length - results.length;
+    if (others) body.push(el('p', { className: 'bc-muted', 'data-dv-others': '' }, t('model.dv.check.others', { n: others })));
+    if (earlier.length) body.push(el('details', { 'data-dv-earlier': '' }, el('summary', {}, t('model.dv.check.earlier')), el('ul', {}, ...earlier.map((c) => el('li', {}, c.on + ' · ' + c.file + ' · ' + countsText(c.counts))))));
+    const foot = [btn('cancel', t('model.dv.check.close'))];
+    if (results.some((r) => r.state === 'file-changed')) {
+      all = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-dv-updateall': '' }, t('model.dv.update.all'));
+      all.addEventListener('click', () => update(results.filter((r) => r.state === 'file-changed' && !r.done)));
+      foot.unshift(all);
+    }
+    dialog({ 'data-dv-checkdialog': '' }, t('model.dv.check.head', { file: file.name }), body, foot, () => null);
+  }
+
+  // ---- MW.1290: a small picture of a view, on hover and on keyboard focus ----
+  let pop = null, popTimer = 0;
+  const hidePreview = () => { clearTimeout(popTimer); pop?.remove(); pop = null; };
+  function showPreview(id, anchor) {
+    hidePreview();
+    popTimer = setTimeout(() => {
+      const v = find(id), lv = v ? holder(v) : null;
+      if (!lv || !anchor.isConnected) return;
+      let svg = '';
+      try { svg = viewPreviewSvg(A.sceneFor(lv.id, 'plan', id)); } catch (e) { console.warn(e); return; }
+      pop = el('div', { className: 'bc-dv-pop', 'data-dv-preview': id, role: 'tooltip' }, svg ? el('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), alt: t('model.dv.preview', { name: v.name }) }) : el('p', { className: 'bc-muted' }, t('model.dv.preview.empty')));
+      A.root.append(pop);
+      const a = (anchor.closest('li') || anchor).getBoundingClientRect(), p = pop.getBoundingClientRect();   // beside the whole row, not over it
+      const x = a.right + 8 + p.width <= window.innerWidth ? a.right + 8 : a.left - p.width - 8;
+      pop.style.left = Math.max(4, x) + 'px';
+      pop.style.top = Math.max(4, Math.min(a.top, window.innerHeight - p.height - 4)) + 'px';
+    }, 250);
   }
 
   // ---- the Annotate menu (the buttons are in ui.inc) ----
@@ -228,20 +326,25 @@ export function mountDraftingViews(modelUi, kit) {
 
   /** The browser's rows and the group's buttons. */
   function rows({ row, dupKey }) {
+    hidePreview();   // the rows are made again: the one pointed at is gone
     return R.dviews.map((v) => {
       const ib = (attr, ic, label, onClick) => el('button', { type: 'button', className: 'bc-pb-ic btn-icon-cc', [attr]: v.id, title: label, 'aria-label': label, onClick }, icon(ic));
-      return row({ 'data-pb-drafting': v.id, 'aria-current': A.S.on && A.S.callout === v.id ? 'true' : null }, v.name, () => open(v.id),
+      const li = row({ 'data-pb-drafting': v.id, 'aria-current': A.S.on && A.S.callout === v.id ? 'true' : null }, v.name, () => open(v.id),
         el('span', { className: 'bc-pb-tag' }, scaleLabel(v.scale)),
         ib('data-pb-dvedit', 'bi-sliders', t('model.dv.edit', { name: v.name }), () => edit(v.id)),
         ib('data-pb-dvdup', 'bi-copy', t('model.dup.button.title', { name: v.name }), () => askDuplicate(v.id)),
-        dupKey(draftingKey(v.id)));
+        dupKey(draftingKey(v.id)),
+        v.src ? el('span', { className: 'bc-pb-src', 'data-pb-dvsrc': v.id }, t('model.dv.src', { file: v.src.file, on: v.src.on })) : '');
+      const go = li.querySelector('[data-pb-drafting]');
+      for (const [type, run] of [['mouseenter', () => showPreview(v.id, go)], ['focus', () => showPreview(v.id, go)], ['mouseleave', hidePreview], ['blur', hidePreview], ['click', hidePreview], ['keydown', (e) => { if (e.key === 'Escape') hidePreview(); }]]) go.addEventListener(type, run);
+      return li;
     });
   }
   /** What a sheet can show of each drafting view. */
   function sheetInput() {
     return R.dviews.map((v) => { const lv = holder(v); return lv ? { ref: v.id, title: v.name, get scene() { return this._scene || (this._scene = A.sceneFor(lv.id, 'plan', v.id)); } } : null; }).filter(Boolean);
   }
-  const api = { open, leave, sync, rows, sheetInput, rangeOf, shown, holder, nameOf, openNew, openInsert, copyToDrafting, fromFile, edit };
+  const api = { open, leave, sync, rows, sheetInput, rangeOf, shown, holder, nameOf, openNew, openInsert, openCheck, checkFile, copyToDrafting, fromFile, edit };
   return api;
 }
 export { readDraftingViews };

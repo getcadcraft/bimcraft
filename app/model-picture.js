@@ -98,7 +98,7 @@ export function readPictures(w, { data = false } = {}) {
   return out;
 }
 
-export function addPicture({ storey, bytes, name = '', patch = {}, embed = false, drawing = null }) {
+export function addPicture({ storey, bytes, name = '', patch = {}, embed = false, drawing = null, store = true }) {   // store false: a dry run's copy (MW.1607)
   const info = drawing ? { mime: DRAWING_MIME, w: Math.max(1, Math.round(drawing.w)), h: Math.max(1, Math.round(drawing.h)) } : sniff(bytes);   // drawing: { w, h } of a packed PDF page (MW.450)
   return op((w) => {
     if (!info) refuse('pic.err.type');
@@ -116,7 +116,7 @@ export function addPicture({ storey, bytes, name = '', patch = {}, embed = false
       w.upsertPset(id, PICTURE_PSET, [...rows(pic), ['Bytes', 'IFCINTEGER', bytes.length], ['Chunks', 'IFCINTEGER', parts.length], ...parts.map((s, i) => [dataName(i), 'IFCTEXT', s])]);
     } else {
       const loc = writeRef(w, id, guid, info.mime, pic.name);
-      putBytes(loc, bytes);   // a redo runs this again: the bytes are there for it
+      if (store) putBytes(loc, bytes);   // a redo runs this again: the bytes are there for it
       w.upsertPset(id, PICTURE_PSET, [...rows(pic), ['Bytes', 'IFCINTEGER', bytes.length], ['Chunks', 'IFCINTEGER', 0]]);
     }
     return { id, ids: [id], guid };
@@ -193,6 +193,8 @@ export const embedFor = (maxBytes = LIMITS.embedBytes) => (w) => {
   }
   return out;
 };
+/** The writer readPictures wants, over an open editor (MW.1607: the run without a window). */
+export const writerOf = (ed) => new ModelWriter(ed.W, ed.api, ed.mid);
 /** Bundle: pictures embedded the old way move out of the IFC text (a reference is added when it has none); the bytes go to the store. */
 export const migrateFor = () => (w) => {
   const out = { moved: 0 };

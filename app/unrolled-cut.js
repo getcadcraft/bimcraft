@@ -18,7 +18,7 @@ import { wallGeom } from './model-arcs.js';
 import { readShape } from './wall-shape.js';
 import { profileAt } from './walls/shape.js';
 import { facesAt, layersAtEnds, taperOf } from './wall-taper.js';
-import { headSpanAt } from './opening-heads.js';
+import { headSpanAt, holeOf } from './opening-heads.js';
 import { readMaterials } from './project-materials.js';
 import { readBeams } from './model-beams.js';
 import { CATEGORY_PRIORITY, categoryOfClass } from './section-cut-priority.js';
@@ -186,7 +186,7 @@ function cutWalls(path, snap, input, { base, X }) {
   });
   const holes = (wall) => [
     ...(snap.openings || []).filter((o) => o.wall === wall.id), ...(wall.holes || []).map((h) => ({ ...h, kind: 'hole' })),
-  ];
+  ].map(holeOf);   // MW.1647: a family void's outline has its own box
   for (const pc of path.pieces) {
     const pbox = pieceBox(pc), covered = [];   // what walls running along the path already take, per level and height
     const found = [];

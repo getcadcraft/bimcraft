@@ -65,7 +65,7 @@ export function mountSaveUnit(host) {
       if (warnings.length > SHOWN) rows.push(t('save.rooms.more', { n: warnings.length - SHOWN }));
       if (list.capped) rows.push(t('save.rooms.capped', { n: MAX_SPACES }));
       const choice = await schemaPick.ask(t('save.rooms.title'), [t('save.rooms.text', { n: warnings.length })], rows,
-        [{ value: 'anyway', label: t('save.rooms.anyway'), primary: true }, { value: 'show', label: t('save.rooms.show') }, { value: 'cancel', label: t('dialog.cancel') }]);
+        [{ value: 'anyway', label: t('save.rooms.anyway'), primary: true }, { value: 'show', label: t('save.rooms.show') }, { value: 'cancel', label: t('dialog.cancel') }], host.leftOut?.block());
       if (choice === 'show') { showElements(warnings.map((w) => w.id), list[0]); status(t('save.rooms.shown', { n: warnings.length })); }
       else if (choice !== 'anyway') status(t('save.rooms.cancelled'));
       return { go: choice === 'anyway', warnings };

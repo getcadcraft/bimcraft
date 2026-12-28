@@ -57,6 +57,8 @@ export function cityjsonBuildings(d) {
     let lo = Infinity, hi = -Infinity;
     for (const s of surf) for (const p of s.pts) { if (p[2] < lo) lo = p[2]; if (p[2] > hi) hi = p[2]; }
     let ground = surf.filter((s) => s.type === 'GroundSurface');
+    // MW.1340: a storey part (floors, ceilings, inner walls) of a building that says its own ground is not a second mass
+    if (!ground.length && o.type === 'BuildingPart' && (o.parents || []).some((p) => objects[p]?.geometry?.some((x) => x.semantics?.surfaces?.some((k) => k.type === 'GroundSurface')))) continue;
     if (!ground.length) ground = surf.filter((s) => s.pts.every((p) => p[2] - lo < 50));
     if (!ground.length) { issue('nofootprint'); continue; }
     const flat = (s) => s.pts.map((p) => [Math.round(p[0]), Math.round(p[1])]);

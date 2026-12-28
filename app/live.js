@@ -26,6 +26,12 @@ import { pack, unpack, joinPageInvite } from './live-client.js';
 import { t } from './i18n.js';
 import { attachPresence, threeView } from './live-presence.js';
 import { threeFollow } from './live-follow.js';   // 0.9 ED.1: follow a view (the camera)
+import { viewOf, shown, merged, remainder, listing } from './party-live.js';   // MW.1639: private notes stay on this computer
+import { copyFor } from './party-copy.js';
+import { tw } from './party-words.js';
+import { readGuestSchedules } from './party-private.js';
+import { readResponsibilities } from './responsibilities.js';
+import { ModelWriter } from './model-write.js';
 
 export const SCHEMA = 1;
 export const ID_BASE = 1e9, ID_BLOCK = 1e7;
@@ -42,6 +48,16 @@ export function createLive(opts) {
   // ---- raw parameters ↔ wire values (cc-ifc's DERIVED is one frozen object; MessagePack carries plain data) ----------
   const enc = (v) => (v === DERIVED ? DER : Array.isArray(v) ? v.map(enc) : v);
   const dec = (v) => (v && typeof v === 'object' && !Array.isArray(v) && v.derived && Object.keys(v).length === 1 ? DERIVED : Array.isArray(v) ? v.map(dec) : v);
+  // MW.1639: what this window keeps to itself (party-live.js); a model with no party list shares everything, as before
+  function privacy() {
+    const f = file(), e = ed();
+    if (!f || !e?.W) return viewOf(null);
+    let parties = [], allOnly = false;
+    try { const w = new ModelWriter(e.W, e.api, e.mid); parties = readResponsibilities(w).parties.map((p) => p.id); allOnly = readGuestSchedules(w); } catch { /* a model without a project */ }
+    return parties.length ? viewOf(f, { parties, allOnly }) : viewOf(null);
+  }
+  let history = [], future = [], reverting = false;
+  const skip = new Set();   // the session's undo never takes back a step that touched a private note: this window does it
   const clone = (v) => (v === DERIVED ? v : Array.isArray(v) ? v.map(clone) : v && typeof v === 'object' ? { ...v } : v);
 
   /** The file's own writes, while an edit runs: the first time each line is touched, how it was before. */
@@ -76,37 +92,92 @@ export function createLive(opts) {
   }
 
   // ---- an edit of ours: open it, then send it when the editor records it ---------------------------------------------
-  function begin() { if (!step) step = { prev: new Map(), order: [] }; }
+  function begin() { if (!step) step = { prev: new Map(), order: [], view: privacy() }; }
   function end(label) {
     const s = step; step = null;
     const f = file();
     if (!s || !f || !client || !s.order.length) return;
     const ops = [], inv = [];
-    for (const id of s.order) {
-      const was = s.prev.get(id), now = f.has(id) && f.type(id) ? { t: f.type(id), p: f.params(id) } : null;
-      if (!was && !now) continue;
-      if (was && now && was.t === now.t && JSON.stringify(enc(was.p)) === JSON.stringify(enc(now.p))) continue;
-      ops.push(now ? { o: 'line', id, t: now.t, p: enc(now.p), ...(was ? {} : { n: 1 }) } : { o: 'gone', id });
-      inv.push(was ? { o: 'line', id, t: was.t, p: enc(was.p), ...(now ? {} : { n: 1 }) } : { o: 'gone', id });
+    const hb = s.view, ha = privacy();   // MW.1639: compared as the others see it, before and after
+    const flipped = [...hb.hidden].filter((id) => !ha.hidden.has(id)).concat([...ha.hidden].filter((id) => !hb.hidden.has(id)));
+    let ours = flipped.length > 0;
+    for (const id of new Set([...s.order, ...flipped, ...listing(f, new Set(flipped)), ...[hb.dates, ha.dates].filter((x) => x !== null)])) {
+      const now = f.has(id) && f.type(id) ? { t: f.type(id), p: f.params(id) } : null;
+      const was = s.prev.has(id) ? s.prev.get(id) : now;
+      if (hb.hidden.has(id) || ha.hidden.has(id)) ours = true;
+      const seenBefore = was && !hb.hidden.has(id) ? { t: was.t, p: shown(hb, id, was.p) } : null;
+      const seenNow = now && !ha.hidden.has(id) ? { t: now.t, p: shown(ha, id, now.p) } : null;
+      if (!seenBefore && !seenNow) continue;
+      if (seenBefore && seenNow && seenBefore.t === seenNow.t && JSON.stringify(enc(seenBefore.p)) === JSON.stringify(enc(seenNow.p))) continue;
+      ops.push(seenNow ? { o: 'line', id, t: seenNow.t, p: enc(seenNow.p), ...(seenBefore ? {} : { n: 1 }) } : { o: 'gone', id });
+      inv.push(seenBefore ? { o: 'line', id, t: seenBefore.t, p: enc(seenBefore.p), ...(seenNow ? {} : { n: 1 }) } : { o: 'gone', id });
+    }
+    const mark = { o: 'g', g: 's' + (++g) };
+    if (ours) skip.add(mark.g);
+    if (!reverting && (ours || ops.length)) {
+      history.push(ours ? { label: label || '', lines: s.order.map((id) => [id, s.prev.get(id), f.has(id) && f.type(id) ? { t: f.type(id), p: clone(f.params(id)) } : null]) } : null);
+      future = [];
     }
     if (!ops.length) return;
-    const mark = { o: 'g', g: 's' + (++g) };
     client.localChange({ label: label || '', ops: [mark, ...ops], inverse: [mark, ...inv.reverse()] });
+  }
+
+  /** MW.1639: puts this window's own private step back (or again), then tells the others what that changed for them. */
+  function revert(entry, back) {
+    const f = file();
+    if (!f) return false;
+    reverting = true;
+    begin();
+    try {
+      for (const [id, prev, after] of back ? [...entry.lines].reverse() : entry.lines) {
+        const from = back ? after : prev, to = back ? prev : after, here = f.has(id) && !!f.type(id);
+        if (!to) { if (here) f.remove(id); continue; }
+        if (!from || !here) { f.set(id, to.t, clone(to.p)); continue; }
+        const cur = f.params(id);
+        f.set(id, to.t, to.p.map((x, i) => {
+          if (!Array.isArray(x) || !Array.isArray(cur[i]) || !Array.isArray(from.p[i])) return clone(x);
+          const key = (y) => JSON.stringify(enc(y)), was = new Set(from.p[i].map(key)), will = new Set(x.map(key));
+          const out = cur[i].filter((y) => !was.has(key(y)) || will.has(key(y))), have = new Set(out.map(key));   // what others added stays
+          return [...out, ...x.filter((y) => !was.has(key(y)) && !have.has(key(y)))].map(clone);
+        }));
+      }
+    } finally { end(entry.label); reverting = false; }
+    const e = ed();
+    e?.reindex?.();
+    try { e?.api.dirty?.(e.mid); } catch { /* web-ifc */ }
+    queueRefresh(true);
+    return true;
+  }
+  /** → true when the step to take back (again) was a private one and is done here; false: the session's own undo / redo. */
+  function localStep(back) {
+    const from = back ? history : future, to = back ? future : history;
+    if (!from.length) return false;
+    const entry = from.pop();
+    to.push(entry);
+    if (entry) return revert(entry, back);
+    if (skip.size) for (const k of ['undoStack', 'redoStack']) if (client?.[k]) client[k] = client[k].filter((x) => !skip.has(x.ops?.[0]?.g));
+    return false;
   }
 
   // ---- someone else's lines --------------------------------------------------------------------------------------------
   function applyOps(ops) {
     const f = file();
     if (!f || waiting) { buffer.push(ops); return; }
+    const v = privacy();   // MW.1639
     applying = true;
     let geometry = false;
     try {
       for (const op of ops) {
+        if (v.hidden.has(op.id)) continue;   // a line this window keeps to itself is never written or removed from outside
         if (op.o === 'line') {
-          const p = dec(op.p);
+          const p = merged(f, v, op.id, dec(op.p));
           if (!geometry) geometry = needsGeometry(f, op.id, op.t, p);
           f.set(op.id, op.t, p);
-        } else if (op.o === 'gone') { f.remove(op.id); geometry = true; }
+        } else if (op.o === 'gone') {
+          const rest = remainder(f, v, op.id);
+          if (rest) f.set(op.id, f.type(op.id), rest); else f.remove(op.id);
+          geometry = true;
+        }
       }
     } finally {
       applying = false;
@@ -137,7 +208,8 @@ export function createLive(opts) {
     if (op.o === 'g') return op;
     if (op.o !== 'line' && op.o !== 'gone') return null;
     // a removal comes back as a line created again (n); a rewrite as the line it was
-    return f.has(op.id) && f.type(op.id) ? { o: 'line', id: op.id, t: f.type(op.id), p: enc(clone(f.params(op.id))), ...(op.o === 'gone' ? { n: 1 } : {}) } : { o: 'gone', id: op.id };
+    const v = privacy();
+    return f.has(op.id) && f.type(op.id) && !v.hidden.has(op.id) ? { o: 'line', id: op.id, t: f.type(op.id), p: enc(clone(shown(v, op.id, f.params(op.id)))), ...(op.o === 'gone' ? { n: 1 } : {}) } : { o: 'gone', id: op.id };
   }
 
   function touched(ops) {
@@ -209,7 +281,14 @@ export function createLive(opts) {
       if (!any) return null;
       return { sheet, box: null, tags: [...tags].slice(0, 8) };
     },
-    snapshot() { const e = ed(); return pack({ v: SCHEMA, name: opts.name?.() || 'model.ifc', bytes: e.save() }); },
+    snapshot() {
+      const e = ed(), v = privacy();
+      let bytes = e.save();
+      // MW.1639: a model with a party list is sent without any private note (and without the earlier copies kept in it)
+      if (v.parties.length) bytes = copyFor({ WebIFC: e.W, api: e.api }, bytes, '', { schedules: v.allOnly ? 'everyone' : 'all' }).bytes;
+      return pack({ v: SCHEMA, name: opts.name?.() || 'model.ifc', bytes });
+    },
+    localStep,
     load(bytes) {
       const s = unpack(bytes);
       if (!s || s.v !== SCHEMA || !(s.bytes instanceof Uint8Array)) throw new Error('live snapshot: unknown format');   // i18n-ignore (protocol)
@@ -230,9 +309,9 @@ export function createLive(opts) {
     recorded(label) { end(label); },
     begin,
     get busy() { return waiting; },
-    hash() { const f = file(); if (!f) return ''; const lines = []; for (const id of f.ids()) lines.push(id + '=' + f.type(id) + JSON.stringify(enc(f.params(id)))); return lines.sort().join('\n'); },
+    hash() { const f = file(); if (!f) return ''; const v = privacy(), lines = []; for (const id of f.ids()) if (!v.hidden.has(id)) lines.push(id + '=' + f.type(id) + JSON.stringify(enc(shown(v, id, f.params(id))))); return lines.sort().join('\n'); },
     bind(c) {
-      client = c;
+      client = c; history = []; future = []; skip.clear();
       c.on('welcome', () => claimIds());
       hook(file());
       return live;
@@ -259,8 +338,8 @@ export function watchEditor(getEditor, a, client) {
     }
     e.record = function (c) { const r = orig.record.call(e, c); a.recorded(c && (c.label || (c.kind === 'attr' ? c.attr : c.propName) || c.kind)); return r; };
     const top = (st) => (st.length ? st[st.length - 1].label || '' : '');
-    e.undo = () => { const l = top(client.undoStack); return client.undo() ? { kind: 'live', label: l, journal: [] } : null; };
-    e.redo = () => { const l = top(client.redoStack); return client.redo() ? { kind: 'live', label: l, journal: [] } : null; };
+    e.undo = () => { if (a.localStep(true)) return { kind: 'live', label: '', journal: [] }; const l = top(client.undoStack); return client.undo() ? { kind: 'live', label: l, journal: [] } : null; };
+    e.redo = () => { if (a.localStep(false)) return { kind: 'live', label: '', journal: [] }; const l = top(client.redoStack); return client.redo() ? { kind: 'live', label: l, journal: [] } : null; };
     e.__live = orig;
     wrapped = e;
     return e;
@@ -270,6 +349,20 @@ export function watchEditor(getEditor, a, client) {
   a.onLoaded = wrap;
   const timer = setInterval(wrap, 500);   // a new model opened some other way: its editor gets the hooks
   return { wrap, stop: () => { clearInterval(timer); a.onLoaded = null; unwrap(); } };
+}
+
+/** MW.1599: the walking figures of the session, loaded in the page only (they draw with three.js). → the function that takes them away. */
+function walkFigures(client, app) {
+  let off = null, gone = false;
+  import('./walk-figures.js').then((m) => { if (!gone) off = m.mountWalkFigures(client, app); }, (e) => console.error(e));   // i18n-ignore
+  return () => { gone = true; off?.(); };
+}
+
+/** MW.1600: vehicles driven in the session, loaded in the page only. → the function that takes them away. */
+function driveLive(client, app) {
+  let off = null, gone = false;
+  import('./walk-drive.js').then((m) => { if (!gone) off = m.mountDriveLive(client, app); }, (e) => console.error(e));   // i18n-ignore
+  return () => { gone = true; off?.(); };
 }
 
 /** Studio's entry point: the adapter for the IFC model open in this window (window.bimcraftLive), or null. */
@@ -291,12 +384,14 @@ export function createLiveAdapter({ host } = {}) {
         app.live = a;
         offs = [
           attachPresence(c, a, presenceView(app), { t }),
+          walkFigures(c, app),   // MW.1599: the walking people as figures
+          driveLive(c, app),     // MW.1600: the vehicles others drive
           c.on('refused', (r) => say(t(r.reason === 'locked' ? 'live.refused.locked' : r.reason === 'role' ? 'live.refused.role' : 'live.refused', { what: r.label || '', name: r.byName || t('live.someone') }))),
           c.on('undo-skipped', (r) => say(t('live.undo_skipped', { what: r.label || '', name: r.byName || t('live.someone') }))),
           c.on('ended', () => say(t('live.ended'))),
           c.on('status', ({ status, first }) => {
       // a drop that heals within a moment (or the socket closing as the host ends) is not worth a message
-      if (status === 'live') { if (first !== false || c.toldDrop) say(t('live.status.live')); c.toldDrop = false; }
+      if (status === 'live') { if (first !== false || c.toldDrop) say(t('live.status.live') + ' ' + tw('party.live.note')); c.toldDrop = false; }
       else if (status === 'reconnecting') setTimeout(() => { if (c.status === 'reconnecting') { c.toldDrop = true; say(t('live.status.reconnecting')); } }, 1500);
       else if (status === 'waiting') say(t('live.status.waiting'));
     }),
@@ -327,6 +422,7 @@ export function presenceView(app) {
   });
   return {
     get el() { return v() && v().canvas; },
+    figure: (c) => !!app.figures?.has(c) || !!app.drive?.has(c),   // MW.1600: a driver sits in their vehicle   // MW.1599: a walking person is a figure, not a camera mark
     toModel: tv.toModel, toScreen: tv.toScreen,
     ...threeFollow({ camera: () => v() && v().camera, controls: () => v() && v().controls, scale: 1, render: () => { const x = v(); if (x && x.render) x.render(); } }),   // 0.9 ED.1
     selection: () => {

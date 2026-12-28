@@ -4,6 +4,8 @@
  * mountAddonsWire(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { toViewer, fromViewer } from './ifc-place.js';
+import { lookCommand } from './view-lamps.js';   // MW.1767
 import { startAddons } from './addons/bimcraft-api.js';
 import { saveTarget } from './save-target.js';   // MW.969: api.app.saveTarget
 import { mountPlanPick } from './plan-pick-ui.js';   // 0.12.1 DOME.19: api.planPick
@@ -42,7 +44,7 @@ export function mountAddonsWire(ctx) {
   // 2026-11-25 (WN.16): the shell's loader tag only keeps BimCraft's own loader from starting when that tag is BimCraft's. Inside SuperCad Studio the tag is Super's own
   // (app supercadcraft), and the old test (any tag) left a mounted BimCraft with no loader at all: its add-ons were never listed or switchable there.
   const shellTagIsMine = (() => { try { const tg = document.getElementById('cc-addons'); return !!tg && JSON.parse(tg.textContent || '{}').app === 'bimcraft'; } catch (e) { return !!document.getElementById('cc-addons'); } })();
-  if (!shellTagIsMine) startAddons({
+  if (!shellTagIsMine && !document.body.classList.contains('embed-frame')) startAddons({   // MW.1214, MW.1673: no add-on runs in a frame
     editor: () => (ST.mode === 'ifc' ? ST.editor : null),
     model: () => (ST.mode === 'ifc' && ST.model ? ST.ifc : null),
     loadResult: () => (ST.mode === 'ifc' && ST.model ? ST.model : null),   // 0.11 SU.1816: the batches, for api.model.triangles
@@ -66,6 +68,50 @@ export function mountAddonsWire(ctx) {
     afterEdit: (label) => { tagLast(label); afterEdit(); },
     versionOf: (id) => { try { return window.ccAddonsFile?.stamp({}, [id])?.addons?.[id] || ''; } catch (e) { return ''; } },   // 0.8 AL.6: the account's version of the add-on, else its manifest's
     planPick,
+    // MW.1684 (api.walk, walk-game-view.js): the 3D view, the model and the places of its axes
+    walkEnv: {
+      viewer: () => ST.viewer,
+      editor: () => (ST.mode === 'ifc' && ST.model ? ST.editor : null),
+      coordMatrix: () => ctx.coordMatrix(),
+      toWorld: (p) => ctx.toWorld(p),
+      toLocal: (p) => ctx.toLocal(p),
+      look: (spec) => { if (!ST.viewer || ST.mode !== 'ifc' || !ST.model) throw new Error('look: open an IFC model first'); return lookCommand(ST.viewer, spec); },   // MW.1767: api.walk.look
+    },
+    // FX.1355 (api.model.zoneCells): an add-on's flat coloured cells over the 3D view; corners in the model's own mm
+    zoneCells: (cells, layer) => {
+      if (!ST.viewer || ST.mode !== 'ifc' || !ST.model) return false;
+      if (cells?.length) ST.modelUi?.need3d?.();
+      const C = ctx.coordMatrix();
+      ST.viewer.setZoneCells(cells?.length ? cells.map((c) => ({ color: c.color, label: c.label, pts: c.pts.map((p) => ctx.toWorld(toViewer(C, p))) })) : null, layer);
+      return true;
+    },
+    // FX.1355 (api.model.flowPaths): moving air along an add-on's paths; points in the model's own mm
+    flowPaths: (paths, layer) => {
+      if (!ST.viewer || ST.mode !== 'ifc' || !ST.model) return false;
+      if (paths?.length) ST.modelUi?.need3d?.();
+      const C = ctx.coordMatrix();
+      ST.viewer.setFlowPaths(paths?.length ? paths.map((p) => p.map((q) => [...ctx.toWorld(toViewer(C, q)), q[3], q[4]])) : null, layer);
+      return true;
+    },
+    // MW.1500 (api.model.pickPoint): the next click on the 3D view → { point, normal } in the model's own mm; Esc or a new pick ends it with null
+    pickPoint: ({ signal } = {}) => new Promise((resolve) => {
+      const v = ST.viewer;
+      if (!v || ST.mode !== 'ifc' || !ST.model || signal?.aborted) { resolve(null); return; }
+      ST.modelUi?.need3d?.();
+      const end = (hit) => { if (v.walkPick === take) v.walkPick = null; document.removeEventListener('keydown', key, true); signal?.removeEventListener('abort', off); resolve(hit); };
+      const off = () => end(null);
+      const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(null); } };
+      const take = (point, hit) => {
+        if (!point || !hit) return;   // a click beside the model: keep waiting
+        const C = ctx.coordMatrix(), at = fromViewer(C, ctx.toLocal(point));
+        let normal = null;
+        if (hit.normal) { const q = fromViewer(C, ctx.toLocal(point.map((x, i) => x + hit.normal[i]))); const d = q.map((x, i) => x - at[i]), l = Math.hypot(...d); if (l > 0) normal = d.map((x) => x / l); }
+        end({ point: at, normal });
+      };
+      v.walkPick = take;
+      document.addEventListener('keydown', key, true);
+      signal?.addEventListener('abort', off);
+    }),
     write: addonWrite,   // 0.7 API 1.1 (mep-07): model.write, one undo step through the Draw module
     draw: addonDraw ? {   // api.draw (PR getcadcraft/bimcraft#22): the assistant's Draw tools for an add-on with the "draw" permission
       ed: () => (ST.mode === 'ifc' ? ST.editor : null),
@@ -74,6 +120,7 @@ export function mountAddonsWire(ctx) {
     appEnv: addonDraw ? {   // api.app (MW.969): plan views, sheets, schedules and files for an add-on with "views" or "export"
       tools: () => ST.appTools || [],
       sheetsPdf: (ids) => addonDraw.ask('issueSheetsPdf', ids),
+      sheetFacts: (sheet) => addonDraw.ask('sheetFacts', sheet),
       schedules: () => addonDraw.schedules(),
       units: () => addonDraw.units(),
       fileName: () => ST.ifcName,
@@ -97,7 +144,7 @@ export function mountAddonsWire(ctx) {
 
   // The docked-ribbon workspace (Doc's F28; Settings › Global › Layout › Workspace). Both startup paths call this same mount
   // after every extension is installed; workspace.js switches itself on when it is the chosen layout.
-  if (ST.modelUi && ST.planViews) {
+  if (ST.modelUi && ST.planViews && (!document.body.classList.contains('embed-look') || document.body.classList.contains('embed-can-edit'))) {   // MW.1214: no ribbon or saved layout in a frame that only looks (MW.1673: one that can switch to edit has them, hidden while it looks)
     ST.coreCommands = createCommands({
       t,
       state: () => ST.workspace?.state() || {
@@ -117,6 +164,7 @@ export function mountAddonsWire(ctx) {
         range: () => ST.workspace.openRange(),
         detail: (detail) => ST.workspace.setSettings({ detail }), scale: (scale) => ST.workspace.setSettings({ scale }),
         fit: () => ST.workspace.fit(),
+        visibility: () => ST.workspace.visibility(), templates: () => ST.workspace.templates(),
         wall: async () => {   // owner 2026-12-04: from the 3D view (a new building, an opened file) the lowest floor plan opens first, then the wall starts
           if (ST.workspace.state().view?.kind !== 'plan') { ST.workspace.activatePlan(); await new Promise((r) => requestAnimationFrame(() => r())); }
           ST.workspace.startWall();

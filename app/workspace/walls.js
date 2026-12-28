@@ -7,6 +7,9 @@ import { assertAssembliesEditable } from '../wall-assemblies.js';
 import { readMaterials } from '../project-materials.js';
 import { fmtLen } from '../model-units.js';
 import { placementReference } from '../wall-placement.js';
+import { hasCore } from '../wall-assemblies.js';
+import { CORELESS_LINE } from '../model-walls.js';
+import { nc } from '../assembly-words.js';
 
 export const INSTANCE_WALL_FIELDS = '[data-mp-type], [data-mp-assembly], [data-mp-just], [data-mp-top], [data-mp-height], [data-mp-base], [data-mp-flipside]';
 const locationChoices = ['center', 'coreCenter', 'outside', 'inside', 'coreExterior', 'coreInterior'];   // text ws.loc.<value>
@@ -39,6 +42,20 @@ export function mountWallWorkflow({ root, A, commands, defaults, unitsHost, opti
     if (!homes.has(element)) { const home = document.createComment('F28-B bound control home'); element.before(home); homes.set(element, home); }   // i18n-ignore: a comment node
     parent.insertBefore(element, before);
   }
+  // The location line list: a type with no core offers no core line, and one already chosen gives way to the finish line on its side.
+  const lineName = (value) => T('ws.loc.' + value.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()));
+  function lines(type) {
+    const coreless = !!type && !hasCore(type), list = coreless ? locationChoices.filter((v) => !CORELESS_LINE[v]) : locationChoices;
+    if (coreless && CORELESS_LINE[A.S.wall.reference]) {
+      const next = { coreCenter: 'center', coreExterior: 'outside', coreInterior: 'inside' }[A.S.wall.reference];
+      A.S.wall.reference = next; status(nc('wall.nocore.switched', { line: lineName(next) }));
+    }
+    if (ui.reference.dataset.coreless !== String(coreless) || !ui.reference.querySelector('[value="coreCenter"], [data-nocore]')) {
+      ui.reference.dataset.coreless = String(coreless);
+      ui.reference.replaceChildren(...list.map((value) => node('option', { value }, lineName(value))), ...(coreless ? [node('option', { value: '', disabled: true, 'data-nocore': '' }, nc('wall.nocore.lines'))] : []));
+    }
+    if (ui.reference.value !== A.S.wall.reference) ui.reference.value = A.S.wall.reference;
+  }
   function metadata() {
     const selected = wallSelection(A.S.data, A.selectedKeys(), A.kb(), A.S.tool);
     if (validationEditor !== A.ed() || validationData !== A.S.data) {
@@ -49,20 +66,26 @@ export function mountWallWorkflow({ root, A, commands, defaults, unitsHost, opti
     let reason = placementError;
     if (!reason && A.ed()) try {
       if (placementKey !== A.S.wall.typeKey) { placementKey = A.S.wall.typeKey; placementType = wallType(placementKey, writer()); }
+      if (mounted) lines(placementType);
       placementReference(A.S.wall.reference, placementType, A.S.wall.side);
     } catch (e) { reason = e.message; }
     return { ...selected, placementError: reason };
   }
+  // The type list's own change handler runs around this one: read the new type a moment later, and redo the location line list for it.
+  ui.type?.addEventListener('change', () => setTimeout(() => {
+    if (!mounted || !A.ed()) return;
+    try { lines(wallType(A.S.wall.typeKey, writer())); placementKey = null; } catch (e) { console.error(e); }
+  }, 0));
   function setActive(on) {
     if (on === mounted) return;
     mounted = on;
     if (on) {
       move(ui.row, slot); move(typeField, defaults, edit); move(ui.typedRow, slot); move(ui.units, unitsLabel);
-      ui.reference.replaceChildren(...locationChoices.map((value) => node('option', { value }, T('ws.loc.' + value.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())))));
-      ui.reference.value = A.S.wall.reference;
+      delete ui.reference.dataset.coreless; ui.reference.replaceChildren(); lines(null);
       ui.shape.querySelector('[value="arc"]').disabled = true;
       ui.shape.disabled = true; ui.shape.title = T('ws.wall.straight');
     } else {
+      ui.reference.querySelector('[data-nocore]')?.remove();
       for (const [element, home] of [...homes].reverse()) if (home.parentNode) { home.after(element); home.remove(); }
       homes.clear(); ui.shape.querySelector('[value="arc"]').disabled = originalShape.arcDisabled; ui.shape.disabled = originalShape.disabled; ui.shape.title = originalShape.title;
       Object.assign(ui.top.querySelector('[value="level"]'), originalTop);
@@ -116,7 +139,7 @@ export function mountWallWorkflow({ root, A, commands, defaults, unitsHost, opti
   }
   function key(event) {
     if (!mounted || A.S.tool !== 'wall' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isTextEntry(event.target) || document.querySelector('dialog[open]')) return;
-    if (/^[0-9@'"<.,\-\/]$/.test(event.key)) { event.preventDefault(); A.workspaceTyped(event.key); }
+    if (/^[0-9@'"<.,\-\/+(]$/.test(event.key)) { event.preventDefault(); A.workspaceTyped(event.key); }
   }
   root.addEventListener('click', e => {
     if (!mounted) return;

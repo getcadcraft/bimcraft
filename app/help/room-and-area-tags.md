@@ -3,7 +3,7 @@ title: Room and area tags
 summary: Put a tag with the number, name and area on a room or an area. The tag follows it and is sized by its height on paper.
 section: tasks
 order: 36
-keywords: tag, room tag, area tag, tag room, tag area, tag all, tag all untagged, frame, tag shape, box, circle, hexagon, pill, label, text height, paper height, annotation
+keywords: arrange room tags, keep tags I moved, leader, clashing tags, overlapping tags, tag, room tag, area tag, tag room, tag area, tag all, tag all untagged, frame, tag shape, box, circle, hexagon, pill, label, text height, paper height, annotation
 ---
 
 ## What you'll do
@@ -19,9 +19,39 @@ Tag rooms and areas one by one or all at once, and move a tag where it reads wel
 ## Steps
 
 1. Choose {{ui:Tag Room}} and click in a room, where the tag should sit.
-2. Or press {{ui:Tag all untagged}} in the row: every room on this level that has no tag gets one, in its middle. It is one undo step.
+2. Or press {{ui:Tag all untagged}} in the row: every room on this level that has no tag gets one, in its middle or, when the middle is taken, at the nearest clear spot (see [Arrange room tags](topic:room-and-area-tags#arrange-room-tags)). It is one undo step.
 3. To move a tag, pick it with Select and drag it. Properties has {{ui:Put it back in the middle}}.
 4. {{ui:Tag Area}} works the same way for areas.
+
+## Arrange room tags
+
+{{ui:Arrange room tags}}, beside {{ui:Tag all untagged}} in the {{ui:Tag Room}} row, moves every room tag of this level to a clear spot, in one undo step.
+
+- A tag stays in its room where it can: its box clears the walls, the holes in the floor, furniture and fixtures placed from families, equipment, and the other tags. It goes as near the middle of the room as it can, so a tag that is already clear there does not move.
+- A room too small for its tag gets the tag in a neighboring room or outside the walls, with a leader: a line from the tag to a dot in its room. The leader is drawn on sheets, printed, written to PDF and kept in the IFC file.
+- The line at the bottom says how many tags there are, how many moved, how many have a leader and how many could not be placed (those stay where they were).
+- Tags you moved yourself are moved too. Tick {{ui:Keep tags I moved}} to leave them where you put them.
+- The places are worked out for the view's scale as it is now, because a tag is bigger in the model at 1:100 than at 1:50. Run it again after you change the scale.
+- The tags are arranged when you ask, not all the time: run it again after you move walls or furniture.
+- Columns standing inside a room, and items placed from the Library without a family, are not seen, so check the plan around them.
+
+Dragging a tag with a leader keeps the leader. {{ui:Put it back in the middle}} removes it.
+
+## Line up tags and straighten leaders
+
+Several tags can be tidied in one step. This works for room tags, area tags, door, window and wall marks and text notes on a plan.
+
+1. Pick the first tag, then {{key:Ctrl}} or {{key:Shift}} click the others. A window drawn on empty paper round tags only picks them as well ({{key:Shift}} drag).
+2. Right-click one of them for {{ui:Align}}, {{ui:Distribute}} and {{ui:Straighten leaders}}. They are also in the {{ui:Modify}} and {{ui:Annotate}} menus and under their usual keys.
+
+- {{ui:Align}} and {{ui:Distribute}} use the boxes of the tags as drawn at the view's scale. Left, right, top and bottom are those of the screen, on a turned plan too.
+- {{ui:Straighten leaders}} moves each picked tag the shortest way so that its leader runs level, upright or at 45 degrees on the screen. The status line says how many were straightened and how many tags have no leader.
+- Drag a tag that has a leader and it catches when the leader is within a few pixels of level, upright or 45 degrees, with a faint guide line. Hold {{key:Alt}} to move freely. Several picked tags dragged together keep their spacing.
+- The arrow keys move the picked tags by 1 mm on paper at the view's scale, {{key:Shift}} by 10 mm. Presses in quick succession are one Undo step.
+- Each command is one Undo step, also for a mixed pick of tags and elements.
+- A tag you moved this way counts as moved by hand, so {{ui:Arrange room tags}} with **Keep tags I moved** ticked leaves it. A room tag pushed out of its room gets a leader to the room.
+
+In sections, elevations and saved 3D views, the marks can be picked and tidied the same way.
 
 ## What a tag does
 
@@ -66,7 +96,7 @@ The choice is saved in the project file. Frames are drawn on the plan and on she
 
 ## Not built yet
 
-- Tag shapes drawn by you, and a leader line. The shapes are the project's choice, not drawn one by one.
+- Tag shapes drawn by you, and a leader you draw yourself (Arrange room tags draws its own). The shapes are the project's choice, not drawn one by one.
 - Tags on walls are a separate tool (see the tag styles of the sheets).
 
 See also [Rooms and room separators](topic:rooms-and-separators).

@@ -223,6 +223,50 @@ clear_opening = width - 100 mm
 {{/each}}
 `;
 
+// Text packs (doc-textpack.js): an example template whose titles and standing texts come from the pack beside it. The Spanish is a sample to review.
+const ROOM_SHEET = `# {{text title}}
+
+{{text project}}: {{project}}. {{text issued}}: {{date}}.
+
+{{text intro}}
+
+## {{text rooms}}
+
+| {{text room}} | {{text floor}} |
+|---|---|
+{{#each IfcSpace}}| {{name}} | {{storey}} |
+{{else}}| — | |
+{{/each}}
+
+## {{text quantities}}
+
+- {{text rooms}}: {{count IfcSpace}}
+- {{text doors}}: {{count IfcDoor}}
+- {{text windows}}: {{count IfcWindow}}
+- {{text wallarea}}: {{sum IfcWall NetSideArea}}
+
+{{text closing}}
+`;
+
+const pair = (en, es) => ({ en, es });
+const ROOM_PACK = JSON.stringify({
+  format: 'cadcraft-text-pack', version: 1, name: 'Room data sheet (the Spanish is an example to review)', languages: ['en', 'es'],
+  texts: {
+    title: pair('Room data sheet', 'Ficha de datos de locales'),
+    project: pair('Project', 'Proyecto'),
+    issued: pair('Issued', 'Fecha de emisión'),
+    intro: pair('The rooms and the main quantities are read from the model. **Check them on site before ordering.**', 'Los locales y las mediciones principales se leen del modelo. **Compruébelos en obra antes de hacer pedidos.**'),
+    rooms: pair('Rooms', 'Locales'),
+    room: pair('Room', 'Local'),
+    floor: pair('Floor', 'Planta'),
+    quantities: pair('Quantities', 'Mediciones'),
+    doors: pair('Doors', 'Puertas'),
+    windows: pair('Windows', 'Ventanas'),
+    wallarea: pair('Net wall area', 'Superficie neta de muros'),
+    closing: pair('This sheet is a summary; the drawings and the specification govern.', 'Esta ficha es un resumen; prevalecen los planos y el pliego de condiciones.'),
+  },
+}, null, 2);
+
 export const TEMPLATES = [
   { id: 'doors', name: 'sx.su889.tpl.doors', trade: 'sx.su889.trade.joinery', tags: [TEMPLATE_TAGS.doorFinish, TEMPLATE_TAGS.fire, TEMPLATE_TAGS.hardware], text: DOORS },
   { id: 'walls', name: 'sx.su889.tpl.walls', trade: 'sx.su889.trade.finishes', tags: [TEMPLATE_TAGS.wallFinish, TEMPLATE_TAGS.lining, TEMPLATE_TAGS.fire], text: WALLS },
@@ -230,6 +274,7 @@ export const TEMPLATES = [
   { id: 'spec', name: 'sx.su889.tpl.spec', trade: 'sx.su889.trade.working', tags: [], text: SPECIFICATION },
   { id: 'clientpack', name: 'sx.su889.tpl.clientpack', trade: 'sx.su889.trade.presentation', tags: [], text: CLIENT_PACK },
   { id: 'stagereport', name: 'sx.su889.tpl.stagereport', trade: 'sx.su889.trade.presentation', tags: [], text: STAGE_REPORT },
+  { id: 'roomsheet2lang', name: 'sx.su889.tpl.roomsheet2', trade: 'sx.su889.trade.presentation', tags: [], text: ROOM_SHEET, pack: ROOM_PACK },
   { id: 'calcexample', name: 'sx.su889.tpl.calcexample', trade: 'sx.su889.trade.working', tags: [], text: CALC_EXAMPLE },   // FX.615
 ];
 

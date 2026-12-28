@@ -26,11 +26,13 @@ import { ToolError } from './host.js';
 import { ModelWriter } from './model-write.js';
 import { snapshotModel } from './model-ops.js';
 import { readRuns, carrierOf, setRunSizes, elementByGuid, setRunSlope, planReslope, reslopeDrains, runVertices } from './mep-model.js';
+import { calcHydronic } from './mep/hydronic-model.js';   // MW.1587
 import { calcPipes, calcDucts, calcCarriers, calcLighting, setLoad, setPhotometry, placeCarrier, CURVES } from './mep-calc.js';
 import { parseCablesCsv, conduitSizes, CONDUIT_TYPES } from './mep/carrier.js';
 import { ROOMS_FROM, roomsOrThrow } from './link-agents.js';   // 0.12 FX.481 (/suggest #1990): rooms from the loaded linked models
 import { loadedLinks } from './link-source.js';
 import { t } from './i18n.js';
+import { stockTools } from './mep-stock-agents.js';   // s-3359: the pipe cut plan and purchasing list
 import { fanTools } from './mep-fan-agents.js';   // FX.1215: the fan's working point, the balancing table and duct heat, beside ducts_check
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
@@ -103,6 +105,23 @@ export function mepTools(env) {
       },
     },
     {
+      name: 'hydronic_check', group: 'read', untrusted: true, title: 'Size heating and chilled water pipes',
+      description: 'Sizes the two-pipe heating (hhw) or chilled water (chw) pipes from terminal outputs or room loads: flows, proposed sizes, index run, pump duty, balancing.',
+      inputSchema: obj({
+        system: { type: 'string', enum: ['hhw', 'chw'], description: 'hhw heating, chw chilled water.' },
+        supplyC: num('Flow temperature, Celsius.', 0, 100), returnC: num('Return temperature, Celsius.', 0, 100),
+      }, ['system']),
+      run: (a) => {
+        const rooms = globalThis.bimcraftDesignLoads?.(W()) || [];
+        const r = calcHydronic(W(), { system: a.system, rooms, settings: { supply: a.supplyC, ret: a.returnC } });
+        if (!r.ok) failed(r, ['Draw flow and return pipes of system ' + a.system + ' from a boiler or chiller to the units.']);
+        return { system: a.system, note: 'Designer is responsible for confirming values',
+          pipes: r.pipes.slice(0, LIMIT).map((p) => ({ run: p.guid, leg: p.leg, flowLps: r1(p.flowLps * 100) / 100, size: p.size, proposed: p.proposed })),
+          circuits: r.circuits.slice(0, LIMIT).map((c) => ({ name: c.name, outputW: Math.round(c.outputW), lossKpa: r1(c.totalKpa), surplusKpa: r1(c.surplusKpa), index: c.index })),
+          pump: { flowLps: Math.round(r.pump.lps * 1000) / 1000, headKpa: r1(r.pump.headKpa) }, undecided: r.undecided.map((u) => u.id), notes: r.notes.map((n) => n.key) };
+      },
+    },
+    {
       name: 'ducts_check', group: 'read', untrusted: true, title: 'Check duct sizes',
       description: 'Sizes a duct network by equal friction or velocity: airflow per piece from the terminals, velocity, friction, fitting losses, the critical path, the damper excess at each terminal and the fan pressure, with Problems and proposed sizes. Terminal airflows come from loads_set on diffusers and grilles or from terminals. On return, exhaust and outside-air systems the source is found at the fan or air handler inlet and the grilles are the terminals.',
       inputSchema: obj({
@@ -140,6 +159,42 @@ export function mepTools(env) {
         if (!r.ok) failed(r, ['Draw trays or conduits with carrier_add first.']);
         return { cables: parsed.cables.length, rowErrors: parsed.errors, fills: r.fills.map((f) => ({ run: f.run, kind: f.kind, label: f.label, cables: f.cables, pct: r1(f.fill.pct), limitPct: f.fill.limitPct, ok: f.fill.ok, biggerConduit: f.bigger?.size })),
           scheduleCsv: r.csv.slice(0, 40000), problems: problemsOut(r.problems), proposals: proposalsOut(r.proposals) };
+      },
+    },
+    {
+      name: 'cable_path_get', group: 'read', untrusted: true, title: 'Read the path of a routed cable',
+      description: 'The path a cable takes through the cable trays and conduits of the model, worked out on the model as it is now: the carriers in order, the points from the first end to the second (millimeters), the bends with their angle and the length along each carrier. Give tag, or all: true for every cable of the list. The cable list is cablesCsv, or the list typed in Calculations > Cables when left out. A cable with no route answers found: false with the reason.',
+      inputSchema: obj({
+        tag: { type: 'string', description: 'The cable\'s tag in the list.', minLength: 1, maxLength: 40 },
+        all: { type: 'boolean', description: 'Every cable of the list, at most 200.' },
+        cablesCsv: { type: 'string', description: 'Cables as CSV, as carriers_check takes them; left out, the list in the Cables panel.', minLength: 10, maxLength: 200000 },
+      }),
+      run: (a) => {
+        if (!a.all && !a.tag) throw new ToolError('invalid_argument', 'Give tag, or all: true.', { next: ['Call cable_path_get with the cable\'s tag.'] });
+        const text = a.cablesCsv ?? env.cablesCsv?.() ?? (typeof window !== 'undefined' ? window.bimcraftMepCalc?.state.cables.csv : '') ?? '';
+        const parsed = parseCablesCsv(text);
+        if (!parsed.cables.length) throw new ToolError('invalid_argument', 'The cable list has no valid rows.', { next: ['Type the list in Calculations > Cables, or give cablesCsv with a header row such as "tag,od,n,from,to".'] });
+        const chosen = a.all ? parsed.cables.slice(0, 200) : parsed.cables.filter((c) => c.tag === a.tag);
+        if (!chosen.length) throw new ToolError('not_found', 'No cable with the tag ' + a.tag + ' in the list.', { next: ['Tags in the list: ' + parsed.cables.slice(0, 20).map((c) => c.tag).join(', ') + '.'] });
+        const r = calcCarriers(W(), { cables: chosen });
+        if (!r.ok) failed(r, ['Draw trays or conduits with carrier_add first.']);
+        const mm = (x) => Math.round(x * 10) / 10, xyz = (p) => ({ x: mm(p[0]), y: mm(p[1]), z: mm(p[2]) });
+        let room = 5000, cut = false;   // points per answer
+        const one = (c) => {
+          const route = r.routes.get(c.tag), path = r.paths.get(c.tag), row = r.rows.find((x) => x.tag === c.tag);
+          if (!path) return { tag: c.tag, found: false, why: route.why, reason: row.note };
+          const points = path.points.slice(0, room);
+          room -= points.length;
+          if (points.length < path.points.length) cut = true;
+          return { tag: c.tag, found: true, length_mm: mm(route.lengthMm), schedule_length_m: row.lengthM, hops_mm: mm(path.hopsMm),
+            carriers: path.runs.map((x) => x.run),
+            runs: path.runs.map((x) => ({ run: x.run, ...r.runKind.get(x.run), length_mm: mm(x.mm) })),
+            points: points.map((q) => ({ ...xyz(q.p), ...(q.hop ? { hop: true } : {}) })),
+            bends: path.bends.map((b) => ({ ...xyz(b.p), angle_deg: mm(b.angleDeg) })) };
+        };
+        if (!a.all) { const out = one(chosen[0]); return { ...out, ...(cut ? { cut } : {}) }; }
+        const cables = chosen.map(one);
+        return { total: parsed.cables.length, returned: cables.length, cables, ...(cut || parsed.cables.length > cables.length ? { cut: true } : {}) };
       },
     },
     {
@@ -308,6 +363,7 @@ export function mepTools(env) {
       },
     },
     ...fanTools({ W, ToolError, failed, problemsOut, notesOut }),
+    ...stockTools({ W, ToolError, edit }),
   ];
 }
 void carrierOf;

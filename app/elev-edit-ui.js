@@ -24,8 +24,11 @@
  * bounds(b), draw(kit), down(p, e) / move(p, e) / up(e) / dblclick(p, e) / context(p, e) / remove() / escape() → true when it took it.
  */
 import { frameOf, viewItemsOf, moveWallInView, moveOpeningInView, moveLevelInView, wallInView, openingInView, levelInView, readViewDims, addViewDim, removeViewDim, snapTargets, snapTo, readViewNotes, addViewNote, changeViewNote, removeViewNote, removeViewItems } from './elev-edit.js';
+import { readCallouts } from './views-model.js';   // MW.1486
 import { annoState, applyAnnoOnlyView, viewBoxPick, FADE_GREY } from './anno-only.js';   // MW.77: Annotations only in a section or elevation
 import { removeWalls, removeOpenings, snapshotModel } from './model-ops.js';
+import { hostedOf } from './wall-host.js';   // MW.1653
+import { askHosted } from './delete-guard-ui.js';
 import { readSectionLines, elevationMarkerOf } from './res-sheets.js';
 import { elevationDirs } from './res-views.js';
 import { FLOOD_INK } from './comforts-views.js';   // MW.577
@@ -41,6 +44,10 @@ import { handContext } from './hand-views.js';   // MW.69: an elevation or a sec
 import { followed, sets } from './kind-template-store.js';   // MW.289: a view template can set the line style
 
 const CSS = `.bc-ev-host { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; top: 0; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .75rem .6rem; overflow: auto; scrollbar-gutter: stable; color: var(--ink); background: var(--sheet, #fff); }
+.bc-ev-host.is-framed > .bc-h, .bc-ev-host.is-framed > .bc-h + .bc-ev-bar ~ .bc-muted:not(.bc-ev-hintrow) { display: none; }
+.bc-ev-host.is-framed > .bc-ev-stage { position: absolute; min-height: 0; border: 0; }
+.bc-ev-host.is-framed > .bc-ev-bar, .bc-ev-host.is-framed > .bc-ev-hintrow { position: relative; z-index: 2; margin-right: 8rem; }
+.bc-ev-host.is-framed > .bc-ev-bar > :not(button), .bc-ev-host.is-framed > .bc-ev-bar ~ :not(.bc-ev-hintrow):not(.bc-ev-stage):not(.bc-ev-notebox):not(.bc-vp-off) { display: none; }
 .bc-ev-host > .bc-h { margin: 0; font-size: var(--fs-md, 1rem); }
 .bc-plan.is-ev-view .bc-mb-tools, .bc-plan.is-ev-view .bc-modelbar > .bc-modelbar-row:not(.bc-mb-groups) { display: none; }   /* the plan's drawing tools wait while a view is shown: the bar keeps its View group */
 .bc-ev-hintrow { margin: 0; height: 2.9em; overflow: auto; flex: none; }
@@ -90,7 +97,9 @@ export function mountElevEdit(modelUi) {
     if (!w || !snap) return null;
     let sections = [];
     try { sections = readSectionLines(w); } catch (e) { sections = []; }
-    return { F: plugged('frame', R.key, snap) || frameOf(R.key, { levels: snap.levels, sections }), snap, w };
+    let callouts = [];
+    if (String(R.key).startsWith('callout:')) { try { callouts = readCallouts(w); } catch (e) { callouts = []; } }   // MW.1486
+    return { F: plugged('frame', R.key, snap) || frameOf(R.key, { levels: snap.levels, sections, callouts }), snap, w };
   }
   /** MW.286: walls and openings of a design option this view does not show are not drawn over it or picked in it. */
   function shownItems(items, w) {
@@ -98,12 +107,17 @@ export function mountElevEdit(modelUi) {
     try { gone = viewHidden(w, viewSettings(w, R.key).designChoice); } catch (e) { return items; }
     return gone.size ? { ...items, walls: items.walls.filter((x) => !gone.has(x.guid)), openings: items.openings.filter((o) => !gone.has(o.guid) && !gone.has(o.wall)) } : items;
   }
+  /** MW.1486: what a callout's frame holds: walls and openings that reach into it, cut to it, and the levels inside it. */
+  function framedItems(items, b) {
+    const cut = (o) => (o.x1 > b.x0 && o.x0 < b.x1 && o.y1 > b.y0 && o.y0 < b.y1 ? { ...o, x0: Math.max(o.x0, b.x0), x1: Math.min(o.x1, b.x1), y0: Math.max(o.y0, b.y0), y1: Math.min(o.y1, b.y1) } : null);
+    return { ...items, walls: items.walls.map(cut).filter(Boolean), openings: items.openings.map(cut).filter(Boolean), levels: items.levels.filter((l) => l.y >= b.y0 && l.y <= b.y1) };
+  }
   /** The drawing of the view: the same projection the sheets use (res-ui.js sheetInput). */
   function viewOf() {
     const input = A.ask('sheetInput');
     if (!input) return null;
     const [kind, ref] = [R.key.slice(0, R.key.indexOf(':')), R.key.slice(R.key.indexOf(':') + 1)];
-    const found = ((kind === 'elevation' ? input.elevations : input.sections) || []).find((x) => x.ref === ref);
+    const found = ((kind === 'callout' ? input.projCallouts : kind === 'elevation' ? input.elevations : input.sections) || []).find((x) => x.ref === ref);   // MW.1486
     const ph = A.ask('phaseScreen');   // MW.548: the Phases section's view, else the elevation's or section's own
     const raw = plugins.some((p) => { try { return p.uncropped?.(R.key); } catch (e) { return false; } });   // MW.1043: Crop is on: the whole drawing, never given to the sheets
     return (ph && found?.viewFor ? found.viewFor(ph.view, ph.pale) : raw && found?.uncropped ? found.uncropped() : found?.view) || null;
@@ -142,7 +156,9 @@ export function mountElevEdit(modelUi) {
     if (!R.dlg) return;
     const fr = frame();
     if (!fr?.F) { hint('model.ev.gone'); return; }
-    R.F = fr.F; R.items = fr.F.items ? fr.F.items(fr.snap) : shownItems(viewItemsOf(fr.F, fr.snap), fr.w); R.view = fr.F.items ? null : viewOf(); R.notes = readViewNotes(fr.w, R.key); R.dims = readViewDims(fr.w, R.key);
+    R.F = fr.F; R.items = fr.F.items ? fr.F.items(fr.snap) : shownItems(viewItemsOf(fr.F, fr.snap), fr.w); R.view = fr.F.items ? null : viewOf();
+    if (String(R.key).startsWith('callout:') && R.view?.bounds) R.items = framedItems(R.items, R.view.bounds);   // MW.1486: only the framed part
+    R.notes = readViewNotes(fr.w, R.key); R.dims = readViewDims(fr.w, R.key);
     const svg = R.dlg.querySelector('[data-ev-svg]');
     const b = { ...(R.view?.bounds || (() => { const xs = R.items.walls.flatMap((x) => [x.x0, x.x1]), ys = R.items.walls.flatMap((x) => [x.y0, x.y1]); return xs.length ? { x0: Math.min(...xs) - 1000, x1: Math.max(...xs) + 1000, y0: Math.min(0, ...ys) - 1000, y1: Math.max(...ys) + 1000 } : { x0: -5000, x1: 5000, y0: -1000, y1: 6000 }; })()) };
     // dimensions and notes can sit outside the building: the panel's view grows to show them (a dimension's line stands out from what it measures)
@@ -155,6 +171,9 @@ export function mountElevEdit(modelUi) {
     if (!R.view?.crop) for (const n of floods) { b.y0 = Math.min(b.y0, n.y); b.y1 = Math.max(b.y1, n.y); }
     const pad = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 500;
     const vb = [b.x0 - pad, -(b.y1 + pad), b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad];
+    // MW.1529: framed in a placed view on a sheet: exactly its part of the drawing, turned as it is placed
+    const F = R.framed, turned = F?.turn ? 'rotate(' + (-F.turn) + ' ' + F.mid[0] + ' ' + (-F.mid[1]) + ')' : null;
+    if (F) vb.splice(0, 4, F.mid[0] - F.span / 2, -F.mid[1] - F.height / 2, F.span, F.height);
     svg.setAttribute('viewBox', vb.join(' '));
     R.vb = vb;
     const Y = (y) => -y;
@@ -254,12 +273,15 @@ export function mountElevEdit(modelUi) {
       const tx = S('text', { 'data-ev-matchtext': '', x: at[0], y: Y(at[1]), 'font-size': fs, 'text-anchor': 'middle', transform: n.axis === 0 ? 'rotate(-90 ' + at[0] + ' ' + Y(at[1]) + ')' : null }); tx.textContent = n.text; g.append(tx);
     }
     for (const p of plugins) if (!on || p.annotation) { try { p.draw?.({ g, vb, fs, Y }); } catch (e) { console.error(e); } }   // MW.77: what a plug-in draws is the model's
-    svg.replaceChildren(g, S('g', { 'data-ev-ghost': '' }));
+    const ghosts = S('g', { 'data-ev-ghost': '' });
+    if (turned) for (const n of [g, ghosts]) n.setAttribute('transform', turned);   // MW.1529
+    g.setAttribute('data-ev-world', '');
+    svg.replaceChildren(g, ghosts);
     R.dlg.querySelector('[data-ev-tool="wall"]').disabled = R.F.kind !== 'section';
     for (const k of ['door', 'window', 'note', 'level', 'dim']) { const b0 = R.dlg.querySelector('[data-ev-tool="' + k + '"]'); if (b0) b0.disabled = R.F.kind === 'wall' || (R.F.kind === 'unrolled' && k !== 'note' && k !== 'dim'); }   // a wall's own face view: its shape only
     toolHint();
   }
-  const at = (e) => { const svg = R.dlg.querySelector('[data-ev-svg]'), m = svg.getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, -p.y]; };
+  const at = (e) => { const svg = R.dlg.querySelector('[data-ev-svg]'), m = (svg.querySelector('[data-ev-world]') || svg).getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, -p.y]; };
   const snap10 = (v) => Math.round(v / 10) * 10;
   // MW.331 (guides-views-ui.js): guide lines are snap targets for the dimension tool, for a section's wall and for what is dragged
   const snapT = () => { const T = snapTargets(R.items); for (const p of plugins) { try { const x = p.targets?.(); if (x) { T.xs.push(...x.xs); T.ys.push(...x.ys); } } catch (e) { console.error(e); } } return T; };
@@ -355,6 +377,11 @@ export function mountElevEdit(modelUi) {
       if (commit(removeViewItems({ dims, notes }), t('ao.what')) && levels.length) hint('model.ev.nolevel');
       return;
     }
+    const hosted = s.wall ? hostedOf(A.S.data?.walls || [], [s.wall]) : [];
+    if (hosted.length) {   // MW.1653: the walls hosted on it go too, or are set free
+      askHosted(hosted.length).then((what) => { if (what !== null) { commit(removeWalls(what === 'delete' ? [s.wall, ...hosted] : [s.wall]), t('model.ev.what.wall')); R.sel = null; } });
+      return;
+    }
     if (s.wall) commit(removeWalls([s.wall]), t('model.ev.what.wall'));
     else if (s.opening) commit(removeOpenings([s.opening]), t('model.ev.what.opening'));
     else if (s.note) commit(removeViewNote(s.note), t('model.ev.what.note'));
@@ -423,7 +450,7 @@ export function mountElevEdit(modelUi) {
       ...plugins.map((p) => p.panel?.()).filter(Boolean),
       stage, el('p', { className: 'bc-muted' }, t('model.ev.note.lede')));
     host.setAttribute('open', '');
-    const place = () => { const bar = A.root.querySelector('[data-modelbar]'), b = bar?.getBoundingClientRect(), w = wrap.getBoundingClientRect(); host.style.paddingTop = (b && b.height ? Math.max(8, b.bottom - w.top + 6) : 8) + 'px'; };   // covers the plan; its first row starts under the model bar
+    const place = () => { if (host.classList.contains('is-framed')) return; const bar = A.root.querySelector('[data-modelbar]'), b = bar?.getBoundingClientRect(), w = wrap.getBoundingClientRect(); host.style.paddingTop = (b && b.height ? Math.max(8, b.bottom - w.top + 6) : 8) + 'px'; };   // covers the plan; its first row starts under the model bar
     wrap.append(host);
     wrap.classList.add('is-ev-view');
     R.dlg = host;
@@ -439,7 +466,7 @@ export function mountElevEdit(modelUi) {
     const d = R.dlg;
     if (!d) return;
     ro?.disconnect(); ro = null;
-    R.dlg = null; R.key = null; R.sig = null; R.drag = null; R.a = null; R.box = null;
+    R.framed = null; R.dlg = null; R.key = null; R.sig = null; R.drag = null; R.a = null; R.box = null;
     d.closest('.bc-plan')?.classList.remove('is-ev-view');
     d.remove();
     queueMicrotask(() => window.bimcraftViewDisplay?.refreshProps());   // MW.486: Properties' This view is the plan's again
@@ -450,6 +477,10 @@ export function mountElevEdit(modelUi) {
     if (!R.dlg || !R.dlg.contains(e.target)) return;
     const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName), nb = noteBox();
     if (e.key === 'Escape') {
+      if (R.framed && !(nb && nb.contains(e.target)) && R.tool === 'select' && !R.a) {   // MW.1529: with nothing to end here, Esc leaves the placed view (viewport-activate.js)
+        if (R.sel) { e.preventDefault(); R.sel = null; draw(); }
+        return;
+      }
       e.preventDefault(); e.stopPropagation();
       if (nb && nb.contains(e.target)) { nb.remove(); R.dlg.querySelector('.bc-ev-stage')?.focus({ preventScroll: true }); }
       else if (plugged('escape')) { /* a plug-in took it */ }
@@ -490,6 +521,14 @@ export function mountElevEdit(modelUi) {
     elevationOpen: (key) => { open(key); return true; },
     elevationClose: () => { close(); return true; },
     elevationKey: () => R.key,
+    // MW.1529: the view worked on through a placed view on a sheet (viewport-activate.js): its drawing laid in a frame
+    elevationFrame: () => ({
+      ready: (key) => !!R.dlg && R.key === key,
+      busy: () => R.tool !== 'select' || !!R.a || !!R.sel || !!noteBox(),
+      take: () => { R.dlg.classList.add('is-framed'); return { host: R.dlg, surface: R.dlg.querySelector('.bc-ev-stage'), top: () => R.dlg.querySelector('.bc-ev-hintrow').getBoundingClientRect().bottom }; },
+      frame: (side, f) => { R.framed = f; draw(); },
+      release: (side) => { side.host.classList.remove('is-framed'); if (R.dlg === side.host) { R.framed = null; close(); } },
+    }),
     elevationRedraw: () => { if (R.dlg) draw(); return true; },   // MW.77: the Annotations only switch changed
     refresh() { if (R.dlg && R.sig !== sigNow()) { close(); return; } if (R.dlg && !R.drag) draw(); },
     // the plan draws a mark for each default elevation (the same circle and pointer a placed elevation has, the pointer filled)

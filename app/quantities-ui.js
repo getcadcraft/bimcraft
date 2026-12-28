@@ -14,18 +14,21 @@ import { readStyle } from './work-style.js';
 import { readMaterials } from './project-materials.js';
 import { wallType, typeName } from './model-walls.js';
 import { numbersOf } from './element-numbers.js';   // MW.492
+import { withJoinCuts } from './joins-model.js';   // MW.1531
 import { cutVolumes } from './cutters-model.js';   // MW.375
 import { schedules } from './model-schedule.js';
 import { stretchTakeoff } from './stretch-read.js';   // MW.55
-import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
+import { shapeWords } from './shape-words.js';   // MW.1655
+import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, regionInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
 import { isMetric } from './display-units.js';
 import { readMethodSetting } from './quantity-method.js';     // 0.10 BK.42 (bk-measure-10): the project's measurement method, kept in the IFC
 import { methodPicker } from './quantity-method-ui.js';
 import './quantity-ifc.js';                                    // the IFC quantity sets follow the method (hooks itself into model-walls.js)
 
-const KEYS = ['floors', 'finishes', 'walltakeoff', 'stretch', 'beamblock', 'beamlengths', 'sunshades', 'floorfalls'];
+const KEYS = ['floors', 'finishes', 'walltakeoff', 'stretch', 'beamblock', 'beamlengths', 'sunshades', 'floorfalls', 'groundregions'];
 
 export function mountQuantities(modelUi) {
+  shapeWords();
   let A = null;
   let memo = null;   // one reading per model change: the panel asks several times a render (snapshots are new objects after every change)
   function data() {
@@ -46,20 +49,25 @@ export function mountQuantities(modelUi) {
     const byId = new Map(mats.map((m) => [m.id, m.name]));
     const setting = readMethodSetting(w);
     const opts = { fmtLen: (mm) => fmtLen(mm, U), fmtArea: (mm2) => fmtArea(mm2, U), t: A.t, unit: unitMark(U), countBy: count, sideOf: grossSideReader(w), measure: measureCtx(snap, setting.method, A.t), metric: isMetric(U) };
-    const flIn = floorInputs(w, snap, loopsFor), flCut = cutVolumes(w, flIn.map((f) => f.id));   // MW.375
+    const flIn = floorInputs(w, snap, loopsFor), flCut = withJoinCuts(w, cutVolumes(w, flIn.map((f) => f.id)), flIn.map((f) => f.id)).map;   // MW.375
     for (const f of flIn) if (flCut.has(f.id)) f.cutArea = flCut.get(f.id).area * 1e6;
-    const out = quantitySchedules(snap, { ...opts, floors: flIn, ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), matName: (l) => byId.get(l?.materialId) || null });
+    const out = quantitySchedules(snap, { ...opts, floors: flIn, ceilings: ceilingInputs(w, snap, loopsFor), stretch: stretchTakeoff(w, snap, loopsFor), beamblock: beamblockInputs(w, snap, loopsFor), floorfalls: floorFallsInputs(w), groundregions: regionInputs(w), matName: (l) => byId.get(l?.materialId) || null });
     let numbers = null; try { numbers = numbersOf(w, [...snap.walls, ...snap.openings].map((x) => x.id)); } catch (e) { numbers = null; }   // MW.492
     // MW.375: volumes cutting solids have taken out (a column each, only when there are some)
-    const cut = cutVolumes(w, [...snap.walls.map((x) => x.id), ...out.floors.ids]), fmtVol = (m3) => (isMetric(U) ? m3.toFixed(4) + ' m³' : (m3 * 35.3146667).toFixed(3) + ' ft³');
-    const baseWalls = schedules(snap, new Map(), { ...opts, numbers, cut: new Map(snap.walls.filter((x) => cut.has(x.id)).map((x) => [x.id, cut.get(x.id)])), fmtVol }).walls;
+    const cutIds = [...snap.walls.map((x) => x.id), ...out.floors.ids], { map: cut, any: joinedCut } = withJoinCuts(w, cutVolumes(w, cutIds), cutIds), cutKey = joinedCut ? 'joins.sch.cut' : 'cutter.sch.cut', fmtVol = (m3) => (isMetric(U) ? m3.toFixed(4) + ' m³' : (m3 * 35.3146667).toFixed(3) + ' ft³');
+    const baseWalls = schedules(snap, new Map(), { ...opts, numbers, cutKey, cut: new Map(snap.walls.filter((x) => cut.has(x.id)).map((x) => [x.id, cut.get(x.id)])), fmtVol }).walls;
     out.walls = { ...baseWalls, title: A.t('model.sch.walls') };
     // MW.1147: a spread leaves out the hidden `part` (a row worked out again for some of its walls): carry it over
     for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(baseWalls))) if (!d.enumerable && !(k in out.walls)) Object.defineProperty(out.walls, k, d);
     if (out.floors.ids.some((id) => cut.has(id))) {
-      out.floors.head.push(A.t('cutter.sch.cut'));
+      out.floors.head.push(A.t(cutKey));
       out.floors.rows.forEach((r, i) => r.push(cut.has(out.floors.ids[i]) ? fmtVol(cut.get(out.floors.ids[i]).cut) : ''));
       out.floors.total.push(fmtVol(out.floors.ids.reduce((s, id) => s + (cut.get(id)?.cut || 0), 0)));
+    }
+    if (out.floors.ids.some((id) => cut.get(id)?.add > 0)) {   // MW.1522
+      out.floors.head.push(A.t('cutter.sch.added'));
+      out.floors.rows.forEach((r, i) => r.push(cut.get(out.floors.ids[i])?.add > 0 ? fmtVol(cut.get(out.floors.ids[i]).add) : ''));
+      out.floors.total.push(fmtVol(out.floors.ids.reduce((s, id) => s + (cut.get(id)?.add || 0), 0)));
     }
     // BK.42: under a method other than the default, the CSV of these schedules ends with a line naming it
     if (opts.measure) for (const k of ['walls', ...KEYS]) { const sc = out[k]; sc.method = setting.method.id; sc.csvHead = sc.head; sc.csvRows = [...sc.rows, ...(sc.total ? [sc.total.concat(Array(Math.max(0, sc.head.length - sc.total.length)).fill(''))] : []), [opts.measure.line, ...Array(sc.head.length - 1).fill('')]]; }
@@ -86,6 +94,7 @@ export function mountQuantities(modelUi) {
       if (kind === 'floors') return sc.ids[i] !== undefined ? [k + sc.ids[i]] : [];
       if (kind === 'sunshades') return sc.ids[i] !== undefined ? [k + sc.ids[i]] : [];
       if (kind === 'floorfalls') return sc.ids[i] !== undefined ? [k + sc.ids[i]] : [];
+      if (kind === 'groundregions') return sc.ids[i] !== undefined ? [k + sc.ids[i]] : [];
       if (kind === 'beamblock') return sc.ids[i] !== undefined ? [k + sc.ids[i]] : [];
       if (kind === 'beamlengths') return (sc.ids[i] || []).map((id) => k + id);
       if (kind === 'stretch') return sc.ids[i] !== undefined ? [k + sc.ids[i]] : [];

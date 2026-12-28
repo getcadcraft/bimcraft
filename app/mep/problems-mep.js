@@ -98,3 +98,11 @@ export const lightingNote = () => P('lighting', 'light.direct', 'note', 'These a
 
 /** The sprinkler add-on's result → problems (it builds them itself with this helper). */
 export const sprinklerProblem = (code, severity, text, extra) => P('sprinklers', code, severity, text, extra);
+
+/** MW.1617: energy-ep-units.js sensorFindings() → problems. `words(key, vars)` gives the sentence; `guidOf(id)` the GlobalId of a unit or sensor. */
+export function sensorProblems(findings, { words, guidOf = (id) => id } = {}) {
+  return findings.map((x) => {
+    const key = 'mep.sensor.p.' + x.code.slice(7) + (x.code === 'sensor.notserved' && !x.vars.room ? '.noroom' : '');
+    return { ...P('sensors', x.code, x.code === 'sensor.none' ? 'note' : 'warning', words(key, x.vars), { part: x.ids.map(guidOf).join('+'), vars: x.vars, about: x.ids.map((id) => ({ kind: 'element', id: String(guidOf(id)) })) }), msg: { key, vars: x.vars } };
+  });
+}

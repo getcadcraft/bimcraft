@@ -4,6 +4,7 @@
  * mountRsuTakeoff(ctx) is called once by mountRes(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables mountRes() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { wallType, typeName as wallTypeName } from './model-walls.js';
 import { readOpenings, openingType, openingTypeName } from './model-openings.js';
 import { loopAt } from './model-rooms.js';
@@ -31,7 +32,7 @@ export function mountRsuTakeoff(ctx) {
     const roofs = [];
     for (const r of D.derived?.roofs || []) {
       const wl = levels.find((l) => l.guid === r.walls);
-      const o = wl && loopAt(loopsFor(wl.id).outlines, r.seed);
+      const o = wl && roofOutline(r, loopsFor(wl.id));
       if (o) roofs.push({ storey: r.storey, plan: roofGeometry(o.poly, edgeKinds(o.poly, ctx.A.wallsOn(wl.id), r), { thickness: r.thickness, fascia: r.fascia, soffit: r.soffit }) });
     }
     const rooms = levels.flatMap((l) => (loopsFor(l.id)?.rooms || []).map((r) => ({ storey: l.id, poly: r.poly, holes: r.holes || [] })));

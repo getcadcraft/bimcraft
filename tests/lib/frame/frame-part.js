@@ -38,7 +38,7 @@ export function checkThisFrame(input, shapes, opts = {}) {
     welds: w ? w.groups.length : 0, weldMax: w ? w.max : null, weldFailed: w ? w.counts.failed : 0, weldNotChecked: w ? w.counts.notChecked : 0,
     worst: worst[0] || null,
   };
-  summary.pass = worst.length > 0 && !summary.memberFailed && !summary.weldFailed;
+  summary.pass = worst.length > 0 && !summary.memberFailed && !summary.weldFailed && !summary.memberNotChecked && !summary.weldNotChecked;
   return { ok: !!(m || w), error: m || w ? undefined : design.error || welds.error, code, build, sol, design, welds, summary, warnings: build.warnings, notReviewed: true };
 }
 

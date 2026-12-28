@@ -17,7 +17,7 @@
  * what the plan's left of a wall is (IFC y is viewer -z). Hinge, swing side and sign use the data the plan draws from
  * (model-openings.js openingSymbol: hand a = hinges at the start of the opening, face left = swings to the wall's left).
  */
-export const NEAR = 1.5, FAR = 2, HOLD = 1, DURATION = 0.5, PASS = 0.8, FACING = 0.34;
+export const NEAR = 1.5, FAR = 2, HOLD = 1, DURATION = 0.5, PASS = 0.8, FACING = 0.34, OTHER = 0.9;
 const RAD90 = Math.PI / 2;
 
 /** Smallest-area rectangle round plan points [x0, z0, x1, z1, …]: rotate in 1° steps over a half turn. */
@@ -132,7 +132,10 @@ export function doorState(doors, eye, dt, opts = {}) {
     const to = [d.cx - eye.x, d.cz - eye.z], tl = Math.hypot(to[0], to[1]) || 1;
     const facing = (to[0] * eye.fx + to[1] * eye.fz) / (tl * f) > FACING;
     const pushed = !!(manual && manual.has(d.key));
-    if (dist > FAR) s.away += dt; else s.away = 0;
+    // MW.1684: a game's characters (opts.others) open the doors they come to
+    const other = !!opts.others && opts.others.find((o) => (o.y === undefined || (o.y >= d.y0 - 0.6 && o.y <= d.y1 + 1.2)) && distanceTo(d, o.x, o.z) < OTHER);
+    if (dist > FAR && !other) s.away += dt; else s.away = 0;
+    if (other && !s.want) { s.want = true; if (s.p === 0 && d.face == null) s.side = ((d.cx - other.x) * left(d)[0] + (d.cz - other.z) * left(d)[1]) > 0 ? -1 : 1; }
     if (!s.want) {
       if (dist < NEAR && ((auto && facing) || pushed)) { s.want = true; if (s.p === 0 && d.face == null) s.side = (to[0] * left(d)[0] + to[1] * left(d)[1]) > 0 ? -1 : 1; }
     } else if (dist > FAR && s.away >= HOLD) { s.want = false; if (manual) manual.delete(d.key); }

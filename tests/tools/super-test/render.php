@@ -4,7 +4,7 @@
 // sign-in and no database writes. Usage: php render.php <out.html>
 declare(strict_types=1);
 $_SERVER['REQUEST_METHOD'] = 'GET'; $_SERVER['HTTP_HOST'] = 'getcadcraft.com'; $_SERVER['HTTPS'] = 'on'; $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
-$_SERVER['HTTP_USER_AGENT'] = 'super-test'; $_SERVER['REQUEST_URI'] = '/lab/supercadcraft';
+$_SERVER['HTTP_USER_AGENT'] = 'super-test'; $_SERVER['REQUEST_URI'] = '/lab/supercadstudio';
 if (!empty($argv[2])) $_GET['lang'] = $argv[2];   // the page in another language (Lang negotiates ?lang=)
 define('CC_NO_SESSION', true);
 require dirname(__DIR__, 2) . '/public_html/core/bootstrap.php';

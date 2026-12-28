@@ -6,7 +6,7 @@
  */
 import { GROUPS as EL_GROUPS, SYMBOLS as EL_SYMBOLS } from './res-elec-symbols.js';
 import { el } from './ui-util.js';
-import { parseLen, isMetric } from './model-units.js';
+import { parseLen, isMetric, lenWhy } from './model-units.js';
 import { DEVICES, wallSpot, placeDevice, symbolPlan, symbolScale, isSwitch, changeDevice, isBoard, isLight, deviceSchedule, circuitSchedule } from './res-elec.js';
 import { loadedLinks, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): wall devices on the walls of a loaded linked model
 import { ModelWriter } from './model-write.js';
@@ -29,7 +29,7 @@ export function mountRsuElectrical(ctx) {
       ks.addEventListener('change', () => { R.el.kind = ks.value; R.el.height = null; const hi = root.querySelector('[data-res-elheight]'); if (hi) hi.value = ''; ctx.A.drawOverlay(); });
       root.querySelector('[data-res-elcircuit]')?.addEventListener('change', (e) => { R.el.circuit = e.target.value.trim().slice(0, 20); });
       const hi = root.querySelector('[data-res-elheight]');
-      hi?.addEventListener('change', () => { const v = hi.value.trim(); if (!v) { R.el.height = null; return; } const mm = parseLen(v, ctx.A.units()); if (mm > 0) R.el.height = mm; else ctx.A.host.status(t('model.err.length'), true); hi.value = R.el.height ? L(R.el.height) : ''; });
+      hi?.addEventListener('change', () => { const v = hi.value.trim(); if (!v) { R.el.height = null; return; } const mm = parseLen(v, ctx.A.units()); if (mm > 0) R.el.height = mm; else ctx.A.host.status(lenWhy(t), true); hi.value = R.el.height ? L(R.el.height) : ''; });
       root.querySelector('[data-res-eldone]')?.addEventListener('click', () => endLink());
     }
     // FX.481: which walls a wall device may sit on (this model's, and those of the loaded linked models); shown only while a link is loaded
@@ -155,7 +155,27 @@ export function mountRsuElectrical(ctx) {
     off.addEventListener('change', () => run({ spaceOff: off.value }));
     kit.field(t('eps.prop.off'), off);
   }
+  /** MW.1299: a device's Emergency load tick; a panel's Standby supply tick (all its circuits have it). The tick is the person's: nothing is guessed. */
+  function outageFields(d, kit, run) {
+    const tick = (on, attr, label, fn) => {
+      const i = el('input', { type: 'checkbox', checked: on, [attr]: '', 'aria-label': label });
+      i.addEventListener('change', () => fn(i.checked));
+      kit.field(label, i);
+    };
+    if (!isBoard(d.kind)) { tick(d.emergency, 'data-mp-elemergency', t('elc.out.emergency'), (on) => run({ emergency: on })); return; }
+    tick(d.standby, 'data-mp-elstandby', t('elc.out.standby'), (on) => run(on && !d.standbyKind ? { standby: true, standbyKind: t('elc.out.battery') } : { standby: on }));
+    const k = el('input', { type: 'text', className: 'bc-input', value: d.standbyKind, maxLength: 60, placeholder: t('elc.out.battery'), 'data-mp-elstandbykind': '', 'aria-label': t('elc.out.standby.kind') });
+    k.addEventListener('change', () => run({ standbyKind: k.value }));
+    kit.field(t('elc.out.standby.kind'), k);
+  }
   function endLink() { R.el.link = null; ctx.A.setTool('select'); }
+  /** MW.1294: the picked devices onto the walls of one linked model (elec-seat-ui.js); off with the reason while it cannot run. */
+  function seatField(kit) {
+    const b = kit.button(t('elseat.open'), 'data-mp-elseat', () => ctx.seatUi?.open());
+    const why = loadedLinks().length ? '' : t('elseat.why.link');
+    b.disabled = !!why; b.title = why || t('elseat.tip');
+    kit.field('', b);
+  }
   function elProps(items, kit) {
     const devs = items.map((x) => R.devs.find((d) => d.guid === x.guid)).filter(Boolean);
     if (!devs.length) return null;
@@ -164,6 +184,7 @@ export function mountRsuElectrical(ctx) {
       const ci = el('input', { type: 'text', className: 'bc-input', value: devs.every((x) => x.circuit === d.circuit) ? d.circuit : '', maxLength: 20, 'data-mp-elcircuit': '' });
       ci.addEventListener('change', () => { const ops = devs.map((x) => changeDevice(x.guid, { circuit: ci.value })); ctx.A.commit((ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: ctx.A.mergeJournals(r.journal, r2.journal) } : r2; } return r; }, { label: t('res.el.devices', { n: devs.length }), verb: t('model.verb.changed') }); });
       kit.field(t('res.el.sch.circuit'), ci);
+      seatField(kit);
       return { title: t('res.el.devices', { n: devs.length }) };
     }
     const title = d.tag + ' · ' + t('res.el.kind.' + d.kind);   // i18n-ignore: tag and name
@@ -191,6 +212,8 @@ export function mountRsuElectrical(ctx) {
       const by = R.devs.filter((x) => x.controls.includes(d.guid)).map((x) => x.tag);
       kit.field(t('res.el.switchedby'), el('span', { 'data-mp-elby': '' }, by.length ? by.join(', ') : t('res.el.controls.none')));
     }
+    if (DEVICES[d.kind].mount === 'wall') seatField(kit);
+    outageFields(d, kit, run);
     return { title };
   }
   function elSchedules() {

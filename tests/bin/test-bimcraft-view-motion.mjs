@@ -21,6 +21,7 @@ const { buildCopies, refreshCopy, thinCopy } = await imp('viewer-instances.js');
 const { SOLID, GHOST } = await imp('ifc-vis.js');
 const { Viewer3D } = await imp('viewer3d.js');
 
+const atStart = skipPixels();   // read before any check changes it
 let passed = 0, failed = 0;
 const ok = (cond, label, detail) => { if (cond) passed++; else failed++; console.log((cond ? '  ok   ' : '  FAIL ') + label + (cond || detail === undefined ? '' : '  -> ' + JSON.stringify(detail))); };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -52,7 +53,7 @@ ok(same(at(true, edge, world, 1600), [1, 1]), 'a taller view shows them larger, 
 const mm = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001).elements;
 const inMm = Float32Array.from([...new THREE.Matrix4().makeTranslation(0, 0, -90000).elements, ...new THREE.Matrix4().makeTranslation(0, 0, -990000).elements]);
 const big = { center: { x: 0, y: 0, z: 0 }, radius: 866 };
-ok(same([...drawnPlacements(true, { m: inMm, n: 2, sphere: big, world: mm }, camera, 800)], [1, 0]), 'the model\'s own scale is applied (a file in millimetres)');
+ok(same([...drawnPlacements(true, { m: inMm, n: 2, sphere: big, world: mm }, camera, 800)], [1, 0]), 'the model\'s own scale is applied (a file in millimeters)');
 ok(same(at(true, m, world, 0), [1, 1, 1, 1, 1, 1]), 'a view with no height leaves nothing out');
 const p310 = Float32Array.from(place(0, -300));   // 310 from the eye: 5.4 pixels across
 ok(same([at(true, p310), [...drawnPlacements(true, { m: p310, n: 1, sphere, world }, camera, 800, 8)]], [[1], [0]]), 'a higher limit leaves more out');
@@ -64,14 +65,14 @@ const batch = () => ({ inst: { n: 6, shapes: [shape], shape: new Int32Array(6), 
 const L = layer(), [copy] = buildCopies(viewer, L, [batch()], true);
 const lines = copy.userData.lines, keys = copy.userData.keys;
 for (let i = 0; i < 6; i++) copy.setColorAt(i, new THREE.Color().setRGB(i / 8, 0, 0));
-/** key → its placement's x and z and its colour, for all of a copy's lists */
+/** key → its placement's x and z and its color, for all of a copy's lists */
 const lists = () => Object.fromEntries(Array.from({ length: 6 }, (_, i) => [keys[i], [copy.instanceMatrix.array[i * 16 + 12], copy.instanceMatrix.array[i * 16 + 14], copy.instanceColor.array[i * 3]]]));
 const before = lists();
 const ray = (x) => new THREE.Raycaster(new THREE.Vector3(x, 0, 10), new THREE.Vector3(0, 0, -1)).intersectObject(copy, false).map((h) => keys[h.instanceId]);
 let undo = thinCopy(copy, camera, 800, { now: 1000 });
 ok(copy.count === 4 && lines.count === 4 && undo.left, 'the copy and its edge lines draw four of six', [copy.count, lines.count, undo.left]);
 ok(same([...keys].slice(0, 4).sort(), [11, 13, 15, 16]), 'the four drawn are the large ones', [...keys]);
-ok(same(lists(), before), 'each element keeps its own placement and colour', lists());
+ok(same(lists(), before), 'each element keeps its own placement and color', lists());
 ray(50);   // whatever measures the copy during the frame must measure all of it
 undo();
 ok(copy.count === 6 && lines.count === 6, 'after the frame all six are there again, with their lines', [copy.count, lines.count]);
@@ -102,7 +103,7 @@ stencil.instanceMatrix = copy.instanceMatrix;
 stencil.userData.copy = copy;
 const seen = [];
 let painted = 0, repaints = 0;
-const fake = { motion: { moving: false, painting: () => { painted++; } }, render: () => { repaints++; }, look: 'shaded', syncShadows() {}, withoutTiny: Viewer3D.prototype.withoutTiny,
+const fake = { motion: { moving: false, painting: () => { painted++; } }, render: () => { repaints++; }, look: 'shaded', syncShadows() {}, withoutTiny: Viewer3D.prototype.withoutTiny, drawFrame: Viewer3D.prototype.drawFrame, drawScene: Viewer3D.prototype.drawScene, syncAtmosphere() {}, triangles: Viewer3D.prototype.triangles,
   _copies: [copy], _meshes: [], caps: [stencil, new THREE.Mesh()], camera, scene: new THREE.Scene(), canvas: { clientHeight: 800 },
   renderer: { render: () => seen.push([copy.count, lines.count, stencil.count]) } };
 const frame = (force) => { seen.length = 0; Viewer3D.prototype.draw.call(fake, force); return seen[0]; };
@@ -110,6 +111,8 @@ const frame = (force) => { seen.length = 0; Viewer3D.prototype.draw.call(fake, f
 const rested = () => { repaints = 0; Viewer3D.prototype.rested.call(fake); return repaints; };
 ok(same(frame(false), [6, 6, 6]) && rested() === 0, 'at rest a frame has them all, and resting draws nothing again', seen);
 fake.motion.moving = true;
+ok(same(frame(false), [6, 6, 6]) && rested() === 0, 'off until turned on: a moving frame has them all', seen);
+setSkipPixels(MIN_PIXELS);
 ok(same(frame(false), [4, 4, 4]), 'a moving frame draws the large ones, and the section cap stencils follow', seen);
 ok(rested() === 1, 'coming to rest then draws the view again');
 ok(copy.count === 6 && lines.count === 6 && stencil.count === 6, 'between frames all are there, for picking or another render of the scene', [copy.count, lines.count, stencil.count]);
@@ -121,6 +124,17 @@ ok(same(frame(false), [6, 6, 6]) && rested() === 0, 'nor is there when nothing i
 setSkipPixels(20);
 ok(same(frame(false), [2, 2, 2]), 'a new limit counts from the next frame', seen);
 setSkipPixels(MIN_PIXELS);
+// a lamp's shadow map is kept once drawn, so the frame that draws it has everything
+const lamp = { castShadow: true, shadow: { needsUpdate: true } };
+fake.lampPool = { points: [lamp], spots: [] };
+fake.renderer.shadowMap = { enabled: true };
+ok(same(frame(false), [6, 6, 6]), 'a frame that draws a kept lamp shadow has them all', seen);
+lamp.shadow.needsUpdate = false;
+ok(same(frame(false), [4, 4, 4]), 'the next one is thinned', seen);
+delete fake.lampPool;
+fake.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
+ok(same(frame(false), [6, 6, 6]), 'a parallel view is not judged by the perspective size', seen);
+fake.camera = camera;
 painted = 0;
 ok(same(frame(true), [6, 6, 6]) && painted === 0 && rested() === 0, 'a picture has them all, moving or not, and is not a frame of the view', [seen, painted]);
 frame(false);
@@ -141,12 +155,16 @@ globalThis.window ||= {};
 const { mountSettingsWire } = await imp('settings-wire.js');
 const start = (stored) => {
   globalThis.localStorage = { getItem: () => JSON.stringify(stored), setItem() {} };
-  const settings = { skipPixels: MIN_PIXELS, assistants: {} };
+  const settings = { skipPixels: 0, assistants: {} };
   mountSettingsWire({ okMargin: () => false, okGeoCrs: () => false, readAssist() {}, settings });
   return [settings.skipPixels, skipPixels()];
 };
 ok(same(start({ skipPixels: 0 }), [0, 0]), 'a stored off is in force from the start');
-ok(same(start({ skipPixels: 5 }), [MIN_PIXELS, MIN_PIXELS]), 'a value that is not a choice is left aside');
+ok(same(start({ skipPixels: 8 }), [8, 8]), 'and a stored choice');
+const main = fs.readFileSync(path.join(APP, 'bimcraft.js'), 'utf8');
+ok(atStart === 0 && /const SET_DEFAULTS = \{[^\n]*skipPixels: 0\b/.test(main), 'the setting is off by default', atStart);
+ok(main.includes('setSkipPixels(SET_DEFAULTS.skipPixels)') && !/setSkipPixels\(\d/.test(main), 'Reset settings goes back to the default');
+ok(same(start({ skipPixels: 5 }), [0, 0]), 'a value that is not a choice is left aside');
 
 console.log('== moving and resting');
 let now = 0;
@@ -185,5 +203,5 @@ ok(!watch.moving && rests.length === 3, 'it rests once that frame has stood', re
 run(9000); watch.painting(); show(); watch.moved();   // a highlight repaints, then the camera jumps
 ok(!watch.moving, 'a repaint for something else does not make the next jump a move');
 
-console.log(failed ? `\nFAILED: ${passed} checks passed, ${failed} failed` : `\nPASSED: ${passed} checks passed`);
+console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

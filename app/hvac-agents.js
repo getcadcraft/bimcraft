@@ -2,15 +2,18 @@
 /* i18n-ignore-file — tool names, descriptions and results are read by the assistant program, not shown to the person (AGENTS-SPEC §5). */
 /**
  * hvac-agents.js — the HVAC workflow (0.16 FX.1354 part 5) as tools for the person's assistant, to the AI tool contract (docs/AI-CONNECT-SPEC.md § 2): `<area>_<verb>` names,
- * bounded schemas, errors that say what to try next, results marked as content. Both tools only READ: they work from the loads the person has already worked out in the
- * Heating and cooling section and change nothing in the model, so there is nothing to approve; a later tool that writes the model must be a `write` tool the host asks about first.
+ * bounded schemas, errors that say what to try next, results marked as content. They work from the loads the person has already worked out in the Heating and cooling
+ * section; two only READ, hvac_zones_write is an `edit` tool the host asks the person about first.
  *
  *   hvacTools(env) → [tool definitions]      env = { ed() } as energy-agents.js
+ *   hvac_zones_write edit  the same zones written into the model as IfcZone (the host asks the person first)
  *   hvac_zones    read  the thermal and HVAC zones made from the rooms: rooms, area, heating and cooling
  *   hvac_modelica read  the heating system as Modelica text for Buildings, IBPSA or AixLib, with the quick check's figures (not run through OpenModelica)
  */
 import { ToolError } from './host.js';
 import { makeZones, zoneTotals } from './hvac-zones.js';
+import { readIfcZones, writeIfcZones } from './hvac-ifczones.js';
+import { ModelWriter } from './model-write.js';
 import { buildSystem, toModelica, simulate, LIBRARIES } from './hvac-modelica.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
@@ -24,16 +27,28 @@ export function hvacTools(env) {
     if (!ENERGY.rooms?.length) throw new ToolError('not_found', 'The heating and cooling loads have not been worked out yet.', { next: ['Ask the person to open the Daylight tab, run Heating and cooling, then call this tool again.'] });
     return ENERGY.rooms;
   };
-  const by = { type: 'string', enum: ['storey,use,facing', 'storey,use', 'storey', 'none'], description: 'How rooms are grouped into zones (default storey,use,facing).' };
+  const by = { type: 'string', enum: ['storey,use,facing', 'storey,use', 'storey', 'none', 'ifczone'], description: 'How rooms are grouped into zones (default storey,use,facing). ifczone follows the IfcZone groups already in the model.' };
+  const zonesOf = (rooms, g) => { const ed = env.ed(); return makeZones(rooms, { by: groups(g), ifcZones: ed && g === 'ifczone' ? readIfcZones(new ModelWriter(ed.W, ed.api, ed.mid)) : null }); };
   const groups = (g) => (g && g !== 'none' ? g.split(',') : g === 'none' ? [] : ['storey', 'use', 'facing']);
   return [
+    {
+      name: 'hvac_zones_write', group: 'edit', rollbackPreview: true, title: 'Write the thermal zones into the model',
+      description: 'Writes the zones made from the rooms (see hvac_zones) into the model as IfcZone groups, so other programs read them. The person is asked before it runs. Replaces the zones this tool wrote before; zones made by other programs are not touched. One undo step.',
+      inputSchema: obj({ by }),
+      run: async (a) => {
+        const rooms = await loadsOrThrow();
+        const Z = zonesOf(rooms, a.by);
+        const r = await env.apply('write thermal zones', writeIfcZones(Z.zones));
+        return { zones: r.zones, roomsZoned: r.roomsZoned, replaced: r.replaced };
+      },
+    },
     {
       name: 'hvac_zones', group: 'read', untrusted: true, title: 'Thermal zones from the rooms',
       description: 'Groups the model\'s rooms into thermal and HVAC zones by level, use and the side that loses the most heat, from the loads already worked out. Returns each zone\'s rooms, area, heating and cooling in watts. Changes nothing.',
       inputSchema: obj({ by }),
       run: async (a) => {
         const rooms = await loadsOrThrow();
-        const Z = makeZones(rooms, { by: groups(a.by) }), tot = zoneTotals(Z.zones);
+        const Z = zonesOf(rooms, a.by), tot = zoneTotals(Z.zones);
         return { zones: Z.zones.map((z) => ({ id: z.id, name: z.name, use: z.use, side: z.facing, rooms: z.rooms.map((r) => r.name), areaM2: r1(z.area), heatingW: Math.round(z.heat), coolingW: Math.round(z.cool), windowShare: r1(z.windowShare * 100) })), totals: { rooms: tot.rooms, heatingW: Math.round(tot.heat), coolingW: Math.round(tot.cool) }, changed: false };
       },
     },
@@ -50,7 +65,7 @@ export function hvacTools(env) {
         const rooms = await loadsOrThrow();
         const supply = a.supplyC ?? 70, ret = a.returnC ?? 55;
         if (!(supply > ret)) throw new ToolError('invalid_argument', 'Supply must be warmer than return.', { next: ['Give supplyC higher than returnC.'] });
-        const Z = makeZones(rooms, { by: groups(a.by) });
+        const Z = zonesOf(rooms, a.by);
         const sys = buildSystem({ zones: Z.zones, supplyT: supply, returnT: ret });
         const m = toModelica(sys, { library: a.library || 'buildings' });
         const sim = simulate(sys, { hours: 24 });

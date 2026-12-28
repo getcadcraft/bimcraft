@@ -219,7 +219,8 @@ try {
 
   console.log('== save, reopen');
   const was = await read();
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-save]').click())]);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-save]').click()),
+    page.getByRole('button', { name: 'Save anyway' }).click({ timeout: 8000 }).catch(() => {})]);   // asked when a room or area is not enclosed
   const file = path.join(SHOTS, 'cutters.ifc');
   await dl.saveAs(file);
   const text = fs.readFileSync(file, 'utf8');

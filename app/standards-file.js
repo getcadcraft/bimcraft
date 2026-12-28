@@ -16,6 +16,7 @@
  *   tagStyle        { part: 'door' | 'window' | 'room' | 'area', shape, second } (a tag head of your own drawing is not carried)
  *   annotationSizes { kind, mm }
  *   penTable        { mode: '' | 'shown' | 'table', table: '' | a built-in's name | a table }
+ *   drawingStandards  an office's own drawing standards (drawing-standard.js, MW.1687), with their pen set and countries
  *
  * A file is untrusted: every entry goes through the same cleaning the project's own records do; what cannot be read, and every
  * section this version does not know, is listed in `leftOut` and left out. A newer version is read as far as this one understands it.
@@ -44,11 +45,12 @@ import { KINDS as ANNO_KINDS, cleanStandard, FORMAT as ANNO_FORMAT, VERSION as A
 import { readAnnoStandard, ANNO_PSET } from './anno-standard.js';
 import { readPrintStyle, PRINT_PSET, MODES } from './print-style.js';
 import { cleanTable, builtinTable, BUILTIN } from './plotstyle/plotstyle.js';
+import { readDrawStd, cleanStandard as cleanDrawStd, newId as newDrawId, DRAWSTD_PSET, OWN_MAX as DRAWSTD_MAX } from './drawing-standard.js';   // MW.1687
 
 export const FORMAT = 'cadcraft-standards', VERSION = 1, EXT = '.ccstandards.json';
 export const FILE_MAX = 80e6;   // forty photo materials at their largest
-export const SECTIONS = ['hatchPatterns', 'materials', 'photoMaterials', 'viewTemplates', 'openingStyles', 'tagDefs', 'tagStyle', 'annotationSizes', 'penTable'];
-const LIMITS = { hatchPatterns: MAX_PATTERNS, materials: 2000, photoMaterials: MAX_PHOTOS, viewTemplates: 500, openingStyles: STYLES_MAX, tagDefs: TAG_LIMITS.defs, tagStyle: 4, annotationSizes: ANNO_KINDS.length, penTable: 1 };
+export const SECTIONS = ['hatchPatterns', 'materials', 'photoMaterials', 'viewTemplates', 'openingStyles', 'tagDefs', 'tagStyle', 'annotationSizes', 'penTable', 'drawingStandards'];
+const LIMITS = { drawingStandards: DRAWSTD_MAX, hatchPatterns: MAX_PATTERNS, materials: 2000, photoMaterials: MAX_PHOTOS, viewTemplates: 500, openingStyles: STYLES_MAX, tagDefs: TAG_LIMITS.defs, tagStyle: 4, annotationSizes: ANNO_KINDS.length, penTable: 1 };
 const PARTS = ['door', 'window', 'room', 'area'];
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const fail = (key, fill = {}) => Object.assign(new Error(key), { key, fill });
@@ -106,6 +108,7 @@ const CLEAN = {
     const { standard } = cleanStandard({ heights: { [String(r.kind)]: r.mm } });
     return ANNO_KINDS.includes(r.kind) && standard.heights[r.kind] !== undefined ? { kind: r.kind, mm: standard.heights[r.kind] } : null;
   },
+  drawingStandards: (r) => cleanDrawStd(r),
   penTable: (r) => {
     const mode = MODES.includes(r.mode) ? r.mode : '';
     let table = '';
@@ -117,15 +120,15 @@ const CLEAN = {
 /** What a person calls an entry. Tag parts and annotation sizes are named by the dialog (their part / kind). */
 export const NAME_OF = {
   hatchPatterns: (e) => e.name, materials: (e) => e.name, photoMaterials: (e) => e.name, viewTemplates: (e) => e.name, openingStyles: (e) => e.name, tagDefs: (e) => e.name,
-  tagStyle: (e) => e.part, annotationSizes: (e) => e.kind, penTable: (e) => (typeof e.table === 'string' ? e.table : e.table.name) || e.mode,
+  tagStyle: (e) => e.part, annotationSizes: (e) => e.kind, penTable: (e) => (typeof e.table === 'string' ? e.table : e.table.name) || e.mode, drawingStandards: (e) => e.name,
 };
-const RENAMEABLE = new Set(['hatchPatterns', 'materials', 'photoMaterials', 'viewTemplates', 'openingStyles', 'tagDefs']);
+const RENAMEABLE = new Set(['hatchPatterns', 'materials', 'photoMaterials', 'viewTemplates', 'openingStyles', 'tagDefs', 'drawingStandards']);
 /** The entry of `mine` a file's entry answers to (names without regard to case). The pen table is one per project. */
 const matchOf = (section, mine, entry) => (section === 'penTable' ? mine[0] : mine.find((x) => lower(NAME_OF[section](x)) === lower(NAME_OF[section](entry))));
 const bodyOf = (section, e) => {
   if (section === 'materials') { const { id, legacyName, name, ...body } = e; return { ...body, color: lower(body.color), fillColor: lower(body.fillColor) }; }
   if (section === 'photoMaterials' || section === 'openingStyles' || section === 'tagDefs' || section === 'hatchPatterns') { const { id, name, ...body } = e; return body; }
-  if (section === 'viewTemplates') { const { name, ...body } = e; return body; }
+  if (section === 'viewTemplates' || section === 'drawingStandards') { const { id, name, ...body } = e; return body; }
   return e;
 };
 
@@ -141,6 +144,7 @@ const READ = {
   ],
   openingStyles: (w) => readStyles(w).map((s) => ({ name: s.name, kind: s.kind, type: s.typeKey, detail: s.detail || {}, width: s.width, height: s.height, sill: s.sill })),
   tagDefs: (w) => readProjectDefs(w),
+  drawingStandards: (w) => readDrawStd(w).own,
   tagStyle: (w) => { const style = readTagStyleW(w); return PARTS.map((part) => { const { head, ...p } = style[part]; return { part, ...p }; }); },
   annotationSizes: (w) => Object.entries(readAnnoStandard(w).heights).map(([kind, mm]) => ({ kind, mm })),
   penTable: (w) => {
@@ -217,7 +221,7 @@ export function compare(w, parsed) {
 }
 
 // ------------------------------------------------------------------------------------------------ bring in
-const NAME_MAX = { hatchPatterns: 31, materials: 100, photoMaterials: 80, viewTemplates: 60, openingStyles: 60, tagDefs: TAG_LIMITS.name };
+const NAME_MAX = { hatchPatterns: 31, materials: 100, photoMaterials: 80, viewTemplates: 60, openingStyles: 60, tagDefs: TAG_LIMITS.name, drawingStandards: 64 };
 export function freeName(section, name, taken) {
   if (!taken.has(lower(name))) return name;
   const max = NAME_MAX[section];
@@ -372,6 +376,16 @@ export function applyOp(parsed, choices, report = {}) {
       const heights = { ...readAnnoStandard(w).heights };
       for (const t of sizes) { heights[t.entry.kind] = t.entry.mm; report[t.action === 'replace' ? 'replaced' : 'added']++; }
       w.upsertPset(pj, ANNO_PSET, [['Heights', 'IFCTEXT', JSON.stringify({ format: ANNO_FORMAT, version: ANNO_VERSION, heights: cleanStandard({ heights }).standard.heights })]]);
+    }
+    const drawStds = named('drawingStandards');   // MW.1687
+    if (drawStds.length) {
+      let list = readDrawStd(w).own;
+      for (const t of drawStds) {
+        if (t.action === 'replace') { list = list.map((x) => (lower(x.name) === lower(t.name) ? { ...t.entry, id: x.id, name: x.name } : x)); continue; }
+        list = [...list, { ...t.entry, id: list.some((x) => x.id === t.entry.id) ? newDrawId() : t.entry.id, name: t.name }];
+      }
+      if (list.length > DRAWSTD_MAX) throw fail('stdfile.err.many');
+      w.upsertPset(pj, DRAWSTD_PSET, [['own', 'IFCTEXT', JSON.stringify({ format: 'cadcraft-drawstd', version: 1, standards: list })]]);
     }
     for (const t of todo.get('penTable') || []) {
       const { mode, table } = t.entry;

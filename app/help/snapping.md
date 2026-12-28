@@ -23,6 +23,7 @@ When several are in reach the first in this list wins, except that Nearest is th
 | Centers | circle round a dot | the center of a column; the center of a door or window |
 | Midpoints | triangle | the middle of a wall, a beam, a floor edge, a drafting line |
 | Perpendicular | right angle | the foot of the perpendicular on a wall (center line or face) from the last point |
+| Scan wall faces | diamond on a line | in the lab build (0.16): a line fitted along a wall face in the slice of a point cloud, while the slice is shown. It catches ahead of single scanned points; a point standing more than 40 mm clear of the face is still caught when you are nearer to it. Both faces of a wall scanned from both sides give a line (about 30 mm apart or more). Only faces square to the rest of the building are fitted, at least 0.8 m long. |
 | Scanned points | diamond | a point of a scanned point cloud drawn on the plan |
 | Nearest on a wall | cross | any point on a wall's center line or face, or a grid line |
 
