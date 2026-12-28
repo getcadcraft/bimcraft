@@ -46,7 +46,7 @@ try {
   ok(!r.error && r.data.parts === 3, 'mep_run_add in that spec: ' + r.data?.parts + ' parts, size ' + r.data?.size, r.text);
   r = await call('cloud_check_runs');
   ok(!r.error && r.data.checked >= 1, 'cloud_check_runs: ' + r.data?.checked + ' run(s), ' + r.data?.runs?.[0]?.points + ' cloud points near', r.text);
-  await page.screenshot({ path: '/tmp/claude-0/s/496437282022/scratchpad/cloud-agents.png' });
+  await page.screenshot({ path: '/tmp/cloud-agents.png' });
   ok(!problems.length, 'no page errors', problems);
 } catch (e) { ok(false, 'stopped: ' + e.message.slice(0, 300), problems); }
 await L.browser.close(); L.down();
