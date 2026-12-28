@@ -20,13 +20,14 @@ import { readSectionLines, sectionDir } from './res-sheets.js';
 import { elevationDirs } from './res-views.js';
 import { jogSpans } from './section-jog-view.js';
 import { readProjectedView } from './projected-views.js';
+import { readCallouts, calloutRoot } from './views-model.js';   // MW.1486
 
 export const OPEN = 1e7;   // an open side of a box: 10 km out, past any building
 
 export function viewContext(w) {
   let sections = [];
   try { sections = readSectionLines(w); } catch (e) { /* none readable */ }
-  return { levels: readLevels(w), sections, boxes: readScopeBoxes(w), show: readShowIn(w), copies: readCopies(w) };
+  return { levels: readLevels(w), sections, boxes: readScopeBoxes(w), show: readShowIn(w), copies: readCopies(w), callouts: readCallouts(w) };
 }
 export const followedBox = (ctx, key) => { const id = ctx.show.get('crop:' + key); return (id && ctx.boxes.find((b) => b.id === id)) || null; };
 
@@ -80,6 +81,12 @@ export function viewSettings(w, key, ctx = viewContext(w), depth = 0) {
       if (cp.mode === 'linked') return { ...parent, box, miss };
       set = { ...parent, crop: cp.range.crop };   // dependent: all of its parent's, its own crop
     }
+  } else if (String(key).startsWith('callout:')) {
+    // MW.1486: a callout of a section or elevation: that view's settings (its look, cut priority, depth cue), its own crop and scale
+    const c = (ctx.callouts || []).find((x) => x.id === key.slice(8)), root = c && calloutRoot(ctx.callouts, c.id, new Set(), new Set(ctx.sections.map((s) => s.guid)));
+    if (!root || (root.kind !== 'section' && root.kind !== 'elevation')) return { ...readProjectedView(w, key), box: null, miss: false };
+    const { box, miss, ...of } = viewSettings(w, root.kind + ':' + root.ref, ctx, depth + 1);
+    return { ...of, crop: c.crop.slice(), scale: c.scale, box: null, miss: false };
   } else set = readProjectedView(w, key);
   const box = followedBox(ctx, key);
   if (!box) return { ...set, box: null, miss: false };

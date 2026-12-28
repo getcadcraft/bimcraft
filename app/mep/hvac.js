@@ -214,6 +214,59 @@ export const HVAC = {
         plan: level && !o[2] ? [line([flat(pts[0]), flat(pts[1])]), line([[0, 0], flat(pts[2]), flat(pts[3])])] : level ? [line([[-L / 2, 0], [L / 2, 0]]), circle(L / 4, 0, 2 * rIn)] : [circle(0, 0, 2 * rIn), line([[0, 0], flat(P(0, s))])], ports };
     },
   },
+  // 0.17 MEP.5: where the three pipes of a heat-recovery system become two: the branch selector box (inlet face -x, outlet face +x)
+  'bs-box': {
+    cls: SPLIT, category: 'mechanical/equipment', objectType: 'Branch selector box',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['load', caps(2, 68), '14.0'], ['liquidline', ods, 'auto'], ['gasline', ods, 'auto'], ['length', 'len', 450], ['width', 'len', 400], ['height', 'len', 200]],
+    build(v) {
+      const L = v.length, W = v.width, H = v.height;
+      if (L < 250 || W < 340 || H < 120) refuse('mep.eq.err.fit');
+      const kw = Number(v.load), l = tube(v.liquidline, kw, 'liquid'), g = tube(v.gasline, kw, 'gas'), z = H / 2, x = L / 2 + 75;
+      const ports = [ref('ref-gas', 'gas', g, [-x, -120, z], [-1, 0, 0]), ref('ref-liquid', 'liquid', l, [-x, 0, z], [-1, 0, 0]), ref('ref-hpgas', 'gas', g, [-x, 120, z], [-1, 0, 0]),
+        ref('ref-gas-out', 'gas', g, [x, -60, z], [1, 0, 0]), ref('ref-liquid-out', 'liquid', l, [x, 60, z], [1, 0, 0])];
+      return { w: L + 150, d: W, h: H, solids: [box(-L / 2, -W / 2, 0, L / 2, W / 2, H), ...ports.map((p) => stub(p, 75))], plan: [rect(-L / 2, -W / 2, L / 2, W / 2), line([[-L / 2, -W / 2], [L / 2, W / 2]])], ports };
+    },
+  },
+  // 0.17 MEP.5: a distribution header: one inlet, N outlets (a pair each, or three lines each for a header that joins outdoor modules of a heat-recovery system)
+  'ref-header': {
+    cls: ['IFCPIPEFITTING', 'IFCPIPEFITTINGTYPE', 'JUNCTION', 'IFCFLOWFITTING', 'IFCPIPEFITTINGTYPE', 'JUNCTION'], category: 'mechanical/equipment', objectType: 'Refrigerant header',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['outlets', 'choice:2,3,4,5,6,7,8', '4'], ['pipes', 'choice:two-pipe,three-pipe', 'two-pipe'], ['load', caps(2, 68), '14.0'], ['liquidline', ods, 'auto'], ['gasline', ods, 'auto'], ['length', 'len', 300], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ['load' + i, caps(2, 68), '7.1'])],
+    build(v) {
+      const n = Number(v.outlets), three = v.pipes === 'three-pipe', L = v.length, step = three ? 420 : 300, x = L / 2 + 75;
+      if (L < 200) refuse('mep.eq.err.fit');
+      const kw = Number(v.load), l = tube(v.liquidline, kw, 'liquid'), g = tube(v.gasline, kw, 'gas'), each = (i, line) => tube('auto', Number(v['load' + (i + 1)]), line);
+      const W = n * step, ports = [ref('ref-gas', 'gas', g, [-x, three ? -120 : -60, 0], [-1, 0, 0]), ref('ref-liquid', 'liquid', l, [-x, three ? 0 : 60, 0], [-1, 0, 0])];
+      if (three) ports.push(ref('ref-hpgas', 'gas', g, [-x, 120, 0], [-1, 0, 0]));
+      for (let i = 0; i < n; i++) {
+        const y = (i - (n - 1) / 2) * step;
+        ports.push(ref('ref-gas-out-' + (i + 1), 'gas', each(i, 'gas'), [x, y + (three ? -120 : -60), 0], [1, 0, 0]), ref('ref-liquid-out-' + (i + 1), 'liquid', each(i, 'liquid'), [x, y + (three ? 0 : 60), 0], [1, 0, 0]));
+        if (three) ports.push(ref('ref-hpgas-out-' + (i + 1), 'gas', each(i, 'gas'), [x, y + 120, 0], [1, 0, 0]));
+      }
+      return { w: L + 150, d: W, h: 120, solids: [box(-L / 2, -W / 2, -50, L / 2, W / 2, 50), ...ports.map((p) => stub(p, 75))], plan: [rect(-L / 2, -W / 2, L / 2, W / 2)], ports };
+    },
+  },
+  // 0.17 MEP.5: condensate accessories, set in a unit's drain line: a pump (lifts to a typed height) and a water trap
+  'cond-pump': {
+    cls: ['IFCPUMP', 'IFCPUMPTYPE', 'NOTDEFINED', 'IFCFLOWMOVINGDEVICE', 'IFCPUMPTYPE', 'NOTDEFINED'], category: 'mechanical/equipment', objectType: 'Condensate pump',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['lift', 'len', 600], ['length', 'len', 280], ['width', 'len', 130], ['height', 'len', 170], ['drain', 'nps', '1/2']],
+    build(v) {
+      const L = v.length, W = v.width, H = v.height;
+      if (L < 120 || W < 60 || H < 60) refuse('mep.eq.err.fit');
+      const ports = [water('drain-in', 'cond', 'in', v.drain, [-L / 2 - 50, 0, 40], [-1, 0, 0]), water('drain', 'cond', 'out', v.drain, [L / 2 + 50, 0, 40], [1, 0, 0])];
+      return { w: L + 100, d: W, h: H, solids: [box(-L / 2, -W / 2, 0, L / 2, W / 2, H), ...ports.map((p) => stub(p, 50))], plan: [rect(-L / 2, -W / 2, L / 2, W / 2), circle(0, 0, W / 3)], ports };
+    },
+  },
+  'cond-trap': {
+    cls: ['IFCPIPEFITTING', 'IFCPIPEFITTINGTYPE', 'NOTDEFINED', 'IFCFLOWFITTING', 'IFCPIPEFITTINGTYPE', 'NOTDEFINED'], category: 'mechanical/equipment', objectType: 'Condensate trap',   // i18n-ignore: IFC ObjectType (file content)
+    fields: [['seal', 'len', 50], ['drain', 'nps', '1/2']],
+    build(v) {
+      const s = v.seal, r = npsOd(v.drain) / 2;
+      if (s < 20 || s > 300) refuse('mep.eq.err.fit');
+      const ports = [water('drain-in', 'cond', 'in', v.drain, [-100, 0, 0], [-1, 0, 0]), water('drain', 'cond', 'out', v.drain, [100, 0, 0], [1, 0, 0])];
+      return { w: 200, d: 2 * r, h: s + 2 * r, solids: [cyl([-100, 0, 0], [-40, 0, 0], r), cyl([-40, 0, 0], [-40, 0, -s], r), cyl([-40, 0, -s], [40, 0, -s], r), cyl([40, 0, -s], [40, 0, 0], r), cyl([40, 0, 0], [100, 0, 0], r)],
+        plan: [line([[-100, 0], [100, 0]]), circle(0, 0, 2 * r)], ports };
+    },
+  },
   fancoil: {
     cls: ['IFCUNITARYEQUIPMENT', 'IFCUNITARYEQUIPMENTTYPE', 'AIRHANDLER', 'IFCENERGYCONVERSIONDEVICE', 'IFCUNITARYEQUIPMENTTYPE', 'AIRHANDLER'], category: 'mechanical/equipment', objectType: 'Fan coil unit',   // i18n-ignore: IFC ObjectType (file content)
     fields: [['pipes', 'choice:2-pipe,4-pipe', '2-pipe'], ['length', 'len', 1000], ['width', 'len', 600], ['height', 'len', 270], ['supplyW', 'len', 700], ['supplyH', 'len', 150],
@@ -250,6 +303,7 @@ export function roleOf(kind) {
   if (kind === 'split-wall' || kind === 'split-cassette' || kind === 'split-ducted') return 'indoor';
   if (kind === 'split-outdoor' || kind === 'vrf-outdoor') return 'outdoor';
   if (kind === 'refnet') return 'refnet';
+  if (kind === 'bs-box' || kind === 'ref-header') return 'selector';
   if (kind === 'fancoil') return 'water';
   return null;
 }

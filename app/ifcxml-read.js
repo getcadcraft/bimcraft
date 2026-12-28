@@ -44,7 +44,7 @@ export function ifcxmlToStep(text, { name = 'ifcXML' } = {}) {
   if (!/^(ifc:)?ifcxml$/i.test(root.tag)) failAt('ifcxml.err.root');
   const ns = String(root.attrs.xmlns || root.attrs['xmlns:ifc'] || '');
   const schemaName = /ifc4[x_]3/i.test(ns) ? 'IFC4X3_ADD2' : /ifc2x3/i.test(ns) ? 'IFC2X3' : 'IFC4';
-  if (schemaName === 'IFC2X3') failAt('ifcxml.err.2x3');
+  if (schemaName === 'IFC2X3') failAt('ifcxml.err.2x3root');   // the IFC2x3 form itself has its own reader (ifcxml2x3-read.js)
   const S = schemaFor(schemaName);
   const issues = new Map();
   const issue = (code, what) => { const k = code + '|' + what; const o = issues.get(k) || { code, what, n: 0 }; o.n++; issues.set(k, o); };

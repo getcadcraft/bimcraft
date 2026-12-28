@@ -84,7 +84,7 @@ export async function pipeSpecsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
 
     console.log('== the starter specs (data from fetched pages, marked to be checked)');
     const st = SD.STARTER_SPECS;
-    ok(st.length === 13 && st.every((s) => SP.cleanSpec(s).spec && s.source.url.startsWith('https://') && s.source.url2.startsWith('https://') && /^2026-1[12]-\d\d$/.test(s.source.fetched) && s.source.edition && (s.region === 'inch' || s.region === 'metric')), 'thirteen starters (four first, nine added 0.14), each with two source pages, the fetch date, what the pages say of the edition, and a region')
+    ok(st.length === 18 && st.every((s) => SP.cleanSpec(s).spec && s.source.url.startsWith('https://') && s.source.url2.startsWith('https://') && /^2026-1[12]-\d\d$/.test(s.source.fetched) && s.source.edition && (s.region === 'inch' || s.region === 'metric')), 'eighteen starters (four first, nine added 0.14, five European added 0.17), each with two source pages, the fetch date, what the pages say of the edition, and a region')
     ok(st.every((s) => SP.cleanSpec(SD.starterSpec(s.builtin)).spec.check === true && SP.cleanSpec(s).spec.roughness === null), 'each is marked "check against your project standard"; none claims a roughness');
     const bpe = SP.cleanSpec(SD.starterSpec('asme-bpe-tube')).spec, din = SP.cleanSpec(SD.starterSpec('en-10357-a')).spec, enM = SP.cleanSpec(SD.starterSpec('en-10255-m')).spec, enH = SP.cleanSpec(SD.starterSpec('en-10255-h')).spec;
     const row = (s, n) => { const z = s.sizes.find((x) => x.name === n); return z ? z.od + 'x' + z.wall : ''; };
@@ -96,15 +96,34 @@ export async function pipeSpecsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
     // 0.14 (MW.519): the added series. Values were hand-worked: wall in inches x 25.4 mm, two pages agreeing.
     const nr = (a, b) => Math.abs(a - b) < 1e-9;
     const sp = (k) => SP.cleanSpec(SD.starterSpec(k)).spec, rw = (s, n) => s.sizes.find((x) => x.name === n);
-    for (const s of st) { const c = SP.cleanSpec(SD.starterSpec(s.builtin)).spec; ok(c.sizes.length >= 9 && c.sizes.every((z, i) => z.od - 2 * z.wall > 0 && (i === 0 || z.od > c.sizes[i - 1].od)), s.builtin + ': ' + c.sizes.length + ' sizes, outside diameters ascend, inside = outside - 2 x wall is positive'); }
+    for (const s of st) { const c = SP.cleanSpec(SD.starterSpec(s.builtin)).spec; ok(c.sizes.length >= (s.builtin === 'pp-ht-1451' || s.builtin === 'pvc-kg-sn4' ? 8 : 9) && c.sizes.every((z, i) => z.od - 2 * z.wall > 0 && (i === 0 || z.od > c.sizes[i - 1].od)), s.builtin + ': ' + c.sizes.length + ' sizes, outside diameters ascend, inside = outside - 2 x wall is positive'); }
     ok(rw(sp('steel-sch40-nps'), '4"').od === 114.3 && rw(sp('steel-sch40-nps'), '4"').wall === 6.02 && rw(sp('steel-sch80-nps'), '2"').wall === 5.54 && sp('steel-sch40-nps').sizes.length === 13 && !rw(sp('steel-sch40-nps'), '10"'), 'steel sch 40: 4" is 114.3 x 6.02; sch 80: 2" wall 5.54; NPS 10 and 12 left out (one page)');
     ok(nr(rw(sp('copper-k-b88'), '1/2"').od, 15.875) && nr(rw(sp('copper-k-b88'), '1/2"').wall, 1.2446) && nr(rw(sp('copper-l-b88'), '2"').wall, 1.778) && !rw(sp('copper-l-b88'), '4"') && !rw(sp('copper-m-b88'), '1/2"') && rw(sp('copper-m-b88'), '4"').wall === 2.413, 'copper: 0.625 in = 15.875 mm, 0.049 in = 1.2446 mm, 0.070 in = 1.778 mm; type L 4" and type M 1/2" left out (pages disagree)');
     ok(nr(rw(sp('pvc-sch40-d1785'), '2"').od, 60.325) && nr(rw(sp('pvc-sch40-d1785'), '2"').wall, 3.9116) && !rw(sp('pvc-sch40-d1785'), '8"') && !rw(sp('pvc-sch80-d1785'), '10"') && nr(rw(sp('pvc-sch80-d1785'), '6"').wall, 10.9728), 'PVC: 2" 60.325 x 3.9116 (sch 40), 6" sch 80 wall 10.9728; 8" (sch 40) and 10" (sch 80) left out');
     ok(rw(sp('pe100-sdr11'), 'd110').wall === 10 && rw(sp('pe100-sdr11'), 'd315').wall === 28.6 && !rw(sp('pe100-sdr11'), 'd32') && sp('pe100-sdr17').sizes.length === 10 && rw(sp('pe100-sdr17'), 'd160').wall === 9.5, 'PE 100: SDR 11 d110 x 10, d315 x 28.6 (d32 left out: pages disagree); SDR 17 d160 x 9.5');
     ok(Math.abs(rw(sp('pe100-sdr11'), 'd110').od / rw(sp('pe100-sdr11'), 'd110').wall - 11) < 1e-9 && Math.abs(315 / 28.6 - 11.0140) < 1e-3, 'SDR check by hand: 110 / 10 = 11 exactly; 315 / 28.6 = 11.01 (wall rounded up to 0.1 mm)');
 
+    // 0.17: the European series, as checked value by value on 2026-12-26 (docs/accuracy/pipe-specs-eu-2026-12-26.md).
+    const list = (k) => sp(k).sizes.map((z) => z.od + 'x' + z.wall).join(' ');
+    const enW = sp('en-10253-weld'), pr = (a, b) => (enW.pairs.find((p) => p.from === a && p.to === b) || {}).length;
+    ok(list('en-10253-weld') === '21.3x2 26.9x2.3 33.7x2.6 42.4x2.6 48.3x2.6 60.3x2.9 76.1x2.9 88.9x3.2 114.3x3.6 139.7x4 168.3x4.5', 'EN steel: 11 sizes DN15-DN150 as recorded (21.3 x 2 ... 168.3 x 4.5)', list('en-10253-weld'));
+    ok(enW.sizes.map((z) => z.e90 || '-').join() === '-,29,38,48,57,76,95,114,152,190,229' && enW.sizes.map((z) => z.teeRun).join() === '25,29,38,48,57,64,76,86,105,124,143' && enW.sizes.every((z) => z.teeBranch === z.teeRun), 'EN steel: 3D elbows DN20-DN150 (the DN15 elbow is left out: pages disagree), equal tees DN15-DN150');
+    ok(enW.sizes.filter((z) => z.dn >= 20).every((z) => Math.abs(z.e90 - 1.5 * 25.4 * ({ 20: 0.75, 25: 1, 32: 1.25, 40: 1.5, 50: 2, 65: 2.5, 80: 3, 100: 4, 125: 5, 150: 6 })[z.dn]) <= 0.6), 'rule check: each 3D elbow is 1.5 x the nominal size (38.1 mm per inch), rounded to the millimeter');
+    ok(enW.pairs.length === 15 && pr('DN20', 'DN15') === 38 && pr('DN40', 'DN20') === 64 && pr('DN50', 'DN20') === 76 && pr('DN50', 'DN40') === 76 && pr('DN125', 'DN50') === 127 && pr('DN150', 'DN80') === 140 && pr('DN150', 'DN125') === 140
+      && !enW.pairs.some((p) => ['DN25', 'DN32', 'DN65', 'DN80', 'DN100'].includes(p.from)), 'EN steel: 15 reducer pairs (38, 64, 76, 127, 140 mm); the pairs from DN25, DN32, DN65, DN80 and DN100 are left out (the pages print 50/51, 90/89 and 100/102 mm)');
+    ok(list('copper-en1057') === '15x0.7 22x0.9 28x0.9 35x1.2 42x1.2 54x1.2 66.7x1.2 76.1x1.5 108x1.5 133x1.5 159x2 219x3 267x3', 'EN 1057 copper (Table X walls): 13 sizes as recorded (15 x 0.7 ... 267 x 3); 6 to 12 mm left out', list('copper-en1057'));
+    ok(list('ppr-sdr6') === '20x3.4 25x4.2 32x5.4 40x6.7 50x8.3 63x10.5 75x12.5 90x15 110x18.3 125x20.8', 'PP-R SDR 6: 10 sizes as recorded (d20 x 3.4 ... d125 x 20.8); 16, 160 and 200 mm left out (one page each)', list('ppr-sdr6'));
+    const up1 = (x) => Math.ceil(Math.round(x * 1000) / 100) / 10; // rounded up to 0.1 mm
+    ok(sp('ppr-sdr6').sizes.every((z) => z.wall === up1(z.od / (2 * 2.5119 + 1))), 'rule check: every PP-R wall is the outside diameter / 6.02 (pipe series S 2.5, a preferred number), rounded up to 0.1 mm');
+    ok(list('pp-ht-1451') === '32x1.8 40x1.8 50x1.8 75x1.9 90x2.2 110x2.7 125x3.1 160x3.9' && sp('pp-ht-1451').sizes.every((z) => z.dn === z.od), 'PP HT: 8 sizes as recorded (32 x 1.8 ... 160 x 3.9), each named by its outside diameter (DN/OD)', list('pp-ht-1451'));
+    ok(sp('pp-ht-1451').sizes.every((z) => z.wall === 1.8 ? z.od / 41 < 1.8 : Math.abs(z.wall - z.od / 41) < 0.11), 'rule check: every HT wall is within 0.11 mm of the outside diameter / 41 (series S 20), and 1.8 mm where that is less');
+    ok(list('pvc-kg-sn4') === '110x3.2 125x3.2 160x4 200x4.9 250x6.2 315x7.7 400x9.8 500x12.3' && sp('pvc-kg-sn4').sizes.every((z) => z.dn === z.od), 'PVC-U SN 4: 8 sizes as recorded (110 x 3.2 ... 500 x 12.3, with 250 x 6.2), each named by its outside diameter (DN/OD)', list('pvc-kg-sn4'));
+    ok(sp('pvc-kg-sn4').sizes.every((z) => z.wall === 3.2 ? z.od / 41 < 3.2 : Math.abs(z.wall - z.od / 41) < 0.11), 'rule check: every SN 4 wall is within 0.11 mm of the outside diameter / 41 (SDR 41), and 3.2 mm where that is less');
+    ok(['en-10253-weld', 'copper-en1057', 'ppr-sdr6', 'pp-ht-1451', 'pvc-kg-sn4'].every((k) => { const s = st.find((x) => x.builtin === k), c = sp(k); return s.source.fetched === '2026-12-26' && s.note.endsWith('Designer is responsible for confirming values.') && c.note === s.note && c.standard === s.standard && c.source.edition === s.source.edition && s.source.url !== s.source.url2 && !/Wavin-PPR-Product-Guide/.test(s.source.url + s.source.url2); }),
+      'the five European starters: read 2026-12-26, two different pages each, texts kept whole, each ends "Designer is responsible for confirming values."');
+
     console.log('== in-line components and families (DOM-free)');
-    ok(IL.inlineKindsFor('pipe').join() === 'gate,ball,butterfly,globe,check,balancing,control,strainer' && IL.inlineKindsFor('duct').join() === 'damper-volume,damper-fire', 'pipes carry gate, ball, butterfly, globe, check, balancing, control, strainer; ducts a volume and a fire damper');
+    ok(IL.inlineKindsFor('pipe').join() === 'gate,ball,butterfly,globe,check,balancing,control,trv,lockshield,regulator,strainer' && IL.inlineKindsFor('duct').join() === 'damper-volume,damper-fire', 'pipes carry gate, ball, butterfly, globe, check, balancing, control, radiator valve, lockshield, regulator, strainer; ducts a volume and a fire damper');
     ok(IL.INLINE.strainer.cls === 'IFCFILTER' && IL.INLINE.strainer.pre === 'STRAINER' && IL.INLINE['damper-fire'].cls === 'IFCDAMPER' && IL.INLINE['damper-fire'].pre === 'FIREDAMPER' && IL.INLINE['damper-volume'].pre === 'BALANCINGDAMPER' && IL.INLINE.balancing.pre === 'COMMISSIONING' && IL.INLINE.butterfly.pre === 'ISOLATING' && M.VALVE_KINDS.gate === 'ISOLATING' && M.VALVE_KINDS.check === 'CHECK',
       'classes: strainer IfcFilter STRAINER, dampers IfcDamper BALANCINGDAMPER / FIREDAMPER, balancing COMMISSIONING, butterfly ISOLATING');
     ok(IL.inlineLength('gate', { od: 60.3 }) === 150.75 && IL.inlineLength('gate', { od: 21.3 }) === 75 && IL.inlineLength('butterfly', { od: 114.3 }) < IL.inlineLength('gate', { od: 114.3 }) && IL.inlineLength('damper-fire', { w: 400 }) === 300, 'schematic lengths: a gate valve 2.5 × OD (at least 75 mm, as since 0.6), a butterfly shorter, a fire damper 300 mm');
@@ -244,19 +263,20 @@ export async function pipeSpecsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args =
     console.log('== ' + schema + ': valves, a strainer and dampers on a run');
     const run0 = M.readRuns(w()).find((x) => x.guid === g1), parts0 = run0.parts.length, len0 = M.runLength(run0);
     let at = 400;
-    for (const kind of IL.inlineKindsFor('pipe')) { go(M.addValve(g1, at, kind), kind); at += 420; }
+    const nK = IL.inlineKindsFor('pipe').length, nV = nK - 1; // every pipe kind is cut in once; all but the strainer are valves
+    for (const kind of IL.inlineKindsFor('pipe')) { go(M.addValve(g1, at, kind), kind); at += 300; }
     r = M.readRuns(w()).find((x) => x.guid === g1);
-    ok(r.valves.length === 8 && r.parts.length === parts0 + 16, 'eight components cut in: each adds itself and one more piece of pipe (' + r.parts.length + ' parts)');
+    ok(nK === 11 && r.valves.length === nK && r.parts.length === parts0 + 2 * nK, 'eleven components cut in: each adds itself and one more piece of pipe (' + r.parts.length + ' parts)');
     const chk = C.checkConnections(w());
     ok(!chk.issues.some((i) => i.level === 'error') && chk.issues.filter((i) => i.code === 'open-end').length === 2, 'both sides of every component stay connected: only the run\'s two ends are open', JSON.stringify(chk.issues.map((i) => i.code)));
-    if (schema === 'IFC4') ok(count('IFCVALVE') === 7 && count('IFCFILTER') === 1, 'IFC4: seven IfcValve and one IfcFilter (the strainer)', count('IFCVALVE') + ' ' + count('IFCFILTER'));
-    else ok(count('IFCFLOWCONTROLLER') === 7 && count('IFCFLOWTREATMENTDEVICE') === 1 && count('IFCFILTERTYPE') === 1, 'IFC2X3: seven IfcFlowController and one IfcFlowTreatmentDevice typed IfcFilterType');
+    if (schema === 'IFC4') ok(count('IFCVALVE') === nV && count('IFCFILTER') === 1, 'IFC4: ten IfcValve and one IfcFilter (the strainer)', count('IFCVALVE') + ' ' + count('IFCFILTER'));
+    else ok(count('IFCFLOWCONTROLLER') === nV && count('IFCFLOWTREATMENTDEVICE') === 1 && count('IFCFILTERTYPE') === 1, 'IFC2X3: ten IfcFlowController and one IfcFlowTreatmentDevice typed IfcFilterType');
     const vps = r.parts.map((id) => w().readPset(id, 'CadCraft_Valve')).filter(Boolean);
-    ok(vps.length === 8 && vps.every((x) => x.Generic === true && x.Spec === 'Site tube A' && x.Size === 'DN50') && near(vps.find((x) => x.Kind === 'gate').Length * k, 2.5 * 54, 0.01), 'each says its kind, the run\'s size and spec, and that its body is generic (a gate valve 2.5 × OD long)');
+    ok(vps.length === nK && vps.every((x) => x.Generic === true && x.Spec === 'Site tube A' && x.Size === 'DN50') && near(vps.find((x) => x.Kind === 'gate').Length * k, 2.5 * 54, 0.01), 'each says its kind, the run\'s size and spec, and that its body is generic (a gate valve 2.5 × OD long)');
     const sch = M.runSchedules(w());
-    ok(sch.fittings.filter((x) => x.valve).length === 8 && sch.fittings.filter((x) => x.valve).every((x) => x.n === 1 && x.size === 'DN50') && sch.pipes.length === 1 && sch.pipes[0].size === 'DN50' && sch.pipes[0].mat === mat, 'the schedules count them by kind and size, and the pipe by the spec\'s size');
+    ok(sch.fittings.filter((x) => x.valve).length === nK && sch.fittings.filter((x) => x.valve).every((x) => x.n === 1 && x.size === 'DN50') && sch.pipes.length === 1 && sch.pipes[0].size === 'DN50' && sch.pipes[0].mat === mat, 'the schedules count them by kind and size, and the pipe by the spec\'s size');
     // remove them all: the run heals
-    for (let i = 7; i >= 0; i--) go(M.removeValve(g1, i), 'remove');
+    for (let i = nK - 1; i >= 0; i--) go(M.removeValve(g1, i), 'remove');
     r = M.readRuns(w()).find((x) => x.guid === g1);
     ok(r.valves.length === 0 && r.parts.length === parts0 && near(M.runLength(r), len0, 1e-6) && count(schema === 'IFC4' ? 'IFCFILTER' : 'IFCFLOWTREATMENTDEVICE') === 0, 'removed: the run is its ' + parts0 + ' parts again, nothing left over');
     ok(key(() => go(M.addValve(g1, 500, 'damper-fire'), 'x')) === 'mep.err.valve.pipe', 'a damper on a pipe is refused');

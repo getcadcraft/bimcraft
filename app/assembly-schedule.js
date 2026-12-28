@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 // Read-only project documentation. No meshes, rounded labels, or material defaults enter totals.
+import { nc } from './assembly-words.js';
 import { ids, val } from './ifc-util.js';
 import { readAssemblyRecords } from './wall-assemblies.js';
 import { readMaterials } from './project-materials.js';
@@ -44,7 +45,8 @@ export function assemblySchedules(w) {
    assembly.csvRows.push(['diagnostic',r.key,r.guid,raw?.name,usage,'','','','','','','','','','',r.issue,r.raw||'']);continue;
   }
   const total=r.layers.reduce((s,l)=>s+l.t,0),core=r.layers.filter(l=>l.core).reduce((s,l)=>s+l.t,0);
-  add([tr('asched.group',{name:r.name,id:identity,usage,total:display(total),core:display(core)})],{group:true});
+  const marked=r.layers.some(l=>l.core), fill={name:r.name,id:identity,usage,total:display(total),core:display(core)};
+  add([marked?tr('asched.group',fill):nc('asched.group.nocore',fill)],{group:true});
   for(const [i,l]of r.layers.entries()) {
    const cavity=l.kind==='cavity',m=cavity?null:byId.get(l.materialId),membrane=l.function==='membrane',status=cavity?'ok':m?'ok':libraryIssue?'unavailable-library':'missing-material';
    const name=cavity?tr('asched.cavity'):m?.name||tr('asched.missing.material',{id:l.materialId});
@@ -54,7 +56,7 @@ export function assemblySchedules(w) {
    assembly.csvRows.push(['layer',r.key,r.guid,r.name,usage,i+1,cavity?'':l.materialId,name,l.function,l.core,l.t,cavity?l.ventilation:'',membrane,'','',status,'']);
    if(cavity)cavities.add(l.ventilation);else {if(!refs.has(l.materialId))refs.set(l.materialId,new Set());refs.get(l.materialId).add(membrane?'membrane':'material');}
   }
-  assembly.csvRows.push(['assembly-summary',r.key,r.guid,r.name,usage,'','','','','','','','',total,core,'ok','']);
+  assembly.csvRows.push(['assembly-summary',r.key,r.guid,r.name,usage,'','','','','','','','',total,marked?core:'','ok','']);
  }
  if(!types.length)add([tr('asched.none')],{group:true});
  const legend={title:tr('asched.title.legend'),head:[tr('asched.h.symbol'),tr('asched.h.material'),tr('asched.h.stableid'),tr('asched.h.use'),tr('asched.h.colour')],rows:[],rowInfo:[],note:MATERIAL_NOTE(),total:null,

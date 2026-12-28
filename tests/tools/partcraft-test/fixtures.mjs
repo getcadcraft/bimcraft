@@ -90,3 +90,16 @@ export function blockSketch(w = 100, h = 50) {
   const dh = S.addConstraint(sk, 'distance', [r.lines[1]], h).id;
   return { sk, lines: r.lines, dw, dh };
 }
+
+/** MW.1695: an L bracket 20 wide (X) × 40 high (Y, PartCraft's up) × 10 deep, a 5 mm hole near the top of the tall arm: symmetric in no axis but the depth. */
+export function lBracket() {
+  const part = P.newPart('Bracket');
+  const rect = (a, b) => { const sk = S.newSketch(); S.addRect(sk, a, b); return sk; };
+  const add = (sk, depth, op) => { const s = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: sk }); P.addFeature(part, 'extrude', { sketch: s.id, depth, op }); };
+  add(rect([0, 0], [20, 10]), 10, 'add');
+  add(rect([0, 0], [8, 40]), 10, 'add');
+  const h = S.newSketch(); S.addCircle(h, [4, 33], 2.5);
+  const s3 = P.addFeature(part, 'sketch', { plane: { kind: 'base', name: 'front' }, sketch: h });
+  P.addFeature(part, 'extrude', { sketch: s3.id, depth: 10, op: 'cut', reverse: true });
+  return part;
+}

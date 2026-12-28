@@ -12,6 +12,7 @@ import { IfcEditor } from './ifc-edit.js';
 import * as WebIFC from './ifc/api.js';
 import { el, num } from './ui-util.js';
 import { lenMark, getDisplayUnits, parseLen } from './model-units.js';
+import { changedNotice } from './checksum/notice.js';
 
 export function mountFederation(ctx) {
   const { ST, ui, status, frame, guard, ifcWithUnits, fillIfcInfo, fillStoreys, fillClasses, clearProps, renderChanges, applySection, stopPlacing } = ctx;
@@ -59,7 +60,8 @@ export function mountFederation(ctx) {
     }
     const im = IfcModel.sharing(ST.ifc);
     let m;
-    const added = await ifcWithUnits(new Uint8Array(await source.arrayBuffer()), source);   // 0.10 BK.8: an added model with no length unit is asked about too
+    const raw = new Uint8Array(await source.arrayBuffer()), changed = await changedNotice(raw, file.name);   // MW.1726
+    const added = await ifcWithUnits(raw, source);   // 0.10 BK.8: an added model with no length unit is asked about too
     if (!added) { im.close(); return null; }
     try { m = await im.load(added, (done, total) => status(t('fed.building', { file: file.name, done, total })), { keyBase: keyOf(free, 0) }); }
     catch (e) { im.close(); throw new Error(t('fed.unreadable', { file: file.name })); }
@@ -72,8 +74,11 @@ export function mountFederation(ctx) {
     ST.viewer.setModel(m, { add: true });
     if (ST.cut) applySection();
     renderModels();
+    const kept = !link && ST.placesUi ? await ST.placesUi.onAdded(ent, file) : '';   // the place kept in the model for this file
     status(t(link ? 'link.loaded' : ent.how === 'coords' ? 'fed.added.coords' : ent.how === 'system' ? 'fed.added.system' : ent.how === 'reference' ? 'fed.added.reference' : 'fed.added', { file: file.name, n: m.elements, s: ((performance.now() - t0) / 1000).toFixed(1) })
-      + (read ? ' ' + t(read.facts.key, read.facts.vars) + read.notes.map((n) => ' ' + t(n.key, n.vars)).join('') : ''));
+      + (read ? ' ' + t(read.facts.key, read.facts.vars) + read.notes.map((n) => ' ' + t(n.key, n.vars)).join('') : '')
+      + (kept ? ' ' + kept : ''));
+    if (changed) status(changed, true);   // MW.1726
     return ent;
   }
   /** Make another model the one edits, the tree, storeys and Color by work on. */
@@ -131,11 +136,13 @@ export function mountFederation(ctx) {
           el('button', { type: 'submit', className: 'btn-line btn-sm-cc' }, t('fed.offset.apply'))));
       off.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
+        if (ST.placesUi && !m.link) { ST.placesUi.apply(m, e.target); return; }
         const v = [...off.querySelectorAll('input')].map((i) => parseLen(String(i.value).trim(), getDisplayUnits()) / 1000);
         if (!v.every(Number.isFinite)) { status(t('fed.offset.bad.u'), true); return; }
         applyOffset(m, v);
         status(t('fed.offset.done.u', { file: m.name, x: lenMark(v[0] * 1000, getDisplayUnits()), y: lenMark(v[1] * 1000, getDisplayUnits()), z: lenMark(v[2] * 1000, getDisplayUnits()) }));
       });
+      if (!m.link) ST.placesUi?.form(m, off);
       return el('li', { 'data-model': String(m.mi), className: m === cur() ? 'is-active' : '' },
         el('div', { className: 'bc-model-row' }, radio, vis,
           el('span', { className: 'bc-model-name', title: m.name }, m.name),
@@ -146,6 +153,7 @@ export function mountFederation(ctx) {
           t(m.how === 'coords' ? 'fed.tag.coords' : m.how === 'system' ? 'fed.tag.system' : m.how === 'reference' ? 'fed.tag.reference' : 'fed.tag.none')) : null,
         off);
     }));
+    queueMicrotask(() => ST.multiTree?.refresh());
   }
 
   const teamTw = () => window.ccTeamwork?.tw || null;

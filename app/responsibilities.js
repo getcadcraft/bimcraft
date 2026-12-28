@@ -17,6 +17,7 @@
  *   starterTable(t, table?) → table                   about 30 plain tasks under five headings; the words come from the language file (resp.starter.*)
  *   newId(list, prefix) → id         LIMITS, LETTERS
  */
+import { pruneInto } from './date-schedules.js';   // MW.1417
 import { ModelWriter } from './model-write.js';
 import { ids } from './ifc-util.js';
 
@@ -137,7 +138,9 @@ export function saveOp(raw) {
     return w.run(() => {
       const pid = projectId(w);
       if (pid === null) throw fail('resp.err.noproject');
+      const was = readResponsibilities(w).parties;
       w.upsertPset(pid, PSET, [['Table', 'IFCTEXT', JSON.stringify({ format: 'cadcraft-responsibilities', version: 1, ...table })], ['Format', 'IFCLABEL', FORMAT]]);
+      pruneInto(w, { parties: { was, now: table.parties } });   // MW.1417: a deleted party leaves the date schedules, in this undo step
       return { id: pid, ids: [pid], made: new Map(), table };
     });
   };

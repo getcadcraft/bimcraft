@@ -7,7 +7,7 @@
 import { isDraftingId } from './drafting-views.js';   // MW.236
 import { wallGeom, wallMap, arcMid, BULGE_MAX, bulgeThrough } from './model-arcs.js';
 import { fitOffset, openingSymbol, openingTypeName, openingType } from './model-openings.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { familyFor } from './family-model.js';
 import { t } from './i18n.js';
 import { placeLibraryOpening, placeOpening, changeWall, changeWallsBy, changeOpening } from './model-ops.js';
@@ -210,7 +210,7 @@ export function mountMuiOpenings(ctx) {
   /** 0.9 FX.22: a distance typed while a grip is held, along the way it is being dragged. → the move, or null (said why). */
   function gripTyped(d) {
     const mm = parseLen(d.typed, S.units), w = d.wall, at = d.at;
-    if (!Number.isFinite(mm)) { host.status(t('model.err.length'), true); return null; }
+    if (!Number.isFinite(mm)) { host.status(lenWhy(t), true); return null; }
     if (d.end === 'ta' || d.end === 'tb') return { a: w.a, b: w.b, taper: { ts: d.end === 'ta' ? mm : (w.ts || w.t), te: d.end === 'tb' ? mm : (w.te || w.t) }, by: mm };   // FX.1069: a typed thickness at that end
     if (!at) { host.status(t('model.grip.nodir'), true); return null; }
     if (d.end === 'mid' && at.plan) {

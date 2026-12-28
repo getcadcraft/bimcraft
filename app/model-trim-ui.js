@@ -47,6 +47,8 @@ export function mountTrim(modelUi) {
   const elOf = (guid) => elems().find((e) => e.guid === guid) || null;
   /** The element under p; `edge` = also the lines that can only be trimmed to. */
   const elAt = (p, edge = false) => hitLine(edge ? elems() : elems().filter((e) => !e.edgeOnly || (e.trimOnly && A.S.tool === 'trim')), p, A.pv().pxToMm(8))?.el || null;   // MW.660: Trim also cuts a drafting polyline
+  /** MW.1183: why a click took nothing to change: a curved ramp says so. */
+  const noneKey = (p) => (elAt(p, true)?.curvedRamp ? 'line.err.ramp.curved' : 'line.err.none');
   /** MW.717: the drafting spline under p, when it is nearer than any line element there: { d, off } | null. */
   function splineAt(p) {
     let best = null;
@@ -118,18 +120,20 @@ export function mountTrim(modelUi) {
       }
       if (A.S.tool === 'corner' && !R.first) {
         const w = elAt(p);
-        if (!w) { A.host.status(t('line.err.none'), true); return; }
+        if (!w) { A.host.status(t(noneKey(p)), true); return; }
         R.first = { guid: w.guid, click: p }; hintNow(); return;
       }
       const pl = planAt(p);
-      if (!pl) { A.host.status(t('line.err.none'), true); return; }
+      if (!pl) { A.host.status(t(noneKey(p)), true); return; }
       if (pl.error) { A.host.status(t(pl.error), true); return; }
       if (pl.spline) {   // MW.717
         A.commit(cutDrafting(pl.spline.guid, pl.pieces), { label: t('model.tool.trim'), verb: t('model.verb.trimmed'), select: [] });
         R.plan = null; hintNow(); return;
       }
       const corner = A.S.tool === 'corner';
+      const bySlope = pl.changes.filter((c) => c.el.kind === 'ramp' && c.el.mode !== 'length').map((c) => c.el.guid);   // MW.1183
       A.commit(pl.changes.every((c) => c.el.kind === 'wall') ? reshapeWalls(pl.changes) : setLines(pl.changes), { label: t(corner ? 'model.tool.corner' : 'model.tool.trim'), verb: t(corner ? 'model.verb.joined' : 'model.verb.trimmed'), select: [] });
+      if (bySlope.length && elems().some((e) => bySlope.includes(e.guid) && e.mode === 'length')) A.host.status(t('line.ramp.bylength'));
       if (corner) R.first = null;   // a trim keeps its edge for the next wall
       R.plan = null;
       hintNow();

@@ -27,11 +27,14 @@
  *       kit on that line (inlet at −f·length/2, straight outlet at +f·length/2, side outlet at +f·length/2 + o·offset)
  *     errors: route.js's and network.js's, 'no-kit' (no straight length of the trunk takes the joint), 'limit-…'
  *     notes: 'port-offset' (an end could not be carried on to its port), 'size-mismatch' (the trunk's size is not the outdoor unit's connection size), 'pair-clash' (two lines touch: move a unit or draw it by hand), 'clash', 'limits-not-set', 'equivalent-lengths'
+ *   0.17 MEP.5: `opt.lines: 3` draws THREE lines side by side (heat recovery: gas = the suction line, liquid, hp = the high-pressure gas),
+ *     with a kit on each; units then carry `hp` { key, od } and ports.hp. The pair rules are the two-line case of the same code.
  *   offsetPath(points, lateral, off) → the polyline moved `off` mm to the side, by parallel transport · lateralAt(points, lateral, s) · portLateral(points, ports)
  */
 import { routeNetwork, sliceLine, lineLength, sectionMax } from './network.js';
 import { legsOf, lengthOf, hitsObstacle } from './route.js';
 import { arcOf } from './gravity.js';
+import { isDiagonal, segDistance } from './bearings.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const norm = (v) => { const L = Math.hypot(...v) || 1; return v.map((x) => x / L); };
@@ -60,6 +63,12 @@ function laterals(points, L0) {
   const d = dirs(points), out = [L0];
   for (let i = 1; i < d.length; i++) {
     const a = d[i - 1], b = d[i], n = cross(a, b), L = out[i - 1];
+    const cos = dot(a, b), sin = Math.hypot(...n);
+    if (Math.abs(cos) > 1e-9 && sin > 1e-9) {   // a 45 degree turn: the same turn about n, by its own angle
+      const k = norm(n), kl = dot(k, L), x = cross(k, L);
+      out.push(norm([0, 1, 2].map((j) => L[j] * cos + x[j] * sin + k[j] * kl * (1 - cos))));
+      continue;
+    }
     // rotation about n taking a to b (90°): a→b, b→−a, n→n
     const la = dot(L, a), lb = dot(L, b), ln = dot(L, norm(n));
     const nn = norm(n);
@@ -71,7 +80,10 @@ export function offsetPath(points, L0, off) {
   const d = dirs(points), Ls = laterals(points, L0), out = [];
   out.push(points[0].map((v, k) => v + Ls[0][k] * off));
   // a corner of the offset line: both offset lines meet at p + off (L − (L·b) a), L the side vector before the corner, a and b the legs
-  for (let i = 1; i < points.length - 1; i++) { const a = d[i - 1], b = d[i], L = Ls[i - 1], lb = dot(L, b); out.push(points[i].map((v, k) => v + off * (L[k] - lb * a[k]))); }
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = d[i - 1], b = d[i], L = Ls[i - 1], lb = dot(L, b), cos = dot(a, b);
+    if (Math.abs(cos) > 1e-9 && Math.abs(cos) < 1 - 1e-9) { const m = 1 + dot(L, Ls[i]); out.push(points[i].map((v, k) => v + off * (L[k] + Ls[i][k]) / m)); continue; }
+    out.push(points[i].map((v, k) => v + off * (L[k] - lb * a[k]))); }
   out.push(points[points.length - 1].map((v, k) => v + Ls[Ls.length - 1][k] * off));
   return out;
 }
@@ -92,7 +104,7 @@ export function portLateral(points, ports) {
   if (!(Math.abs(w[k]) > 1 && Math.abs(w[k]) > 2 * rest)) return null;
   return [0, 1, 2].map((i) => (i === k ? Math.sign(w[k]) : 0));
 }
-const axisOfLeg = (a, b) => [0, 1, 2].reduce((m, k) => (Math.abs(b[k] - a[k]) > Math.abs(b[m] - a[m]) ? k : m), 0);
+const axisOfLeg = (a, b) => isDiagonal(a, b) ? -1 : [0, 1, 2].reduce((m, k) => (Math.abs(b[k] - a[k]) > Math.abs(b[m] - a[m]) ? k : m), 0);
 /** Same points and straight-through corners dropped. */
 function tidy(pts) {
   const out = [];
@@ -134,7 +146,7 @@ function snapTail(points, target, minLeg, jog = []) {
     if (done) { pts = next; continue; }
     if (Math.abs(d) < minLeg - 1e-9) return null;
     let j = -1;
-    for (let i = pts.length - 1; i >= 1; i--) if (axisOfLeg(pts[i - 1], pts[i]) !== k && Math.hypot(...sub(pts[i], pts[i - 1])) >= 2 * minLeg + 2) { j = i; break; }
+    for (let i = pts.length - 1; i >= 1; i--) if (axisOfLeg(pts[i - 1], pts[i]) !== k && axisOfLeg(pts[i - 1], pts[i]) >= 0 && Math.hypot(...sub(pts[i], pts[i - 1])) >= 2 * minLeg + 2) { j = i; break; }
     if (j < 0) return null;
     // near the far end of that leg (by the unit), clear of its corner
     const a = pts[j - 1], b = pts[j], L = Math.hypot(...sub(b, a)), back = Math.min(L / 2, Math.max(150, minLeg + 40)), m = b.map((v, i) => v + (a[i] - v) * back / L), m2 = m.slice();
@@ -148,15 +160,16 @@ function snapTail(points, target, minLeg, jog = []) {
  *  line on the other, it is taken up by a jog near the end instead. → { gas, liquid } paths, null for a line that cannot get there. */
 function snapPair(pts, to, minLeg) {
   let first = null;
+  const lines = Object.keys(pts), all = (o) => lines.every((l) => o?.[l]), clear = (o) => !linesTouch(lines.map((l) => ({ points: o[l], od: minLeg.od[l] })));
   for (const jog of [[], [2], [1], [0], [0, 1, 2]]) {
     const out = {};
-    for (const line of ['gas', 'liquid']) out[line] = to[line] ? snapTail(pts[line], to[line], minLeg[line], jog) : pts[line];
-    if (!out.gas || !out.liquid) { first ||= out; continue; }
-    if (!linesTouch([{ points: out.gas, od: minLeg.od.gas }, { points: out.liquid, od: minLeg.od.liquid }])) return out;
-    if (!first?.gas || !first?.liquid) first = out;
+    for (const line of lines) out[line] = to[line] ? snapTail(pts[line], to[line], minLeg[line], jog) : pts[line];
+    if (!all(out)) { first ||= out; continue; }
+    if (clear(out)) return out;
+    if (!all(first)) first = out;
   }
-  const over = to.gas && to.liquid && hop(pts, to, minLeg);
-  return over && !linesTouch([{ points: over.gas, od: minLeg.od.gas }, { points: over.liquid, od: minLeg.od.liquid }]) ? over : first;
+  const over = lines.length === 2 && to.gas && to.liquid && hop(pts, to, minLeg);
+  return over && clear(over) ? over : first;
 }
 /** The pair arrives the wrong way round for the two ports: on the last leg the liquid line steps up, both move across (the gas under it), the liquid steps down. */
 function hop(pts, to, minLeg) {
@@ -181,8 +194,12 @@ function hop(pts, to, minLeg) {
 }
 /** Do two drawn lines run into each other? (orthogonal legs as boxes of their tube) */
 function linesTouch(runs) {
-  const boxes = runs.map((r) => legsOf(r.points).map((l) => { const k = axisOfLeg(l.a, l.b); return [0, 1, 2].map((i) => [Math.min(l.a[i], l.b[i]) - (i === k ? 0 : r.od / 2), Math.max(l.a[i], l.b[i]) + (i === k ? 0 : r.od / 2)]); }));
+  const boxes = runs.map((r) => legsOf(r.points).map((l) => { const k = axisOfLeg(l.a, l.b); return l.axis === 'd' ? [[0, 0], [0, 0], [0, 0]] : [0, 1, 2].map((i) => [Math.min(l.a[i], l.b[i]) - (i === k ? 0 : r.od / 2), Math.max(l.a[i], l.b[i]) + (i === k ? 0 : r.od / 2)]); }));
   for (let a = 0; a < runs.length; a++) for (let b = a + 1; b < runs.length; b++) for (const x of boxes[a]) for (const y of boxes[b]) if ([0, 1, 2].every((i) => Math.min(x[i][1], y[i][1]) - Math.max(x[i][0], y[i][0]) > 0.5)) return true;
+  // a 45 degree leg is judged along its real line
+  for (let a = 0; a < runs.length; a++) for (let b = a + 1; b < runs.length; b++) for (const x of legsOf(runs[a].points)) for (const y of legsOf(runs[b].points)) {
+    if ((x.axis === 'd' || y.axis === 'd') && segDistance(x.a, x.b, y.a, y.b) < (runs[a].od + runs[b].od) / 2 - 0.5) return true;
+  }
   return false;
 }
 
@@ -190,33 +207,42 @@ export function planRefrigerant(opt) {
   const R = opt.rules || {}, gap = R.gap ?? 25, failed = [], notes = [];
   const empty = (f) => ({ ok: false, runs: [], kits: [], checks: [], failed: f, notes, lengths: null, equivalent: null, heights: {} });
   const units = (opt.indoors || []).filter((u) => u && u.p);
+  const LINES = opt.lines === 3 ? ['gas', 'liquid', 'hp'] : ['gas', 'liquid'], side = { gas: -1, liquid: opt.lines === 3 ? 0 : 1, hp: 1 };
+  const each = (f) => Object.fromEntries(LINES.map((l) => [l, f(l)]));
   if (!units.length) return empty([{ id: null, error: 'no-terminals' }]);
   const pair = (cap, u) => {
     const t = R.lineSet && cap > 0 ? R.lineSet(cap) : null;
     const liquid = t?.liquid || u?.liquid || opt.outdoor.liquid, gas = t?.gas || u?.gas || opt.outdoor.gas;
-    return { liquid, gas, w: liquid.od + gas.od + gap };
+    if (LINES.length === 2) return { liquid, gas, w: liquid.od + gas.od + gap };
+    const hp = t?.hp || t?.gas || u?.hp || opt.outdoor.hp || gas;
+    return { liquid, gas, hp, w: liquid.od + gas.od + hp.od + 2 * gap };
   };
-  const secOf = (cap, u) => { const q = pair(cap, u); return { shape: 'round', w: q.w, h: Math.max(q.liquid.od, q.gas.od), key: q.gas.key + '/' + q.liquid.key, pair: q }; };
+  const secOf = (cap, u) => { const q = pair(cap, u); return { shape: 'round', w: q.w, h: Math.max(...LINES.map((l) => q[l].od)), key: LINES.map((l) => q[l].key).join('/'), pair: q }; };
   const total = units.reduce((n, u) => n + (u.capacity || 1), 0);
   const net = routeNetwork({
     source: { p: opt.outdoor.p, out: opt.outdoor.out, section: secOf(total, null) }, pipe: true, clearance: opt.clearance ?? 25, obstacles: opt.obstacles || [], zones: opt.zones && opt.zones.length ? opt.zones : undefined,
     terminals: units.map((u) => ({ id: u.id, p: u.p, out: u.out, flow: u.capacity || 1, section: secOf(u.capacity || 1, u) })), sizeFor: (c) => secOf(c, null),
+    // runs at 45 degrees / two 45 elbows: the trunk keeps room before each tee for its branch kit; the pair's own width is in the short pieces
+    runs: opt.bearings?.runs, turns: opt.bearings?.turns, elbowRadius: (s) => (R.minLegOf ? R.minLegOf(s.h) : R.minLeg ?? 2 * s.h), straight: (s) => s.w + gap + 50,
+    teeRoom: (br, main) => ({ before: Math.max(R.kitLead ?? 150, main.w + (R.minLegOf ? R.minLegOf(main.h) : R.minLeg ?? 0)) + (R.kitLength ?? 200) + main.w + 3 * main.h + 100 }),
   });
   if (!net.ok) return empty(net.failed);
   for (const f of net.failed) failed.push(f);
   const main = net.paths[0], d0 = dirs(main.points)[0], op = opt.outdoor.ports;
   const pl = portLateral(main.points, op), L0 = pl || lateral0(main.points);
-  const big = pair(total, null), odMax = Math.max(big.liquid.od, big.gas.od);
+  const big = pair(total, null), odMax = Math.max(...LINES.map((l) => big[l].od));
   // one spacing for the whole network, so a kit's three ends and the pair on both sides of it line up; the outdoor unit's own port spacing when it is wider
   const portGap = pl ? Math.abs(dot(sub(op.liquid, op.gas), pl)) : 0;
-  const sep = Math.max((big.liquid.od + big.gas.od) / 2 + gap, portGap);
+  // (three lines: the space between two neighbors; the pair: the space between the two)
+  const sep = Math.max((LINES.length === 2 ? (big.liquid.od + big.gas.od) / 2 : odMax) + gap, portGap);
+  const offsetOf = (line, step) => (LINES.length === 2 ? side[line] * step / 2 : side[line] * step);
   const minLegOf = (od) => (R.minLegOf ? R.minLegOf(od) : R.minLeg ?? 0);
   const minLeg = minLegOf(odMax);
   const legs = legsOf(main.points), start = []; { let a = 0; for (const l of legs) { start.push(a); a += l.len; } }
   const mainLen = lengthOf(main.points);
   const at = (s) => { let i = 0; while (i < legs.length - 1 && s > start[i] + legs[i].len) i++; const d = norm(sub(legs[i].b, legs[i].a)); return legs[i].a.map((v, k) => v + d[k] * (s - start[i])); };
   // ---- the joints: where each one sits on a straight leg of the trunk, and the branch that leaves its side outlet ----
-  const room = sep / 2 + 2 * odMax + 10, offset = Math.max(R.kitOffset ?? 80, 3 * big.gas.od), lead = Math.max(R.kitLead ?? 150, sep / 2 + minLeg + 10);
+  const room = (LINES.length === 2 ? sep / 2 : sep) + 2 * odMax + 10, offset = Math.max(R.kitOffset ?? 80, 3 * big.gas.od), lead = Math.max(R.kitLead ?? 150, sep / 2 + minLeg + 10);
   const joints = [];
   let after = 0;
   for (const t of net.tees.map((t) => ({ ...t, s: arcOf(main.points, t.at) })).sort((a, b) => a.s - b.s)) {
@@ -248,16 +274,16 @@ export function planRefrigerant(opt) {
   const last = units.find((x) => x.id === main.terminal);
   const runs = [], kits = [];
   const short = () => { if (!notes.includes('port-offset')) notes.push('port-offset'); };
-  const limits = (q) => ({ gas: minLegOf(q.gas.od), liquid: minLegOf(q.liquid.od), od: { gas: q.gas.od, liquid: q.liquid.od } });
-  const ends = { gas: { from: { outdoor: true }, to: { unit: last.id } }, liquid: { from: { outdoor: true }, to: { unit: last.id } } };
+  const limits = (q) => ({ ...each((l) => minLegOf(q[l].od)), od: each((l) => q[l].od) });
+  const ends = each(() => ({ from: { outdoor: true }, to: { unit: last.id } }));
   const start0 = {};
-  for (const [line, side] of [['gas', -1], ['liquid', 1]]) {
-    let pts = offsetPath(main.points, L0, side * sep / 2);
+  for (const line of LINES) {
+    let pts = offsetPath(main.points, L0, offsetOf(line, sep));
     if (op?.[line]) { const p = snapTail(pts.slice().reverse(), op[line], minLegOf(big[line].od)); if (p) pts = p.reverse(); else { ends[line].from = null; short(); } }
     start0[line] = pts;
   }
-  const whole = snapPair(start0, { gas: last.ports?.gas, liquid: last.ports?.liquid }, limits(big));
-  for (const line of ['gas', 'liquid']) if (!whole[line]) { whole[line] = start0[line]; ends[line].to = null; short(); }
+  const whole = snapPair(start0, each((l) => last.ports?.[l]), limits(big));
+  for (const line of LINES) if (!whole[line]) { whole[line] = start0[line]; ends[line].to = null; short(); }
   /** Where a station of the centre line lies on one of the lines: the leg that runs the same way and holds that coordinate, nearest the centre. */
   const cutAt = (pts, st, f) => {
     const c = at(st), k = [0, 1, 2].find((i) => Math.abs(f[i]) > 0.5);
@@ -271,17 +297,17 @@ export function planRefrigerant(opt) {
     return best;
   };
   // a unit's own pipes take its connection sizes; between the joints the table sizes the trunk by what it still carries
-  const own = (u, cap) => (u.liquid && u.gas ? { liquid: u.liquid, gas: u.gas } : pair(cap, u));
+  const own = (u, cap) => (u.liquid && u.gas && (LINES.length === 2 || u.hp) ? each((l) => u[l]) : pair(cap, u));
   let carried = (last.capacity || 1) + joints.reduce((n, j) => n + j.flow, 0);
-  const rest = { gas: whole.gas, liquid: whole.liquid }, from = { gas: ends.gas.from, liquid: ends.liquid.from };
+  const rest = each((l) => whole[l]), from = each((l) => ends[l].from);
   for (const j of joints) {
     const cuts = {};
-    for (const line of ['gas', 'liquid']) { const c0 = cutAt(rest[line], j.s0, j.f), c1 = cutAt(rest[line], j.s1, j.f); if (c0 && c1 && c0.i === c1.i) cuts[line] = { c0, c1 }; }
-    if (!cuts.gas || !cuts.liquid) { failed.push({ id: j.unit.id, error: 'no-kit' }); continue; }
+    for (const line of LINES) { const c0 = cutAt(rest[line], j.s0, j.f), c1 = cutAt(rest[line], j.s1, j.f); if (c0 && c1 && c0.i === c1.i) cuts[line] = { c0, c1 }; }
+    if (!LINES.every((l) => cuts[l])) { failed.push({ id: j.unit.id, error: 'no-kit' }); continue; }
     const n = kits.length, q = pair(carried, null), through = carried - j.flow;
     const qa = j === joints[joints.length - 1] ? own(last, through) : pair(through, null), qb = own(j.unit, j.flow);
     const parts = [], outlet = {};
-    for (const line of ['gas', 'liquid']) {
+    for (const line of LINES) {
       const { c0, c1 } = cuts[line];
       runs.push({ role: 'trunk', line, points: tidy([...rest[line].slice(0, c0.i), c0.p]), size: q[line].key, od: q[line].od, capacity: carried, terminal: null, from: from[line], to: { kit: n, port: 'inlet' } });
       rest[line] = [c1.p, ...rest[line].slice(c1.i)]; from[line] = { kit: n, port: 'branch-a' };
@@ -289,18 +315,18 @@ export function planRefrigerant(opt) {
       parts.push({ line, at: mid, in: q[line], a: qa[line], b: qb[line] });
       outlet[line] = c1.p.map((v, k) => v + j.o[k] * offset);
     }
-    const at0 = parts[0].at.map((v, k) => (v + parts[1].at[k]) / 2);
+    const at0 = parts[0].at.map((v, k) => parts.reduce((n, p) => n + p.at[k], 0) / parts.length);
     kits.push({ at: at0, branch: j.unit.id, capacity: j.flow, through, length: j.length, offset, f: j.f, o: j.o, parts });
     // the branch pair starts on the two side outlets, as far apart as the joints stand
     const apart = sub(outlet.liquid, outlet.gas), width = Math.hypot(...apart), Lat = apart.map((v) => v / width);
-    const centre = [outlet.gas.map((v, k) => (v + outlet.liquid[k]) / 2), ...j.centre.slice(1)];
+    const centre = [LINES.length === 2 ? outlet.gas.map((v, k) => (v + outlet.liquid[k]) / 2) : outlet.liquid.slice(), ...j.centre.slice(1)];
     // (the centre path was planned between the two lines as first drawn: its first corner is brought level with the joints' real middle)
     const level = [0, 1, 2].map((k) => (Math.abs(j.f[k]) > 0.5 ? 0 : centre[0][k] - j.centre[0][k]));
     const body = shiftHead(j.centre, level, 0) || j.centre;
     const drawn = {};
-    for (const [line, side] of [['gas', -1], ['liquid', 1]]) { drawn[line] = offsetPath(tidy([centre[0], ...body.slice(1)]), Lat, side * width / 2); drawn[line][0] = outlet[line]; }
-    const snapped = snapPair(drawn, { gas: j.unit.ports?.gas, liquid: j.unit.ports?.liquid }, limits(qb));
-    for (const line of ['gas', 'liquid']) {
+    for (const line of LINES) { drawn[line] = offsetPath(tidy([centre[0], ...body.slice(1)]), Lat, offsetOf(line, width)); drawn[line][0] = outlet[line]; }
+    const snapped = snapPair(drawn, each((l) => j.unit.ports?.[l]), limits(qb));
+    for (const line of LINES) {
       let to = { unit: j.unit.id };
       if (!snapped[line]) { to = null; short(); }
       runs.push({ role: 'branch', line, points: tidy(snapped[line] || drawn[line]), size: qb[line].key, od: qb[line].od, capacity: j.flow, terminal: j.unit.id, from: { kit: n, port: 'branch-b' }, to });
@@ -308,7 +334,7 @@ export function planRefrigerant(opt) {
     carried = through;
   }
   const qe = own(last, carried);
-  for (const line of ['gas', 'liquid']) runs.push({ role: 'trunk', line, points: tidy(rest[line]), size: qe[line].key, od: qe[line].od, capacity: carried, terminal: last.id, from: from[line], to: ends[line].to });
+  for (const line of LINES) runs.push({ role: 'trunk', line, points: tidy(rest[line]), size: qe[line].key, od: qe[line].od, capacity: carried, terminal: last.id, from: from[line], to: ends[line].to });
   if (op) for (const r of runs.filter((r) => r.from?.outdoor)) { const o0 = opt.outdoor[r.line]; if (o0 && o0.key !== r.size && !notes.includes('size-mismatch')) notes.push('size-mismatch'); }
   // ---- lengths (the gas line as drawn) and heights against the person's limits ----
   const eq = R.equivalent ? (kind, key) => Number(R.equivalent(kind, 'gas', key)) || 0 : null;

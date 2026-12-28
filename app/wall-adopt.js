@@ -495,7 +495,18 @@ export function sharing(w) {
   for (const id of ids(w.api, w.mid, 'IFCPRODUCT', true)) { const s = w.api.GetLine(w.mid, id, false)?.Representation?.value; if (s) add(shapes, s); }
   for (const s of shapes.keys()) for (const h of w.api.GetLine(w.mid, s, false)?.Representations || []) add(rep, h.value);
   for (const id of ids(w.api, w.mid, 'IFCREPRESENTATIONMAP')) { const r = w.api.GetLine(w.mid, id, false)?.MappedRepresentation?.value; if (r) { add(rep, r); add(rep, r); } }
-  return { shapes, reps: rep };
+  return { shapes, reps: rep, placements: sharedPlacements(w) };
+}
+/** Placements that are not one element's own: used by more than one object, or a level stands on it. Never re-hung in place. */
+function sharedPlacements(w) {
+  const used = new Map(), out = new Set();
+  for (const id of ids(w.api, w.mid, 'IFCPRODUCT', true)) { const h = w.api.GetLine(w.mid, id, false)?.ObjectPlacement?.value; if (h) used.set(h, (used.get(h) || 0) + 1); }
+  for (const [lp, n] of used) if (n > 1) out.add(lp);
+  for (const id of ids(w.api, w.mid, 'IFCBUILDINGSTOREY')) {
+    const seen = new Set();   // a file may hold a loop
+    for (let lp = w.api.GetLine(w.mid, id, false).ObjectPlacement?.value; lp && !seen.has(lp); lp = w.api.GetLine(w.mid, lp, false)?.PlacementRelTo?.value) { seen.add(lp); out.add(lp); }
+  }
+  return out;
 }
 /** A set this wall shares with others becomes its own copy (with its own lines), so editing the wall leaves theirs alone. */
 export function unshare(w, id, name) {
@@ -546,8 +557,8 @@ function writeWall(w, c, placements, shared) {
   const ang = Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0]) * 180 / Math.PI;
   // where everything that hangs on the wall is now, before anything moves
   const holes = new Set(c.openings.map((o) => o.lp));
-  const others = (placements.get(c.lp) || []).filter((lp) => !holes.has(lp)).map((lp) => [lp, world(w, lp)]);
-  const fillers = c.openings.map((o) => (w.hostIndex().fills.get(o.id) || []).map((f) => w.api.GetLine(w.mid, f, false).ObjectPlacement?.value).filter(Boolean).map((lp) => [lp, world(w, lp)]));
+  const others = (shared.placements.has(c.lp) ? [] : placements.get(c.lp) || []).filter((lp) => !holes.has(lp)).map((lp) => [lp, world(w, lp)]);
+  const fillers = c.openings.map((o) => (w.hostIndex().fills.get(o.id) || []).map((f) => [w.api.GetLine(w.mid, f, false).ObjectPlacement?.value, f]).filter(([lp]) => lp).map(([lp, f]) => [lp, world(w, lp), f]));
   const lp = w.placeAt(stLp, c.a[0], c.a[1], c.base, ang);
   const line = w.touch(c.id); line.ObjectPlacement = w.H(lp); w.write(line);
   for (const [child, M] of others) hang(w, child, lp, M);
@@ -558,7 +569,13 @@ function writeWall(w, c, placements, shared) {
     w.setShape(o.id, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(w.profile([[0, o.y0], [o.width, o.y0], [o.width, o.y1], [0, o.y1]]), 0, o.height)])]);
     dress(w, o.id, was);
     w.upsertPset(o.id, 'CadCraft_Opening', [['Width', 'IFCPOSITIVELENGTHMEASURE', round(w.u(o.width))], ['Height', 'IFCPOSITIVELENGTHMEASURE', round(w.u(o.height))], ['Kind', 'IFCIDENTIFIER', ADOPTED_KIND], ['Through', 'IFCPOSITIVELENGTHMEASURE', round(w.u(c.t))]]);
-    for (const [child, M] of fillers[i]) hang(w, child, olp, M);
+    for (const [child, M, f] of fillers[i]) {
+      if (!shared.placements.has(child)) { hang(w, child, olp, M); continue; }
+      // the door or window shares its placement with other objects: it gets its own, theirs stays as it is
+      const own = w.placeAt(olp, 0, 0, 0, 0), filler = w.touch(f);
+      filler.ObjectPlacement = w.H(own); w.write(filler);
+      hang(w, own, olp, M);
+    }
   });
   for (const name of PROPS_UNSHARE) unshare(w, c.id, name);
   const key = writeType(w, c);

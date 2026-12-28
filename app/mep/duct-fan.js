@@ -182,7 +182,11 @@ export function balance(res, o = {}) {
   const qTotal = reached.reduce((s, t) => s + t.lps / 1000, 0);                      // m³/s
   const equipDp = Math.max(0, Number(res.opts?.equipDp) || 0);
   const Rseg = (id) => { const s = segs.get(id); return s && s.flow > 0 && s.dp > 0 ? s.dp / (s.flow * s.flow) : 0; };
-  const Rterm = (t) => (termDp > 0 ? termDp / ((t.lps / 1000) ** 2) : 0);
+  const termOf = (t) => (Number.isFinite(t.termPa) ? t.termPa : termDp);                // MW.1247: a terminal's own pressure replaces the typed default
+  const ownTerm = reached.filter((t) => Number.isFinite(t.termPa)).length;
+  const critTot = ownTerm ? Math.max(...reached.map((t) => t.dp + termOf(t))) : 0;
+  const volPa = (t) => (t.path || []).reduce((a, id) => a + (segs.get(id)?.inline || []).filter((p) => p.kind === 'damper-volume').reduce((n, p) => n + p.pa, 0), 0);
+  const Rterm = (t) => (termOf(t) > 0 ? termOf(t) / ((t.lps / 1000) ** 2) : 0);
   const termsAt = new Map();
   for (const t of reached) { if (!termsAt.has(t.node)) termsAt.set(t.node, []); termsAt.get(t.node).push(t); }
   // the equivalent resistance below a node and below a piece, worked from the leaves up (memo: the tree is walked once)
@@ -216,10 +220,10 @@ export function balance(res, o = {}) {
   share(tree.root, qOpen, Math.max(0, Pnode));
   const rows = res.terminals.filter((t) => t.reached !== false).map((t) => {
     const o2 = open.get(t.key), q = o2 ? o2.q * 1000 : 0;
-    return { key: t.key, label: t.label || t.key, designLps: t.lps, pathPa: t.dp, damperPa: Math.max(0, t.damperPa || 0), openLps: q, openPct: t.lps > 0 ? q / t.lps * 100 : null,
-      openDamperPa: o2 ? Math.max(0, o2.p - (termDp > 0 ? Rterm(t) * o2.q * o2.q : 0)) : null };
+    return { key: t.key, label: t.label || t.key, designLps: t.lps, pathPa: t.dp, damperPa: Math.max(0, ownTerm && t.reached !== false ? critTot - (t.dp + termOf(t)) : t.damperPa || 0), ...(volPa(t) > 0 ? { ownOpenPa: volPa(t) } : {}), openLps: q, openPct: t.lps > 0 ? q / t.lps * 100 : null,
+      openDamperPa: o2 ? Math.max(0, o2.p - (termOf(t) > 0 ? Rterm(t) * o2.q * o2.q : 0)) : null };
   });
   rows.sort((a, b) => a.damperPa - b.damperPa || a.key.localeCompare(b.key));
-  return { ok: true, rows, index: rows[0]?.key ?? null, designTotalLps: qTotal * 1000, openTotalLps: qOpen * 1000, openPa, status, fanAssumed, termDpPa: termDp,
+  return { ok: true, rows, index: rows[0]?.key ?? null, designTotalLps: qTotal * 1000, openTotalLps: qOpen * 1000, openPa, status, fanAssumed, termDpPa: termDp, ...(ownTerm ? { ownTerm } : {}), ...(rows.some((r) => r.ownOpenPa) ? { damperLoss: true } : {}),
     unreached: res.terminals.filter((t) => t.reached === false).map((t) => t.label || t.key) };
 }

@@ -105,9 +105,7 @@ export function mountXrPaint(ctx) {
     if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty()) { status(t('ui.render.none'), true); return; }
     ctx.modelUi?.need3d();
     const [X, R, PB, L] = await Promise.all([import('./xr/xr-session.js'), import('./render-bim.js'), import('./paint-bim.js'), import('./render/looks.js')]);
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem('bimcraft.render') || 'null'); } catch { saved = null; }
-    const settings = L.cleanSettings(saved);
+    const settings = L.cleanSettings((await import('./view-render-store.js')).readSettings());
     const ent = cur(), site = ent ? R.bimSite(ent.ifc.api, ent.model.modelID) : null;
     const paints = () => new Map(models.map((m) => [m.mi, { paint: PB.readPaint(m.ifc.api, m.model.modelID), api: m.ifc.api, mid: m.model.modelID, keyBase: m.model.keyBase || 0, C: [...m.ifc.api.GetCoordinationMatrix(m.model.modelID)] }]));
     const live = globalThis.bimcraftLive?.live;
@@ -196,18 +194,23 @@ export function mountXrPaint(ctx) {
   // ---- Views (0.5 RC.7, session render): saved cameras and walkthroughs in the IFC (views-ui-bim.js + views-bim.js) ----
   // 0.8 WALK: a saved walkthrough as a rendered video, frame by frame, in the shared Render video dialog (render/video-ui.js, the one ModelCraft uses).
   // The camera of frame i is the walk's eye and direction at that second (views-bim.js viewAt), in the 3D view's own coordinates.
-  async function renderWalkVideo(walk) {
+  async function renderWalkVideo(walk, choice = null) {
     if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty() || !walk || !walk.pts || walk.pts.length < 2) { status(t('ui.render.none'), true); return; }
     ctx.modelUi?.need3d();
-    const [{ openVideoDialog }, { viewAt }, H, { readAllDoors }] = await Promise.all([import('./render/video-ui.js'), import('./views-bim.js'), renderHooks(), import('./walk-doors.js')]);
+    const [{ openVideoDialog }, { viewAt }, H, { readAllDoors }] = await Promise.all([import('./render/video-ui.js'), import('./views-bim.js'), renderHooks({ viewRender: false }), import('./walk-doors.js')]);
     const C = frameC(), end = walk.pts[walk.pts.length - 1].t;
+    // MW.1789: "Use the settings of view": that view's sun, sky, exposure, white balance, tone and shadows; none = as before
+    const { walkViewControl } = await import('./walk-view-ui.js');
+    const look = walkViewControl(choice, H.saved);
     // MW.70: the doors open for the walk's eye as they do in Walk; with Doors open by themselves off they stay as modelled
     const eyeAt = (sec) => { const at = viewAt(walk, sec), p = fromIfcPoint(C, at.pos), d = fromIfcDir(C, at.dir); return { x: p[0], y: p[1], z: p[2], fx: d[0], fz: d[2] }; };
     openVideoDialog({
       scene: (st) => {
         const auto = root.querySelector('[data-walk-doors]')?.checked !== false;
         const sc = H.doorScene(st, auto ? readAllDoors(models.length ? models : [cur()].filter(Boolean)) : [], eyeAt, end, auto);
+        const display = look.display();
         sc.frameAt = (sec) => ({
+          display,
           matrices: sc.doorsAt?.(sec),
           camera(aspect) {
             const at = viewAt(walk, sec), pos = fromIfcPoint(C, at.pos), dir = fromIfcDir(C, at.dir), c = ctx.viewer.camera.clone();
@@ -222,11 +225,29 @@ export function mountXrPaint(ctx) {
       length: () => end,
       fps: 30,
       viewSize: () => ({ w: ui.canvas.clientWidth, h: ui.canvas.clientHeight }),
-      settings: H.saved,
+      get settings() { return look.settings(); },   // read at each Render
+      extra: look.extra,
       video: null,
       saveVideo: () => {},
       download: (blob, name) => fileHost.download(blob, name, blob.type),
       fileBase: () => (ctx.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '') + ' ' + walk.name,
+      parent: root,
+      onClose: () => ctx.viewer.render(),
+    });
+  }
+
+  // MW.1333: the presentation video: the Views panel's shot list in the same video dialog, with captions, cards and a soundtrack
+  async function renderPresentation({ state, save }) {
+    if (!ctx.viewer || ctx.mode !== 'ifc' || ctx.viewer.box.isEmpty()) { status(t('ui.render.none'), true); return; }
+    ctx.modelUi?.need3d();
+    const [{ openVideoDialog }, { openPresentationVideo }, H, { readAllDoors }] = await Promise.all([import('./render/video-ui.js'), import('./presentation-ui.js'), renderHooks({ viewRender: false }), import('./walk-doors.js')]);
+    openPresentationVideo({
+      openVideoDialog, H, state, save, viewer: ctx.viewer, C: frameC(), fromIfcPoint, fromIfcDir,
+      doors: () => readAllDoors(models.length ? models : [cur()].filter(Boolean)),
+      walkDoorsOn: () => root.querySelector('[data-walk-doors]')?.checked !== false,
+      viewSize: () => ({ w: ui.canvas.clientWidth, h: ui.canvas.clientHeight }),
+      download: (blob, name) => fileHost.download(blob, name, blob.type),
+      fileBase: () => (ctx.ifcName || 'model').replace(/\.(?:ifc|rvt|rfa|rte)$/i, '') + ' presentation',   // i18n-ignore: a file name
       parent: root,
       onClose: () => ctx.viewer.render(),
     });
@@ -255,12 +276,14 @@ export function mountXrPaint(ctx) {
         },
         phase: { get: () => ctx.phasesUi?.state?.view || 'all', pale: () => ctx.phasesUi?.state?.pale === true, set: (m, pale) => ctx.phasesUi?.setView?.(m, pale) },   // 0.14 MW.548: a saved view keeps its phase view
         explode: { get: () => ctx.explodeUi?.get?.() ?? null, set: (x) => ctx.explodeUi?.set?.(x) },   // 0.14 MW.346: a saved view keeps the exploded view
+        services: { get: () => ctx.servicesView?.get?.() ?? null, set: (x) => ctx.servicesView?.set?.(x) },   // MW.1704
         design: { get: () => ctx.designOptionsUi?.get3d?.() || null, set: (c) => ctx.designOptionsUi?.set3d?.(c) },   // 0.14 MW.286: a saved view keeps the design options it shows
-        look: { get: () => ({ look: ctx.viewer.look, time: ctx.viewer.time }), set: (l, tm) => { ctx.viewer.setLook(l); ctx.viewer.setTime(tm ?? 12); } },   // 0.14 MW.353: a saved view keeps the look and the time of day
+        look: { get: () => ({ look: ctx.viewer.look, time: ctx.viewer.time, soft: ctx.viewer.soft }), set: (l, tm, soft) => { ctx.viewer.setLook(l); ctx.viewer.setTime(tm ?? 12); ctx.viewer.setSoft(soft === true); } },   // 0.14 MW.353: a saved view keeps the look and the time of day
         stopWalk: () => { if (ctx.walking) walkOff(); },
         status: (text, isError, fade) => status(text, isError, fade),
         afterEdit: () => renderChanges(),
-        renderWalk: (walk) => renderWalkVideo(walk),   // 0.8 WALK
+        renderWalk: (walk, choice) => renderWalkVideo(walk, choice),   // 0.8 WALK
+        renderShow: (deps) => renderPresentation(deps),   // MW.1333
         onClose: () => ctx.setPressed('views', false, 'saved-views'),
       });
     }

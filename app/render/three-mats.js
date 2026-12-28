@@ -52,7 +52,7 @@ function nodeTextures(m, size) {
     for (let i = 0; i < n; i++) { d[i * 4] = src[i * 4]; d[i * 4 + 1] = src[i * 4 + 1]; d[i * 4 + 2] = src[i * 4 + 2]; d[i * 4 + 3] = a === null ? 255 : a(i); }
     return d;
   };
-  c = { w: size, h: size, size: L.size, node: true, geo: L.geo || null };
+  c = { w: size, h: size, size: L.size, node: true, geo: L.geo || null, stretch: L.mapping === 0 && L.stretch ? L.stretch : null };   // MW.1585: UV placing: the repeat is divided
   if (L.base) c.map = dataTexture(rgb(L.base), size, size, true);
   if ((L.base && L.rough) || (L.data && L.metal)) {
     const d = new Uint8ClampedArray(n * 4);
@@ -71,7 +71,7 @@ function nodeTextures(m, size) {
   if (L.data && L.opacity) { const d = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { d[i * 4 + 1] = L.data[i * 4 + 3]; d[i * 4 + 3] = 255; } c.alpha = dataTexture(d, size, size, false); }
   if (L.emit) c.emissive = dataTexture(rgb(L.emit), size, size, true);
   for (const k of ['map', 'rm', 'normal', 'alpha', 'emissive']) if (c[k]) {
-    uvTransform(c[k], c.size);
+    uvTransform(c[k], c.size, c.stretch);
     // a picture read along geometry values does not repeat, and mip levels would blur its values into each other
     if (c.geo) { c[k].wrapS = c[k].wrapT = THREE.ClampToEdgeWrapping; c[k].generateMipmaps = false; c[k].minFilter = THREE.LinearFilter; c[k].needsUpdate = true; }
   }
@@ -95,7 +95,7 @@ export function libTextures(id, size = 256) {
   return c;
 }
 
-export function uvTransform(tex, sizeM) { tex.repeat.set(1 / sizeM[0], 1 / sizeM[1]); tex.needsUpdate = true; }
+export function uvTransform(tex, sizeM, stretch = null) { tex.repeat.set(1 / (sizeM[0] * (stretch ? stretch[0] : 1)), 1 / (sizeM[1] * (stretch ? stretch[1] : 1))); tex.needsUpdate = true; }
 
 const disposeSet = (c) => { for (const k of ['map', 'bump', 'rm', 'normal', 'alpha', 'emissive']) c[k]?.dispose(); };
 export function disposeLibTextures() { for (const c of cache.values()) disposeSet(c); cache.clear(); }
@@ -108,7 +108,8 @@ function setNodeMaterial(mat, m, size, lambert) {
   mat.map = tx.map || null;
   mat.color.set(tx.map ? 0xffffff : m.color);
   mat.normalMap = tx.normal || null;
-  if (mat.normalScale) mat.normalScale.set(b ? b.normalStrength : 1, b ? b.normalStrength : 1);
+  const ns = b ? b.normalStrength : 1, st = b && b.mapping === 0 && b.stretch;   // MW.1585: a longer picture has gentler slopes
+  if (mat.normalScale) mat.normalScale.set(st ? ns / st[0] : ns, st ? ns / st[1] : ns);
   mat.alphaMap = tx.alpha || null;
   mat.alphaTest = tx.alpha ? 0.5 : 0;
   const glow = pbr.emission_luminance > 0;

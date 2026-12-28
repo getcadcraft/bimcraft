@@ -15,6 +15,8 @@ import { tempDimsShown, onTempDimsSwitch } from './tempdims-ui.js';
 import { fmtLen } from './model-units.js';
 import { snapshotModel } from './model-ops.js';
 import { readKinds } from './elev-edit.js';   // MW.515
+import { placedFigures, PLACED_KINDS } from './elev-place.js';   // MW.1720
+import { buildFigures, BUILD_KINDS } from './elev-build.js';   // MW.1811
 import { ModelWriter } from './model-write.js';
 import { ceilingLoop } from './model-rooms.js';
 import { toViewer, fromViewer } from './ifc-place.js';
@@ -63,7 +65,7 @@ export function mountTempDimViews(modelUi, field) {
   const L = (mm) => fmtLen(mm, A.units());
   const layers = { elev: { svg: null, sig: '', placed: [] }, d3: { svg: null, sig: '', placed: [], last: '' } };
   const version = () => { const ed = A.ed(); try { const f = ed?.api?.file?.(ed.mid); return f ? f.version : ed?.changes?.length ?? 0; } catch (e) { return 0; } };
-  const ctxFor = (run) => ({ fmt: L, t, run, from: A.S.wallFrom, grow: A.S.wallGrow, sizeName: (v) => A.sizeName(v) });
+  const ctxFor = (run) => ({ fmt: L, t, run, refuse: (key) => A.host.status(A.t(key), true), from: A.S.wallFrom, grow: A.S.wallGrow, sizeName: (v) => A.sizeName(v) });
 
   function clear(where) {
     const Y = layers[where];
@@ -114,7 +116,7 @@ export function mountTempDimViews(modelUi, field) {
     }
     return out;
   }
-  const selOf = (s) => (!s || s.many || s.pv ? null : s.opening ? { opening: s.opening } : s.wo ? { hole: s.wo } : s.wall ? { wall: s.wall } : s.cross ? { cross: s.cross } : s.floor ? { floor: s.floor } : s.column ? { column: s.column } : s.beam ? { beam: s.beam } : s.level ? { level: s.level } : null);
+  const selOf = (s) => (!s || s.many || s.pv ? null : s.opening ? { opening: s.opening } : s.wo ? { hole: s.wo } : s.wall ? { wall: s.wall } : s.cross ? { cross: s.cross } : s.floor ? { floor: s.floor } : s.column ? { column: s.column } : s.beam ? { beam: s.beam } : PLACED_KINDS.some((k) => s[k]) || BUILD_KINDS.some((k) => s[k]) ? { ...s } : s.level ? { level: s.level } : null);
   function syncElev() {
     const R = EV?.state, svg = R?.dlg?.querySelector('[data-ev-svg]'), F = R?.F;
     const sel = R ? selOf(R.sel) : null;
@@ -126,7 +128,7 @@ export function mountTempDimViews(modelUi, field) {
     const sig = [R.key, JSON.stringify(sel), version(), A.units(), A.S.wallFrom, A.S.wallGrow, m.a, m.e - r.left, m.f - r.top, r.width, r.height].join('|');
     if (sig === layers.elev.sig && layers.elev.svg?.isConnected) return;
     const data = A.S.data, model = sel.floor ? { ...data, floors: floorsOf(F, data) } : sel.column || sel.beam ? { ...data, ...readKinds(new ModelWriter(A.ed().W, A.ed().api, A.ed().mid)) } : data;   // MW.515
-    const figs = elevFigures(sel, { ...F, levelX: R.vb[0] + R.vb[2] * 0.2 }, model, ctxFor((op, what) => K.commit(op, t('what.' + what))));
+    const figs = BUILD_KINDS.some((k) => sel[k]) ? buildFigures(sel, F, { ...data, build: window.bimcraftElevKinds?.items() }, ctxFor((op, what) => K.commit(op, A.t('model.ev.what.' + what)))) : (PLACED_KINDS.some((k) => sel[k]) ? placedFigures : elevFigures)(sel, { ...F, levelX: R.vb[0] + R.vb[2] * 0.2 }, PLACED_KINDS.some((k) => sel[k]) ? { ...data, placed: window.bimcraftElevKinds?.items() } : model, ctxFor((op, what) => K.commit(op, t('what.' + what))));   // MW.1720
     const screen = (p) => { const q = new DOMPoint(p[0], -p[1]).matrixTransform(m); return { x: q.x - r.left, y: q.y - r.top }; };
     render('elev', stage, box, placeFigures(figs, screen), () => stage.focus({ preventScroll: true }));
     layers.elev.sig = sig;

@@ -122,7 +122,7 @@ export function finishBake(graph, plan, px, { size, images = null, compiled = nu
     layers: { base: px.base, data: px.data, emit: px.emit },
     height: px.height,
     flags: { rough: plan.linked.has('specular_roughness'), normal: plan.linked.has('normal'), metal: plan.linked.has('base_metalness'), opacity: plan.linked.has('geometry_opacity') },
-    size: plan.geo ? [1, 1] : [P.width, P.height], geo: plan.geo, mapping, sharpness: P.sharpness, normalStrength: P.normal_strength, displacementScale: P.displacement_scale,
+    size: plan.geo ? [1, 1] : [P.width, P.height], geo: plan.geo, mapping, stretch: plan.geo ? [1, 1, 1] : [P.stretch_x, P.stretch_y, P.stretch_z], sharpness: P.sharpness, normalStrength: P.normal_strength, displacementScale: P.displacement_scale,
     color: linearHex(baseLin), rough, metal, opacity, glass: pbr.transmission_weight, notes, linked: [...plan.linked],
   };
 }

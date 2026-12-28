@@ -4,6 +4,7 @@
  * Layer offsets are in the analytic wall frame, exterior to interior. Screen,
  * plan PDF and sheet PDF consume the same polygons and open boundary paths.
  */
+import { dashFor } from './dim-ends.js';   // MW.1687
 import { wallMap } from './model-arcs.js';
 import { atCut } from './opening-heads.js';   // MW.266
 import { wallPieces, inPoly, segDist } from './model-plan.js';
@@ -248,13 +249,14 @@ function cleanLayerJoins(rows, walls, outlines, hatchOf) {
 }
 
 // Shared primitives for every output. Cavities and fill:none emit no paint.
-export function layerPrimitives(wall) {
+export function layerPrimitives(wall, mark = null) {   // MW.1609: mark(layer) → what the sheet's legend says this fill is (the screen asks for none)
   const out = [];
   for (const l of wall.layers || []) {
-    if (l.fill !== 'none' && l.polys.length) out.push({ t: 'fill', polys: l.polys, color: l.color });
+    const lh = mark && l.fill !== 'none' && l.polys.length ? mark(l) : null;
+    if (l.fill !== 'none' && l.polys.length) out.push({ t: 'fill', polys: l.polys, color: l.color, ...(lh ? { lh } : {}) });
     if (l.hatch.length) for (let i = 0; i < l.hatch.length; i += 4) out.push({ t: 'line', pts: [[l.hatch[i], l.hatch[i + 1]], [l.hatch[i + 2], l.hatch[i + 3]]], color: l.fillColor, w: 0.10 });
   }
-  for (const b of wall.boundaries || []) for (const pts of b.paths) out.push({ t: 'line', pts, color: b.color || '#333333', w: b.membrane ? 0.18 : 0.10, ...(b.membrane ? { dash: [1.2, 0.6] } : {}) });
+  for (const b of wall.boundaries || []) for (const pts of b.paths) out.push({ t: 'line', pts, color: b.color || '#333333', w: b.membrane ? 0.18 : 0.10, ...(b.membrane ? { dash: dashFor('membrane', [1.2, 0.6]) } : {}), ...(mark ? { lk: b.membrane ? 'membrane' : 'layer-line' } : {}) });
   return out;
 }
 export const colorRgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255);
@@ -263,7 +265,7 @@ export const colorRgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 
  * no intersection search. Returns rings or two-point boundary paths.
  */
 export function wallPlanEdges(rows) {
-  const pieces = rows.flatMap(w => w.pieces || []);
+  const pieces = rows.flatMap(w => (w.joinFill ? [...(w.pieces || []), ...w.joinFill] : w.pieces || []));   // MW.1531: a joined element of the wall's material is one outline with it
   const boxes = pieces.map(p => ({ x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), y0: Math.min(...p.map(q => q[1])), y1: Math.max(...p.map(q => q[1])) }));
   const seen = new Set(), out = [];
   for (let i = 0; i < pieces.length; i++) {

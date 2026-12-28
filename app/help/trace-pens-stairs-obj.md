@@ -30,6 +30,10 @@ The plans, the sections, the elevations, the sheets and the PDF are drawn the sa
 
 Pen sets read from other programs' files are not built yet, and palettes on linked models are not tested.
 
+### The drawing standard
+
+The row above the pens sets the pen set, the line types and the dimension ends in one choice: see [Drawing standard](topic:drawing-standard).
+
 ### Line style
 
 **Line style** turns a view's ruled lines into a hand-drawn look: Steady hand, Loose, Pencil or Ink. **Strength** sets how uneven the lines are; at 0 the drawing is the ruled one. For a floor plan, ceiling plan or callout it is in the Pens row; for an elevation or a section it is in the bar of that view.

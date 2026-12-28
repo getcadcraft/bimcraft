@@ -5,6 +5,7 @@
  *   openTitleDesigner({ el, dialog, btn, field, t, save, papers, units })   save(name, svgText) → an error message or null
  */
 import { designSvg, parseTitleSvg } from './title-svg.js';
+import { readLen, lenWhy } from './model-units.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const FIELDS = ['title', 'number', 'project', 'company', 'name', 'date', 'drawn-by', 'checked-by', 'revision', 'scale', 'client'];
@@ -55,7 +56,8 @@ export function openTitleDesigner({ el, dialog, btn, field, t, save, papers, gro
     if (tool === 'text') {
       const s = words.value.trim();
       if (!s) { hint.textContent = t('sf.d.nowords'); return; }
-      const h = Number(String(size.value).replace(',', '.'));
+      const rd = readLen(size.value, 'mm'), h = rd.ok ? rd.mm : NaN;   // MW.1780: paper mm; a typed unit or a sum
+      if (!rd.ok && rd.code !== 'empty') { hint.textContent = lenWhy(t, rd); return; }
       shapes.push({ k: 'text', x0: x, y0: y, s, size: h >= 1 && h <= 40 ? h : 3.5, bold: false });
       render();
       return;

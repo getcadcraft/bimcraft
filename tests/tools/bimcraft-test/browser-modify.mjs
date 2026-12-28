@@ -24,14 +24,26 @@ let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 
+// a run that dies before its first check says why on standard output
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('  FAIL ' + ev + ': ' + String(e?.stack || e).slice(0, 600)); process.exit(1); });
+console.log('start: browser-modify');
+// MW.1183: the same walk on the GPU workstation (tools/gpu-remote/run.sh --lab) takes its browser and lab cookie from browser.mjs
+let browser, cookies;
+if (process.env.CC_GPU_REMOTE === '1') {
+  const G = await import('../gpu-remote/browser.mjs');
+  browser = await G.launch({ webgl: true }); cookies = G.labCookie();
+} else {
 const { chromium } = await import('playwright-core');
 const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
 const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
 const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
 const adminPhp = path.join(REPO, 'tools/cadcraft-test/admin.php');
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', 'bim08modify'], { encoding: 'utf8' }));
+  const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', adminPhp, 'session', 'bim08modify'], { encoding: 'utf8' }));
 
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+
+  cookies = [{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }];
+}
 
 // BimCraft opens drawings in 3D by default (Settings › BimCraft › Drawings open in); these checks are written for the 2D view,
 // so every page starts with "2D" unless the test itself sets bimcraft.settings.dwgStart.
@@ -47,9 +59,9 @@ let ctx = null, page = null;
 async function fresh() {
   if (ctx) await ctx.close();
   ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(cookies);
   page = await ctx.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) problems.push('console: ' + m.text()); });   // 429: the server's rate limit under many test runs, not the app
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'load', timeout: 120000 });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.removeItem('bimcraft.render'); } catch (e) { /* none */ } });
@@ -327,11 +339,166 @@ async function pick3dWalk() {
   ok(/from above|use the plan/i.test(st6), 'the prompt says to look from above', st6);
   ok(!(await state()).centre, 'no point was taken');
 }
+// MW.1183 (part of --only lines): ramps and drawn strip footings take Trim, Corner, Split, Offset and Align
+async function rampsAndStripsWalk() {
+  await fresh();
+  console.log('== lines: ramps and strip footings');
+  await newBuilding('Ramps', 2, 3000);
+  const idle = async () => { await settled(); await page.waitForTimeout(350); await settled(); };
+  const frame = async (x0, y0, x1, y1) => { await page.evaluate((b) => { const pv = window.bimcraftPlan.view; pv.fit(b); pv.render(); }, { x0, y0, x1, y1 }); await page.waitForTimeout(200); };
+  const tool = async (name) => { await page.evaluate((n) => document.querySelector('[data-mtool="' + n + '"]').click(), name); await idle(); };
+  const near = (a, b, e = 2) => Math.abs(a - b) <= e;
+  const click = async (x, y) => { await planClick(x, y); await idle(); };
+  const status = async () => (await statusOf()).trim();
+  const undo = async () => { await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await idle(); };
+  const els = (kind) => page.evaluate((k) => window.bimcraftTrim.elements().filter((e) => e.kind === k).map((e) => ({ a: e.a, b: e.b, t: e.t, guid: e.guid, id: e.id })), kind);
+  const ramps = () => page.evaluate(async () => { const R = await import('/assets/apps/bimcraft/dev/model-ramps.js'), M = await import('/assets/apps/bimcraft/dev/model-write.js'), ed = window.bimcraftStructure.api.ed(); return R.readRamps(new M.ModelWriter(ed.W, ed.api, ed.mid)).map((r) => ({ start: r.start, mode: r.mode, slope: r.slope, run: r.runUsed, rise: r.riseUsed, base: r.base, width: r.width, steep: r.steep, id: r.id, guid: r.guid })).sort((a, b) => a.start[0] - b.start[0] || a.start[1] - b.start[1]); });
+  const strips = () => page.evaluate(() => window.bimcraftStructure.state.foots.filter((f) => f.kind === 'strip').map((f) => ({ a: f.a, b: f.b, width: f.width, thickness: f.thickness, top: f.top, len: f.length, outline: f.outline, id: f.id, type: f.typeName })));
+  const commit = (mod, fn, args) => page.evaluate(async ([mod, fn, args]) => { const M = await import('/assets/apps/bimcraft/dev/' + mod), api = window.bimcraftStructure.api; if (args.storey === '') args.storey = api.level().guid; api.commit(M[fn](args), { label: fn, verb: 'Drew' }); }, [mod, fn, args]).then(idle);
+  await frame(-3000, -5000, 14000, 9000);
+  await commit('model-ramps.js', 'placeRamp', { storey: '', start: [0, 0], angle: 0, rise: 600, slope: 12, mode: 'slope' });
+  await tool('wall'); await click(9000, -2500); await click(9000, 2500); await page.keyboard.press('Escape'); await idle();
+  await tool('beam'); await click(5000, -2500); await click(5000, 2500);
+  let r = await ramps();
+  ok(r.length === 1 && near(r[0].run, 7200) && r[0].mode === 'slope', 'R: a ramp up 600, set by slope, 7200 long', JSON.stringify(r));
+  const wallT = (await els('wall'))[0].t, beamW = (await els('beam'))[0].t;
+  await tool('trim'); await click(9000, 1800); await click(6500, 0);
+  r = await ramps();
+  ok(near(r[0].run, 9000 - wallT / 2) && r[0].mode === 'length' && near(r[0].rise, 600) && near(r[0].slope, r[0].run / 600, 0.01), 'R1: Trim / extend: the top end goes to the wall face; rise kept, now set by length', JSON.stringify(r) + ' ' + await status());
+  ok(/set by its length/i.test(await status()), 'R1: the status line says the ramp is now set by length', await status());
+  await shot(page, 'ramp-01-extended');
+  await undo();
+  ok(near((await ramps())[0].run, 7200) && (await ramps())[0].mode === 'slope', 'R1: one Undo restores it');
+  await tool('trim'); await click(9000, 1800); await click(6500, 0);
+  await tool('trim'); await click(5000, 1800); await click(8000, 0);
+  r = await ramps();
+  ok(near(r[0].run, 5000 - beamW / 2) && near(r[0].rise, 600) && r[0].steep === true, 'R2: Trim to the beam: shorter; steeper than 1:12 and flagged', JSON.stringify(r) + ' ' + await status());
+  await tool('select');
+  await page.evaluate((id) => { const api = window.bimcraftStructure.api; api.host.select([api.kb() + id]); }, r[0].id);
+  await page.waitForSelector('[data-mp-rprun]');
+  ok(!!(await page.$('[data-mp-rpsteep]')) && !!(await page.$('[data-mp-rplength]')), 'R2: Properties shows the length and the steep flag', await page.textContent('[data-mp-rprun]'));
+  await shot(page, 'ramp-02-properties');
+  await undo();
+  await tool('trim'); await click(5000, 1800); await click(800, 0);
+  r = await ramps();
+  ok(near(r[0].start[0], 5000 + beamW / 2) && near(r[0].start[0] + r[0].run, 9000 - wallT / 2), 'R: clicked near the bottom: the start moves, the top stays', JSON.stringify(r) + ' ' + await status());
+  await undo();
+  await tool('wsplit'); await click(4000, 0);
+  r = await ramps();
+  ok(r.length === 2 && near(r[0].run + r[1].run, 9000 - wallT / 2) && near(r[0].rise + r[1].rise, 600) && near(r[1].base, r[0].rise) && near(r[1].start[0], r[0].run) && r[1].width === r[0].width, 'R5: Split: two ramps, the second starts at the first\'s end height', JSON.stringify(r) + ' ' + await status());
+  await shot(page, 'ramp-03-split');
+  await undo();
+  ok((await ramps()).length === 1, 'R5: one Undo');
+  await tool('wsplit'); await click(120, 0);
+  ok((await ramps()).length === 1 && /at least 300/.test(await status()), 'R5: a split near an end is refused in words', await status());
+  await tool('woffset'); await page.fill('[data-wall-dist]', '1500'); await page.press('[data-wall-dist]', 'Enter'); await idle();
+  await click(3000, 0); await click(3000, 2500);
+  r = await ramps();
+  ok(r.length === 2 && r.some((x) => near(x.start[1], 1500) && near(x.run, r[0].run)), 'R4: Offset 1500: a copy on the picked side', JSON.stringify(r) + ' ' + await status());
+  await page.keyboard.press('Escape'); await shot(page, 'ramp-04-offset');
+  await tool('wall'); await click(-1500, -3500); await click(7000, -3500); await page.keyboard.press('Escape'); await idle();
+  const lineY = -3500;
+  await tool('walign'); await click(6000, lineY); await click(3000, 0);
+  r = await ramps();
+  ok(r.some((x) => near(x.start[1], lineY, 200) && near(x.run, 9000 - wallT / 2)), 'R4: Align: the ramp moved onto the line, same shape', JSON.stringify(r) + ' ' + await status());
+  await undo();
+  // Corner with a second ramp
+  await commit('model-ramps.js', 'placeRamp', { storey: '', start: [11500, 6000], angle: 270, rise: 600, slope: 6, mode: 'slope' });
+  await tool('corner'); await click(3000, 0); await click(11500, 4500);
+  r = await ramps();
+  const low = r.find((x) => near(x.start[1], 0)), up = r.find((x) => near(x.start[0], 11500));
+  ok(low && up && near(low.run, 11500, 5) && near(up.run, 6000, 5), 'R3: Corner: both ramps end at the meeting point', JSON.stringify(r) + ' ' + await status());
+  await shot(page, 'ramp-05-corner');
+  await undo();
+  // a curved ramp: trimmed to, never changed
+  await commit('model-ramps.js', 'placeRamp', { storey: '', start: [3000, 8500], angle: 180, shape: 'curved', radius: 2500, rise: 400, slope: 12, mode: 'slope', dir: 'ccw' });
+  const curved = (await els('ramp')).find((e) => Math.abs(e.a[0] - 500) < 50);
+  await tool('wsplit'); if (curved) await click(curved.a[0], curved.a[1] - 60);
+  ok(!!curved && /curved ramp can be trimmed to/i.test(await status()), 'R6: a curved ramp clicked to be changed: the status line says why', JSON.stringify(curved) + ' ' + await status());
+
+  // ---- strip footings ----
+  await fresh();
+  await newBuilding('Strips', 1, 3000);
+  await frame(-3000, -5000, 14000, 9000);
+  await tool('stripfooting');
+  ok(await page.isVisible('[data-st-width]'), 'S11: the Strip footing tool shows width, thickness, top, Chain, Under a wall');
+  await page.check('[data-st-chain]');
+  await click(0, 0); await click(6000, 0); await click(6000, 4000); await page.keyboard.press('Escape'); await idle();
+  let s = await strips();
+  ok(s.length === 2 && near(s[0].width, 600) && near(s[0].thickness, 300) && near(s[0].top, -600), 'S11: two clicks, Chain carries on', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  ok(s.length === 2 && s.every((f) => f.outline.some((c) => near(c[0], 6300) && near(c[1], -300))), 'S9: a mitered corner', JSON.stringify(s.map((x) => x.outline)));
+  await page.uncheck('[data-st-chain]');
+  await tool('wall'); await click(0, 5000); await click(5000, 5000); await page.keyboard.press('Escape'); await idle();
+  await tool('stripfooting'); await page.check('[data-st-under]'); await click(2500, 5000);
+  s = await strips();
+  ok(s.length === 3 && s.some((f) => near(f.a[1], 5000) && near(f.b[1], 5000) && near(f.len, 5000)) && /does not move with the wall/.test(await status()), 'S11: Under a wall takes the wall\'s line', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  await page.uncheck('[data-st-under]');
+  await shot(page, 'strip-01-drawn');
+  await tool('select');
+  await page.evaluate((id) => { const api = window.bimcraftStructure.api; api.host.select([api.kb() + id]); }, s.find((f) => near(f.a[1], 5000)).id);
+  await page.waitForSelector('[data-mp-ftlen]');
+  const txt = (q) => page.textContent(q);
+  ok(/5000/.test((await txt('[data-mp-ftlen]')).replace(/[\s,]/g, '')) && /0\.9/.test(await txt('[data-mp-ftvolume]')) && /Strip footing 600/.test(await txt('[data-mp-fttype]')), 'S13: Properties: length, volume, type', [await txt('[data-mp-ftlen]'), await txt('[data-mp-ftvolume]'), await txt('[data-mp-fttype]')].join(' | '));
+  await page.fill('[data-mp-ftwidth]', '500'); await page.press('[data-mp-ftwidth]', 'Enter'); await idle();
+  ok((await strips()).some((f) => near(f.width, 500)), 'S13: width changed in Properties');
+  await shot(page, 'strip-02-properties');
+  await undo();
+  await page.evaluate(() => { const k = document.querySelector('[data-msched-kind]'); k.value = 'footings'; k.dispatchEvent(new Event('change', { bubbles: true })); }); await page.waitForTimeout(400);
+  const rows = await page.$$eval('[data-msched] tbody tr', (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.trim()).join(' | ')));
+  ok(rows.some((x) => /Strip footing/.test(x)), 'S11: the footing schedule lists the strips', JSON.stringify(rows));
+  // Modify tools on strips
+  await tool('wsplit'); await click(2000, 0);
+  s = await strips();
+  ok(s.length === 4, 'S12: Split a strip', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  await undo();
+  await tool('wall'); await click(9000, -2000); await click(9000, 6000); await page.keyboard.press('Escape'); await idle();
+  await tool('trim'); await click(9000, 1200); await click(3000, 4750);   // beside the wall that lies on this strip
+  s = await strips();
+  ok(s.some((f) => near(f.a[1], 5000) && near(Math.max(f.a[0], f.b[0]), 9000)), 'S12: Trim / extend a strip to a wall line', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  await tool('beam'); await click(1000, 3000); await click(3000, 3000);
+  await tool('trim'); await click(6000, 2000); await click(2500, 3000);
+  const bm = (await els('beam'))[0];
+  ok(near(Math.max(bm.a[0], bm.b[0]), 6000), 'S12: a strip is an edge for another kind (beam extended to it)', JSON.stringify(bm) + ' ' + await status());
+  await tool('woffset'); await page.fill('[data-wall-dist]', '2000'); await page.press('[data-wall-dist]', 'Enter'); await idle();
+  await click(1000, 0); await click(1000, -2500);
+  s = await strips();
+  ok(s.length === 4 && s.some((f) => near(f.a[1], -2000) && near(f.b[1], -2000)), 'S12: Offset a strip', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  await page.keyboard.press('Escape');
+  await tool('walign'); await click(9000 - 0, -1500); await click(6000, 2500);
+  s = await strips();
+  ok(s.some((f) => near(f.a[0], 9000, 200) && near(f.b[0], 9000, 200)), 'S12: Align a strip onto a wall', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  await undo();
+  await tool('corner'); await click(1000, -2000); await click(6000, 2500);
+  s = await strips();
+  ok(s.some((f) => near(f.a[1], -2000) && near(Math.max(f.a[0], f.b[0]), 6000)) && s.some((f) => near(f.a[0], 6000) && near(Math.min(f.a[1], f.b[1]), -2000)), 'S12: Corner of two strips', JSON.stringify(s.map((x) => [x.a, x.b])) + ' ' + await status());
+  await shot(page, 'strip-03-modified');
+  await tool('select');
+  const n = (await strips()).length;
+  await page.evaluate((id) => { const api = window.bimcraftStructure.api; api.host.select([api.kb() + id]); }, (await strips())[0].id);
+  await page.waitForSelector('[data-mp-ftwidth]'); await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Delete'); await idle();
+  ok((await strips()).length === n - 1, 'S: Delete removes a picked strip', await status());
+  // the solids the 3D view and sections draw come from the file: a mitered strip reaches half a width past the corner
+  const solids = await page.evaluate(() => {
+    const api = window.bimcraftStructure.api, ed = api.ed();
+    return window.bimcraftStructure.state.foots.filter((f) => f.kind === 'strip').map((f) => {
+      const m = ed.api.GetFlatMesh(ed.mid, f.id), xs = [];
+      for (let i = 0; i < m.geometries.size(); i++) { const g = m.geometries.get(i), geo = ed.api.GetGeometry(ed.mid, g.geometryExpressID), v = ed.api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize()), M = g.flatTransformation;
+        for (let k = 0; k < v.length; k += 6) xs.push(M[0] * v[k] + M[4] * v[k + 1] + M[8] * v[k + 2] + M[12]); }
+      const o = f.outline.map((c) => c[0]);
+      return { n: xs.length, mesh: xs.length ? Math.max(...xs) - Math.min(...xs) : null, plan: (Math.max(...o) - Math.min(...o)) / 1000, len: f.length / 1000 };
+    });
+  });
+  ok(solids.length > 0 && solids.every((q) => q.n > 0 && q.mesh > 0), 'S11: every strip has a solid for 3D and sections', JSON.stringify(solids));
+  await page.evaluate(() => document.querySelector('[data-model-layout="3d"]').click()); await page.waitForTimeout(2500);
+  await page.evaluate(() => document.querySelector('[data-model-fit]')?.click()); await page.keyboard.press('f'); await page.waitForTimeout(2000);
+  await shot(page, 'strip-04-3d');
+}
+
 const SKIP = new Error('lines only');
 
 try {
-  if (!(ONLY && ONLY.join() === 'pick3d')) await linesWalk();
-  if (ONLY && ONLY.join() === 'lines') throw SKIP;
+  if (!(ONLY && ONLY.join() === 'pick3d')) { if (!(ONLY && ONLY.join() === 'ramps')) await linesWalk(); await rampsAndStripsWalk(); }
+  if (ONLY && (ONLY.join() === 'lines' || ONLY.join() === 'ramps')) throw SKIP;
   await pick3dWalk();
   if (ONLY && ONLY.join() === 'pick3d') throw SKIP;
   await fresh();

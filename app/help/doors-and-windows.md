@@ -18,7 +18,11 @@ Put doors and windows in walls you drew ([Draw walls](topic:draw-walls)). Point 
 4. The door swings to the side of the wall the pointer is on. Press {{key:H}} (or click {{ui:Flip}}) to put the hinges at the other end.
 5. Click. The door is placed and the tool stays on for the next one. Point at the middle of a wall and the door centers itself.
 
+In the lab, to move one that is already placed, click it: its distances to the wall ends, the next openings and any wall butting in show on the plan, and typing one moves it (see [Change a wall or a door](topic:change-a-wall-or-door#click-a-figure-and-type-it)).
+
 To place it at an exact distance, point at the wall near the corner you measure from, type the distance (for example `2'` or `600`) and press {{key:Enter}}. The distance runs from the nearer end of the wall face to the edge of the door.
+
+For a door or a window in a glazed curtain system (in the lab build), do not use these tools: pick the system and set it from Properties. See [A door or a window in a pane](topic:curtain-systems#a-door-or-a-window-in-a-pane).
 
 ## Place a window
 
@@ -45,6 +49,7 @@ The Flip buttons stay. Doors and windows from the Library have their own shape a
 - With {{ui:Select}} on, drag a door or window along its wall. Drag it onto another wall to move it there.
 - {{key:Delete}} deletes the picked doors and windows; the wall closes up.
 - Moving or deleting a wall moves or deletes what is in it. When a wall's start moves along its own line, its doors and windows keep their place.
+- A wall hosted on this wall gets the same openings and follows them (in the lab build): see [A wall hosted on another wall](topic:wall-tools#a-wall-hosted-on-another-wall).
 - {{ui:Undo}} and {{ui:Redo}} take each placement, move or delete back and forth.
 
 ## Niches
@@ -65,10 +70,15 @@ The wall's net volume in Quantities is its volume less width × height × depth.
 
 Hinges, locks, closers and the rest are kept as named sets that you give to doors: see [Door hardware sets](topic:door-hardware).
 
+## A hole in the family's own shape
+
+A door or window family with a [void](topic:family-editor#voids-a-family-that-cuts-its-host) cuts that outline instead of its width by height: a round window makes a round hole, an arched door an arched one. The plan gap is the hole's width at the cut height, and elevations, sections and 3D follow. The door's or window's **Area** stays width by height (the leaf or unit); the wall's net area and volume lose the true outline.
+
 ## What gets refused
 
 - **It doesn't fit in that wall.** The door or window is wider than the wall, or would stick out of its end. Try a shorter width or a longer wall.
 - **It is taller than the wall.** The sill plus the height is above the top of the wall.
+- **The family's void.** It does not go through the wall, its outline is too complex, there is more than one, the wall is curved, or the hole would reach past the wall.
 
 ## What is saved
 

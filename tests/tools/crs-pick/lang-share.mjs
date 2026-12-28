@@ -52,9 +52,9 @@ export const APP_ES = {
   cadcraft: {
     'ml.sys.more': 'UTM, número EPSG o uno propio…',
     'ml.sys.more.title': 'Sistema de coordenadas de este dibujo',
-    'ml.sys.more.intro': 'Busca por número EPSG, por zona UTM (UTM 33N) o por palabras del nombre, carga un archivo .prj o elige de Mis proyecciones. Un sistema sin número EPSG se guarda cuando es texto WKT, como el de un .prj.',
+    'ml.sys.more.intro': 'Busque por número EPSG, por zona UTM (UTM 33N) o por palabras del nombre, cargue un archivo .prj, o elija de Mis proyecciones. Un sistema sin número EPSG se conserva si es texto WKT, como lo guarda un .prj.',
     'ml.sys.more.help': 'Escribe una zona UTM o un número EPSG, o toma un sistema de Mis proyecciones. Se elige aquí, se aplica con el botón de usar este sistema y se guarda en el DWG o DXF.',
-    'ml.sys.more.nocode': '{name} no tiene número EPSG y no es texto WKT, así que un dibujo no puede guardarlo. Pega su texto WKT o abre su .prj.',
+    'ml.sys.more.nocode': '{name} no tiene número EPSG y no es texto WKT, así que un dibujo no puede conservarlo. Pegue su texto WKT o abra su .prj.',
     'ml.sys.more.chosen': 'Se eligió {name}. Indica la ubicación y pulsa el botón de usar este sistema.',
   },
 };

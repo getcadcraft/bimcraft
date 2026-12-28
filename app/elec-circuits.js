@@ -149,6 +149,7 @@ export function readCircuits(w, devs = null) {
     out.push({ id, guid: val(l.GlobalId), name: String(val(l.Name) || ''), number: String(ps.Number ?? ''), panel: String(ps.Panel || ''), poles, phases: poles === 3 ? 3 : 1, phase: String(ps.Phase || ''),
       detail, makeup: detail ? String(ps.Makeup || '').trim() : '', sets: detail && num(ps.Sets) >= 1 ? Math.round(num(ps.Sets)) : 1, kind: KINDS.includes(ps.Kind) ? ps.Kind : 'cable',
       phaseCount: detail && [1, 2, 3].includes(num(ps.PhaseCount)) ? num(ps.PhaseCount) : poles, neutral: cond('Neutral'), earth: cond('Earth'),
+      standby: ps.Standby === true || /^(\.?T\.?|true)$/i.test(String(ps.Standby)), standbySet: ps.Standby !== undefined && ps.Standby !== null, standbyKind: String(ps.StandbyKind || '').trim(),   // MW.1299
       volts: num(ps.Volts), breakerA: num(ps.BreakerA), material, size: String(ps.Size || ''), lengthM: Math.max(0, num(ps.LengthM)),
       breaker: String(ps.Breaker || ''), cable: String(ps.Cable || ''), devices: (mem.get(id) || []).map((x) => byId.get(x)).filter(Boolean).sort((a, b) => cmpTag(a.tag, b.tag)).map((d) => d.guid) });
   }
@@ -271,6 +272,8 @@ function cleanSpec(s) {
   if (s.material !== undefined) { if (!MATERIALS[s.material]) fail('elc.err.material'); out.material = s.material; }
   if (s.size !== undefined) { const z = String(s.size).trim(); if (z && !sizeLabel(z)) fail('elc.err.size'); out.size = z ? sizeLabel(z) : ''; }
   if (s.lengthM !== undefined) { if (!(Number(s.lengthM) >= 0 && Number(s.lengthM) <= 100000)) fail('elc.err.length'); out.lengthM = Number(s.lengthM); }
+  if (s.standby !== undefined) out.standby = !!s.standby;   // MW.1299
+  if (s.standbyKind !== undefined) out.standbyKind = String(s.standbyKind).trim().slice(0, 60);
   // MW.498: the makeup by name ('' = own values), or the own values
   if (s.makeup !== undefined) out.makeup = String(s.makeup).trim();
   if (s.sets !== undefined) { if (!Number.isInteger(Number(s.sets)) || Number(s.sets) < 1 || Number(s.sets) > 20) fail('elc.err.mk.sets', { name: '' }); out.sets = Number(s.sets); }
@@ -285,6 +288,8 @@ function cleanSpec(s) {
 }
 const psetRows = (c) => [['Panel', 'IFCIDENTIFIER', c.panel], ['Number', 'IFCLABEL', c.number], ['Poles', 'IFCINTEGER', c.poles], ['Phase', 'IFCLABEL', c.phase], ['Volts', 'IFCREAL', round(c.volts, 3)], ['BreakerA', 'IFCREAL', round(c.breakerA, 3)],
   ['Material', 'IFCLABEL', c.material], ['Size', 'IFCLABEL', c.size], ['LengthM', 'IFCREAL', round(c.lengthM, 3)], ['Breaker', 'IFCIDENTIFIER', c.breaker], ['Cable', 'IFCIDENTIFIER', c.cable],
+  // MW.1299: only once set, so a file from before is written as it was
+  ...(c.standby || c.standbySet ? [['Standby', 'IFCBOOLEAN', !!c.standby]] : []), ...(c.standbyKind || c.standbyKindSet ? [['StandbyKind', 'IFCLABEL', c.standbyKind || '']] : []),
   ...(c.detail ? [['Makeup', 'IFCLABEL', c.makeup || ''], ['Sets', 'IFCINTEGER', c.sets], ['Kind', 'IFCLABEL', c.kind], ['PhaseCount', 'IFCINTEGER', c.phaseCount],
     ['NeutralSize', 'IFCLABEL', c.neutral?.size || ''], ['NeutralMaterial', 'IFCLABEL', c.neutral?.material || ''], ['EarthSize', 'IFCLABEL', c.earth?.size || ''], ['EarthMaterial', 'IFCLABEL', c.earth?.material || '']] : [])];
 
@@ -359,6 +364,7 @@ function changeIn(w, guid, ch, units, devs, all) {
     const c = all.find((x) => x.guid === guid);
     if (!c) fail('elc.err.gone');
     const s = cleanSpec(ch), nx = withMakeup(w, c, s);
+    nx.standbyKindSet = !!c.standbyKind;   // MW.1299: a cleared text is written as empty
     if (s.number !== undefined) {
       if (!s.number) fail('elc.err.number');
       if (all.some((x) => x.guid !== guid && x.panel === c.panel && x.number === s.number)) fail('elc.err.number');

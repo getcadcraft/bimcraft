@@ -3,7 +3,7 @@ title: Analyze the structural frame
 summary: Forces, reactions and deflections of the model's beams, columns and braces under load cases and combinations you set, kept in the IFC. An analysis aid, not a code check.
 section: tasks
 order: 60
-keywords: total force, share a load, tank, equipment weight, several beams, analysis, units, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members, utilization
+keywords: total force, share a load, tank, equipment weight, several beams, analysis, units, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members, utilization, Code_Aster, solver case, export to a solver
 ---
 
 The {{ui:Analysis}} tab on the right finds the forces in the open model's beams, columns and braces, the reactions at the column feet and how far the members bend, for the loads you give it.
@@ -85,6 +85,29 @@ Pick a node, type the position you want (X, Y, Z in the display unit) and choose
 
 The assistant can read the same JSON (the analytical model tool) and lock or free a node.
 
+## Code_Aster case
+
+This is in the lab build.
+
+{{ui:Code_Aster case (.zip)}}, beside the report buttons, saves the analytical model as input files for Code_Aster, a separate open-source solver that you install on your own computer. **The case has not been run in the solver**, so read the solver's message file and check the results before you rely on them. Results are not read back into BimCraft.
+
+1. Open the model and the {{ui:Analysis}} tab, and set the loads, cases and combinations as in [Run it](topic:frame-analysis#run-it). You do not have to press {{ui:Run analysis}} first.
+2. Under {{ui:Results}}, press {{ui:Code_Aster case (.zip)}}. The zip goes to your downloads, and nothing in the model or your settings changes.
+3. Unzip it into a folder and, where Code_Aster is installed, run the command in the table below.
+
+The zip holds four files:
+
+| File | Holds |
+|---|---|
+| `.mail` | the mesh: nodes, members, plates, spring points and their groups |
+| `.comm` | the commands: materials, sections, supports, one static run for each load case and each combination, and the results written out (MED and text) |
+| `.export` | the launch file: `run_aster` *name*`.export` in the unzipped folder |
+| `README.txt` | units, the names used in the mesh and what they stand for, how to run it, what was left out |
+
+The units are mm, N and s, so stresses are in MPa, mass in tonne and density in t/mm3. Members are Euler-Bernoulli beams, as in the analysis here. Slabs and walls are written as flat four-node thin plates (a thick slab can give a somewhat different result from the analysis here), and rigid floors and springs are written too. A member end with a release gets its own node, tied to the joint in the directions that are not released. A load on part of a member splits the member; a load that varies along it is written as 10 equal steps. The analysis is linear and first order: the {{ui:Second order (P-Delta)}} tick and the design checks are not part of the case. Loads you put on the slabs belong to their load case and are written with it.
+
+The same button works on a model read from the file's structural analysis records, and what the reader of those records left out is listed too. After saving, a window says what the case holds and what was left out or changed; the README lists it again.
+
 ## In the IFC file
 
 {{ui:Include the analytical model in the IFC file}} writes the model into the open file as IFC structural analysis records: an analysis model, a point connection per node (with the held directions as a boundary condition), a curve member per member (its releases as boundary conditions on the member's connections, its section and material in the set CadCraft_Analytical) and the assignment of each member to the beam or column it came from. It is one undo step and is saved with the file; writing again replaces the earlier records. It also writes the **springs** (the stiffness of a direction that is not held, in the file's force and length units), each **load case** as a structural load case (own weight in its set) with its loads as structural actions on the connections and members (node forces and moments, point loads at their distance, full or partial line loads with start and end values, in global or member axes), each **combination** as a load combination with its cases attached by their factors, and each **slab or wall plate** the analysis holds as a surface member (shell) with its thickness and outline, joined to its corner connections and to the slab or wall it came from, with its **area loads** as planar actions (uniform, in global axes or along the plate's own z). Opening the file again brings all of these back. Loads of a kind this program does not read (such as temperature loads, surface loads that vary over the surface or line moments) are counted as left out in the Analytical model block, never invented. Area loads from a file are applied to their load case and named in the run notes; the Loads block does not list them. When an IFC holds such records but has no beams, columns or braces of its own, the panel makes its model from them and says so, and starts from the load cases, loads and combinations the file holds; the line above the buttons counts surface members, cases, combinations and loads. When the file has both, the Analysis tab asks which to analyze: **the analytical model in the file** (the default) or **the beams and columns**. The model in the file is what was written then, so later changes to beams, columns, slabs or walls are not in it. Loads you change while working from it are kept apart from the loads on the beams and columns. Your choice is saved with the file. After you write the records in the current session the beams stay in use, and if you then change loads and save, the file opens on the beams; writing the records again brings the default back. Working from the records, rigid floors and the pressures you type still apply, and design checks that need a drawn I-shape report the member as not checked. Records written by other programs beyond the sample and hand-made files have not been tried, and curved members are still left out and counted. No solver is added.
@@ -111,6 +134,14 @@ The method is the direct stiffness method, linear and first order unless you tic
 
 Not built yet: buckling, a missing-mass correction for the response spectrum, record scaling, acceptance criteria for hinges (dynamic response is there, above), area loads other than the one pressure on every slab (the floor area each member carries is worked out apart from the frame: see [Take down the gravity loads](topic:load-takedown)), member offsets, tension-only braces, walls and slabs in the frame, design code checks of welded shapes and of sections other than rolled I-shapes. See [Not built yet](topic:not-built-yet).
 
+## Mark a result as checked
+
+A person who has looked through a result can put their name to it: {{ui:Mark as checked}}, then type the name (the one used last is filled in) and, if wanted, a note. The line then reads who checked it and on which day (the day in your own time zone), and the report starts with that line. The name is what was typed here: a record, not a proof of identity and not a professional seal.
+
+The mark stays while the figures stay the same. They are compared to six significant digits, so working the same model out again keeps the mark, and a figure that changes makes the line read that it was checked before the result changed, with the old name and date. Putting the change back (or one {{ui:Undo}}) brings the mark back. After opening a file, the line says it cannot be compared until the result has been worked out in this session. {{ui:Remove the mark}} takes it off. Marking and removing are each one {{ui:Undo}} step, and the mark is saved inside the IFC file, so it goes wherever the file goes.
+
+For the frame analysis, the {{ui:Mark as checked}} button is under the results. The figures marked are each member's largest forces and deflections and the reactions, for every load case and combination, with the names of the cases and combinations. The design check tables, frequencies and other blocks are **not** part of the mark. The PDF and CSV reports start with the line. The record is the property Check in the set CadCraft_Analysis on the project.
+
 ## Units
 
 Lengths follow the unit you pick in the toolbar ({{ui:Units}}), like the rest of BimCraft: the load positions you type and see ({{ui:From}}, {{ui:To}}, {{ui:At}}), the points of node loads and reactions, the floor heights in {{ui:Seismic}}, and the deflection and drift columns (feet and inches show these small lengths in decimal inches). Change the unit at any time; the tab redraws. Forces stay in kN and kN·m, and the report (PDF, CSV) and the CraftScript file stay in millimeters with the unit written. Section sizes, bar diameters and covers in the {{ui:Concrete}} block stay in millimeters, as they are named.
@@ -122,6 +153,8 @@ The {{ui:Design checks}} block (the same as DetailCraft's) takes a {{ui:Design c
 {{ui:Check members}} then checks each **rolled steel I-shape** with DetailCraft's checks (tension, compression with buckling, bending with lateral-torsional buckling, shear, bending with axial force, deflection; the clauses are in the report) and shows how much of its capacity it uses, colored on the model. It is an **aid until an engineer has reviewed it**.
 
 **Which members are checked.** An IFC profile does not say whether a steel I-shape is rolled or welded, so BimCraft calls it rolled only when its profile name (else the element's type name) is a size from the AISC W or S tables or the EN 10365 IPE, HEA or HEB tables (`W12x26`, `IPE 300`, `HEA200`, `HE 200 A`) **and** the depth, width, web and flange in the file match that size within 1 %. Every other I-shape (a plate girder, a size under another name, an edited size) is taken as welded and comes back **not checked**, as are tubes, angles, channels and other sections, slender parts and torsion. Check those members with an engineer.
+
+**One member's own values.** With a design code chosen, pick one or more beams, columns or braces: below {{ui:Ends of}} in the Loads block, {{ui:This member}} shows {{ui:Steel grade}}, {{ui:Effective length factor (strong axis)}} and {{ui:(weak axis)}} (the K factor of column buckling), {{ui:Unbraced length}} (the distance between points that hold the member sideways) and {{ui:Deflection limit (L / n)}}. An empty box follows the model's value, shown faintly in the box; type a value and every picked member takes it, and a box reads **varies** when the picked members differ. {{ui:Clear}} goes back to the model's values. Each change is one undo step and is saved in the file with the other analysis settings. Run {{ui:Check members}} again after a change: the results line of a member with values of its own is marked **own design values** (point at the mark to read them), and the report lists them. A member split in two or more for the analysis takes the same values in each piece. Weld checks still use the model's steel grade, and a steel grade typed here is dropped if you change the design code. Values of a member that has been deleted are left out, and the panel says how many; undoing the delete brings them back. The results remain a check for the engineer to judge.
 
 ## Next
 

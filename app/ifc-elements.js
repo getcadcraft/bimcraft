@@ -19,7 +19,8 @@
  *
  * Pasting: new lines with new GlobalIds, the same attributes, the SAME shape (IfcProductDefinitionShape is shared, which
  * IFC allows), the same property sets, type and material (shared: IfcEditor copies a shared property set on the first
- * edit), and a new IfcLocalPlacement. Parts placed relative to a copied element follow it unchanged; the rest are moved:
+ * edit; a set given through a named set is copied at once), and a new IfcLocalPlacement. Parts placed relative to a
+ * copied element follow it unchanged; the rest are moved:
  * world = T(about + d) · Rz(rot) · T(−about) · world before, then expressed in the new parent placement (the target
  * storey's when the storey changes, else the old parent). A library placement (CadCraft_Placement) gets its own
  * placement property set with the next free item number. Contained in the target storey, or the space it came from
@@ -27,7 +28,7 @@
  *
  * Refused: the project, sites, buildings, storeys and spaces (spatial structure), and anything not in the model.
  */
-import { IfcPlacer, PSETS, undoJournal } from './ifc-place.js';
+import { IfcPlacer, PSETS, setIds, undoJournal } from './ifc-place.js';
 import { ids, val, inv4, mul4, deleteLine, retypeLine } from './ifc-util.js';
 
 const isHandle = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
@@ -52,8 +53,8 @@ export class IfcElements extends IfcPlacer {
   /** The relationships an element set leans on, read once: parts, openings, fills, containment, psets, type, material. */
   relations() {
     const api = this.api, mid = this.mid;
-    const R = { parts: new Map(), partOf: new Map(), voids: new Map(), voidHost: new Map(), fills: new Map(), filledBy: new Map(),
-      container: new Map(), psets: new Map(), type: new Map(), material: new Map(), rels: [] };
+    const R = { parts: new Map(), partOf: new Map(), voids: new Map(), voidHost: new Map(), projects: new Map(), projHost: new Map(), fills: new Map(), filledBy: new Map(),
+      container: new Map(), psets: new Map(), named: new Set(), type: new Map(), material: new Map(), rels: [] };
     const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
     for (const rid of this.relationshipIds()) {
       const r = api.GetLine(mid, rid, false);
@@ -62,9 +63,14 @@ export class IfcElements extends IfcPlacer {
       if (t === 'IFCRELAGGREGATES' || t === 'IFCRELNESTS') {
         for (const h of r.RelatedObjects || []) { push(R.parts, r.RelatingObject?.value, h.value); R.partOf.set(h.value, r.RelatingObject?.value); }
       } else if (t === 'IFCRELVOIDSELEMENT') { push(R.voids, r.RelatingBuildingElement?.value, r.RelatedOpeningElement?.value); R.voidHost.set(r.RelatedOpeningElement?.value, r.RelatingBuildingElement?.value); }
+      else if (t === 'IFCRELPROJECTSELEMENT') { push(R.projects, r.RelatingElement?.value, r.RelatedFeatureElement?.value); R.projHost.set(r.RelatedFeatureElement?.value, r.RelatingElement?.value); }   // MW.1522: what is added to an element goes with it, as an opening does
       else if (t === 'IFCRELFILLSELEMENT') { push(R.fills, r.RelatingOpeningElement?.value, r.RelatedBuildingElement?.value); R.filledBy.set(r.RelatedBuildingElement?.value, r.RelatingOpeningElement?.value); }
       else if (t === 'IFCRELCONTAINEDINSPATIALSTRUCTURE') { for (const h of r.RelatedElements || []) R.container.set(h.value, r.RelatingStructure?.value); }
-      else if (t === 'IFCRELDEFINESBYPROPERTIES') { const p = r.RelatingPropertyDefinition?.value; for (const h of r.RelatedObjects || []) push(R.psets, h.value, p); }
+      else if (t === 'IFCRELDEFINESBYPROPERTIES') {
+        const sets = setIds(r.RelatingPropertyDefinition);
+        if (Array.isArray(r.RelatingPropertyDefinition?.value)) for (const ps of sets) R.named.add(ps);
+        for (const h of r.RelatedObjects || []) for (const ps of sets) push(R.psets, h.value, ps);
+      }
       else if (t === 'IFCRELDEFINESBYTYPE') { for (const h of r.RelatedObjects || []) R.type.set(h.value, r.RelatingType?.value); }
       else if (t === 'IFCRELASSOCIATESMATERIAL') { for (const h of r.RelatedObjects || []) R.material.set(h.value, r.RelatingMaterial?.value); }
     }
@@ -76,7 +82,7 @@ export class IfcElements extends IfcPlacer {
     const out = new Set(list), todo = [...list];
     while (todo.length) {
       const x = todo.pop();
-      for (const y of [...(R.parts.get(x) || []), ...(R.voids.get(x) || [])]) if (y && !out.has(y)) { out.add(y); todo.push(y); }
+      for (const y of [...(R.parts.get(x) || []), ...(R.voids.get(x) || []), ...(R.projects.get(x) || [])]) if (y && !out.has(y)) { out.add(y); todo.push(y); }
     }
     if (withFilledOpenings) {
       for (const x of [...out]) {
@@ -141,10 +147,10 @@ export class IfcElements extends IfcPlacer {
         id, line, plId, relTo,
         world: plId ? [...api.GetWorldTransformMatrix(mid, plId)] : null,
         parentWorld: relTo ? [...api.GetWorldTransformMatrix(mid, relTo)] : null,
-        psets: (R.psets.get(id) || []).filter(Boolean), type: R.type.get(id) || null, material: R.material.get(id) || null,
+        psets: [...new Set(R.psets.get(id))].filter(Boolean), named: (R.psets.get(id) || []).filter((ps) => R.named.has(ps)), type: R.type.get(id) || null, material: R.material.get(id) || null,
         container: R.container.get(id) || null, parts: (R.parts.get(id) || []).filter((x) => all.has(x)),
-        voids: (R.voids.get(id) || []).filter((x) => all.has(x)), fills: R.filledBy.get(id) && all.has(R.filledBy.get(id)) ? R.filledBy.get(id) : null,
-        top: ok.includes(id) && !(R.partOf.has(id) && all.has(R.partOf.get(id))) && !(R.voidHost.has(id) && all.has(R.voidHost.get(id))),
+        voids: (R.voids.get(id) || []).filter((x) => all.has(x)), projects: (R.projects.get(id) || []).filter((x) => all.has(x)), fills: R.filledBy.get(id) && all.has(R.filledBy.get(id)) ? R.filledBy.get(id) : null,
+        top: ok.includes(id) && !(R.partOf.has(id) && all.has(R.partOf.get(id))) && !(R.voidHost.has(id) && all.has(R.voidHost.get(id))) && !(R.projHost.has(id) && all.has(R.projHost.get(id))),
         placementPset: this.placementPsetOf(id, R),
       });
     }
@@ -193,7 +199,7 @@ export class IfcElements extends IfcPlacer {
 
     this.begin();
     try {
-      const newPl = new Map(), newId = new Map();
+      const newPl = new Map(), newId = new Map(), ownSets = new Map();
       for (const e of snap.elements) {
         // placement: parts placed relative to a copied element keep their own axes; the rest move
         let pl = null;
@@ -228,10 +234,11 @@ export class IfcElements extends IfcPlacer {
             let no = opts.keepNumbers ? e.placementPset.itemNumber : '';
             if (!no) { if (next === null) next = Number(this.nextItemNumber()) || 1; no = String(next++); }
             this.relate(id, this.placementPset({ itemNumber: no, quantity: e.placementPset.quantity, notes: e.placementPset.notes }));
-          } else this.relatePset(id, ps);
+          } else this.relatePset(id, e.named.includes(ps) ? this.copyOfSet(ps, ownSets) : ps);
         }
         if (e.parts.length) this.make('IFCRELAGGREGATES', this.guid(), this.ownerHistory(), null, null, this.H(id), e.parts.map((p) => this.H(newId.get(p))));
         for (const o of e.voids) this.make('IFCRELVOIDSELEMENT', this.guid(), this.ownerHistory(), null, null, this.H(id), this.H(newId.get(o)));
+        for (const o of e.projects || []) this.make('IFCRELPROJECTSELEMENT', this.guid(), this.ownerHistory(), null, null, this.H(id), this.H(newId.get(o)));
         if (e.fills) this.make('IFCRELFILLSELEMENT', this.guid(), this.ownerHistory(), null, null, this.H(newId.get(e.fills)), this.H(id));
         if (e.top) {
           const into = dstStorey && dstStorey !== srcStorey ? dstStorey : (e.container || dstStorey);
@@ -253,7 +260,25 @@ export class IfcElements extends IfcPlacer {
     return this.make('IFCAXIS2PLACEMENT3D', this.H(this.point3(rl(m[12]), rl(m[13]), rl(m[14]))), this.H(this.dir(...n(m[8], m[9], m[10]))), this.H(this.dir(...n(m[0], m[1], m[2]))));
   }
 
-  /** Relate to a property set: added to a relation that already holds it, else a new relation. */
+  /** A set that reaches elements through a named set is copied for the copies, once a paste: the edits that give an element
+   *  its own copy of a shared set do not count named sets, so sharing it would let them change the originals. Its
+   *  properties or quantities are copied with it: some tools write such a line where it is when one set holds it. */
+  copyOfSet(ps, done) {
+    const copy = (at) => {
+      const l = this.api.GetLine(this.mid, at, false);
+      if (!l) return at;
+      const line = retypeLine(this.api, this.mid, Object.assign(Object.create(Object.getPrototypeOf(l)), l));
+      for (const k of ['HasProperties', 'Quantities', 'HasQuantities']) if (line[k]) line[k] = line[k].map((h) => this.H(copy(h.value)));
+      line.expressID = -1;
+      if (line.GlobalId) line.GlobalId = this.guid();
+      this.write(line);
+      this.journal.created.push(line.expressID);
+      return line.expressID;
+    };
+    if (!done.has(ps)) done.set(ps, copy(ps));
+    return done.get(ps);
+  }
+  /** Relate to a property set: added to a relation that holds just it, else a new relation (a named set is left as it is). */
   relatePset(id, ps) {
     for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
       const r = this.api.GetLine(this.mid, rid, false);

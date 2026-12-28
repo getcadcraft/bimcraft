@@ -369,6 +369,67 @@ export async function draftingViewMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(ents.filter((e) => e.layer === 'A-DETL-PATT' && e.type === 'LINE').length > 5, 'the hatching lines inside the arc edge are still written');
   }
 
+  console.log('== MW.1290 a detail remembers its file');
+  {
+    const S = await fresh('S'), SL = S.levels[0].guid;
+    const mk = (name) => S.ed.modelChange(DV.saveDraftingView({ name, scale: 5, level: SL })).view;
+    const eave = mk('Eave'), sill = mk('Sill'), ek = DV.draftingKey(eave);
+    const line = S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'lines', pts: [[0, 0], [600.1234, 0.0004]] }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'hatch', pts: square(0, 0, 300), pattern: 'concrete', scale: 0.5 }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'mask', pts: square(50, 50, 100), bulges: [0, 0.4, 0, 0] }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'arc', center: [0, 0], radius: 123.456, a0: 10, a1: 100 }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'circle', center: [400, 400], radius: 33.3333 }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'spline', ctl: [[0, 0], [100, 137.7], [200, -3.3], [300, 0]], mode: 'through' }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: ek, kind: 'insul', path: [[0, 500], [700, 500]], width: 80, ratio: 0.4 }));
+    S.ed.modelChange(PA.savePlanAnno({ level: SL, view: ek, kind: 'dim', refs: [{ k: 'p', p: [0, 0] }, { k: 'p', p: [600, 0] }], axis: 'x', offset: -80 }));
+    S.ed.modelChange(PA.savePlanAnno({ level: SL, view: ek, kind: 'text', p: [0, 700], text: 'FASCIA' }));
+    S.ed.modelChange(DR.addDrafting({ level: SL, view: DV.draftingKey(sill), kind: 'lines', pts: [[0, 0], [900, 0]] }));
+    const packsOf = async (m) => { const x = await open(m.ed.save()); return DV.packViews(x.w(), DV.readDraftingViews(x.w()).map((v) => v.id)); };
+    const T = await fresh('T'), TL = T.levels[0].guid, first = await packsOf(S);
+    const ins = T.ed.modelChange(DV.addPackedViews(first, { level: TL, file: 'C:\\work\\A.ifc', on: '2026-12-22' }));
+    const te = ins.views[0].id, ts = ins.views[1].id;
+    const src = DV.readDraftingViews(T.w()).find((v) => v.id === te).src;
+    ok(src.file === 'A.ifc' && src.view === 'Eave' && src.on === '2026-12-22' && /^[0-9a-f]{16}$/.test(src.print), 'an inserted view keeps file name (no folder), view name, day, fingerprint', JSON.stringify(src));
+    const states = async (file = 'A.ifc', m = T) => DV.compareWithFile(DV.reusedViews(m.w()), await packsOf(S), file);
+    const say = (r) => r.map((x) => x.name + ':' + x.state).join();
+    ok(say(await states()) === 'Eave:same,Sill:same', 'nothing changed: the same', say(await states()));
+    const reopened = await open(T.ed.save());
+    ok(say(await states('A.ifc', reopened)) === 'Eave:same,Sill:same' && DV.readDraftingViews(reopened.w())[0].src.print === src.print, 'saved and opened again: sources kept, still the same');
+    const no = await open(T.ed.save());
+    ok(!DV.readDraftingViews(S.w()).some((v) => v.src) && say(DV.compareWithFile(DV.reusedViews(S.w()), first, 'A.ifc')) === '', 'a view without a source is not compared');
+    // here changed
+    const tline = DR.readDrafting(no.w()).find((d) => d.view === DV.draftingKey(te) && d.kind === 'lines');
+    no.ed.modelChange(DR.moveDrafting([tline.guid], 0, 5));
+    ok(say(await states('A.ifc', no)) === 'Eave:here-changed,Sill:same', 'a line moved here: changed here', say(await states('A.ifc', no)));
+    // file changed, gone
+    S.ed.modelChange(DR.moveDrafting([line.guid], 0, 25));
+    S.ed.modelChange(DV.deleteDraftingView(sill));
+    ok(say(await states()) === 'Eave:file-changed,Sill:gone', 'moved and deleted in the file', say(await states()));
+    ok(say(await states('A.ifc', no)) === 'Eave:both-changed,Sill:gone', 'changed on both sides');
+    ok(say(await states('other.ifc')) === 'Eave:file-changed,Sill:gone', 'a renamed file is still compared');
+    const before = JSON.stringify(DR.readDrafting(T.w()).filter((d) => d.view === DV.draftingKey(te)).map((d) => d.pts));
+    const res = await states(), n = T.ed.changes.length;
+    T.ed.modelChange(DV.updateFromFile([{ id: te, pack: res[0].pack }], { file: 'A.ifc', on: '2026-12-23' }));
+    const now = DV.readDraftingViews(T.w()).find((v) => v.id === te);
+    ok(T.ed.changes.length === n + 1 && now.name === 'Eave' && now.src.on === '2026-12-23' && say(await states()) === 'Eave:same,Sill:gone', 'update: one undo step, same id and name, new day, then the same', say(await states()));
+    ok(DR.readDrafting(T.w()).filter((d) => d.view === DV.draftingKey(te)).length === 7 && PA.readPlanAnnos(T.w()).filter((a) => a.view === DV.draftingKey(te)).length === 2, 'the content was replaced, not added to');
+    T.ed.undo();
+    ok(JSON.stringify(DR.readDrafting(T.w()).filter((d) => d.view === DV.draftingKey(te)).map((d) => d.pts)) === before && DV.readDraftingViews(T.w()).find((v) => v.id === te).src.on === '2026-12-22', 'one undo puts the old one back');
+    // renamed in the file
+    S.ed.modelChange(DV.saveDraftingView({ id: eave, name: 'Eave, deep', scale: 5 }));
+    const rn = await states();
+    ok(rn[0].renamed === '' || rn[0].renamed === 'Eave, deep', 'renamed and edited: found only if the drawing is known');
+    const U = await fresh('U'); U.ed.modelChange(DV.addPackedViews(await packsOf(S), { level: U.levels[0].guid, file: 'A.ifc', on: '2026-12-22' }));
+    S.ed.modelChange(DV.saveDraftingView({ id: eave, name: 'Eave two', scale: 5 }));
+    const rn2 = await states('A.ifc', U);
+    ok(rn2[0].state === 'same' && rn2[0].renamed === 'Eave two', 'renamed in the file: found by what it draws', say(rn2) + rn2[0].renamed);
+    U.ed.modelChange(DV.recordCheck({ on: '2026-12-23', file: 'A.ifc', results: rn2 }));
+    ok(DV.readDraftingViews(U.w())[0].src.view === 'Eave two' && DV.readChecks(U.w())[0].counts.same === 1, 'the check is noted and the new name remembered');
+    for (let i = 0; i < 55; i++) U.ed.modelChange(DV.recordCheck({ on: '2026-12-23', file: 'n' + i + '.ifc', results: [] }));
+    const u2 = await open(U.ed.save());
+    ok(DV.readChecks(u2.w()).length === 50 && DV.readChecks(u2.w())[49].file === 'n54.ifc' && DV.readDraftingViews(u2.w()).length === 1, 'at most 50 checks, oldest dropped, kept in the file');
+  }
+
   console.log(`\n${good} ok, ${bad} failed`);
   return bad ? 1 : 0;
 }

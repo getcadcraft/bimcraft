@@ -1175,6 +1175,7 @@ export class Mesh {
         first = false;
       }
     }
+    this.fMat.fill(-1, 0, this.nf);   // no paint: 0 would mean the first paint ever added, on every face (MW.1787)
     return { faceOf, cornerOf, vertFrom, dropped };
   }
 

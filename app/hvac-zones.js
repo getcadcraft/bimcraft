@@ -8,7 +8,7 @@
  *
  *   useOf(name) → 'sleep' | 'living' | 'work' | 'wet' | 'circulation' | 'other'           the room's use, from its name (words in English, German, Spanish, Portuguese, French)
  *   facingOfRoom(room, { northDeg }) → 'N' … 'NW' | ''                                   the compass side that loses the most through its outside walls and windows ('' = no outside face)
- *   makeZones(rooms, { by: ['storey','use','facing'], northDeg, mass, terminal }) → { zones, byRoom: Map(roomId → zone id), by }
+ *   makeZones(rooms, { by: ['storey','use','facing'] or ['ifczone'], northDeg, mass, terminal, ifcZones: Map(guid → name) }) → { zones, byRoom: Map(roomId → zone id), by }
  *       zone = { id, name, key, storey, use, facing, rooms: [{ id, guid, name, area }], area (m²), volume (m³), ti, tiCool, UA (W/K, outside + ground), Hvent (W/K),
  *                heat (W), cool (W), annual (kWh), C (J/K, air + construction), terminal: 'radiator' | 'fancoil', windowShare }
  *   zoneTotals(zones) → { area, volume, heat, cool, annual, rooms }
@@ -50,19 +50,22 @@ export function facingOfRoom(room, { northDeg = 0 } = {}) {
 /** Eight compass points fall into four sides so that one zone is not made per diagonal. */
 const SIDE = { N: 'N', NE: 'N', E: 'E', SE: 'S', S: 'S', SW: 'S', W: 'W', NW: 'N' };
 
-export function makeZones(rooms, { by = ['storey', 'use', 'facing'], northDeg = 0, mass = 'medium', terminal = 'radiator' } = {}) {
+export function makeZones(rooms, { by = ['storey', 'use', 'facing'], northDeg = 0, mass = 'medium', terminal = 'radiator', ifcZones = null } = {}) {
   const cap = MASS[mass] ?? MASS.medium;
   const groups = new Map();
   for (const r of rooms) {
     const name = [r.name, r.longName].filter(Boolean).join(' ');
     const use = useOf(name), facing = facingOfRoom(r, { northDeg }), side = facing ? SIDE[facing] : '';
-    const parts = [];
-    if (by.includes('storey')) parts.push('L' + (r.storey ?? '0'));
-    if (by.includes('use')) parts.push(GROUP[use]);
-    if (by.includes('facing')) parts.push(side || 'int');
+    // 'ifczone': the model's own IfcZone wins; a room in none is grouped by level, use and side
+    const own = by.includes('ifczone') ? ifcZones?.get(r.guid) : null;
+    const by2 = own ? [] : by.includes('ifczone') ? ['storey', 'use', 'facing'] : by;
+    const parts = own ? ['zone:' + own] : [];
+    if (by2.includes('storey')) parts.push('L' + (r.storey ?? '0'));
+    if (by2.includes('use')) parts.push(GROUP[use]);
+    if (by2.includes('facing')) parts.push(side || 'int');
     const key = parts.join('|') || 'all';
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ r, name, use, facing, side });
+    groups.get(key).push({ r, name, use, facing, side, own });
   }
   const zones = [], byRoom = new Map();
   let n = 0;
@@ -77,7 +80,8 @@ export function makeZones(rooms, { by = ['storey', 'use', 'facing'], northDeg = 
     const facing = mode(list.map((x) => x.side).filter(Boolean));
     const z = {
       id, key, storey: list[0].r.storey ?? null, use, facing,
-      name: [id, list[0].name, list.length > 1 ? '+' + (list.length - 1) : ''].filter(Boolean).join(' '),
+      name: list[0].own || [id, list[0].name, list.length > 1 ? '+' + (list.length - 1) : ''].filter(Boolean).join(' '),
+      ifcZone: list[0].own || null,
       rooms: list.map((x) => ({ id: x.r.id, guid: x.r.guid, name: x.name, area: x.r.floorArea })),
       area, volume: vol, ti: w((r) => r.inputs.ti), tiCool: w((r) => r.inputs.tiCool),
       UA: sum(list, (x) => x.r.H.out + x.r.H.ground), Hvent: sum(list, (x) => x.r.H.vent),

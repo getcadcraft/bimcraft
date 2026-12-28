@@ -11,7 +11,7 @@
  *   api.app.saveTarget({ name, mime }) → { name, how, write(data) } | null (cancelled): the file is asked for once (call it from a
  *                                  click) and write() replaces its content each time
  *
- * ctx.appEnv (addons-wire.js) = { tools() → the window's own tool definitions, sheetsPdf(ids), schedules(), units(), fileName(),
+ * ctx.appEnv (addons-wire.js) = { tools() → the window's own tool definitions, sheetsPdf(ids), sheetFacts(sheet), schedules(), units(), fileName(),
  *   saveTarget(spec) }; ctx.draw = { ed, apply } as for api.draw.
  */
 import { checkSchema } from '../host.js';
@@ -19,7 +19,7 @@ import { sheetTools, sheetsStill } from '../sheet-tools.js';
 import { scheduleTools } from '../schedule-agents.js';
 
 /** Which permission a tool needs. A tool in neither list is not offered. */
-export const VIEW_TOOLS = ['plan_view_set', 'sheet_list', 'sheet_add', 'sheet_view_place', 'sheet_field_set', 'sheet_delete', 'schedule_list', 'schedule_read', 'views_list', 'view_picture', 'view_active', 'issue_picture'];
+export const VIEW_TOOLS = ['plan_view_set', 'sheet_list', 'sheet_add', 'sheet_view_place', 'sheet_view_remove', 'sheet_legend', 'sheet_paper_set', 'section_add', 'callout_add', 'sheet_field_set', 'sheet_delete', 'schedule_list', 'schedule_read', 'views_list', 'view_picture', 'view_active', 'issue_picture'];
 export const EXPORT_TOOLS = ['schedule_export', 'sheets_export_pdf', 'usd_export', 'render_still', 'render_queue', 'model_save'];
 
 const clone = (v) => (v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)));
@@ -42,7 +42,7 @@ export function appApi(ctx, addon) {
     const apply = (label, op) => ctx.draw.apply(label, op, prefix, by);
     const deliver = (name, data, mime) => { files.push({ name, mime, data }); };
     const all = [
-      ...sheetTools({ ed: ctx.draw.ed, apply, sheetsPdf: app.sheetsPdf, deliver, base: app.fileName }),
+      ...sheetTools({ ed: ctx.draw.ed, apply, sheetsPdf: app.sheetsPdf, sheetFacts: app.sheetFacts, deliver, base: app.fileName }),
       ...scheduleTools({ ed: ctx.draw.ed, apply, schedules: app.schedules, units: app.units, download: deliver }),
       ...(app.tools?.() || []),
     ];

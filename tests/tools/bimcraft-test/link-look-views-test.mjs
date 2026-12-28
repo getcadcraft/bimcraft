@@ -50,6 +50,20 @@ export async function linkViewsMode({ APP }) {
   const plan = PC.planCad({ walls: [], below: [{ key: -2, segs: [0, 0, 1000, 0], link: { name: 'Structure.ifc', kind: 'wall' }, ll: { pale: false, color: '#00aa00', mm: 0.6 } }, { key: -2, segs: [0, 100, 1000, 100] }], symbols: [], cut: [] }, { units: 'mm' });
   const pdxf = new TextDecoder().decode(PC.cadFile(plan, 'dxf').bytes);
   ok(/LINK-STRUCTURE-WALL/.test(pdxf) && /A-BELOW/.test(pdxf), 'a plan puts the link on its own layer; what is ours stays on A-BELOW');
+  console.log('== MW.1269: single elements hidden in one view');
+  const G1 = '0'.repeat(21) + 'A', G2 = '1'.repeat(21) + '$';
+  const c = LL.cleanLook({ hidden: [G1, G1, G2, 'short', 7, '<'.repeat(22)] });
+  ok(c.hidden.length === 2 && c.hidden[0] === G1, 'only 22-character GlobalIds are kept, each once', c.hidden);
+  ok(!('hidden' in LL.cleanLook({ hidden: [] })) && !('inherit' in LL.cleanLook({ inherit: true })), 'a look with nothing hidden is as it was before');
+  const many = Array.from({ length: 5100 }, (_, i) => String(i).padStart(22, '0'));
+  ok(LL.cleanLook({ hidden: many }).hidden.length === LL.MAX_HIDDEN && LL.MAX_HIDDEN === 5000, 'at most 5,000 per link and view');
+  const linkDef = { id: 'link-1', look: { style: 'pale', hidden: [G2] } };
+  const inh = LL.lookFor(linkDef, { inherit: true, hidden: [G1] });
+  ok(inh.style === 'pale' && inh.hidden.join() === G1, 'an entry that only hides keeps the link\'s default look', inh);
+  ok(LL.lookFor(linkDef, null).hidden === undefined && LL.hiddenFor(linkDef, null).size === 0, 'the link\'s default never hides elements');
+  ok(LL.hiddenFor(linkDef, { style: 'color', color: '#ff0000', hidden: [G1, G2] }).size === 2, 'hiddenFor gives the view\'s set');
+  const back = LL.cleanLook(JSON.parse(JSON.stringify(LL.cleanLook({ inherit: true, hidden: [G1] }))));
+  ok(back.inherit === true && back.hidden[0] === G1, 'written and read back');
   console.log(bad ? 'FAILED ' + bad : 'all ok');
   return bad ? 1 : 0;
 }

@@ -95,7 +95,7 @@ export function createIpr(o) {
             const mark = restarts + ':' + rebuilds;
             const L = { w, h, accum: await tracer.accum(), aux: await tracer.aux(), stride: pk.auxStride, nElements: pk.auxStride };
             const [{ denoiseLayers }, { post }] = await Promise.all([import('./denoise.js'), import('./pt-post.js')]);
-            const d = await denoiseLayers(L).catch(() => null);
+            const d = await denoiseLayers(L, null, { on: s.denoiseOn }).catch(() => null);
             if (d && active && mark === restarts + ':' + rebuilds && tracer) { draw(post(d.lin, w, h, s.post, { exposure: cameraStops(s), wb: whiteBalance(s.whiteBalance) })); denoised++; }
           }
         } else await frame();

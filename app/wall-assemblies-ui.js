@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 import { assemblyDimensionLayout, drawAssemblyDimensions } from './assembly-preview.js';
 import { el } from './ui-util.js';
+import { nc } from './assembly-words.js';
 import { ModelWriter } from './model-write.js';
 import { wallType, typeName, typeThickness, readWalls } from './model-walls.js';
 import { validateAssembly, LAYER_FUNCTIONS, assertAssembliesEditable } from './wall-assemblies.js';
@@ -10,7 +11,7 @@ import { openMaterialLibrary } from './project-materials-ui.js';
 import { adoptMaterial } from './favourite-materials.js';   // MW.687
 import { offers, optionLabel, copyName } from './favourite-materials-ui.js';   // MW.687
 import { readPatterns } from './hatch-patterns.js';   // MW.687
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { takeoffFields } from './wall-type-takeoff-ui.js';   // 0.10 BK.40
 import { newTypeLod } from './new-policy.js';
 import { LOD_SCALE, lodLabel } from './walls/lod.js';   // 0.10 BK.16: the type's LOD tag
@@ -52,12 +53,15 @@ export function mountWallAssemblies(modelUi) {
     const preview=el('div',{'aria-label':t('preview'),style:'position:relative;height:40px;outline:1px solid currentColor;margin:12px 0 0'});
     const dimensions=el('div',{'data-assembly-dimensions':''});
     const membraneNote=el('p',{className:'bc-muted'},t('membraneNote'));
+    const noCoreNote=el('p',{className:'bc-muted','data-assembly-nocore':'',hidden:true},nc('assembly.nocore.note'));
     const orientation=el('div',{'data-assembly-orientation':'',style:'display:flex;justify-content:space-between;gap:16px;font-weight:600'},el('span',{},tt('exteriorSide')),el('span',{'aria-hidden':'true'},'→'),el('span',{},tt('interiorSide')));
     const dlg=el('dialog',{className:'bc-dialog bc-fam-dlg','aria-label':tt('title'),'data-assembly-editor':host?host.kind:'',style:'width:min(1050px,96vw);max-width:1050px'});
     const save=button(t('save'),()=>submit(),{'data-assembly-save':''});
     function totals() {
       const th=typeThickness(recipe), core=recipe.layers.filter(l=>l.core).reduce((s,l)=>s+l.t,0);
-      total.textContent=t('total')+' '+L(th)+' · '+t('core')+' '+L(core);
+      const marked=recipe.layers.some(l=>l.core);
+      total.textContent=t('total')+' '+L(th)+' · '+(marked?t('core')+' '+L(core):nc('assembly.nocore'));
+      noCoreNote.hidden=marked;
       const layout=assemblyDimensionLayout(recipe.layers,L);
       preview.replaceChildren();
       if(layout) for(const [i,l] of recipe.layers.entries()) {
@@ -65,7 +69,7 @@ export function mountWallAssemblies(modelUi) {
         const label=`${i+1}: ${l.kind==='cavity'?mt('cavity'):m?.name || l.mat} · ${L(l.t)}`;
         preview.append(el('div',{style:`position:absolute;box-sizing:border-box;left:${span.start/10}%;width:${(span.end-span.start)/10}%;height:100%;background:${l.kind==='cavity'?'transparent':materialBackground(m)};border-right:1px solid #888;${l.core?'box-shadow:inset 0 -5px #527687;':''}${l.t===0?`border-right:3px dashed ${m?.color || '#888'};z-index:1;`:''}`,title:label,'aria-label':label}));
       }
-      drawAssemblyDimensions(dimensions,layout,L,{dimensions:t('dimensions'),core:t('core'),total:t('total')});
+      drawAssemblyDimensions(dimensions,layout,L,{dimensions:t('dimensions'),core:t('core'),total:t('total'),noCore:nc('assembly.nocore')});
       membraneNote.hidden=!recipe.layers.some(l=>l.t===0);
 
     }
@@ -118,8 +122,25 @@ export function mountWallAssemblies(modelUi) {
       rows.append(boundary(tt('interiorSide')+' ↑'));
       totals();
     }
+    // 0.16 MW.1708: a roof type's eaves; an empty box (or "Not set") leaves that one to the roof
+    const eaveBox=host?.kind==='roof'?eaveFields(recipe.eaves||{}):null;
+    function eaveFields(e) {
+      const units=A.units();
+      const len=(k,attr,label)=>{const i=el('input',{className:'bc-input',size:9,value:e[k]!=null?L(e[k]):'','aria-label':label,[attr]:''});return {i,label,shown:i.value,was:e[k]};};
+      const f={overhang:len('overhang','data-eaves-overhang',A.t('model.rf.overhang')),rake:len('rake','data-eaves-rake',A.t('res.rf.rake')),fasciaHeight:len('fasciaHeight','data-eaves-fascia',A.t('res.rf.fascia.height'))};
+      const sof=el('select',{className:'bc-mb-select field-cc','data-eaves-soffit':'','aria-label':A.t('res.rf.soffit.box')},...[['','eaves.notset'],['yes','eaves.yes'],['no','eaves.no']].map(([v,k])=>el('option',{value:v,selected:v===(e.soffit==null?'':e.soffit?'yes':'no')},A.t(k))));
+      const node=el('fieldset',{'data-assembly-eaves':''},el('legend',{},A.t('eaves.title')),...Object.values(f).map(x=>el('label',{className:'bc-dlg-field'},x.label,x.i)),el('label',{className:'bc-dlg-field'},A.t('res.rf.soffit.box'),sof),el('p',{className:'bc-muted'},A.t('eaves.editor.note')));
+      const read=()=>{
+        const out={};
+        for(const [k,x] of Object.entries(f)) { const v=x.i.value.trim(); if(v==='') continue; if(v===x.shown) { out[k]=x.was; continue; }   /* an untouched box keeps its exact value, not the rounded one shown */ const mm=parseLen(v,units); if(!(mm>=0)||mm>(k==='fasciaHeight'?2000:10000)) throw new Error(lenWhy(A.t)); out[k]=mm; }
+        if(sof.value) out.soffit=sof.value==='yes';
+        return out;
+      };
+      return {node,read};
+    }
     const copy=button(t('duplicate'),()=>{duplicate=true;name.value+=' copy';copy.disabled=true;save.textContent=t('savecopy');describeEffects();},{'data-assembly-duplicate':''});
-    dlg.append(el('h2',{className:'bc-h'},tt('title')),effects,el('label',{className:'bc-dlg-field'},t('name'),name),el('label',{hidden:!!host},exterior,' '+t('exterior')),el('label',{hidden:!!host},vary,' '+t('mayVary')),el('label',{className:'bc-dlg-field'},t('lod'),lod),el('p',{},tt('order')),el('div',{style:'overflow-x:auto'},el('div',{style:'min-width:900px;padding:0 12px'},orientation,preview,dimensions)),membraneNote,total,el('div',{style:'overflow:auto'},el('table',{'data-assembly-layers':''},el('thead',{},el('tr',{},...['material','thickness','function','core','priority','actions'].map(k=>el('th',{},t(k))))),rows)),
+    dlg.append(el('h2',{className:'bc-h'},tt('title')),effects,el('label',{className:'bc-dlg-field'},t('name'),name),el('label',{hidden:!!host},exterior,' '+t('exterior')),el('label',{hidden:!!host},vary,' '+t('mayVary')),el('label',{className:'bc-dlg-field'},t('lod'),lod),el('p',{},tt('order')),el('div',{style:'overflow-x:auto'},el('div',{style:'min-width:900px;padding:0 12px'},orientation,preview,dimensions)),membraneNote,total,el('div',{style:'overflow:auto'},el('table',{'data-assembly-layers':''},el('thead',{},el('tr',{},...['material','thickness','function','core','priority','actions'].map(k=>el('th',{},t(k))))),rows)),noCoreNote,
+      ...(eaveBox?[eaveBox.node]:[]),
       button(t('add'),()=>{const m=materials.find(m=>m.id==='material-gypsum') || materials[0];recipe.layers.push(normalizeLayer({mat:m.legacyName,materialId:m.id,t:m.defaultThickness,function:m.defaultThickness===0?'membrane':'finish',core:false}));draw();}),button(t('addMembrane'),()=>{const m=materials.find(m=>m.id==='material-membrane') || materials[0];recipe.layers.push(normalizeLayer({mat:m.legacyName,materialId:m.id,t:0,function:'membrane',core:false}));draw();}),button(mt('addCavity'),()=>{recipe.layers.push(normalizeLayer({mat:'air',kind:'cavity',t:25.4,function:'substrate',core:false}));draw();}),button(mt('title'),()=>openMaterialLibrary(A,()=>{materials=readMaterials(W(),recipe.layers);draw();})),el('p',{className:'bc-muted'},mt('defaults')),el('p',{className:'bc-muted'},t('priorityNote')),el('p',{className:'bc-muted'},t('scope')),error,
       el('p',{className:'bc-lib-actions'},...(editing?[copy]:[]),button(t('cancel'),()=>dlg.close()),save));
     if(!host) error.before(takeoffFields(recipe,{t:(k,v)=>A.t('assembly.'+k,v),units:()=>A.units()}));   // 0.10 BK.40 (bk-quantities-10): unit, mortar and rate, entered once on the type
@@ -128,6 +149,7 @@ export function mountWallAssemblies(modelUi) {
     function submit() {
       try {
         if(A.ed()!==editor) throw new Error(t('changed'));
+        if(eaveBox) recipe.eaves=eaveBox.read();
         const input=validateAssembly({...recipe,key:duplicate?(host?host.kind:'wall')+'-'+crypto.randomUUID():recipe.key,name:name.value,exterior:exterior.checked,mayVary:vary.checked?undefined:false});
         save.disabled=true;error.textContent='';
         const operation=host?host.save(input,duplicate?assign:[]):saveWallAssembly(input,duplicate?assign:[]);

@@ -145,7 +145,7 @@ try {
       const inside = (x, y) => x > R.left + 2 && x < R.right - 2 && y > R.top + 2 && y < R.bottom - 2;
       for (let r = 0; r <= 240; r += 6) for (let a = 0; a < 360; a += r ? 15 : 360) {
         const x = c.x + r * Math.cos(a * Math.PI / 180), y = c.y + r * Math.sin(a * Math.PI / 180);
-        if (inside(x, y) && v.hitAt(x, y)?.id === k) return { x, y };
+        if (inside(x, y) && document.elementFromPoint(x, y) === v.canvas && v.hitAt(x, y)?.id === k) return { x, y };
       }
       return null;
     }, key);
@@ -175,7 +175,7 @@ try {
     ok(!!spot, 'a spot on W-101 in the view');
     if (spot) {
       await page.mouse.click(spot.x, spot.y);
-      await waitStatus(/^Painted one side of W-101: White lap siding\./, 60000);
+      await waitStatus(/^Painted one side of W-101( #\d+)?: White lap siding\./, 60000);
       ok(true, 'a click with "Only the side clicked" paints one side');
     }
     await shot(page, '05-painted');
@@ -204,7 +204,7 @@ try {
     await page.check('[data-paint-panel] [data-paint-how="side"]');
     const spot2 = await spotOf(walls[0]);
     await page.mouse.click(spot2.x, spot2.y);
-    await waitStatus(/^Painted one side of W-101/, 60000);
+    await waitStatus(/^Painted one side of W-101\b/, 60000);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('[data-save]').disabled, null, { timeout: 30000 });
     const [sv] = await Promise.all([page.waitForEvent('download'), page.click('[data-save]')]);
@@ -267,8 +267,10 @@ try {
     await page.waitForSelector('.bc-lib-card', { timeout: 15000 });
     await page.fill('.bc-lib-search', 'Deciduous tree, 6 m');
     await page.press('.bc-lib-search', 'Enter');
-    await page.waitForSelector('.bc-lib-card:has-text("Deciduous tree, 6 m")', { timeout: 15000 });
-    await page.click('.bc-lib-card:has-text("Deciduous tree, 6 m")');
+    // the library also has a "Generic deciduous tree, 6 m crown" now: take the CC0 tree itself
+    const tree = page.locator('.bc-lib-card', { hasText: 'Deciduous tree, 6 m', hasNotText: 'Generic' }).first();
+    await tree.waitFor({ timeout: 15000 });
+    await tree.click();
     await page.waitForSelector('[data-lib-place]', { timeout: 15000 });
     await page.click('[data-lib-place]');
     await page.waitForSelector('[data-placebar]:not([hidden])');

@@ -10,7 +10,7 @@ import { inv4 } from './ifc-util.js';
 import { loopAt, ceilingLoop } from './model-rooms.js';
 import { inPoly } from './model-plan.js';
 import { t } from './i18n.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 
 export function mountMuiLevels(ctx) {
   const { root, ui, S, exts, ed, endChain, commit, host } = ctx;
@@ -64,7 +64,7 @@ export function mountMuiLevels(ctx) {
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } if (e.key === 'Escape') { input.value = input.defaultValue; input.blur(); } });
       };
       commitOn(name, (v) => { if (!v.trim()) return false; commit(changeLevel(l.guid, { name: v.trim() }), { label: l.name, verb: t('model.verb.changed') }); });
-      commitOn(elev, (v) => { const mm = parseLen(v, S.units); if (!Number.isFinite(mm)) { host.status(t('model.err.length'), true); return false; } commit(changeLevel(l.guid, { elevation: mm, shiftAbove: true }), { label: l.name, verb: t('model.verb.moved') }); });
+      commitOn(elev, (v) => { const mm = parseLen(v, S.units); if (!Number.isFinite(mm)) { host.status(lenWhy(t), true); return false; } commit(changeLevel(l.guid, { elevation: mm, shiftAbove: true }), { label: l.name, verb: t('model.verb.moved') }); });
       commitOn(ht, (v) => { const mm = parseLen(v, S.units); if (!(mm >= 10 && mm <= 1e7)) { host.status(t('new.err.height'), true); return false; } commit(changeLevel(l.guid, { height: mm, shiftAbove: true }), { label: l.name, verb: t('model.verb.changed') }); });
       return el('li', { className: 'bc-level' + (l.id === S.level ? ' is-current' : ''), 'data-level': l.guid },
         el('label', { className: 'bc-level-pick' }, pick), name, elev, ht);

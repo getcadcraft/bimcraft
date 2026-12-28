@@ -22,6 +22,7 @@
  *                                                   #   counts and bounds; m3d/ copies; every sample DWG compiles in 3D
  *   node bin/test-bimcraft.mjs --library            # library items: adapters, validateItem, place/swap/update in IFC,
  *                                                   #   the IFC equipment schedule, tools/library/convert.mjs (spec §7 B)
+ *   node bin/test-bimcraft.mjs --solids             # MW.1658: free solids (extrude, turn, up to a face, cuts)
  *   node bin/test-bimcraft.mjs --takedown           # MW.573: gravity load takedown, tributary areas, footings, the frame's loads
  *   node bin/test-bimcraft.mjs --vis                # 0.4 B12 hide / isolate / see-through: element runs per batch (ifc-model.js),
  *                                                   #   ifc-vis.js index buffers, per-element edges, bounds, keys of a second model;
@@ -60,6 +61,7 @@
  *                                                   #   passes only as a correct partial open (checkPartialOpen).
  *   node bin/test-bimcraft.mjs --annosymbols                  # MW.748: own tag heads and annotation symbols (tools/bimcraft-test/anno-symbols-test.mjs)
  *   node bin/test-bimcraft.mjs --gfx-safe                     # MW.1058: safe graphics switch, attributes, storage, words (tools/bimcraft-test/gfx-safe-test.mjs)
+ *   node bin/test-bimcraft.mjs --saveleft                     # MW.1268: what Save as IFC does not carry (tools/bimcraft-test/save-left-out-test.mjs)
  *   node bin/test-bimcraft.mjs --plan-turn                    # MW.246: plan views turned on the page (tools/bimcraft-test/plan-turn-test.mjs)
  *   node bin/test-bimcraft.mjs --views09 [--only a,b,c,d,e,s]  # 0.9 D8.12 A–D + working style, SU.1123 (tools/bimcraft-test/views09-test.mjs)
  *   node bin/test-bimcraft.mjs --walls             # 0.7 contributions (Doc, achartt): wall assemblies, the project material library and
@@ -133,6 +135,7 @@ if (args.includes('--library')) process.exit(await libraryMode());
 if (args.includes('--drop')) process.exit(await dropMode());
 if (args.includes('--clipboard')) process.exit(await clipboardMode());
 if (args.includes('--savekeep')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/save-keeps-undo-test.mjs'))).saveKeepsUndoMode({ APP, WebIFC, IfcModel, quiet, fixtureBytes }));   // MW.531
+if (args.includes('--saveleft')) { await import(path.join(ROOT, 'tools/bimcraft-test/save-left-out-test.mjs')); }   // MW.1268: what Save as IFC does not carry
 if (args.includes('--dwg3d')) process.exit(await dwg3dMode());
 if (args.includes('--partial')) process.exit(await partialMode());
 if (args.includes('--vis')) process.exit(await visMode());
@@ -147,7 +150,7 @@ if (args.includes('--agent')) process.exit(await agentMode());
 if (args.includes('--clash')) process.exit(await clashMode());
 if (args.includes('--checks')) process.exit(await checksMode());
 if (args.includes('--qto')) process.exit(await qtoMode());
-if (args.includes('--compare')) process.exit(await compareMode());
+if (args.includes('--compare')) process.exit((await compareMode()) || (await (await import(path.join(ROOT, 'tools/bimcraft-test/compare-cost-test.mjs'))).compareCostMode({ APP, WebIFC, IfcModel, quiet, fixtureBytes })));   // MW.1619
 if (args.includes('--handoff')) process.exit(await handoffMode());
 if (args.includes('--4d')) process.exit(await fourDMode());
 if (args.includes('--section')) process.exit(await sectionMode());
@@ -162,8 +165,10 @@ if (args.includes('--walls')) {
   process.exit(r.status ?? 1);
 }
 // MW.45: Create similar (picked element -> drawing tool and settings) — tools/bimcraft-test/create-similar-test.mjs
+if (args.includes('--tabs')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/model-tabs-test.mjs'))).modelTabsMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1683
 if (args.includes('--createsimilar')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/create-similar-test.mjs'))).createSimilarMode({ APP, ROOT, quiet }));
 // 0.8 D8.9 (session d89_PART_3): any projection — UTM, EPSG codes and your own — tools/bimcraft-test/crs-pick-test.mjs
+if (args.includes('--dictionary')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dictionary-client-test.mjs'))).dictionaryMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1463
 if (args.includes('--crspick')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/crs-pick-test.mjs'))).crsPickMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.8 D8.9 round 3 (session d89b_PART_3): place a model on the map, rewrite its projected system, reproject files — tools/bimcraft-test/georef-test.mjs
 if (args.includes('--georef')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/georef-test.mjs'))).georefMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
@@ -176,6 +181,7 @@ if (args.includes('--bundle-open')) process.exit(await (await import(path.join(R
 // 0.7 DC.116 (session trace): walls from a set of plans (vector PDF, raster PDF, scan) — tools/bimcraft-test/plans-test.mjs
 if (args.includes('--variants')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/variants-test.mjs'))).variantsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.7 W3.19 (configurator)
 if (args.includes('--annoheads')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/anno-heads-test.mjs'))).annoHeadsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.698
+if (args.includes('--gridjog')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/grid-head-jog-test.mjs'))).gridJogMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1248
 if (args.includes('--plans')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/plans-test.mjs'))).plansMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.9 DC.119 (session bim-fix-09): Add a level below — tools/bimcraft-test/levelbelow-test.mjs
 if (args.includes('--levelbelow')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/levelbelow-test.mjs'))).levelBelowMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
@@ -187,14 +193,22 @@ if (args.includes('--matchcopy')) process.exit(await (await import(path.join(ROO
 if (args.includes('--elemnum')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/element-numbers-test.mjs'))).elemNumMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 // 0.7 BIM-FAM-SOLID (session bim-07): families used hard, broken, round-tripped, timed — tools/bimcraft-test/families-solid-test.mjs
 if (args.includes('--famsolid')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/families-solid-test.mjs'))).famSolidMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
+if (args.includes('--famvoid')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/family-void-test.mjs'))).famVoidMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1647: a family's void cuts its host
+if (args.includes('--fampoints')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/families-points-test.mjs'))).famPointsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1657: families placed by several points
+if (args.includes('--fampoints-fixture')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/families-points-fixture.mjs'))).famPointsFixture({ APP, WebIFC, IfcModel, quiet, fs, path, out: '/tmp/mw1657-fix.ifc' }));   // MW.1657
 // 0.7 BIM-FAM-MORE (session bim-07): families like parametric objects — tools/bimcraft-test/families-more-test.mjs
 if (args.includes('--fammore')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/families-more-test.mjs'))).famMoreMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
+// MW.1536: relations and dimensions on a family's sketch — tools/bimcraft-test/families-sketch-test.mjs
+if (args.includes('--famsketch')) { await import(path.join(ROOT, 'tools/bimcraft-test/families-sketch-test.mjs')); await new Promise(() => {}); }
 // 0.7 SU.878 (session bim-07): the I shape of BimCraft's analytical sections — tools/bimcraft-test/su878-test.mjs
 if (args.includes('--su878')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/su878-test.mjs'))).su878Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));
 if (args.includes('--keynotes')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/keynote-table-test.mjs'))).keynotesMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1093: the keynote table and an element's keynote
 if (args.includes('--sx-tags')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/tags-test.mjs'))).sxTagsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.8 SU.915 + SU.889 (session sx-tags)
 if (args.includes('--responsibilities')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/responsibilities-test.mjs'))).responsibilitiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.14 MW.406
 if (args.includes('--deliverables')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/deliverables-test.mjs'))).deliverablesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.14 MW.339
+if (args.includes('--overview')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/project-overview-test.mjs'))).overviewMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // MW.1638
+if (args.includes('--date-schedules')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/date-schedules-test.mjs'))).dateSchedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1417
+if (args.includes('--party-copy')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/party-copy-test.mjs'))).partyCopyMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1639
 if (args.includes('--project-info')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/project-info-test.mjs'))).projectInfoMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.13 MW.83 (lane 1)
 if (args.includes('--ask')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ask-test.mjs'))).askMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 AC.8 ★ (session bim_PART_2)
 if (args.includes('--clash-ids')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/checks-test.mjs'))).checksMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 AC.22 (lane bim-checks): clash_check, ids_check
@@ -216,10 +230,13 @@ if (args.includes('--r47')) process.exit(await (await import(path.join(ROOT, 'to
 if (args.includes('--r52')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/r52-test.mjs'))).r52Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.8 R5.2 (session bim-build_PART_5): D8.8 sheets, BIM-FAM-MORE, SU.1055, EG.6
 if (args.includes('--scan-evidence')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/scan-evidence-test.mjs'))).scanEvidenceMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.591
 if (args.includes('--scan-propose')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/scan-propose-test.mjs'))).scanProposeMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.37 build (session spikes_PART_4)
+if (args.includes('--cloud-agents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/cloud-agents-test.mjs'))).cloudAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.17 s-3347: the assistant's point cloud and pipe catalogue tools
 if (args.includes('--site-ctx')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/site-ctx-test.mjs'))).siteCtxMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.63 (session civil_PART_4): the site context taken as suggestions
 if (args.includes('--acoustics')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/acoustics-test.mjs'))).acousticsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.49 (session bim-sim_PART_2)
+if (args.includes('--flood-openings')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/flood-openings-test.mjs'))).floodOpeningsMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // MW.1515
 if (args.includes('--hazard')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/hazard-test.mjs'))).hazardMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.47 (session bim-sim_PART_2)
 if (args.includes('--lifecycle')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/lifecycle-test.mjs'))).lifecycleMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.45 (session bim-sim_PART_2)
+if (args.includes('--exit-widths')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/exit-widths-test.mjs'))).exitWidthsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1296: exit widths by occupant scenario
 if (args.includes('--people')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/people-test.mjs'))).peopleMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.48 (session bim-sim_PART_2)
 if (args.includes('--phases')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/phases-test.mjs'))).phasesMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.8 EG.59 (session bim_PART_2)
 if (args.includes('--layer-scene')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/layer-scene-test.mjs'))).layerSceneMode({ APP, ROOT }));   // 0.15 BK.128: the 2D plan without the model layers that are off
@@ -234,12 +251,16 @@ if (args.includes('--open-receipt')) { process.argv.length = 2; await import(pat
 if (args.includes('--gh3ui')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gh3ui-test.mjs'))).gh3uiMode({ APP, ROOT, quiet }));   // 0.8 GH.3 A/C (gh3ui_PART_3)
 if (args.includes('--units09')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/units-gh3a-09-test.mjs'))).units09Mode({ APP, ROOT, quiet }));   // 0.9 GH.3-A frame tab, Problems, Points (units-gh3a-09)
 if (args.includes('--opening-preview')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/opening-preview-test.mjs'))).openingPreviewMode({ APP, ROOT, quiet }));   // MW.86: the clickable door and window picture
+if (args.includes('--solids')) process.exit((await import('node:child_process')).spawnSync(process.execPath, [path.join(ROOT, 'tools/bimcraft-test/solids-test.mjs')], { stdio: 'inherit' }).status ?? 1);   // MW.1658: free solids
 if (args.includes('--cutters')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/cutters-test.mjs'))).cuttersMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.14 MW.375: cutting solids
+if (args.includes('--join-elements')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/joins-test.mjs'))).joinsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // MW.1531: joins between elements
 if (args.includes('--niche')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/niche-test.mjs'))).nicheMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--lib-openings')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/library-openings-test.mjs'))).libOpeningsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--addbuilding')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/addbuilding-test.mjs'))).addBuildingMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.573 (dome23 wizard): a second building in the open model
 if (args.includes('--model')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/model-test.mjs'))).modelMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.5 part 4 track RC (session bim-residential): the residential tools — tools/bimcraft-test/res-test.mjs
+if (args.includes('--outline-reshape')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/outline-reshape-test.mjs'))).outlineReshapeMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1181: arc edges and reshaping by grips
+if (args.includes('--roof-outline')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/roof-outline-test.mjs'))).roofOutlineMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1654
 if (args.includes('--res')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/res-test.mjs'))).resMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 REG.1 (regulation packs by jurisdiction): the pack format, inheritance, the two packs, the stair and room checks — tools/bimcraft-test/regs-test.mjs
 // 0.8 REG.1: write the sample house that fails some IRC rules on purpose (tools/bimcraft-test/make-regs-sample.mjs)
@@ -269,6 +290,8 @@ if (args.includes('--cloudcropfile')) process.exit(await (await import(path.join
 if (args.includes('--linkviews')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/link-look-views-test.mjs'))).linkViewsMode({ APP }));
 // 0.15 MW.624: a drawn profile as the section of a beam and a column — tools/bimcraft-test/profile-members-test.mjs
 if (args.includes('--profilemembers')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/profile-members-test.mjs'))).profileMembersMode({ APP, WebIFC, IfcModel, quiet }));
+// 0.16 MW.1409: imported beams and columns made editable — tools/bimcraft-test/member-adopt-test.mjs
+if (args.includes('--memberadopt')) { await import(path.join(ROOT, 'tools/bimcraft-test/member-adopt-test.mjs')); await new Promise(() => {}); }
 // 0.14 MW.374: profiles and swept trims — tools/bimcraft-test/sweeps-test.mjs
 // 0.14 MW.368: Tree and Planting — tools/bimcraft-test/planting-model-test.mjs (runs test-planting.mjs too)
 if (args.includes('--planting')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/planting-model-test.mjs'))).plantingMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
@@ -279,12 +302,17 @@ if (args.includes('--dome20')) process.exit(await (await import(path.join(ROOT, 
 if (args.includes('--beamblock')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/beam-block-test.mjs'))).beamBlockMode({ APP, WebIFC, IfcModel, quiet }));
 // 0.14 MW.152: a floor finish that falls to drains — tools/bimcraft-test/floor-falls-test.mjs
 if (args.includes('--falls')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/floor-falls-test.mjs'))).fallsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));
+// MW.1655: the slab shaped by points, paste, regions — tools/bimcraft-test/slab-shape-test.mjs
+if (args.includes('--shape')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/slab-shape-test.mjs'))).shapeMode({ APP, WebIFC, IfcModel, quiet }));
 // 0.13 MW.113: sunshades on windows — tools/bimcraft-test/sunshade-test.mjs
 if (args.includes('--sunshade')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sunshade-test.mjs'))).sunshadeMode({ APP, WebIFC, IfcModel, quiet }));
 // 0.14 MW.153: projecting windows (box, bay, bow) — tools/bimcraft-test/projecting-window-test.mjs
 // 0.14 MW.221: more door and window kinds — tools/bimcraft-test/opening-kinds-test.mjs
 if (args.includes('--opening-kinds')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/opening-kinds-test.mjs'))).openingKindsMode({ APP, WebIFC, IfcModel, quiet }));
 // FX.1112: curtain systems along an arc - tools/bimcraft-test/curtain-arc-test.mjs
+// MW.1475: a door or a window in a pane - tools/bimcraft-test/curtain-infill-test.mjs
+if (args.includes('--curtain-corner')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/curtain-corner-test.mjs'))).curtainCornerMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1675
+if (args.includes('--curtain-infill')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/curtain-infill-test.mjs'))).curtainInfillMode({ APP, WebIFC, IfcModel, quiet }));
 if (args.includes('--curtain-arc')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/curtain-arc-test.mjs'))).curtainArcMode({ APP, WebIFC, IfcModel, quiet }));
 if (args.includes('--projecting')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/projecting-window-test.mjs'))).projectingMode({ APP, WebIFC, IfcModel, quiet }));
 if (args.includes('--dome23draw')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dome23draw-test.mjs'))).dome23drawMode({ APP, WebIFC, IfcModel, quiet }));
@@ -297,6 +325,8 @@ if (args.includes('--mep')) await import(path.join(ROOT, 'tools/bimcraft-test/ve
 if (args.includes('--mep')) process.exit((await (await import(path.join(ROOT, 'tools/bimcraft-test/mep-test.mjs'))).mepMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args })) || process.exitCode || 0);
 // 0.7 LC.9 (session mep-07): add-on API 1.1, equipment with ports, connected runs, clash sets, spools — tools/bimcraft-test/mep07-test.mjs
 if (args.includes('--syswire')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/systems-wire-test.mjs'))).sysWireMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.499 lane 2: the Systems browser's reader
+if (args.includes('--equipweights')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/equip-weights-test.mjs'))).equipWeightsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1241: equipment weights
+if (args.includes('--catalog')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/catalog-test.mjs'))).catalogMode({ APP, WebIFC, IfcModel, quiet }));   // FX.1395: the visual parts catalog
 if (args.includes('--mep07')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mep07-test.mjs'))).mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 SU.888 (session sx-mep): split, VRF and fan-coil equipment, refnets, line sets — tools/bimcraft-test/hvac-test.mjs
 if (args.includes('--purchase')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/purchase-test.mjs'))).purchaseMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // 0.12 SU.1813: purchase data, swap check, Replace with a family
@@ -308,6 +338,7 @@ if (args.includes('--hvac')) process.exit(await (await import(path.join(ROOT, 't
 // 0.10 MEP.1 (suggestion #1556): the 3D MEP router — an air handler to three diffusers, IFC4 out and back — tools/bimcraft-test/autoroute-test.mjs
 // FX.1078 (2026-12-11, bim-pipes-3d): pipes in the 3D view — tools/bimcraft-test/pipes3d-test.mjs
 if (args.includes('--pipes3d')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/pipes3d-test.mjs'))).pipes3dMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
+if (args.includes('--precheck')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/route-precheck-test.mjs'))).precheckMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // MW.1561: parts counted and connectors checked before routing
 if (args.includes('--autoroute')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/autoroute-test.mjs'))).autorouteMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));
 if (args.includes('--bimfx')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/bim-fx-1209-test.mjs'))).bimFxMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 2026-12-09 FX.891 / FX.894 (lane bim-fx)
 if (args.includes('--bimpm')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/bim-imtaar-pm-1209-test.mjs'))).bimPmMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 2026-12-09 afternoon #2595 / #2596 (lane bim-imtaar-pm)
@@ -348,6 +379,10 @@ if (args.includes('--gfx-safe')) process.exit(await (await import(path.join(ROOT
 if (args.includes('--plan-turn')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/plan-turn-test.mjs'))).planTurnMode({ APP, WebIFC, IfcModel, quiet }));   // MW.246
 if (args.includes('--views2')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/views2-test.mjs'))).views2Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.6 DC.117 (bim-views_PART_2)
 if (args.includes('--view-sets')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/view-sets-test.mjs'))).viewSetsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.643: Tile Views' view sets
+if (args.includes('--sheet-drawn')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sheet-drawn-test.mjs'))).sheetDrawnMode({ APP, ROOT }));   // MW.1507
+if (args.includes('--element-sheet')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/element-sheet-test.mjs'))).elementSheetMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1649
+if (args.includes('--sheet-content')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sheet-content-check-test.mjs'))).sheetContentMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1790
+if (args.includes('--sheet-stage-lists')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sheet-stage-lists-test.mjs'))).sheetStageListsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1300
 if (args.includes('--view-schemes')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/view-schemes-test.mjs'))).viewSchemesMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // MW.299
 if (args.includes('--sheetpos')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sheet-positions-test.mjs'))).sheetPositionsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.298: saved view positions on sheets
 // 0.6 round 2 (session bim-comforts_PART_2): curved walls, justification, moving items, dormers, spiral stairs, interior elevations — tools/bimcraft-test/comforts-test.mjs
@@ -368,6 +403,9 @@ if (args.includes('--views09')) process.exit(await (await import(path.join(ROOT,
 if (args.includes('--pens')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/pens-test.mjs'))).pensMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // MW.289: view templates for ceiling plans, elevations, sections and 3D views — tools/bimcraft-test/view-templates-test.mjs
 if (args.includes('--viewtemplates')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/view-templates-test.mjs'))).viewTemplatesMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+// MW.1687: the drawing standard — tools/bimcraft-test/drawing-standard-test.mjs
+if (args.includes('--drawstd')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/drawing-standard-test.mjs'))).drawstdMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+
 // MW.697: the project standards file — tools/bimcraft-test/standards-test.mjs
 if (args.includes('--standards')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/standards-test.mjs'))).standardsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // MW.314: the Load-bearing tick, type default and Structure view — tools/bimcraft-test/loadbearing-test.mjs
@@ -391,10 +429,14 @@ if (args.includes('--famlib')) process.exit(await (await import(path.join(ROOT, 
 if (args.includes('--gh3')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gh3-test.mjs'))).gh3Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 // 0.8 GH.3-F/G (session gh3sym_PART_3): the symbol-set registry, electrical + plumbing sets, plan symbols — tools/bimcraft-test/symbols-test.mjs
 if (args.includes('--symbols')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/symbols-test.mjs'))).symbolsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
+if (args.includes('--wallhost')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-host-test.mjs'))).wallHostMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1653: walls hosted on walls
 if (args.includes('--roomdraw')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/room-draw-test.mjs'))).roomDrawMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.265: draw a room, join rooms, finish walls
+if (args.includes('--energyshell')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/energy-shell-test.mjs'))).energyShellMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1499: the drawn energy shell's outlines
+if (args.includes('--linkloads')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/energy-link-test.mjs'))).linkLoadsMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1301: loads of a linked model's rooms
 if (args.includes('--linkrooms')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/link-rooms-test.mjs'))).linkRoomsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.481 (/suggest #1990): rooms and walls from linked models for lighting, loads and wall devices
 if (args.includes('--panelspace')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/panel-space-test.mjs'))).panelSpaceMode({ APP, WebIFC, IfcModel, quiet }));   // the space around an electrical panel
 if (args.includes('--circuits')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/circuits-test.mjs'))).circuitsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 FX.480 (/suggest #1991): electrical circuits, panel schedule, wire size and voltage drop
+if (args.includes('--elecoutage')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/elec-outage-test.mjs'))).elecOutageMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1299: what goes dark when a breaker or a panel is off
 if (args.includes('--elecagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/elec-agents-test.mjs'))).elecAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 GH.10 (bim-hosts-09): electrical devices for the assistant
 if (args.includes('--walltools')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/wall-tools-test.mjs'))).wallToolsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.9 WT.2-WT.7, FX.65-67 (walls-09): the wall tool + the spec's nine tests
 if (args.includes('--ifc43')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/ifc43-test.mjs'))).ifc43Mode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.11 IFC 4.3 across the suite: the save choice, a 4.3 model edited and saved, CivilCraft's alignments carried
@@ -407,7 +449,9 @@ if (args.includes('--issues')) process.exit(await (await import(path.join(ROOT, 
 if (args.includes('--issuepackage')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/issue-package-test.mjs'))).issuePackageMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.888: the issue package (zip)
 if (args.includes('--permitchecklist')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/permit-checklist-test.mjs'))).permitChecklistMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.109 (bk-stages-10): the authority's supporting documents linked to sheets and schedules
 if (args.includes('--massfaces')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mass-faces-ifc-test.mjs'))).massFacesMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.594
+if (args.includes('--masscage')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mass-cage-ifc-test.mjs'))).massCageMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1366: freeform masses
 if (args.includes('--massoptions')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mass-options-test.mjs'))).massOptionsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.10 BK.44 (bk-r3-stages-10): massing option sets, the site check on the current option, ModelCraft massing in
+if (args.includes('--offdrawing')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/off-drawing-test.mjs'))).offDrawingMode({ APP, WebIFC, IfcModel, quiet }));   // Design checks against the drawing
 if (args.includes('--designoptions')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/design-options-test.mjs'))).designOptionsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.286: design options (sets of alternatives for part of a model)
 if (args.includes('--super-links')) process.exit(await (await import(path.join(ROOT, 'tools/super-test/links-model.mjs'))).superLinksMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // Super 0.1 BK.132 / BK.133 (bk-r4-links-10): takeoff follows a moved wall; massing solid -> elements -> links back
 if (args.includes('--siteconstraints')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/site-constraints-test.mjs'))).siteConstraintsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.104 (bk-stages-10): building lines, servitudes, the crossing warning
@@ -449,21 +493,28 @@ if (args.includes('--sloped-beams')) process.exit(await (await import(path.join(
 if (args.includes('--curved-beams')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/beam-curved-test.mjs'))).curvedBeamsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // MW.419: curved beams
 if (args.includes('--structure')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/structure-test.mjs'))).structureMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.12 FX.478 / FX.479: beams, steel columns, column offsets and types, pad footings, pile caps, piles, the strip that stops at a pad
 if (args.includes('--siteprogress')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/site-progress-test.mjs'))).siteProgressMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.510: progress marked on site against the 4D plan, and the baseline
+if (args.includes('--workstatus')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/work-status-test.mjs'))).workStatusMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1665: status, cost and dates per element from a file
 if (args.includes('--dashboard10')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/model-dashboard-test.mjs'))).dashboardRun({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--curtroof')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/curtain-roof-attach-test.mjs'))).curtRoofMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.494
 if (args.includes('--checks10')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/checks10-test.mjs'))).checks10Run({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));
 if (args.includes('--house')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/house-test.mjs'))).houseMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.4 / BK.80 / BK.10: the small house checked without a page (plan numbers, four elevations, two sections, the drawing set, annotation sizes)
+if (args.includes('--gbxmlout')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gbxml-write-test.mjs'))).gbxmlOutMode({ APP, ROOT, WebIFC, IfcModel, quiet, args }));   // MW.1360: the gbXML file for energy programs
+if (args.includes('--viewrender')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/view-render-test.mjs'))).viewRenderMode({ APP, WebIFC, IfcModel, quiet }));   // MW.1621
 if (args.includes('--looks3d')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/looks3d-test.mjs'))).looks3dMode({ APP, ROOT, WebIFC, IfcModel, quiet }).then((r) => (r.bad ? 1 : 0)));   // 0.14 MW.353
+if (args.includes('--presentation')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/presentation-test.mjs'))).presentationMode({ APP, ROOT, WebIFC, IfcModel, quiet }).then((r) => (r.bad ? 1 : 0)));   // MW.1333: the presentation video
 if (args.includes('--explode')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/explode-test.mjs'))).explodeMode({ APP, ROOT, WebIFC, IfcModel, quiet }).then((r) => (r.bad ? 1 : 0)));   // 0.14 MW.346: the exploded view
 if (args.includes('--defaults')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/defaults-test.mjs'))).defaultsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 DP.1 (bk-defaults-10): Default Policies: a new building starts the way the policies say; nothing set = as before
 if (args.includes('--dayone')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dayone-test.mjs'))).dayOneMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.74: a new building's defaults and its first sheet
 if (args.includes('--addonapi16')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/addon-api16-test.mjs'))).addonApi16Mode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 #1997: add-on API 1.6 (equipment, fixtures, devices, line sets, tools behind a kept grant)
+if (args.includes('--pictureagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/picture-agents-test.mjs'))).pictureAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1607: picture_place (picture-agents.js)
 if (args.includes('--placeagents')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/place-agents-test.mjs'))).placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.12 #1981: the placing tools for assistants and scripts (place-agents.js)
 if (args.includes('--elementsset')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/elements-set-test.mjs'))).elementsSetMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.14 MW.511: elements_set
 if (args.includes('--assistsame'))process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/assist-same-test.mjs'))).assistSameMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.10 BK.83: assistant tools = the person's commands, one undo step each; no AI in the apps
 if (args.includes('--snap')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/snap-test.mjs'))).snapMode({ APP, ROOT, quiet, args }));   // 0.12.2 FX.718: the one snap list, its settings and the Studio default
 if (args.includes('--dims')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/dims-test.mjs'))).dimsMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, args }));   // 0.12.2 FX.717: dimensions, chains, angles, spot levels, text
 if (args.includes('--scale')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/scale-test.mjs'))).scaleMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.612: Scale about a base point
+if (args.includes('--sleeves')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/sleeves-test.mjs'))).sleevesMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1279: sleeves by a rule
+if (args.includes('--branch')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/branch-test.mjs'))).branchMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // MW.1279: an item moved with its branch
 if (args.includes('--relevel')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/relevel-test.mjs'))).releveMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.15 MW.619: move to level + material
 if (args.includes('--slopefollow')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/mep-slope-follow-test.mjs'))).slopeFollowMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.15 MW.618: slope follow
 if (args.includes('--gutters')) process.exit(await (await import(path.join(ROOT, 'tools/bimcraft-test/gutters-test.mjs'))).guttersMode({ APP, ROOT, WebIFC, IfcModel, quiet }));   // 0.15 MW.613: gutters
@@ -2539,6 +2590,47 @@ async function federationMode() {
     const r0 = [...A.api.GetCoordinationMatrix(s0.modelID)], P1 = placementMatrix(r0, [...B.api.GetCoordinationMatrix(s1.modelID)]);
     const k0 = V.keysOf(s0.batches), k1 = V.keysOf(s1.batches);
     ok([...k1].every((k) => !k0.has(k)) && P1.every(Number.isFinite), path.basename(samples[0]) + ' + ' + path.basename(samples[1]) + ': ' + k0.size + ' + ' + k1.size + ' elements, no shared key, a finite placement');
+  }
+  // MW.1527: the branches of several models, typed places, and the record kept in the active model
+  console.log('== the tree of several models, and kept places (MW.1527)');
+  {
+    const P = await import(path.join(APP, 'ifc/places.js'));
+    const T = await import(path.join(APP, 'ifc-tree.js'));
+    const G = await import(path.join(APP, 'georef-place.js'));
+    const { mul4, inv4, ids } = await import(path.join(APP, 'ifc-util.js'));
+    const { op } = await import(path.join(APP, 'model-ops.js'));
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    const D = IfcModel.sharing(A), E = IfcModel.sharing(A);
+    const md = await ld(D, await fixtureBytes(), 0), me = await ld(E, await fixtureBytes(), 1);
+    const sub = T.buildTree(me, { className: (id) => E.className(id) });
+    const branch = { kind: 'model', key: 'm:1', kids: [], all: [...me.classOf.keys()].map((id) => me.keyBase + id), geo: false };
+    const vis = new V.Visibility();
+    ok(sub.root.key >= me.keyBase && T.leaves(branch).length === me.classOf.size && T.checkState(branch, vis) === 'on', 'a model\'s branch stands for all its elements before it is built (' + me.classOf.size + ')');
+    vis.hide(T.leaves(branch));
+    ok(T.checkState(branch, vis) === 'off' && T.checkState(sub.root, vis) === 'off', 'its eye hides the whole model');
+    const st = [md, me].map((m) => m.storeys.map((s) => s.elevation));
+    ok(md.storeys.length > 0 && JSON.stringify(st[0]) === JSON.stringify(st[1]), 'the levels of both models are at the same heights (' + st[0].join(', ') + ')');
+    // a typed place lands where placeInFrame puts it: p_host = T · Rz · p_file
+    const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
+    const RC = [...D.api.GetCoordinationMatrix(md.modelID)], C = [...E.api.GetCoordinationMatrix(me.modelID)], Bm = mul4(RC, YUP);
+    const scene = G.placeInFrame(RC, C, 30, [10, 2, 1]);
+    const got = P.placeOfMat(mul4(inv4(Bm), mul4(scene, mul4(C, YUP))));
+    ok(near(got.x, 10) && near(got.y, 2) && near(got.z, 1) && near(got.turn, 30), 'Move X 10, Y 2, Z 1 and Turn 30 is that place: ' + JSON.stringify(got));
+    const host = { x: 3, y: -4, z: 0.5, turn: -90 }, rel = P.compose(P.invert(host), got), back = P.compose(host, rel);
+    ok(['x', 'y', 'z', 'turn'].every((k) => near(back[k], got[k], 1e-8)), 'kept relative to a moved active model and back');
+    const ed = new IfcEditor(WebIFC, D);
+    const rec = { file: 'b.ifc', kind: 'model', size: 5, hash: P.hashOf(new Uint8Array([1, 2, 3, 4, 5])), ...got, by: 'typed' };
+    ed.modelChange(op((w) => { const pj = ids(w.api, w.mid, 'IFCPROJECT')[0]; w.upsertPset(pj, P.PLACES_PSET, [[P.recordName(rec), 'IFCTEXT', P.packRecord(rec)]]); return { id: pj, ids: [] }; }), { label: 'x', verb: 'moved' });
+    const read = (im, mid, editor) => { const w = new ModelWriter(editor.W, im.api, mid); return P.parseRecords(w.readPset(ids(im.api, mid, 'IFCPROJECT')[0], P.PLACES_PSET) || {}); };
+    const F = IfcModel.sharing(A), mf = await ld(F, ed.save(), 2);
+    const kept = read(F, mf.modelID, new IfcEditor(WebIFC, F));
+    ok(kept.length === 1 && kept[0].turn === 30 && kept[0].x === 10, 'the record is in the saved file: ' + JSON.stringify(kept));
+    const hit = P.findRecord(kept, { name: 'B.IFC', size: 5, hash: rec.hash });
+    ok(!!hit && !hit.changed && P.findRecord(kept, { name: 'b.ifc', size: 6, hash: rec.hash }).changed, 'the same file is recognised; a changed one is named');
+    ed.undo();
+    const G2 = IfcModel.sharing(A), mg = await ld(G2, ed.save(), 3);
+    ok(read(G2, mg.modelID, new IfcEditor(WebIFC, G2)).length === 0, 'Undo takes the record back');
+    D.close(); E.close(); F.close(); G2.close();
   }
   A.close(); B.close(); C2.close();
   console.log(bad ? '\n' + bad + ' FAILED, ' + good + ' passed' : '\nall ' + good + ' federation checks passed');

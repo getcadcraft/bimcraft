@@ -3,7 +3,7 @@ title: Draw your own grid heads
 summary: Draw a hexagon head for a grid type, then in the same way your own door tag head and a north arrow symbol.
 section: tasks
 order: 31
-keywords: tag head, door tag, window tag, annotation symbol, north arrow, symbol, grid head, hexagon, custom bubble, grid bubble, grid type, head type, annotation head, annotation family, gridline head
+keywords: tag head, door tag, window tag, annotation symbol, north arrow, symbol, grid head, hexagon, custom bubble, grid bubble, grid type, head type, annotation head, annotation family, gridline head, ready symbols, span direction, deck tag, slab reinforcement, bar mark, layer mark, structural plan
 ---
 
 In this walkthrough you draw a six-sided grid head with the line's label inside it and use it on a small grid: numbered lines 1 to 3 and lettered lines A and B. The last two sections make a door tag head and a north arrow symbol in the same family editor. This is in the lab. The steps name the ribbon tabs of the PRO-cad1 Ribbon layout; in the other layouts {{ui:Families…}} and {{ui:Grid}} are under {{ui:Build}}.
@@ -68,6 +68,19 @@ A symbol is a free mark of your own, such as a north arrow or a detail pointer. 
 The PRO-cad1 Ribbon style has no {{ui:Symbol}} button for plans and drafting views. To place one there, open {{ui:Settings}}, choose the {{ui:Global}} tab, and under {{ui:Interface style}} click {{ui:Pick a style}} and take the first choice, the classic style (see [Pick an interface style](common:interface-styles)). You can switch back the same way afterwards; the symbols you placed stay on the drawing. {{ui:Symbol}} in the bar of an elevation or section needs no switch.
 
 The symbols are kept in the IFC file.
+
+### Ready symbols
+
+Plan symbols for structural drawings come drawn. This is in the lab. Open a floor plan, choose {{ui:Symbol}} in the {{ui:Annotate}} menu of the plan toolbar (in the PRO-cad1 Ribbon style, switch style first, as above), then click {{ui:Add ready symbols…}} beside the list of symbols. Tick the ones you want and click {{ui:Add}}:
+
+- {{ui:One-way span}}: an arrow with a half head at each end.
+- {{ui:Two-way span}}: two such arrows crossed.
+- {{ui:Deck tag}}: the span arrow with the deck type above it.
+- {{ui:Area reinforcement}}: a hooked bar, with a line across it, dotted at both ends, showing how far the bars repeat.
+- {{ui:Bar mark}}: a circle with the bar mark in it and a leader.
+- {{ui:Top layer mark}} and {{ui:Bottom layer mark}}: a filled triangle pointing up or down, with a letter.
+
+Each one becomes a symbol of your project: place it, turn it and edit its lines in the family editor like any other. A symbol the project already has is shown as {{ui:Already in this project}} and is not added twice, even if you renamed it. For a deck tag, bar mark or layer mark, place it, select it and type its words, up to 40 characters, in {{ui:Text in the symbol}} in Properties. You can do this on a symbol placed in a plan; in an elevation or section these symbols show their starting words. Words turn with the symbol and are flipped when needed, so they are never upside down.
 
 ## Good to know
 

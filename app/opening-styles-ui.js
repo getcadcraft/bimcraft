@@ -7,7 +7,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { ModelWriter } from './model-write.js';
 import { openingType, openingTypeName } from './opening-types.js';
 import { readStyles, styleFileText, parseStyleFile, STYLES_MAX } from './opening-styles.js';
@@ -65,7 +65,7 @@ export function mountOpeningStyles(modelUi) {
     const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: f.kind === 'len' ? L(v) : String(v), 'data-ostyle-f': f.k, 'aria-label': t(f.label) });
     i.addEventListener('change', () => {
       const n = f.kind === 'len' ? parseLen(i.value, A.units()) : Number(i.value.trim() === '' ? NaN : i.value);
-      if (!Number.isFinite(n) || n < (f.min ?? 0) || n > (f.max ?? 1e5) || (f.kind === 'count' && !Number.isInteger(n))) { say(t('model.err.length'), true); i.value = i.defaultValue; return; }
+      if (!Number.isFinite(n) || n < (f.min ?? 0) || n > (f.max ?? 1e5) || (f.kind === 'count' && !Number.isInteger(n))) { say(lenWhy(t), true); i.value = i.defaultValue; return; }
       i.defaultValue = i.value; set(n);
     });
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
@@ -76,7 +76,7 @@ export function mountOpeningStyles(modelUi) {
     i.addEventListener('change', () => {
       if (i.value.trim() === '') { run(editOpeningStyle(s.id, { [key]: null }), s.name, t('model.verb.changed')); return; }
       const mm = parseLen(i.value, A.units());
-      if (!(mm >= (key === 'sill' ? 0 : 100))) { say(t('model.err.length'), true); i.value = i.defaultValue; return; }
+      if (!(mm >= (key === 'sill' ? 0 : 100))) { say(lenWhy(t), true); i.value = i.defaultValue; return; }
       run(editOpeningStyle(s.id, { [key]: mm }), s.name, t('model.verb.changed'));
     });
     return i;

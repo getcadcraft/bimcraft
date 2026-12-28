@@ -26,6 +26,8 @@ Looking for the frame of a whole shed? See [Portal frame building](topic:portal-
 - **Floors**: joists across the short way of the floor by default, or along your chosen plan axis; rim joists around the edge, and doubled trimmers and headers around a stairwell, with the joists through it cut short (tail joists). TJI mode chooses the smallest listed series and depth that reaches the measured clear span at the chosen spacing.
 - **Roofs**: common rafters square to each eave, jack rafters where hips and valleys cut them, hip and valley rafters, ridge boards, ceiling joists on the plates and collar ties — or simple trusses at the spacing, one piece each.
 
+For parallel beams of any section at your own spacing or count, over a floor or an outline you draw, use a [beam system](topic:beams#a-beam-system).
+
 ## Change it
 
 Pick any framing piece in the 3D view or the model tree. **Properties** shows its framing: change the spacing, floor joist type and direction, the corners, the blocking or the roof framing. Moving walls, doors and windows, or changing the floor or the roof, makes the framing again by itself.

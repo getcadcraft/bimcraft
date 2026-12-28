@@ -7,6 +7,8 @@
  *
  *   mountAnnoOnly(modelUi) → { sync() }
  */
+import { hidePrivate, setHidePrivate, printMine, setPrintMine } from './party-private.js';   // MW.1639
+import { tw } from './party-words.js';
 import { turnScene, pageRect } from './plan-turn.js';   // MW.246
 import { annoState, setAnnoState, ANNO_MODES, ANNO_KINDS } from './anno-only.js';
 
@@ -34,6 +36,8 @@ export function mountAnnoOnly(modelUi) {
     modeSel.addEventListener('change', () => apply({ mode: modeSel.value }));
     kindSel.addEventListener('change', () => apply({ kind: kindSel.value }));
     bar = el('span', { className: 'bc-ao', 'data-ao-bar': '' }, el('span', { className: 'bc-muted' }, t('label')), modeSel, kindSel);
+    const tick = (key, value, set, title = '') => { const c = el('input', { type: 'checkbox', ['data-party-' + key]: '' }); c.checked = value; c.addEventListener('change', () => { set(c.checked); A.rangeChanged(); }); return el('label', { title }, c, ' ' + tw('party.' + key)); };
+    bar.append(tick('hide', hidePrivate(), setHidePrivate), tick('print', printMine(), setPrintMine, tw('party.print.title')));   // MW.1639
     const host = sel.closest('label') || sel;
     const after = A.root.querySelector('[data-co-chip]') || host;
     after.after(bar);

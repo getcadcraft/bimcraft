@@ -4,6 +4,8 @@
  *   tool "cutter" ([data-mtool="cutter"]; command word CUTTER): an options row with the preset (free solid, round sleeve,
  *   rectangular sleeve), the shape (box, cylinder, extruded outline), typed sizes, base height and Through; a click in the plan on
  *   a wall, a floor or open ground places it, so does a click on a face in the 3D view; an outline is clicked point by point.
+ *   Shape "From a solid" (MW.1424): a click on a mass or an imported solid (plan or 3D) makes that solid the cutter; its ghost is
+ *   its own outline, the move and turn grips (and X, Y, Z in Properties) act on it, and the panel says when it is open or gone.
  *   The ghost: see-through in 3D, a dashed outline on plans and in the on-screen elevations and sections; never printed. Picked by
  *   clicking it (plan or 3D); grips move it, turn it and change its sizes; Delete removes it and what it cut is whole again.
  *   Properties: sizes, place, turn and two tilts, mode (masses), which elements it cuts, what it takes out of each, what failed.
@@ -11,11 +13,13 @@
  * The model is cutters-model.js; the flat geometry cutters-shape.js; the walls' drawn plan loses the slice here (scene()).
  */
 import { el } from './ui-util.js';
-import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
 import { ModelWriter } from './model-write.js';
 import { inv4, mul4, apply4, val } from './ifc-util.js';
-import { readCutters, cutterFrame, candidatesOf, touchedBy, worldPoints, frameOf, sleeveSize, SLEEVE_CLEARANCE, MODES } from './cutters-model.js';
-import { prismsOf, slice, shadow, hull, cutFlat, cutPaths, outlineOf } from './cutters-shape.js';
+import { readCutters, cutterFrame, candidatesOf, touchedBy, worldPoints, worldTris, sourcesOf, frameOf, sleeveSize, SLEEVE_CLEARANCE, MODES, JOINABLE, layersOfHost } from './cutters-model.js';
+import { closedProblem, featureEdges } from './cutters-solid.js';
+import { prismsOf, slicesOf, outlinesOf, slice, shadow, hull, featuresOf, joinRow, changes, addedPrism, outlineOf } from './cutters-shape.js';
+import { sectionLoops } from './cutters-solid.js';
 import { placeCutterOp, changeCutterOp, removeCuttersOp } from './spaces-ops.js';
 import { readRuns, sectionOf } from './mep-model.js';
 import { wallPlanEdges } from './wall-plan-graphics.js';
@@ -24,6 +28,7 @@ import { patSegments, patScale } from './hatch-patterns.js';
 import { pointInRing } from './geom2d.js';
 
 const HIDE_KEY = 'bimcraft.cutters.hide';
+const NONE = 'none';   // Keep inside with nothing ticked yet: a target list that names no element
 const D2R = Math.PI / 180, ALONG = 100;
 const EX = [1, 0, 0], EY = [0, 1, 0], EZ = [0, 0, 1];
 
@@ -46,12 +51,12 @@ export function mountCutters(modelUi) {
     const file = ed.api.file ? ed.api.file(ed.mid) : null, version = file?.version;
     if (memo && memo.ed === ed && memo.file === file && version !== undefined && memo.version === version) return memo.out;
     let out = [];
-    try { out = readCutters(W()); } catch (e) { console.error(e); }
+    try { out = readCutters(W()).filter((c) => !c.ofSolid); } catch (e) { console.error(e); }   // MW.1658: a free Solid's cut is changed through the solid
     memo = { ed, file, version, out };
     return out;
   }
   const byKey = (key) => list().find((c) => A.kb() + c.id === key) || null;
-  const picked = () => { const keys = A.selectedKeys(); return keys.length === 1 ? byKey(keys[0]) : null; };
+  const picked = () => { const keys = A.selectedKeys(); const c = keys.length === 1 ? byKey(keys[0]) : null; return c?.derived ? null : c; };   // MW.1647: a family's cut is changed through the family
   const level = () => A.S.data?.levels.find((l) => l.id === A.S.level) || null;
   /** The solid's frame in the axes of the level shown (mm). */
   const frameHere = (w, c) => mul4(inv4(w.storeyWorld(A.S.level)), cutterFrame(w, c));
@@ -166,7 +171,7 @@ export function mountCutters(modelUi) {
       const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '' });
       i.addEventListener('change', () => {
         const mm = parseLen(i.value, A.units());
-        if (Number.isFinite(mm) && (any || (zero ? mm >= 0 : mm > 0))) O[key] = mm; else say(A.t('model.err.length'), true);
+        if (Number.isFinite(mm) && (any || (zero ? mm >= 0 : mm > 0))) O[key] = mm; else say(lenWhy(A.t), true);
         syncRow();
       });
       return el('label', { className: 'bc-mb-field', 'data-cutter-f': key }, el('span', {}, label + ' '), i);
@@ -184,18 +189,21 @@ export function mountCutters(modelUi) {
         if (v === 'free') O.through = false;
         else { O.through = true; O.shape = v === 'round' ? 'cylinder' : 'box'; O.mode = 'cut'; if (v === 'rect') { O.width = 400; O.depth = 300; O.height = 300; } }
       }),
-      sel('data-cutter-shape', t('shape'), [['box', t('shape.box')], ['cylinder', t('shape.cylinder')], ['outline', t('shape.outline')]], (v) => { O.shape = v; O.preset = 'free'; O.pts = []; }),
+      sel('data-cutter-shape', t('shape'), [['box', t('shape.box')], ['cylinder', t('shape.cylinder')], ['outline', t('shape.outline')], ['solid', t('shape.solid')]], (v) => { O.shape = v; O.preset = 'free'; O.pts = []; if (v === 'solid') { O.through = false; O.hover = null; } noteSolid(''); syncHint(); }),
       len('width', 'data-cutter-width', t('width')), len('depth', 'data-cutter-depth', t('depth')), len('height', 'data-cutter-height', t('height')),
       len('diameter', 'data-cutter-diameter', t('diameter')), len('length', 'data-cutter-length', t('length')), len('base', 'data-cutter-base', t('base'), { any: true }),
       len('clearance', 'data-cutter-clearance', t('clearance'), { zero: true }),
-      el('label', { className: 'bc-mb-field' }, through, el('span', {}, ' ' + t('through')))));
+      el('label', { className: 'bc-mb-field', 'data-cutter-throughf': '' }, through, el('span', {}, ' ' + t('through'))),
+      el('span', { className: 'bc-mb-field bc-err', role: 'status', 'data-cutter-solidmsg': '', hidden: true })));
     syncRow();
   }
   function syncRow() {
     const row = A.root.querySelector('[data-mopts="cutter"]');
     if (!row) return;
     const s = O.shape, sleeve = O.preset !== 'free';
-    const show = { width: s === 'box', depth: s === 'box', height: (s === 'box' || s === 'outline') && !(O.through && s === 'outline'), diameter: s === 'cylinder', length: s === 'cylinder' && !O.through, base: true, clearance: sleeve };
+    const show = { width: s === 'box', depth: s === 'box', height: (s === 'box' || s === 'outline') && !(O.through && s === 'outline'), diameter: s === 'cylinder', length: s === 'cylinder' && !O.through, base: s !== 'solid', clearance: sleeve };
+    const tf = row.querySelector('[data-cutter-throughf]');
+    if (tf) tf.hidden = s === 'solid';
     for (const f of row.querySelectorAll('[data-cutter-f]')) {
       const k = f.dataset.cutterF, i = f.querySelector('input');
       f.hidden = !show[k];
@@ -221,54 +229,110 @@ export function mountCutters(modelUi) {
   // ---- the ghost ----
   const ringLines = (ring) => ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return [p[0], p[1], q[0], q[1]]; });
   const planRings = (prisms) => prisms.map((pr) => shadow(pr, EX, EY)).filter((r) => r.length >= 3);
+  /** The plan lines of a cutter's ghost: its footprint, or for a solid's mesh the edges where its surface turns. */
+  function ghostLines(prisms) {
+    const out = [];
+    for (const pr of prisms) {
+      if (!pr.solid) { const r = shadow(pr, EX, EY); if (r.length >= 3) out.push(...ringLines(r)); continue; }
+      const edges = featureEdges(pr.tris);
+      if (edges.length > 4000) { const r = shadow(pr, EX, EY); if (r.length >= 3) out.push(...ringLines(r)); continue; }
+      for (const [a, b] of edges) if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 1) out.push([a[0], a[1], b[0], b[1]]);
+    }
+    return out;
+  }
   function ghostSymbol(c, prisms) {
     const rings = planRings(prisms);
     if (!rings.length) return null;
     const all = hull(rings.flat());
-    return { key: A.kb() + c.id, guid: c.guid, ghost: true, lines: [], dashed: rings.flatMap(ringLines), poly: all };
+    return { key: A.kb() + c.id, guid: c.guid, ghost: true, lines: [], dashed: ghostLines(prisms), poly: all };
   }
-  /** The walls' drawn pieces, layers and layer lines less the slice of every solid that cuts them at the plan's cut height. */
+
+  /** The hint line follows the shape picked in the bar. */
+  function syncHint() {
+    const n = A.root.querySelector('[data-model-hint]');
+    if (n && A.S.tool === 'cutter') n.textContent = A.t(ext.hint());
+  }
+
+  // ---- a solid as the cutter ----
+  let solidNote = '';
+  function noteSolid(msg) {
+    solidNote = msg;
+    const n = A.root.querySelector('[data-cutter-solidmsg]');
+    if (n) { n.textContent = msg; n.hidden = !msg; }
+  }
+  /** The mass or imported solid under plan point p: the smallest footprint that holds it. */
+  function sourceAt(p) {
+    const w = W(), I = inv4(w.storeyWorld(A.S.level));
+    let best = null;
+    for (const src of sourcesOf(w)) {
+      const ring = hull(worldPoints(w, src.id).map((q) => apply4(I, q[0], q[1], q[2])));
+      if (ring.length < 3 || !pointInRing(p[0], p[1], ring)) continue;
+      const size = Math.abs(ring.reduce((s, q, i) => { const r = ring[(i + 1) % ring.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0));
+      if (!best || size < best.size) best = { ...src, size };
+    }
+    return best;
+  }
+  function placeSolid(src) {
+    noteSolid('');
+    if (!src) { say(t('solid.none'), true); return; }
+    if (list().some((c) => c.shape === 'solid' && c.source === src.guid)) { say(t('solid.already'), true); return; }
+    if (closedProblem(worldTris(W(), src.id))) { noteSolid(t('solid.open')); say(t('solid.open'), true); return; }
+    place({ shape: 'solid', source: src.guid, name: t('solid.named', { name: src.name || t('solid.unnamed') }), storey: level()?.guid, origin: [0, 0, 0], angles: [0, 0, 0], height: 0, mode: O.mode });
+  }
+  /** The walls' drawn pieces, layers and layer lines as the solids change them at the plan's cut height: added material joined to
+   *  its layer, then trimmed by Keep inside, then less every cut. */
   function cutWalls(scene, w) {
-    const holesOf = new Map();
+    const prismsBy = new Map(), I = inv4(w.storeyWorld(A.S.level));
+    const put = (host, items) => { const k = A.kb() + host; if (!prismsBy.has(k)) prismsBy.set(k, []); prismsBy.get(k).push(...items); };
     for (const c of list()) {
       if (!c.openings.length) continue;
-      const holes = prismsOf(c, frameHere(w, c)).map((pr) => slice(pr, [0, 0, scene.cutZ], EZ, EX, EY)).filter((r) => r.length >= 3);
-      if (!holes.length) continue;
-      for (const o of c.openings) { const k = A.kb() + o.host; if (!holesOf.has(k)) holesOf.set(k, []); holesOf.get(k).push(...holes); }
+      for (const o of c.openings) if (o.added) { const pr = addedPrism(w, o, I); if (pr) put(o.host, [pr]); }
+      if (c.openings.every((o) => o.added)) continue;
+      const prisms = prismsOf(c, frameHere(w, c)).map((p) => ({ ...p, mode: c.mode === 'keep' ? 'keep' : 'cut', group: c.guid }));
+      for (const o of c.openings) if (!o.added) put(o.host, prisms);
     }
-    if (!holesOf.size) return;
+    if (!prismsBy.size) return;
     const hatch = (p, l) => (l.patternLines ? patSegments(p, [], l.patternLines, patScale(l.patternLines, scene.scale || 50)) : ['diagonal', 'crosshatch'].includes(l.fill) ? hatchSegments(p, [], l.fill === 'crosshatch' ? 'cross' : 'diagonal', (scene.scale || 50) / 75) : []);
     let changed = false;
     scene.walls = scene.walls.map((row) => {
-      const holes = holesOf.get(row.key);
-      if (!holes || !row.pieces) return row;
+      const prisms = prismsBy.get(row.key);
+      if (!prisms || !row.pieces) return row;
+      const f = featuresOf(prisms, [0, 0, scene.cutZ], EZ, EX, EY);
+      if (!changes(f)) return row;
       changed = true;
-      const out = { ...row, pieces: cutFlat(row.pieces, holes) };
-      if (row.layers) {
-        out.layers = row.layers.map((l) => { const polys = cutFlat(l.polys, holes); return { ...l, polys, hatch: l.hatch?.length ? polys.flatMap((p) => hatch(p, l)) : [] }; });
-        out.boundaries = (row.boundaries || []).map((b) => ({ ...b, paths: cutPaths(b.paths || [], holes) }));
-      }
-      return out;
+      return joinRow(row, 'pieces', f, hatch);
     });
-    if (changed && scene.wallEdges) scene.wallEdges = wallPlanEdges(scene.walls);
+    if (changed) scene.wallEdges = wallPlanEdges(scene.walls);   // one outline round wall and added material: no seam
   }
 
-  /** The edge of a hole or recess in a floor of this level: the plan draws no floor surface, so the cut's own outline is drawn
-   *  (a plain line that prints, unlike the ghost). */
+  /** The floors of this level: the edge of a hole or recess, the outline of one trimmed by Keep inside and of what is added to one.
+   *  The plan draws no floor surface, so these outlines are drawn (plain lines that print, unlike the ghost). */
   function floorEdges(scene, w) {
-    const I = inv4(w.storeyWorld(A.S.level)), tops = new Map();
-    const topOf = (id) => {
-      if (!tops.has(id)) { const zs = worldPoints(w, id).map((q) => apply4(I, q[0], q[1], q[2])[2]); tops.set(id, zs.length ? Math.max(...zs) : null); }
-      return tops.get(id);
+    const I = inv4(w.storeyWorld(A.S.level)), meshes = new Map();
+    const trisOf = (id) => {
+      if (!meshes.has(id)) meshes.set(id, worldTris(w, id).map((t) => t.map((q) => apply4(I, q[0], q[1], q[2]))));
+      return meshes.get(id);
     };
+    const topOf = (id) => { let top = null; for (const t of trisOf(id)) for (const q of t) if (top === null || q[2] > top) top = q[2]; return top; };
     const floors = new Set(candidatesOf(w).filter((e) => e.kind === 'floor' || e.kind === 'drawnfloor').map((e) => e.id));
     for (const c of list()) {
       const lines = [];
-      for (const host of new Set(c.openings.map((o) => o.host))) {
-        if (!floors.has(host)) continue;
-        const top = topOf(host);
+      for (const o of c.openings) {
+        if (!floors.has(o.host)) continue;
+        const top = topOf(o.host);
         if (top === null || Math.abs(top) > 600) continue;
-        for (const pr of prismsOf(c, frameHere(w, c))) { const ring = slice(pr, [0, 0, top - 1], EZ, EX, EY); if (ring.length >= 3) lines.push(...ringLines(ring)); }
+        if (o.added) {   // the added solid where it is widest to a level cut: through its middle height
+          const tris = trisOf(o.id), zs = tris.flat().map((q) => q[2]);
+          if (zs.length) for (const ring of sectionLoops(tris, [0, 0, (Math.min(...zs) + Math.max(...zs)) / 2], EZ, EX, EY)) lines.push(...ringLines(ring));
+        } else if (c.mode === 'keep') {   // the floor's own outline gives way to what is left of it
+          const rings = sectionLoops(trisOf(o.host), [0, 0, top - 1], EZ, EX, EY), left = rings.flatMap(ringLines);
+          const own = scene.symbols.filter((q) => q.key === A.kb() + o.host && q.poly);
+          if (own.length && rings.length) {
+            scene.symbols = scene.symbols.filter((q) => !own.includes(q));
+            scene.symbols.push({ ...own[0], lines: left, thin: [], dashed: [], poly: rings[0], cutEdge: c.guid });
+          } else lines.push(...left);
+        }
+        else for (const pr of prismsOf(c, frameHere(w, c))) for (const ring of outlinesOf(pr, [0, 0, top - 1], EZ, EX, EY)) lines.push(...ringLines(ring));
       }
       if (lines.length) scene.symbols.push({ key: null, cutEdge: c.guid, lines });
     }
@@ -290,8 +354,13 @@ export function mountCutters(modelUi) {
         let M;
         try { M = cutterFrame(w, c); } catch (e) { continue; }
         const tris = [], isSel = sel.has(A.kb() + c.id), F = isSel ? selF : faces, E = isSel ? selL : lines;
-        const n = outlineOf(c), at = (q, z) => toViewer(C, apply4(M, q[0], q[1], z));
+        const n = c.shape === 'solid' ? [] : outlineOf(c), at = (q, z) => toViewer(C, apply4(M, q[0], q[1], z));
         for (const pr of prismsOf(c, M)) {
+          if (pr.solid) {
+            for (const tri of pr.tris) tris.push(tri.map((p) => toViewer(C, p)));
+            for (const [a, b] of featureEdges(pr.tris)) E.push([toViewer(C, a), toViewer(C, b)]);
+            continue;
+          }
           const b = pr.bottom.map((p) => toViewer(C, p)), tp = pr.top.map((p) => toViewer(C, p));
           for (let i = 1; i + 1 < b.length; i++) tris.push([b[0], b[i + 1], b[i]], [tp[0], tp[i], tp[i + 1]]);
         }
@@ -302,7 +371,7 @@ export function mountCutters(modelUi) {
           if (c.shape !== 'cylinder' || i % 8 === 0) E.push([a, a1]);
         });
         F.push(new Float32Array(tris.flat(2)));
-        shapes3d.push({ key: A.kb() + c.id, tris });
+        shapes3d.push({ key: A.kb() + c.id, tris, source: c.shape === 'solid' && c.solid.id !== null ? A.kb() + c.solid.id : null });
       }
     }
     v.setOverlay('cutters', faces.length ? { faces, lines, opacity: 0.14 } : null);
@@ -310,7 +379,9 @@ export function mountCutters(modelUi) {
   }
   /** Is the page point over a ghost? → its key. */
   function ghostAt(v, x, y) {
+    const under = v.hitAt?.(x, y)?.id;
     for (const s of shapes3d) {
+      if (s.source && s.source === under) continue;   // a click on the source itself picks the source
       for (const tri of s.tris) {
         const P = tri.map((p) => v.project(p));
         if (P.some((p) => !p)) continue;
@@ -338,6 +409,7 @@ export function mountCutters(modelUi) {
     if (O.shape === 'outline') { say(t('outlineplan'), true); return; }
     const hit = v.hitAt(e.clientX, e.clientY), ed = A.ed();
     if (!hit || !level()) return;
+    if (O.shape === 'solid') { placeSolid(sourcesOf(W()).find((x) => A.kb() + x.id === hit.id)); return; }
     const w = W(), Ci = inv4(ed.api.GetCoordinationMatrix(ed.mid)), q = apply4(Ci, hit.point[0], hit.point[1], hit.point[2]);
     const world = [q[0] * 1000, -q[2] * 1000, q[1] * 1000], p = apply4(inv4(w.storeyWorld(A.S.level)), world[0], world[1], world[2]);
     const wall = A.wallsHere().find((x) => A.kb() + x.id === hit.id && !x.bulge);
@@ -352,6 +424,14 @@ export function mountCutters(modelUi) {
   // ---- grips ----
   /** The grips of the picked one in the plan: { kind, p (level plan), axis (world-of-level unit vector) }. */
   function grips(c) {
+    if (c.shape === 'solid') {
+      if (c.solid.id === null) return [];
+      const pts = prismsOf(c, frameHere(W(), c)).flatMap((p) => p.bottom);
+      if (!pts.length) return [];
+      const k = (i) => [Math.min(...pts.map((q) => q[i])), Math.max(...pts.map((q) => q[i]))], x = k(0), y = k(1), z = k(2);
+      const centre = [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2];
+      return [{ kind: 'move', p: centre }, { kind: 'turn', p: [x[1] + A.pv().pxToMm(34), centre[1], centre[2]], centre }];
+    }
     const M = frameHere(W(), c), h = c.height;
     const at = (x, y, z) => apply4(M, x, y, z);
     const axis = (k) => { const a = [M[k * 4], M[k * 4 + 1], M[k * 4 + 2]]; return a; };
@@ -381,8 +461,10 @@ export function mountCutters(modelUi) {
         if (Math.abs(across) < Math.max(200, hit.w.t)) { dx = hit.u[0] * snap(along); dy = hit.u[1] * snap(along); }
       } else { dx = snap(dx); dy = snap(dy); }
       const w = W(), T = mul4(inv4(w.storeyWorld(c.storey)), w.storeyWorld(A.S.level));
+      if (c.shape === 'solid') return { moveBy: [T[0] * dx + T[4] * dy, T[1] * dx + T[5] * dy, 0] };
       return { origin: [c.origin[0] + T[0] * dx + T[4] * dy, c.origin[1] + T[1] * dx + T[5] * dy, c.origin[2]] };
     }
+    if (g.kind === 'turn' && c.shape === 'solid') return { turnBy: Math.round(Math.atan2(p[1] - centre[1], p[0] - centre[0]) / D2R / 5) * 5 };
     if (g.kind === 'turn') {
       const a = Math.atan2(p[1] - centre[1], p[0] - centre[0]) / D2R;
       const turn = Math.round(a / 5) * 5 - c.angles[2];
@@ -422,9 +504,38 @@ export function mountCutters(modelUi) {
     return t('el.' + (e.kind === 'drawnfloor' ? 'floor' : e.kind)) + (val(line?.Name) ? ' · ' + val(line.Name) : '');
   }
 
+  /** Properties of a cutter made from a solid: its source, what is wrong with it, and move and turn (they act on the source). */
+  /** Add: the layers of the element the added material can belong to (the first wall or floor the solid is on). */
+  function layerRow(w, c, touches, names, { field, select }, run) {
+    const host = touches.find((e) => e.kind !== 'mass' && JOINABLE.includes(e.kind) && !e.curved && (c.targets === 'all' || c.targets.includes(e.guid)));
+    if (!host) return;
+    let info = null;
+    try { info = layersOfHost(w, host.id); } catch (err) { console.error(err); }
+    const list = info?.layers.filter((l) => l.materialId !== null && l.t > 0) || [];
+    if (!list.length) return;
+    const now = c.layer !== null && list.some((l) => l.index === c.layer) ? c.layer : info.dflt;
+    field(t('material'), select(list.map((l) => [String(l.index), t('material.layer', { name: l.name, t: L(l.t) })]), String(now), 'data-mp-clayer', (v) => run({ layer: Number(v) })));
+  }
+  function solidProps(c, { field, lenInput, rows }, run) {
+    const problem = c.solid.problem;
+    field(t('solid.source'), el('span', { 'data-mp-csource': '' }, problem === 'missing' ? t('solid.gone') : c.solid.name || t('solid.unnamed')));
+    if (problem) rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-err', 'data-mp-csolidmsg': '' }, t(problem === 'missing' ? 'solid.missing' : 'solid.open')));
+    if (problem === 'missing') return;
+    const pts = c.mesh.flat(), low = (i) => Math.min(...pts.map((q) => q[i])), high = (i) => Math.max(...pts.map((q) => q[i]));
+    const at = [(low(0) + high(0)) / 2, (low(1) + high(1)) / 2, low(2)];
+    for (const [k, i, key] of [['x', 0, 'cx'], ['y', 1, 'cy'], ['base', 2, 'cz']]) {
+      field(t(k), lenInput(at[i], 'data-mp-' + key, (mm) => { const by = [0, 0, 0]; by[i] = mm - at[i]; run({ moveBy: by }); }, { any: true }));
+    }
+    const inp = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: '0', 'data-mp-cturn': '', 'aria-label': t('solid.turnby') });
+    inp.addEventListener('change', () => { const v = parseFloat(String(inp.value).replace(',', '.')); if (!Number.isFinite(v) || !v) { inp.value = '0'; return; } run({ turnBy: v }); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    field(t('solid.turnby'), inp);
+    rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub' }, t('solid.note')));
+  }
+
   const ext = {
     tools: ['cutter'],
-    hint: () => (O.shape === 'outline' ? 'cutter.hint.outline' : 'cutter.hint'),
+    hint: () => (O.shape === 'outline' ? 'cutter.hint.outline' : O.shape === 'solid' ? 'cutter.hint.solid' : 'cutter.hint'),
     typed: () => false,
     toolChanged(name) {
       O.hover = null; O.pts = []; O.drag = null;
@@ -438,6 +549,7 @@ export function mountCutters(modelUi) {
     click(p) {
       if (A.S.tool !== 'cutter' || !level()) return;
       { const f = document.activeElement; if (f && f !== document.body && f.closest?.('[data-mopts]')) f.blur(); }
+      if (O.shape === 'solid') { placeSolid(sourceAt(p)); return; }
       if (O.shape !== 'outline') { place(specAt(p)); return; }
       const q = [snap(p[0]), snap(p[1])];
       if (O.pts.length >= 3 && Math.hypot(q[0] - O.pts[0][0], q[1] - O.pts[0][1]) <= A.pv().pxToMm(10)) finishOutline();
@@ -479,7 +591,7 @@ export function mountCutters(modelUi) {
           const pts = O.hover ? [...O.pts, [snap(O.hover[0]), snap(O.hover[1])]] : O.pts;
           for (let i = 0; i + 1 < pts.length; i++) o.lines.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
           for (const q of O.pts) o.points.push(q);
-        } else if (O.hover && level()) {
+        } else if (O.hover && level() && O.shape !== 'solid') {
           const spec = O.through && !wallAt(O.hover) ? null : specAt(O.hover);
           if (spec && !spec.error) {
             const rings = planRings(prismsOf(spec, frameOf(spec.origin, spec.angles)));
@@ -492,7 +604,11 @@ export function mountCutters(modelUi) {
       const c = !hidden && A.S.tool === 'select' && A.pv() ? picked() : null;
       if (!c) return;
       for (const g of grips(c)) (o.grips ||= []).push({ p: [g.p[0], g.p[1]], kind: g.kind === 'move' ? 'mid' : 'end' });
-      if (O.drag?.c.guid === c.guid && O.drag.ch) {
+      if (O.drag?.c.guid === c.guid && O.drag.ch && c.shape === 'solid') {
+        const { moveBy = [0, 0, 0], turnBy = 0 } = O.drag.ch, mid = O.drag.centre, ca = Math.cos(turnBy * D2R), sa = Math.sin(turnBy * D2R);
+        const to = (x, y) => [mid[0] + (x - mid[0]) * ca - (y - mid[1]) * sa + moveBy[0], mid[1] + (x - mid[0]) * sa + (y - mid[1]) * ca + moveBy[1]];
+        (o.symbols ||= []).push({ lines: [], dashed: ghostLines(prismsOf(c, frameHere(W(), c))).map(([a, b, d, e]) => [...to(a, b), ...to(d, e)]) });
+      } else if (O.drag?.c.guid === c.guid && O.drag.ch) {
         const w = W(), next = { ...c, ...O.drag.ch };
         const rings = planRings(prismsOf(next, frameHere(w, next)));
         (o.symbols ||= []).push({ lines: [], dashed: rings.flatMap(ringLines) });
@@ -524,6 +640,8 @@ export function mountCutters(modelUi) {
       const run = (ch) => change(c.guid, ch);
       const keep = (ch) => run({ ...ch, origin: turnedOrigin(c, ch) });
       field(t('shape'), el('span', { 'data-mp-cshape': '' }, t('shape.' + c.shape)));
+      if (c.shape === 'solid') solidProps(c, kit, run);
+      else {
       if (c.shape === 'box') { field(t('width'), lenInput(c.width, 'data-mp-cwidth', (mm) => run({ width: mm }))); field(t('depth'), lenInput(c.depth, 'data-mp-cdepth', (mm) => run({ depth: mm }))); }
       if (c.shape === 'cylinder') field(t('diameter'), lenInput(c.diameter, 'data-mp-cdiameter', (mm) => run({ diameter: mm })));
       field(t(c.shape === 'cylinder' ? 'length' : 'height'), lenInput(c.height, 'data-mp-cheight', (mm) => run({ height: mm })));
@@ -537,6 +655,7 @@ export function mountCutters(modelUi) {
         inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
         field(t(k), inp);
       }
+      }
       let w = null, touches = [], names = new Map();
       try {
         w = W();
@@ -544,30 +663,47 @@ export function mountCutters(modelUi) {
         const cands = candidatesOf(w);
         for (const e of cands) if (!names.has(e.guid)) names.set(e.guid, nameOf(w, e));
       } catch (e) { console.error(e); }
-      if (c.mode !== 'cut' || touches.some((e) => e.kind === 'mass') || c.massChanges.length) {
-        field(t('mode'), select(MODES.map((m) => [m, t('mode.' + m)]), c.mode, 'data-mp-cmode', (v) => run({ mode: v })));
-        rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub' }, t('mode.note')));
+      // MW.1522: the modes for masses, walls and floors; a roof or ceiling takes Cut only and the note says so
+      const joins = (e) => JOINABLE.includes(e.kind) && !e.curved, keeping = c.mode === 'keep';
+      if (c.mode !== 'cut' || touches.some(joins) || c.massChanges.length) {
+        field(t('mode.label'), select(MODES.map((m) => [m, t('mode.' + m)]), c.mode, 'data-mp-cmode', (v) => {
+          if (v !== 'keep' || c.targets !== 'all') { run({ mode: v }); return; }
+          // Keep inside trims what is ticked and nothing else: masses stay ticked, a wall or floor waits for its tick
+          const masses = [...new Set(touches.filter((e) => e.kind === 'mass').map((e) => e.guid))];
+          run({ mode: v, targets: masses.length ? masses : [NONE] });
+        }));
       }
-      field(t('targets'), select([['all', t('targets.all')], ['picked', t('targets.picked')]], c.targets === 'all' ? 'all' : 'picked', 'data-mp-ctargets', (v) => {
+      if (c.mode !== 'cut' || touches.length) rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-cmodenote': '' }, t('mode.note.all')));
+      if (c.mode === 'add') layerRow(w, c, touches, names, { field, select }, run);
+      const targetsList = select([['all', t('targets.all')], ['picked', t('targets.picked')]], c.targets === 'all' ? 'all' : 'picked', 'data-mp-ctargets', (v) => {
         const guids = [...new Set(touches.map((e) => e.guid))];
         if (v === 'all') run({ targets: 'all' });
         else if (guids.length) run({ targets: guids });
         else say(t('cutsnone'), true);
-      }));
+      });
+      if (keeping && touches.some((e) => e.kind !== 'mass')) { targetsList.disabled = true; targetsList.value = 'picked'; }
+      field(t('targets'), targetsList);
+      if (targetsList.disabled) rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-ckeepwhy': '' }, t('targets.keepwhy')));
       // one row for every element it touches (a roof once): tick = it may be cut; what it takes out
       const took = new Map(), change1 = new Map(c.massChanges.map((m) => [m.guid, m.delta]));
       const hostGuid = new Map(touches.map((e) => [e.id, e.guid]));
       for (const o of c.openings) { const g = hostGuid.get(o.host) || o.element; took.set(g, (took.get(g) || 0) + o.volume); }
-      const guids = [...new Set([...touches.map((e) => e.guid), ...took.keys(), ...change1.keys()])];
+      const guids = [...new Set([...touches.map((e) => e.guid), ...took.keys(), ...change1.keys(), ...c.openings.map((o) => o.element)])].filter(Boolean);
       const ul = el('ul', { className: 'bc-mp-list', 'data-mp-ccut': '' }, ...guids.map((g) => {
         const cb = el('input', { type: 'checkbox', checked: c.targets === 'all' || c.targets.includes(g), 'data-mp-ctarget': g });
         cb.addEventListener('change', () => {
           const now = new Set(c.targets === 'all' ? guids : c.targets);
+          now.delete(NONE);
           if (cb.checked) now.add(g); else now.delete(g);
+          if (!now.size && keeping) now.add(NONE);
           if (!now.size) { say(t('targets.one'), true); cb.checked = true; return; }
           run({ targets: [...now] });
         });
-        const what = c.failed.includes(g) ? t('el.failed') : change1.has(g) ? t(change1.get(g) < 0 ? 'takes' : 'adds', { v: fmtVol(Math.abs(change1.get(g))) }) : took.has(g) ? t('takes', { v: fmtVol(took.get(g)) }) : t('el.not');
+        const e = touches.find((x) => x.guid === g);
+        const why = !c.failed.includes(g) || !e ? '' : e.curved && c.mode !== 'cut' ? t('refuse.curved') : c.mode !== 'cut' && !JOINABLE.includes(e.kind) ? t(e.kind === 'roof' ? 'refuse.roof' : 'refuse.ceiling') : keeping && e.kind !== 'mass' ? t('refuse.outside') : '';
+        const grows = c.openings.filter((o) => o.added && (hostGuid.get(o.host) || o.element) === g).reduce((s, o) => s + o.volume, 0);
+        const what = why || (c.failed.includes(g) ? t('el.failed') : grows > 0 ? t('adds', { v: fmtVol(grows) }) : change1.has(g) ? t(change1.get(g) < 0 ? 'takes' : 'adds', { v: fmtVol(Math.abs(change1.get(g))) }) : took.has(g) ? t('takes', { v: fmtVol(took.get(g)) }) : t('el.not'));
+        if (keeping && c.targets === 'all' && e?.kind !== 'mass') cb.checked = false;   // "everything it touches" trims no wall or floor
         return el('li', {}, el('label', {}, cb, ' ' + (names.get(g) || g) + ':'), ' ', el('span', { 'data-mp-cvol': g }, what));
       }));
       rows.push(el('dt', { className: 'bc-mp-wide' }, t('elements')), el('dd', { className: 'bc-mp-wide' }, guids.length ? ul : el('span', { 'data-mp-cnone': '' }, t('cutsnone'))));
@@ -592,8 +728,28 @@ export function mountCutters(modelUi) {
         const w = W(), I = inv4(w.storeyWorld(F.storey)), ex = [F.right[0], F.right[1], 0];
         for (const c of list()) {
           const prisms = prismsOf(c, mul4(I, cutterFrame(w, c)));
+          const add = (pts, close) => {
+            const path = document.createElementNS(NS, 'path');
+            path.setAttribute('d', 'M' + pts.map(([x, z]) => x + ' ' + Y(z)).join('L') + (close ? 'Z' : ''));
+            path.setAttribute('data-ev-cutter', c.guid);
+            path.setAttribute('style', 'fill:none;stroke:var(--action);stroke-width:1;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none');
+            g.append(path);
+          };
           for (const pr of prisms) {
             let ring = [];
+            if (pr.solid) {   // the cut's outlines on a section, its edges beyond and in elevations
+              const cutRings = F.kind === 'section' ? outlinesOf(pr, [F.o[0], F.o[1], 0], [F.dir[0], F.dir[1], 0], ex, EZ) : [];
+              for (const r of cutRings) add(r, true);
+              if (cutRings.length) continue;
+              if (F.kind === 'section') {
+                const d = pr.bottom.map((q) => (q[0] - F.o[0]) * F.dir[0] + (q[1] - F.o[1]) * F.dir[1]);
+                if (!(Math.max(...d) >= 0 && (!(F.depth > 0) || Math.min(...d) <= F.depth))) continue;
+              } else if (F.kind !== 'elevation') continue;
+              const lines = featureEdges(pr.tris);
+              if (lines.length > 4000) add(shadow(pr, ex, EZ), true);
+              else for (const [a, b] of lines) add([a, b].map((q) => [q[0] * ex[0] + q[1] * ex[1], q[2]]), false);
+              continue;
+            }
             if (F.kind === 'section') {
               const n = [F.dir[0], F.dir[1], 0], o = [F.o[0], F.o[1], 0];
               ring = slice(pr, o, n, ex, EZ);
@@ -602,12 +758,7 @@ export function mountCutters(modelUi) {
                 if (Math.max(...d) >= 0 && (!(F.depth > 0) || Math.min(...d) <= F.depth)) ring = shadow(pr, ex, EZ);
               }
             } else if (F.kind === 'elevation') ring = shadow(pr, ex, EZ);
-            if (ring.length < 3) continue;
-            const path = document.createElementNS(NS, 'path');
-            path.setAttribute('d', 'M' + ring.map(([x, z]) => x + ' ' + Y(z)).join('L') + 'Z');
-            path.setAttribute('data-ev-cutter', c.guid);
-            path.setAttribute('style', 'fill:none;stroke:var(--action);stroke-width:1;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none');
-            g.append(path);
+            if (ring.length >= 3) add(ring, true);
           }
         }
       },

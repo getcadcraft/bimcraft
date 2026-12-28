@@ -12,6 +12,8 @@ Draw against a consultant's model (the structure, the services, the existing bui
 
 A **linked model** is shown in the 3D view and cut on your plans, but it is never changed and never saved into your model. Your model keeps only the link: the file's name and where it goes.
 
+A model you only want beside yours for now, in the same tree and level list, can be added instead with {{ui:Add a model…}} and moved and turned in the same ways: see [See several IFC models together](topic:several-models).
+
 ## Link a model
 
 1. In the left panel's {{ui:Linked models}} section, click {{ui:Link a model…}} and choose the IFC file. It shows at once, and its row says **Shown**.
@@ -24,7 +26,7 @@ A **linked model** is shown in the 3D view and cut on your plans, but it is neve
 ## Work with it
 
 - The plans show the linked model cut at the level's cut height as thin lines, and the {{ui:Wall}} tool and the other drawing tools snap to its corners and edges.
-- Pick its elements in the 3D view to read their properties; a linked model is never the one you edit, so its radio button in {{ui:Models}} is off.
+- Pick its elements in the 3D view, or click one where a plan cuts it, to read their properties; a linked model is never the one you edit, so its radio button in {{ui:Models}} is off.
 - **The file changed?** When the browser can watch the file (a file opened through its file picker, or in Studio), BimCraft reloads the link by itself a few seconds after the file is saved again, and says so. Otherwise click {{ui:Reload}}.
 - {{ui:Unload}} hides it and frees the memory; the link stays in your model. {{ui:Load…}} shows it again (you choose the file: a browser cannot open a file by its name on its own).
 - The × removes the link from your model.
@@ -48,6 +50,16 @@ The look is applied in plan views, in sections and elevations (on screen, on the
 
 Not done: a link inside a link, and very large links in a section (each section is projected again when it is shown).
 :::
+
+## Hide single elements of a linked model in one view
+
+A consultant's column or beam can be in the way in one plan and wanted everywhere else. (In the lab.)
+
+1. In a plan, choose {{ui:Select}} and click the linked element where it is cut. Its properties open.
+2. Choose {{ui:Hide in this view}}. It is gone from this plan, its print and PDF, its DXF and DWG and the sheets that show it. Other plans and the 3D view still show it. One undo brings it back.
+3. The link's row in the Links list then reads **Hidden in this view:** and a number. Click it for the list by name and class, with {{ui:Show}} beside each; {{ui:Show all}} brings them all back.
+
+The linked file is not changed, and the rooms, loads, lighting check and clash check still read a hidden element. Hidden elements are kept in your model, per view, by their GlobalId (at most 5,000 per link and view), so they stay hidden when the link is reloaded. One that is no longer in the reloaded file is taken off the list, and the status line says how many. A duplicated or dependent view follows its look for the link. You click the element in a plan. To hide it in a section or elevation instead, open that view beside the 3D view, pick the element in 3D and choose {{ui:Hide in this view}}. {{ui:Copy this look to…}} does not carry hidden elements over.
 
 ## What you should see
 

@@ -114,19 +114,38 @@ A floor stays as it is, with its reason listed under {{ui:Walls and floors left 
 
 Only files from our own test have been tried so far, not files of other programs.
 
+### Beams and columns
+
+A straight beam or an upright column from another program can be made editable the same way, with the walls and floors you picked or with {{ui:All on this level}}, in the same single step. It becomes a BimCraft [beam](topic:beams) or [column](topic:grids-and-columns): {{ui:Properties}} shows its type and size (and, for steel, the section's name), and a beam gets its grips on the plan (change a column's size in {{ui:Properties}}). It keeps its GlobalId, name, property sets, level and material. Its type becomes a BimCraft type of its size, and the property sets of the old type stay on the element. {{ui:Reference}} in the common property set becomes the name of that type.
+
+A member is taken when its body is one straight extrusion, written directly or as one repeated (mapped) shape that is not scaled, sheared or mirrored, and its cross-section is a rectangle, a circle (columns only) or a steel shape whose sizes match a section of the steel catalog within 0.5 mm. A beam may rise up to 45 degrees; its ends are square to it. After writing it, BimCraft measures its box, volume and center of volume again: a difference over 1 mm or 0.1 percent takes that one element back.
+
+A material name that says steel or timber makes it a steel or timber member. Any other name gives concrete for a rectangle or circle; the name itself is kept, and the list says so when it does not name concrete either.
+
+A beam or column stays as it is, listed under {{ui:Elements left as they were}} by name with its reason, when:
+
+- it leans (a column), rises more than 45 degrees (a beam), or its section is rolled;
+- it is tapered, cut at a plane or by a solid, faceted, made of several pieces, or has an opening;
+- its cross-section is another outline, a round beam, or a steel size that is not in the catalog (the sizes are given);
+- it is pinned, is made of separate parts, or does not stand on a level;
+- its repeated shape is scaled, sheared or mirrored, or it is written as a standard-case member;
+- its shape would not stay the same, for example a steel section written without its corner radius.
+
+On a project that cuts beams back at columns, a converted beam is set to keep its ends as they came. Only files from our own test have been tried so far, not files of other programs; beams with end cuts and columns over several levels have not been tried.
+
 ### Offered when the file opens
 
-When a file from another program opens, a line near the bottom of the 3D view says how many walls and floors of it can be made editable, with {{ui:Make editable}} and a cross. {{ui:Make editable}} turns them all, on every level, in one step; the walls and floors left as they were are listed with their reasons. One {{ui:Undo}} puts all of them back. The line is shown once for each opened file, never blocks anything, and does not take the keyboard. A file BimCraft saved shows no line, because nothing in it is a fixed shape the tools can take. The count stops at 2,000 elements and then says "2,000 or more".
+When a file from another program opens, a line near the bottom of the 3D view says how many walls, floors, beams and columns of it can be made editable, with {{ui:Make editable}} and a cross. {{ui:Make editable}} turns them all, on every level, in one step; the elements left as they were are listed with their reasons. One {{ui:Undo}} puts all of them back. The line is shown once for each opened file, never blocks anything, and does not take the keyboard. A file BimCraft saved shows no line, because nothing in it is a fixed shape the tools can take. The count stops at 2,000 elements and then says "2,000 or more".
 
-Turn the line off with {{ui:Offer to make imported walls and floors editable}} in Settings, under {{ui:When a model opens}}. {{ui:Make editable}} in {{ui:Properties}} works either way. The setting only decides whether the line is shown.
+Turn the line off with {{ui:Offer to make imported walls, floors, beams and columns editable}} in Settings, under {{ui:When a model opens}}. {{ui:Make editable}} in {{ui:Properties}} works either way. The setting only decides whether the line is shown.
 
 ## Large models with repeated elements
 
 This is in the lab build.
 
-When a large model holds many elements of the same shape (the same window placed again and again), BimCraft keeps the shape once and draws it at each place. The model opens sooner and takes less memory. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was. Keeping a shape once is automatic; there is no setting for it.
+When a large model holds many detailed elements of the same shape (the same fitting or piece of furniture placed again and again), BimCraft keeps the shape once and draws it at each place. The model opens sooner and takes less memory. You pick, hide, isolate and section the elements one by one, as before. A smaller model is drawn as it always was. The properties of all elements are read when a panel first needs them (color by property, filters, Phases), so on a very large model that panel takes a moment the first time. Keeping a shape once is automatic; there is no setting for it.
 
-While you orbit, pan or zoom such a model, copies that would show only a few pixels large are left out. They are drawn again as soon as the view stands still. In Settings, {{ui:Skip small parts while the view moves}} turns this off or makes it leave out parts under 8 pixels.
+On a very large model you can have copies that would show only a few pixels large left out while you orbit, pan or zoom. In Settings, set {{ui:Skip small parts while the view moves}} to under 4 or under 8 pixels. It is off to start. The parts are drawn again as soon as the view stands still.
 
 Measuring, walking, {{ui:Color}} by a property, the exploded view and renders need every triangle. The first time you use one, BimCraft builds them, and the model then uses as much memory as before until you open it again.
 

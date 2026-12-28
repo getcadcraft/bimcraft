@@ -13,6 +13,7 @@
  *   panelSpec(host, { material, size, spacing, ridge }) → spec    cleanPanelSpec'd, the person's material and size applied (a size of the other material is dropped)
  *   buildPanels(hosts, opts) → [{ host, spec, panel, rows, problems }]
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { cleanPanelSpec, panelOf, cutList, panelProblems, TIMBER, STEEL } from './framing.js';
 import { loopAt } from './model-rooms.js';
 
@@ -32,7 +33,7 @@ export function panelHosts({ walls = [], openings = [], floors = [], roofs = [],
     out.push({ id: 'f:' + f.guid, kind: 'floor', guid: f.guid, level: f.storey, levelName: lvName(f.storey), size: fmt(Math.max(bbox(loop.poly).x1 - bbox(loop.poly).x0, bbox(loop.poly).y1 - bbox(loop.poly).y0)), spec: { kind: 'floor', width: Math.max(a, c), span: Math.min(a, c) } });
   }
   for (const r of roofs) {
-    const base = levels.find((l) => l.guid === r.walls)?.id ?? r.storey, L = loops(base), loop = loopAt(L.outlines, r.seed);   // a roof sits on the level above the walls it covers
+    const base = levels.find((l) => l.guid === r.walls)?.id ?? r.storey, L = loops(base), loop = roofOutline(r, L);   // a roof sits on the level above the walls it covers
     if (!loop) continue;
     const b = bbox(loop.poly), a = b.x1 - b.x0, c = b.y1 - b.y0, run = Math.min(a, c) / 2, pitch = Number.isFinite(r.pitch) ? r.pitch : 30;
     out.push({ id: 'r:' + r.guid, kind: 'roof', guid: r.guid, level: r.storey, levelName: lvName(r.storey), size: fmt(Math.max(a, c)), approx: true,

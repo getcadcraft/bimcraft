@@ -1,26 +1,37 @@
 ---
 title: Wall assemblies and reference dimensions
-summary: Build your own wall types layer by layer with an explicit core, keep a project material library, and dimension to faces and centerlines that stay attached when the wall changes.
+summary: Build your own wall types layer by layer, with or without a core, keep a project material library, and dimension to faces and centerlines that stay attached when the wall changes.
 section: tasks
 order: 17
-keywords: lod, level of development, lod 200, lod 300, generic, wall assembly, wall type, layers, core, core face, core centerline, cavity, air gap, membrane, house wrap, material library, materials, thickness, reference dimension, dimension, associative, location line, siding, stud, drywall
+keywords: no core, without a core, lod, level of development, lod 200, lod 300, generic, wall assembly, wall type, layers, core, core face, core centerline, cavity, air gap, membrane, house wrap, material library, materials, thickness, reference dimension, dimension, associative, location line, siding, stud, drywall
 ---
 
 ## What you'll do
 
-Make a wall type that matches the wall you will build: siding, sheathing, a 5½-inch stud core and drywall, or brick, an air gap and a wood-frame wall. Mark which layers are the core, so a dimension or a location line can hold the core while the finishes around it change. Then dimension walls to the faces and centerlines you mean.
+Make a wall type that matches the wall you will build: siding, sheathing, a 5½-inch stud core and drywall, or brick, an air gap and a wood-frame wall. Mark which layers are the core (or none, see [Assemblies without a core](topic:wall-assemblies#assemblies-without-a-core)), so a dimension or a location line can hold the core while the finishes around it change. Then dimension walls to the faces and centerlines you mean.
 
 ## Make a wall type
 
 1. Start a building or open an IFC model and turn on {{ui:Draw}}, then choose the {{ui:Wall}} tool.
 2. Choose a starter in {{ui:Wall type}} and open {{ui:Wall assemblies…}}. A starter opens as a copy; give the new type a name.
-3. Layers run from the exterior at the top of the list to the interior at the bottom. Pick each layer's material, type its thickness (project units, or explicit ones such as `12.7 mm` or `1/2"`), choose its function (finish, substrate, structure, insulation, membrane) and tick the **Core** layers. The core must be one continuous group.
+3. Layers run from the exterior at the top of the list to the interior at the bottom. Pick each layer's material, type its thickness (project units, or explicit ones such as `12.7 mm` or `1/2"`), choose its function (finish, substrate, structure, insulation, membrane) and tick the **Core** layers, if the assembly has a core. The ticked layers must be one continuous group with some thickness.
 4. {{ui:Add layer}} adds a layer, {{ui:Add cavity}} adds an air gap with its ventilation (unspecified, unventilated, ventilated), {{ui:Add membrane}} adds a layer with no nominal thickness, such as house wrap. The arrows move a layer outward or inward.
 5. The preview draws the layers to scale with the core underlined, numbered like the rows, and dimensions each layer, the core and the total. {{ui:Save type}}.
 
 The new type is in the Wall tool's list and in a selected wall's **Properties**. Saving a type you edit changes every wall that uses it; {{ui:Duplicate type}} makes a separate one and gives it only to the walls you selected. Each save is one undo step, together with the walls it moves, the doors and windows in them and the dimensions that depend on them.
 
 A cavity adds width. A membrane adds none: it stays in the type so a schedule can find it later, and it does not count toward the wall's or the core's thickness. A cavity or a membrane is never counted as solid material. In a file saved as IFC2X3 a membrane is kept in the type's record but left out of its physical material layers.
+
+## Assemblies without a core
+
+A wall, floor, roof or ceiling type does not need a core: two boards, or one layer, can be a type of its own. Leave every **Core** box empty. The editor, the preview and the assembly schedule then say **no core**.
+
+- The location lines that need a core (core centre line and the two core faces) are not offered for such a type. A wall on one of them that is given a type with no core takes the finish line on the same side (the centre line in place of the core centre line), stays where it is, and the status line names the line it now follows.
+- Walls of such a type join by layer priority, and doors, windows and cuts work as usual.
+- Dimensions have no core face to take: {{ui:Dimension the plan}} measures such walls to the outside face and says so, and a reference dimension takes the finish face.
+- In the quantities, a finish layer counts as an outside or inside finish by the half of the assembly it lies in. With no masonry layer ticked, there is no core to count as brick or block.
+- Importing types from another program's file: a set of layers with no structure layer comes in with no core, and the import notes say so.
+- A file that holds a type with no core needs this release or a later one to edit assemblies. Older releases call that type damaged and refuse assembly edits in the file.
 
 ## Tag a type with its level of development (LOD)
 

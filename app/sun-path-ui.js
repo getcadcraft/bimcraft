@@ -19,7 +19,8 @@ import { doyOf } from './looks3d.js';
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], S3 = [0.001, 0, 0, 0, 0, 0.001, 0, 0, 0, 0, 0.001, 0, 0, 0, 0, 1];
 const COLORS = { june: 0xe8710a, december: 0x2563eb, equinox: 0x16a34a, day: 0xdc2626, ring: 0x6b7280 };
 
-export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
+export function mountSunPath(A, modelUi, { entry, el, redraw, keep, view = () => null }) {
+  const now = () => sunTime(view()), setNow = (p) => setSunTime(p, view());   // MW.1411: the sun of the view shown (its named sun, else the project's)
   const t = (k, v) => A.t('sun.path.' + k, v);
   let on = false, group = null, data = null, button = null, out = null, bound = null, drag = false, touched = false, before = null, frame = 0;
   const viewer = () => A.host.viewer?.();
@@ -65,7 +66,7 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
     if (!v || !P || v.box.isEmpty()) return false;
     const c = v.box.getCenter(new THREE.Vector3()), size = v.box.getSize(new THREE.Vector3());
     const center = new THREE.Vector3(c.x, P.groundY, c.z), R = Math.max(8, Math.hypot(size.x, size.z) * 0.8, size.y * 1.4);
-    const date = sunTime().date, year = date.slice(0, 4), at = (d) => center.clone().addScaledVector(P.dir(d), R);
+    const date = now().date, year = date.slice(0, 4), at = (d) => center.clone().addScaledVector(P.dir(d), R);
     group = new THREE.Group(); group.name = 'cc-sunpath';
     const ring = [];
     for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2; ring.push(at([Math.sin(a), Math.cos(a), 0])); }
@@ -103,7 +104,7 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
   function place() {
     const v = viewer();
     if (!v || !data) return;
-    const { date, minutes } = sunTime(), s = sunAtLocal(data.P.site, date, minutes);
+    const { date, minutes } = now(), s = sunAtLocal(data.P.site, date, minutes);
     data.sun.visible = !!s.up;
     if (s.up) data.sun.position.copy(data.center.clone().addScaledVector(data.P.dir(s.dir), data.R));
     follow(s.up ? data.P.dir(s.dir) : null, s);
@@ -113,7 +114,7 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
   }
   /** The 3D view's own sun setting (its date and time fields, its light and shadows) takes the shared date and time. */
   function follow(dir, s = null) {
-    const v = viewer(), { date, minutes } = sunTime();
+    const v = viewer(), { date, minutes } = now();
     if (!v || (!on && !touched)) return;
     const dateIn = root().querySelector('[data-sun-date]'), timeIn = root().querySelector('[data-time-set]');
     if (dateIn) dateIn.value = date;
@@ -129,7 +130,7 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
   function follow3d() {
     const P = placeHere();
     if (!P) return;
-    const { date, minutes } = sunTime(), s = sunAtLocal(P.site, date, minutes);
+    const { date, minutes } = now(), s = sunAtLocal(P.site, date, minutes);
     follow(s.up ? P.dir(s.dir) : null, s);
   }
   function setOn(next) {
@@ -179,8 +180,8 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
       const d = Math.hypot(q.x - e.clientX, q.y - e.clientY);
       if (d < bd) { bd = d; best = s; }
     }
-    if (!best || best.minutes === sunTime().minutes) return;
-    setSunTime({ minutes: best.minutes });
+    if (!best || best.minutes === now().minutes) return;
+    setNow({ minutes: best.minutes });
     place(); redraw();
   }
   function bind() {
@@ -205,9 +206,9 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
     out.hidden = true;
     after?.after(out);
     // the 3D view's own date and time fields write the same stored date and time (their own handlers run first)
-    root().querySelector('[data-sun-date]')?.addEventListener('change', (e) => { if (!e.target.value) return; touched = true; setSunTime({ date: e.target.value }); if (on) build(); else follow3d(); redraw(); keep(); });
+    root().querySelector('[data-sun-date]')?.addEventListener('change', (e) => { if (!e.target.value) return; touched = true; setNow({ date: e.target.value }); if (on) build(); else follow3d(); redraw(); keep(); });
     const timeIn = root().querySelector('[data-time-set]');
-    timeIn?.addEventListener('input', () => { touched = true; setSunTime({ minutes: Math.min(1439, Math.round(Number(timeIn.value) * 60)) }); if (on) place(); redraw(); });
+    timeIn?.addEventListener('input', () => { touched = true; setNow({ minutes: Math.min(1439, Math.round(Number(timeIn.value) * 60)) }); if (on) place(); redraw(); });
     timeIn?.addEventListener('change', () => keep());
   }
   build3dControls();
@@ -218,10 +219,10 @@ export function mountSunPath(A, modelUi, { entry, el, redraw, keep }) {
       if (!on) return;
       // the model was rebuilt, or the date changed: draw the path again
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => { if (on && !drag && A.ed() && (!group || !group.parent || data?.date !== sunTime().date)) build(); else if (on && !drag) place(); });
+      frame = requestAnimationFrame(() => { if (on && !drag && A.ed() && (!group || !group.parent || data?.date !== now().date)) build(); else if (on && !drag) place(); });
     },
     // a change on a plan moves the 3D view's own sun too, with the path on or off: one date and time
-    timeChanged() { if (on) { if (data?.date !== sunTime().date) build(); else place(); } else { touched = true; follow3d(); } },
+    timeChanged() { if (on) { if (data?.date !== now().date) build(); else place(); } else { touched = true; follow3d(); } },
     info() {
       const v = viewer();
       if (!on || !data || !v) return { on };

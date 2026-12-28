@@ -122,6 +122,8 @@ export async function slopeFollowMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   let okFirst = null;
   try { ed.modelChange(M.setRunSlope(fx.guid, { slope: 0.01, from: 'first' }), { label: 'Slope' }); okFirst = true; } catch (e) { okFirst = e.key; }
   ok(okFirst === true, 'with the fall starting at the fixed end it works', okFirst);
+  await (await import('./elev-place-test.mjs')).elevPlaceTest({ imp, WebIFC, IfcModel, quiet, ok, near });   // MW.1720
+  await (await import('./elev-build-test.mjs')).elevBuildTest({ imp, WebIFC, IfcModel, quiet, ok, near });   // MW.1811
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

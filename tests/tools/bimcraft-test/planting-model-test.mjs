@@ -62,6 +62,23 @@ export async function plantingMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.modelChange(PM.changePlanting(pl.guid, { seed: 7 }));
   ok(key(mine()) === first, 'seed back: the first layout again');
 
+  console.log('== "Show planting at": the listed plants of the model, and the choice kept in the file');
+  {
+    const PS = await imp('plant-stage.js'), P = await imp('plants/plants.js'), fs = await import('node:fs');
+    const seed = P.readPlants(JSON.parse(fs.readFileSync(path.join(APP, 'plants/plants-seed.json'), 'utf8'))).library.species;
+    const species = new Map(seed.map((x) => [x.key, x]));
+    const sp = seed.find((x) => x.type === 'tree' && x.size.plant);
+    const { ed: e2 } = await build();
+    e2.modelChange(PM.placeTree({ x: 0, y: 0, spec: { height: 8, crown: 5 }, species: sp.key, speciesName: sp.botanical }));
+    const found = [...PS.plantElements(e2.api, e2.mid, species).values()];
+    ok(found.length === 1 && found[0].sp.key === sp.key && found[0].from === 'mature', 'a tree of a listed species is a plant of the list', found.length);
+    ok(PS.readStage(e2.api, e2.mid) === 'mature', 'a new model shows mature');
+    e2.modelChange(PS.stageOp('young'));
+    ok(PS.readStage(e2.api, e2.mid) === 'young' && /CadCraft_ProjectPlanting/.test(new TextDecoder().decode(e2.save())), 'the choice is kept in the file (IfcProject)');
+    e2.modelChange(PS.stageOp('plant'));
+    ok(PS.readStage(e2.api, e2.mid) === 'plant', 'and changed in place');
+  }
+
   console.log('== MW.368 a tree moved by hand is kept');
   const one = mine().find((t) => t.kind === 'tree');
   ed.modelChange(PM.changeTree(one.guid, { x: one.x + 1200, y: one.y + 700 }));

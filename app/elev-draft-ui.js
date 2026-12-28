@@ -43,7 +43,7 @@ export function mountElevDraft(EV) {
   const A = () => K.A, R = () => K.R;
   const t = (k, v) => A().t(k, v);
   const W = () => (A().ed() ? new ModelWriter(A().ed().W, A().ed().api, A().ed().mid) : null);
-  const ok = () => !!R().dlg && isUpright(R().key) && !!R().F;
+  const ok = () => !!R().dlg && (isUpright(R().key) || /^callout:/.test(R().key)) && !!R().F;   // MW.1486
   const say = (key, fill) => K.hintText(t(key, fill));
   const selected = () => (R().sel?.draft || []).filter((g) => T.items.some((it) => it.guid === g));
   const svg = () => R().dlg?.querySelector('[data-ev-svg]');
@@ -242,7 +242,7 @@ export function mountElevDraft(EV) {
 
   function syncRow() {
     if (!T.row) return;
-    T.row.hidden = !isUpright(R().key);
+    T.row.hidden = !isUpright(R().key) && !/^callout:/.test(R().key);
     if (T.key !== R().key) { T.key = R().key; T.pts = []; T.edge = null; T.drag = null; }
     const w = W();
     let own = [];

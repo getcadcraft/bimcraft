@@ -81,6 +81,58 @@ export async function curtRoofMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   let key = '';
   try { Q.ed.modelChange(CW.attachCurtainTop([c.guid], 'no-such-roof')); } catch (e) { key = e.key || e.message; }
   ok(key === 'model.err.cw.attachroof', 'a top can only be attached to a roof', key);
+  console.log('== MW.1408: a top profile of its own');
+  {
+    const LE = await import(path.join(APP, 'line-elements.js'));
+    const gable = [[0, 3000], [3000, 4500], [6000, 3000]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const all = () => CW.readCurtains(Q.w()), get = (g) => all().find((x) => x.guid === g);
+    const r0 = Q.ed.modelChange(CW.placeCurtain({ storey: lv()[0].guid, ...CW.wallCurtain({ a: [0, 8000], b: [6000, 8000], z: 0, height: 3000 }), source: 'line', spacingU: 1500, spacingV: 1500 }));
+    const g = r0.guid ?? all().at(-1).guid;
+    const flat = get(g);
+    Q.ed.modelChange(CW.setCurtainTopProfile(g, gable));
+    let p = get(g);
+    ok(same(p.topProfile, gable) && p.cut && p.cut.heads === 2, 'the gable is kept and a head runs along each slope', p.cut);
+    ok(flat.totals.panels === 8 && p.totals.panels === 12, 'pane count: 8 level, 12 under the gable', [flat.totals.panels, p.totals.panels]);
+    ok(near(p.totals.vMax, 4500) && Math.max(...p.outline.map((q) => q[1])) === 3000, 'made up to 4500; the file keeps the typed 3000', p.outline);
+    ok(p.plates.length === p.totals.panels && p.members.length === p.totals.mullions, 'the parts made are the counts');
+    ok(near(p.totals.net, flat.totals.net * (6000 * 3000 + 6000 * 1500 / 2) / (6000 * 3000), 6000 * 1500 * 0.2), 'glass grows with the gable', [p.totals.net, flat.totals.net]);
+    Q.ed.modelChange(CW.setCurtainTopProfile(g, null));
+    let q = get(g);
+    ok(q.topProfile === null && q.totals.panels === 8 && near(q.totals.vMax, 3000) && near(q.totals.net, flat.totals.net), 'Reset: level at 3000 again', q.totals);
+    Q.ed.undo();
+    ok(same(get(g).topProfile, gable) && get(g).totals.panels === 12, 'one Undo brings the gable back');
+    let k = '';
+    for (const [line, want] of [[[[0, 3000], [7000, 3000]], 'past'], [[[0, 3000]], 'few']]) {
+      try { k = ''; Q.ed.modelChange(CW.setCurtainTopProfile(g, line)); } catch (e) { k = e.key || e.message; }
+      ok(k === 'model.err.cw.top.' + want && same(get(g).topProfile, gable), 'refused (' + want + '), nothing changed', k);
+    }
+    const R2 = await open(Q.ed.save()), back = CW.readCurtains(R2.w()).find((x) => x.guid === g);
+    ok(same(back.topProfile, gable) && back.totals.panels === 12, 'saved and reopened');
+    const el = () => LE.readLineElements(Q.w(), lv()[0].id).find((e) => e.kind === 'curtain' && e.guid === g);
+    const sp = Q.ed.modelChange(LE.splitLine(el(), 3000));
+    void sp;
+    const halves = all().filter((x) => x.guid !== c.guid);
+    ok(halves.length === 2 && same(get(g).topProfile, [[0, 3000], [3000, 4500]]) && halves.some((h) => h.guid !== g && same(h.topProfile, [[0, 4500], [3000, 3000]])), 'split in the middle: each half keeps its slope', halves.map((h) => h.topProfile));
+    Q.ed.undo();
+    const e1 = el();
+    Q.ed.modelChange(LE.setLines([{ el: e1, a: [e1.a[0] + 1000, e1.a[1]], b: e1.b }]));
+    ok(same(get(g).topProfile, [[0, 3500], [2000, 4500], [5000, 3000]]), 'trimmed at the start', get(g).topProfile);
+    Q.ed.undo();
+    const e2 = el();
+    Q.ed.modelChange(LE.setLines([{ el: e2, a: e2.b, b: e2.a }]));
+    ok(same(get(g).topProfile, gable), 'ends swapped: the top stays where it stands', get(g).topProfile);
+    Q.ed.modelChange(LE.moveLines([{ el: el(), dx: 500, dy: 500 }]));
+    ok(same(get(g).topProfile, gable), 'moved: kept');
+    const cp = Q.ed.modelChange(LE.offsetLine(el(), 1000));
+    void cp;
+    ok(all().filter((x) => same(x.topProfile, gable)).length === 2, 'copied (offset): kept');
+    // with a roof: the lower of the two at each point
+    Q.ed.modelChange(CW.setCurtainTopProfile(c.guid, [[0, 3200], [3800, 3200]]));
+    Q.ed.modelChange(CW.attachCurtainTop([c.guid], roof.guid));
+    const both = get(c.guid);
+    ok(both.cut && near(Math.max(...both.cut.top.map((x) => x[1])), 3200, 2) && near(Math.min(...both.cut.top.map((x) => x[1])), 2800, 5), 'profile and roof: the lower of the two', both.cut?.top);
+    ok(CW.regenCurtainRoofs(Q.w()) === 0, 'nothing to cut again when the roof did not change');
+  }
   console.log(`${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

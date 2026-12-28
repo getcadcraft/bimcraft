@@ -41,6 +41,10 @@ Notes on the plan, sheet notes, names and descriptions in Properties, comments a
 
 To turn it off, clear **Settings > Modeling > Check spelling as I type**. Boxes that are open change at once, and the choice is kept on this computer. There is no grammar check and no word list of building terms or your own words; nothing you type is sent anywhere for the check.
 
+## Private notes
+
+A text note can be **Private to my firm**: see [Private notes and a copy for another party](topic:private-notes-and-party-copies).
+
 ## Good to know
 
 - Any size is made as you ask. Only a line with no length, an arc whose three points are in one line, or a text with no letters is refused, because there is nothing to make.

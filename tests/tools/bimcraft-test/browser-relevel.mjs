@@ -134,5 +134,8 @@ try {
   ok(Math.round(await widthNow()) === 900, 'one Undo restores the door width');
   const wt = await call({ guids: await page.evaluate(async () => { const MW = await import('/assets/apps/bimcraft/dev/model-walls.js'), W = await import('/assets/apps/bimcraft/dev/model-write.js'), ed = window.bimcraftLive?.editor || window.bimcraftRes.api.ed(); return MW.readWalls(new W.ModelWriter(ed.W, ed.api, ed.mid)).map((x) => x.guid); }), size: { thickness: 300 }, dryRun: true });
   ok(wt.wouldChange === 0 && wt.skipped.length >= 1 && /type/.test(wt.skipped[0].reason), 'walls in a thickness change are skipped with the reason', wt);
+  console.log('== 11. MW.1279: With its branch is offered only for an item with a connected run (the whole move: browser-sleeves-rule.mjs step 10)');
+  await pickAll(); await page.waitForTimeout(600);
+  ok(await page.locator('[data-relevel-branch]').count() === 0, 'walls have no With its branch tick');
 } catch (e) { T.ok(false, 'script error: ' + (e.stack || e).toString().slice(0, 500)); }
 await T.finish();

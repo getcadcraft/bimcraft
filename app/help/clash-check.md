@@ -97,6 +97,11 @@ Several clashes with one cause can be handled as one group. A group has a name, 
 
 ## Good to know
 
+- To find what comes out past the outside walls or through the roof, which is not a clash, use [Parts that come out of the building](topic:design-checks#parts-that-come-out-of-the-building).
+
+A column or pipe that passes through a [blockout](topic:beams#blockouts-openings-through-a-beam) in a beam is not listed against that beam.
+
+
 - This is a basic hard-clash check: elements whose surfaces cross. An element hidden wholly inside another (a pipe buried in a wall) is not found yet.
 - Each run is saved in the IFC file and is compared with the last saved one: see Compare with the last run above. Nothing else in the model changes.
 - The depth is how far the two elements' bounds overlap at the least: a guide, not an exact measurement.

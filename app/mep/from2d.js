@@ -278,6 +278,8 @@ export function planFrom2d(entities, o = {}) {
     if (!system || (isDuct ? !DUCT_SYSTEMS[system] : !PIPE_SYSTEMS[system])) { skip(label + ' ' + (m.svc || '?'), 'mep.f2d.why.service'); continue; }
     const z = Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : isDuct ? zDuct : zPipe;
     const spec = { kind: isDuct ? 'duct' : 'pipe', system, points: p2.map((q) => [q[0], q[1], z]), ends: [null, null], joined: [false, false], r2d: id, syms };
+    // MW.1587: HF / CHF is the flow pipe, HR / CHR the return (the systems stay hhw and chw)
+    if (!isDuct && (system === 'hhw' || system === 'chw')) { const svc = String(m.svc || '').toUpperCase(); spec.leg = svc === 'HR' || svc === 'CHR' ? 'return' : 'flow'; }
     if (isDuct) {
       const ds = ductSizeFor(m);
       if (!ds || ds.w < 50 || ds.h < 50) { skip('duct ' + (m.size || ''), 'mep.f2d.why.size'); continue; }

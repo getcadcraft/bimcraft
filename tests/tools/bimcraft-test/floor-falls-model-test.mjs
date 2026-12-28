@@ -150,6 +150,23 @@ export async function fallsModel({ APP, WebIFC, IfcModel, quiet, ok, near }) {
   ok(near(await drawn(reopened.ed, new Set([rb.id])), FM.fallsOf(rfl, rb.falls).stats.volume / 1e9, 1e-5), 'and the body');
   const sched = QS.floorFallsInputs(wr(ed)).find((q) => q.heightPoints === 3);
   ok(sched && sched.points === 0 && near(sched.thickest, 100) && near(sched.atDrain, 20), 'the schedule row reads the same stats', sched);
+  console.log('== MW.1391: the slope from an edge is kept with the finish');
+  const FF = await imp('floor-falls.js');
+  const made = FF.edgeSlopeCorners(hfloor().points, 2, 90, 1 / 80);
+  ok(!made.err, 'the slope holds on this floor', made);
+  run(FM.setFalls(hg, { ...hs().falls, points: [], lines: [], corners: made.corners, slope: { edge: 2, fall: 1 / 80 } }));
+  ok(hs().falls.slope?.edge === 2 && near(hs().falls.slope.fall, 0.0125, 1e-9), 'the slope is read back', hs().falls);
+  const kept = FM.readFalls(wr((await load(ed.save())).ed)).find((x) => x.host === hg);
+  ok(kept.falls.slope?.edge === 2 && JSON.stringify(kept.falls.corners) === JSON.stringify(hs().falls.corners), 'save and reopen: as left', kept.falls);
+  run(OPS.op((w) => { F.xformDrawnFloor(w, F.readDrawnFloors(w).find((x) => x.guid === hg), (p) => [-p[1], p[0]]); return {}; }));
+  const se = hs().falls.slope?.edge, ring = hfloor().points;
+  ok(se !== undefined && near(hs().falls.corners[se], 90) && near(hs().falls.corners[(se + 1) % ring.length], 90), 'a turned floor: the slope follows its edge', [se, hs().falls.corners]);
+  undo();
+  run(ME.reshapeDrawnFloor(hg, rect(0, 0, 5000, 4000)));
+  ok(!hs().falls.slope, 'a stretched floor: the slope note goes', hs().falls);
+  undo();
+  run(FM.setFalls(hg, { ...hs().falls, corners: [50, ...hs().falls.corners.slice(1)], slope: null }));
+  ok(!hs().falls.slope && hs().falls.corners[0] === 50, 'a corner typed by hand ends the slope', hs().falls);
   run(FM.setFalls(hg, null));
   ok(!hs(), 'taken off: the finish goes');
 }

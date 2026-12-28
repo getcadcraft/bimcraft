@@ -43,6 +43,8 @@ The made profile is an ordinary profile: edit it in the Profile view, use it as 
 
 The sizes you see when the form opens are starting values to type over, not a maker's or a standard's table, and there is no list of named sizes. There are no strands or reinforcement in these shapes.
 
+A beam with a precast section can carry box openings for columns and pipes: see [Blockouts](topic:beams#blockouts-openings-through-a-beam).
+
 ## A ceiling cove with a light strip
 
 At the top of the panel, **Ceiling cove with a light strip** makes a lit cove in one step. It is our own profile, a trough with a lip, swept round a room or along the walls you picked, a **Drop below the ceiling** under the top of the wall (at least 170 mm, so the lip stays below the ceiling), with mitred corners.

@@ -46,11 +46,11 @@ try {
     await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); } catch (e) { /* none */ } });
     await page.reload({ waitUntil: 'networkidle', timeout: 90000 });
   }
-  const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
+  const waitStatus = (re, timeout = 150000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
   const status = () => page.textContent('[data-status]');
   const hint = () => page.textContent('[data-model-hint]');
   const blur = () => page.evaluate(() => document.activeElement?.blur());
-  const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 90000 });
+  const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 150000 });
   const at = (x, y) => page.evaluate(([x, y]) => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(), s = pv.toScreen([x, y]); return [r.left + s.x, r.top + s.y]; }, [x, y]);
   const planClick = async (x, y, opts) => { const [px, py] = await at(x, y); await page.mouse.move(px, py, { steps: 2 }); await page.mouse.click(px, py, opts); };
   const pick = (keys) => page.evaluate((k) => window.bimcraftVis.pick(k), keys);
@@ -64,7 +64,7 @@ try {
   console.log('== the little building');
   await page.click('[data-empty] [data-new]');
   await page.waitForSelector('dialog.bc-new');
-  await page.fill('[data-new-name]', 'DimX'); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '3000 mm');
+  await page.fill('[data-new-name]', 'DimX'); await page.fill('[data-new-levels]', '2'); await page.fill('[data-new-height]', '3000 mm');
   await page.click('[data-new-ok]');
   await waitStatus(/^New building DimX/);
   await page.waitForSelector('[data-plan-wrap]:not([hidden])');

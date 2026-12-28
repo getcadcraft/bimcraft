@@ -61,6 +61,8 @@ export async function rclickContextMode({ APP }) {
     const gr = M.rclickGroups({ onObject: true, wall: true, context: [{ name: 'replace', ids: ['modify.replace', 'opening.towindow'] }, { name: 'extra', ids: ['modify.make-editable'] }] });
     ok(gr.map((x) => x.name).join() === 'replace,extra,modify,edit,pin', 'context groups first, then modify, edit, pin', gr.map((x) => x.name));
     ok(gr.find((x) => x.name === 'modify').ids.includes('wall.split') && gr.find((x) => x.name === 'pin').ids.join() === 'modify.pin', 'Split on a wall; Pin in its own group');
+    const tg = M.rclickGroups({ onObject: true, context: [{ name: 'context', ids: ['modify.align', 'modify.distribute', 'annot.leader.straighten'] }] });   // MW.1706
+    ok(tg[0].ids.join() === 'modify.align,modify.distribute,annot.leader.straighten' && !tg.find((x) => x.name === 'modify').ids.includes('modify.align'), 'tags: Align, Distribute, Straighten leaders first, none twice');
     const e = M.rclickGroups({ onObject: false, where: '3d', context: [] });
     ok(e.length === 1 && e[0].ids.join() === 'edit.paste,edit.paste-in-place,edit.select-all,view.fit', 'empty space: Paste, Paste in place, Select all, Fit (3D) and no separator');
   }

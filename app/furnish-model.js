@@ -45,7 +45,7 @@ export function roomOpenings(ed, storey) {
     const wall = byGuid.get(o.wallGuid);
     if (!wall) continue;
     const [x, y] = wallMap(wall).toW([o.offset + o.width / 2, 0]);
-    if (o.kind === 'door') doors.push({ x, y, w: o.width, h: o.height }); else windows.push({ x, y, w: o.width, sill: o.sill });
+    if (o.kind === 'door') doors.push({ x, y, w: o.width, h: o.height, name: o.name, mark: o.mark, guid: o.guid }); else windows.push({ x, y, w: o.width, sill: o.sill });
   }
   return { doors, windows };
 }

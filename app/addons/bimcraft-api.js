@@ -22,6 +22,8 @@
  * contain, relateType, dropProduct, byGuid …; mm in) and returns any JSON value. It goes through IfcEditor.modelChange like the
  * Draw tools (so Studio Live sends it, the plan and the 3D view follow); Redo runs fn again with the same GlobalIds handed out in
  * the same order, so fn must make the same lines from the same model (no clocks, no random numbers; find things by GlobalId).
+ * model.write(label, fn, { joinLast: true }) makes the change part of the undo step before it, when that step is this add-on's own
+ * (a note kept about what it just did takes no Undo of its own); otherwise it is a step of its own as ever.
  * A throw writes nothing and rejects. created = express ids of the elements, ports, spatial elements and types it made (not
  * relations or property sets; ids change after Undo / Redo, guids don't). mep.runs() → the pipe and duct runs (mep-model.js readRuns, plain data, storeys by GlobalId); mep.ports() → every
  * distribution port (mep/ports.js readPorts); mep.equipment() → the generic equipment placed (mep/equipment.js readEquipment);
@@ -63,7 +65,7 @@
  * DOM-free except ui.panelTab: bin/test-addons-model-apps.mjs runs it in Node.
  */
 
-import { AddonLoader, sharedApi } from '../addons.js';
+import { AddonLoader, sharedApi, askPoint } from '../addons.js';
 import { recordUse } from '../addons-file.js';   // 0.8 AL.6: the file says which add-on wrote into it
 import { EDITABLE_ATTRS } from '../ifc-edit.js';
 import { installTrust, bundledOnly, NO_PACKAGES } from './trust.js';
@@ -83,6 +85,7 @@ import { readPorts } from '../mep/ports.js';
 import { writePorts, readEquipment } from '../mep/equipment.js';
 import { readSpools } from '../mep/spools.js';
 import { val } from '../ifc-util.js';
+import { mergeJournals } from '../trust-agents.js';   // model.write's joinLast
 import { rules as currentRules, setRules, rulesChanged } from '../rules-hook.js';
 import { setDesignProvider, designChanged } from '../design-hook.js';
 import { setPlanGroups } from '../plan-group-hook.js';
@@ -90,11 +93,13 @@ import { setPlanOverlay } from '../plan-overlay-hook.js';   // 0.14 MW.431
 import { defaults as currentDefaults, setDefaults, defaultsChanged } from '../defaults-hook.js';
 import { provideMethod } from '../wizard-hook.js';   // 1.6 (0.12 DOME.13): api.wizard.provide
 import { appApi } from './bimcraft-api-app.js';   // 1.8 (MW.969): api.app
+import { walkApi } from './bimcraft-api-walk.js';   // MW.1684: api.walk
 import { modelTools, productIds } from '../agents.js';   // api.draw: the assistant's Draw tools (PR #22)
 import { removeDrawn } from '../model-floors.js';
 import { moreApi, makeToolHub } from './bimcraft-api-more.js';   // 1.6 (0.12, #1997): equipment, fixtures, devices, line sets; add-on assistant tools behind a kept grant
 
-export const BIMCRAFT_API_VERSION = '1.8';
+export const BIMCRAFT_API_VERSION = '1.9';   // 1.9 (MW.1402): an assistant tool may answer with a card (ADDONS-SPEC § 11)
+
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const clone = (v) => (v === undefined || v === null ? v ?? null : JSON.parse(JSON.stringify(v)));
 
@@ -141,10 +146,10 @@ export function makeBimcraftApi(base, addon, ctx) {
     /** 0.8 (mep_PART_2's line 4): the rooms the walls enclose, on every level: [{ storey (expressID), name, poly: [[x, y]…] (world mm), z }] — a copy; read-only. */
     rooms() { const ed = needEditor(); return clone(roomsOf(new ModelWriter(ed.W, ed.api, ed.mid))); },
     /** 1.1: write into the open model, one undo step labelled "<add-on>: <label>" (see the header). */
-    async write(label, fn) {
+    async write(label, fn, opts) {
       if (typeof fn !== 'function') throw new Error('model.write: (label, fn)');
       const ed = needEditor();
-      let value;
+      let value, mark = ed.changes.length, prev = ed.changes[mark - 1];
       const run = op((w) => {
         value = fn(w);
         try { recordUse(w, id, (ctx.versionOf && ctx.versionOf(id)) || addon.manifest?.version); } catch (e) { base.log('could not record the add-on in the file', e); }
@@ -158,7 +163,20 @@ export function makeBimcraftApi(base, addon, ctx) {
         return { id: created[0] ?? null, ids: created, made };
       });
       const meta = { label: addonName + ': ' + String(label || '').slice(0, 120), by: addonBy };
-      const r = ctx.write ? await ctx.write(run, meta) : (() => { const x = ed.modelChange(run, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); return x; })();
+      // joinLast: folded in as soon as the change is recorded, before the app has drawn it (ctx.write resolves only after that, and
+      // an Undo in between would take the two apart). Only when the step before is this add-on's and ours is the one step after it.
+      let joined = opts?.joinLast !== true || prev?.kind !== 'model' || prev.by?.id !== addonBy.id;
+      const step = joined ? run : (e) => {
+        const out = run(e);
+        if (!joined) queueMicrotask(() => {
+          const last = ed.changes[ed.changes.length - 1];
+          if (joined || ed.changes.length !== mark + 1 || ed.changes[mark - 1] !== prev || last.result !== out) return;
+          joined = true;
+          if (ed.foldLast(mergeJournals)) ctx.afterEdit?.(prev.label);
+        });
+        return out;
+      };
+      const r = ctx.write ? await ctx.write(step, meta) : (() => { const x = ed.modelChange(step, { label: meta.label, verb: '', by: addonBy }); ctx.afterEdit(meta.label); return x; })();
       const made = r?.made instanceof Map ? r.made : new Map();
       return { created: [...made.values()], guids: [...made.keys()], value: value === undefined ? null : clone(value) };
     },
@@ -235,7 +253,7 @@ export function makeBimcraftApi(base, addon, ctx) {
 
   // 1.4: the levels, the rooms the walls enclose (with the doors and windows near them), and drafting lines / hatches put in a level's plan view for an owner.
   model.levels = () => { const w = writer(); return readLevels(w).map((l) => clone({ guid: l.guid, name: l.name, elevation: l.elevation, height: l.height })); };
-  /** [{ storey (GlobalId), storeyName, index, name, poly [[x, y]…] (the level's plan mm), holes, area (mm2), z (the level's elevation, mm), doors [{ x, y, w }], windows [{ x, y, w, sill }], walls [GlobalId…] (the walls on the room's edge) }]. */
+  /** [{ storey (GlobalId), storeyName, index, name, poly [[x, y]…] (the level's plan mm), holes, area (mm2), z (the level's elevation, mm), doors [{ x, y, w, h, name?, mark?, guid? }] (name, mark and guid: added 0.16, feature-test them), windows [{ x, y, w, sill }], walls [GlobalId…] (the walls on the room's edge) }]. */
   model.roomPlans = () => {
     const ed = needEditor(), w = writer(), out = [];
     for (const lv of readLevels(w)) {
@@ -271,6 +289,45 @@ export function makeBimcraftApi(base, addon, ctx) {
     const openings = readOpenings(w, sid, walls).map((o) => { const m = wallMap(byGuid.get(o.wallGuid)); return { guid: o.guid, kind: o.kind, wall: o.wallGuid, typeKey: o.typeKey, typeName: o.typeName, name: o.name, a: m.toW([o.offset, 0]), b: m.toW([o.offset + o.width, 0]), width: o.width, height: o.height, sill: o.sill }; });
     const rooms = levelRooms(ed, String(storey)).map((r) => ({ index: r.index, poly: r.poly, holes: r.holes }));
     return clone({ storey: String(storey), walls: outWalls, openings, rooms });
+  };
+  /**
+   * FX.1355 (an addition inside 1.8: an add-on checks `typeof api.model.zoneCells`): flat coloured cells over the 3D view, e.g. a result at one height.
+   * zoneCells(storey (GlobalId), [{ color '#rrggbb', pts: [[x, y, z] × 4], label? }] in the level's plan mm, z = mm above the level, { layer? }) → true when shown; null or [] removes them.
+   * A layer keeps one add-on's drawing apart from another's; clearing a layer also clears its "layer:…" parts. Read-only.
+   */
+  /** A level's plan mm (z above the level) → the model's own mm. */
+  const fromStorey = (storey) => {
+    const ed = needEditor(), w = writer(), sid = w.byGuid(String(storey || ''));
+    const st = sid === undefined || sid === null ? null : ed.api.GetLine(ed.mid, sid, false);
+    const SW = st?.ObjectPlacement ? [...ed.api.GetWorldTransformMatrix(ed.mid, st.ObjectPlacement.value)] : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    SW[12] *= w.unitMm; SW[13] *= w.unitMm; SW[14] *= w.unitMm;
+    const at = ([x, y, z]) => [SW[0] * x + SW[4] * y + SW[8] * z + SW[12], SW[1] * x + SW[5] * y + SW[9] * z + SW[13], SW[2] * x + SW[6] * y + SW[10] * z + SW[14]];
+    return at;
+  };
+  model.zoneCells = (storey, cells, { layer = 'zones' } = {}) => {
+    if (typeof ctx.zoneCells !== 'function') return false;
+    const name = String(layer).slice(0, 80);
+    if (!cells || !cells.length) return ctx.zoneCells(null, name);
+    const at = fromStorey(storey);
+    return ctx.zoneCells(cells.slice(0, 20000).map((c) => ({ color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#888888', label: c.label ? String(c.label).slice(0, 60) : '', pts: c.pts.slice(0, 4).map(at) })), name);
+  };
+  /**
+   * FX.1355 (an addition inside 1.8: an add-on checks `typeof api.model.flowPaths`): moving air in the 3D view.
+   * flowPaths(storey (GlobalId), [[[x, y, z, speed m/s]…]…] in the level's plan mm, { layer? }) → true when shown; null or [] removes them. Read-only.
+   * The dots travel at the speed given, in real time.
+   */
+  model.flowPaths = (storey, paths, { layer = 'flow' } = {}) => {
+    if (typeof ctx.flowPaths !== 'function') return false;
+    const name = String(layer).slice(0, 80);
+    if (!paths || !paths.length) return ctx.flowPaths(null, name);
+    const at = fromStorey(storey);
+    return ctx.flowPaths(paths.slice(0, 600).map((p) => {
+      let time = 0;
+      return p.slice(0, 400).map((q, i, all) => {
+        if (i) time += Math.hypot(q[0] - all[i - 1][0], q[1] - all[i - 1][1], q[2] - all[i - 1][2]) / 1000 / Math.max(0.01, (q[3] + all[i - 1][3]) / 2);
+        return [...at(q), q[3], time];
+      });
+    }).filter((p) => p.length > 1), name);
   };
   /** The model's walls (GlobalId, level, ends, thickness, mm) — to match a selection with a room. */
   model.walls = () => { const w = writer(); return readWalls(w).map((x) => clone({ guid: x.guid, id: x.id, storey: x.storey ? w.guidOf(x.storey) : null, a: x.a, b: x.b, t: x.t, height: x.height })); };
@@ -431,6 +488,11 @@ export function makeBimcraftApi(base, addon, ctx) {
     },
     changed() { defaultsChanged(); },
   };
+  // 1.7 (MW.1500 brought it to BimCraft): one click on the 3D view → { point, normal } in the model's own mm, as PartCraft and ModelCraft give it
+  if (typeof ctx.pickPoint === 'function') {
+    let life = null;
+    model.pickPoint = (opts = {}) => { if (!life) { life = new AbortController(); track(() => life.abort()); } return askPoint(ctx.pickPoint, opts, life.signal); };
+  }
   const ui = { ...shared.ui, panelTab: panelTabMaker(ctx, id, base, track, '.bc-rtabs[role="tablist"]', 'bc-rtab', 'bc-rpane-') };
   // 1.6 (0.12, #1997; bimcraft-api-more.js): the same ops the person's tools commit, one undo step each, labelled with the add-on's name
   const commit = async (run, lbl) => (ctx.write ? ctx.write(run, { label: lbl, by: addonBy }) : (() => { const x = needEditor().modelChange(run, { label: lbl, verb: '', by: addonBy }); ctx.afterEdit(lbl); return x; })());
@@ -462,7 +524,9 @@ export function makeBimcraftApi(base, addon, ctx) {
   const planOverlayApi = { set(storey, spec) { const off = setPlanOverlay(id, storey, spec); if (spec) track(off); } };
   const draw = drawApi(ctx, addon);   // PR #22: api.draw
   const app = appApi(ctx, addon);   // 1.8 (MW.969): api.app, the commands beside drawing
-  const api = { ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, planOverlay: planOverlayApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, analysis: more.analysis, drafting, commands, props, draw, app: { ...base.app, ...app }, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
+  // MW.1684: api.walk, games inside Walk (permission "walk"; bimcraft-api-walk.js)
+  const walk = (addon.manifest?.permissions || []).includes('walk') ? { walk: walkApi(ctx, addon, base, track) } : {};
+  const api = { ...walk, ...(planPickApi ? { planPick: planPickApi } : {}), planGroups: planGroupsApi, planOverlay: planOverlayApi, ...shared, ui, model, edit, mep, fixtures: more.fixtures, elec: more.elec, tools: more.tools, analysis: more.analysis, drafting, commands, props, draw, app: { ...base.app, ...app }, rules: rulesApi, designChecks: designApi, defaults: defaultsApi, wizard: wizardApi, status: (text) => ctx.status(String(text)) };
   return api;
 }
 

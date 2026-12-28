@@ -1,6 +1,6 @@
 ---
-title: Steel pipe spools and spool sheets
-summary: Cut a steel butt-weld pipe run into spools at a longest length and at the field welds you place, number them, and download a spool sheet per spool (3D view, cut lengths, fittings, welds, bill of materials) as PDF and CSV; ducts get a cut list of straight pieces.
+title: Pipe spools and spool sheets
+summary: Cut a steel, copper or PVC pipe run into spools at a longest length and at the field welds you place, number them, and download a spool sheet per spool (3D view, cut lengths, fittings, welds, bill of materials) as PDF and CSV; ducts get a cut list of straight pieces.
 section: tasks
 order: 40
 keywords: spool, spools, spool sheet, isometric, fabrication, prefabrication, field weld, shop weld, butt weld, cut length, cut list, bill of materials, bom, steel pipe, schedule 40, line number, duct cut list, ductwork pieces
@@ -8,13 +8,13 @@ keywords: spool, spools, spool sheet, isometric, fabrication, prefabrication, fi
 
 ## What you'll do
 
-Turn a steel pipe run into the pieces a shop welds up and a fitter puts in: spools no longer than a length you choose, split where you place field welds, each with its own sheet.
+Turn a pipe run into the pieces a shop makes up and a fitter puts in: spools no longer than a length you choose, split where you place field welds, each with its own sheet.
 
-Only **steel butt-weld pipe** is cut into spools (pipe sizes ASME B36.10M, elbows at the ASME B16.9 long radius). Copper, PVC and PEX joints are not butt welds, so their runs have no spools.
+**Steel** (butt welds, pipe sizes ASME B36.10M, elbows at the ASME B16.9 long radius), **copper** (soldered joints) and **PVC** (solvent joints) pipe is cut into spools. PEX is bent from the coil, so its runs have no spools. On a copper or PVC sheet the joints are named soldered or solvent joints.
 
 ## Cut a run into spools
 
-1. Pick a steel pipe run. In Properties, tick **Cut into spools**.
+1. Pick a steel, copper or PVC pipe run. In Properties, tick **Cut into spools**.
 2. **Longest spool**: the most center-line length one spool may have (6 m, about 20 ft, to start with).
 3. **Line number**: part of every spool's number. A new spooled run gets the next free number of its system.
 

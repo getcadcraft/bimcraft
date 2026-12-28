@@ -86,11 +86,11 @@ try {
   await page.mouse.move(10, 10);
   await page.keyboard.press('Shift+R');
   ok(await page.evaluate(() => window.bimcraftPlan.state.tool) === 'rotate', 'Shift+R starts Rotate');
-  ok(/centre/i.test(await hint()), 'the prompt asks for the centre: "' + (await hint()) + '"');
+  ok(/center/i.test(await hint()), 'the prompt asks for the center: "' + (await hint()) + '"');
   await planClick(0, 0);
   ok(/reference|angle/i.test(await hint()), 'then for a reference direction or a typed angle: "' + (await hint()) + '"');
   await planClick(3000, 0);
-  await planClick(3000 * Math.cos(Math.PI / 6), 3000 * Math.sin(Math.PI / 6) + 40);
+  await planClick(3000 * Math.cos(Math.PI / 6), 3000 * Math.sin(Math.PI / 6));   // the exact point: Rotate takes any angle, it does not snap
   await settled();
   let d1 = await data();
   const w0 = d1.walls.find((w) => w.guid === d0.walls[0].guid);
@@ -130,7 +130,7 @@ try {
   ok(d2.walls.length === d0.walls.length * 2 && d2.openings.length === 6, 'the mirrored copy is there: ' + d2.walls.length + ' walls, ' + d2.openings.length + ' openings');
   const srcDoor = d0.openings.find((o) => o.kind === 'door'), copies = d2.openings.filter((o) => !d0.openings.some((x) => x.guid === o.guid) && o.kind === 'door');
   ok(copies.length === 1 && copies[0].face !== srcDoor.face, 'the copy of the door swings to the other face (' + srcDoor.face + ' -> ' + (copies[0]?.face) + ')');
-  const mext = d2.walls.filter((w) => !d0.walls.some((x) => x.guid === w.guid) && /^ext/.test(w.type) && !(near(w.a[0], 9000, 2) && near(w.b[0], 9000, 2)));
+  const mext = d2.walls.filter((w) => !d0.walls.some((x) => x.guid === w.guid) && /^(ext|concrete)/.test(w.type) && !(near(w.a[0], 9000, 2) && near(w.b[0], 9000, 2)));
   const ptsC = mext.map((w) => w.a), cx = ptsC.reduce((s, p) => s + p[0], 0) / ptsC.length, cy = ptsC.reduce((s, p) => s + p[1], 0) / ptsC.length;
   ok(mext.length === 4 && mext.every((w) => { const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), n = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L], m = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], s = w.ext === 'left' ? 1 : -1; return Math.hypot(m[0] + s * n[0] * 300 - cx, m[1] + s * n[1] * 300 - cy) > Math.hypot(m[0] - cx, m[1] - cy); }), 'every copied exterior wall still has its exterior side outside');
   await shot(page, '03-mirror-copy');

@@ -3,7 +3,7 @@ title: Dimensions and notes on the plan
 summary: Dimension between any two points, in a chain or around an angle, put a spot level on the plan, and write text with an arrow. Each one remembers what it was picked on and follows it when that moves.
 section: tasks
 order: 28
-keywords: dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, note frame, frame, box, pill, insert field, field code, autotext, grid line, column centre, window edge, door edge, wall face, column center
+keywords: add a point, remove a point, dimension point, witness line, split a dimension, dimension, dimension between two points, aligned dimension, horizontal dimension, vertical dimension, chain, chained dimension, continuous dimension, dimension this wall, angle, angular dimension, spot level, spot height, level mark, text, note, leader, arrow, annotate, dim, dimchain, dimangle, spot, text, leader, note frame, frame, box, pill, insert field, field code, autotext, grid line, column centre, window edge, door edge, wall face, column center, move a door by distance, move a window by distance, distance to wall end, distance between windows
 ---
 
 ## What you'll do
@@ -19,6 +19,8 @@ They are drawn on floor plans, ceiling plans and callouts, saved in the file and
 ## The figures on the walls of the plan
 
 A plain rectangle of walls shows no dimensions. Click one wall and its length and the distance to the nearest parallel wall on each side show; click a figure and type a new value, {{key:Enter}} sets it exactly (one undo step). They go away when you select something else. To have every wall's length on the plan all the time, open {{ui:Settings}}, {{ui:BimCraft}}, {{ui:Walls}} and choose {{ui:On every wall}} under {{ui:Dimensions on the plan}} (the {{ui:Dimensions}} button of the plan bar turns them on for the moment). Printing and the PDF of the plan are as shown, so turn them on first when you want wall lengths on paper; sheets always carry them. Dimensions you put on with the commands below are always kept.
+
+In the lab: click one door or window and the figures of its place in the wall show: the distance to each end of the wall and to the next door, window or opening on each side. Where another wall crosses or butts into its wall nearer than those, the figure on that side runs to that wall's face instead. Ticks mark the edges of the opening, and on a curved wall the distances are measured along the curve. Click a figure, type the distance and press {{key:Enter}}: the door or window moves there (one undo step). Zero is allowed; a distance that would take it past the end of the wall or into another opening is refused ("It doesn't fit in that wall.") and nothing moves. A distance too short to draw at the current zoom shows no figure: zoom in, or use {{ui:From the start}} and {{ui:From the end}} in {{ui:Properties}}. A wall that crosses the host wall is measured to, but does not stop a typed distance: only the ends of the wall and other openings refuse it, so check the figures after the move. To hide these figures on plans, use the {{ui:Click-and-type dimensions}} button of the plan bar and untick {{ui:Floor plans}}.
 
 ## Dimension: between any two points
 
@@ -91,10 +93,27 @@ For example, to label a door:
 
 Lengths are written in the drawing's units. A dash stands for a field that has no value, a code that is not known, or a note that points at nothing. The text you typed, codes and all, is what is kept; the filled text is what is drawn, put on sheets and written to PDF, DXF and DWG. A note pointing into a linked model is not filled yet. Long text makes the frame grow; try a very long value on your sheet before you send it.
 
+## Ends: ticks, arrows or dots
+
+Every dimension of a project ends the same way, set by its [drawing standard](topic:drawing-standard): a tick, a filled or open arrow, or a dot, with a size on paper.
+
 ## Change one
 
-Click it with {{ui:Select}}. {{ui:Properties}} shows the figure, the line offset, the direction and what each end is on. Drag the round grip on the line to move a dimension line or an angle's arc; the square grips move text, the arrow's tip, or a spot level's point. {{key:Delete}} removes it.
+Click it with {{ui:Select}}. {{ui:Properties}} shows the figure, the line offset, the direction and what each end is on. Drag the round grip on the line to move a dimension line or an angle's arc; the square grips move text, the arrow's tip, a spot level's point, or a dimension's measured point (see below). {{key:Delete}} removes it.
+
+### Add or remove a point
+
+A {{ui:Dimension}} or {{ui:Chained dimension}} you have put on can gain points and lose them. Pick it with {{ui:Select}}, then:
+
+- **Add**: right-click it and choose {{ui:Add point to dimension}} (the same command is in the command search, and {{ui:Add point}} is a button in {{ui:Properties}}). Click what to measure to. The pointer picks up the same things as the {{ui:Dimension}} tool: wall ends and faces ({{key:Tab}} steps through the faces), door and window edges, columns, grid lines, or a free point. A preview shows the figures you will get. Each click adds one point; press {{key:Enter}} or {{key:Esc}} when you are done. A single dimension that gains a point becomes a chain. Turn on {{ui:Overall line}} in {{ui:Properties}} if you want the whole length too.
+- **Remove**: right-click and choose {{ui:Remove point from dimension}}, then click the witness line (the short line from the measured point to the dimension line) of the point to take out. It stays on until {{key:Enter}}, {{key:Esc}} or two points are left. A chain of two points is a single dimension again.
+- **Move a point**: drag the square grip on a measured point onto another wall face, edge or line. Dropped on empty space it goes back. Dropped on another point of the same dimension it is removed.
+- {{ui:Properties}} lists every point in order along the line, with what it is tied to and a button to remove it.
+
+The dimension line stays where it is on the plan. An added or moved point stays tied to what you clicked, so it follows that element when it moves. Each change is one undo step.
+
+BimCraft refuses, and says why: a second point at the same place along the line (within 1 mm), a 65th point, and removing a point when only two are left (delete the dimension instead). If you take out or move an end point of an {{ui:Aligned}} dimension, the line keeps its direction: it goes on following the two points that set it, even though one of them is no longer measured. Choosing another {{ui:Direction}} drops that.
 
 ## Not built
 
-Dimension styles beyond what is here (arrows instead of ticks, fonts), radius and arc-length dimensions (they need an arc to measure and a place to put the figure; the plan has no arc element but the curved wall), and editing a figure to move the walls (use {{ui:Reference dimension}} for that: see [Wall assemblies and reference dimensions](topic:wall-assemblies)). The older {{ui:Reference dimension}} tool still works and old files read as before. It is also the one that measures to a grid line, a column, a door or window or a wall end, locks a distance and makes a chain of spaces equal (EQ): see [Make and change walls](topic:wall-tools#lock-a-dimension-to-a-grid-line-column-door-or-window).
+Dimension fonts, radius and arc-length dimensions (they need an arc to measure and a place to put the figure; the plan has no arc element but the curved wall), and editing a figure to move the walls (use {{ui:Reference dimension}} for that: see [Wall assemblies and reference dimensions](topic:wall-assemblies)). The older {{ui:Reference dimension}} tool still works and old files read as before. It is also the one that measures to a grid line, a column, a door or window or a wall end, locks a distance and makes a chain of spaces equal (EQ): see [Make and change walls](topic:wall-tools#lock-a-dimension-to-a-grid-line-column-door-or-window).

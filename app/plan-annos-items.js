@@ -3,6 +3,7 @@
 import { annoMm, annoPt } from './anno-scale-bim.js';
 import { headItems } from './anno-heads.js';
 import { scaleGeometry } from './anno-symbols.js';
+import { activeEnds, endShape } from './dim-ends.js';
 // ---------------------------------------------------------------------------------------------------------------- one drawing code
 /**
  * The primitives as sheet items (paper mm, y up): P maps plan mm → sheet mm, k = sheet mm per plan mm (= 1 / the view's ratio).
@@ -18,9 +19,14 @@ export function annoItems(prims, P, k, o = {}) {   // o.paper: P-space units per
       out.push(...headItems(geom, P(pr.at), [0, 1], {}, { centered: true }));
     }
     else if (pr.t === 'arc') out.push({ t: 'line', pts: arcPts(pr.c, pr.r, pr.a0, pr.a1), w: pr.w || 0.13, g: 0 });
-    else if (pr.t === 'sym') {
+    else if (pr.t === 'sym' && pr.tan && activeEnds().kind !== 'tick') {   // MW.1687: an angle dimension's arrow or dot
+      const e = activeEnds(), sh = endShape(e.kind, e.size, P(pr.at), pr.tan, [-pr.tan[1], pr.tan[0]], 1, o.paper || 1);
+      for (const l of sh.lines) out.push({ t: 'line', pts: l, w: pr.w || 0.13, g: 0 });
+      if (sh.fills.length) out.push({ t: 'fill', polys: sh.fills, g: 0 });
+    } else if (pr.t === 'sym') {
       const c = P(pr.at), ca = Math.cos(pr.rot || 0), sa = Math.sin(pr.rot || 0);
-      const pts = pr.off.map(([dx, dy]) => [c[0] + dx * ca - dy * sa, c[1] + dx * sa + dy * ca]);
+      const z = pr.tan ? activeEnds().size : 1;   // MW.1687: a tick of the project's size
+      const pts = pr.off.map(([dx, dy]) => [c[0] + (dx * ca - dy * sa) * z, c[1] + (dx * sa + dy * ca) * z]);
       if (pr.closed) pts.push(pts[0]);
       if (pr.fill) out.push({ t: 'fill', polys: [pts.slice(0, -1)], g: 0 });
       else out.push({ t: 'line', pts, w: pr.w || 0.13, g: 0 });

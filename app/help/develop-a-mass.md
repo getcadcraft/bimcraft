@@ -73,6 +73,39 @@ In the {{ui:Push and pull}} panel choose {{ui:Edit faces in the 3D view}}. The f
 - A drag that would push a face through another face, or one block into another, is refused and says why. {{key:Esc}} cancels a drag; {{key:Esc}} again ends the editing.
 - Each drag is one undo step. A drag that starts off the mass turns the view as usual.
 
+## Freeform masses
+
+This is in the lab build (0.16). A freeform mass is a shape you edit by its faces, edges and points: setbacks, leaning sides, smooth forms. In the massing options choose {{ui:Push and pull}} on a row, then {{ui:Make freeform}} (also in Properties of a picked mass). It asks once: the mass keeps its shape but is no longer a block set by plan outline and height. One Undo brings the block back. Blocks pulled out of it are joined into one shape.
+
+For a worked example with pictures see [Shape a setback tower from a freeform mass](topic:freeform-mass).
+
+While you edit, a strip of tools lies over the 3D view. {{ui:Freeform}} on the row and then {{ui:Edit freeform}} opens it again.
+
+### Picking
+
+Choose {{ui:Faces}}, {{ui:Edges}} or {{ui:Points}}, then click. {{key:Shift}} click adds or removes one. {{key:Shift}} drag, starting beside the mass, draws a box and picks what is inside it (in Faces, only faces turned to you). A drag that starts beside the mass turns the view.
+
+### The tools
+
+Drag a picked item to use the tool, or type in the value box and press {{ui:Apply}} or {{key:Enter}}. Lengths are in the units the app is showing.
+
+- {{ui:Move}}: faces move out of the face (a minus sign moves in); edges and points move along X, Y or Z, the one nearest your drag, or the one you choose under {{ui:Direction}} (a typed value with no choice moves up). A face of four or more sides that would bend is split into triangles, and you are told.
+- {{ui:Extrude}}: the faces move out, with new side faces round them. Zero makes nothing.
+- {{ui:Inset}}: a smaller face inside each picked face, its edges the typed distance in, with a ring of faces between. Tick {{ui:Picked faces as one region}} to treat neighboring faces as one. An inset too large for the face is refused.
+- {{ui:Taper}}: the face is scaled about its middle in its own plane, so the sides lean. Type a percentage (50%) or an angle (10°; a minus angle flares out). Below 1 percent is refused.
+- {{ui:Subdivide +}} and {{ui:Subdivide −}}: smooth the whole shape, level 0 to 3. The first time, the edges on the ground are made sharp, so the mass keeps its footprint. With faces picked, {{ui:Subdivide +}} instead splits only those faces into four-sided pieces, without smoothing.
+- {{ui:Sharp edge}} (in Edges): keep the picked edges sharp when smoothed, or take that away. Sharp edges are drawn dark.
+
+Each action is one undo step. {{key:Esc}} cancels a drag; {{key:Esc}} again, or {{ui:Done}}, ends the editing. A change that would open the shape or make it cross itself is refused and nothing changes. A very dense shape (more than 1,500 faces) is not searched for crossing itself.
+
+### Figures, files and Develop
+
+- Floors, floor area and volume follow the shape: each floor's area is the slice through the middle of that floor. The current option's floor spaces carry those areas.
+- The IFC file holds the shape as a faceted BREP, which other programs read, and the editable shape in the property `Solid` of `CadCraft_SiteMass`, so reopening keeps faces, level and sharp edges.
+- {{ui:Develop}} makes a wall on each upright flat rectangular face (within one degree of upright), a floor on every level and a flat roof on every flat top. Faces that lean or curve get nothing, and their number is named. No sloped or curved walls or roofs are made.
+- {{ui:Elements on faces}} and {{ui:Update from mass}} (below) work the same way on a freeform mass.
+- A freeform mass can be duplicated ({{ui:Duplicate}} on its row) and compared like any option.
+
 ## Elements on faces
 
 Make walls, floors and a roof on the faces of a mass and keep the mass, so that they can follow it when it changes. Pick the mass in the 3D view and use the panel in Properties, or open the massing options and choose {{ui:Elements on faces}} on its row.

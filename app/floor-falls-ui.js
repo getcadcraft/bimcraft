@@ -3,10 +3,10 @@
  * floor-falls-ui.js — Falls on a floor by outline (0.14 MW.152), called by model-floors-ui.js (it owns the extension, the floors
  * read and the click drawing; R.drainFor = the floor a drain is being clicked on): the Properties part (Add a drain: one click,
  * Add a channel drain: two; the drains with Remove; Fall, Least thickness, Limit; read-outs and the warning), the plan symbols
- * (point drain: circle and cross; channel: double line; arrows with the fall; ridges dash-dot) and picking the finish itself.
+ * (point drain: circle and cross; channel: double line; arrows with the fall; ridges dash-dot), Slope from an edge (heights) and picking the finish itself.
  */
 import { readFalls, setFalls, fallsOf } from './floor-falls-model.js';
-import { checkHeights, HEIGHTS_EDGE, HEIGHTS_EDGE_IMPERIAL, MAX_POINTS } from './floor-falls.js';
+import { checkHeights, edgeSlopeCorners, edgeSlopeArrow, HEIGHTS_EDGE, HEIGHTS_EDGE_IMPERIAL, MAX_POINTS } from './floor-falls.js';
 import { FALLS_DEFAULTS, FALLS_IMPERIAL, FALL_RANGE, LEAST_RANGE, MAX_DRAINS, drainOnFloor, parseFall, ratioText, percentText } from './floor-falls.js';
 import { isMetric } from './display-units.js';
 import { el } from './ui-util.js';
@@ -18,11 +18,16 @@ export function fallsPart({ R, api, W, L, hint }) {
   let before = new Map();   // floor GlobalId → { n drains, n points, shape }, to say when a reshape left drains or points off the floor
   R.fallView ||= {};        // floor GlobalId → 'drains' | 'heights': the way the panel shows (the file's mode once there is a finish)
   R.nextH ||= {};           // floor GlobalId → the height the next clicked point gets (mm)
+  R.slopeNext ||= {};       // floor GlobalId → { fall, high } as typed for Slope from an edge
   const t = (...a) => api().t(...a);
   const of = (guid) => R.falls.find((x) => x.host === guid);
   const floorOf = (guid) => R.floors.find((f) => f.guid === guid);
   const defaults = () => (isMetric(api().units()) ? FALLS_DEFAULTS : FALLS_IMPERIAL);
   const meta = () => ({ label: t('falls.title'), verb: t('model.verb.changed') });
+
+  /** A height of the finish: in millimeters a slope gives halves and the like (22.5), which L would round off. */
+  const H = (mm) => (api().units() === 'mm' && Math.abs(mm - Math.round(mm)) > 0.05 ? String(Number(mm.toFixed(1))) : L(mm));
+  const exact = (inp, mm) => { inp.value = inp.defaultValue = H(mm); return inp; };
 
   function read() {
     R.falls = [];
@@ -59,6 +64,33 @@ export function fallsPart({ R, api, W, L, hint }) {
     f.points.forEach((c, i) => tryRef('c' + i, c));
     return best?.ref || null;
   };
+  /** The fall and high edge height the panel shows: as typed, else those of the slope the floor has, else the defaults. */
+  function slopeAsk(guid) {
+    const base = hBase(guid), typed = R.slopeNext[guid] || {}, have = base.slope;
+    return { fall: typed.fall ?? have?.fall ?? defaults().fall, high: typed.high ?? (have ? base.corners[have.edge] : null) ?? base.edge };
+  }
+  /** The edge of the outline nearest to q (within 350 mm), or -1 when none is, or two are as near (a click on a corner). */
+  function edgeAt(f, q) {
+    const d = f.points.map((a, i) => {
+      const b = f.points[(i + 1) % f.points.length], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+      const k = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+      return [Math.hypot(q[0] - a[0] - dx * k, q[1] - a[1] - dy * k), i];
+    }).sort((x, y) => x[0] - y[0]);
+    return d[0] && d[0][0] < 350 && !(d[1] && d[1][0] - d[0][0] < 1) ? d[0][1] : -1;
+  }
+  /** Every corner height from a slope off edge i, in one change. false (with the reason said) when it does not hold. */
+  function slopeFrom(f, i) {
+    const A = api(), base = hBase(f.guid), { fall, high } = slopeAsk(f.guid);
+    const r = edgeSlopeCorners(f.points, i, high, fall, base);
+    if (r.err) {
+      const why = r.err === 'limit' ? t('heights.slope.err.limit', { limit: L(Math.min(base.limit, 2000)) })
+        : r.err === 'fall' ? t('model.err.falls.fall') : r.err === 'edge' ? t('heights.slope.noedge')
+          : t('model.err.heights.below', { what: r.n ? t('heights.corner.n', { n: r.n }) : t('heights.slope.high') });
+      A.host.status(why, true);
+      return false;
+    }
+    return commitH(f.guid, { ...base, corners: r.corners, slope: { edge: i, fall } });
+  }
   function clickH(q) {
     const d0 = R.drainFor, A = api(), f = floorOf(d0.guid);
     if (!f || f.storey !== A.S.level) { R.drainFor = null; R.pts = []; hint(); return; }
@@ -81,6 +113,15 @@ export function fallsPart({ R, api, W, L, hint }) {
       R.drainFor = null; A.setTool('select');
       A.S.reselect = () => [A.kb() + (of(f.guid)?.id ?? f.id)];
       setTimeout(() => A.renderProps?.(), 50);   // the floor may already be the selection: show its panel with the cursor in the corner's box
+      return;
+    }
+    if (d0.kind === 'hslope') {
+      const i = edgeAt(f, q);
+      if (i < 0) { A.host.status(t('heights.slope.noedge'), true); return; }
+      R.drainFor = null; A.setTool('select');
+      A.host.select([A.kb() + f.id]);
+      if (slopeFrom(f, i)) A.S.reselect = () => [A.kb() + (of(f.guid)?.id ?? f.id)];   // after the commit, which clears it
+      setTimeout(() => A.renderProps?.(), 50);
       return;
     }
     if (d0.kind === 'hline') {
@@ -146,7 +187,7 @@ export function fallsPart({ R, api, W, L, hint }) {
       if (!f || f.storey !== A.S.level) continue;
       const key = A.kb() + f.id, thin = [], lines = [], m = fallsOf(f, x.falls);
       if (x.falls.mode === 'heights') {
-        const mark = (at, h, dx, dy) => (sc.rooms ||= []).push({ key, label: [L(h)], at: [at[0] + dx, at[1] + dy] });
+        const mark = (at, h, dx, dy) => (sc.rooms ||= []).push({ key, label: [H(h)], at: [at[0] + dx, at[1] + dy] });
         for (const q of x.falls.points || []) {
           const [cx, cy] = q.p, r = 50;
           for (let i = 0; i < 16; i++) { const p = (k) => [cx + r * Math.cos(k * Math.PI / 8), cy + r * Math.sin(k * Math.PI / 8)]; seg(lines, p(i), p(i + 1)); }
@@ -171,7 +212,9 @@ export function fallsPart({ R, api, W, L, hint }) {
           for (const q of [d.a, d.b]) seg(lines, p(q, 1), p(q, -1));
         }
       }
-      for (const a of m.arrows) {
+      // after a slope from an edge: one arrow square to that edge; the mesh's own arrows too only where points bend the top
+      const slope = x.falls.mode === 'heights' && x.falls.slope, sa = slope && edgeSlopeArrow(f.points, f.openings.map((o) => o.points), slope.edge, slope.fall);
+      for (const a of sa ? [sa, ...(x.falls.points?.length ? m.arrows : [])] : m.arrows) {
         const half = Math.min(220, a.reach * 0.2), [ux, uy] = a.dir, head = half * 0.45;
         const tip = [a.at[0] + ux * half, a.at[1] + uy * half], tail = [a.at[0] - ux * half, a.at[1] - uy * half];
         seg(thin, tail, tip);
@@ -197,8 +240,24 @@ export function fallsPart({ R, api, W, L, hint }) {
       kit.button(t('heights.add.point'), 'data-mp-hadd', () => begin(f.guid, 'hpoint')), ' ',
       kit.button(t('heights.add.line'), 'data-mp-hline', () => begin(f.guid, 'hline')), ' ',
       kit.button(t('heights.add.corner'), 'data-mp-hcorner-pick', () => begin(f.guid, 'hcorner'))));
+    const ask = slopeAsk(f.guid);
+    kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('heights.slope'))), el('dd', { className: 'bc-mp-wide' }, ''));
+    const fallIn = el('input', { type: 'text', className: 'bc-input', value: ratioText(ask.fall), 'data-mp-hslope-fall': '', size: 8 });
+    const pct = el('span', { className: 'bc-sub' }, ' ' + percentText(ask.fall));
+    fallIn.addEventListener('change', () => {
+      const v = parseFall(fallIn.value);
+      if (v !== null && v >= FALL_RANGE[0] - 1e-12 && v <= FALL_RANGE[1] + 1e-12) { (R.slopeNext[f.guid] ||= {}).fall = v; fallIn.value = ratioText(v); pct.textContent = ' ' + percentText(v); }
+      else { A.host.status(t('model.err.falls.fall'), true); fallIn.value = ratioText(slopeAsk(f.guid).fall); }
+    });
+    fallIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fallIn.blur(); } });
+    kit.field(t('falls.fall'), fallIn, pct);
+    kit.field(t('heights.slope.high'), kit.lenInput(ask.high, 'data-mp-hslope-high', (mm) => { (R.slopeNext[f.guid] ||= {}).high = mm; }, { min: 1 }));
+    kit.field(t('heights.slope.from'), kit.button(t('heights.slope.pick'), 'data-mp-hslope-pick', () => begin(f.guid, 'hslope')));
+    const sl = base.slope;
+    kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-hslope-note': '' },
+      sl ? t('heights.slope.set', { fall: ratioText(sl.fall), a: numbered('c', sl.edge), b: numbered('c', (sl.edge + 1) % f.points.length) }) : t('heights.slope.note')));
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('heights.corners'))), el('dd', { className: 'bc-mp-wide' }, ''));
-    f.points.forEach((c, i) => kit.field(numbered('c', i), kit.lenInput(base.corners[i] ?? base.edge, 'data-mp-hcorner-' + i, (mm) => put({ corners: f.points.map((_, k) => (k === i ? mm : base.corners[k] ?? null)) }), { min: 1 })));
+    f.points.forEach((c, i) => kit.field(numbered('c', i), exact(kit.lenInput(base.corners[i] ?? base.edge, 'data-mp-hcorner-' + i, (mm) => put({ corners: f.points.map((_, k) => (k === i ? mm : base.corners[k] ?? null)), slope: null }), { min: 1 }), base.corners[i] ?? base.edge)));
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('heights.points'))), el('dd', { className: 'bc-mp-wide', 'data-mp-hnone': '' }, base.points.length ? '' : t('heights.nopoints')));
     base.points.forEach((q, i) => {
       kit.field(numbered('p', i) + ' (' + L(Math.round(q.p[0] - f.points[0][0])) + ', ' + L(Math.round(q.p[1] - f.points[0][1])) + ')', el('span', {},
@@ -214,8 +273,8 @@ export function fallsPart({ R, api, W, L, hint }) {
     const m = fallsOf(f, falls), s = m.stats, units = A.units(), o = f.points[0];
     const out = (label, attr, text) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
     const where = (ref, at) => (ref ? t('heights.at', { what: ref[0] === 'p' ? numbered('p', Number(ref.slice(1))) : numbered('c', Number(ref.slice(1))) }) : t('falls.highest.at', { x: L(Math.round(at[0] - o[0])), y: L(Math.round(at[1] - o[1])) }));
-    out(t('heights.thinnest'), 'data-mp-fallsat', L(s.thinnest) + ' · ' + where(s.thinnestRef, s.thinnestAt));
-    out(t('falls.thickest'), 'data-mp-fallsthick', L(s.thickest) + ' · ' + where(s.thickestRef, s.thickestAt));
+    out(t('heights.thinnest'), 'data-mp-fallsat', H(s.thinnest) + ' · ' + where(s.thinnestRef, s.thinnestAt));
+    out(t('falls.thickest'), 'data-mp-fallsthick', H(s.thickest) + ' · ' + where(s.thickestRef, s.thickestAt));
     out(t('falls.volume'), 'data-mp-fallsvol', isMetric(units) ? (s.volume / 1e9).toFixed(3) + ' m³' : (s.volume / 28316846.592).toFixed(2) + ' ft³');
     if (s.thickest > falls.limit + 0.005) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-fallswarn': '' }, t('heights.warn', { what: where(s.thickestRef, s.thickestAt), limit: L(falls.limit) })));
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-fallsnote': '' }, t('heights.note')));
@@ -273,7 +332,7 @@ export function fallsPart({ R, api, W, L, hint }) {
 
   return {
     read, click, scene, props,
-    hintKey: () => (R.drainFor ? (R.drainFor.kind === 'hpoint' ? 'model.hint.heights.point' : R.drainFor.kind === 'hmove' ? 'model.hint.heights.move' : R.drainFor.kind === 'hcorner' ? 'model.hint.heights.corner' : R.drainFor.kind === 'hline' ? (R.pts.length ? 'model.hint.heights.line2' : 'model.hint.heights.line') : R.drainFor.kind === 'point' ? 'model.hint.falls.point' : R.pts.length ? 'model.hint.falls.channel2' : 'model.hint.falls.channel') : null),
+    hintKey: () => (R.drainFor ? (R.drainFor.kind === 'hpoint' ? 'model.hint.heights.point' : R.drainFor.kind === 'hmove' ? 'model.hint.heights.move' : R.drainFor.kind === 'hcorner' ? 'model.hint.heights.corner' : R.drainFor.kind === 'hslope' ? 'model.hint.heights.slope' : R.drainFor.kind === 'hline' ? (R.pts.length ? 'model.hint.heights.line2' : 'model.hint.heights.line') : R.drainFor.kind === 'point' ? 'model.hint.falls.point' : R.pts.length ? 'model.hint.falls.channel2' : 'model.hint.falls.channel') : null),
     pick(key) { const x = R.falls.find((y) => api().kb() + y.id === key); return x ? { kind: 'floorfalls', guid: x.host, label: t('falls.element') } : null; },
     ownKeys(set, k) { for (const x of R.falls) set.add(k + x.id); },
     /** Delete on the finish itself takes the falls off the floor; the floor stays. */

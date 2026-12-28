@@ -12,6 +12,8 @@
  *   Print: the browser's print of a clean page (a hidden frame) with the table and a key; printHtml() is that page's text (a test reads it).
  * No sign-in, no mail, no server call. Never sent to an assistant.
  */
+import { readMyParty, writeMyParty } from './party-private.js';   // MW.1639
+import { tw } from './party-words.js';
 import { ModelWriter } from './model-write.js';
 import { readResponsibilities, saveOp, tableCsv, readTableCsv, starterTable, issues, filterByParty, newId, cleanTable, LETTERS, LIMITS } from './responsibilities.js';
 
@@ -246,6 +248,13 @@ export function mountResponsibilities({ ST, el, t, status, afterEdit = () => {},
     empty.hidden = taskCount(tb) > 0 || tb.parties.length > 0;
     const cnt = dlg.querySelector('[data-rs-count]');
     cnt.textContent = t('resp.marked', { n: marks.length });
+    {   // MW.1639: which party this computer works for (kept here, never in the file)
+      const slot = dlg.querySelector('[data-party-mineslot]'), w = writer(), mine = w ? readMyParty(w) : '';
+      const sel = el('select', { className: 'select-cc', 'data-party-mine': '', title: tw('party.mine.title') }, el('option', { value: '' }, tw('party.mine.none')), ...tb.parties.map((x) => el('option', { value: x.id }, x.name)));
+      sel.value = mine;
+      sel.addEventListener('change', () => { writeMyParty(writer(), sel.value); afterEdit(); });
+      slot.replaceChildren(...(tb.parties.length ? [el('label', {}, el('span', {}, tw('party.mine') + ' '), sel)] : []));
+    }
     cnt.classList.toggle('is-alert', marks.length > 0);
     const none = dlg.querySelector('[data-rs-showempty]');
     const p = tb.parties.find((x) => x.id === show);
@@ -346,6 +355,7 @@ export function mountResponsibilities({ ST, el, t, status, afterEdit = () => {},
       el('div', { className: 'bc-rs-top' },
         el('p', { className: 'bc-rs-count', role: 'status', 'data-rs-count': '' }),
         el('label', { className: 'bc-rs-showlbl' }, el('span', {}, t('resp.show') + ' '), showSel)),
+      el('p', { 'data-party-mineslot': '' }),
       el('p', { className: 'bc-muted', 'data-rs-empty': '' }, t('resp.empty')),
       el('p', { className: 'bc-muted', 'data-rs-showempty': '', hidden: true }),
       el('div', { className: 'bc-rs-scroll' }, grid),

@@ -103,7 +103,7 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
     r = FM.readFamily(cyc); ev = r.ok ? FM.evaluateFamily(r.family, {}) : null;
     ok(r.ok && ev && !ev.ok && ev.error.key === 'fam.err.cycle', 'Half from Quarter from Half: refused (fam.err.cycle)');
     const refusals = [
-      ['not a family', { format: 'x' }, 'fam.err.notfamily'], ['version 2', { ...base(), version: 2 }, 'fam.err.version'],
+      ['not a family', { format: 'x' }, 'fam.err.notfamily'], ['version 9', { ...base(), version: 9 }, 'fam.err.thin.newer'],
       ['an unknown name', { ...base(), solids: [{ id: 's1', op: 'box', x0: 0, y0: 0, z0: 0, x1: 'Nope', y1: 1, z1: 1 }], booleans: [] }, 'fam.err.unknown'],
       ['"constructor" as a name', { ...base(), solids: [{ id: 's1', op: 'box', x0: 0, y0: 0, z0: 0, x1: 'constructor', y1: 1, z1: 1 }], booleans: [] }, 'fam.err.unknown'],
       ['a parameter named sin', { ...base(), params: [{ key: 'sin', kind: 'length', value: 1 }] }, 'fam.err.param'],
@@ -577,7 +577,10 @@ export async function familiesMode({ APP, ROOT, WebIFC, IfcModel, quiet, args })
       ok((!a || (a.doorTypes >= 4 && a.groups >= 3 && a.assigns >= 3 && a.csg >= 1)) && (!b || (b.furn === 3 && b.groups === 2)), 'web-ifc (oracle) reads the families as ordinary types and groups: door types, IfcGroup, IfcRelAssignsToGroup, IfcCsgSolid', JSON.stringify({ a, b }));
     } catch (e) { console.log('  --   web-ifc not installed: oracle check skipped (' + e.message + ')'); }
   }
+  if (want('export')) await (await import('./family-export-test.mjs')).familyExportSection({ APP, ROOT, ok, WebIFC, IfcModel, quiet, building });   // MW.1622
   if (want('script')) await (await import('./families-script.mjs')).scriptSection({ APP, ROOT, ok, building, editorFor });   // MW.968
+  if (want('tables')) await (await import('./family-tables-test.mjs')).familyTablesSection({ APP, ROOT, ok, WebIFC, IfcModel, quiet });
+  if (want('check')) await (await import('./family-check-test.mjs')).familyCheckSection({ APP, ROOT, ok, WebIFC, IfcModel, quiet, building });   // MW.1722
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('\n' + good + ' ok, ' + bad + ' failed');
   return bad ? 1 : 0;

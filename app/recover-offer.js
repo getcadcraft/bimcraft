@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { recoveryOrder } from './model-tabs.js';
+
 /**
  * recover-offer.js — BimCraft's "Recover your work?" that does not lock the page (0.9 FX.41, session bim-fix-09).
  *
@@ -15,7 +17,7 @@
 export function offerRecovery({ autosave, onRecover, status, t, statusText }) {
   const proto = typeof HTMLDialogElement !== 'undefined' ? HTMLDialogElement.prototype : null;
   const run = async () => {
-    const list = await autosave.orphans();
+    const list = recoveryOrder(await autosave.orphans());   // MW.1683: the copies of tabs come in the tabs' order
     if (!list.length) return { recovered: 0, discarded: 0, kept: 0 };
     // what the person sees while the copies are read and while a big one opens: the status line says it, with the size
     const wrapped = async (rec) => {

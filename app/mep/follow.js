@@ -31,6 +31,8 @@ export function follow(runs, moves, { tol = 2, margin = 50, check = null } = {})
   let fail = false, skew = false;   // skew: no jog; a fixed end that is off the line of its last leg is reached by a slanted leg
   // the jog's leg and place, tried per run: a run the host's layout refuses (check(runs) → its guid, or null when all is well) gets its jog elsewhere
   const FR = [0.5, 0.6, 0.65, 0.7, 0.4, 0.3, 0.75, 0.8, 0.2, 0.55, 0.67, 0.62], PL = [0, 1, 2].flatMap((rank) => FR.map((frac) => ({ rank, frac }))), tries = new Map(), parent = new Map();
+  // (a run with a slope is stored level: its fall is added when it is drawn, so a tee on it is looked for in plan, within a storey's fall)
+  const onLeg = (a, b, q, sloped) => { const u = unit(sub(b, a)), t = dot(sub(q, a), u), e = sub(q, add(a, mul(u, t))); return t > 1 && t < len(sub(b, a)) - 1 && (sloped ? Math.hypot(e[0], e[1]) <= tol && Math.abs(e[2]) <= 300 : len(e) <= tol + 1e-6); };
   const endIdx = (r, k) => (k === 0 ? 0 : r.points.length - 1);
 
   /** Moves end `e` (0 | last point index) of run r by d, and carries the rest of the network with it. */
@@ -39,7 +41,8 @@ export function follow(runs, moves, { tol = 2, margin = 50, check = null } = {})
     if (done.has(r)) { fail = true; return; }   // reached twice (a loop, or two ports of one run moved): not worked out here
     done.add(r); touched.add(r);
     const P0 = orig.get(r), fromStart = e === 0, Q = fromStart ? P0 : P0.slice().reverse(), n = Q.length;
-    const farFixed = r.ends[fromStart ? 1 : 0];
+    // 0.17 MEP.5: a free far end standing on another run's leg (a branch at a tee or wye: a condensate drain on its main) is held there as a port is
+    const farPort = r.ends[fromStart ? 1 : 0], onTee = !farPort && runs.some((o) => o !== r && o.kind === r.kind && !moves.some((m) => m.run === o) && orig.get(o).some((a, j, P) => j < P.length - 1 && onLeg(a, P[j + 1], Q[n - 1], o.slope > 0 || r.slope > 0))), farFixed = farPort || onTee;
     // which way this run is tried: a far end fixed to a port always takes a jog; a joint with the next run first carries the move on
     // to it (try 0), and takes a jog itself (leaving the rest as it was) when that was not accepted
     const tryNo = tries.get(r.guid) || 0, plan = farFixed ? PL[tryNo % PL.length] : tryNo ? PL[(tryNo - 1) % PL.length] : null;
@@ -64,7 +67,7 @@ export function follow(runs, moves, { tol = 2, margin = 50, check = null } = {})
     // a far end fixed to another port stays put: the sideways move that is left is taken up by a jog in ONE leg, and everything after
     // that leg is left exactly as it was
     let jog = -1, best = 0;
-    if (plan && !skew) {
+    if (plan && !skew && !(onTee && near0(legs[n - 2].side))) {
       const cands = [];
       legs.forEach((l, j) => { if (!near0(sub(l.start, mul(l.u, l.along)), 0.5)) cands.push({ j, room: l.L - l.along }); });
       cands.sort((a, b) => b.room - a.room || b.j - a.j);

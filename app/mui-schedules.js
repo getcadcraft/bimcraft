@@ -23,7 +23,7 @@ import { mergeSchedules } from './imported-docs.js';   // #1993
 import { openedSchedules, openedSizes } from './imported-host.js';
 import { furnitureSchedule, withModelColumns } from './schedule-model-cells.js';   // MW.860
 import { envelopeFor, decorateEnvelope, ENV } from './envelope-schedule-ui.js';   // 0.14 MW.326
-import { roomLoadsFor, decorateRoomLoads } from './room-loads-ui.js';   // 0.15 MW.617
+import { roomLoadsFor, roomLoadsDetailFor, decorateRoomLoads } from './room-loads-ui.js';   // 0.15 MW.617
 import { deliverableSchedules } from './deliverables.js';   // 0.14 MW.339
 
 export function mountMuiSchedules(mc) {
@@ -86,6 +86,7 @@ export function mountMuiSchedules(mc) {
     }
     try { const e = envelopeFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units) }); all.envelope = e; } catch (e) { console.error(e); }   // 0.14 MW.326: the Envelope schedule, from the loads' own rows
     try { all.roomloads = roomLoadsFor(host, { fmtArea: (mm2) => fmtArea(mm2, S.units), fahrenheit: !isMetric(S.units) }); } catch (e) { console.error(e); }   // 0.15 MW.617: the Room loads schedule
+    try { all.roomloadsdetail = roomLoadsDetailFor(host); } catch (e) { console.error(e); }   // MW.1288
     try { if (ed() && ed().mid != null) Object.assign(all, deliverableSchedules(new ModelWriter(ed().W, ed().api, ed().mid), { t })); } catch (e) { console.error(e); }   // 0.14 MW.339: the deliverables list and matrix, to place on a sheet
     for (const x of exts) x.scheduleColumns?.(all);   // 0.10 BK.94: optional classification columns (classify-ui.js)
     // MW.1024: the Rooms schedule says each room's use (the one the load takedown reads) and adds the area per use
@@ -100,10 +101,13 @@ export function mountMuiSchedules(mc) {
   function renderSchedule() {
     if (!ui.sched || !S.on || !S.data) return;
     const all = scheduleData(), sc = all[S.sched];
+    ui.sched.parentElement?.querySelector(':scope > [data-cc-block]')?.remove();   // MW.1473: the Room loads checked mark under the box
     for (const key of ['assemblies','materialLegend']) if (!ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));
     for (const key of ['wfaces', 'wfacetotals', 'wfacerooms', 'sweeps', 'sofas', 'gutters']) if (all[key] && !ui.schedKind.querySelector('option[value="'+key+'"]')) ui.schedKind.append(el('option', {value:key}, all[key].title));   // 0.11 BK.130: the wall-face finish schedules (only when the file has wall finishes)
+    if (all.groundregions?.rows.length && !ui.schedKind.querySelector('option[value="groundregions"]')) ui.schedKind.append(el('option', { value: 'groundregions' }, all.groundregions.title));   // MW.1655
     if (all.furniture && !ui.schedKind.querySelector('option[value="furniture"]')) ui.schedKind.append(el('option', { value: 'furniture', 'data-furniture': '' }, t('model.sch.furniture')));   // MW.860
     if (!ui.schedKind.querySelector('option[value="roomloads"]')) ui.schedKind.append(el('option', { value: 'roomloads', 'data-roomloads': '' }, t('rl.title')));   // 0.15 MW.617
+    if (!ui.schedKind.querySelector('option[value="roomloadsdetail"]')) ui.schedKind.querySelector('option[value="roomloads"]').after(el('option', { value: 'roomloadsdetail', 'data-roomloadsdetail': '' }, t('rl.detail.title')));   // MW.1288
     if (!ui.schedKind.querySelector('option[value="envelope"]')) ui.schedKind.append(el('option', { value: 'envelope', 'data-envelope': '' }, t('env.title')));   // 0.14 MW.326
     if (all.regs && !ui.schedKind.querySelector('option[value="regs"]')) ui.schedKind.append(el('option', {value:'regs', 'data-rules': ''}, all.regs.title));   // 0.8 REG.1: the regulations add-on's entry
     if (!sc) return;
@@ -114,7 +118,7 @@ export function mountMuiSchedules(mc) {
       if (sc.rowInfo || S.sched === 'regs') return [];
       if (xs) return xs.scheduleKeys(S.sched, i) || [];
       if (S.sched === 'furniture') return (sc.ids?.[i] || []).map((id) => k + id);   // MW.860
-      if (S.sched === 'roomloads') return sc.ids?.[i] ? [k + sc.ids[i][0]] : [];
+      if (S.sched === 'roomloads' || S.sched === 'roomloadsdetail') return sc.ids?.[i] ? [k + sc.ids[i][0]] : [];
       if (S.sched === 'envelope') return [];
       if (S.sched === 'gutters') return sc.ids?.[i] != null ? [k + sc.ids[i]] : [];   // MW.613: the roof's first part picks the roof
       if (S.sched === 'doors' || S.sched === 'windows') { const kind = S.sched === 'doors' ? 'door' : 'window'; const list = S.data.openings.filter((o) => o.kind === kind); const byRow = sc.rows[i][0]; const o = list.find((x) => x.mark === byRow); return o ? [k + o.id] : []; }
@@ -129,7 +133,9 @@ export function mountMuiSchedules(mc) {
           if(S.sched==='materialLegend'&&j===0&&info?.swatch){const m=info.swatch;td.append(el('span', {title:m.kind,'aria-label':m.kind+' symbol',style:`display:block;width:30px;height:14px;border:1px ${m.kind==='missing'?'dashed':'solid'} #777;${m.kind==='membrane'?`height:0;border:0;border-top:3px dashed ${m.color};`:m.kind==='material'?'background:'+materialBackground(m)+';':''}`}));}
           return td;
         }));
-        if(!sc.rowInfo)tr.addEventListener('click', () => host.select(keysOf(i))); return tr;
+        if(!sc.rowInfo)tr.addEventListener('click', () => host.select(keysOf(i)));
+        else if(info?.place){tr.style.cursor='pointer';tr.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('bimcraft-plan-at',{detail:info.place})));}   // MW.1491: a regulations row about a door or ramp goes to it
+        return tr;
       })),
       sc.total ? el('tfoot', {}, el('tr', {}, ...sc.head.map((_, i) => el('td', {}, sc.total[i] ?? '')))) : null);
     const expand=sc.rowInfo?el('button',{type:'button',className:'btn-line btn-sm-cc','data-schedule-expand':'',onClick:()=>{
@@ -142,7 +148,7 @@ export function mountMuiSchedules(mc) {
     }},t('model.sch.full')):null;
     ui.sched.replaceChildren(...(sc.note?[el('p',{className:'bc-muted','data-schedule-note':''},sc.note)]:[]),...(expand?[expand]:[]), sc.rows.length ? table : el('p', { className: 'bc-muted' }, t('model.sch.none')));
     for (const x of exts) x.scheduleRendered?.(S.sched, sc, ui.sched);   // 0.10 BK.149 / BK.142 (schedule-layouts-ui.js): the office layout, set-ups, figure links
-    if (S.sched === 'roomloads') decorateRoomLoads(sc, ui.sched, { host, rerender: () => renderSchedule() });   // 0.15 MW.617
+    if (S.sched === 'roomloads' || S.sched === 'roomloadsdetail') decorateRoomLoads(sc, ui.sched, { host, rerender: () => renderSchedule() });   // 0.15 MW.617
     if (S.sched === 'envelope') decorateEnvelope(sc, ui.sched, { host, fmtArea: (mm2) => fmtArea(mm2, S.units), rerender: () => renderSchedule() });   // 0.14 MW.326: after the layouts drew the table
   }
 
@@ -156,6 +162,8 @@ export function mountMuiSchedules(mc) {
     if (ui.schedKind) ui.schedKind.value = 'envelope';
     ui.schedSec?.scrollIntoView?.({ block: 'nearest' });
   });
+  // 0.16: linked rooms read, or the loaded links changed: the Room loads schedule follows
+  globalThis.addEventListener?.('cc-bimcraft-links', () => { if (S.on && S.sched === 'roomloads') renderSchedule(); });
   // 0.15 MW.617: the loads panel's "Room loads": Draw on, this schedule picked
   globalThis.addEventListener?.('cc-bimcraft-roomloads', () => {
     if (!S.on && ui.toggle) ui.toggle.click();

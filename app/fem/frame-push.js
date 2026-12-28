@@ -30,7 +30,7 @@ import { localK, addGeometric, loadSet } from '../frame/frame-solve.js';
 import { axesOf } from '../frame/frame-model.js';
 import { plasticOf, gauge } from './hinge.js';
 import { G_MM, NOTE, influence, reduceVec, mulCsr, dot, csrComb, resample, rayleighCoeffs } from './dyn-core.js';
-import { storiesOf, floorMotion, driftVector, massesFromCases, driftRows } from './stories.js';
+import { storiesOf, floorMotion, floorLift, driftVector, massesFromCases, driftRows } from './stories.js';
 
 export { plasticOf };
 export const PUSH_NOTE = NOTE;
@@ -152,7 +152,7 @@ function beamResponse(nl, k, ul, st) {
       for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) S[i * m + j] = dot(A[i], kA[j]) + (i === j ? H[i] : 0);
       kep = Float64Array.from(kt);
       const inv = [];
-      for (let j = 0; j < m; j++) { const col = solveDense(S, Float64Array.from({ length: m }, (_, i) => (i === j ? 1 : 0)), m); if (!col) { if (process.env.NLDBG) console.log('singular S', Array.from(S), active, Array.from(H)); return { f: ff, kep: kt, dp, kap, N: (ff[6] - ff[0]) / 2, active: [] }; } inv.push(col); }
+      for (let j = 0; j < m; j++) { const col = solveDense(S, Float64Array.from({ length: m }, (_, i) => (i === j ? 1 : 0)), m); if (!col) return { f: ff, kep: kt, dp, kap, N: (ff[6] - ff[0]) / 2, active: [] }; inv.push(col); }
       for (let a = 0; a < 12; a++) for (let b = 0; b < 12; b++) { let s = 0; for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) s += kA[i][a] * inv[j][i] * kA[j][b]; kep[a * 12 + b] -= s; }
     }
     return { f: ff, kep, dp, kap, N: (ff[6] - ff[0]) / 2, active };
@@ -384,8 +384,7 @@ export function nlTimeHistoryOfFrame(frame, opts = {}) {
   let acc = Float64Array.from(r, (x) => -x * ag[0]);
   const roof = new Float64Array(ns), base = new Float64Array(ns), t = new Float64Array(ns), np = stories.reduce((s2, q) => s2 + q.probes.length, 0);
   const dmax = new Float64Array(2 * np), events = [], seen = new Set();
-  const axis = ai === 1 ? 1 : 0;
-  const record = (i, full, a) => { roof[i] = top >= 0 ? floorMotion(nl.fem, stories[top], full)[axis] : 0; let vb = 0; for (let q = 0; q < n; q++) if (r[q]) vb += a.fint[q] - Fg[q]; base[i] = vb; const d = driftVector(nl.fem, stories, full); for (let k = 0; k < d.length; k++) dmax[k] = Math.max(dmax[k], Math.abs(d[k])); };
+  const record = (i, full, a) => { roof[i] = top < 0 ? 0 : ai === 2 ? floorLift(stories[top], full) : floorMotion(nl.fem, stories[top], full)[ai]; let vb = 0; for (let q = 0; q < n; q++) if (r[q]) vb += a.fint[q] - Fg[q]; base[i] = vb; const d = driftVector(nl.fem, stories, full); for (let k = 0; k < d.length; k++) dmax[k] = Math.max(dmax[k], Math.abs(d[k])); };
   { const a0 = assemble(nl, u, st); record(0, expandFull(sys, u), a0); }
   for (let i = 0; i + 1 < ns; i++) {
     t[i + 1] = (i + 1) * h;

@@ -4,7 +4,7 @@
  *
  *   SNAP_KINDS        the object snap kinds: { id, rank, def }. id = the `kind` snapPoint() returns and the plan draws a marker for;
  *                     rank = which wins when several are in reach (lower first: end 0, edge .3, intersection .5, centre .6, middle 1,
- *                     perpendicular 1.5, scanned point 2; "nearest on" is last, it is the fallback)
+ *                     perpendicular 1.5, scan wall face 1.9, scanned point 2; "nearest on" is last, it is the fallback)
  *   ANGLE_STEPS       the angle steps the settings offer (0 = off)
  *   effective(app, studio) → { kinds: {id: bool}, angle, length, track, obj, steps, ortho, labels }   what is in force
  *       app    this app's own record { kinds: {id: true|false|'studio'}, angle: number|'studio', track: bool|'studio', length: 'auto'|number(mm),
@@ -26,6 +26,7 @@ export const SNAP_KINDS = Object.freeze([
   { id: 'centre', rank: 0.6, def: true },
   { id: 'mid', rank: 1, def: true },
   { id: 'perp', rank: 1.5, def: true },
+  { id: 'scanface', rank: 1.9, def: true },   // a wall face fitted through a point cloud's slice (scan-faces.js): just above a single scanned point
   { id: 'cloud', rank: 2, def: true },
   { id: 'on', rank: 9, def: true },
 ]);

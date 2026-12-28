@@ -8,7 +8,7 @@ keywords: pad footing, pad, isolated footing, spread footing, column footing, pi
 
 ## What you'll do
 
-Give a framed building its foundation: a pad or a pile cap under each column, piles where the ground needs them, and a strip footing under the walls that stops at the pads.
+Give a framed building its foundation: a pad or a pile cap under each column, piles where the ground needs them, a strip footing under the walls that stops at the pads, and strip footings drawn along their own lines.
 
 ## Place footings
 
@@ -28,6 +28,24 @@ Click a footing or a pile on the plan with {{ui:Footing}} on, or in the 3D view 
 
 - Change {{ui:Top}} and the footing moves up or down. Click {{ui:Columns onto footings}} to take every column of the level that stands over a footing or a single pile down (or up) to that top. You can also type a column's {{ui:Base offset}} yourself in its Properties.
 - A pile cap's piles belong to the cap: change their number, size and spacing on the cap.
+
+## Strip footings
+
+:::note
+Drawing a strip footing along its own line is in the lab build (0.17).
+:::
+
+A strip footing can be drawn along its own line, wherever you want one.
+
+1. Choose {{ui:Build}} › {{ui:Strip footing}} and type its width ({{ui:W}}), thickness ({{ui:T}}) and {{ui:Top}}, measured from the level (negative is below it).
+2. Click where it starts and where it ends. It snaps as the Wall tool does. With {{ui:Chain}} ticked, the next one starts where this one ends. {{key:Esc}} cancels.
+3. Or tick {{ui:Under a wall}} and click a straight wall: the footing takes the wall's line and is centered under it. It does not follow the wall afterwards, so move or trim it yourself if the wall moves.
+
+Where a footing lies under a wall and you want to trim, split or move the footing, click it beside the wall, where only the footing shows.
+
+Two footings that end on one point meet with a mitered corner, and one that ends on another's side stops at its face. Strips join when their tops are at the same height. A strip must be at least as long as it is wide, at least 100 mm wide and 50 mm thick. Pick one to change its width, thickness and top in **Properties**, which also shows its length, volume and type; {{key:Delete}} removes it. Trim / extend, Corner, Split, Offset and Align work on it as on a wall (see [Trim, extend and join](topic:trim-extend-walls)).
+
+It is saved as an IfcFooting of type STRIP_FOOTING with a type such as `Strip footing 600 x 300`, Pset_FootingCommon and base quantities (length, width, height, cross section and volume, the volume counted once at corners). The schedule {{ui:Footings and piles}} has a row per type. An older BimCraft shows it but does not change it.
 
 ## A strip footing that stops at a pad
 

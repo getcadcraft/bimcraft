@@ -9,8 +9,8 @@ export const REST_MS = 150;    // the picture has stood still for this long: the
 export const EVERY_MS = 200;   // while it moves, what is small is judged again at most this often
 
 // Settings › BimCraft: parts smaller than this on screen are left out while the view moves; 0 = off, every frame has everything
-let limit = MIN_PIXELS;
-export function setSkipPixels(n) { limit = n >= 0 ? n : MIN_PIXELS; }
+let limit = 0;   // off until the person turns it on (no speed gain has been measured)
+export function setSkipPixels(n) { limit = n >= 0 ? n : 0; }
 export const skipPixels = () => limit;
 
 /**
@@ -27,7 +27,7 @@ export function drawnPlacements(moving, { m, n, sphere, world: W }, camera, heig
   const { x, y, z } = sphere.center, long = (a, o) => Math.sqrt(a[o] * a[o] + a[o + 1] * a[o + 1] + a[o + 2] * a[o + 2]);
   const grow = sphere.radius * Math.max(long(W, 0), long(W, 4), long(W, 8));
   for (let i = 0, o = 0; i < n; i++, o += 16) {
-    // the shape's centre where this placement puts it, then in the world
+    // the shape's center where this placement puts it, then in the world
     const px = m[o] * x + m[o + 4] * y + m[o + 8] * z + m[o + 12];
     const py = m[o + 1] * x + m[o + 5] * y + m[o + 9] * z + m[o + 13];
     const pz = m[o + 2] * x + m[o + 6] * y + m[o + 10] * z + m[o + 14];

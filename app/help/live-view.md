@@ -10,6 +10,8 @@ The live view shows the model in the real-time look: the sky and the sun from yo
 
 It draws the same scene, paints, lamps and sun as [Render a picture](topic:render); for a finished picture use that.
 
+In the lab build, the 3D view has its own simpler {{ui:Soft shading}} tick for darker corners, without bounce light or a second panel: see [Looks and moods in the 3D view](topic:looks-and-moods#soft-shading).
+
 ## Open it
 
 1. Open a model and choose {{ui:Live view}} in the toolbar. The panel opens over the app, bottom right.
@@ -31,6 +33,12 @@ It draws the same scene, paints, lamps and sun as [Render a picture](topic:rende
 
 The line at the bottom says what draws the view (WebGPU or WebGL 2), the quality, and the bounce light.
 
+## Saved views
+
+Go to a [saved view that keeps render settings](topic:views-and-walkthroughs#render-settings-of-a-saved-view) while the live view is open and it takes the view's brightness, white balance and tone within a moment, without starting again. {{ui:Time}} and {{ui:Month}} show the view's sun; a different sky or different shadows build the scene again. The walk uses the view's lens, and a walk in progress moves to the view's camera. With {{ui:Follow the view}} on, the camera follows the 3D view as always.
+
+Where the computer draws the live view without a graphics card, the view's brightness is not applied.
+
 ## What draws the view
 
 The live view can draw with two graphics interfaces (also called graphics engines or renderers): {{ui:WebGPU}}, the newer one, and {{ui:WebGL 2}}, the older one that nearly every browser has. {{ui:Drawn with}} in the bar chooses.
@@ -43,7 +51,7 @@ The live view can draw with two graphics interfaces (also called graphics engine
 
 Try the other one when the picture looks wrong, the view is slow, or a graphics driver gives trouble. A change restarts the view. The choice is kept in this browser on this computer, not in the model. The line at the bottom always says what is really drawing: if the one you chose will not start, the other is used and a line says so.
 
-With [safe graphics](topic:3d-view-will-not-start) on, the live view is always drawn with WebGL 2 at the lowest quality, and a line above the status says so. Your stored choice is not changed.
+With [safe graphics or the processor](topic:3d-view-will-not-start) in use, the live view is always drawn with WebGL 2 at the lowest quality, and a line above the status says so. Your stored choice is not changed.
 
 An interface the browser does not offer is grayed out and cannot be picked. The choice changes only the live view: the 3D view and [Render a picture](topic:render) stay as they are, and VR chooses for itself.
 
