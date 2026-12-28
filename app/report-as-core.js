@@ -21,7 +21,7 @@
  *   withReportedClasses(W, api, mid, fn) → fn()'s result, with the reported classes in place while it runs
  *   restoreDrawnClasses(W, api, mid) → n (elements turned back to their drawing tool's class)
  */
-import { ids, replaceLine, retypeLine } from './ifc-util.js';
+import { ids, replaceLine, retypeLine, runNow } from './ifc-util.js';
 import { schemaFor } from './ifc/schema.js';   // 2026-11-24 (IFC 4.3): the OPEN file's own schema table decides which classes and types are offered
 
 export const REPORT_PSET = 'CadCraft_ReportAs';
@@ -91,11 +91,14 @@ export const targetOk = (cls, type, schema) => {
 
 const name = (l) => String(l?.constructor?.name || '');
 const plain = (v) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
-export function readReportAs(api, mid) {
+export function readReportAs(api, mid) { return runNow(readReportAsSteps(api, mid)); }
+/** readReportAs as a generator: it yields between relations, so a caller can work in slices. */
+export function* readReportAsSteps(api, mid) {
   const out = new Map(), seen = new Map();
   let rels = [];
   try { rels = ids(api, mid, 'IFCRELDEFINESBYPROPERTIES'); } catch (e) { return out; }
   for (const rid of rels) {
+    yield;
     const r = api.GetLine(mid, rid, false);
     const d = r?.RelatingPropertyDefinition?.value;
     if (!d) continue;

@@ -14,6 +14,41 @@
 
 export const code = (api, name) => api.GetTypeCodeFromName(name);
 
+/** A model with more elements than this is read in slices where nobody waits for the answer; a smaller one at once. */
+export const SLICE_ELEMENTS = 1000;
+/** Long work written as a generator that yields where it may pause: its value, worked out in one go. */
+export function runNow(steps) {
+  let s = steps.next();
+  while (!s.done) s = steps.next();
+  return s.value;
+}
+/** Hands the page its thread back. A hidden tab runs timers about once a second (later once a minute), which would stretch sliced
+ *  work to minutes, so there a message is sent instead: it is not held back. */
+const giveBack = () => new Promise((r) => {
+  if (typeof document === 'undefined' || !document.hidden) { setTimeout(r, 0); return; }
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => { channel.port1.close(); r(); };
+  channel.port2.postMessage(null);
+});
+/** The same value worked out in slices of about `sliceMs`, giving the page back between them. null when `alive()` says stop. */
+export async function runSliced(steps, { sliceMs = 12, alive = () => true } = {}) {
+  let t0 = performance.now(), s = steps.next();
+  while (!s.done) {
+    if (performance.now() - t0 >= sliceMs) {
+      await giveBack();
+      if (!alive()) return null;
+      t0 = performance.now();
+    }
+    s = steps.next();
+  }
+  return alive() ? s.value : null;
+}
+/** A number that changes with every write to the model (the engine's own count): work read in slices is dropped when it does.
+ *  -1 when the model is closed; 0 with an engine that keeps no count. */
+export function fileVersion(api, mid) {
+  try { return api.file ? api.file(mid).version : 0; } catch (e) { return -1; }
+}
+
 /** web-ifc keeps listing a line after DeleteLine; deleted ids are remembered here and left out of ids(). */
 const deleted = new WeakMap();
 const gone = (api, mid) => { let m = deleted.get(api); if (!m) deleted.set(api, (m = new Map())); if (!m.has(mid)) m.set(mid, new Set()); return m.get(mid); };

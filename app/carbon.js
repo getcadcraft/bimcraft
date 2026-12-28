@@ -54,12 +54,20 @@ function amountOf(row, part) {
   return { amount: Number.isFinite(part.count) ? part.count : 1, mass: NaN, need: 'count' };
 }
 
-export function calcCarbon(items, rows, { modules = ['a1a3'], floorArea = 0 } = {}) {
+export function calcCarbon(items, rows, opts) {
+  const steps = calcCarbonSteps(items, rows, opts);
+  let s = steps.next();
+  while (!s.done) s = steps.next();
+  return s.value;
+}
+/** calcCarbon as a generator: it yields between items, so a caller can work in slices (matching a part to a row is the slow part). */
+export function* calcCarbonSteps(items, rows, { modules = ['a1a3'], floorArea = 0 } = {}) {
   const mods = MODS.filter((m) => m === 'a1a3' || (modules || []).includes(m));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const out = [], unmatched = [], missing = [], gaps = { a4: 0, a5: 0 };
   const used = new Set();
   for (const it of items) {
+    yield;
     for (const part of it.parts || []) {
       const row = (it.factorId && byId.get(it.factorId)) || matchRow(rows, { material: part.material, name: it.name, cls: it.cls });
       if (!row) { unmatched.push({ guid: it.guid, name: it.name, cls: it.cls, material: part.material || '' }); continue; }

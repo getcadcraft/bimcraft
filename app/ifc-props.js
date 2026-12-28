@@ -4,6 +4,7 @@
  * --color runs it in Node. Find (B14), model checks (B19) and quantity totals (B20) read the same index.
  *
  *   const ix = propertyIndex(WebIFC, api, mid, model[, { spaces: true }])   once per model; elements, or the spaces only
+ *   await propertyIndexAsync(WebIFC, api, mid, model, { alive })   the same index, read in slices (FX.1315); null when alive() says stop
  *   ix.fields   [{ id, label ('' for a built-in), group ('' | set name), kind ('text' | 'number'), count }]   built-ins first
  *   ix.value(fieldId, expressID) → string | number | undefined      ix.keys = every element key with geometry
  *   const c = colorBy(ix, fieldId, { theme: 'light' | 'dark' })
@@ -27,8 +28,9 @@
  *     one "Not in the scheme" row (scheme.other); no value → scheme.none. range: by from ≤ v < to (the last range takes its to).
  */
 
-import { readReportAs } from './report-as-core.js';   // 0.9 D8.12-C
+import { readReportAsSteps } from './report-as-core.js';   // 0.9 D8.12-C
 import { readLookScheme } from './looks.js';
+import { runNow, runSliced } from './ifc-util.js';
 export const CATEGORICAL = {
   light: ['#B3122E', '#1E48C8', '#8A6200', '#9A1F86', '#17703A', '#5B3CC4', '#A84A00'],
   dark: ['#EF5467', '#688CF0', '#B78B00', '#D65AC4', '#25AD5C', '#987DE5', '#D47713'],
@@ -43,9 +45,10 @@ export const NONE = { light: '#D5DAE0', dark: '#3A434E' };
 /** Built-in fields, in this order; their labels come from the page's language file (color.field.<id>). */
 const BUILTIN = ['cls', 'type', 'storey', 'material', 'name', 'longname', 'objtype', 'tag', 'predefined', 'guid', 'lb'];
 
-/** MW.623: fields a module adds to the index (load-bearing.js adds 'lb'). Each extra: ({ W, api, mid, ids, spaces }) → Map(expressID → text) | null. Keys are built-in ids. */
+/** MW.623: fields a module adds to the index (load-bearing.js adds 'lb'). Each extra: ({ W, api, mid, ids, spaces, cache }) → Map(expressID → text) | null.
+ *  A slow one also has `.steps`, a generator of the same value that yields, so a sliced build stays in slices. `cache` is one object per build. Keys are built-in ids. */
 export const indexExtras = new Map();
-/** MW.623: lists a module adds to the index for the model checks (load-bearing.js adds 'lbtype'); each: ({ W, api, mid, ids, spaces }) → any, kept on `ix.flags[name]`. */
+/** MW.623: lists a module adds to the index for the model checks (load-bearing.js adds 'lbtype'); each takes the same and gives any value, kept on `ix.flags[name]`. */
 export const indexFlags = new Map();
 
 const isH = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
@@ -60,7 +63,12 @@ function plain(v) {
   return String(x);
 }
 
-export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
+export function propertyIndex(W, api, mid, model, opts) { return runNow(indexSteps(W, api, mid, model, opts)); }
+/** propertyIndex in slices that give the page back; the same index. null when `alive()` says stop (the model was edited, closed or replaced). */
+export function propertyIndexAsync(W, api, mid, model, { sliceMs, alive, ...opts } = {}) {
+  return runSliced(indexSteps(W, api, mid, model, opts), { sliceMs, alive });
+}
+function* indexSteps(W, api, mid, model, { spaces = false } = {}) {
   const kb = model.keyBase || 0;
   // elements by default; { spaces: true } → the spaces only (rooms, not elements: the spaces schedule, 0.4 B10)
   const ids = [...model.classOf.keys()].filter((id) => (model.classOf.get(id) === 'IfcSpace') === spaces);
@@ -81,6 +89,7 @@ export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
   // built-ins
   const storeyName = new Map(model.storeys.map((s) => [s.id, s.name]));
   for (const id of ids) {
+    yield;
     const l = get(id);
     put('cls', '', '', id, model.classOf.get(id));
     put('storey', '', '', id, storeyName.get(model.storeyOf.get(id)));
@@ -95,7 +104,7 @@ export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
   // 0.9 D8.12-C: an element reported as another class counts as it (takeoff, Find, Color by, model checks / Problems)
   try {
     const setv = (fid, id, v) => { if (v === undefined || v === '') return; if (!vals.has(fid)) { vals.set(fid, new Map()); meta.set(fid, { label: '', group: '' }); } vals.get(fid).set(id, v); };
-    for (const [id, r] of readReportAs(api, mid)) if (want.has(id)) { setv('cls', id, r.cls); setv('predefined', id, r.type === 'USERDEFINED' && r.name ? r.name : r.type); }
+    for (const [id, r] of yield* readReportAsSteps(api, mid)) if (want.has(id)) { setv('cls', id, r.cls); setv('predefined', id, r.type === 'USERDEFINED' && r.name ? r.name : r.type); }
   } catch (e) { /* a file without them */ }
   // a set's single values and quantities
   const setRows = (psId) => {
@@ -114,11 +123,13 @@ export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
   const setCache = new Map();
   const rowsOf = (psId) => { if (!setCache.has(psId)) setCache.set(psId, setRows(psId)); return setCache.get(psId); };
   const putSet = (id, set) => { if (set) for (const [n, v] of set.rows) put('p:' + set.name + '.' + n, n, set.name, id, v); };
+  let n = 0;   // one relation can name thousands of elements
   for (const rid of list(code('IFCRELDEFINESBYPROPERTIES'))) {
+    yield;
     const r = get(rid);
     const ps = r?.RelatingPropertyDefinition?.value;
     if (!ps) continue;
-    for (const h of r.RelatedObjects || []) if (want.has(h.value)) putSet(h.value, rowsOf(ps));
+    for (const h of r.RelatedObjects || []) { if (++n % 64 === 0) yield; if (want.has(h.value)) putSet(h.value, rowsOf(ps)); }
   }
   // type name and type sets (after the instance sets, so an instance value wins)
   for (const rid of list(code('IFCRELDEFINESBYTYPE'))) {
@@ -127,6 +138,7 @@ export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
     if (!ty) continue;
     const tsets = (ty.HasPropertySets || []).filter(isH).map((h) => rowsOf(h.value));
     for (const h of r.RelatedObjects || []) {
+      if (++n % 64 === 0) yield;
       if (!want.has(h.value)) continue;
       put('type', '', '', h.value, plain(ty.Name));
       for (const s of tsets) putSet(h.value, s);
@@ -145,21 +157,24 @@ export function propertyIndex(W, api, mid, model, { spaces = false } = {}) {
     return parts.length ? [...new Set(parts)].join(', ') : plain(m.LayerSetName ?? m.Name);
   };
   for (const rid of list(code('IFCRELASSOCIATESMATERIAL'))) {
+    yield;
     const r = get(rid);
     if (!r?.RelatingMaterial) continue;
-    const n = matName(r.RelatingMaterial.value);
-    for (const h of r.RelatedObjects || []) if (want.has(h.value)) put('material', '', '', h.value, n);
+    const name = matName(r.RelatingMaterial.value);
+    for (const h of r.RelatedObjects || []) { if (++n % 64 === 0) yield; if (want.has(h.value)) put('material', '', '', h.value, name); }
   }
 
+  const cache = {};
   for (const [fid, fn] of indexExtras) {
-    try { const m = fn({ W, api, mid, ids, spaces }); if (m && m.size) { vals.set(fid, m); meta.set(fid, { label: '', group: '' }); } } catch (e) { /* a model the extra cannot read: no such field */ }
+    const at = { W, api, mid, ids, spaces, cache };
+    try { const m = fn.steps ? yield* fn.steps(at) : fn(at); if (m && m.size) { vals.set(fid, m); meta.set(fid, { label: '', group: '' }); } } catch (e) { /* a model the extra cannot read: no such field */ }
   }
   const fields = [];
   for (const id of BUILTIN) if (vals.has(id)) fields.push({ id, label: '', group: '', kind: kindOf(vals.get(id)), count: vals.get(id).size });
   const rest = [...vals.keys()].filter((k) => k.startsWith('p:')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   for (const id of rest) fields.push({ id, label: meta.get(id).label, group: meta.get(id).group, kind: kindOf(vals.get(id)), count: vals.get(id).size });
   const flags = {};
-  for (const [name, fn] of indexFlags) { try { flags[name] = fn({ W, api, mid, ids, spaces }); } catch (e) { /* none */ } }
+  for (const [name, fn] of indexFlags) { const at = { W, api, mid, ids, spaces, cache }; try { flags[name] = fn.steps ? yield* fn.steps(at) : fn(at); } catch (e) { /* none */ } }
   return {
     flags, fields, keyBase: kb, ids,
     keys: ids.map((id) => kb + id),

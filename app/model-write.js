@@ -30,7 +30,7 @@
 import { IfcPlacer, undoJournal } from './ifc-place.js';
 import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637
 const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-import { ids, val, inv4, mul4, deleteLine } from './ifc-util.js';
+import { ids, val, inv4, mul4, deleteLine, runNow } from './ifc-util.js';
 import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
@@ -331,16 +331,21 @@ export class ModelWriter extends IfcPlacer {
 
   // ---- property sets and quantities ----
   defs(id) {
-    if (!this._defs) {
-      this._defs = new Map();
-      for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-        const r = this.api.GetLine(this.mid, rid, false);
-        const d = r.RelatingPropertyDefinition?.value;
-        if (!d) continue;
-        for (const h of r.RelatedObjects || []) { if (!this._defs.has(h.value)) this._defs.set(h.value, []); this._defs.get(h.value).push({ def: d, rel: rid }); }
-      }
-    }
+    if (!this._defs) runNow(this.defsSteps());
     return this._defs.get(id) || [];
+  }
+  /** The index defs() reads, built where the caller can pause between relations (kept only when it is complete). */
+  *defsSteps() {
+    if (this._defs) return;
+    const defs = new Map();
+    for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
+      yield;
+      const r = this.api.GetLine(this.mid, rid, false);
+      const d = r.RelatingPropertyDefinition?.value;
+      if (!d) continue;
+      for (const h of r.RelatedObjects || []) { if (!defs.has(h.value)) defs.set(h.value, []); defs.get(h.value).push({ def: d, rel: rid }); }
+    }
+    this._defs = defs;
   }
   defNamed(id, name) {
     for (const d of this.defs(id)) { const l = this.api.GetLine(this.mid, d.def, false); if (l && val(l.Name) === name) return { ...d, line: l }; }
