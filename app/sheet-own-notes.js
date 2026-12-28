@@ -33,15 +33,17 @@ export function cleanSet(raw) {
     id: /^notes-\d{1,4}$/.test(String(raw?.id || '')) ? String(raw.id) : '',
     name: oneLine(raw?.name, MAX_SET_NAME),
     text: String(raw?.text ?? '').replace(/\r\n?/g, '\n').replace(CTRL, ' ').slice(0, MAX_SET_TEXT),
+    ...(/^[a-z][a-z0-9]{0,11}$/.test(String(raw?.privateTo || '')) ? { privateTo: String(raw.privateTo) } : {}),   // MW.1639: private to one party
   };
 }
 const placeOf = (raw) => (fin(raw?.x) && fin(raw?.y) ? { x: mm(raw.x, -2000, 4000), y: mm(raw.y, -2000, 4000) } : {});
 export function cleanPlaced(raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, MAX_PLACED).filter((p) => /^notes-\d{1,4}$/.test(String(p?.set || ''))).map((p) => ({
-    set: String(p.set), columns: Math.max(1, Math.min(MAX_COLUMNS, Math.round(Number(p.columns) || 1))), ...placeOf(p), ...(Number(p.width) > 0 ? { width: mm(p.width, 20, 1200) } : {}),
+    set: String(p.set), columns: Math.max(1, Math.min(MAX_COLUMNS, Math.round(Number(p.columns) || 1))), ...placeOf(p), ...(Number(p.width) > 0 ? { width: mm(p.width, 20, 1200) } : {}), ...(Number(p.from) > 0 ? { from: Math.round(Number(p.from)) } : {}),   // MW.1507: from = blocks printed on a sheet before
   }));
 }
-export const cleanSymbolPlace = (raw) => (raw && typeof raw === 'object' ? placeOf(raw) : null);
+// MW.1609: lines, fills (hatches) and a number of columns are kept only when on, so a legend saved before is kept and drawn as it was
+export const cleanSymbolPlace = (raw) => (raw && typeof raw === 'object' ? { ...placeOf(raw), ...(raw.lines === true ? { lines: true } : {}), ...(raw.fills === true ? { fills: true } : {}), ...(Number(raw.columns) >= 1 ? { columns: Math.min(6, Math.round(Number(raw.columns))) } : {}) } : null);
 export const cleanLegendFit = (raw) => (raw && typeof raw === 'object' ? { max: Number(raw.max) > 0 ? mm(raw.max, 30, 2000) : 0 } : null);
 
 export function parseMarkup(text) {
@@ -136,11 +138,11 @@ function pack(list, limit) {
   return cols.filter((c) => c.length);
 }
 
-export function layOutNotes(set, { width = COLUMN_W, height = 1e6, columns = 1, size = 7, measure = estimate, values = {} } = {}) {
+export function layOutNotes(set, { width = COLUMN_W, height = 1e6, columns = 1, size = 7, measure = estimate, values = {}, skip = 0 } = {}) {
   const n = Math.max(1, Math.min(MAX_COLUMNS, Math.round(columns) || 1));
   const colWidth = Math.max(12, (width - (n - 1) * COLUMN_GAP) / n);
   const unfilled = [];
-  const list = units(parseMarkup(set?.text), colWidth, size, measure, values, unfilled);
+  const list = units(parseMarkup(set?.text), colWidth, size, measure, values, unfilled).slice(skip);   // MW.1507
   const tallest = list.reduce((a, u) => Math.max(a, u.h), 0);
   let cols = tallest <= height ? pack(list, height) : [], overflow = 0;
   if (cols.length && cols.length <= n) {
@@ -173,7 +175,8 @@ export function layOutNotes(set, { width = COLUMN_W, height = 1e6, columns = 1, 
     used = Math.max(used, y);
     return lines;
   });
-  return { columns: out, colWidth, gap: COLUMN_GAP, height: used, overflow, unfilled: [...new Set(unfilled)] };
+  return { next: cols.reduce((a, c) => a + c.length, 0) + skip, more: cols.reduce((a, c) => a + c.length, 0) < list.length,   // MW.1507: where a next sheet goes on
+     columns: out, colWidth, gap: COLUMN_GAP, height: used, overflow, unfilled: [...new Set(unfilled)] };
 }
 
 export function ownNotesItems(layout, { x = 0, y = 0 } = {}) {

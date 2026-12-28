@@ -33,7 +33,7 @@ const LUA_WORDS = new Set(['and', 'break', 'do', 'else', 'elseif', 'end', 'false
   // Python's words
   'as', 'assert', 'async', 'await', 'class', 'continue', 'def', 'del', 'except', 'finally', 'from', 'global', 'import', 'is', 'lambda', 'nonlocal', 'pass', 'raise', 'try', 'with', 'yield', 'None', 'True', 'False', 'json', 'range', 'len',
   // the names the script's own tools use
-  'box', 'extrude', 'revolve', 'sweep', 'subtract', 'union', 'material', 'part', 'cc', 'print', 'math', 'table', 'string']);
+  'box', 'extrude', 'revolve', 'sweep', 'loft', 'subtract', 'union', 'material', 'part', 'cc', 'print', 'math', 'table', 'string']);
 
 /** Split "a, b, c" at the commas outside brackets. */
 function splitTop(text) {
@@ -186,6 +186,16 @@ local function __pts(list, dim, what, min)
   end
   return out
 end
+-- a thin form: a thickness, or { t = 5, side = 'left' | 'right' | 'center', ends = 'square' | 'round' }; the outline is then an open line
+local function __thin(v)
+  if v == nil then return nil end
+  if type(v) == 'number' then v = { t = v } end
+  if type(v) ~= 'table' then error('thin is a thickness or { t = , side = , ends = }', 3) end
+  local side, ends = v.side or 'left', v.ends or 'square'
+  if side ~= 'left' and side ~= 'right' and side ~= 'center' then error('thin: the side is "left", "right" or "center"', 3) end
+  if ends ~= 'square' and ends ~= 'round' then error('thin: the ends are "square" or "round"', 3) end
+  return { t = __num(v.t, 'thin thickness'), side = side, ends = ends }
+end
 local function __add(s) s.id = __id('s') s.style = __style if __material then s.material = __material end __F.solids[#__F.solids + 1] = s return s.id end
 function material(name)
   if type(name) ~= 'string' then error('material takes a name, like material("wood")', 2) end
@@ -195,17 +205,35 @@ end
 function box(x0, y0, z0, x1, y1, z1)
   return __add{ op = 'box', x0 = __num(x0, 'box x0'), y0 = __num(y0, 'box y0'), z0 = __num(z0, 'box z0'), x1 = __num(x1, 'box x1'), y1 = __num(y1, 'box y1'), z1 = __num(z1, 'box z1') }
 end
-function extrude(plane, at, profile, depth)
+function extrude(plane, at, profile, depth, thin)
   if plane ~= 'xy' and plane ~= 'xz' and plane ~= 'yz' then error('extrude: the plane is "xy", "xz" or "yz"', 2) end
-  return __add{ op = 'extrude', plane = plane, at = __num(at, 'extrude at'), profile = __pts(profile, 2, 'extrude profile', 3), depth = __num(depth, 'extrude depth') }
+  local th = __thin(thin)
+  return __add{ op = 'extrude', plane = plane, at = __num(at, 'extrude at'), profile = __pts(profile, 2, 'extrude profile', th and 2 or 3), depth = __num(depth, 'extrude depth'), thin = th }
 end
-function revolve(plane, at, profile, axis, angle)
+function revolve(plane, at, profile, axis, angle, thin)
   if plane ~= 'xy' and plane ~= 'xz' and plane ~= 'yz' then error('revolve: the plane is "xy", "xz" or "yz"', 2) end
   if type(axis) ~= 'table' then error('revolve: the axis is { u0, v0, u1, v1 }', 2) end
-  return __add{ op = 'revolve', plane = plane, at = __num(at, 'revolve at'), profile = __pts(profile, 2, 'revolve profile', 3),
+  local th = __thin(thin)
+  return __add{ op = 'revolve', thin = th, plane = plane, at = __num(at, 'revolve at'), profile = __pts(profile, 2, 'revolve profile', th and 2 or 3),
     axis = { __num(axis[1], 'axis'), __num(axis[2], 'axis'), __num(axis[3], 'axis'), __num(axis[4], 'axis') }, angle = __num(angle or 360, 'revolve angle') }
 end
-function sweep(path, radius) return __add{ op = 'sweep', path = __pts(path, 3, 'sweep path', 2), radius = __num(radius, 'sweep radius') } end
+function sweep(path, radius, thin)
+  if type(radius) == 'table' then   -- sweep(path, open line, thin): a thin sheet carried along the path
+    return __add{ op = 'sweep', path = __pts(path, 3, 'sweep path', 2), profile = __pts(radius, 2, 'sweep line', 2), thin = __thin(thin) or error('sweep: a line needs a thickness', 2) }
+  end
+  return __add{ op = 'sweep', path = __pts(path, 3, 'sweep path', 2), radius = __num(radius, 'sweep radius') }
+end
+function loft(sections, path, smooth, thin)
+  local th = __thin(thin)
+  if type(sections) ~= 'table' then error('loft: the sections are { { at, profile }, ... }', 2) end
+  local list = {}
+  for i, c in ipairs(sections) do
+    if type(c) ~= 'table' then error('loft: section ' .. i .. ' must be { at, profile }', 2) end
+    list[i] = { at = __num(c[1], 'loft section ' .. i .. ' at'), profile = __pts(c[2], 2, 'loft section ' .. i, th and 2 or 3) }
+    for _, q in ipairs(list[i].profile) do q[3] = nil end
+  end
+  return __add{ op = 'loft', sections = list, path = __pts(path, 3, 'loft guide', 2), smooth = smooth ~= false, thin = th }
+end
 local function __bool(op, a, b)
   if type(a) ~= 'string' or type(b) ~= 'string' then error('give two solids (what box, extrude ... returned)', 3) end
   local id = __id('b')
@@ -256,6 +284,16 @@ def __add(s):
     s['id'] = __id('s'); s['style'] = __S['style']
     if __S['material']: s['material'] = __S['material']
     __F['solids'].append(s); return s['id']
+def __thin(v):
+    if v is None: return None
+    if not isinstance(v, dict): v = {'t': v}
+    side, ends = v.get('side', 'left'), v.get('ends', 'square')
+    if side not in ('left', 'right', 'center'): raise ValueError('thin: the side is "left", "right" or "center"')
+    if ends not in ('square', 'round'): raise ValueError('thin: the ends are "square" or "round"')
+    return {'t': __num(v.get('t'), 'thin thickness'), 'side': side, 'ends': ends}
+def __th(s, thin):
+    if thin is not None: s['thin'] = __thin(thin)
+    return s
 def material(name):
     if not name: return
     if name in ('frame', 'leaf', 'glass', 'garage', 'wood', 'metal', 'stone', 'solid', 'ceramic'): __S['style'], __S['material'] = name, None
@@ -266,12 +304,18 @@ def box(x0, y0, z0, x1, y1, z1):
 def __plane(plane):
     if plane not in ('xy', 'xz', 'yz'): raise ValueError('the plane is "xy", "xz" or "yz"')
     return plane
-def extrude(plane, at, profile, depth):
-    return __add({'op': 'extrude', 'plane': __plane(plane), 'at': __num(at, 'extrude at'), 'profile': __pts(profile, 2, 'extrude profile', 3), 'depth': __num(depth, 'extrude depth')})
-def revolve(plane, at, profile, axis, angle=360):
-    return __add({'op': 'revolve', 'plane': __plane(plane), 'at': __num(at, 'revolve at'), 'profile': __pts(profile, 2, 'revolve profile', 3), 'axis': [__num(a, 'axis') for a in axis], 'angle': __num(angle, 'revolve angle')})
-def sweep(path, radius):
+def extrude(plane, at, profile, depth, thin=None):
+    return __add(__th({'op': 'extrude', 'plane': __plane(plane), 'at': __num(at, 'extrude at'), 'profile': __pts(profile, 2, 'extrude profile', 3 if thin is None else 2), 'depth': __num(depth, 'extrude depth')}, thin))
+def revolve(plane, at, profile, axis, angle=360, thin=None):
+    return __add(__th({'op': 'revolve', 'plane': __plane(plane), 'at': __num(at, 'revolve at'), 'profile': __pts(profile, 2, 'revolve profile', 3 if thin is None else 2), 'axis': [__num(a, 'axis') for a in axis], 'angle': __num(angle, 'revolve angle')}, thin))
+def sweep(path, radius, thin=None):
+    if isinstance(radius, (list, tuple)):
+        if thin is None: raise ValueError('sweep: a line needs a thickness')
+        return __add(__th({'op': 'sweep', 'path': __pts(path, 3, 'sweep path', 2), 'profile': __pts(radius, 2, 'sweep line', 2)}, thin))
     return __add({'op': 'sweep', 'path': __pts(path, 3, 'sweep path', 2), 'radius': __num(radius, 'sweep radius')})
+def loft(sections, path, smooth=True, thin=None):
+    s = [{'at': __num(at, 'loft section at'), 'profile': [p[:2] for p in __pts(profile, 2, 'loft section', 3 if thin is None else 2)]} for at, profile in sections]
+    return __add(__th({'op': 'loft', 'sections': s, 'path': __pts(path, 3, 'loft guide', 2), 'smooth': bool(smooth)}, thin))
 def __bool(op, a, b):
     if not isinstance(a, str) or not isinstance(b, str): raise TypeError('give two solids (what box, extrude ... returned)')
     i = __id('b'); __F['booleans'].append({'id': i, 'op': op, 'a': a, 'b': b}); return i

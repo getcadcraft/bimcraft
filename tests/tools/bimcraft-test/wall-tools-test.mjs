@@ -580,6 +580,30 @@ export async function wallToolsMode({ APP, WebIFC, IfcModel, quiet }) {
   m.ed.modelChange(OPS.changeWallsBy([...stretched.keys()][0], () => stretched));
   ok(m.walls().filter((x) => near(x.a[1], 0) && near(x.b[1], 0)).every((x) => near(len(x), 5500)), 'Box stretch takes all the courses along', m.walls().map((x) => [x.baseOffset, len(x)]));
 
+  console.log('== MW.1711: the shape strip is the walls built (location line and Offset); core lines, straight and on arcs');
+  {
+    const type = MW.wallType('int-2x4', (await fresh()).W());
+    const cored = !!type.layers.some((l) => l.core);
+    ok(cored, 'int-2x4 has a core');
+    const shapes = { rectangle: D.rectangle([0, 0], [5000, 4000]), polygon: D.polygon([0, 0], [3000, 0], 6) };
+    for (const reference of ['outside', 'center', 'coreExterior', 'coreCenter', 'coreInterior']) for (const [name, path] of Object.entries(shapes)) {
+      const line = D.offsetPath(path, 100), t = MW.typeThickness(type);
+      m = await fresh();
+      m.ed.modelChange(WT.drawPath({ storey: m.L1.guid, path: line, typeKey: 'int-2x4', reference, height: 2700 }));
+      const built = m.walls(), strip = WT.centreOf(line, { reference, t, type });
+      ok(built.length === strip.segs.length && strip.segs.every((q) => built.some((w) => nearP(w.a, q.a) && nearP(w.b, q.b))), name + ' ' + reference + ' with Offset 100: strip centre lines = built walls');
+      const just = reference === 'outside' ? 'exterior' : reference;
+      const onLine = built.every((w) => { const l = MW.locationLine(w); return line.points.some((p) => nearP(p, l.a, 0.01)) && line.points.some((p) => nearP(p, l.b, 0.01)) || reference !== 'center' && w.justification === just; });
+      const through = built.every((w) => { const l = MW.locationLine(w), u = [l.b[0] - l.a[0], l.b[1] - l.a[1]], L = Math.hypot(...u); return line.points.filter((p) => Math.abs((p[0] - l.a[0]) * -u[1] + (p[1] - l.a[1]) * u[0]) / L < 0.01).length >= 2; });
+      ok(onLine && through && built.every((w) => w.justification === just), name + ' ' + reference + ': stored location line ' + just + ', lying on the clicked line', built.map((w) => w.justification));
+    }
+    m = await fresh();
+    const arc = D.arcByCentre([0, 0], [3000, 0], [0, 3000]);
+    m.ed.modelChange(WT.drawPath({ storey: m.L1.guid, path: arc, typeKey: 'int-2x4', reference: 'coreCenter', height: 2700 }));
+    const w = m.walls()[0], l = MW.locationLine(w);
+    ok(w.justification === 'coreCenter' && nearP(l.a, [3000, 0]) && nearP(l.b, [0, 3000]), 'an arc by core centre: its core centre runs through the clicked points', [w.justification, l.a, l.b]);
+  }
+
   console.log('\nspec tests: ' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => k + (results[k] ? ' Pass' : ' Fail')).join(', '));
   console.log(bad ? `\n${bad} FAILED` : '\nall ok');
   return bad ? 1 : 0;

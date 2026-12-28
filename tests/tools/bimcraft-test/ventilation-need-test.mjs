@@ -50,5 +50,57 @@ ok(V.ductRows(segs, { supply: 3 })[0].status === 'over' && V.ductRows(segs, { su
 ok(near(V.ductRows(segs, { supply: 3 })[0].flowLps, 100, 1e-9), 'duct flow in L/s');
 // 5: feet and inches: the same rows in cfm and fpm
 ok(U.show('airflow', 33.3333, true) === '71' && U.mark('airflow', true) === 'cfm' && U.show('airspeed', sl.V, true) === '627' && U.mark('airspeed', true) === 'ft/min', 'inch project: cfm and ft/min', U.show('airspeed', sl.V, true));
+// MW.1418: the rates list as CSV, both ways (all values are round made-up numbers, not from any code)
+const C = await import(path.join(APP, 'ventilation-uses.js'));
+const list = { all: { mode: 'ach', ach: 1, perPersonLps: 0, perM2Lps: 0, areaPerPersonM2: 0 }, 'Class, "A"': { mode: 'people', ach: 0, perPersonLps: 10, perM2Lps: 0.5, areaPerPersonM2: 2 }, '=x': { mode: 'people', ach: 0, perPersonLps: 1, perM2Lps: 0, areaPerPersonM2: 0 } };
+for (const imperial of [false, true]) {
+  const text = C.ratesCsv(list, { imperial }), back = C.readRatesCsv(text), m = C.mergeRates(list, back.rows);
+  ok(back.ok && m.changed === 0 && m.added === 0 && Object.keys(back.rows).join('|') === Object.keys(list).join('|'), 'CSV round trip ' + (imperial ? 'cfm' : 'L/s'), text + JSON.stringify(back));
+}
+ok(C.ratesCsv(list).split('\n')[0].includes('(L/s)') && C.ratesCsv(list, { imperial: true }).split('\n')[0].includes('(cfm)') && C.ratesCsv(list).includes("'=x"), 'units in the heading; a formula-like name is made plain');
+const HEADING = 'Use,Rule,ACH (1/h),Per person (L/s),Per area (L/s/m²),Area per person (m²)';
+let c = C.readRatesCsv(HEADING.replaceAll(',', ';') + '\r\nStudio;people;0;7,5;0,5;4\r\n');
+ok(c.ok && c.rows.Studio.perPersonLps === 7.5 && c.rows.Studio.perM2Lps === 0.5, 'semicolon file with decimal commas', JSON.stringify(c));
+c = C.readRatesCsv(HEADING + '\nStudio,people,0,"7,5",0.5,4\n\n');
+ok(c.ok && c.rows.Studio.perPersonLps === 7.5, 'quoted decimal comma in a comma file', JSON.stringify(c));
+for (const [bad, why] of [['B,people,0,ten,0,0', 'number'], ['B,people,0,-1,0,0', 'negative'], ['B,sometimes,0,1,0,0', 'rule'], ['B,people,0,1', 'columns'], [',people,0,1,0,0', 'name'], ['a,people,0,1,0,0', 'twice'], ['B,people,0,7,5,0,0', 'columns'], ['"B,people,0,1,0,0', 'quote']]) {
+  const res = C.readRatesCsv(HEADING + '\nA,ach,1,0,0,0\n' + bad + '\nZ,ach,1,0,0,0\n');
+  ok(!res.ok && res.line === 3 && res.reason === why, 'bad third line: ' + why, JSON.stringify(res));
+}
+ok(C.readRatesCsv('A,ach,1,0,0,0\n').reason === 'heading' && C.readRatesCsv(HEADING + '\n').reason === 'empty', 'no heading, or no rows');
+const mg = C.mergeRates({ all: list.all, Classroom: { mode: 'ach', ach: 2 } }, C.readRatesCsv(HEADING + '\nAll rooms,ach,1,0,0,0\nclassroom,ach,3,0,0,0\nOffice,ach,1,0,0,0\n', { allNames: ['All rooms'] }).rows);
+ok(mg.changed === 1 && mg.added === 1 && mg.rates.Classroom.ach === 3 && mg.rates.Office && !mg.rates.classroom, 'merge: 1 changed, 1 added, same name any case', JSON.stringify(mg));
+// MW.1418: the gap rule
+ok(V.ruleGap(null) === 'missing' && V.ruleGap({ mode: 'ach', ach: 0, perPersonLps: 5 }) === 'zero' && V.ruleGap({ mode: 'people', ach: 9, areaPerPersonM2: 5 }) === 'zero' && V.ruleGap(ach2) === null && V.ruleGap(pp) === null, 'gap rule');
+let g = V.rows([{ ...room, use: 'all', saidUse: 'Lab', noRow: true }], { all: ach2 }, []).rows[0];
+ok(g.notes.includes('vent.norow') && g.saidUse === 'Lab' && near(g.needLps, 33.3333, 1e-3), 'no row for the use: All rooms for the number, marked', JSON.stringify(g));
+g = V.rows([{ ...room, use: 'office' }], { office: { mode: 'ach', ach: 0 } }, []).rows[0];
+ok(g.notes.includes('vent.norate') && g.needLps === 0, 'all rates zero: marked', JSON.stringify(g));
+// MW.1547: return air, the balance and the two findings of rooms with exhaust
+{
+  const office = { ...room, id: 'of', name: 'Office', use: 'office' }, corr = { ...room, id: 'co', name: 'Corridor', poly: sq(5000, 0, 5000, 4000) }, wc = { ...room, id: 'wc', name: 'Toilet', wet: true, poly: sq(10000, 0, 5000, 4000) };
+  const at = (id, x, lps, system) => term(id, [x, 2000], lps, system, { name: id });
+  const run = (T, o) => V.rows([office, corr, wc], { all: ach2 }, T, o);
+  const wcOf = (T, o) => run(T, o).rows[2];
+  let x = wcOf([at('ex', 12000, 25, 'exhaust')]);
+  ok(x.balance === 'in' && near(x.balanceLps, -25, 1e-9) && !x.findings.length && x.exhaustRoom, '1547a: draws in 25, no finding', JSON.stringify(x));
+  x = wcOf([at('ex', 12000, 25, 'exhaust'), at('grille', 12000, 20, 'return')]);
+  ok(x.findings.join() === 'return' && x.returnLps === 20 && x.exhaustLps === 25 && x.supplyLps === 0 && x.air.filter((a) => a.kind === 'return')[0].name === 'grille', '1547b: the return grille finding names the grille', JSON.stringify(x));
+  x = wcOf([at('s', 12000, 40, 'supply'), at('ex', 12000, 25, 'exhaust')]);
+  ok(x.findings.join() === 'surplus' && x.balance === 'out' && near(x.balanceLps, 15, 1e-9), '1547c: surplus 15', JSON.stringify(x));
+  x = wcOf([at('s', 12000, 26, 'supply'), at('ex', 12000, 25, 'exhaust')]);
+  ok(x.balance === 'even' && !x.findings.length, '1547d: even', JSON.stringify(x));
+  let y = run([at('s', 2000, 50, 'supply'), at('r', 2000, 50, 'return')]).rows[0];
+  ok(y.balance === 'even' && !y.findings.length && !y.exhaustRoom && y.returnLps === 50 && y.supplyLps === 50 && y.exhaustLps === 0, '1547e: office with return: even, no finding', JSON.stringify(y));
+  x = wcOf([]);
+  ok(x.notes.includes('vent.noexhaust') && !x.findings.length && x.balance === 'even', '1547: a wet room with no exhaust terminal gets a note only', JSON.stringify(x));
+  x = wcOf([at('grille', 12000, 20, 'return')]);
+  ok(x.findings.join() === 'return' && x.notes.includes('vent.noexhaust'), '1547: by use, a room with exhaust even with no exhaust terminal');
+  ok(run([at('s', 2000, 30, 'supply'), at('ex', 2000, 10, 'exhaust')]).rows[0].findings.join() === 'surplus', '1547: an exhaust terminal makes any room one with exhaust');
+  const T = [at('s', 2000, 50, 'supply'), at('r', 2000, 45, 'return'), at('c', 7000, 30, 'supply'), at('ex', 12000, 25, 'exhaust'), at('far', 90000, 9, 'return')];
+  const v = run(T), L = v.totals.levels.L0;
+  ok(L.supply === 80 && L.ret === 45 && L.exhaust === 25 && L.balance === 10 && v.totals.ret === 45 && v.totals.balance === 10 && !v.outsideTerminals.includes('far'), '1547f: level and building totals add up', JSON.stringify(v.totals));
+  ok(V.balance(1000, 0, 940, 5).state === 'out' && V.balance(1000, 0, 960, 5).state === 'even' && V.balance(1000, 0, 940, 10).state === 'even' && V.balance(10, 0, 5, 0).state === 'even', '1547: tolerance: the larger of 5 L/s and the percentage');
+}
 console.log('ventilation-need: ' + pass + ' passed, ' + fail + ' failed');
 if (fail) process.exitCode = 1;

@@ -28,11 +28,14 @@
  *     or a defined tag's name, Set.Property, or a bare property / quantity name (quantity sets first)
  *   {{schedule <key or set-up name>}} {{specification}}   0.10 BK.47: fields other modules give (doc-fields.js): a model schedule in the
  *                                         office layout, the project's specification; only outside an each
+ *   {{text <name>}}                       a title or standing text from a text pack (doc-textpack.js), in the chosen language; [?text name] when
+ *                                         there is none. A pack text is Markdown; {{fields}} inside it are not read.
  *   \{{ prints {{ . A field that cannot be read prints [?…] and adds a warning.
  *
  *   docSource({ ixs: [ix…], defs, units, unitMm, project, file, date, calc }) → src     units { length, area, volume } symbols
  *   projectUnits(api, mid) → { length, area, volume }                               from IfcUnitAssignment
- *   render(template, src, { decimals }) → { markdown, blocks, warnings: [{ key, fill }] }
+ *   render(template, src, { decimals, texts, lang }) → { markdown, blocks, warnings: [{ key, fill }], missingText: [name] }
+ *     texts: a pack's Map<name, Map<lang, string>>; lang: the language of {{text}}, {{date}} and numbers (none: as written by the model)
  *   parseMarkdown(md) → blocks: { t: 'h', level, runs } | { t: 'p', runs } | { t: 'ul' | 'ol', items: [runs] } | { t: 'quote', runs }
  *     | { t: 'table', head: [runs], rows: [[runs]], align: ['l' | 'r' | 'c'] } | { t: 'hr' }; runs [{ s, b?, i?, code? }]
  *   plainText(runs) → text
@@ -223,12 +226,17 @@ function parseTemplate(text, warn) {
 /** Text from the model put into Markdown: the characters that would change it are escaped. */
 export const esc = (v) => String(v ?? '').replace(/\r?\n/g, ' ').replace(/([\\*_`|#[\]])/g, '\\$1');
 
-export function render(template, src, { decimals = 2 } = {}) {
+export function render(template, src, { decimals = 2, texts = null, lang = '' } = {}) {
   const warnings = [];
   const seen = new Set();
   const warn = (x) => { const k = x.key + JSON.stringify(x.fill); if (!seen.has(k)) { seen.add(k); warnings.push(x); } };
   const tree = parseTemplate(String(template ?? '').slice(0, LIMITS.template), warn);
-  const fmtNum = (n, fixed) => (typeof n !== 'number' ? String(n) : fixed ? n.toFixed(decimals) : String(Number(n.toFixed(Math.max(decimals, 3)))));
+  const missingText = new Set();
+  const loc = localeOf(lang);
+  let asWritten = 0;   // inside a {{#calc}} block the calc engine reads the numbers, so they stay as written
+  const digits = (n, min, max) => (loc && !asWritten ? new Intl.NumberFormat(loc, { useGrouping: false, minimumFractionDigits: min, maximumFractionDigits: max, numberingSystem: 'latn' }).format(n) : null);
+  const fixedNum = (n, places) => digits(n, places, places) ?? n.toFixed(places);
+  const fmtNum = (n, fixed) => (typeof n !== 'number' ? String(n) : fixed ? fixedNum(n, decimals) : digits(n, 0, Math.max(decimals, 3)) ?? String(Number(n.toFixed(Math.max(decimals, 3)))));
   const show = (v) => (typeof v === 'number' ? fmtNum(v, false) : String(v));
   const withUnit = (n, u) => fmtNum(n, true) + (u ? ' ' + u : '');
   const missing = (s) => '[?' + esc(s) + ']';
@@ -265,7 +273,9 @@ export function render(template, src, { decimals = 2 } = {}) {
     if (!eng) { warn(w('sx.su889.warn.calcengine')); return missing('calc'); }
     const title = n.s.trim();
     const sheet = eng.addSheet({ id: 'doc', title: title || 'Calculation' }).id;   // i18n-ignore: the engine's own sheet name
+    asWritten++;
     const body = run(n.body, ctx), shown = [];
+    asWritten--;
     for (const raw of body.split(/\r?\n/)) {
       const line = raw.trim();
       if (!line) continue;
@@ -303,6 +313,7 @@ export function render(template, src, { decimals = 2 } = {}) {
   }
 
   function field(s, ctx) {
+    if (s.trim().toLowerCase() === 'text') return named(s, ctx);
     const sec = sections(s);
     const head = sec.head || [];
     const cmd = (head[0]?.w || '').toLowerCase();
@@ -317,7 +328,14 @@ export function render(template, src, { decimals = 2 } = {}) {
         return esc(src.project?.[k] ?? '');
       }
       case 'file': return esc(src.file);
-      case 'date': return esc(src.date);
+      case 'date': return esc(loc && !asWritten ? dateIn(src.date, loc) : src.date);
+      case 'text': {
+        if (!rest.length) break;
+        const name = join(rest);
+        const v = texts?.get(name)?.get(lang);
+        if (v === undefined) { missingText.add(name); return missing('text ' + name); }
+        return v.replace(/\r\n?/g, '\n');   // Markdown as written; what it prints is not read again, so braces in it are no fields
+      }
       case 'n': return ctx.el ? String(ctx.n) : missing(s);
       case 'value': return ctx.group ? (ctx.group.value === '' ? esc(ctx.t?.none ?? '—') : esc(show(ctx.group.value))) : missing(s);
       case 'count': return String(rest.length || sec.where ? select(src, sub, scope, warn).length : scope.length);
@@ -361,7 +379,7 @@ export function render(template, src, { decimals = 2 } = {}) {
         const sum = () => { let v = prod(); while (toks[i] === '+' || toks[i] === '-') { const o = toks[i++], r = prod(); v = o === '+' ? v + r : v - r; } return v; };
         const v = sum();
         if (bad || i < toks.length || !Number.isFinite(v)) { warn(w('sx.su889.warn.unknown', { text: s })); return missing(s); }
-        return esc((places === null ? fmtNum(v, true) : v.toFixed(places)) + (unit ? ' ' + unit : ''));
+        return esc((places === null ? fmtNum(v, true) : fixedNum(v, places)) + (unit ? ' ' + unit : ''));
       }
       case 'sum':
       case 'qty': {
@@ -394,7 +412,14 @@ export function render(template, src, { decimals = 2 } = {}) {
         if (!rows.length) return '\n\n' + esc(ctx.t?.empty ?? '—') + '\n\n';
         return table(names.map((n, i) => esc(fs[i]?.label || n) + (fs[i] && nums[i] && unitOf(src, fs[i]) ? ' (' + esc(unitOf(src, fs[i])) + ')' : '')), rows, nums.map((x) => (x ? 'r' : 'l')));
       }
-      default: {
+      default: return named(s, ctx);
+    }
+    return named(s, ctx);
+  }
+  /** A field that is not a command: inside an each, a property of the element; else a field another module gives. */
+  function named(s, ctx) {
+    const head = sections(s).head || [];
+    const cmd = (head[0]?.w || '').toLowerCase(), rest = head.slice(1);
         if (ctx.el) {
           const f = BUILTIN[cmd] ? { id: BUILTIN[cmd] } : resolveField(src, s, [ctx.el]);
           if (f) { const v = valueOf(src, ctx.el, f); return esc(show(f.id === 'cls' ? String(v).replace(/^Ifc/, '') : v)); }
@@ -403,8 +428,6 @@ export function render(template, src, { decimals = 2 } = {}) {
         if (!ctx.el && typeof src.fields?.[cmd] === 'function') { let md = null; try { md = src.fields[cmd](join(rest)); } catch (e) { md = null; } if (typeof md === 'string') return md; }
         warn(w('sx.su889.warn.unknown', { text: s }));
         return missing(s);
-      }
-    }
   }
 
   let size = 0;
@@ -414,7 +437,10 @@ export function render(template, src, { decimals = 2 } = {}) {
       if (size > LIMITS.output) { warn(w('sx.su889.warn.toolong')); break; }
       let piece = '';
       if (n.t === 'text') piece = n.s;
-      else if (n.t === 'field') piece = field(n.s, ctx);
+      else if (n.t === 'field') {
+        piece = field(n.s, ctx);
+        if (/^\s*text\s/i.test(n.s) && /^\s*\|/.test(out.slice(out.lastIndexOf('\n') + 1))) piece = piece.replace(/\s*\n\s*/g, ' ').replace(/(?<!\\)\|/g, '\\|');   // in a table row a pack text stays in its cell
+      }
       else if (n.t === 'calc') piece = calcBlock(n, ctx);
       else if (n.t === 'each') {
         const sec = sections(n.s);
@@ -436,7 +462,16 @@ export function render(template, src, { decimals = 2 } = {}) {
     return out;
   }
   const markdown = run(tree, { els: src.els, group: null, el: null, t: {} }).replace(/\n{3,}/g, '\n\n').trim() + '\n';
-  return { markdown, blocks: parseMarkdown(markdown), warnings };
+  return { markdown, blocks: parseMarkdown(markdown), warnings, missingText: [...missingText] };
+}
+/** The language code Intl can format for, else '' (numbers and the date then stay as they are). */
+function localeOf(lang) {
+  try { return lang && Intl.DateTimeFormat.supportedLocalesOf([lang]).length ? lang : ''; } catch (e) { return ''; }
+}
+/** '2026-10-27' written the way of a language; anything else as it is. */
+function dateIn(date, loc) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T12:00:00Z') : null;
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(loc, { timeZone: 'UTC', calendar: 'gregory', numberingSystem: 'latn' }).format(d) : date;
 }
 
 // ------------------------------------------------------------------------------------------------ Markdown → blocks

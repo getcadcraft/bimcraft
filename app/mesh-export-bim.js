@@ -5,7 +5,7 @@
  *
  *   gatherMesh(entries, { matrixOf, isOut(key, cls) → reason | null, spaces, lift, maxTriangles, progress }) → Promise<{ elements, report }>
  *       entries = the federated models [{ mi, ifc, model, name, visible }]; matrixOf(mi) = viewer.modelMatrix.
- *       elements = [{ key, group, positions (metres, Y up, welded), parts: [{ material, color, alpha, indices }] }]
+ *       elements = [{ key, group, level, positions (metres, Y up, welded), parts: [{ material, color, alpha, indices }] }]
  *   objFiles(elements, { base, unit: 'm' | 'mm', up: 'y' | 'z' }) → { obj, mtl, materials }
  *   objZip(elements, opts) → { bytes, materials }     base.obj + base.mtl in a stored zip
  *   stlFile(elements, { scale }) → { bytes, triangles, size: [x, y, z] mm }    one mesh, millimetres, Z up, divided by the scale
@@ -62,7 +62,7 @@ export async function gatherMesh(entries, { matrixOf = () => null, isOut = () =>
   }
   if (triangles > maxTriangles) throw Object.assign(new Error('too many triangles'), { code: 'too_big', triangles, max: maxTriangles });
   const elements = [], used = new Map();
-  const report = { elements: 0, triangles: 0, collapsed: 0 };
+  const report = { elements: 0, triangles: 0, collapsed: 0, lift };
   let done = 0;
   for (const { e, key, cls, parts } of taken) {
     const P = matrixOf(e.mi) || ID, keyBase = e.model.keyBase || 0;
@@ -96,7 +96,10 @@ export async function gatherMesh(entries, { matrixOf = () => null, isOut = () =>
       }
     }
     const kept = [...sets.values()].filter((s) => s.indices.length);
-    if (kept.length) { elements.push({ key, group, positions, parts: kept }); report.elements++; }
+    // MW.1681: the storey the 3D view files the element under, for the tree of a U3D file (null = none; several models: the model's name too)
+    const sid = parts[0].bt.storey, storey = (e.model.storeys || []).find((s) => s.id === sid)?.name;
+    const level = storey ? (shown.length > 1 && e.name ? e.name + ' / ' + storey : String(storey)) : null;
+    if (kept.length) { elements.push({ key, group, level, positions, parts: kept }); report.elements++; }
     if (++done % 200 === 0) { progress(done, taken.length); await new Promise((r) => setTimeout(r, 0)); }
   }
   return { elements, report };

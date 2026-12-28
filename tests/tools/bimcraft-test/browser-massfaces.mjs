@@ -19,6 +19,8 @@ const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
+// MW.1008 may ask about rooms not enclosed before a save: save all the same
+const saveNow = async (name) => { const wait = page.waitForEvent('download', { timeout: 60000 }); wait.catch(() => {}); await page.evaluate(() => document.querySelector('[data-save]').click()); const any = page.getByRole('button', { name: 'Save anyway' }); await any.waitFor({ timeout: 5000 }).then(() => any.click()).catch(() => {}); const file = path.join(os.tmpdir(), name); await (await wait).saveAs(file); return file; };
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const browser = await launch({ webgl: true });
@@ -150,8 +152,7 @@ try {
     const r1 = await visibleSide(); await page.keyboard.down('Control'); await press(r1.f); await to(r1.f); await page.mouse.up(); await page.keyboard.up('Control'); await done();
     await on(); const r2 = await faceAt(0, 'top'); await press(r2); await to(r2); await page.mouse.up(); await done();
     const kept = await mass();
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.querySelector('[data-save]').click())]);
-    const file = path.join(os.tmpdir(), 'mw594-saved.ifc'); await dl.saveAs(file);
+    const file = await saveNow('mw594-saved.ifc');
     await page.setInputFiles('[data-file]', file); await page.waitForTimeout(3000); await rebuilt(); await settled();
     await page.evaluate(() => { const d = document.querySelector('[data-eg58-details]'); d.open = true; window.bimcraftMassOptions.render(); });
     const back = await mass();
@@ -234,8 +235,7 @@ try {
   ok(maxX(m3.floors) === maxX(m1.floors) + 2000 && maxX(m3.roofs) === maxX(m1.roofs) + 2000 && maxX(m3.walls.map((x) => x.box)) > maxX(m1.walls.map((x) => x.box)) + 1900 && m3.plan.every((x) => x === 'same'), 'wall, floor and roof edges moved 2 m', [maxX(m1.floors), maxX(m3.floors), maxX(m3.roofs)]);
   await shot('mw694-updated');
   console.log('== 7. save, reopen: the link is kept');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.querySelector('[data-save]').click())]);
-  const saved = path.join(os.tmpdir(), 'mw694-saved.ifc'); await dl.saveAs(saved);
+  const saved = await saveNow('mw694-saved.ifc');
   await page.setInputFiles('[data-file]', saved); await page.waitForTimeout(3000); await rebuilt(); await settled();
   await reveal(); await page.waitForSelector('[data-massopt-row]');
   const m4 = await els();

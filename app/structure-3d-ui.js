@@ -18,6 +18,7 @@ export function mountStructure3d(ctx) {
   function apply(next) {
     const v = ST.viewer, ed = ST.editor;
     if (!v || ST.mode !== 'ifc' || !ed) { status(t('lb.structure.3d.need')); return false; }
+    if (ST.servicesView?.on()) { status(t('svc.structure')); return false; }   // MW.1704: Structure waits while the Services view is on
     if (next === 'off') {
       if (mode !== 'off') { v.vis.showAll(); v.applyVisibility(); ctx.treeView?.sync?.(); ctx.syncVis?.(); }
       mode = 'off'; sync(); status(t('lb.structure.3d.off')); return true;

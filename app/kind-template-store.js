@@ -22,6 +22,7 @@ import { normHand } from './hand-lines.js';
 import { cleanSpec } from './view-looks.js';
 import { cleanLook, cleanTime } from './looks3d.js';
 import { normSpec } from './explode.js';
+import { encodeServices, decodeServices } from './services-row.js';   // MW.1704
 import { encodeCrop, decodeCrop } from './cloud-crop.js';
 
 export const KIND_PSET = 'CadCraft_KindTemplates', REFS_PSET = 'CadCraft_ViewTemplateRefs';
@@ -30,8 +31,8 @@ export const KINDS = ['rcp', 'elevation', 'section', '3d'];
 export const TEMPLATE_KEYS = Object.freeze({
   plan: Object.freeze(['cut', 'top', 'bottom', 'depth', 'hidden', 'scale', 'detail', 'stairs', 'display', 'turn', 'phase', 'hand']),   // views-model.js keeps these itself
   rcp: Object.freeze(['cut', 'top', 'scale', 'detail', 'hidden', 'display', 'underlay', 'turn', 'hand', 'look']),
-  elevation: Object.freeze(['detail', 'scale', 'crop', 'depthCue', 'display', 'designChoice', 'phase', 'hand', 'look']),
-  section: Object.freeze(['detail', 'scale', 'crop', 'cutPriority', 'depthCue', 'display', 'designChoice', 'phase', 'hand', 'look']),
+  elevation: Object.freeze(['detail', 'scale', 'crop', 'depthCue', 'display', 'designChoice', 'phase', 'hand', 'look', 'noSheetRef']),
+  section: Object.freeze(['detail', 'scale', 'crop', 'cutPriority', 'depthCue', 'display', 'designChoice', 'phase', 'hand', 'look', 'noSheetRef']),
   '3d': Object.freeze(['look', 'phase', 'explode', 'designChoice', 'crop']),
 });
 const fin = (x, d) => (Number.isFinite(Number(x)) ? Number(x) : d);
@@ -52,12 +53,13 @@ function cleanKey(kind, key, s) {
     case 'turn': return cleanTurn(s.turn);
     case 'crop': return kind === '3d' ? cloudBox(s.crop) : box(s.crop);
     case 'cutPriority': return s.cutPriority !== false;
+    case 'noSheetRef': return s.noSheetRef === true;   // MW.1486: callout tags of this view do not name the sheet
     case 'depthCue': return cleanCue(s.depthCue);
     case 'designChoice': return cleanChoice(s.designChoice) || {};
     case 'phase': return { view: cleanPhaseView(s.phase?.view), pale: s.phase?.pale === true && cleanPhaseView(s.phase?.view) !== 'all' };
     case 'hand': return normHand(s.hand) || null;
     case 'look':
-      if (kind === '3d') return { look: cleanLook(s.look?.look), time: cleanTime(s.look?.time ?? 12) };
+      if (kind === '3d') return { look: cleanLook(s.look?.look), time: cleanTime(s.look?.time ?? 12), ...(s.look?.soft === true ? { soft: true } : {}) };   // MW.1805: Soft shading (only when on)
       return cleanSpec(s.look);
     case 'explode': return s.explode && normSpec(s.explode).pct > 0 ? normSpec(s.explode) : null;
     default: return undefined;
@@ -67,6 +69,9 @@ export function cleanSettings(kind, s) {
   const out = {}, src = s && typeof s === 'object' ? s : {};
   if (!KINDS.includes(kind)) return out;
   for (const key of TEMPLATE_KEYS[kind]) out[key] = cleanKey(kind, key, src);
+  // MW.1704: a 3D template made while the Services view was on carries it (only then: older templates read as before)
+  const sv = kind === '3d' && src.services ? decodeServices(encodeServices(src.services)) : null;
+  if (sv) out.services = sv;
   return out;
 }
 /** Does the template set this key for a follower? (A crop, line style or look it does not have stays the view's own.) */
@@ -118,7 +123,7 @@ export function followedAll(w) {
 export function overlayProjected(own, t) {
   if (!t) return own;
   const s = t.settings, out = { ...own };
-  for (const key of ['detail', 'scale', 'cutPriority', 'depthCue', 'designChoice']) if (sets(t, key)) out[key] = s[key];
+  for (const key of ['detail', 'scale', 'cutPriority', 'depthCue', 'designChoice', 'noSheetRef']) if (sets(t, key)) out[key] = s[key];
   if (sets(t, 'crop')) out.crop = s.crop;
   if (sets(t, 'display')) out.display = { byElement: own.display?.byElement || {}, byCategory: s.display.byCategory || {} };
   if (sets(t, 'phase')) { out.phase = s.phase.view; out.pale = s.phase.pale; }
@@ -129,9 +134,11 @@ export function overlayView3d(view, templates) {
   const t = view?.template ? templates.find((x) => x.name === view.template && x.kind === '3d') : null;
   if (!t) return view;
   const s = t.settings, out = { ...view, look: s.look.look, time: s.look.time };
+  delete out.soft; if (s.look.soft) out.soft = true;   // MW.1805
   delete out.phase; delete out.pale; delete out.explode; delete out.designChoice;
   if (s.phase.view !== 'all') { out.phase = s.phase.view; if (s.phase.pale) out.pale = true; }
   if (s.explode) out.explode = s.explode;
+  if (s.services) out.services = s.services;
   if (Object.keys(s.designChoice).length) out.designChoice = s.designChoice;
   if (s.crop) out.crop = s.crop;
   return out;

@@ -8,6 +8,7 @@
  *   Pinned elements and elements of another (linked) model stay, and the status line names them.
  * The step is kept in localStorage bimcraft.nudge { step (mm) }. Test hook: window.bimcraftNudge.
  */
+import { tagArrange } from './tag-arrange-ui.js';   // MW.1706
 import { ARROWS, BURST_MS, DEFAULT_STEP, SHIFT_TIMES, okStep, planStep, groundStep, nudgeRun } from './nudge.js';
 import { ModelWriter } from './model-write.js';
 import { moveElements } from './model-modify.js';
@@ -82,6 +83,7 @@ export function mountNudge(A, { selected, gridSel }) {
     if (!list.length && !grids.length && burst && (A.S.busy || A.S.reloading)) ({ list, grids } = burst);
     const linked = foreign();
     if (!list.length && !grids.length) {
+      if (where === 'plan' && tagArrange()?.nudge(key, times)) return true;   // MW.1706: picked tags move one paper millimeter (Shift: ten)
       // doors, windows, rooms and the like are picked: say why nothing moved. Nothing picked: the key is not ours.
       if (linked.length) { A.host.status(t('model.nudge.linked', { names: names(linked) }), true); return true; }
       if (!A.host.viewer()?.selection?.size) return false;

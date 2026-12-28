@@ -9,11 +9,13 @@
  *   sunHoursSection(host, ctx) → [elements]    ctx = the Daylight tab's (gathered(), render(), busy(on))
  *   host.viewer() / host.place([x, y, z] mm) are optional (the 3D overlay).
  */
+import { boxReader } from './model-units.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { siteOf, roomGrid } from './daylight-bim-sky.js';
 import { SKY } from './daylight-bim-sky-ui.js';
 import { DEFAULTS, blockersOf, siteGrid, runDay, runYear, pointsCsv, monthDates } from './sun-hours.js';
+import { glassPlates } from './curtain-panes.js';   // MW.1634: the sun passes a curtain system's glass panes
 
 const KEY = 'bimcraft.sunhours';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -111,8 +113,8 @@ export function sunHoursSection(host, ctx) {
   const sel = (k, opts, on) => el('select', { className: 'bc-input fa-input', 'data-sh-in': k, onchange: (ev) => { on(ev.target.value); save(); ctx.render(); } },
     ...opts.map(([v, text]) => { const o = el('option', { value: String(v) }, text); if (String(v) === String(SH[k])) o.selected = true; return o; }));
   const num = (k, step, lo, hi) => el('label', { className: 'fa-field' }, el('span', {}, t('sh.in.' + k)),
-    el('input', { type: 'number', step, min: String(lo), max: String(hi), className: 'bc-input fa-input', value: String(SH[k]), 'data-sh-in': k,
-      onchange: (ev) => { const x = Number(ev.target.value); if (Number.isFinite(x) && x >= lo && x <= hi) { SH[k] = x; save(); } else ev.target.value = String(SH[k]); } }));
+    el('input', { type: k === 'spacing' ? 'text' : 'number', step, min: String(lo), max: String(hi), className: 'bc-input fa-input', value: String(SH[k]), 'data-sh-in': k,
+      onchange: (ev) => { const r = k === 'spacing' && ev.target.value.trim() !== '' ? boxReader(t)(ev.target.value, 'm') : null; if (r && r.ok) ev.target.value = String(Math.round(r.value * 1e6) / 1e6); const x = Number(ev.target.value); if (Number.isFinite(x) && x >= lo && x <= hi) { SH[k] = x; save(); } else ev.target.value = String(SH[k]); } }));
 
   function groupsNow() {
     const out = [];
@@ -134,7 +136,7 @@ export function sunHoursSection(host, ctx) {
     const groups = groupsNow();
     if (!groups.some((x) => x.points.length)) { host.status(t('sh.no-points'), true); return; }
     SH.running = true; SH.stop = false; SH.result = null; ctx.busy(true); ctx.render();
-    const blockers = blockersOf(g.prods);
+    const blockers = blockersOf(g.prods, e?.api ? glassPlates(e.api, e.mid) : null);
     const hooks = { stopped: () => SH.stop, tick: async (d, n) => { const msg = t('sh.working', { p: Math.round((d / n) * 100) }); SH.progress = msg; const p = document.querySelector('[data-sh-progress]'); if (p) p.textContent = msg; host.status(msg); await new Promise((r) => setTimeout(r, 0)); } };
     try {
       const date = '2026-' + SH.date;

@@ -8,8 +8,9 @@
  *   rule  = { mode: 'people' | 'ach', perPersonLps, perM2Lps, areaPerPersonM2, ach }
  *   room  = { id, name, level, use, areaM2, volumeM3, people?, poly: [[x,y]…] (model units, mm) }
  *   need(room, rule) → { lps, people, notes: [key…] }
- *   terminalsIn(rooms, terminals) → Map room id → { supply: lps, outside: lps, exhaust: lps }; outside = terminals outside every room
- *   rows(rooms, rules, terminals) → one row per room, + totals
+ *   terminalsIn(rooms, terminals) → { by: Map room id → { supply, exhaust, ret, ids, air: [{ id, name, lps, kind }] }, outside: ids of terminals outside every room }
+ *   balance(supply, return, exhaust, pct) → { lps, tolLps, state: 'in' | 'even' | 'out' }   (MW.1547)
+ *   rows(rooms, rules, terminals, { balancePct }) → one row per room, + totals. room.wet = the room's use is one with exhaust (ventilation-model.js says)
  *   ductRows(segs, limits) → one row per duct run with its air speed against the limit of its system kind
  */
 export const DEFAULT_TABLE_KEY = 'all';
@@ -34,6 +35,12 @@ export function need(room, rule) {
   return { lps, people, notes };
 }
 
+/** MW.1418: does a rates row say any need at all? 'missing' = no row; 'zero' = every rate its rule works with is 0 or empty; else null. */
+export function ruleGap(rule) {
+  if (!rule) return 'missing';
+  return (rule.mode === 'ach' ? num(rule.ach) : num(rule.perPersonLps) + num(rule.perM2Lps)) > 0 ? null : 'zero';
+}
+
 /** Even-odd test. A point on the outline counts as inside (so a terminal on a wall belongs to a room). */
 export function inside(p, poly) {
   const n = poly?.length || 0;
@@ -52,19 +59,21 @@ const kindOf = (system) => (system === 'exhaust' || system === 'return' ? 'exhau
 /**
  * terminal = { id, p: [x,y], level, lps, system, neck?: [x,y] }. By the terminal's point inside the room outline on its level; on a boundary
  * (inside two rooms) the room its neck points into if the neck is known, else the first room (a case the test names as untested).
- * Return systems are not counted as exhaust: only 'exhaust'. A return grille takes room air back to the handler and brings none in.
+ * Return systems are not counted as exhaust: only 'exhaust'. A return grille takes room air back to the handler and brings none in,
+ * so it is kept apart (`ret`, MW.1547) and never added to supply or exhaust; one outside every room is not listed.
  */
 export function terminalsIn(rooms, terminals) {
-  const by = new Map(rooms.map((r) => [r.id, { supply: 0, exhaust: 0, ids: [] }])), outside = [];
+  const by = new Map(rooms.map((r) => [r.id, { supply: 0, exhaust: 0, ret: 0, ids: [], air: [] }])), outside = [];
   for (const t of terminals || []) {
     const sys = String(t.system || 'supply');
-    if (sys === 'return') continue;
     const hits = rooms.filter((r) => (r.level == null || t.level == null || r.level === t.level) && inside(t.p, r.poly));
     let room = hits[0];
     if (hits.length > 1 && t.neck) room = hits.find((r) => inside(t.neck, r.poly) && !inside(t.p, r.poly)) || hits.find((r) => inside(t.neck, r.poly)) || room;
-    if (!room) { outside.push(t.id); continue; }
-    const o = by.get(room.id);
-    o[kindOf(sys)] += num(t.lps);
+    if (!room) { if (sys !== 'return') outside.push(t.id); continue; }
+    const o = by.get(room.id), kind = sys === 'return' ? 'return' : kindOf(sys);
+    if (num(t.lps) > 0) o.air.push({ id: t.id, name: t.name || '', lps: num(t.lps), kind });
+    if (kind === 'return') { o.ret += num(t.lps); continue; }
+    o[kind] += num(t.lps);
     o.ids.push(t.id);
   }
   return { by, outside };
@@ -72,22 +81,38 @@ export function terminalsIn(rooms, terminals) {
 /** supplied(room, terminals) → { supply, exhaust } for one room (the others in `rooms` decide a boundary terminal). */
 export function supplied(room, terminals, rooms = [room]) { const r = terminalsIn(rooms, terminals).by.get(room.id); return { supply: r.supply, exhaust: r.exhaust }; }
 
+/** MW.1547: a room's balance is called even within this many L/s, or within the tolerance (%) of its largest figure, whichever is larger. */
+export const EVEN_LPS = 5;
+export const DEFAULT_BALANCE_PCT = 5;
+/** supply - return - exhaust. 'in' = it draws that much transfer air from its neighbors; 'out' = it pushes that much out to them. */
+export function balance(supply, ret, exhaust, pct = DEFAULT_BALANCE_PCT) {
+  const lps = supply - ret - exhaust, tolLps = Math.max(EVEN_LPS, (num(pct) / 100) * Math.max(supply, ret, exhaust));
+  return { lps, tolLps, state: Math.abs(lps) <= tolLps + 1e-9 ? 'even' : lps < 0 ? 'in' : 'out' };
+}
+
 const R = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
-export function rows(rooms, rules, terminals) {
+export function rows(rooms, rules, terminals, { balancePct = DEFAULT_BALANCE_PCT } = {}) {
   const T = terminalsIn(rooms, terminals), out = [];
   for (const room of rooms) {
     const rule = rules?.[room.use] || rules?.[DEFAULT_TABLE_KEY] || null, n = need(room, rule), s = T.by.get(room.id);
+    // MW.1418: a use with no row still takes All rooms for the number, but says so; a row with nothing typed says that
+    if (room.noRow) n.notes.push('vent.norow'); else if (ruleGap(rule) === 'zero') n.notes.push('vent.norate');
     const gap = n.lps - s.supply, short = gap > 1e-9 && R(gap, 2) > 0;   // Short by the whole need when no terminal (supply 0)
     const vol = num(room.volumeM3);
+    // MW.1547: a room with exhaust has an exhaust terminal with airflow, or a use that calls for one; only such a room can have the two findings
+    const bal = balance(s.supply, s.ret, s.exhaust, balancePct), exhaustRoom = s.exhaust > 0 || !!room.wet;
+    if (room.wet && !(s.exhaust > 0)) n.notes.push('vent.noexhaust');
+    const findings = exhaustRoom ? [...(s.ret > 0 ? ['return'] : []), ...(bal.state === 'out' ? ['surplus'] : [])] : [];
     out.push({
-      id: room.id, name: room.name, level: room.level, use: room.use || DEFAULT_TABLE_KEY, areaM2: num(room.areaM2), volumeM3: vol, people: n.people,
+      id: room.id, name: room.name, level: room.level, use: room.use || DEFAULT_TABLE_KEY, saidUse: room.saidUse || '', areaM2: num(room.areaM2), volumeM3: vol, people: n.people,
       needLps: n.lps, supplyLps: s.supply, exhaustLps: s.exhaust, achReached: vol > 0 ? (s.supply * 3.6) / vol : null,
       meets: !short, shortLps: short ? gap : 0, notes: n.notes, terminals: s.ids,
+      returnLps: s.ret, balanceLps: bal.lps, balance: bal.state, exhaustRoom, findings, air: s.air,
     });
   }
   const sum = (f, a = out) => a.reduce((t, r) => t + f(r), 0), levels = {};
-  for (const r of out) { const l = (levels[r.level ?? ''] ||= { need: 0, supply: 0, exhaust: 0 }); l.need += r.needLps; l.supply += r.supplyLps; l.exhaust += r.exhaustLps; }
-  return { rows: out, outsideTerminals: T.outside, totals: { need: sum((r) => r.needLps), supply: sum((r) => r.supplyLps), exhaust: sum((r) => r.exhaustLps), short: out.filter((r) => !r.meets).length, levels } };
+  for (const r of out) { const l = (levels[r.level ?? ''] ||= { need: 0, supply: 0, exhaust: 0, ret: 0, balance: 0 }); l.need += r.needLps; l.supply += r.supplyLps; l.exhaust += r.exhaustLps; l.ret += r.returnLps; l.balance += r.balanceLps; }
+  return { rows: out, outsideTerminals: T.outside, totals: { need: sum((r) => r.needLps), supply: sum((r) => r.supplyLps), exhaust: sum((r) => r.exhaustLps), ret: sum((r) => r.returnLps), balance: sum((r) => r.balanceLps), short: out.filter((r) => !r.meets).length, levels } };
 }
 
 /**

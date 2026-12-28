@@ -41,6 +41,6 @@ A foundation is saved as an IFC element assembly ("Foundation") made of a footin
 - Move, add or delete walls and the foundation under them is made again; draw walls on the level above and the footings below widen for the extra story.
 - {{key:Delete}} removes a picked foundation with all its parts.
 - With the site's ground in the model (see [The site's ground, the building pad and paving](topic:terrain)), stem walls and crawlspace footings step down with it in 8" steps.
-- Footings under interior walls are not made yet.
+- Footings under interior walls are not made with the foundation. In the lab build (0.17) you can draw one yourself with {{ui:Build}} › {{ui:Strip footing}} and {{ui:Under a wall}} (see [Strip footings](topic:footings-and-piles#strip-footings)).
 - Pads under columns, pile caps and piles are placed with {{ui:Build}} › {{ui:Footing}}; the strip footing here stops where a pad takes over, and its top can be set (see [Pad footings, pile caps and piles](topic:footings-and-piles)).
 - The strip footing has a type (IfcFootingType, STRIP_FOOTING) and Pset_FootingCommon, so it can be filtered and scheduled.

@@ -18,6 +18,8 @@
  *   line, cross), 'perp' (the foot of the perpendicular from `from` on a wall line), and whatever an element's module adds as ctx.feats
  *   [{ p, kind: 'end' | 'mid' | 'centre' | 'edge' }] (columns, doors and windows, drafting lines, beams, floors). Which kinds are on, the angle step
  *   (when the caller passes no `step`) and the length step (when the setting is not Automatic) come from snap-core.js current(): defaults = as before.
+ *   ctx.wallLines(w) (MW.1711, the Wall tool only): the lines of a wall to catch, with their preference; the result then has `what`, the
+ *   line's name for the snap mark. Without it every other tool gets exactly the targets it got before.
  *   closesChain(points, p, tol) → true when p is back on the chain's first point (a room closes)
  *   loopSide(points) → 'right' | 'left': where the outside is for walls drawn along this closed loop (anticlockwise
  *   loop: outside on the right)
@@ -42,16 +44,25 @@ const nearSeg = (p, a, b, tol) => {
   const s = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
   return Math.hypot(p[0] - a[0] - dx * s, p[1] - a[1] - dy * s) <= tol;
 };
-/** A wall's lines as segments: centre line and both faces (a grid line: just itself). */
-function segsOf(list) {
+/**
+ * A wall's lines, as offsets to the left of its centre line: centre line and both faces (a grid line: just itself). MW.1711: the wall
+ * tools, and only they, pass ctx.wallLines(w) → [{ off, pref, what, mid, anchor }] (wall-snap.js): core and layer lines too, each with
+ * its order of preference and the name the snap mark shows.
+ */
+const PLAIN = [{ off: 0 }];
+const linesOf = (w, wallLines, faces = w.t > 0) => (w.grid ? PLAIN : wallLines ? wallLines(w) : faces ? [{ off: 0 }, { off: w.t / 2 }, { off: -w.t / 2 }] : PLAIN);
+/** Those lines as segments. */
+function segsOf(list, wallLines) {
   const out = [];
   for (const w of list) {
     const L = dist(w.a, w.b); if (!L) continue;
     const n = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L];
-    for (const off of w.grid ? [0] : (w.t > 0 ? [0, w.t / 2, -w.t / 2] : [0])) out.push({ a: [w.a[0] + n[0] * off, w.a[1] + n[1] * off], b: [w.b[0] + n[0] * off, w.b[1] + n[1] * off], w });
+    for (const l of linesOf(w, wallLines)) out.push({ a: [w.a[0] + n[0] * l.off, w.a[1] + n[1] * l.off], b: [w.b[0] + n[0] * l.off, w.b[1] + n[1] * l.off], w, pref: w.grid ? undefined : l.pref, what: l.what, mid: l.mid });
   }
   return out;
 }
+/** The better of two targets of one rank: the preferred line first, then the nearer. */
+const better = (pref, d, cur) => !cur || pref < cur.pref || (pref === cur.pref && d < cur.d);
 
 export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, step, round = 0, align = false, turn = activeTurn() } = {}) {   // turn (MW.246): ortho, steps and alignment follow the page's axes
   // 0.13 FX.884: a drawing under the plan hands only what lies within reach (model-underlay.js underlayIndex): its lines count as grid lines do
@@ -65,7 +76,25 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
   let best = null;
   const anchors = [];
   const offer = (q, kind, rank, wall, always = false) => { if (!always && !kindOn(kind)) return; if (align && kind === 'end') anchors.push(q); const d = dist(p, q); if (d <= tol && (!best || rank < best.rank || (rank === best.rank && d < best.d))) best = { p: q, kind, rank, d, wall }; };
+  // MW.1711: among the wall targets of one rank the preferred line wins, then the nearer; the winner then competes as any target does
+  const WL = ctx.wallLines, wallBest = new Map();
+  const offerW = (q, kind, rank, wall, pref, what, anchor = false) => {
+    if (!kindOn(kind)) return;
+    if (align && anchor && kind === 'end') anchors.push(q);
+    const d = dist(p, q);
+    if (d <= tol && better(pref, d, wallBest.get(rank))) wallBest.set(rank, { p: q, kind, rank, d, pref, wall, what });
+  };
   for (const w of walls) {
+    if (WL && !w.grid) {
+      const L = dist(w.a, w.b); if (!L) continue;
+      const n = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L];
+      for (const l of WL(w)) {
+        const a = [w.a[0] + n[0] * l.off, w.a[1] + n[1] * l.off], b = [w.b[0] + n[0] * l.off, w.b[1] + n[1] * l.off];
+        offerW(a, 'end', 0, w, l.pref, l.what, l.anchor); offerW(b, 'end', 0, w, l.pref, l.what, l.anchor);
+        offerW([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 'mid', 1, w, l.pref, l.mid);
+      }
+      continue;
+    }
     offer(w.a, 'end', 0, w); offer(w.b, 'end', 0, w);
     offer([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], 'mid', 1, w);
     // the face corners at each end
@@ -81,13 +110,16 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
   for (const f of ctx.feats || []) offer(f.p, f.kind, RANK[f.kind] ?? 0.6, f.wall || null);   // 0.12.2 FX.718: columns, doors and windows, lines, beams, floors
   // 0.12.2 FX.718: where two wall lines (centre lines, faces) or a wall and a grid line cross; the foot of the perpendicular from the last point
   if (kindOn('int') || (from && kindOn('perp'))) {
-    const segs = segsOf([...walls, ...lines]).filter((sg) => nearSeg(p, sg.a, sg.b, tol));   // a crossing or a foot within reach is on a line within reach
+    const segs = segsOf([...walls, ...lines], WL).filter((sg) => nearSeg(p, sg.a, sg.b, tol));   // a crossing or a foot within reach is on a line within reach
     if (kindOn('int')) {
       const near = segs;
       for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
         if (near[i].w === near[j].w || (near[i].w.src !== undefined && near[i].w.src === near[j].w.src)) continue;   // one polyline of an underlay does not cross itself
         const q = segCross(near[i].a, near[i].b, near[j].a, near[j].b);
-        if (q) offer(q, 'int', RANK.int, near[i].w.grid ? null : near[i].w);
+        if (!q) continue;
+        const l = (near[i].pref ?? 9) <= (near[j].pref ?? 9) ? near[i] : near[j];
+        if (WL && l.pref !== undefined) offerW(q, 'int', RANK.int, near[i].w.grid ? near[j].w : near[i].w, l.pref, l.what);
+        else offer(q, 'int', RANK.int, near[i].w.grid ? null : near[i].w);
       }
     }
     if (from && kindOn('perp')) {
@@ -97,13 +129,20 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
         if (s0 <= 1e-6 || s0 >= L - 1e-6) continue;   // the foot must lie on the wall itself
         const q = [sg.a[0] + u[0] * s0, sg.a[1] + u[1] * s0];
         if (dist(q, from) < 1) continue;   // the last point is on this line already
-        offer(q, 'perp', RANK.perp, sg.w.grid ? null : sg.w);
+        if (WL && sg.pref !== undefined) offerW(q, 'perp', RANK.perp, sg.w, sg.pref, sg.what);
+        else offer(q, 'perp', RANK.perp, sg.w.grid ? null : sg.w);
       }
     }
   }
   // a point cloud's slice (0.6 DF.22): the scanned point nearest the pointer, after ends and middles
   if (ctx.nearest) { const q = ctx.nearest(p, tol); if (q) offer(q, 'cloud', 2, null); }
-  if (best) return { p: best.p, kind: best.kind, wall: best.wall };
+  // a wall face fitted through that slice: catches ahead of a single point, unless the point under the pointer stands clear of the face (more than 40 mm)
+  if (ctx.faceAt) {
+    const f = ctx.faceAt(p, tol), q = f && ctx.nearest?.(p, tol);
+    if (f && !(q && f.off(q) > 40 && dist(p, q) < f.d)) offer(f.p, 'scanface', RANK.scanface, null);
+  }
+  for (const c of wallBest.values()) if (!best || c.rank < best.rank || (c.rank === best.rank && c.d < best.d)) best = c;
+  if (best) return { p: best.p, kind: best.kind, wall: best.wall, ...(best.what ? { what: best.what } : {}) };
   // Alignment is opt-in: other tools keep their existing snap priorities.
   const alignment = (q, dir = null) => {
     let hit = null;
@@ -135,17 +174,17 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
         const dir = [Math.cos(ang * D2R), Math.sin(ang * D2R)];
         let hit = null;
         for (const w of kindOn('on') ? [...walls, ...lines] : []) {
-          for (const off of w.grid ? [0] : [0, w.t / 2, -w.t / 2]) {
+          for (const { off, pref = 0, what } of linesOf(w, WL, true)) {
             const L = dist(w.a, w.b); if (!L) continue;
             const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
             const a = [w.a[0] + n[0] * off, w.a[1] + n[1] * off];
             const c = dir[0] * u[1] - dir[1] * u[0];
             if (Math.abs(c) < 1e-9) continue;
             const s = ((a[0] - from[0]) * u[1] - (a[1] - from[1]) * u[0]) / c, tt = ((a[0] - from[0]) * dir[1] - (a[1] - from[1]) * dir[0]) / c;
-            if (s > 1 && tt >= -1 && tt <= L + 1 && Math.abs(s - l) <= tol && (!hit || Math.abs(s - l) < Math.abs(hit.s - l))) hit = { s, w };
+            if (s > 1 && tt >= -1 && tt <= L + 1 && Math.abs(s - l) <= tol && better(pref, Math.abs(s - l), hit)) hit = { s, w, pref, d: Math.abs(s - l), what };
           }
         }
-        if (hit) return { p: [from[0] + dir[0] * hit.s, from[1] + dir[1] * hit.s], kind: 'on', angle: ang, wall: hit.w.grid ? undefined : hit.w };
+        if (hit) return { p: [from[0] + dir[0] * hit.s, from[1] + dir[1] * hit.s], kind: 'on', angle: ang, wall: hit.w.grid ? undefined : hit.w, ...(hit.what ? { what: hit.what } : {}) };
         const aligned = align && alignment(p, dir);
         if (aligned) return { ...aligned, angle: ang };
         if (round > 0) l = Math.max(round, Math.round(l / round) * round);
@@ -158,14 +197,14 @@ export function snapPoint(p, ctx = {}, { tol = 150, from = null, ortho = false, 
   for (const w of kindOn('on') ? [...walls, ...lines] : []) {
     const L = dist(w.a, w.b); if (!L) continue;
     const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
-    for (const off of w.grid ? [0] : [0, w.t / 2, -w.t / 2]) {
+    for (const { off, pref = 0, what } of linesOf(w, WL, true)) {
       const a = [w.a[0] + n[0] * off, w.a[1] + n[1] * off];
       const s = Math.max(0, Math.min(L, (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]));
       const q = [a[0] + u[0] * s, a[1] + u[1] * s], d = dist(p, q);
-      if (d <= tol * 0.6 && (!on || d < on.d)) on = { p: q, d, w };
+      if (d <= tol * 0.6 && better(pref, d, on)) on = { p: q, d, w, pref, what };
     }
   }
-  if (on) return { p: on.p, kind: 'on', wall: on.w.grid ? undefined : on.w };
+  if (on) return { p: on.p, kind: 'on', wall: on.w.grid ? undefined : on.w, ...(on.what ? { what: on.what } : {}) };
   const aligned = align && alignment(p);
   if (aligned) return aligned;
   if (from && round > 0) {

@@ -83,7 +83,7 @@ const outerLayers = (layers) => {
 export function surfaceOf(mat) {
   if (!mat || !isSurfacePattern(mat.surfacePattern)) return null;
   if (isPatKey(mat.surfacePattern) && !mat.surfaceLines) return null;
-  return { pattern: mat.surfacePattern, lines: mat.surfaceLines || null, mult: mat.surfaceScale > 0 ? mat.surfaceScale : 1, color: /^#[0-9a-f]{6}$/i.test(mat.surfaceColor || '') ? mat.surfaceColor : '#333333', material: mat.id };
+  return { pattern: mat.surfacePattern, lines: mat.surfaceLines || null, mult: mat.surfaceScale > 0 ? mat.surfaceScale : 1, color: /^#[0-9a-f]{6}$/i.test(mat.surfaceColor || '') ? mat.surfaceColor : '#333333', material: mat.id, name: mat.name };
 }
 /**
  * The elements of a model whose outer layer's material has a surface pattern: key (keyBase + element id) → spec
@@ -165,7 +165,7 @@ export function surfaceView({ view, surfaces, dir, right, scale, visible, X, Y, 
       const R0 = spec.kind === 'wall' ? [spec.a[0], spec.a[1], spec.z0] : lo, { e1, e2 } = g.frame;
       const place = spec.place?.[g.side] || null, { k, fam } = familiesFor(g.sf, scale);
       if (!fam.length) continue;
-      const entry = { key: v.key, guid: spec.guid, side: g.side, color: g.sf.color, pattern: g.sf.pattern, segs: [], loops: [],
+      const entry = { key: v.key, guid: spec.guid, side: g.side, color: g.sf.color, pattern: g.sf.pattern, name: g.sf.name, fam, segs: [], loops: [],
         plane: { N: g.N.map((x) => round(x, 6)), c: round(g.c, 4), e1, e2, R: R0, dir: [dir[0], dir[1]] }, at: place || { origin: [0, 0], angle: 0 } };
       for (const { t, P } of g.tris) {
         if (total > MAX_SEGS) break;

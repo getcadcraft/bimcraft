@@ -68,6 +68,16 @@ export function setRoomUse(guid, use) {
   });
 }
 
+/** MW.1418: one use on many rooms (spaces) as ONE undo step, written as setRoomUse writes it. */
+export function setRoomsUse(guids, use) {
+  return op((w) => {
+    const list = guids.map((g) => w.byGuid(g));
+    if (!list.length || list.some((id) => !id)) throw Object.assign(new Error('takedown.err.noroom'), { key: 'takedown.err.noroom' });
+    for (const id of list) w.upsertPset(id, USE_PSET, [['OccupancyType', 'IFCLABEL', txt(use)]]);
+    return { id: list[0], ids: list, made: new Map() };
+  });
+}
+
 export function readTakedownInput(W, api, mid) {
   const w = new ModelWriter(W, api, mid);
   const levels = readLevels(w);

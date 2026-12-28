@@ -97,11 +97,13 @@ ok(edgeAngle([0, 0], [1000, 1000]) === 45, 'edge angle for a picked edge');
 {
   const { setCad, cadFile } = await imp('plan-cad.js');
   const { readDwg } = await imp('dwg/read.js');
-  const { readDxf } = await import(pathToFileURL(path.join(app, '../../cadcraft/dev/dxf.js')));
+  const CAD_DXF = path.join(app, '../../cadcraft/dev/dxf.js'), haveCad = fs.existsSync(CAD_DXF);   // not in a one-app clone (npm test)
+  if (!haveCad) console.log('  note cadcraft/dev is not here (a one-app clone): reading the DXF back is skipped');
+  const { readDxf } = haveCad ? await import(pathToFileURL(CAD_DXF)) : {};
   const view = { ...run(north, place), scale: 50 };
   const model = setCad({ plans: [], elevations: [{ title: 'North', view }] }, { units: 'mm' });
   ok(model.blocks.some((bl) => bl.entities.some((e) => e.type === 'HATCH' && !e.solid && Math.abs(e.angle - 30 * Math.PI / 180) < 1e-9)), 'model: a pattern hatch at angle 30');
-  for (const fmt of ['dxf', 'dwg']) {
+  for (const fmt of haveCad ? ['dxf', 'dwg'] : ['dwg']) {
     const f = cadFile(model, fmt), r = fmt === 'dwg' ? readDwg(f.bytes) : readDxf(new TextDecoder().decode(f.bytes));
     if (fmt === 'dwg') {
       const h = r.blocks.find((bl) => /^\*model_space$/i.test(bl.name)).entities.find((e) => e.type === 'HATCH' && !e.solid);

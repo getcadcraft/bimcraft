@@ -106,10 +106,12 @@ export function spaceSchedule(ix, model, { keys = null } = {}) {
   const first = (fs, id) => { for (const f of fs) { const v = ix.value(f.id, id); if (typeof v === 'number') return v; } return undefined; };
   const rows = ids.map((id) => {
     const sh = shapes.get(kb + id), a = first(areaF, id), v = first(volF, id);
+    // FX.1388: a round room with no stated figures is measured from its true circle, not the drawn mesh
+    const round = (a === undefined || v === undefined) && sh ? model.exactRound?.(id) : null;
     return { key: kb + id, number: ix.value('name', id) ?? '', name: ix.value('longname', id) ?? '', storey: ix.value('storey', id) ?? '',
       // measured from float32 vertices: kept to 0.0001 m² / m³ (no more digits are real)
-      area: a !== undefined ? a : sh ? Number(sh.area.toFixed(4)) : '', areaFrom: a !== undefined ? 'file' : sh ? 'shape' : '',
-      volume: v !== undefined ? v : sh ? Number(sh.volume.toFixed(4)) : '', volumeFrom: v !== undefined ? 'file' : sh ? 'shape' : '' };
+      area: a !== undefined ? a : sh ? Number((round?.plan > 0 ? round.plan : sh.area).toFixed(4)) : '', areaFrom: a !== undefined ? 'file' : sh ? 'shape' : '',
+      volume: v !== undefined ? v : sh ? Number((round?.volume > 0 ? round.volume : sh.volume).toFixed(4)) : '', volumeFrom: v !== undefined ? 'file' : sh ? 'shape' : '' };
   });
   rows.sort((x, y) => cmp(x.storey, y.storey) || cmp(x.number, y.number));
   const sum = (f) => tidy(rows.reduce((s, r) => s + (typeof r[f] === 'number' ? r[f] : 0), 0));
@@ -117,7 +119,7 @@ export function spaceSchedule(ix, model, { keys = null } = {}) {
 }
 
 /** CSV: group columns, Count, one column per sum (+ "<sum> left out" when some elements had no value), a total row. */
-export function totalsCsv(res, { label = (f) => f, countLabel = 'Count', totalLabel = 'Total', leftOut = (h) => h + ' (left out)' } = {}) {   // i18n-ignore: defaults; the page passes translated words
+export function totalsTable(res, { label = (f) => f, countLabel = 'Count', totalLabel = 'Total', leftOut = (h) => h + ' (left out)' } = {}) {   // i18n-ignore: defaults; the page passes translated words
   const gaps = res.sum.map((_, i) => res.total.counted[i] < res.total.count);
   const head = [...res.groupBy.map(label), countLabel];
   res.sum.forEach((f, i) => { head.push(label(f)); if (gaps[i]) head.push(leftOut(label(f))); });
@@ -126,8 +128,11 @@ export function totalsCsv(res, { label = (f) => f, countLabel = 'Count', totalLa
     res.sum.forEach((_, i) => { a.push(r.sums[i]); if (gaps[i]) a.push(r.count - r.counted[i]); });
     return a;
   };
-  const lines = [head, ...res.rows.map((r) => line(r.values, r)), line([totalLabel, ...res.groupBy.slice(1).map(() => '')], res.total)];
-  return lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n';
+  return { head, rows: [...res.rows.map((r) => line(r.values, r)), line([totalLabel, ...res.groupBy.slice(1).map(() => '')], res.total)] };
+}
+export function totalsCsv(res, words) {
+  const tt = totalsTable(res, words);
+  return tableCsv(tt.head, tt.rows);
 }
 
 /** Number fields, quantity sets first (Qto_*, BaseQuantities), then the rest by name. */

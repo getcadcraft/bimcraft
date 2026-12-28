@@ -11,7 +11,10 @@
  *   weld(mesh, tol)                → {positions, indices, colors, degenerate}: corners within tol merged, triangles that
  *                                    collapse (two corners the same, or no area) dropped and counted
  *   printCheck(mesh, opts)         → the report below; opts {tol (mm, 1e-4), bed: [x, y, z] mm | null,
- *                                    overhang: degrees from vertical that print without support (45), maxTests (4e6)}
+ *                                    overhang: degrees from vertical that print without support (45), maxTests (4e6),
+ *                                    faces: also return overhangFaces (indices into the given mesh's triangles that are summed as needing support)}
+ *   supportAngle(v)                  a typed support angle, 20 to 80 with one decimal, or null
+ *   supportOf(rep, angle)            the report of a faces:true check at another angle: overhang warning, area and faces again, nothing else redone
  *   stlBinary(mesh, header)        binary STL (triangles as given, normals from the winding)
  *   threeMF(mesh, {name, app, extra})     3MF core: one object, millimetres, colours (when the mesh has them) as one
  *                                  basematerials group; a stored zip
@@ -52,7 +55,7 @@ export function meshFromTriangles(tris) {
   return groups ? { positions, indices, colors, groups } : { positions, indices, colors };
 }
 
-export function weld(mesh, tol = 1e-4) {
+export function weld(mesh, tol = 1e-4, { from = false } = {}) {
   const P = mesh.positions, I = mesh.indices, nIn = P.length / 3;
   // cells 4 × tol wide, hashed to numbers (a clash only costs a comparison); a corner looks in the next cell only
   // when it lies within tol of that side
@@ -82,7 +85,7 @@ export function weld(mesh, tol = 1e-4) {
     remap[i] = found;
   }
   const positions = new Float64Array(out);
-  const idx = [], cols = mesh.colors ? [] : null, grp = mesh.groups ? [] : null;
+  const idx = [], cols = mesh.colors ? [] : null, grp = mesh.groups ? [] : null, src = from ? [] : null;
   let degenerate = 0;
   const area2 = tol * tol * 1e-2;
   for (let t = 0; t < I.length / 3; t++) {
@@ -91,10 +94,11 @@ export function weld(mesh, tol = 1e-4) {
     const n = triNormal(positions, a, b, c);
     if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] <= area2 * area2) { degenerate++; continue; }
     idx.push(a, b, c);
+    if (src) src.push(t);
     if (cols) cols.push(mesh.colors[t] || null);
     if (grp) grp.push(mesh.groups[t]);
   }
-  return { positions, indices: new Uint32Array(idx), colors: cols && cols.some(Boolean) ? cols : null, ...(grp ? { groups: Int32Array.from(grp) } : {}), degenerate };
+  return { positions, indices: new Uint32Array(idx), colors: cols && cols.some(Boolean) ? cols : null, ...(grp ? { groups: Int32Array.from(grp) } : {}), ...(src ? { from: Int32Array.from(src) } : {}), degenerate };
 }
 
 function triNormal(P, a, b, c) {
@@ -105,12 +109,12 @@ function triNormal(P, a, b, c) {
 
 // ---------------------------------------------------------------- the check
 
-export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxTests = 4e6, progress = null, cancelled = null } = {}) {
+export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxTests = 4e6, progress = null, cancelled = null, faces = false } = {}) {
   // FX.641: progress(fraction 0..1, stage 'weld'|'edges'|'shape'|'cross') and cancelled() → true (throws code 'cancelled'), both
   // optional: a worker job reports how far a big model's check has got and can be stopped
   const step = (f, stage) => { if (cancelled?.()) throw Object.assign(new Error('cancelled'), { code: 'cancelled' }); progress?.(f, stage); };
   step(0, 'weld');
-  const mesh = weld(meshIn, tol);
+  const mesh = weld(meshIn, tol, { from: faces });
   step(0.1, 'edges');
   const P = mesh.positions, I = mesh.indices, nt = I.length / 3, nv = P.length / 3;
   const rep = {
@@ -165,7 +169,6 @@ export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxT
   // volume and area per shell; overhangs; bed contact
   step(0.25, 'shape');
   const vol = new Float64Array(rep.shells);
-  const cosLimit = Math.cos((90 - overhang) * Math.PI / 180);   // a face whose normal points down more steeply than this needs support
   const zTol = Math.max(tol * 10, 1e-6 * Math.max(...rep.size, 1));
   for (let t = 0; t < nt; t++) {
     const a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2];
@@ -174,11 +177,11 @@ export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxT
     vol[shellOf[t]] += (P[a * 3] * (P[b * 3 + 1] * P[c * 3 + 2] - P[b * 3 + 2] * P[c * 3 + 1])
       - P[a * 3 + 1] * (P[b * 3] * P[c * 3 + 2] - P[b * 3 + 2] * P[c * 3])
       + P[a * 3 + 2] * (P[b * 3] * P[c * 3 + 1] - P[b * 3 + 1] * P[c * 3])) / 6;
-    const nz = l ? n[2] / l : 0;
-    const onBed = Math.abs(P[a * 3 + 2] - lo[2]) <= zTol && Math.abs(P[b * 3 + 2] - lo[2]) <= zTol && Math.abs(P[c * 3 + 2] - lo[2]) <= zTol;
-    if (onBed && nz < -0.999) rep.bedArea += area;
-    else if (nz < -cosLimit) rep.overhangArea += area;
+    if (onBed(P, a, b, c, lo[2], zTol) && (l ? n[2] / l : 0) < -0.999) rep.bedArea += area;
   }
+  const support = overhanging(mesh, lo[2], zTol, overhang);
+  rep.overhangArea = support.area;
+  if (faces) { rep.overhangFaces = support.faces; rep.zTol = zTol; }
   // a closed shell with negative volume is inside out, unless it is a hollow inside another shell (then it is right)
   const inv = [];
   let tested = 0;
@@ -222,10 +225,44 @@ export function printCheck(meshIn, { tol = 1e-4, bed = null, overhang = 45, maxT
     if (!fit(rep.size, bed) && !fit([rep.size[1], rep.size[0], rep.size[2]], bed)) rep.warnings.push({ kind: 'bed', size: rep.size, bed });
   }
   if (rep.bedArea <= 0) rep.warnings.push({ kind: 'nobase' });
-  if (rep.overhangArea > 0.01 * rep.area) rep.warnings.push({ kind: 'overhang', area: rep.overhangArea, share: rep.overhangArea / rep.area, angle: overhang });
+  const over = overhangWarning(rep, overhang);
+  if (over) rep.warnings.push(over);
   if (rep.degenerate) rep.warnings.push({ kind: 'degenerate', n: rep.degenerate });
   if (!rep.checked) rep.warnings.push({ kind: 'unchecked' });
   return rep;
+}
+
+const onBed = (P, a, b, c, z0, zTol) => Math.abs(P[a * 3 + 2] - z0) <= zTol && Math.abs(P[b * 3 + 2] - z0) <= zTol && Math.abs(P[c * 3 + 2] - z0) <= zTol;
+
+/** The triangles that need support at this angle from upright: their area, and their indices in the mesh that was welded (when the weld kept them). */
+function overhanging(mesh, z0, zTol, angle) {
+  const P = mesh.positions, I = mesh.indices, faces = [];
+  const cosLimit = Math.cos((90 - angle) * Math.PI / 180);   // a face whose normal points down more steeply than this needs support
+  let area = 0;
+  for (let t = 0; t < I.length / 3; t++) {
+    const a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2];
+    const n = triNormal(P, a, b, c), l = Math.hypot(n[0], n[1], n[2]), nz = l ? n[2] / l : 0;
+    if (nz < -0.999 && onBed(P, a, b, c, z0, zTol)) continue;   // flat on the bed: carried by it
+    if (nz < -cosLimit) { area += l / 2; faces.push(mesh.from ? mesh.from[t] : t); }
+  }
+  return { area, faces };
+}
+const overhangWarning = (rep, angle) => (rep.overhangArea > 0.01 * rep.area ? { kind: 'overhang', area: rep.overhangArea, share: rep.overhangArea / rep.area, angle } : null);
+
+/** A typed support angle: 20 to 80 degrees from upright, whole or with one decimal; null when it is not that. */
+export function supportAngle(v) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 20 && n <= 80 && Math.abs(n * 10 - Math.round(n * 10)) < 1e-9 ? Math.round(n * 10) / 10 : null;
+}
+
+/** A report made with faces: true, judged at another angle. Only the overhang figures and its warning change; the input is left alone. */
+export function supportOf(rep, angle) {
+  if (!rep.overhangFaces) return rep;
+  const s = overhanging(rep.mesh, rep.min[2], rep.zTol, angle);
+  const out = { ...rep, overhangArea: s.area, overhangFaces: s.faces, warnings: rep.warnings.filter((w) => w.kind !== 'overhang') };
+  const w = overhangWarning(out, angle);
+  if (w) { const at = out.warnings.findIndex((x) => x.kind === 'degenerate' || x.kind === 'unchecked'); out.warnings.splice(at < 0 ? out.warnings.length : at, 0, w); }
+  return out;
 }
 
 function selfIntersections(P, I, nt, shellOf, size, maxTests, step = null) {
@@ -528,45 +565,107 @@ function modifierConfig(family, mods, model, name) {
     + ' </object>\n</config>\n' };
 }
 
+/** MW.1359: a filament per body (`slots`): the object settings of both families, so each program finds its own file. */
+function bodyConfigs(bodies, mods, name, together = false) {   // together (MW.1761): the bodies are components of one object
+  const head = '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n', meta = (tag, k, v) => `${tag} key="${k}" value="${xmlEsc(String(v))}"/>\n`;
+  const modRows = (q) => [['name', q.name || 'region']];
+  const orcaPart = (id, subtype, rows) => `  <part id="${id}" subtype="${subtype}">\n` + rows.map(([k, v]) => meta('   <metadata', k, v)).join('') + '  </part>\n';
+  const orcaObject = (id, nm, slot, parts) => ` <object id="${id}">\n` + meta('  <metadata', 'name', nm) + meta('  <metadata', 'extruder', slot + 1) + parts + ' </object>\n';
+  const orcaBody = (b, id) => orcaPart(id, 'normal_part', [['name', b.name], ['extruder', b.slot + 1]]);
+  const orca = mods.length || together
+    ? orcaObject(bodies.length + mods.length + 2, name, bodies[0].slot, bodies.map((b, i) => orcaBody(b, i + 2)).join('') + mods.map((q, i) => orcaPart(bodies.length + i + 2, 'modifier_part', [...modRows(q), ['wall_loops', q.walls], ['sparse_infill_density', q.infill + '%']])).join(''))
+    : bodies.map((b, i) => orcaObject(i + 2, b.name, b.slot, orcaBody(b, i + 2))).join('');
+  let first = 0;
+  const volume = (count, rows) => { const out = `  <volume firstid="${first}" lastid="${first + count - 1}">\n` + rows.map(([k, v]) => meta('   <metadata type="volume"', k, v)).join('') + '  </volume>\n'; first += count; return out; };
+  const prusaObject = (id, nm, slot, volumes) => ` <object id="${id}" instances_count="1">\n` + meta('  <metadata type="object"', 'name', nm) + meta('  <metadata type="object"', 'extruder', slot + 1) + volumes + ' </object>\n';
+  const prusaBody = (b) => volume(b.count, [['name', b.name], ['volume_type', 'ModelPart'], ['extruder', b.slot + 1]]);
+  const prusa = mods.length || together
+    ? prusaObject(mods.length ? 2 : bodies.length + 2, name, bodies[0].slot, bodies.map(prusaBody).join('') + mods.map((q) => volume(q.mesh.indices.length / 3, [...modRows(q), ['volume_type', 'ParameterModifier'], ['modifier', 1], ['perimeters', q.walls], ['fill_density', q.infill + '%']])).join(''))
+    : bodies.map((b, i) => { first = 0; return prusaObject(i + 2, b.name, b.slot, prusaBody(b)); }).join('');
+  return [{ name: 'Metadata/model_settings.config', data: head + orca + '</config>\n' }, { name: 'Metadata/Slic3r_PE_model.config', data: head + prusa + '</config>\n' }];
+}
+
 /**
  * objects [{ name, mesh }] (0.14 MW.319): one named object each, ALL colors of the file in ONE basematerials group; an object of one color gets
  * pid/pindex, one of several keeps pid/p1 on its triangles. colorNames { '#rrggbb': 'Red' } name the bases (default the hex);
  * mergeTo (2 to 16) merges close colors down first; oneColor writes no color at all.
+ * MW.1446: colorMap { from: to } moves colors after the merge (to the person's own spools); colorNames and filaments are keyed by `to`.
+ * MW.1359: supports [{ object (index), tris: Uint32Array, mode: 'enforce' | 'block' }] marks those triangles for a slicer's supports;
+ * slots { list: [{ color, name }] (one per filament), objects: [slot of each object], tris: [Int32Array | null] } gives every object its
+ * filament (modifiers then work with several objects too); finish(parts, objectIds) → parts has the last word on the Metadata parts.
  */
-export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], objects = null, colorNames = null, mergeTo = 0, oneColor = false, modifiers = null, filaments = null } = {}) {
-  const mods = !(objects && objects.length) && modifiers?.list?.length ? modifiers.list.filter((m) => m?.mesh?.indices?.length) : [];
+export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], objects = null, colorNames = null, mergeTo = 0, oneColor = false, modifiers = null, filaments = null, supports = null, slots = null, finish = null, colorMap = null, unit = 'mm', together = false } = {}) {
+  // 0.16 MW.1714: unit 'm' or 'in' writes the numbers in that unit and names it (the print files of the app stay millimeters)
+  if (unit === 'm' || unit === 'in') {
+    const k1 = unit === 'm' ? 0.001 : 1 / 25.4, sc = (m) => (m ? { ...m, positions: Array.from(m.positions, (v) => v * k1) } : m);
+    mesh = sc(mesh);
+    if (objects) objects = objects.map((o) => ({ ...o, mesh: sc(o.mesh) }));
+    if (modifiers?.list) modifiers = { ...modifiers, list: modifiers.list.map((m) => ({ ...m, mesh: sc(m.mesh) })) };
+  }
+  const mods = (!(objects && objects.length) || slots) && modifiers?.list?.length ? modifiers.list.filter((m) => m?.mesh?.indices?.length) : [];
   const family = mods.length ? (modifiers.family === 'orca' ? 'orca' : 'prusa') : null;
   const legacy = !(objects && objects.length);
-  const list = legacy ? [{ name, mesh }] : objects.map((o, i) => ({ name: o.name || (name + ' ' + (i + 1)), mesh: o.mesh }));
-  const colsOf = (m) => (!oneColor && Array.isArray(m.colors) && m.colors.some(Boolean) ? m.colors : null);
+  let list = legacy ? [{ name, mesh }] : objects.map((o, i) => ({ name: o.name || (name + ' ' + (i + 1)), mesh: o.mesh }));
+  // MW.1359: per object and triangle, the support digit and the filament
+  const marks = list.map((o) => (supports?.length ? new Array(o.mesh.indices.length / 3).fill('') : null));
+  for (const x of supports || []) { const m = marks[x.object || 0]; if (m) for (const t of x.tris) if (t < m.length) m[t] = x.mode === 'block' ? '8' : '4'; }
+  let slotTris = slots ? list.map((o, n) => Array.from({ length: o.mesh.indices.length / 3 }, (_, t) => slots.tris?.[n]?.[t] ?? slots.objects[n] ?? 0)) : null;
+  const bodies = slots ? list.map((o, n) => ({ name: o.name, count: o.mesh.indices.length / 3, slot: slots.objects[n] ?? 0 })) : null;
+  if (family === 'prusa' && list.length > 1) {   // this family keeps bodies and modifiers as runs of one mesh's triangles
+    const positions = [], indices = [];
+    for (const o of list) { const base = positions.length / 3; for (const v of o.mesh.positions) positions.push(v); for (const i of o.mesh.indices) indices.push(i + base); }
+    list = [{ name, mesh: { positions, indices } }];
+    marks.splice(0, marks.length, supports?.length ? marks.flatMap((m) => m) : null);
+    if (slotTris) slotTris = [slotTris.flat()];
+  }
+  const colsOf = (m) => (!slots && !oneColor && Array.isArray(m.colors) && m.colors.some(Boolean) ? m.colors : null);
   const counts = new Map();
   for (const o of list) { const c = colsOf(o.mesh); if (c) for (const x of c) { const k = colorKey(x); counts.set(k, (counts.get(k) || 0) + 1); } }
   const merged = mergeTo >= 1 && counts.size > mergeTo ? mergeColors([...counts].map(([color, n]) => ({ color, n })), mergeTo) : null;
-  const fin = (x) => { const k = colorKey(x); return merged ? merged.get(k) : k; };
+  const fin = (x) => { const k = colorKey(x), m = merged ? merged.get(k) : k; return colorMap?.[m] || m; };
   const palette = [], pidx = new Map();
   const used = new Map();
   for (const o of list) { const c = colsOf(o.mesh); if (c) for (const x of c) { const k = fin(x); used.set(k, (used.get(k) || 0) + 1); } }
   // 0.15 MW.746: the materials are listed in filament-number order (filamentSlots); a number nothing uses still takes its place
-  const { slots, at: slotOf } = filamentSlots([...used].map(([color, n]) => ({ color, n })), filaments);
-  slots.forEach((c, i) => { palette.push(c); });
+  const { slots: numbered, at: slotOf } = filamentSlots([...used].map(([color, n]) => ({ color, n })), filaments);
+  numbered.forEach((c, i) => { palette.push(c); });
   for (const [c, i] of slotOf) pidx.set(c, i);
+  const bases = slots ? slots.list.map((f) => ({ color: colorKey(f.color), name: f.name })) : palette.map((c, i) => ({ color: c, name: c ? (colorNames && colorNames[c]) || c : `unused filament ${i + 1}` }));   // i18n-ignore: written into the file
+  // 0.16 MW.1761: an object may carry `alpha` (0.1 to 1, see-through): it gets a material of its own color with that alpha
+  const alphaOf = list.length === (objects?.length || 0) ? list.map((o, n) => (objects[n].alpha < 1 ? objects[n].alpha : 1)) : list.map(() => 1);
+  const seeBase = (at, a) => {
+    const color = (at === null ? '#C8C8C8' : bases[at].color || '#C8C8C8').slice(0, 7), name = at === null ? color : bases[at].name;
+    const hex = color + Math.round(a * 255).toString(16).padStart(2, '0');
+    const had = bases.findIndex((b) => b.color === hex && b.name === name);
+    return had >= 0 ? had : bases.push({ color: hex, name }) - 1;
+  };
+  const seen = list.map((o, n) => {
+    const a = alphaOf[n], nt = o.mesh.indices.length / 3;
+    if (!(a < 1)) return null;
+    const cols = colsOf(o.mesh), at = slotTris ? slotTris[n] : cols ? Array.from({ length: nt }, (_, t) => pidx.get(fin(cols[t]))) : null;
+    const own = slots ? (bodies.length === list.length ? bodies[n].slot : at[0]) : at && !legacy ? at[0] : null;
+    return { at: at ? at.map((k) => seeBase(k, a)) : null, first: seeBase(own ?? (at ? at[0] : null), a) };
+  });
   const out = [];
-  out.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n');
+  out.push(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="${unit === 'm' ? 'meter' : unit === 'in' ? 'inch' : 'millimeter'}" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"${marks.some((m) => m?.some(Boolean)) ? ' xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06"' : ''}>\n`);
   out.push(` <metadata name="Title">${xmlEsc(name)}</metadata>\n <metadata name="Application">${xmlEsc(app)}</metadata>\n <resources>\n`);
-  if (palette.length) {
+  if (bases.length) {
     out.push('  <basematerials id="1">\n');
-    palette.forEach((c, i) => out.push(c ? `   <base name="${xmlEsc((colorNames && colorNames[c]) || c)}" displaycolor="${c.toUpperCase()}FF"/>\n`
-      : `   <base name="unused filament ${i + 1}" displaycolor="#C8C8C8FF"/>\n`));   // i18n-ignore: written into the file
+    bases.forEach((b) => out.push(`   <base name="${xmlEsc(b.name)}" displaycolor="${b.color ? b.color.toUpperCase() : '#C8C8C8'}${b.color?.length > 7 ? '' : 'FF'}"/>\n`));
     out.push('  </basematerials>\n');
   }
   list.forEach((o, n) => {
     const m = o.mesh, P = m.positions, I = m.indices, nv = P.length / 3, nt = I.length / 3, cols = colsOf(m);
-    const ks = cols ? Array.from({ length: nt }, (_, t) => fin(cols[t])) : null, first = ks && !legacy ? pidx.get(ks[0]) : 0;
-    const perTri = ks && (legacy || ks.some((k) => k !== ks[0]));
-    out.push(`  <object id="${n + 2}" type="model" name="${xmlEsc(o.name)}"${ks ? ` pid="1" pindex="${first}"` : ''}>\n   <mesh>\n    <vertices>\n`);
+    const ks = cols ? Array.from({ length: nt }, (_, t) => fin(cols[t])) : null;
+    const see = seen[n];
+    const at = see ? see.at : slotTris ? slotTris[n] : ks ? ks.map((k) => pidx.get(k)) : null;   // the base of each triangle
+    const first = see ? see.first : !at ? 0 : slots ? (bodies.length === list.length ? bodies[n].slot : at[0]) : !legacy ? at[0] : 0;
+    const perTri = at && (see ? at.some((k) => k !== first) : slots ? at.some((k) => k !== first) : legacy || ks.some((k) => k !== ks[0]));
+    const mark = marks[n];
+    out.push(`  <object id="${n + 2}" type="model" name="${xmlEsc(o.name)}"${at || see ? ` pid="1" pindex="${first}"` : ''}>\n   <mesh>\n    <vertices>\n`);
     for (let i = 0; i < nv; i++) out.push(`     <vertex x="${num(P[i * 3])}" y="${num(P[i * 3 + 1])}" z="${num(P[i * 3 + 2])}"/>\n`);
     out.push('    </vertices>\n    <triangles>\n');
-    for (let t = 0; t < nt; t++) out.push(`     <triangle v1="${I[t * 3]}" v2="${I[t * 3 + 1]}" v3="${I[t * 3 + 2]}"${perTri ? ` pid="1" p1="${pidx.get(ks[t])}"` : ''}/>\n`);
+    for (let t = 0; t < nt; t++) out.push(`     <triangle v1="${I[t * 3]}" v2="${I[t * 3 + 1]}" v3="${I[t * 3 + 2]}"${perTri ? ` pid="1" p1="${at[t]}"` : ''}${mark?.[t] ? ` slic3rpe:custom_supports="${mark[t]}" paint_supports="${mark[t]}"` : ''}/>\n`);
     // the first family keeps a modifier as a run of triangles of the model's own mesh, named in its config file
     if (family === 'prusa') {
       let base = nv;
@@ -582,14 +681,22 @@ export function threeMF(mesh, { name = 'model', app = 'CadCraft', extra = [], ob
   // the second family keeps it as a part of its own, joined to the model by an object made of both
   let build = list.map((o, n) => n + 2);
   if (family === 'orca') {
-    mods.forEach((q, i) => out.push(`  <object id="${i + 3}" type="model" name="${xmlEsc(q.name || 'region')}">\n   <mesh>\n    <vertices>\n`, meshVertices(q.mesh), '    </vertices>\n    <triangles>\n', meshTriangles(q.mesh, 0), '    </triangles>\n   </mesh>\n  </object>\n'));
-    const whole = mods.length + 3;
-    out.push(`  <object id="${whole}" type="model" name="${xmlEsc(name)}">\n   <components>\n`, ...[2, ...mods.map((_, i) => i + 3)].map((id) => `    <component objectid="${id}"/>\n`), '   </components>\n  </object>\n');
+    const n0 = list.length;
+    mods.forEach((q, i) => out.push(`  <object id="${i + n0 + 2}" type="model" name="${xmlEsc(q.name || 'region')}">\n   <mesh>\n    <vertices>\n`, meshVertices(q.mesh), '    </vertices>\n    <triangles>\n', meshTriangles(q.mesh, 0), '    </triangles>\n   </mesh>\n  </object>\n'));
+    const whole = mods.length + n0 + 2;
+    out.push(`  <object id="${whole}" type="model" name="${xmlEsc(name)}">\n   <components>\n`, ...[...list, ...mods].map((_, i) => i + 2).map((id) => `    <component objectid="${id}"/>\n`), '   </components>\n  </object>\n');
+    build = [whole];
+  } else if (together && list.length > 1) {   // MW.1761: all as one object, a component per body
+    const whole = list.length + 2;
+    out.push(`  <object id="${whole}" type="model" name="${xmlEsc(name)}">\n   <components>\n`, ...list.map((_, i) => `    <component objectid="${i + 2}"/>\n`), '   </components>\n  </object>\n');
     build = [whole];
   }
   out.push(' </resources>\n <build>\n', ...build.map((id) => `  <item objectid="${id}"/>\n`), ' </build>\n</model>\n');
-  const config = family ? [modifierConfig(family, mods, list[0], name)] : [];
-  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' + (extra.length || config.length ? '<Default Extension="ini" ContentType="text/plain"/><Default Extension="config" ContentType="text/plain"/><Default Extension="json" ContentType="application/json"/>' : '') + (extra.some((f) => /\.xml$/.test(f?.name || '')) ? '<Default Extension="xml" ContentType="application/xml"/>' : '') + '</Types>\n';
+  const config = slots ? bodyConfigs(bodies, mods, name, together && !family && list.length > 1).filter((c) => !family || c.name.endsWith(family === 'orca' ? 'model_settings.config' : 'Slic3r_PE_model.config')) : family ? [modifierConfig(family, mods, list[0], name)] : [];
+  let parts = [...extra, ...config];
+  if (finish) parts = finish(parts, family === 'orca' || (together && list.length > 1) ? [build[0]] : list.map((_, n) => n + 2));
+  parts = parts.filter((f) => f && /^Metadata\/[^\\:*?"<>|]+$/.test(f.name || '') && !f.name.includes('..'));
+  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>' + (parts.length ? '<Default Extension="ini" ContentType="text/plain"/><Default Extension="config" ContentType="text/plain"/><Default Extension="json" ContentType="application/json"/>' : '') + (parts.some((f) => /\.xml$/.test(f.name)) ? '<Default Extension="xml" ContentType="application/xml"/>' : '') + (parts.some((f) => /\.txt$/.test(f.name)) ? '<Default Extension="txt" ContentType="text/plain"/>' : '') + '</Types>\n';
   const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>\n';
-  return zipStored([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: out.join('') }, ...[...extra, ...config].filter((f) => f && /^Metadata\/[\w.-]+$/.test(f.name || '')).map((f) => ({ name: f.name, data: String(f.data) }))]);   // extra: text parts under Metadata/ (print settings, MW.611)
+  return zipStored([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rels }, { name: '3D/3dmodel.model', data: out.join('') }, ...parts.map((f) => ({ name: f.name, data: String(f.data) }))]);   // extra: text parts under Metadata/ (print settings, MW.611)
 }

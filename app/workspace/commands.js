@@ -23,6 +23,9 @@ export function createCommands({ state, actions, explain = () => {}, t = (k) => 
     detail: { categories: ['floor-plan'], reason: s => !s.document ? open() : s.busy ? wait(s) : s.view?.kind !== 'plan' ? t('ws.why.plan') : s.settings?.template ? t('ws.why.template', { name: s.settings.template }) : '' },
     scale: { categories: ['floor-plan'], reason: s => !s.document ? open() : s.busy ? wait(s) : s.view?.kind !== 'plan' ? t('ws.why.plan') : s.settings?.template ? t('ws.why.template', { name: s.settings.template }) : '' },
     fit: { categories: ['view'], reason: s => !s.document ? open() : s.busy ? wait(s) : !s.view ? t('ws.why.nodrawing') : '' },
+    // View > Visibility/Graphics and View Templates: they open the settings the app already has for the view in front
+    visibility: { categories: ['view'], reason: s => !s.document ? open() : s.busy ? wait(s) : '' },
+    templates: { categories: ['view'], reason: s => !s.document ? open() : s.busy ? wait(s) : '' },
   };
   function describe(id) {
     const d = definitions[id];

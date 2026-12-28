@@ -3,7 +3,8 @@
  * acoustics-ui.js — Room acoustics (0.8 EG.49, session bim-sim_PART_2): a <details> under People in the building (ui.inc data-eg49). The reverberation
  * time of every room by octave band (Sabine and Eyring) from the room's size and the finishes the person picks, a target they may set, and
  * listening: a voice, a clap or music (or the person's own sound file) played through an impulse response computed for the selected room.
- * The cores are acoustics-model.js, acoustics.js and acoustics-ir.js (DOM-free, tools/bimcraft-test/acoustics-test.mjs). Nothing here changes the model.
+ * The cores are acoustics-model.js, acoustics.js and acoustics-ir.js (DOM-free, tools/bimcraft-test/acoustics-test.mjs). The one thing written into the model is the reverberation
+ * times the person types (acoustics-readings.js, 0.16 MW.1315).
  *
  *   mountAcoustics(host) → { render(), rooms(), play(kind) } | null
  *   host = { root, editor(), status(text, isError), download(name, data, type), problems?: window.ccProblems }
@@ -12,7 +13,7 @@ import { el } from './ui-util.js';
 import { getDisplayUnits, localizeQuantities, fmtM2, areaMark } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
-import { acousticsRooms, acousticsGeometry, DEFAULT_FINISHES } from './acoustics-model.js';
+import { acousticsRooms, acousticsGeometry, roomPairs, DEFAULT_FINISHES } from './acoustics-model.js';
 import { traceRoom, echogramMetrics } from './geo.js';
 import { insideRoom } from './simplify.js';
 import { MATERIALS, materialKeys, BANDS, rtProblems, reverb } from './acoustics.js';
@@ -22,6 +23,8 @@ import { boxReverb } from './room-reverb.js';   // lib/acoustics/stat.js, served
 import { boxModes, schroederFrequency, modalGap } from './modes.js';
 import { cleanPanels, cleanPanel, panelAlpha, panelExtras, scheduleRows, scheduleCsv, panelProblems, sameMounting } from './acoustics-panels.js';   // 0.16 MW.1079
 import { airborneRating, impactRating, MATERIALS as WALLS, massLawBands } from './insul.js';
+import { betweenFold } from './acoustics-between-ui.js';   // MW.1276: speech through the wall between two rooms
+import { cleanReadings, toMeasured, roomSets, saveSetsOp, readRecords, MAX_SETS } from './acoustics-readings.js';   // 0.16 MW.1315
 
 const SAVE = 'bimcraft.acoustics';
 const num = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
@@ -34,7 +37,8 @@ export function mountAcoustics(host) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch (e) { saved = {}; }
   const S = { target: saved.target || '', T: saved.T || '20', RH: saved.RH || '50', finishes: saved.finishes || {}, defaults: saved.defaults || {}, room: '', sound: saved.sound || 'speech', dist: saved.dist || '4', people: saved.people || {}, pos: saved.pos || {}, panels: Object.fromEntries(Object.entries(saved.panels || {}).map(([k, v]) => [k, cleanPanels(v)])), pedit: null, place: '', dryFile: null, dryName: '' };
-  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ target: S.target, T: S.T, RH: S.RH, finishes: S.finishes, defaults: S.defaults, sound: S.sound, dist: S.dist, people: S.people, pos: S.pos, panels: S.panels })); } catch (e) { /* private window */ } };
+  S.bt = { open: false, from: '', to: '', bg: '35', ...(saved.bt || {}), walls: { ...(saved.bt?.walls || {}) }, doors: { ...(saved.bt?.doors || {}) } };
+  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ target: S.target, T: S.T, RH: S.RH, finishes: S.finishes, defaults: S.defaults, sound: S.sound, dist: S.dist, people: S.people, pos: S.pos, panels: S.panels, bt: S.bt })); } catch (e) { /* private window */ } };
   let ctx = null, node = null, src = null, last = [];
   const post = (list) => { try { src ||= (host.problems || window.ccProblems)?.source?.({ id: 'bimcraft.acoustics', kind: 'engine', label: t('eg49.title') }); src?.set(list); } catch { /* the shell's Problems are not loaded */ } };
   const settings = () => ({ env: { T: num(S.T) || 20, RH: num(S.RH) || 50 }, defaults: S.defaults, rooms: withPanels(), people: peopleMap() });
@@ -208,6 +212,46 @@ export function mountAcoustics(host) {
     host.download((inRoom ? 'in-' : 'impulse-') + r.name.replace(/[^\w-]+/g, '_') + '.wav', wavBytes(data, sr), 'audio/wav');
   }
 
+  // 0.16 MW.1315: reverberation times typed from a meter, kept in the model with the room (one undo step each)
+  let drawn = '';   // the readings the panel last showed, so an edit, undo or redo elsewhere redraws only when they changed
+  const stamp = () => { const ed = host.editor(); try { return ed ? JSON.stringify(readRecords(ed)) : ''; } catch (e) { return ''; } };
+  function storeSets(r, sets, undoLabel) {
+    const ed = host.editor();
+    if (!ed) return false;
+    try { ed.modelChange(saveSetsOp(last, r, sets), { label: undoLabel, verb: null }); } catch (e) { host.status(e.key ? t(e.key) : e.message, true); return false; }
+    host.afterEdit?.();
+    return true;
+  }
+  function typedForm(r, sets) {
+    const boxes = BANDS.map((f) => el('input', { className: 'bc-input', type: 'text', inputMode: 'decimal', 'data-eg49-rd-band': String(f), 'aria-label': t('eg49.m.typed.band', { f }) }));
+    const date = el('input', { className: 'bc-input', type: 'date', 'data-eg49-rd-date': '', 'aria-label': t('eg49.m.typed.date') });
+    const note = el('input', { className: 'bc-input', type: 'text', maxLength: '80', 'data-eg49-rd-note': '', 'aria-label': t('eg49.m.typed.note') });
+    const err = el('p', { className: 'bc-note', role: 'alert', 'data-eg49-rd-error': '' });
+    const add = () => {
+      const c = cleanReadings({ t: boxes.map((b) => b.value), date: date.value, note: note.value });
+      if (!c.ok) { err.textContent = t('eg49.m.typed.bad.' + c.why); return; }
+      if (sets.length >= MAX_SETS) { err.textContent = t('eg49.m.typed.many', { n: MAX_SETS }); return; }
+      (S.rdPick ||= {})[r.id] = c.set.id;
+      if (storeSets(r, [...sets, c.set], t('eg49.m.typed.undo.add'))) render();
+    };
+    const out = [el('p', { className: 'bc-h' }, t('eg49.m.typed.title')), el('p', { className: 'bc-muted' }, t('eg49.m.typed.intro')),
+      el('div', { 'data-eg49-rd-row': '', style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(4.5rem,1fr));gap:.25rem' },
+        ...boxes.map((b, i) => { const l = label(BANDS[i] + ' Hz', b); l.style.cssText = 'display:flex;flex-direction:column;align-items:stretch;min-width:0'; b.style.cssText = 'width:100%;min-width:0'; return l; })),
+      label(t('eg49.m.typed.date'), date), label(t('eg49.m.typed.note'), note), err,
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-rd-add': '', onClick: add }, t('eg49.m.typed.add')))];
+    if (sets.length) {
+      const name = (x, i) => [x.date, x.note].filter(Boolean).join(' · ') || t('eg49.m.typed.set', { n: i + 1 });
+      const pick = sel({ 'data-eg49-rd-pick': '' }, sets.map((x, i) => [x.id, name(x, i)]), picked(r, sets).id);
+      pick.addEventListener('change', () => { (S.rdPick ||= {})[r.id] = pick.value; render(); });
+      out.push(label(t('eg49.m.typed.pick'), pick), el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg49-rd-remove': '', onClick: () => {
+        const gone = picked(r, sets).id;
+        if (storeSets(r, sets.filter((x) => x.id !== gone), t('eg49.m.typed.undo.remove'))) render();
+      } }, t('eg49.m.typed.remove'))));
+    }
+    return el('div', { 'data-eg49-rd': '' }, ...out);
+  }
+  const picked = (r, sets) => sets.find((x) => x.id === S.rdPick?.[r.id]) || sets[sets.length - 1] || null;
+
   // ISO 3382-1 measures of the computed response, beside a measured one (0.8 XE.3 S1)
   function measures(r) {
     const keys = ['t30', 't20', 'edt', 'c50', 'c80', 'd50'], fmt = (k, v) => (v == null ? '–' : k === 'd50' ? v.toFixed(2) : k.startsWith('c') ? v.toFixed(1) : v.toFixed(2));
@@ -219,15 +263,24 @@ export function mountAcoustics(host) {
       try { const w = parseWav(new Uint8Array(await f.arrayBuffer())); S.meas = allBands(w.x, w.sr, { noise: 'auto' }); S.measName = f.name; render(); } catch (e) { host.status(t('eg49.m.bad'), true); }
     });
     const out = [el('p', { className: 'bc-h' }, t('eg49.m.title')), el('p', { className: 'bc-muted' }, t('eg49.m.intro')), el('div', { className: 'bc-find-row' }, calc), label(t('eg49.m.load'), file)];
+    let sets = [];
+    try { sets = roomSets(host.editor(), last, r); } catch (e) { console.error(e); }
+    out.push(typedForm(r, sets));
+    const typed = picked(r, sets);
     if (S.pred && S.predRoom === r.id) {
       const cmp = S.meas ? compare(S.pred, S.meas) : [], bad = new Set(cmp.filter((c) => !c.within).map((c) => c.key + c.f));
       const head = el('tr', {}, el('th', {}, ''), ...BANDS.map((b) => el('th', {}, b + ' Hz')));
       const rows = [];
+      const tm = typed ? toMeasured(typed) : null, tbad = new Set(tm ? compare(S.pred, tm).filter((c) => !c.within).map((c) => c.f) : []);
       for (const k of keys) {
         rows.push(el('tr', { 'data-eg49-m': k + '-pred' }, el('th', {}, t('eg49.m.k.' + k) + ' ' + t('eg49.m.pred')), ...S.pred.bands.map((b) => el('td', {}, fmt(k, b[k])))));
         if (S.meas) {
           rows.push(el('tr', { 'data-eg49-m': k + '-meas' }, el('th', {}, t('eg49.m.k.' + k) + ' ' + t('eg49.m.meas')), ...S.meas.bands.map((b) => el('td', {}, fmt(k, b[k])))));
           rows.push(el('tr', { 'data-eg49-m': k + '-diff' }, el('th', {}, t('eg49.m.diff')), ...S.pred.bands.map((b, i) => { const d = S.pred.bands[i][k] != null && S.meas.bands[i][k] != null ? S.pred.bands[i][k] - S.meas.bands[i][k] : null; return el('td', {}, (d == null ? '–' : (d > 0 ? '+' : '') + fmt(k, d)) + (bad.has(k + b.f) ? ' ⚠' : '')); })));
+        }
+        if (k === 't30' && tm) {
+          rows.push(el('tr', { 'data-eg49-m': 't30-typed' }, el('th', {}, t('eg49.m.typed.row')), ...tm.bands.map((b) => el('td', {}, fmt(k, b.t30)))));
+          rows.push(el('tr', { 'data-eg49-m': 't30-tdiff' }, el('th', {}, t('eg49.m.typed.diff')), ...S.pred.bands.map((b, i) => { const d = b.t30 != null && tm.bands[i].t30 != null ? b.t30 - tm.bands[i].t30 : null; return el('td', {}, (d == null ? '–' : (d > 0 ? '+' : '') + fmt(k, d)) + (tbad.has(b.f) ? ' ⚠' : '')); })));
         }
       }
       out.push(el('div', { style: 'overflow-x:auto' }, el('table', { className: 'bc-qto-table', 'data-eg49-mtable': '' }, el('thead', {}, head), el('tbody', {}, ...rows))));
@@ -333,8 +386,11 @@ export function mountAcoustics(host) {
     return out;
   }
 
+  const between = (rooms) => betweenFold({ state: S.bt, keep, render, rooms, pairs: () => roomPairs(host.editor(), rooms), download: host.download, fileName: host.fileName });
+
   function render() {
     const ed = host.editor();
+    drawn = stamp();
     if (!ed) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('eg49.nomodel'))); return; }
     const rooms = compute();
     if (!rooms.length) { box.replaceChildren(el('p', { className: 'bc-muted' }, t('eg49.norooms'))); post([]); postPanels([]); return; }
@@ -370,9 +426,9 @@ export function mountAcoustics(host) {
     out.push(placer(r), el('p', { className: 'bc-h' }, t('eg49.listen')), label(t('eg49.sound'), snd), label(t('eg49.snd.load'), file), ...(S.pos[r.id]?.src && S.pos[r.id]?.lis ? [] : [field('dist', t('eg49.dist'))]),
       el('div', { className: 'bc-find-row' }, btn({ 'data-eg49-dry': '' }, t('eg49.play.dry'), () => play(false)), btn({ 'data-eg49-room-play': '' }, t('eg49.play.room'), () => play(true), 'btn-plot'), btn({ 'data-eg49-stop': '' }, t('eg49.stop'), stopNow)),
       el('div', { className: 'bc-find-row' }, btn({ 'data-eg49-save-ir': '' }, t('eg49.save.ir'), () => saveIR(false)), btn({ 'data-eg49-save-room': '' }, t('eg49.save.room'), () => saveIR(true))),
-      el('p', { className: 'bc-muted' }, t('eg49.ir.model')), ...measures(r), ...traced(r), ...boxShape(r), ...insulation());
+      el('p', { className: 'bc-muted' }, t('eg49.ir.model')), ...measures(r), ...traced(r), ...boxShape(r), ...insulation(), between(rooms));
     box.replaceChildren(...out.filter(Boolean));
   }
   window.addEventListener('bimcraft-units', () => { try { render(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit
-  return { render, rooms: () => last, play: (inRoom) => play(inRoom) };
+  return { render, rooms: () => last, play: (inRoom) => play(inRoom), readingsChanged: () => { if (stamp() !== drawn) render(); } };
 }

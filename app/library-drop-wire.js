@@ -65,14 +65,14 @@ export function mountLibraryDropWire(ctx) {
   // Leaving by a link on the page asks in the page; the browser's own "Leave site?" is left for what no page can
   // catch (closing the tab, reloading, typing an address). After "save first", wait for the download to start.
   ST.leaving = false;
-  window.addEventListener('beforeunload', (e) => { if (anyDirty() && !ST.leaving) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if ((anyDirty() || ST.tabs?.anyUnsaved()) && !ST.leaving && !document.body.classList.contains('embed-frame')) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', async (e) => {
     const a = e.target.closest?.('a[href]');
-    if (!a || !anyDirty() || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+    if (!a || !(anyDirty() || ST.tabs?.anyUnsaved()) || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
     const url = new URL(a.href, location.href);
     if (!/^https?:$/.test(url.protocol) || (url.hash && url.href.split('#')[0] === location.href.split('#')[0])) return;
     e.preventDefault();
-    if (await keepEdits()) return;
+    if (await (ST.tabs ? ST.tabs.keepAll() : keepEdits())) return;   // MW.1683: every tab with unsaved work is asked about
     ST.leaving = true;
     setTimeout(() => location.assign(url.href), anyDirty() ? 0 : 800);
   });

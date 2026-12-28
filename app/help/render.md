@@ -78,7 +78,35 @@ The dialog lists the lamps under {{ui:Lamps}}: untick one to switch it off, or t
 
 When a file says nothing about where its site is, the sun is placed at 40° north, and the dialog says so. The time is the site's clock time, worked out from its longitude, so it can be an hour off where clocks are set differently.
 
-These settings are kept in this browser for the next picture. They are not saved in the IFC file.
+These settings are kept in this browser for the next picture. A [saved view](topic:views-and-walkthroughs#render-settings-of-a-saved-view) can also keep its own, in the IFC file.
+
+## Settings kept with a saved view
+
+A saved view can keep its own **exposure** ({{ui:Brightness}}, camera settings), **white balance**, **tone** (the {{ui:Finish the picture}} settings), **sun** (the date and time of this render, and the warmth of the light), **sky and haze** (sky, haze, clouds, horizon, fog, smoke), **lens** (depth of field, two-point, projection) and **shadows** (softness, ground). The size, quality, mode, engine, materials and lamps are not kept with a view.
+
+While a saved view is open, the {{ui:Saved view}} box at the top of the dialog names it, and {{ui:from the view}} marks each group whose values come from it. Changes you make to those settings then stay for that view only: they are not written into this browser's settings, and they are dropped when another view opens unless you click {{ui:Save to this view}}. {{ui:Clear from this view}} removes them from the file, and the dialog shows this browser's settings again. Saving and clearing are each one undo step. A view that keeps nothing shows this browser's settings.
+
+The sun of a picture and the time of day of a view are two clocks. The view's time of day changes only what you see on screen. A picture uses the sun the view keeps; when the view keeps none ({{ui:Render}} left on the model's own sun), it uses the model's own date and time.
+
+Sky pictures, horizon pictures, color tables and smoke files are not stored in the model: the view keeps their names. When one is not loaded, the box names it and has a button to choose it; until then the built-in sky is used and no horizon picture, color table or smoke file is drawn.
+
+The {{ui:Fast}} mode shows brightness, sun, sky, warmth, shadow softness and ground. White balance, the lens, tone, fog, haze and clouds need {{ui:High quality (path traced)}}.
+
+### Where else a view's settings are used
+
+A view that keeps settings also uses them outside the Render dialog. A view that keeps none looks as it always did.
+
+| Where | What it takes from the view |
+| --- | --- |
+| The 3D view and [Walk](topic:walk), while the view is the open one | {{ui:Brightness}} or the camera settings (one stop up is twice the light) and white balance. The lens comes with the view itself |
+| A 3D view placed on a sheet | The same, each placed view its own |
+| The [live view](topic:live-view) | Brightness, white balance, tone, sun, sky, shadows and ground, and the lens for its walk |
+| A presentation video | Each shot its view's brightness, white balance and tone; a camera move changes from one view's to the next. Sun and sky stay this browser's |
+| A walkthrough video | Sun, sky, brightness, white balance, tone, shadows and ground, when you choose the view under {{ui:Use the settings of view}}. The camera and its lens follow the walk. A walk shot in a presentation uses that view's brightness, white balance and tone |
+
+The 3D view, Walk, sheets and videos do not draw the tone settings' contrast, highlights or bloom, haze, clouds or lens effects such as depth of field. The hidden line and sketch looks are drawings, so brightness changes them little or not at all. Where the computer draws the live view without a graphics card, the view's brightness is not applied there.
+
+An older version of BimCraft that changes any saved view or walk writes the views again without these settings.
 
 ## Glass and other materials
 
@@ -107,7 +135,7 @@ Firefox and most Chrome setups on Linux have no WebGPU yet, so high quality uses
 
 In this mode edges are not drawn, textures show their color and roughness but not their bumps, and a section cut is made on the model before the picture starts.
 
-{{ui:Denoise (clears the grain left after the samples)}} is on by default: when the picture is done, or stopped, the grain that is left is cleared by a neural network made for this (Intel Open Image Denoise's published network, run on your own computer: on the graphics card, else on the processor). {{ui:Show}} › {{ui:The picture before denoising}} shows it as rendered.
+{{ui:Denoise (clears the grain left after the samples)}} is on by default: when the picture is done, or stopped, the grain that is left is cleared by a neural network made for this (Intel Open Image Denoise's published network, run on your own computer: on the graphics card, else on the processor). {{ui:Show}} › {{ui:The picture before denoising}} shows it as rendered. {{ui:Denoise on}}, beside it, says which part of the computer does that: {{ui:Automatic}} (the graphics card when it can be used, else the processor), {{ui:Graphics card}} or {{ui:Processor}}. The processor gives the same picture and leaves the graphics card to other programs, but takes longer, minutes for a large picture; {{ui:Stop}} ends it and keeps the grain. With {{ui:Graphics card}} chosen and none that can be used, the picture keeps its grain and the line under it says so. The choice also applies to the render queue and to a re-mixed picture. Pictures traced without WebGPU are not denoised.
 
 ## Skies and light profiles on the graphics card
 
@@ -121,6 +149,17 @@ Each lamp in the {{ui:Lamps}} list can take a maker's light profile: {{ui:IES pr
 Windows of clear glass help the sky's light find its way into a room.
 
 The {{ui:Fast}} mode and the WebGL path tracer show the {{ui:Physical sky}} and {{ui:Sky picture (HDRI)}} as a clear sky and ignore light profiles.
+
+## Clouds and the blue overhead
+
+With the {{ui:Physical sky}}, four controls sit under {{ui:Haze}}:
+
+- {{ui:Clouds}} sets how much of the sky fair-weather clouds cover. At 0 % the sky is clear. More cover dims the direct sun, so shadows get softer and then faint.
+- {{ui:Cloud size}} goes from many small clouds to a few large ones.
+- {{ui:Seed}} is a number that picks the clouds: the same number draws the same ones, another number draws others.
+- {{ui:Blue overhead}} makes the blue high in the sky deeper. The sky near the horizon stays as it was.
+
+The clouds are part of the sky: they light the scene and show in glass and shiny surfaces, but they cast no cloud-shaped shadows on the ground. With {{ui:Clouds}} above 0, the sky's {{ui:Turn}} slider also shows and turns them round the model. They are drawn by the high-quality render on the graphics card only; the fast render, the WebGL engine and the view do not show them, and there are no other cloud kinds and no moving clouds.
 
 ## A picture at the horizon
 
@@ -183,6 +222,8 @@ These live in {{ui:Fog, smoke and noise}} and work in {{ui:High quality (path tr
 ## The render queue
 
 {{ui:Render queue}} in the dialog: {{ui:Add this picture to the queue}} keeps the picture's settings and view, and {{ui:Start the queue}} renders what waits, one after another, on this computer. Closing the page keeps the queue; open the same model to go on. {{ui:Save}} downloads a finished one; {{ui:Remove}} and {{ui:Clear finished}} tidy the list. The queue renders in high quality, so it needs WebGPU.
+
+A connected assistant can start a picture here without waiting for it: the job appears in this list (shown with High quality), and the assistant can ask how far it is, fetch the picture or stop it (a stopped job reads **Stopped**).
 
 ## How long it takes
 

@@ -3,7 +3,7 @@ title: Drafting views: standard details with no model behind them
 summary: A drafting view is a page of its own, with no model in it, at its own scale. Draw a standard detail once with lines, hatch, masking regions, text and dimensions, place it on sheets, and take it into other projects.
 section: tasks
 order: 175
-keywords: drafting view, drafting views, detail, details, standard detail, typical detail, detail view, 2D detail, eaves detail, masking region, mask, wipeout, send to back, bring to front, spline, smooth curve, free curve, control points, convert to polyline, insert views from file, reuse details, copy to drafting view, detail library, sheet, DXF, DWG, insulation, insulation line, repeating detail, repeat along a line
+keywords: drafting view, drafting views, detail, details, standard detail, typical detail, detail view, 2D detail, eaves detail, masking region, mask, wipeout, send to back, bring to front, spline, smooth curve, free curve, control points, convert to polyline, insert views from file, reuse details, check against a file, update detail, newer detail, detail source, copy to drafting view, detail library, sheet, DXF, DWG, insulation, insulation line, repeating detail, repeat along a line
 ---
 
 ## What you'll do
@@ -94,6 +94,33 @@ Add a drafting view to a sheet with {{ui:Add}}, beside plans or on its own. It c
 
 Each view comes in with its scale, drawing, text and dimensions, and any pens set by category. A name already used gets a number. Text and arrow sizes follow the settings of the project you bring it into. One file with all your office's details works as a library.
 
+### Where a detail came from
+
+A view brought in this way remembers it. The list shows the file's name and the day under it, such as *from Details.ifc, brought in 2026-12-22*. Point at a view in the list, or reach it with the {{key:Tab}} key, to see a small picture of it.
+
+### Is there a newer one?
+
+BimCraft cannot open a file on your computer by itself, so nothing tells you when a detail changes. To find out:
+
+1. Under **Drafting views**, click {{ui:Check against a file…}}.
+2. Choose the file that has the details.
+
+Each view brought in from a file of that name is listed. If no view came from a file of that name (you renamed it), all of them are compared. Two different files with the same name are not told apart.
+
+| Result | What it means |
+| --- | --- |
+| the same | the view here and the view in the file hold the same drawing |
+| changed in the file | the file's drawing or scale is not what you brought in |
+| changed here | you changed the view in this project |
+| changed here and in the file | both |
+| no longer in the file | the file has no view of that name, and none with that drawing |
+
+A view renamed in the file, with its drawing unchanged, is still found. Detail pieces and repeating details are not brought in, so they do not count.
+
+{{ui:Update}} replaces what the view holds with the file's drawing. The view keeps its name and its place on sheets, and {{ui:Undo}} puts the old drawing back. {{ui:Update all changed in the file}} does this for every view that only the file changed, as one step. A view you changed here is replaced only if you click {{ui:Replace my changes}} as well.
+
+The project keeps the last 50 checks: the day, the file's name and the count of each result. The result window shows the latest ones under {{ui:Earlier checks}}. A view brought in before this version has no source: insert it again to have one. It comes in as a second view, so the view already on your sheets stays as it is.
+
 ## Copy a drawing from a plan
 
 Select drafting lines, hatches, dimensions or text in a plan, ceiling plan or callout, then {{ui:Copy to a drafting view}} (in Properties or the Annotate menu). Choose a new view or one you have. A dimension that was measured on the model is copied between the same two points and no longer follows the model. Spot levels and angles between walls are left out, and you are told.
@@ -108,7 +135,7 @@ A hatch or masking region with an arc edge is written as its polygon (the arc cu
 
 A spline is written as an IfcBSplineCurveWithKnots, and as a SPLINE in DWG and DXF. An IFC2X3 file has no such curve, so it holds short straight chords; BimCraft keeps the points in both kinds of file, so the spline opens editable. Splines made by other programs are not read as drafting.
 
-The views are listed on the project in a property set named CadCraft_DraftingViews. What is drawn in them is saved as IfcAnnotation objects held by one level. Other programs may show these objects on that level. A file with no drafting view has nothing extra in it.
+The views are listed on the project in a property set named CadCraft_DraftingViews. A view brought in from a file also keeps that file's name (without its folder), the view's name there, the day and a short fingerprint of the drawing, and the same set holds the list of checks. A file name can hold a person's name: it travels with the project file, as the view's name does. What is drawn in them is saved as IfcAnnotation objects held by one level. Other programs may show these objects on that level. A file with no drafting view has nothing extra in it.
 
 ## Not here yet
 

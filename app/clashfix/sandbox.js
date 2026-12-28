@@ -22,6 +22,7 @@
  */
 import { findClashes, pairKey, pathLength, piecesOf, boxOf, gapBetween, runVertices, nearest, halfSection } from './geom.js';
 import { DISCIPLINES, ownerOf, isDrain, LIMITS, COSTS } from './disciplines.js';
+import { mergeJogs, voidAt } from './services.js';
 
 const byId = (model) => { if (!model._by || model._byN !== model.elements.length) { model._by = new Map(model.elements.map((e) => [e.id, e])); model._byN = model.elements.length; } return model._by; };
 const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
@@ -40,7 +41,6 @@ export function validate(model, p, limits = LIMITS) {
   const no = (code, element, vars = {}) => out.push({ code, element, vars });
   if (!def) { no('not_a_tool', null, { discipline: String(d) }); return out; }
   if (!Array.isArray(p.actions) || !p.actions.length) { no('bad_op', null); return out; }
-  const perRun = new Map();
   for (const a of p.actions) {
     const e = by.get(a && a.element);
     if (!e) { no('unknown_element', a && a.element); continue; }
@@ -60,8 +60,6 @@ export function validate(model, p, limits = LIMITS) {
       // room for the fittings: each straight piece between two bends is at least two bend radii (the host gives `bend`, mm)
       const B = num(e.bend), L = legLength(e, i);
       if (B && (Math.abs(num(a.dz)) < 2 * B - 0.5 || to - from < 2 * B - 0.5 || (from > 0.5 && from < 2 * B - 0.5) || (L - to > 0.5 && L - to < 2 * B - 0.5))) no('too_tight', e.id, { need: Math.round(2 * B) });
-      perRun.set(e.id, (perRun.get(e.id) || 0) + 1);
-      if (perRun.get(e.id) > limits.crossover.perRun) no('too_many', e.id, { max: limits.crossover.perRun });
     } else if (a.op === 'resize') {
       if (e.kind !== 'duct' || !e.section || e.section.round) { no('not_rect', e.id); continue; }
       const w = num(a.w), h = num(a.h), A0 = e.section.w * e.section.h;
@@ -80,7 +78,34 @@ export function validate(model, p, limits = LIMITS) {
       if (!['beam', 'slab', 'wall'].includes(e.kind) || !t || !t.path) { no('not_through', e.id); continue; }
     } else no('bad_op', e.id);
   }
+  if (!out.length) {
+    const m = mergeJogs(p.actions, by, limits);
+    if (m.dense) no('too_dense', m.dense.element, { max: m.dense.max, per: m.dense.per });
+  }
   return out;
+}
+
+/** Branches that tee into run `main` inside a jog rise or drop with it (the host's follow(), mep/follow.js): they arrive square. */
+function carryBranches(model, main, a, get) {
+  const p0 = main.path[a.segment], p1 = main.path[a.segment + 1], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  if (!L) return true;
+  const u = [(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L];
+  for (const o of model.elements) {
+    if (!o.path || o.id === main.id) continue;
+    for (const end of [0, 1]) {
+      if (o.fixedEnds?.[end]) continue;
+      const q = o.path[end ? o.path.length - 1 : 0], dx = q[0] - p0[0], dy = q[1] - p0[1], s = dx * u[0] + dy * u[1];
+      if (Math.abs(dx * u[1] - dy * u[0]) > 2 || s < a.from - 1 || s > a.to + 1 || Math.abs(q[2] - (p0[2] + (p1[2] - p0[2]) * s / L)) > 2) continue;
+      const b = get(o.id);
+      const run = { guid: b.id, kind: b.kind, slope: b.slope || 0, points: b.path.map((x) => x.slice()), ends: end ? [{ held: true }, null] : [null, { held: true }] };
+      if (!model.follow || !model.follow([run], [{ run, end, to: [q[0], q[1], q[2] + a.dz] }])) return false;
+      // too short for a square arrival, follow() slants a leg instead: not good enough for a jog
+      const slanted = (P) => P.some((x, i) => i && Math.abs(x[2] - P[i - 1][2]) > 0.5 && Math.hypot(x[0] - P[i - 1][0], x[1] - P[i - 1][1]) > 0.5);
+      if (slanted(run.points) && !slanted(b.path)) return false;
+      b.path = run.points;
+    }
+  }
+  return true;
 }
 
 export function applyActions(model, actions) {
@@ -88,7 +113,10 @@ export function applyActions(model, actions) {
   let moved = 0, added = 0, fittings = 0;
   const byOp = {};
   const get = (id) => { if (!copies.has(id)) copies.set(id, clone(by.get(id))); return copies.get(id); };
-  // crossovers on one leg are applied from the far end back, so the leg's earlier distances stay true
+  // jogs that nearly touch are one longer jog (MW.1501); crossovers on one leg are applied from the far end back, so the leg's
+  // earlier distances stay true
+  let stuck = null;
+  actions = mergeJogs(actions, by, model.limits || LIMITS).actions;
   const order = actions.map((a, i) => [a, i]).sort((x, y) => (x[0].op === 'crossover' && y[0].op === 'crossover' && x[0].element === y[0].element ? (num(y[0].segment) - num(x[0].segment)) || (num(y[0].from) - num(x[0].from)) : x[1] - y[1]));
   for (const [a] of order) {
     if (!by.has(a.element)) continue;
@@ -102,6 +130,8 @@ export function applyActions(model, actions) {
       fittings += 2;   // where the run meets what it joins now sits elsewhere: an offset at each end
     } else if (a.op === 'crossover') {
       const i = Math.floor(num(a.segment)), dz = num(a.dz);
+      const e0 = by.get(a.element);
+      if (!carryBranches(model, e0, { segment: i, from: num(a.from), to: num(a.to), dz }, get)) stuck = a.element;
       const A = legAt(e, i, num(a.from)), B = legAt(e, i, num(a.to));
       const pts = [A, [A[0], A[1], A[2] + dz], [B[0], B[1], B[2] + dz], B];
       e.path.splice(i + 1, 0, ...pts);
@@ -118,7 +148,7 @@ export function applyActions(model, actions) {
     if (e.path) added += pathLength(e) - L0;
   }
   const elements = model.elements.map((e) => copies.get(e.id) || e);
-  return { elements, allowed, changed: new Set(copies.keys()), moved, added, fittings, byOp };
+  return { elements, allowed, changed: new Set(copies.keys()), moved, added, fittings, byOp, stuck };
 }
 
 const planOverlap = (a, b) => Math.min(a[3], b[3]) > Math.max(a[0], b[0]) && Math.min(a[4], b[4]) > Math.max(a[1], b[1]);
@@ -158,6 +188,11 @@ export function checks(before, after, changed, actions, limits = LIMITS) {
   for (const a of actions) {
     const e = B.get(a.element);
     if (!e) continue;
+    if (a.op === 'crossover' && e.path && before.voids?.length) {
+      const i = Math.floor(num(a.segment)), P0 = legAt(e, i, num(a.from)), P1 = legAt(e, i, num(a.to));
+      const space = voidAt(before.voids, (P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2, P0[2]), hh = halfSection(e)[1], z = P0[2] + num(a.dz);
+      if (space && (z + hh + limits.gap > space.hi + 0.5 || z - hh - limits.gap < space.lo - 0.5)) breaks.push({ rule: 'void', element: e.id, vars: {} });
+    }
     if (a.op === 'opening' && e.kind === 'beam') {
       const t = A.get(a.through), D = e.box[5] - e.box[2], ax = (e.box[3] - e.box[0]) >= (e.box[4] - e.box[1]) ? 0 : 1;
       const tb = piecesOf(t).filter((p) => p[0] < e.box[3] && p[3] > e.box[0] && p[1] < e.box[4] && p[4] > e.box[1] && p[2] < e.box[5] && p[5] > e.box[2]);
@@ -201,6 +236,7 @@ export function evaluate(model, p, { limits = LIMITS, costs = COSTS, baseline = 
   const refused = validate(model, p, limits);
   if (refused.length) return { ...p, ok: false, refused };
   const after = applyActions(model, p.actions);
+  if (after.stuck) return { ...p, ok: false, refused: [{ code: 'branch', element: after.stuck, vars: {} }] };
   const tol = limits.tolerance;
   const base = new Set(baseline.map((c) => c.id));
   const touched = new Set(after.changed);

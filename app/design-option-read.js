@@ -12,6 +12,24 @@ export const isTypeLine = (w, id) => /(TYPE|STYLE)$/i.test(w.api.GetLine(w.mid, 
 export const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIMITS.name);
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 
+// ---- edit mode: the option being edited lives here (a leaf file), so the editor's change list can stamp a step with it (ifc-edit.js)
+let editing = null, present = null;   // present: the choice to go back to while a redo replays a step under its own
+export const editOption = () => editing;
+/** Start (set, option) or stop (no arguments) editing an option. Nothing is written; the choice lives in the browser. */
+export function setEditing(set, option) { editing = set && option ? { set, option } : null; return editing; }
+/** A rename or removal of (set, option) (option null: the whole set): the choice in force, and the one put back after a replay, follow it. */
+export function followEditing(set, option, to) {
+  const f = (e) => (e && e.set === set && (option === null || e.option === option) ? to : e);
+  editing = f(editing); present = f(present);
+}
+/** Run fn (a redo) with the option a step was made in, or the main model (no stamp); the choice in force comes back, also when fn throws. */
+export function replayEditing(stamp, fn) {
+  const outer = present;
+  present = editing;
+  editing = stamp ? { set: stamp.set, option: stamp.option } : null;
+  try { return fn(); } finally { editing = present; present = outer; }
+}
+
 export function rawSets(w) {
   const out = new Map(), pj = project(w);
   const ps = pj ? w.readPset(pj, SETS_PSET) : null;

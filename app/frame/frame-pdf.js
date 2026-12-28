@@ -70,6 +70,7 @@ export function reportPdf(tables, { title = '', sub = '', paper = 'a4', page = (
   };
   newPage();
   for (const tb of tables) {
+    if (tb.lineOnly) { for (const s of wrap(tb.title, right - left - 20, true)) { text(s, left, y, { sz: 3.2, bold: true }); y -= line; } y -= line; continue; }
     const num = new Set(tb.numeric || []);
     const cols = tb.head.length;
     let widths = tb.head.map((h, c) => Math.max(textWidth(h, size, true), ...tb.rows.map((r) => textWidth(r[c] ?? '', size))) + 3.5);

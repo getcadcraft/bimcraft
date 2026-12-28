@@ -221,7 +221,38 @@ function gravel(s, size, seed) {
   return stone({ ...s, cells: s.cells || 22, joint: 0.08, mortar: s.mortar || '#6f6a62' }, size, seed);
 }
 
-export const GENERATORS = { brick, planks, siding, shingles, stone, tile, concrete, block, grass, stucco, seam, gravel };
+/** Brushed metal: fine streaks running along u. */
+function brushed(s, size, seed) {
+  const base = hex(s.color);
+  return paint(size, s.aspect ?? 1, (u, v) => {
+    const n = fbm2(u, v, 3, 220, 3, seed), f = hash2(3, Math.floor(v * size), seed + 1);
+    return [shade(base, 0.93 + n * 0.1 + (f - 0.5) * 0.05), n, 0.34];
+  });
+}
+
+/** Furniture veneer: grain running along u, with no plank joints (a table leg is one piece of wood). */
+function veneer(s, size, seed) {
+  const base = hex(s.color);
+  return paint(size, s.aspect ?? 1, (x, y) => {
+    const u = s.turn ? y : x, v = s.turn ? x : y;   // turned: the grain runs up (legs, doors)
+    const warp = fbm2(u, v, 2, 6, 3, seed), fine = fbm2(u, v, 4, 160, 3, seed + 7);
+    const rings = 0.5 + 0.5 * Math.sin((v * 22 + warp * 7) * Math.PI);
+    return [shade(base, 0.86 + rings * 0.14 + (fine - 0.5) * 0.22), 0.55 + 0.15 * rings, 0.45 + fine * 0.1];
+  });
+}
+
+/** Woven upholstery: crossing threads with slubs. */
+function fabric(s, size, seed) {
+  const base = hex(s.color), threads = s.threads || 64;
+  return paint(size, s.aspect ?? 1, (u, v) => {
+    const iu = Math.floor(u * threads), iv = Math.floor(v * threads), over = (iu + iv) & 1;
+    const slub = over ? hash2(iu, Math.floor(v * 6), seed) : hash2(Math.floor(u * 6), iv, seed + 3);
+    const round = Math.sin(mod(over ? u * threads : v * threads, 1) * Math.PI);
+    return [shade(base, 0.82 + round * 0.2 + (slub - 0.5) * 0.22), round, 0.95];
+  });
+}
+
+export const GENERATORS = { veneer, brushed, fabric, brick, planks, siding, shingles, stone, tile, concrete, block, grass, stucco, seam, gravel };
 
 /** One material's texture. The seed comes from the spec (so two materials of one kind still differ). */
 export function makeTexture(spec, size = 256) {

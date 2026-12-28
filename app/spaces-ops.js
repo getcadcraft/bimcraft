@@ -9,6 +9,7 @@
  *   nameRoom(guid, { name, number })                               the room the walls made (model-slabs.js updateDerived)
  *   placeArea({ storey, scheme, seed, name, number, type }) · changeAreaOp(guid, { name, number, type }) · removeAreas([guid…])
  *   placeTags([{ target, offset, paper, lines }]) · moveTag(guid, { offset, paper, lines })   (lines: a room tag's second line, area | size | both | none; 0.14 #2595) · removeTags([guid…])
+ *   arrangeTagsOp([{ guid, offset, leader }])   MW.1283: the worked-out places of a level's room tags, one step
  *   tagLikeOp({ place: [{ target, offset, paper }], move: [{ guid, offset, paper }] })   MW.85: new tags and moved ones in ONE step
  *   placeShaft(spec) · changeShaftOp(guid, changes) · removeShaftsOp([guid…])          (shafts and vertical openings)
  *   groupOp({ name, members }) · renameGroupOp · ungroupOp([guid…]) · addToGroupOp · placeInstanceOp({ group, dx, dy }) · removeGroupsOp
@@ -69,7 +70,7 @@ export function removeAreas(guids) {
 }
 
 export function placeTags(specs) {
-  const list = specs.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, lines: s.lines, guid: null, ...(s.anchor ? { anchor: s.anchor, area: s.area } : {}) }));   // #1993: anchor + area for a room from another program
+  const list = specs.map((s) => ({ target: s.target, offset: s.offset || [0, 0], paper: s.paper, lines: s.lines, guid: null, ...(s.leader ? { leader: s.leader } : {}), ...(s.auto ? { auto: true } : {}), ...(s.anchor ? { anchor: s.anchor, area: s.area } : {}) }));   // #1993: anchor + area for a room from another program
   return op((w) => {
     const T = targetsOf(w), made = new Map(), ids = [];
     for (const s of list) { if (!T.has(s.target)) continue; if (!s.guid) s.guid = val(w.guid()); const r = addTag(w, s, T); made.set(r.guid, r.id); ids.push(r.id); }
@@ -85,6 +86,11 @@ export function tagLikeOp({ place = [], move = [] }) {
     for (const m of move) { const x = changeTag(w, m.guid, { offset: m.offset, paper: m.paper }); ids.push(x.id); }
     return { id: ids[0] ?? null, ids, made };
   });
+}
+/** MW.1283: Arrange room tags: every tag's worked-out place and leader, in ONE undo step. [{ guid, offset, leader | null }] */
+export function arrangeTagsOp(list) {
+  const moves = list.map((m) => ({ guid: m.guid, offset: m.offset, leader: m.leader || null }));
+  return op((w) => { const ids = []; for (const m of moves) ids.push(changeTag(w, m.guid, { offset: m.offset, leader: m.leader, auto: true }).id); return { id: ids[0] ?? null, ids }; });
 }
 export function moveTag(guid, ch) { return op((w) => { const x = changeTag(w, guid, ch); return { id: x.id, ids: [x.id] }; }); }
 export function removeTags(guids) {

@@ -98,6 +98,36 @@ export async function schedulesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ok(m2.all.doors.rows.length === 2 && m2.all.doors.head[0] === 'Mark' && !m2.all.doors.plain, 'the standard switched off: the same schedule object is as it was');
   ok(Object.keys(SL.officeStandard()).length === 0, 'no add-on: no standard');
 
+  console.log('== MW.1259 filters: is one of, is not one of');
+  {
+    const F = (column, op, values) => ({ filters: [{ column, op, values }] });
+    const run = (table, layout) => SL.layOut(table, layout, ctxOf()).laid;
+    const marks = (l) => l.lines.filter((x) => x.kind === 'row').map((x) => x.cells[0]).join();
+    const typeName = dt.rows[0][1], all = run(dt, {});
+    ok(run(dt, F('type', 'oneOf', [typeName])).count === 2 && run(dt, F('type', 'notOneOf', [typeName])).count === 0, 'text column: both doors are of one type: is one of keeps both, is not one of none');
+    const n1 = run(dt, F('width', 'oneOf', ['900'])), n2 = run(dt, F('width', 'notOneOf', ['900.0']));
+    ok(n1.count === 1 && n2.count === 1 && marks(n1) !== marks(n2) && marks(n1).length, 'number column compares numbers: 900 keeps one door, not 900.0 keeps the other', [n1.count, n2.count]);
+    ok(n1.lines.at(-1).kind === 'total' && n1.lines.at(-1).cells[0] === t('model.sch.count', { n: 1 }), 'the count line follows the filter', n1.lines.at(-1).cells);
+    ok(/Width.*900/.test(n1.note), 'the line under the schedule says it is filtered', n1.note);
+    ok(run(dt, F('type', 'oneOf', [])).count === 2 && run(dt, F('type', 'oneOf', [])).note === all.note && !TB.cleanLayout(F('type', 'oneOf', [])).filters, 'an empty list is no filter');
+    ok(run(dt, F('type', 'oneOf', [typeName.toLowerCase() === typeName ? typeName.toUpperCase() : typeName.toLowerCase()])).count === 0, 'case is kept');
+    ok(!TB.cleanLayout(F('type', 'matches', ['x'])).filters && run(dt, F('nosuch', 'oneOf', ['x'])).count === 2, 'an unknown rule or column is left alone');
+    ok(TB.cleanLayout(F('type', 'oneOf', [' A, B ', 'C'])).filters[0].values.join('|') === 'A, B|C', 'a value with a comma is one value');
+    ok(TB.passes('A, B', { kind: 'text' }, { op: 'oneOf', values: ['A, B'] }) && !TB.passes('A', { kind: 'text' }, { op: 'oneOf', values: ['A, B'] }) && TB.passes('1,200 mm', { kind: 'length' }, { op: 'oneOf', values: ['1200'] }), 'comma values and grouped thousands');
+    const grouped = run(dt, { ...F('level', 'oneOf', ['Level 2']), groupBy: 'level', totals: 'groups' });
+    ok(grouped.lines.map((l) => l.kind).join() === 'group,row,subtotal,total' && grouped.lines.at(-1).cells[0] === 'Total (1)', 'groups and totals are of the listed rows', grouped.lines.map((l) => l.kind));
+    const setup = { id: 'narrow', name: 'Narrow doors', source: 'doors', layout: F('width', 'oneOf', ['800']), props: [] };
+    ed.modelChange(SL.saveSetupsOp([setup]));
+    const back = SL.readSetups(W());
+    ok(JSON.stringify(back[0].layout.filters) === JSON.stringify(setup.layout.filters), 'the filter is kept with the schedule in the file', back);
+    const m3 = SD.modelSchedules(ed, { units: 'mm', t });
+    SD.withTables(m3.all, m3.snap);
+    SD.withSetups(m3.all, back, ctxOf());
+    const sc = m3.all['setup:narrow'], csv = TB.toCsv(sc.laid, (h, r) => [h, ...r].map((x) => x.join(';')).join('\n'));
+    ok(sc.rows.length === 1 && sc.total[0] === t('model.sch.count', { n: 1 }) && /Filtered/.test(sc.note) && csv.split('\n').length === 3, 'the sheet copy and the CSV read the filtered rows', [sc.rows, sc.total, csv]);
+    ed.modelChange(SL.saveSetupsOp([]));
+  }
+
   console.log('== BK.61 property columns: fire rating and ironmongery, read from the elements');
   const P = SL.withProps(dt, [{ name: 'fire rating' }, { name: 'Ironmongery' }, { name: 'Acoustic rating' }], W(), { yes: 'Yes', no: 'No', varies: 'varies' });
   const r1 = P.table.rows[dt.ids.findIndex((x) => x[0] === d1.id)], r2 = P.table.rows[dt.ids.findIndex((x) => x[0] === d2.id)];

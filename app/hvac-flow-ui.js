@@ -10,11 +10,15 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { ModelWriter } from './model-write.js';
 import { makeZones, zoneTotals } from './hvac-zones.js';
-import { buildSystem, toModelica, simulate, compare, best, LIBRARIES } from './hvac-modelica.js';
+import { readIfcZones } from './hvac-ifczones.js';
+import { buildSystem, toModelica, simulate, compare, best, sweepSupply, LIBRARIES } from './hvac-modelica.js';
 import { readEquipment } from './mep/equipment.js';
 import { readRuns } from './mep-model.js';
+import { hvacAirSection } from './hvac-air-ui.js';
+import { LAST as HYD_LAST } from './mep/hydronic-model.js';   // MW.1587
+import { HT } from './mep/hydronic-strings.js';
 
-const HV = { open: false, by: 'storey,use,facing', mass: 'medium', supply: 70, ret: 55, lib: 'buildings', alt: { supply: 45, ret: 35, cop: 3.5 }, prices: { energy: '', sourcePerKw: '', pipePerM: '', radiatorPerKw: '' }, text: null, sim: null, simZones: null, showText: false };
+const HV = { open: false, by: 'storey,use,facing', mass: 'medium', supply: 70, ret: 55, lib: 'buildings', alt: { supply: 45, ret: 35, cop: 3.5 }, sweep: { from: 35, to: 70, copk: 0 }, prices: { energy: '', sourcePerKw: '', pipePerM: '', radiatorPerKw: '' }, text: null, sim: null, simZones: null, showText: false };
 const W0 = (x) => String(Math.round(x));
 const num = (v) => { const x = Number(v); return v !== '' && Number.isFinite(x) ? x : NaN; };
 
@@ -24,10 +28,18 @@ function modelPieces(host) {
   try { const w = new ModelWriter(e.W, e.api, e.mid); return { equipment: readEquipment(w), runs: readRuns(w) }; } catch { return { equipment: [], runs: [] }; }
 }
 
+function modelZones(host) {
+  const e = host.editor();
+  if (!e) return new Map();
+  try { return readIfcZones(new ModelWriter(e.W, e.api, e.mid)); } catch { return new Map(); }
+}
+
 export function hvacFlowSection(host, ctx, ENERGY) {
   if (!ENERGY.rooms || !ENERGY.rooms.length) return null;
   const northDeg = 0;
-  const Z = makeZones(ENERGY.rooms, { by: HV.by ? HV.by.split(',') : [], northDeg, mass: HV.mass });
+  const ifcZones = modelZones(host);
+  if (HV.by === 'ifczone' && !ifcZones.size) HV.by = 'storey,use,facing';
+  const Z = makeZones(ENERGY.rooms, { by: HV.by ? HV.by.split(',') : [], northDeg, mass: HV.mass, ifcZones });
   const tot = zoneTotals(Z.zones);
   const re = () => ctx.render();
   const mk = () => { const p = modelPieces(host); return { p, sys: buildSystem({ zones: Z.zones, equipment: p.equipment, runs: p.runs, supplyT: HV.supply, returnT: HV.ret }) }; };
@@ -43,7 +55,7 @@ export function hvacFlowSection(host, ctx, ENERGY) {
   // 1. zones
   out.append(el('h4', { className: 'bc-h fa-h3' }, t('hvac.zones.h')),
     el('div', { className: 'fa-head' },
-      field(t('hvac.by'), sel('by', [['storey,use,facing', t('hvac.by.suf')], ['storey,use', t('hvac.by.su')], ['storey', t('hvac.by.s')], ['', t('hvac.by.none')]], 'by')),
+      field(t('hvac.by'), sel('by', [...(ifcZones.size ? [['ifczone', t('hvac.by.ifc')]] : []), ['storey,use,facing', t('hvac.by.suf')], ['storey,use', t('hvac.by.su')], ['storey', t('hvac.by.s')], ['', t('hvac.by.none')]], 'by')),
       field(t('hvac.mass'), sel('mass', [['light', t('hvac.mass.light')], ['medium', t('hvac.mass.medium')], ['heavy', t('hvac.mass.heavy')]], 'mass'))),
     el('div', { className: 'fa-wrap' }, el('table', { className: 'bc-qto-table fa-table', 'data-hvac-zones': '' },
       el('thead', {}, el('tr', {}, ...['zone', 'rooms', 'area', 'heat', 'cool', 'result'].map((k) => el('th', {}, t('hvac.col.' + k))))),
@@ -75,6 +87,11 @@ export function hvacFlowSection(host, ctx, ENERGY) {
       el('p', { className: 'bc-muted', 'data-hvac-notrun': '' }, t('hvac.notrun')));
   }
   if (HV.sim) out.append(el('p', { 'data-hvac-sim': '' }, t('hvac.sim', { kwh: W0(HV.sim.energy.heat), peak: W0(HV.sim.energy.peak) })), el('p', { className: 'bc-muted' }, t('hvac.sim.note')));
+  // the air side and cooling (hvac-air.js)
+  out.append(hvacAirSection({ host, zones: Z.zones, pieces: modelPieces(host), lib: HV.lib, re }));
+  // MW.1587: which pump figure is which: the drawn network's when it has been calculated, else the estimate from the total length
+  const drawn = HYD_LAST.hhw?.res;
+  out.append(el('p', { className: 'bc-muted', 'data-hvac-pump': drawn?.pump ? 'drawn' : 'guess' }, drawn?.pump ? HT('hyd.pumpdrawn', { lps: drawn.pump.lps.toFixed(3), head: drawn.pump.headKpa.toFixed(1) }) : HT('hyd.pumpguess')));
   // 3. alternatives
   out.append(el('h4', { className: 'bc-h fa-h3' }, t('hvac.alt.h')),
     el('div', { className: 'fa-head' }, field(t('hvac.alt.supply'), numIn(HV.alt, 'supply', 'alt-supply')), field(t('hvac.alt.return'), numIn(HV.alt, 'ret', 'alt-return')), field(t('hvac.alt.cop'), numIn(HV.alt, 'cop', 'alt-cop', 0.1))),
@@ -92,6 +109,16 @@ export function hvacFlowSection(host, ctx, ENERGY) {
         el('td', {}, 'DN ' + r.mainsDn), el('td', {}, r.sizeFactor ? '\u00d7' + r.sizeFactor.toFixed(2) : '-'), el('td', {}, W0(r.yearly)), el('td', {}, r.cost === null ? '-' : W0(r.cost))))))),
       el('p', { className: 'bc-muted' }, win ? t('hvac.alt.best', { name: win.name }) : t('hvac.alt.noprice')),
       el('p', { className: 'bc-muted' }, t('hvac.alt.note')));
+    // many supply temperatures at once
+    out.append(el('h4', { className: 'bc-h fa-h3' }, t('hvac.sweep.h')),
+      el('div', { className: 'fa-head' }, field(t('hvac.sweep.from'), numIn(HV.sweep, 'from', 'sweep-from')), field(t('hvac.sweep.to'), numIn(HV.sweep, 'to', 'sweep-to')), field(t('hvac.sweep.copk'), numIn(HV.sweep, 'copk', 'sweep-copk', 0.01))));
+    const sw = sweepSupply((s, r) => buildSystem({ zones: Z.zones, equipment: p.equipment, runs: p.runs, supplyT: s, returnT: r }), { from: HV.sweep.from, to: HV.sweep.to, base: a, spread: HV.supply - HV.ret, cop: HV.alt.cop, copAt: HV.alt.supply, copPerK: HV.sweep.copk, annualHeat: tot.annual, prices });
+    const low = best(sw);
+    if (low) out.append(el('div', { className: 'fa-wrap' }, el('table', { className: 'bc-qto-table fa-table', 'data-hvac-sweep': '' },
+      el('thead', {}, el('tr', {}, ...['name', 'size', 'year', 'cost'].map((k) => el('th', {}, t('hvac.alt.col.' + k))))),
+      el('tbody', {}, ...sw.map((r) => el('tr', { 'data-hvac-sweeprow': r.name, className: low === r ? 'is-on' : '' }, el('td', {}, r.name), el('td', {}, r.sizeFactor ? '\u00d7' + r.sizeFactor.toFixed(2) : '-'), el('td', {}, W0(r.yearly)), el('td', {}, W0(r.cost))))))),
+      el('p', { className: 'bc-muted', 'data-hvac-sweepbest': '' }, t('hvac.sweep.best', { name: low.name })));
+    else out.append(el('p', { className: 'bc-muted' }, t('hvac.alt.noprice')));
   } catch (err) { out.append(el('p', { className: 'fa-warn' }, String(err.message || err))); }
   return out;
 }

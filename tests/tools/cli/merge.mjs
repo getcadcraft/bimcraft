@@ -26,7 +26,9 @@ import { mergeJson } from './merge/json-merge.mjs';
 import { mergeCad } from './merge/cad-merge.mjs';
 import { mergePdf } from './merge/pdf-merge.mjs';
 import { mergeIfc, isIfc } from './merge/ifc-merge.mjs';
+import { libDir } from './headless/apps.mjs';
 
+const { stampIfc, stampJson } = await import(pathToFileURL(path.join(libDir('checksum'), 'checksum.js')).href);   // MW.1726
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const APPS = path.join(ROOT, 'public_html/assets/apps');
 const imp = (rel) => import(pathToFileURL(path.join(APPS, rel)).href);
@@ -45,6 +47,7 @@ export const FORMATS = {
 export async function mergeFiles(baseText, oursText, theirsText, { validate = true } = {}) {
   let b, o, t;
   try { b = JSON.parse(baseText); o = JSON.parse(oursText); t = JSON.parse(theirsText); } catch (e) { return { code: 2, error: 'A file is not JSON: ' + e.message }; }
+  for (const x of [b, o, t]) if (x && typeof x === 'object') delete x.checksum;   // MW.1726: a side's checksum is not the merged file's (and never a conflict)
   const fmt = o.format;
   if (o.format !== t.format || (b && b.format && b.format !== o.format)) return { code: 2, error: `The files are not the same format (${b?.format} / ${o.format} / ${t.format}).` };
   const spec = FORMATS[fmt] || { volatile: [], maxKeys: [] };
@@ -76,7 +79,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const isIfcFile = !isPdf && isIfc(bytes(of));
     const r = isIfcFile ? await mergeIfc(fs.existsSync(bf) ? bytes(bf) : new Uint8Array(), bytes(of), bytes(tf)) : isPdf ? await mergePdf(fs.existsSync(bf) ? bytes(bf) : new Uint8Array(), bytes(of), bytes(tf)) : await mergeCad(fs.existsSync(bf) ? bytes(bf) : new Uint8Array(), bytes(of), bytes(tf));
     if (r.code === 2) { console.error(r.error); process.exit(2); }
-    fs.writeFileSync(flag('--out') || of, r.bytes);
+    fs.writeFileSync(flag('--out') || of, isIfcFile ? stampIfc(r.bytes) : r.bytes);   // MW.1726
     const lines = [`${r.format}: ${r.conflicts.length ? r.conflicts.length + ' conflict(s)' : 'merged cleanly'}`, ...r.notes];
     for (const c of r.conflicts) lines.push(`  ${c.kind}  ${c.path}${c.why ? ' — ' + c.why : ''}`);
     if (flag('--report')) fs.writeFileSync(flag('--report'), JSON.stringify({ format: r.format, conflicts: r.conflicts, notes: r.notes }, null, 1) + '\n');
@@ -85,7 +88,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const res = await mergeFiles(fs.readFileSync(bf, 'utf8'), fs.readFileSync(of, 'utf8'), fs.readFileSync(tf, 'utf8'), { validate: !a.includes('--no-validate') });
   if (res.code === 2) { console.error(res.error); process.exit(2); }
-  fs.writeFileSync(flag('--out') || of, JSON.stringify(res.merged, null, 1) + '\n');
+  const text = JSON.stringify(res.merged, null, 1) + '\n';
+  fs.writeFileSync(flag('--out') || of, ['partcraft', 'partcraft-assembly', 'modelcraft'].includes(res.format) ? stampJson(text) : text);
   const lines = [`${res.format}: ${res.conflicts.length ? res.conflicts.length + ' conflict(s)' : 'merged cleanly'}`, ...res.notes];
   for (const c of res.conflicts) lines.push(`  ${c.kind}  ${c.path}${c.why ? ' — ' + c.why : ''}`);
   if (flag('--report')) fs.writeFileSync(flag('--report'), JSON.stringify({ format: res.format, conflicts: res.conflicts, notes: res.notes }, null, 1) + '\n');

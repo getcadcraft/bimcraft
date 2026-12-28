@@ -98,6 +98,66 @@ export async function ownNotesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const pdf = new TextDecoder('latin1').decode(RS.setPdf([RS.composeSheet({ ...spec, legend, legendFit: { max: 60 } }, input, opts)], { paper: 'a3', title: 't' }));
   ok(pdf.startsWith('%PDF') && pdf.includes('(Symbols)') && pdf.includes('Casa') && pdf.includes('(Heading)') && pdf.includes('(Face brick'), 'all three are in the PDF', [pdf.includes('(Symbols)'), pdf.includes('Casa'), pdf.includes('(Heading)'), pdf.includes('(Face brick')]);
 
+  console.log('== lines and hatches in the legend (MW.1609)');
+  {
+    const LH = await load('legend-hatches.js'), LK = await load('line-kinds.js'), DR = await load('drafting.js'), WP = await load('wall-plan-graphics.js');
+    const mats = [['m1', 'Brick', 'diagonal'], ['m2', 'Block', 'crosshatch'], ['m3', 'Plaster', 'solid']].map(([id, name, fill]) => ({ id, name, fill, color: '#aa5533', fillColor: '#333333' }));
+    const wall = { id: 1, guid: 'w1', a: [0, 0], b: [4000, 0], t: 300, height: 2700, assembly: { layers: [{ t: 100, materialId: 'm1' }, { t: 150, materialId: 'm2' }, { t: 50, materialId: 'm3' }] } };
+    const outline = new Map([['w1', [[0, -150], [4000, -150], [4000, 150], [0, 150]]]]);
+    const planScene = (detail) => { const rows = WP.wallPlanGraphics([wall], outline, [], mats, { detail, scale: 50 }); return { walls: rows, wallEdges: WP.wallPlanEdges(rows), symbols: [], rooms: [], dims: [], cut: [], above: [{ segs: [0, 500, 4000, 500] }], grids: [{ a: [1000, -900], b: [1000, 900], tag: 'A' }] }; };
+    const hatchItem = DR.draftingItem({ guid: 'h', kind: 'hatch', pattern: 'concrete', scale: 1, pts: [[0, 1000], [1000, 1000], [1000, 2000], [0, 2000]], holes: [], closed: true }, 1);
+    const insulItem = DR.draftingItem({ guid: 'i', kind: 'insul', width: 100, ratio: 0.4, pts: [[0, 2500], [1000, 2500]], closed: false }, 2);
+    const detailScene = { walls: [], symbols: [], rooms: [], dims: [], cut: [], drafting: [hatchItem, insulItem] };
+    const inp = (detail) => ({ plans: [{ ref: 'P', title: 'Plan', scene: planScene(detail) }, { ref: 'D', title: 'Detail', scene: detailScene }], elevations: [], sections: [], schedules: [] });
+    const views = [{ kind: 'plan', ref: 'P', x: 120, y: 200, ratio: 50 }, { kind: 'plan', ref: 'D', x: 120, y: 90, ratio: 20 }];
+    const make = (legend, detail = 'fine', more = {}) => RS.composeSheet({ number: 'A-1', title: 'T', views, symbolLegend: legend, ...more }, inp(detail), opts);
+    const full = make({ lines: true, fills: true });
+    const drawn = SL.collectDrawn(full.items.filter((i) => i.lk || i.lh));
+    const words = (sh) => sh.items.filter((i) => i.t === 'text').map((i) => i.s);
+    ok(words(full).includes('Lines') && words(full).includes('Hatches'), 'sections Lines and Hatches');
+    ok(['Brick', 'Block', 'Plaster', 'Hatch, concrete', 'Insulation'].every((n) => words(full).filter((s) => s === n).length === 1), 'every wall layer material, the hatch region and insulation once each', words(full));
+    ok(words(full).includes('Cut wall outline, 0.5 mm') && words(full).includes('Above the cut, 0.13 mm') && words(full).includes('Grid or center line, 0.13 mm'), 'cut, above and grid lines with their widths', words(full));
+    const above = full.items.filter((i) => i.lk === 'above');
+    ok(above.length >= 2 && above.every((i) => i.w === 0.13 && i.dash.join() === '2,1.2') && LK.LINE_KINDS.above.dash.join() === '2,1.2', 'the sample of a dashed line has the width and dash of the line in the view', above.length);
+    const coarse = make({ lines: true, fills: true }, 'coarse');
+    ok(!words(coarse).includes('Brick') && words(coarse).includes('Wall, cut') && words(coarse).includes('Hatch, concrete'), 'at coarse detail the layer hatches leave the list', words(coarse));
+    const onlyHatch = make({ fills: true }), onlyLines = make({ lines: true });
+    ok(!words(onlyHatch).includes('Lines') && words(onlyHatch).includes('Hatches') && words(onlyLines).includes('Lines') && !words(onlyLines).includes('Hatches'), 'each section can be switched off');
+    const plain = make({}), none = make(undefined);
+    ok(JSON.stringify(plain.items.slice(0, none.items.length)) === JSON.stringify(none.items) && !words(plain).includes('Lines') && !words(plain).includes('Hatches') && words(plain).includes('Symbols'), 'a legend saved before (no lines, no hatches) is as before');
+    // a pen on every wall: the sample follows it
+    const penned = inp('fine'); penned.plans[0].scene.walls.forEach((w) => { w.pen = { w: 3.5 }; });
+    const pn = RS.composeSheet({ number: 'A-1', title: 'T', views, symbolLegend: { lines: true } }, penned, opts);
+    ok(words(pn).includes('Cut wall outline, 1 mm') && !words(pn).includes('Cut wall outline, 0.5 mm'), 'a thicker pen for the cut walls is what the legend shows', words(pn).filter((s) => /Cut wall/.test(s)));
+    // swatches draw with the view\u2019s own routine and scale
+    const mk = drawn.hatches.find((h) => h.name === 'Brick');
+    const sw = LH.swatchItems(mk, [0, 0, 14, 5]).filter((i) => i.t === 'line' && i.w === 0.1);
+    const inView = full.items.filter((i) => i.lh?.name === 'Brick' || (i.w === 0.1 && i.color === '#333333' && i.t === 'line'));
+    ok(sw.length > 2 && Math.abs((sw[0].pts[1][1] - sw[0].pts[0][1]) / (sw[0].pts[1][0] - sw[0].pts[0][0]) - 1) < 1e-6 && inView.length > 0, 'the swatch of a diagonal hatch is at 45 degrees, in the material\u2019s hatch color', sw.length);
+    // fourteen hatches: all listed, in more columns, inside the border
+    const many = Array.from({ length: 14 }, (_, i) => ({ t: 'fill', polys: [], g: 1, lh: { g: 0, key: 'm' + i, name: 'Material ' + i, nameKey: 'fill.wall', color: '#888888', k: 0.02 } }));
+    const lg14 = SL.sectionLegend([], SL.collectDrawn(many), { x: 340, y: 120, floor: 32, width: 66, dir: -1 });
+    const ys = lg14.items.flatMap((i) => (i.pts ? i.pts.map((p) => p[1]) : i.y !== undefined ? [i.y] : []));
+    ok(Array.from({ length: 14 }, (_, i) => 'Material ' + i).every((n) => lg14.items.some((i) => i.s === n)) && lg14.columns >= 2 && Math.min(...ys) >= 32 - 1e-6 && lg14.x0 < 340, 'fourteen hatches: all listed, wrapped to the left, above the border', [lg14.columns, Math.min(...ys), lg14.x0]);
+    const two = SL.sectionLegend([], SL.collectDrawn(many), { x: 20, y: 280, floor: 32, width: 66, dir: 1, columns: 3 });
+    ok(two.columns === 3 && two.x0 === 20, 'a number of columns of your own', two.columns);
+    ok(V && N.cleanSymbolPlace({ lines: true, fills: true, columns: 2, x: 1, y: 2 }).columns === 2 && JSON.stringify(N.cleanSymbolPlace({})) === '{}' && !('lines' in N.cleanSymbolPlace({ lines: 'yes' })), 'lines, hatches and columns are kept only when set');
+    // the set made in one step, the PDF and the CAD file
+    const set = RS.buildSet({ ...inp('fine'), plans: [inp('fine').plans[0]] }, { paper: 'a3', units: 'mm', legend: true });
+    const plainSet = RS.buildSet({ ...inp('fine'), plans: [inp('fine').plans[0]] }, { paper: 'a3', units: 'mm' });
+    ok(set.length === plainSet.length + 1 && set[0].number === 'A-601' && set[0].title === 'Legend' && words(set[0]).includes('Brick') && words(set[0]).includes('Above the cut, 0.13 mm') && words(set[0]).includes('Legend'), 'the set has one legend sheet with its lines and hatches, in front', set.map((s) => s.number));
+    const pdfSet = new TextDecoder('latin1').decode(RS.setPdf([full], { paper: 'a3', title: 't' }));
+    ok(pdfSet.includes('(Hatches)') && pdfSet.includes('(Insulation)') && pdfSet.includes('[5.669 3.402] 0 d') && RS.sheetSvg(full, { paper: 'a3' }).includes('stroke-dasharray="2 1.2"'), 'PDF and SVG carry the legend with its dashes');
+    const CAD = await load('plan-cad.js');
+    const cad = CAD.cadFile(CAD.sheetAsCad(full, { units: 'mm' }), 'dxf');
+    const dxf = new TextDecoder('latin1').decode(cad.bytes);
+    ok(dxf.includes('HIDDEN') && dxf.includes('Insulation') && dxf.includes('CENTER'), 'the DXF of the sheet carries the legend with its line types');
+    const arranged = RS.arrangeSheet({ number: 'A-1', title: 'T', views, symbolLegend: { lines: true, fills: true } }, inp('fine'), { paper: 'a3', units: 'mm' });
+    const after = RS.composeSheet({ number: 'A-1', title: 'T', views: arranged.views, symbolLegend: { lines: true, fills: true } }, inp('fine'), opts);
+    const lb = after.blocks.find((x) => x.key === 'symbols').box;
+    ok(after.views.every((v) => v.box[2] <= lb[0] + 1e-6), 'Arrange for me keeps the views out of all the legend\u2019s columns', [lb, after.views.map((v) => v.box)]);
+  }
+
   console.log('== calculation blocks (MW.565)');
   const DT = await load('doc-template.js');
   const { createCalcs } = await import(path.join(ROOT, 'public_html/assets/scripts/calc.js'));

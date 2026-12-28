@@ -21,7 +21,7 @@ import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';  
  *                                          ratio (1:ratio, 0 = the largest standard scale that fits a third of the sheet) }] }
  *                                          (0.6 DC.117: kind 'rcp' = a ceiling plan, 'callout' = a callout, ref its id)
  *   on the project CadCraft_CalloutViews   0.6 DC.117 (c): one IfcText per callout ("callout-<n>"): JSON { name, parent (a view key:
- *                                          'plan:<level GlobalId>' | 'rcp:<level GlobalId>' | 'callout:<id>'), crop [x0, y0, x1, y1]
+ *                                          'plan:<level GlobalId>' | 'rcp:<level GlobalId>' | 'callout:<id>' | MW.1486 'section:<GlobalId>' | 'elevation:<side>'), crop [x0, y0, x1, y1]
  *                                          (mm in the root level's plan), scale (1:n, 0 = fit) }. A callout draws its parent's
  *                                          view (range, what it shows, floor or ceiling plan) cropped to its rectangle at its own
  *                                          scale; a parent gone (its level deleted) leaves it listed as missing until deleted.
@@ -47,6 +47,7 @@ import { cleanStairSettings, STAIR_SETTINGS } from './stair-plan-graphics.js';  
  */
 import { op } from './model-ops.js';
 import { cleanPhaseView } from './phase-scene.js';   // 0.14 MW.548
+import { cleanCrop, cleanType, MAX_TYPES } from './viewport-types.js';   // MW.1529: a placed view's crop and viewport type
 import { sheetOrder, cleanSheetOrder, ORDER_ROW } from './sheet-order.js';   // MW.269: the project's sheet order
 import { cleanTurn, northOfAngle, northAngle, normDeg } from './plan-turn.js';   // MW.246: a view turned on the page
 import { cleanPositions, MAX_POSITIONS } from './sheet-positions.js';   // MW.298: saved places for the views on a sheet
@@ -69,7 +70,7 @@ export const RANGE_DEFAULTS = { cut: 1200, top: 0, bottom: 0, depth: 50, scale: 
 export const CEILINGPLAN_PSET = 'CadCraft_CeilingPlan';
 export const RCP_DEFAULTS = { cut: 2300, top: 0, bottom: 0, depth: 0, scale: 0, detail: 'coarse' };   // 0.6 DC.117: looks up from 2300 mm (about 7'-6")
 const PSET_OF = { plan: PLANVIEW_PSET, rcp: CEILINGPLAN_PSET };
-export const SHEET_KINDS = ['plan', 'rcp', 'callout', 'drafting', 'elevation', 'section', 'schedule', 'view3d', 'unrolled'];   // 0.14 MW.353: view3d = a saved 3D view by name, with its box w × h in mm; an older reader skips it
+export const SHEET_KINDS = ['plan', 'rcp', 'callout', 'drafting', 'elevation', 'section', 'schedule', 'view3d', 'unrolled', 'site', 'roofplan', 'buildup'];   // MW.1507: the last three   // 0.14 MW.353: view3d = a saved 3D view by name, with its box w × h in mm; an older reader skips it
 export const CALLOUTS_PSET = 'CadCraft_CalloutViews';   // 0.6 DC.117 (c)
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
@@ -110,6 +111,7 @@ export function readPlanViews(w, kind = 'plan') {
       designChoice: parseChoice(ps.DesignOptions),   // MW.286: a set's option this view shows (default: the primary)
       ...cleanTurn({ turnBy: String(ps.TurnBy || ''), turnDeg: fin(ps.Turn, 0) }),   // MW.246: a file from before has neither: as modeled
       regions: parseRegions(ps.Regions),   // MW.685: plan regions, their outlines and heights in mm
+      ...(ps.SheetRef === 'off' ? { noSheetRef: true } : {}),   // MW.1269: callout tags of this view do not name the sheet; no row = they do
     });
   }
   if (kind === 'rcp') {   // MW.289: a ceiling plan that follows a template is listed with it, whether or not it has settings of its own
@@ -147,7 +149,7 @@ export function setTrueNorth(deg) {
 }
 /** MW.697: a floor plan template's record (untrusted, the file's or a standards file's) held to what a template may carry. */
 export function cleanPlanTemplate(name, t) {
-  return { name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...phaseOf(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}) };
+  return { name, cut: fin(t.cut, RANGE_DEFAULTS.cut), top: fin(t.top, 0), bottom: fin(t.bottom, 0), depth: fin(t.depth, RANGE_DEFAULTS.depth), hidden: Array.isArray(t.hidden) ? t.hidden.filter((c) => /^Ifc\w+$/.test(c)) : [], scale: scaleOf(t.scale), detail: PLAN_DETAILS.includes(t.detail) ? t.detail : 'coarse', stairs: cleanStairSettings(t.stairs), display: templateDisplay(cleanDisplay(t.display)), ...cleanTurn(t), ...phaseOf(t), ...(normHand(t.hand) ? { hand: normHand(t.hand) } : {}), ...(t.noSheetRef === true ? { noSheetRef: true } : {}) };
 }
 export function readTemplates(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, TEMPLATES_PSET), out = [];
@@ -161,7 +163,7 @@ export function readTemplates(w) {
 /** 0.9 D8.15: a placed view's scale ratio — any number (1:2.5, 1:64), 0 = the view's own / the one that fits. */
 /** 0.14 MW.548: a placed view's phase view (Everything is not written, so an older reader sees the view it always did) and its Other phases pale switch; read data is untrusted: an unknown phase is Everything. */
 const phaseOf = (x) => { const m = cleanPhaseView(x?.phase); return { ...(m !== 'all' ? { phase: m } : {}), ...(x?.pale === true && m !== 'all' ? { pale: true } : {}) }; };
-const sunOf = (x) => (sunFrame(x?.sun) ? { sun: String(x.sun) } : {});   // MW.320
+const sunOf = (x) => ({ ...(sunFrame(x?.sun) ? { sun: String(x.sun) } : {}), ...(/^(project|sun-\d{1,6})$/.test(String(x?.sunId || '')) ? { sunId: String(x.sunId) } : {}) });   // MW.320; MW.1411: the named sun a placed view keeps
 const ratioOf = (v) => { const r = fin(v, 0); return r > 0 ? Math.min(100000, Math.round(r * 1000) / 1000) : 0; };
 /** MW.222: a sheet's own notes, symbol legend and keynote wrap: only what the file holds, so an older sheet reads as it did. */
 const sheetExtras = (s) => {
@@ -182,18 +184,39 @@ export function readNoteSets(w) {
 /** Make or change a note set → op whose result has { noteSet: id }. */
 export function saveNoteSet(set) {
   const S = cleanSet(set);
-  let fixed = S.id;
-  return op((w) => {
+  return op((w) => ({ id: project(w), ids: [], noteSet: writeNoteSet(w, { ...S, privateTo: set?.privateTo }) }));   // MW.1639: undefined keeps the mark, '' takes it off
+}
+/** MW.1507: saveNoteSet's write, for an op that does more. → the set's id */
+export function writeNoteSet(w, raw) {
+    const S = cleanSet(raw);
+    let fixed = S.id;
     if (!S.name) refuse('model.err.ns.name');
     const have = readNoteSets(w);
-    if (!have.some((x) => x.id === fixed)) {
+    const was = have.find((x) => x.id === fixed);
+    if (!was) {
       if (have.length >= MAX_SETS) refuse('model.err.ns.many');
       if (!fixed) { let n = 1; while (have.some((x) => x.id === 'notes-' + n)) n++; fixed = 'notes-' + n; }
     }
     const pj = project(w);
-    w.upsertPset(pj, NOTESETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: S.name, text: S.text })]]);
-    return { id: pj, ids: [], noteSet: fixed };
-  });
+    const party = raw?.privateTo === undefined ? was?.privateTo : S.privateTo;
+    // MW.1639: a private set takes a number from 5000 up, drawn at random: a session never shows it to the others, so their new sets must not take its number
+    const old = fixed;
+    if (party && Number(fixed.slice(6)) < 5000) {
+      do fixed = 'notes-' + (5000 + Math.floor(Math.random() * 5000)); while (have.some((x) => x.id === fixed));
+    }
+    w.upsertPset(pj, NOTESETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: S.name, text: S.text, ...(party ? { privateTo: party } : {}) })]]);
+    if (was && old !== fixed) {   // the sheets that show it follow, and the old entry goes empty
+      const rows = [];
+      for (const [sid, v] of Object.entries(w.readPset(pj, SHEETS_PSET) || {})) {
+        const s = json(v);
+        if (!s?.ownNotes?.some((p) => p.set === old)) continue;
+        s.ownNotes = s.ownNotes.map((p) => (p.set === old ? { ...p, set: fixed } : p));
+        rows.push([sid, 'IFCTEXT', JSON.stringify(s)]);
+      }
+      if (rows.length) w.upsertPset(pj, SHEETS_PSET, rows);
+      w.upsertPset(pj, NOTESETS_PSET, [[old, 'IFCTEXT', '']]);
+    }
+    return fixed;
 }
 export const CALCSETS_PSET = 'CadCraft_CalcSets';
 /** MW.565: the project's calculation sets (one IfcText per set "calc-<n>": JSON { name, text }); a key an older version leaves out. */
@@ -255,15 +278,47 @@ export function deleteNoteSet(id) {
     return { id: pj, ids: [] };
   });
 }
+/** MW.1529: a placement's crop (views with a scale only) and the name of its viewport type. */
+const viewportOf = (x) => { const c = x.kind === 'schedule' || x.kind === 'view3d' ? null : cleanCrop(x.crop), ty = String(x.type || '').trim().slice(0, 60); return { ...(c ? { crop: c } : {}), ...(ty ? { type: ty } : {}) }; };
+export const VPTYPES_PSET = 'CadCraft_ViewportTypes';
+/** MW.1529: the project's own viewport types (the built-in ones are in viewport-types.js). */
+export function readViewportTypes(w) {
+  const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, VPTYPES_PSET), out = [];
+  for (const [id, v] of Object.entries(ps || {})) { const c = /^type-\d+$/.test(id) ? cleanType(json(v)) : null; if (c && !out.some((x) => x.name === c.name)) out.push({ id, ...c }); }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+/** Add a type, or change the one now called `oldName` (a new name moves every placed view using it). One undo step. */
+export function saveViewportType(type, oldName = null) {
+  return op((w) => {
+    const c = cleanType(type), have = readViewportTypes(w), old = oldName ? have.find((x) => x.name === oldName) : null;
+    if (!c) refuse('model.err.vp.name');
+    if (have.some((x) => x !== old && x.name.toLowerCase() === c.name.toLowerCase())) refuse('model.err.vp.name');
+    if (!old && have.length >= MAX_TYPES) refuse('model.err.vp.full');
+    let n = 1; while (have.some((x) => x.id === 'type-' + n)) n++;
+    const pj = project(w);
+    w.upsertPset(pj, VPTYPES_PSET, [[old ? old.id : 'type-' + n, 'IFCTEXT', JSON.stringify(c)]]);
+    if (old && old.name !== c.name) for (const s of readSheets(w)) if (s.views.some((v) => v.type === old.name)) writeSheet(w, { ...s, views: s.views.map((v) => (v.type === old.name ? { ...v, type: c.name } : v)) });
+    return { id: pj, ids: [] };
+  });
+}
+export function deleteViewportType(name) {
+  return op((w) => {
+    const old = readViewportTypes(w).find((x) => x.name === name), pj = project(w);
+    if (!old) refuse('model.err.vp.gone');
+    if (readSheets(w).some((s) => s.views.some((v) => v.type === name))) refuse('model.err.vp.used');
+    w.upsertPset(pj, VPTYPES_PSET, [[old.id, 'IFCTEXT', '']]);
+    return { id: pj, ids: [] };
+  });
+}
 /** 0.14 MW.353: a placed 3D view's box, mm; other kinds have none. */
-const boxOf = (x) => (x.kind === 'view3d' ? { w: round(Math.min(2000, Math.max(20, fin(x.w, 160))), 2), h: round(Math.min(2000, Math.max(20, fin(x.h, 110))), 2) } : {});
+const boxOf = (x) => (x.kind === 'view3d' ? { w: round(Math.min(2000, Math.max(20, fin(x.w, 160))), 2), h: round(Math.min(2000, Math.max(20, fin(x.h, 110))), 2), ...(x.draw === 'lines' ? { draw: 'lines' } : {}) } : {});   // MW.1631: draw = a line drawing instead of the picture (an older build shows the picture)
 export function readSheets(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, SHEETS_PSET), out = [];
   for (const [id, v] of Object.entries(ps || {})) {
     const s = json(v);
     if (!s || !/^sheet-\d+$/.test(id)) continue;
     out.push({ id, number: String(s.number || '').slice(0, 20), title: String(s.title || '').slice(0, 120), paper: String(s.paper || ''),
-      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, x.kind === 'view3d' ? 80 : 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...placedTurn(x), ...phaseOf(x), ...sunOf(x), ...boxOf(x) })),   // MW.298: a locked view; MW.669: its turn; MW.320: a study frame's sun time
+      views: (Array.isArray(s.views) ? s.views : []).filter((x) => SHEET_KINDS.includes(x.kind) && typeof x.ref === 'string').map((x) => ({ kind: x.kind, ref: x.ref.slice(0, x.kind === 'view3d' ? 80 : 64), x: fin(x.x, 0), y: fin(x.y, 0), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...placedTurn(x), ...phaseOf(x), ...sunOf(x), ...boxOf(x), ...viewportOf(x) })),   // MW.298: a locked view; MW.669: its turn; MW.320: a study frame's sun time
       // 0.9 SU.1123: the sheet's title block (sheet-formats.js: 'strip', 'side' or a model's own 'titleblock-<n>') and its field words
       titleBlock: /^(strip|side|titleblock-\d+)$/.test(String(s.titleBlock || '')) ? s.titleBlock : '',
       fields: Object.fromEntries(Object.entries(s.fields && typeof s.fields === 'object' ? s.fields : {}).slice(0, 30).map(([k, v]) => [String(k).slice(0, 52), String(v ?? '').slice(0, 120)]).filter(([k, v]) => (/^[a-z0-9-]+$/.test(k) || /^@[a-z0-9]+\.[a-z0-9]+$/.test(k)) && v)),
@@ -345,6 +400,16 @@ export function sheetsOfView(model, viewKey) {
   return out;
 }
 
+/** MW.1269: the sheets that draw a callout larger. → { number, n (its place among that sheet's views), more: [numbers of the other sheets] },
+ *  the first by sheet number; null when it is on no sheet. A sheet without a number goes by its title. */
+export function calloutSheetRef(calloutId, sheets) {
+  const seen = new Set();
+  const on = sheetsOfView(sheets, 'callout:' + calloutId).filter((x) => !seen.has(x.sheetId) && seen.add(x.sheetId))
+    .map((x) => ({ number: x.number || x.name, n: x.placedId + 1 }))
+    .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+  return on.length ? { number: on[0].number, n: on[0].n, more: on.slice(1).map((x) => x.number) } : null;
+}
+
 /** MW.669: a placed view's own turn on its sheet (degrees, counter-clockwise; absent = 0, as in a file from before). A schedule is not turned. */
 export function placedTurn(v) { const d = v && v.kind !== 'schedule' ? normDeg(v.turn || 0) : 0; return d ? { turn: d } : {}; }
 /** MW.669: where a view is placed: { n: its place among that sheet's views (from 1), sheet: the sheet's number or title } on the first sheet that
@@ -366,6 +431,7 @@ export function effectiveView(view, templates, levelHeight = 3000, kind = view?.
     display: cleanDisplay(t ? { byElement: view?.display?.byElement, byCategory: t.display?.byCategory } : view?.display),   // MW.486: categories by the template, elements the view's own
     hiddenClasses: new Set(t ? t.hidden : view?.hiddenClasses || []), hiddenGuids: new Set(view?.hiddenGuids || []), template: t ? t.name : '', designChoice: view?.designChoice || {},
     regions: cleanRegions(view?.regions),   // MW.685: the view's own, never a template's
+    ...((t || view)?.noSheetRef ? { noSheetRef: true } : {}),   // MW.1269: a template carries it
   };
 }
 /** MW.289: a ceiling plan that follows a template: the template's keys, the view's own hidden elements, crop and picked elements. */
@@ -427,6 +493,7 @@ function writePlanView(w, levelGuid, c, kind) {
       ...(nv.turnBy || cur.turnBy ? turnRows(nv) : []),
       ...(Object.keys(nv.designChoice || {}).length || Object.keys(cur.designChoice || {}).length ? [['DesignOptions', 'IFCTEXT', JSON.stringify(parseChoice(JSON.stringify(nv.designChoice || {})))]] : []),   // MW.286
       ...(nv.regions?.length || cur.regions?.length ? [['Regions', 'IFCTEXT', serializeRegions(nv.regions)]] : []),   // MW.685
+      ...(nv.noSheetRef || cur.noSheetRef ? [['SheetRef', 'IFCLABEL', nv.noSheetRef ? 'off' : '']] : []),   // MW.1269
     ]);
     return { id: L.id, ids: [] };
 }
@@ -441,7 +508,7 @@ export function saveTemplate(t, oldName = null) {
     if (w.readPset(project(w), KIND_PSET)?.[T.name]) refuse('model.err.vr.name');   // MW.289: one name, one template, whatever its kind
     checkRange({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50) });
     const pj = project(w);
-    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs), ...(serializeDisplay(templateDisplay(T.display)) ? { display: templateDisplay(T.display) } : {}), ...(cleanTurn(T).turnBy ? cleanTurn(T) : {}), ...phaseOf(T), ...(normHand(T.hand) ? { hand: normHand(T.hand) } : {}) })]];
+    const rows = [[T.name, 'IFCTEXT', JSON.stringify({ cut: fin(T.cut, 1200), top: fin(T.top, 0), bottom: fin(T.bottom, 0), depth: fin(T.depth, 50), hidden: (T.hidden || []).filter((c) => /^Ifc\w+$/.test(c)), scale: scaleOf(T.scale), detail: T.detail || 'coarse', stairs: cleanStairSettings(T.stairs), ...(serializeDisplay(templateDisplay(T.display)) ? { display: templateDisplay(T.display) } : {}), ...(cleanTurn(T).turnBy ? cleanTurn(T) : {}), ...phaseOf(T), ...(normHand(T.hand) ? { hand: normHand(T.hand) } : {}), ...(T.noSheetRef === true ? { noSheetRef: true } : {}) })]];
     if (oldName && oldName !== T.name) {
       rows.push([oldName, 'IFCTEXT', '']);
       // views that used the old name follow the new one
@@ -461,7 +528,7 @@ export function deleteTemplate(name) {
     // views that used it keep its settings as their own
     for (const [lid, v] of readPlanViews(w)) if (v.template === name) {
       w.upsertPset(lid, PLANVIEW_PSET, [['Cut', 'IFCLENGTHMEASURE', round(w.u(t.cut))], ['Top', 'IFCLENGTHMEASURE', round(w.u(t.top))], ['Bottom', 'IFCLENGTHMEASURE', round(w.u(t.bottom))],
-        ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse'], ...stairRows(t.stairs), ...turnRows(t), ['Display', 'IFCTEXT', serializeDisplay({ byElement: v.display?.byElement, byCategory: t.display?.byCategory })]]);
+        ['Depth', 'IFCLENGTHMEASURE', round(w.u(t.depth))], ['HiddenClasses', 'IFCTEXT', t.hidden.join(',')], ['Scale', 'IFCINTEGER', t.scale || 0], ['Template', 'IFCLABEL', ''], ['Detail', 'IFCLABEL', t.detail || 'coarse'], ...stairRows(t.stairs), ...turnRows(t), ['Display', 'IFCTEXT', serializeDisplay({ byElement: v.display?.byElement, byCategory: t.display?.byCategory })], ...(t.noSheetRef || v.noSheetRef ? [['SheetRef', 'IFCLABEL', t.noSheetRef ? 'off' : '']] : [])]);
       if (t.hand) setHandIn(w, 'plan:' + w.guidOf(lid), t.hand);
       if (readViewFilters(w).has(tplKey(name))) copyFiltersIn(w, tplKey(name), 'plan:' + w.guidOf(lid));   // MW.876: the filters stay with the plan as its own
     }
@@ -475,20 +542,30 @@ export function saveSheet(sheet) {
   const S = JSON.parse(JSON.stringify(sheet));
   let fixed = S.id || null;
   return op((w) => {
+    fixed = writeSheet(w, fixed ? { ...S, id: fixed } : S);
+    return { id: project(w), ids: [], sheet: fixed };
+  });
+}
+/** MW.1300: saveSheet's write, for an op that makes several sheets in one undo step. → the sheet's id */
+export function writeSheet(w, S) {
+  let fixed = S.id || null;
     const pj = project(w);
     if (!fixed) { const have = readSheets(w); let n = 1; while (have.some((x) => x.id === 'sheet-' + n)) n++; fixed = 'sheet-' + n; }
-    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...placedTurn(x), ...phaseOf(x), ...sunOf(x), ...boxOf(x) }));
+    const views = (S.views || []).filter((x) => SHEET_KINDS.includes(x.kind)).map((x) => ({ kind: x.kind, ref: String(x.ref), x: round(fin(x.x, 0), 2), y: round(fin(x.y, 0), 2), ratio: ratioOf(x.ratio), ...(x.locked === true ? { locked: true } : {}), ...placedTurn(x), ...phaseOf(x), ...sunOf(x), ...boxOf(x), ...viewportOf(x) }));
     w.upsertPset(pj, SHEETS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ number: String(S.number || '').slice(0, 20), title: String(S.title || '').slice(0, 120), paper: String(S.paper || ''), views, ...(S.titleBlock ? { titleBlock: String(S.titleBlock) } : {}), ...(S.fields && Object.values(S.fields).some(Boolean) ? { fields: Object.fromEntries(Object.entries(S.fields).filter(([, v]) => v).map(([k, v]) => [k, String(v).slice(0, 120)])) } : {}), ...(S.legend?.length ? { legend: S.legend.slice(0, 60).map((e) => ({ kind: e.kind, key: String(e.key).slice(0, 80), text: String(e.text || '').slice(0, 160), count: Math.round(fin(e.count, 0)) })) } : {}), ...(cleanSheetNotes(S.notes) ? { notes: cleanSheetNotes(S.notes) } : {}), ...sheetExtras(S) })]]);
-    return { id: pj, ids: [], sheet: fixed };
-  });
+    return fixed;
 }
 
 // ------------------------------------------------------------------------------------------- callouts (0.6 DC.117 (c))
-/** A view's key: 'plan:<level GlobalId>' | 'rcp:<level GlobalId>' | 'callout:<id>' → { kind, ref } (null when it is none). */
+/** A view's key: 'plan:<level GlobalId>' | 'rcp:<level GlobalId>' | 'callout:<id>' | 'section:<line GlobalId>' |
+ *  'elevation:<side>' → { kind, ref } (null when it is none). MW.1486: an older BimCraft knows only the first three, so it skips a callout
+ *  of a section or elevation when reading (the file opens as before). */
 export function parseViewKey(k) {
-  const m = /^(plan|rcp|callout):(.+)$/.exec(String(k || ''));
+  const m = /^(plan|rcp|callout|section|elevation):(.+)$/.exec(String(k || ''));
+  if (m && m[1] === 'elevation' && !SIDES.includes(m[2])) return null;
   return m ? { kind: m[1], ref: m[2] } : null;
 }
+export const SIDES = ['north', 'east', 'south', 'west'];
 export function readCallouts(w) {
   const pj = project(w), ps = pj === undefined ? null : w.readPset(pj, CALLOUTS_PSET), out = [];
   for (const [id, v] of Object.entries(ps || {})) {
@@ -501,14 +578,18 @@ export function readCallouts(w) {
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id, undefined, { numeric: true }));
 }
 /** Where a callout's drawing comes from: its root view — { kind: 'plan' | 'rcp', level (GlobalId), chain: [ids, root first] } —
- *  or null when a view up its chain is gone (its level deleted: "missing"). `levels` = the levels' GlobalIds (a Set). */
-export function calloutRoot(callouts, id, levels) {
+ *  or null when a view up its chain is gone (its level deleted: "missing"). `levels` = the levels' GlobalIds (a Set).
+ *  MW.1486: a callout of a section or elevation gives { kind: 'section' | 'elevation', ref (the line's GlobalId or the side), chain };
+ *  `sections` (a Set of section-line GlobalIds) says which lines still exist (absent: all do). */
+export function calloutRoot(callouts, id, levels, sections = null) {
   const by = new Map(callouts.map((c) => [c.id, c])), chain = [];
   let cur = by.get(id);
   while (cur && chain.length < 50) {
     if (chain.includes(cur.id)) return null;   // a loop (a file edited by hand): treated as missing
     chain.unshift(cur.id);
     const p = parseViewKey(cur.parent);
+    if (p.kind === 'elevation') return { kind: 'elevation', ref: p.ref, chain };
+    if (p.kind === 'section') return !sections || sections.has(p.ref) ? { kind: 'section', ref: p.ref, chain } : null;
     if (p.kind !== 'callout') return levels.has(p.ref) ? { kind: p.kind, level: p.ref, chain } : null;
     cur = by.get(p.ref);
   }
@@ -531,8 +612,11 @@ export function nextViewId(w) {
  *  scale (1:n, 0 = fit) }. → op whose result has { callout: id }. */
 export function saveCallout(c) {
   const C = JSON.parse(JSON.stringify(c));
+  return op((w) => writeCallout(w, C));
+}
+/** MW.1507: saveCallout's write, for an op that does more. → { callout: its id } */
+export function writeCallout(w, C) {
   let fixed = C.id || null;
-  return op((w) => {
     const pj = project(w), all = readCallouts(w);
     const was = fixed ? all.find((x) => x.id === fixed) : null;
     if (fixed && !was && C.id) refuse('model.err.co.gone');
@@ -544,11 +628,11 @@ export function saveCallout(c) {
     if (!p) refuse('model.err.co.parent');
     if (p.kind === 'callout') {
       if (!all.some((x) => x.id === p.ref) || p.ref === fixed || (fixed && calloutsInside(all, fixed).includes(p.ref))) refuse('model.err.co.parent');
-    } else if (!readLevels(w).some((l) => l.guid === p.ref)) refuse('model.err.co.parent');
+    } else if (p.kind === 'section') { if (!w.byGuid(p.ref)) refuse('model.err.co.parent'); }
+    else if (p.kind !== 'elevation' && !readLevels(w).some((l) => l.guid === p.ref)) refuse('model.err.co.parent');
     if (!fixed) fixed = nextViewId(w);
     w.upsertPset(pj, CALLOUTS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: nv.name, parent: nv.parent, crop: nv.crop.map((v) => round(v, 2)), scale: scaleOf(nv.scale) })]]);
     return { id: pj, ids: [], callout: fixed };
-  });
 }
 /** Delete a callout, the callouts inside it and the drafting drawn in any of them (drafting.js), in one step. */
 export function deleteCallout(id) {
@@ -556,11 +640,28 @@ export function deleteCallout(id) {
     const all = readCallouts(w);
     if (!all.some((x) => x.id === id)) refuse('model.err.co.gone');
     const gone = [id, ...calloutsInside(all, id)];
-    w.upsertPset(project(w), CALLOUTS_PSET, gone.map((g) => [g, 'IFCTEXT', '']));
-    const drafting = removeDraftingInViews(w, new Set(gone.map((g) => 'callout:' + g)));
-    dropViewsIn(w, gone.map((g) => 'callout:' + g));   // MW.75
+    const drafting = dropCalloutsIn(w, gone);
     return { id: null, ids: [], callouts: gone, drafting };
   });
+}
+/** Inside an op: these callouts, the drafting, notes and dimensions drawn in them, and their places in folders. → drafting removed. */
+function dropCalloutsIn(w, gone) {
+  const pj = project(w), keys = new Set(gone.map((g) => 'callout:' + g));
+  w.upsertPset(pj, CALLOUTS_PSET, gone.map((g) => [g, 'IFCTEXT', '']));
+  const drafting = removeDraftingInViews(w, keys);
+  for (const set of ['CadCraft_ViewNotes', 'CadCraft_ViewDims']) {   // MW.1486: written in a section or elevation callout (elev-edit.js)
+    const rows = Object.entries(w.readPset(pj, set) || {}).filter(([, v]) => keys.has(json(v)?.view)).map(([k]) => [k, 'IFCTEXT', '']);
+    if (rows.length) w.upsertPset(pj, set, rows);
+  }
+  dropViewsIn(w, [...keys]);   // MW.75
+  return drafting;
+}
+/** MW.1486: inside an op, when section lines go: the callouts drawn on them, and those inside them, go too. → their ids. */
+export function removeCalloutsOf(w, keys) {
+  const all = readCallouts(w), top = all.filter((c) => keys.has(c.parent)).map((c) => c.id);
+  const gone = [...new Set(top.flatMap((id) => [id, ...calloutsInside(all, id)]))];
+  if (gone.length) dropCalloutsIn(w, gone);
+  return gone;
 }
 
 export function deleteSheet(id) {

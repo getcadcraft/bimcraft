@@ -10,13 +10,13 @@
  *   Shape = { sid, pos, nrm, idx }          in its own frame (mesh-share.js)
  *
  * Instancing is used only when it is worth it: a shape and colour repeated at least `minCount` times and saving at least
- * `minGroup` triangles, and in all at least `minSaved` triangles saved in the model; else the model is built as before.
- * window.ccIfcInstancing = false turns it off; { minSaved, minCount, minGroup } changes the thresholds (tests).
+ * `minGroup` triangles, of at least `minTris` triangles itself (many tiny instances draw slower than one merged mesh), and in all at least `minSaved` triangles saved in the model; else the model is built as before.
+ * window.ccIfcInstancing = false turns it off; { minSaved, minCount, minGroup, minTris } changes the thresholds (tests).
  */
 import { placeInto } from './ifc/mesh-share.js';
 import { openElements } from './caps-closed.js';
 
-export const INSTANCE_LIMITS = { minCount: 4, minGroup: 500, minSaved: 200000 };
+export const INSTANCE_LIMITS = { minCount: 4, minGroup: 500, minSaved: 200000, minTris: 200 };
 
 export function instanceLimits() {
   const w = typeof window !== 'undefined' ? window.ccIfcInstancing : globalThis.ccIfcInstancing;
@@ -61,7 +61,7 @@ export function planInstances(records, limits = instanceLimits()) {
   const take = [];
   for (const g of groups.values()) {
     const s = (g.length - 1) * (g[0].shape.idx.length / 3);
-    if (g.length >= limits.minCount && s >= limits.minGroup) { saved += s; take.push(g); }
+    if (g.length >= limits.minCount && s >= limits.minGroup && g[0].shape.idx.length / 3 >= limits.minTris) { saved += s; take.push(g); }
   }
   if (saved < limits.minSaved) return out;
   for (const g of take) for (const r of g) out.add(r);

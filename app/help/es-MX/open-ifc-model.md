@@ -32,7 +32,7 @@ Necesita un archivo `.ifc`. La mayoría de los programas BIM lo exportan; en Rev
 
 Esto está en la versión de laboratorio.
 
-Cuando un modelo grande tiene muchos elementos con la misma forma (la misma ventana colocada una y otra vez), BimCraft guarda la forma una sola vez y la dibuja en cada lugar. El modelo se abre antes y ocupa menos memoria. Los elementos se seleccionan, ocultan, aíslan y cortan uno por uno, como antes. Un modelo más pequeño se dibuja como siempre.
+Cuando un modelo grande tiene muchos elementos detallados con la misma forma (el mismo accesorio o mueble colocado una y otra vez), BimCraft guarda la forma una sola vez y la dibuja en cada lugar. El modelo se abre antes y ocupa menos memoria. Los elementos se seleccionan, ocultan, aíslan y cortan uno por uno, como antes. Un modelo más pequeño se dibuja como siempre. Las propiedades de todos los elementos se leen cuando un panel las necesita por primera vez (color por propiedad, filtros, fases); en un modelo muy grande, ese panel tarda un momento la primera vez.
 
 Para medir, caminar, usar {{ui:Color}} por una propiedad, la vista explotada y los renders se necesitan todos los triángulos. La primera vez que use una de estas funciones, BimCraft los construye, y el modelo vuelve a ocupar tanta memoria como antes hasta que lo abra de nuevo. No hay ningún ajuste.
 

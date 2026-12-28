@@ -30,6 +30,8 @@ Clear the view down to what you are looking at: hide elements that are in the wa
 - Edges hide with their element, and turn faint with it.
 - Hiding, isolating and see-through stay as they are while you edit, place library items or cut the model with a section plane. Opening another model shows everything again.
 
+To switch whole trades (structure, plumbing, electrical and so on) on or off, use {{ui:Explode}} with {{ui:Pull apart by}} set to {{ui:Trades}}: see [Pull a building apart in 3D](topic:exploded-view). {{ui:Show all}} does not bring back a trade you switched off there; tick its box or click {{ui:Back to the model}}.
+
 ## Common mistakes
 
 - **The menu items are grayed out.** Nothing is picked. Click an element first; point at an item to read why it cannot act.
@@ -40,4 +42,5 @@ Clear the view down to what you are looking at: hide elements that are in the wa
 
 - [Pull a building apart in 3D (exploded view)](topic:exploded-view): show the pipes and ducts at full colour while the building is pulled apart
 - [Show and hide storeys, spaces and edges](topic:storeys-and-spaces)
+- [See the building services (Services view)](topic:services-view)
 - [Cut an IFC model with a section plane](topic:section-plane)

@@ -7,8 +7,8 @@
  * padded to 4 bytes. Read: modifier chains (0xFFFFFF14) with their Model Node (0x22) / Group Node (0x21) transforms and the CLOD
  * Mesh Declaration (0x31), and the CLOD Base Mesh Continuation (0x3B): base positions, faces with per-corner indices. The base mesh
  * is the whole mesh when Minimum Resolution equals the final one (the usual file); finer-detail updates (0x3C) are not read.
- * Not read: point and line sets, shaders / materials / textures (faces get the file's diffuse colour only when it names one), lights,
- * views, animation. Also reads the U3D stream a PDF carries (see read-pdf3d.js).
+ * Faces take the per-corner diffuse colour, else the diffuse colour and opacity of the material their shader names (MW.1681).
+ * Not read: point and line sets, textures, lights, views, animation. Also reads the U3D stream a PDF carries (see read-pdf3d.js).
  *   readU3d(bytes) → scene   (the standard does not name the up axis; files in practice are Y up, as the building sample stands on y = 0)
  */
 import { newScene, note, u8, dvOf, bad, MeshBuilder, sane, I4, mmul, mergeMeshes } from './core.js';
@@ -18,7 +18,8 @@ const SWAP8 = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
 const READ_COUNT = [4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], FAST_NOT = [0xffff, 0x7fff, 0x3fff, 0x1fff, 0x0fff];
 const swap8 = (v) => ((SWAP8[v & 0xf] << 4) | SWAP8[v >>> 4]) >>> 0;
 
-class Ctx {
+/** The adaptive histograms of clause 10, shared with write-u3d.js. */
+export class Ctx {
   constructor() { this.cum = new Map(); this.sym = new Map(); }
   add(ctx, symbol) {
     if (!(ctx < STATIC_FULL && ctx !== 0 && symbol < 0xffff)) return;
@@ -40,7 +41,7 @@ class Ctx {
   }
 }
 
-class BitReader {
+export class BitReader {
   constructor(bytes) {
     const n = (bytes.length + 3) >> 2; this.data = new Uint32Array(n + 2); const dv = dvOf(bytes);
     for (let i = 0; i < n; i++) { const o = i * 4; this.data[i] = o + 4 <= bytes.length ? dv.getUint32(o, true) : (bytes[o] | ((bytes[o + 1] || 0) << 8) | ((bytes[o + 2] || 0) << 16) | ((bytes[o + 3] || 0) << 24)) >>> 0; }
@@ -82,7 +83,7 @@ class BitReader {
   u32() { const l = this.u16(); return (l | (this.u16() << 16)) >>> 0; }
   f32() { const v = this.u32(); const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, v); return b.getFloat32(0); }
   cu32(ctx) { if (ctx !== 0 && ctx < MAX_RANGE) { const s = this.symbol(ctx); if (s !== 0) return s - 1; const v = this.u32(); this.cx.add(ctx, v + 1); return v; } return this.u32(); }
-  str() { const n = this.u16(); if (n > 4096) throw bad('U3D', 'a name is far too long'); let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(this.u8()); return s; }
+  str() { const n = this.u16(); if (n > 4096) throw bad('U3D', 'a name is far too long'); let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(this.u8()); if (this.utf8 && /[\x80-\xff]/.test(s)) { try { s = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0))); } catch { /* not UTF-8 after all: kept as the bytes are */ } } return s; }
 }
 
 const pad4 = (n) => Math.ceil(n / 4) * 4;
@@ -98,20 +99,38 @@ function blocksOf(b, from, to) {
 
 export function sniffU3d(b) { return b.length > 12 && b[0] === 0x55 && b[1] === 0x33 && b[2] === 0x44 && b[3] === 0; }
 
-export function readU3d(input) {
+/** merge: false keeps one mesh per node however many there are (a check of a file's elements). Each mesh carries `parent`, its node's first parent. */
+export function readU3d(input, { merge = true } = {}) {
   const b = u8(input); const S = newScene('U3D', 'y', null);
   if (!sniffU3d(b)) throw bad('U3D', 'it does not start with the U3D file header');
   const top = blocksOf(b, 0, b.length); if (!top.blocks.length) throw bad('U3D', 'no blocks');
-  const decl = new Map(), nodes = [], groups = new Map(), meshes = new Map(); let colors = new Map(); let unsupported = 0;
+  const decl = new Map(), nodes = [], groups = new Map(), meshes = new Map(); let unsupported = 0;
+  const materials = new Map(), shaders = new Map(), shading = new Map();   // MW.1681: material resources, lit shaders → material, node → shader lists
+  const utf8 = top.blocks[0].type === 0x00443355 && top.blocks[0].data.length >= 24 && dvOf(top.blocks[0].data).getUint32(20, true) === 106;
+  const reader = (data) => Object.assign(new BitReader(data), { utf8 });
+  const look = (e) => {   // the color blocks, wherever they are
+    const rd = reader(e.data), nm = rd.str();
+    if (e.type === 0xffffff54) {
+      const attr = rd.u32(); for (let k = 0; k < 3; k++) rd.f32(); const diffuse = [rd.f32(), rd.f32(), rd.f32()]; for (let k = 0; k < 7; k++) rd.f32(); const opacity = rd.f32();
+      materials.set(nm, { diffuse: attr & 2 ? diffuse : [0.8, 0.8, 0.8], opacity: attr & 32 ? opacity : 1 });
+    } else if (e.type === 0xffffff53) {
+      rd.u32(); rd.f32(); rd.u32(); rd.u32(); rd.u32(); rd.u32(); rd.u32(); shaders.set(nm, rd.str());
+    } else if (e.type === 0xffffff45) {
+      rd.u32(); const attr = rd.u32(), n = rd.u32(); if (n > 4096) return; const lists = [];
+      for (let i = 0; i < n; i++) { const c = rd.u32(); if (c > 64) return; const l = []; for (let k = 0; k < c; k++) l.push(rd.str()); lists.push(l); }
+      if (attr & 1) shading.set(nm, lists);
+    }
+  };
   for (const blk of top.blocks) {
+    if (blk.type === 0xffffff53 || blk.type === 0xffffff54) { try { look(blk); } catch { note(S, 'a material block could not be read'); } continue; }
     if (blk.type === 0xffffff14) {
-      let r; try { r = new BitReader(blk.data); } catch { continue; }
+      let r; try { r = reader(blk.data); } catch { continue; }
       let name, ctype; try { name = r.str(); ctype = r.u32(); const attrs = r.u32(); if (attrs & 1) for (let i = 0; i < 4; i++) r.f32(); if (attrs & 2) for (let i = 0; i < 6; i++) r.f32(); } catch { note(S, 'a modifier chain header could not be read'); continue; }
       // the embedded declaration blocks start on a 4-byte boundary after the chain's own header: find where the blocks tile the rest exactly
       let emb = null; for (let o = 8; o <= blk.data.length - 12 && !emb; o += 4) { const t = dvOf(blk.data).getUint32(o, true); if ((t >>> 8) === 0xffffff || (t >= 0x100 && t <= 0xffffff)) { const rr = blocksOf(blk.data, o, blk.data.length); if (rr.ok && rr.blocks.length) emb = rr.blocks; } }
       for (const e of emb || []) {
         try {
-          const rd = new BitReader(e.data);
+          const rd = reader(e.data);
           if (e.type === 0xffffff22 || e.type === 0xffffff21) {
             const nm = rd.str(); const np = rd.u32(); if (np > 64) throw bad('U3D', 'too many parents'); const parents = [];
             for (let i = 0; i < np; i++) { const pn = rd.str(); const m = []; for (let k = 0; k < 16; k++) m.push(rd.f32()); parents.push({ name: pn, M: m }); }
@@ -121,19 +140,19 @@ export function readU3d(input) {
             const sh = []; for (let i = 0; i < nsh; i++) { const a = rd.u32(); const nl = rd.u32(); if (nl > 8) throw bad('U3D', 'too many texture layers'); for (let k = 0; k < nl; k++) rd.u32(); rd.u32(); sh.push({ attr: a, layers: nl }); }
             const minRes = rd.u32(), maxRes = rd.u32(); decl.set(nm, { attr, nf, npos, nn, nd, ns, nt, sh, minRes, maxRes });
           } else if (e.type === 0xffffff36 || e.type === 0xffffff37) unsupported++;
-          else if (e.type === 0xffffff45) { /* material resource: ambient, diffuse (3 F32) ... */ const mnm = nm0(name); void mnm; }
+          else if (e.type === 0xffffff45 || e.type === 0xffffff53 || e.type === 0xffffff54) look(e);
         } catch (err) { note(S, 'a declaration block could not be read (' + err.message.replace(/^This U3D file is damaged: /, '') + ')'); }
       }
     } else if (blk.type === 0xffffff3b) {
       try {
-        const r = new BitReader(blk.data); const nm = r.str(); r.u32(); const d = decl.get(nm); if (!d) { note(S, 'a base mesh had no declaration'); continue; }
+        const r = reader(blk.data); const nm = r.str(); r.u32(); const d = decl.get(nm); if (!d) { note(S, 'a base mesh had no declaration'); continue; }
         const nF = r.u32(), nP = r.u32(), nN = r.u32(), nD = r.u32(), nS = r.u32(), nT = r.u32();
         if (nF > 5e6 || nP > 5e6 || nN > 5e6 || nD > 5e6 || nS > 5e6 || nT > 5e6) throw bad('U3D', 'the base mesh counts are not usable');
         const P = new Float64Array(nP * 3); for (let i = 0; i < nP * 3; i++) P[i] = r.f32();
         for (let i = 0; i < nN * 3; i++) r.f32();
         const diff = []; for (let i = 0; i < nD; i++) diff.push([r.f32(), r.f32(), r.f32(), r.f32()]);
         for (let i = 0; i < nS * 4; i++) r.f32(); for (let i = 0; i < nT * 4; i++) r.f32();
-        const noNormals = (d.attr & 1) !== 0; const cnt = [], idx = [], fcol = []; let anyCol = false;
+        const noNormals = (d.attr & 1) !== 0; const cnt = [], idx = [], fcol = [], shades = []; let anyCol = false;
         const cP = STATIC_FULL + nP, cN = STATIC_FULL + nN, cD = STATIC_FULL + nD, cS = STATIC_FULL + nS, cT = STATIC_FULL + nT;
         for (let f = 0; f < nF; f++) {
           const shade = r.cu32(1); const sd = d.sh[shade]; if (!sd) throw bad('U3D', 'a face names a shading that does not exist');
@@ -145,16 +164,14 @@ export function readU3d(input) {
             for (let l = 0; l < sd.layers; l++) r.cu32(cT);
             ids.push(pi);
           }
-          cnt.push(3); idx.push(...ids); fcol.push(col || [0.8, 0.8, 0.8, 1]);
+          cnt.push(3); idx.push(...ids); fcol.push(col || [0.8, 0.8, 0.8, 1]); shades.push(shade);
         }
-        const m = { name: nm, P, counts: Int32Array.from(cnt), idx: Int32Array.from(idx) };
+        const m = { name: nm, P, counts: Int32Array.from(cnt), idx: Int32Array.from(idx), shades };
         if (anyCol) m.faceColors = Float32Array.from(fcol.flat());
         meshes.set(nm, { m, partial: d.minRes < d.maxRes });
       } catch (err) { note(S, 'a mesh could not be decoded (' + err.message.replace(/^This U3D file is damaged: /, '') + ')'); }
     }
   }
-  function nm0(x) { return x; }
-  void colors;
   // place: model nodes → their mesh, by the parent chain
   const world = (parents, depth) => {
     if (depth > 32) return [I4()]; if (!parents.length) return [I4()];
@@ -162,16 +179,20 @@ export function readU3d(input) {
   };
   let partial = 0;
   const placed = [];
-  for (const n of nodes) { const r = meshes.get(n.res); if (!r) continue; if (r.partial) partial++; for (const M of world(n.parents, 0)) placed.push({ m: r.m, M, name: n.name }); }
+  for (const n of nodes) { const r = meshes.get(n.res); if (!r) continue; if (r.partial) partial++; for (const M of world(n.parents, 0)) placed.push({ m: r.m, M, name: n.name, parent: n.parents[0]?.name || '' }); }
   if (!placed.length) for (const [, r] of meshes) placed.push({ m: r.m, M: I4(), name: r.m.name });
-  for (const { m, M, name } of placed) {
-    const mb = new MeshBuilder(name); mb.P = Array.from(m.P); let at = 0; for (let f = 0; f < m.counts.length; f++) { mb.f([m.idx[at], m.idx[at + 1], m.idx[at + 2]], m.faceColors ? Array.from(m.faceColors.subarray(f * 4, f * 4 + 4)) : null); at += 3; }
-    const done = mb.done(M); if (done) { const s = sane(done, S); if (s) S.meshes.push(s); }
+  let colored = 0;
+  for (const { m, M, name, parent } of placed) {
+    // a face takes its per-corner color; else the diffuse color and opacity of its shading's first shader, when the node names one
+    const byShade = m.faceColors ? null : (shading.get(name) || []).map((list) => { const c = materials.get(shaders.get(list[0])); return c ? [...c.diffuse, c.opacity] : null; });
+    const paint = byShade && byShade.some(Boolean); if (paint) colored++;
+    const mb = new MeshBuilder(name); mb.P = Array.from(m.P); let at = 0; for (let f = 0; f < m.counts.length; f++) { mb.f([m.idx[at], m.idx[at + 1], m.idx[at + 2]], m.faceColors ? Array.from(m.faceColors.subarray(f * 4, f * 4 + 4)) : paint ? byShade[m.shades[f]] || [0.8, 0.8, 0.8, 1] : null); at += 3; }
+    const done = mb.done(M); if (done) { const s = sane(done, S); if (s) { s.parent = parent; S.meshes.push(s); } }
   }
   if (partial) note(S, 'meshes that carry finer-detail updates show their coarsest level only', partial);
   if (unsupported) note(S, 'point and line sets are not read', unsupported);
-  note(S, 'materials, textures, lights and views are not read');
-  if (S.meshes.length > 200) { const all = S.meshes.splice(0); S.meshes.push(mergeMeshes(all, 'U3D scene')); }
+  note(S, colored ? 'textures, lights and views are not read (materials: color and opacity only)' : 'materials, textures, lights and views are not read');
+  if (merge && S.meshes.length > 200) { const all = S.meshes.splice(0); S.meshes.push(mergeMeshes(all, 'U3D scene')); }
   if (!S.meshes.length) throw bad('U3D', 'no mesh could be decoded');
   return S;
 }

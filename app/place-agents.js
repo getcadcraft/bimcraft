@@ -13,6 +13,7 @@
  * the level's plan (as the Draw tools: x east, y north on an unturned level); heights above the level.
  *
  *   columns_add          edit  model-columns.js placeColumns (Build › Column; rectangular, round or a steel section, up to the level above)
+ *   beam_system_add      edit  beam-system.js placeBeamSystem (Structure › Beam system: a floor or an outline filled with parallel beams)
  *   beams_add            edit  model-beams.js placeBeams (Structure › Beam; concrete, timber or steel sections)       } landed the same day by
  *   portal_frame_add     edit  portalframe-bim.js placePortal (Structure › Portal frame: the frame of a shed from span, eave, slope and bays) · portal_frame_change changePortal
  *   footings_add         edit  model-footings.js placeFootings (pad footings, pile caps with their piles)              } the structure session
@@ -38,6 +39,7 @@ import { loopAt, labelPoint } from './model-rooms.js';
 import { readDerived } from './model-slabs.js';
 import { placeColumns, readColumns, COLUMN_DEFAULTS } from './model-columns.js';
 import { placeBeams, readBeams, BEAM_DEFAULTS } from './model-beams.js';   // 0.12 FX.478 (#1982, landed the same day): beams
+import { placeBeamSystem, readBeamSystems, floorByGuid, SYSTEM_DEFAULTS } from './beam-system.js';   // MW.1794
 import { placeFootings, placePiles, readFootings, readPiles, FOOTING_DEFAULTS, FOOTING_KINDS, PILE_KINDS, PILE_COUNTS } from './model-footings.js';   // 0.12 FX.479 (#1983)
 import { sectionRecord, MATERIALS } from './struct-types.js';
 import { placePortal, changePortal, readPortals, startSections } from './portalframe-bim.js';   // 0.14 MW.393: a portal frame building
@@ -50,8 +52,10 @@ import { placeFoundation, readFoundations, FOUNDATION_KINDS } from './res-founda
 import { placeCurtain, readCurtains, wallCurtain, MULLION_PROFILES, CURTAIN_DEFAULTS } from './model-curtain.js';
 import { placeRamp, readRamps, RAMP_DEFAULTS } from './model-ramps.js';
 import { placeRailing, readRailings } from './res-railing.js';
-import { placeRun, readRuns, runDefaults, PIPE_SYSTEMS, DUCT_SYSTEMS } from './mep-model.js';
-import { placeEquipment, readEquipment, portsAt, EQUIPMENT, equipmentDefaults } from './mep/equipment.js';
+import { placeRun, readRuns, runDefaults, PIPE_SYSTEMS, DUCT_SYSTEMS, along } from './mep-model.js';
+import { placeEquipment, readEquipment, portsAt, EQUIPMENT, equipmentDefaults, equipmentValues } from './mep/equipment.js';
+import { inlineOnRun, unitFrame, runUnder } from './mep/place-inline.js';   // MW.1701
+import { IT } from './mep/inline-unit-strings.js';
 import './mep/hvac.js';   // the split / VRF / fan-coil kinds join EQUIPMENT when it loads (the window imports it too): both paths offer the same kinds
 import { nameRoom } from './spaces-ops.js';
 
@@ -143,6 +147,41 @@ export function placeTools(env) {
         const top = a.height || !up ? { topLevel: '', height: a.height || l.height || BEAM_DEFAULTS.height } : { topLevel: up.guid, topOffset: a.top_offset || 0 };
         const r = await edit('add ' + a.segments.length + (a.segments.length > 1 ? ' beams' : ' beam'), placeBeams({ storey: l.guid, segs: a.segments, shape: steel ? 'steel' : 'rect', material: a.material || 'concrete', section: steel ? a.section || BEAM_DEFAULTS.section : '', width: a.width || BEAM_DEFAULTS.width, depth: a.depth || BEAM_DEFAULTS.depth, ...top }));
         return { level: l.name, beams: guidsOf(r) };
+      },
+    },
+    {
+      name: 'beam_system_add', group: 'edit', rollbackPreview: true, title: 'Add a beam system',
+      description: 'Fill a floor or an outline with parallel beams, kept as one element that lays itself out again, as Structure › Beam system does (placeBeamSystem). Give only floor (the GlobalId of a floor: the system then follows it, its beams under it) or outline (3 or more [x, y] points in mm on a level). Everything else has a default: 600 mm spacing from 300 mm off the edge, along the longest edge, 300 × 500 concrete beams, pieces under 300 mm left out; an outline puts the tops at the level above. One undo step. Nothing is designed or checked. Returns the system\'s GlobalId and the number of beams.',
+      inputSchema: obj({ floor: { type: 'string', maxLength: 40, description: 'GlobalId of a floor.' }, outline: { type: 'array', items: XY, minItems: 3, maxItems: 200, description: 'Outline corners [x, y] mm (when no floor is given).' }, level: LEVEL,
+        mode: { type: 'string', enum: ['spacing', 'count'], description: 'spacing (default) or count.' }, spacing: MM(50, 100000, 'Spacing between beams, mm (default 600).'), count: { type: 'integer', minimum: 1, maximum: 400, description: 'Number of lines of beams, evenly between the edges (mode count).' },
+        angle: MM(-360, 360, 'Direction of the beams in degrees anticlockwise from +x (default: along the longest edge).'), start_offset: MM(0, 100000, 'First beam from the low edge, mm (spacing mode; default 300).'), end_offset: MM(0, 10000, 'Each beam stops this far short of the edge, mm (default 0).'), min_length: MM(100, 100000, 'Shorter pieces are left out, mm (default 300).'),
+        material: { type: 'string', enum: MATERIALS, description: 'concrete (default), steel or timber.' }, section: { type: 'string', maxLength: 40, description: 'Steel section name (material steel): W12X26, IPE300 …' }, width: MM(10, 5000, 'Width in mm (concrete / timber; default 300).'), depth: MM(10, 5000, 'Depth in mm (concrete / timber; default 500).'), top_offset: MM(-10000, 10000, 'Added to the beam tops, mm.') }),
+      run: async (a) => {
+        const ed = E(), steel = a.material === 'steel';
+        if (!a.floor && !a.outline) throw new Error('Give floor (a floor\'s GlobalId) or outline (3 or more [x, y] points in mm).');
+        if (steel && !sectionRecord(a.section || BEAM_DEFAULTS.section)) throw new Error('Give section: a steel section name such as W12X26, IPE300 or UB305x165x40 (' + a.section + ' is not one).');
+        if (a.floor && !floorByGuid(writer(ed), a.floor)) throw new Error('No floor with the GlobalId ' + a.floor + ' has an outline to fill.');
+        const rec = { mode: a.mode || (a.count && !a.spacing ? 'count' : 'spacing'), spacing: a.spacing ?? SYSTEM_DEFAULTS.spacing, count: a.count ?? SYSTEM_DEFAULTS.count, direction: a.angle === undefined ? 'edge' : 'angle', angle: a.angle || 0,
+          start: a.start_offset ?? SYSTEM_DEFAULTS.start, endOffset: a.end_offset || 0, minLen: a.min_length ?? SYSTEM_DEFAULTS.minLen, shape: steel ? 'steel' : 'rect', material: a.material || 'concrete', section: steel ? a.section || BEAM_DEFAULTS.section : '',
+          width: a.width || BEAM_DEFAULTS.width, depth: a.depth || BEAM_DEFAULTS.depth, topOffset: a.top_offset || 0 };
+        let storey = null, l = null;
+        if (a.floor) Object.assign(rec, { host: a.floor, top: 'floor' });
+        else {
+          l = levelOf(ed, a.level);
+          const up = above(ed, l);
+          storey = l.guid;
+          Object.assign(rec, { poly: a.outline, ...(up ? { top: 'level', topLevel: up.guid } : { top: 'fixed', height: l.height || BEAM_DEFAULTS.height }) });
+        }
+        let r;
+        try { r = await edit('add a beam system', placeBeamSystem({ storey, rec })); }
+        catch (e) {
+          if (e.key === 'struct.err.beamsystem.none') throw new Error('No beam fits: the outline is too small for this spacing, start offset, end offset and minimum length.');
+          if (e.key === 'struct.err.beamsystem.many') throw new Error('Too many beams (600 at most): give a wider spacing or a smaller count.');
+          if (e.key === 'struct.err.beamsystem.outline') throw new Error('The outline is not a simple polygon.');
+          throw e;
+        }
+        const guid = guidsOf(r)[0] ?? null, made = readBeamSystems(writer(ed)).find((s) => s.guid === guid);
+        return { system: guid, beams: made?.parts.length ?? 0, left_out_short: made?.dropped ?? 0 };
       },
     },
     {
@@ -323,12 +362,30 @@ export function placeTools(env) {
     },
     {
       name: 'equipment_add', group: 'edit', rollbackPreview: true, title: 'Add MEP equipment',
-      description: 'A piece of generic MEP equipment with ports, as MEP › Equipment places it (placeEquipment): kind one of ' + Object.keys(EQUIPMENT).join(', ') + ' (generic shapes sized by your values, no maker\'s data); at [x, y] mm in the level\'s plan, z mm above the level, rotation degrees; values = the kind\'s own sizes (equipment_kinds_list lists them; anything left out takes its default). Runs can then be drawn to its ports. One undo step.',
+      description: 'A piece of generic MEP equipment with ports, as MEP › Equipment places it (placeEquipment): kind one of ' + Object.keys(EQUIPMENT).join(', ') + ' (generic shapes sized by your values, no maker\'s data); at [x, y] mm in the level\'s plan, z mm above the level, rotation degrees; values = the kind\'s own sizes (equipment_kinds_list lists them; anything left out takes its default). Runs can then be drawn to its ports. One undo step. on_run (a run\'s GlobalId, or true for the run under `at`) cuts a unit with two connections in line (pump, fan, condensate pump or trap, convector, family with two opposed connectors) into that run at the point nearest `at`, taking the run\'s height, direction, service and size; flip turns its ends round.',
       inputSchema: obj({ level: LEVEL, kind: { type: 'string', minLength: 2, maxLength: 40, description: 'The equipment kind (equipment_kinds_list).' }, at: { ...XY, description: 'Where [x, y] mm.' }, z: MM(-10000, 100000, 'Height above the level, mm.'), rotation: MM(-360, 360, 'Degrees about the vertical.'),
-        values: { type: 'object', description: 'The kind\'s sizes and choices by name (see equipment_kinds).' }, tag: { type: 'string', maxLength: 40, description: 'Its tag, e.g. P-1.' }, name: { type: 'string', maxLength: 120, description: 'Its name (default: the kind\'s).' } }, ['kind', 'at']),
+        values: { type: 'object', description: 'The kind\'s sizes and choices by name (see equipment_kinds).' }, tag: { type: 'string', maxLength: 40, description: 'Its tag, e.g. P-1.' }, name: { type: 'string', maxLength: 120, description: 'Its name (default: the kind\'s).' },
+        on_run: { type: ['string', 'boolean'], description: 'Cut the unit into this run (GlobalId), or true: the run under `at`.' }, flip: { type: 'boolean', description: 'With on_run: swap the unit\'s ends.' } }, ['kind', 'at']),
       run: async (a) => {
         if (!EQUIPMENT[a.kind]) throw new Error('Unknown kind ' + a.kind + '. Kinds: ' + Object.keys(EQUIPMENT).join(', ') + '.');
         const ed = E(), l = levelOf(ed, a.level);
+        if (a.on_run) {
+          const w = writer(ed), runs = readRuns(w);
+          const say = (e) => new Error(e.key ? IT(e.key, e.fill || {}) : e.message);
+          let target = a.on_run === true ? null : runs.find((x) => x.guid === a.on_run);
+          if (a.on_run !== true && !target) throw new Error('No run ' + a.on_run + '.');
+          let f = { ok: false };
+          try { f = unitFrame(a.kind, equipmentValues(a.kind, a.values || {})); } catch (e) { throw say(e); }
+          if (!f.ok) throw new Error(IT('mep.eq.err.inline.not'));
+          if (!target) target = runUnder(runs.filter((x) => x.storey === w.byGuid(l.guid)), a.at, f.kind, 500)?.run;
+          if (!target) throw new Error('No ' + f.kind + ' run within 500 mm of ' + a.at.join(', ') + '.');
+          let made;
+          try { made = inlineOnRun(w, { run: target.guid, s: Math.round(along(target, a.at).s), kind: a.kind, values: a.values || {}, flip: !!a.flip, name: a.name, tag: a.tag || '' }); } catch (e) { throw say(e); }
+          await edit('add ' + a.kind, made.op);
+          const e = readEquipment(writer(E())).find((x) => x.guid === made.unit);
+          if (!e) throw new Error('The unit could not be placed in that run.');
+          return { level: l.name, equipment: made.unit, kind: a.kind, ports: portsAt(e).map((p) => p.name), runs: made.runs };
+        }
         const r = await edit('add ' + a.kind, placeEquipment({ storey: l.guid, kind: a.kind, values: a.values || {}, x: a.at[0], y: a.at[1], z: a.z || 0, rot: a.rotation || 0, tag: a.tag || '', ...(a.name ? { name: a.name } : {}) }));
         const e = readEquipment(writer(E())).find((x) => x.guid === guidsOf(r)[0]);
         return { level: l.name, equipment: guidsOf(r)[0] || null, kind: a.kind, ports: e ? (() => { try { return portsAt(e).map((p) => p.name).filter(Boolean); } catch (x) { return []; } })() : [] };

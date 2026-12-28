@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 
-const SHOTS = path.resolve('tmp/mw1002');
+const SHOTS = path.resolve('tmp/mw1002');   // MW.1162 adds its own steps at the end
 fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, x = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (x ? ' — ' + String(x).slice(0, 600) : '')); } };
@@ -80,6 +80,7 @@ const pvc = (size, points, extra = {}) => ({ kind: 'pipe', system: 'san', mat: '
 const stack = pvc('4', [[0, 0, 200], [0, 0, 2800]]);
 const left = (z = 1500, size = '2') => pvc(size, [[-1500, 0, z], [0, 0, z]]);
 const right = (z = 1500, size = '2') => pvc(size, [[1500, 0, z], [0, 0, z]]);
+const cu = (points) => ({ kind: 'pipe', system: 'cw', mat: 'copper', cls: 'L', size: '1', points });
 const cells = (rows) => rows.map((r) => r.join(' | ')).join(' // ');
 
 try {
@@ -157,13 +158,108 @@ try {
   R = await read();
   ok(R.fits.length === 1 && R.fits[0].ps.Size === '4" × 2" × 1-1/2"' && R.fits[0].ps.BranchCenterToEnd === undefined, '2" and 1-1/2": one fitting 4" × 2" × 1-1/2"', JSON.stringify(R.fits));
   await fresh('Double 9');
-  const cu = (points) => ({ kind: 'pipe', system: 'cw', mat: 'copper', cls: 'L', size: '1', points });
   await place([cu([[0, 0, 2700], [3000, 0, 2700]]), cu([[1500, 1000, 2700], [1500, 0, 2700]]), cu([[1500, -1000, 2700], [1500, 0, 2700]])]);
   R = await read();
   ok(R.fits.length === 1 && /^Double tee 1" × 1" × 1"/.test(R.fits[0].name) && /^Double tee/.test(R.sch[0][1]), 'a water pipe: Double tee: ' + cells(R.sch), JSON.stringify(R.fits));
   labels = await scene();
   ok(labels.includes('Double tee'), 'the plan shows its label and both arms', JSON.stringify(labels));
   await shot('6-water');
+  console.log('== MW.1162: two branches set to Fixture fitting');
+  /** Pick a part by its id (as a click would) and read the Properties panel. */
+  const pick = async (id) => { await page.evaluate((id) => { const k = window.bimcraftMep.api.kb() + id; window.bimcraftVis.pick([k]); }, id); await page.waitForTimeout(900); };
+  const partsOfRuns = () => page.evaluate(async () => {
+    const url = [...performance.getEntriesByType('resource')].map((e) => e.name).find((n) => /\/bimcraft\/dev\/mep-model\.js/.test(n));
+    const M = await import(url), W = await import(url.replace('mep-model.js', 'model-write.js'));
+    const ed = window.bimcraftLive.editor, w = new W.ModelWriter(ed.W, ed.api, ed.mid);
+    return M.readRuns(w).map((r) => ({ size: r.size, x: r.points[0][0], junction: r.junction, parts: r.parts }));
+  });
+  const branchOf = async (side) => (await partsOfRuns()).find((r) => r.size === '2' && Math.sign(r.x) === side);
+  const choose = async (side, value) => {
+    await pick((await branchOf(side)).parts[0]);
+    await page.waitForSelector('[data-mp-mepjoin]', { state: 'attached', timeout: 20000 });
+    await page.selectOption('[data-mp-mepjoin]', value);
+    await page.waitForTimeout(1500);
+  };
+  const note = () => page.evaluate(() => [...document.querySelectorAll('[data-mp-mepjoinwhy]')].map((e) => e.textContent).join(' '));
+  const view3d = async (id, name) => {
+    if (await page.evaluate(() => !!window.bimcraftPlan?.state?.on)) await page.click('[data-model-toggle]');
+    await page.waitForTimeout(1500);
+    await page.evaluate((id) => {
+      const v = window.bimcraftLive.viewer, k = window.bimcraftMep.api.kb() + id, b = v.keyBounds([k]);
+      const c = v.camera.position.clone().set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+      v.camera.position.set(c.x, c.y + 0.05, c.z + 0.75); v.controls.target.copy(c); v.camera.near = 0.01; v.camera.updateProjectionMatrix(); v.controls.update(); v.select([]); v.render();
+    }, id);
+    await page.waitForTimeout(800);
+    await shot(name);
+  };
+  await fresh('Fixture 1');
+  await place([stack, left(), right()]);
+  R = await read();
+  await view3d(R.fits[0].id, '7-tee-3d');
+  await choose(-1, 'fixture');
+  R = await read();
+  ok(R.fits.length === 1 && /^Double sanitary tee/.test(R.fits[0].name), 'one branch set: still the double sanitary tee', JSON.stringify(R.fits.map((f) => f.name)));
+  ok(/needs two branches/.test(await note()), 'Properties of that branch says why', await note());
+  await choose(1, 'fixture');
+  R = await read();
+  ok(R.fits.length === 1 && /^Double fixture fitting 4" × 2" × 2"/.test(R.fits[0].name) && R.fits[0].ps.Form === 'fixture', 'both set: one Double fixture fitting', JSON.stringify(R.fits));
+  ok((await note()) === '', 'no reason shown once it is made', await note());
+  ok(R.pcf.cross === 1 && R.pcf.backDouble === 1, 'piping file: one CROSS, read back as one double fitting', JSON.stringify(R.pcf));
+  await pick(R.fits[0].id);
+  const panel = await page.evaluate(() => document.body.innerText.match(/Double fixture fitting[^\n]*/)?.[0] || '');
+  ok(!!panel, 'the fitting picked: the page names it', panel);
+  await shot('8-properties');
+  await view3d(R.fits[0].id, '9-fixture-3d');
+  labels = await scene();
+  ok(labels.filter((l) => l === 'Double fixture fitting').length === 1, 'the plan labels it once', JSON.stringify(labels));
+  R = await read();
+  ok(R.sch.length === 1 && /^Double fixture fitting/.test(R.sch[0][1]) && R.sch[0][3] === '1', 'schedule and takeoff: ' + cells(R.sch));
+  await page.click('[data-model-toggle]');
+  await page.waitForTimeout(1000);
+  {
+    const w = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+    await page.click('[data-tbfile="save"]', { timeout: 20000 }).catch(() => page.keyboard.press('Control+s'));
+    const file = path.join(SHOTS, 'fixture.ifc');
+    await (await w).saveAs(file);
+    await page.reload({ waitUntil: 'load' });
+    await page.setInputFiles('[data-file]', file);
+    await page.waitForFunction(() => /^Opened /.test(document.querySelector('[data-status]')?.textContent || ''), null, { timeout: 90000 });
+    await page.waitForTimeout(2000);
+    await scene();
+    R = await read();
+    ok(R.fits.length === 1 && R.fits[0].ps.Form === 'fixture' && /^Double fixture fitting/.test(R.fits[0].name) && /^Double fixture fitting/.test(R.sch[0]?.[1] || ''), 'saved and opened again: the same part', JSON.stringify(R.fits));
+    await page.click('[data-model-toggle]');
+    await page.waitForTimeout(1500);
+    await choose(1, '');
+    R = await read();
+    ok(/^Double sanitary tee/.test(R.fits[0].name), 'one set back to Tee: a double sanitary tee again', JSON.stringify(R.fits));
+  }
+  console.log('== MW.1162: a flat drain and a water pipe stay tees, with the reason');
+  await fresh('Fixture 2');
+  await place([pvc('4', [[0, 0, 300], [6000, 0, 300]]), pvc('2', [[3000, 1500, 300], [3000, 0, 300]]), pvc('2', [[3000, -1500, 300], [3000, 0, 300]])]);
+  const flatParts = async (y) => page.evaluate(async (y) => {
+    const url = [...performance.getEntriesByType('resource')].map((e) => e.name).find((n) => /\/bimcraft\/dev\/mep-model\.js/.test(n));
+    const M = await import(url), W = await import(url.replace('mep-model.js', 'model-write.js'));
+    const ed = window.bimcraftLive.editor, w = new W.ModelWriter(ed.W, ed.api, ed.mid);
+    return M.readRuns(w).find((r) => r.size === '2' && Math.sign(r.points[0][1]) === y).parts[0];
+  }, y);
+  for (const y of [1, -1]) { await pick(await flatParts(y)); await page.waitForSelector('[data-mp-mepjoin]', { state: 'attached' }); await page.selectOption('[data-mp-mepjoin]', 'fixture'); await page.waitForTimeout(1500); }
+  R = await read();
+  await pick(await flatParts(1));
+  ok(/^Double sanitary tee/.test(R.fits[0].name) && /20 degrees of vertical/.test(await note()), 'flat drain: a double sanitary tee, and why', JSON.stringify([R.fits[0].name, await note()]));
+  await shot('10-flat-note');
+  await fresh('Fixture 3');
+  await place([cu([[0, 0, 200], [0, 0, 2800]]), cu([[-1500, 0, 1500], [0, 0, 1500]]), cu([[1500, 0, 1500], [0, 0, 1500]])]);
+  const cuParts = async (x) => page.evaluate(async (x) => {
+    const url = [...performance.getEntriesByType('resource')].map((e) => e.name).find((n) => /\/bimcraft\/dev\/mep-model\.js/.test(n));
+    const M = await import(url), W = await import(url.replace('mep-model.js', 'model-write.js'));
+    const ed = window.bimcraftLive.editor, w = new W.ModelWriter(ed.W, ed.api, ed.mid);
+    return M.readRuns(w).find((r) => Math.sign(r.points[0][0]) === x).parts[0];
+  }, x);
+  for (const x of [-1, 1]) { await pick(await cuParts(x)); await page.waitForSelector('[data-mp-mepjoin]', { state: 'attached' }); await page.selectOption('[data-mp-mepjoin]', 'fixture'); await page.waitForTimeout(1500); }
+  R = await read();
+  await pick(await cuParts(1));
+  ok(/^Double tee/.test(R.fits[0].name) && /drain, waste or vent/.test(await note()), 'water pipe: a double tee, and why', JSON.stringify([R.fits[0].name, await note()]));
   ok(!problems.length, 'no console errors', problems.join(' | '));
 } catch (e) { ok(false, 'the run stopped', e.stack); await shot('stopped').catch(() => {}); } finally { await browser.close(); }
 console.log((fail ? 'FAILED ' : 'passed ') + pass + ' / ' + (pass + fail));

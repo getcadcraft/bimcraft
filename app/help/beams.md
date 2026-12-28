@@ -3,7 +3,7 @@ title: Beams
 summary: Draw concrete, steel and timber beams between two points or along an arc, pick steel sizes from the section catalog, set the top of the beam, and get typed beams in the IFC file.
 section: tasks
 order: 32
-keywords: cut back at columns, beam at column, column face, gap, cut length, beam, beams, girder, joist, lintel, steel beam, concrete beam, timber beam, glulam, steel section, I beam, W shape, IPE, HEA, HEB, UB, UC, channel, angle, hollow section, HSS, structural frame, framing, IfcBeam, IfcBeamType, profile
+keywords: beam system, parallel beams, beams at spacing, purlins, secondary beams, fill with beams, blockout, blockouts, opening through a beam, hole in a beam, column through a beam, pipe through a beam, cut back at columns, beam at column, column face, gap, cut length, beam, beams, girder, joist, lintel, steel beam, concrete beam, timber beam, glulam, steel section, I beam, W shape, IPE, HEA, HEB, UB, UC, channel, angle, hollow section, HSS, structural frame, framing, IfcBeam, IfcBeamType, profile
 ---
 
 ## What you'll do
@@ -66,6 +66,61 @@ A curved beam is not cut back at columns, and cannot be split yet.
 
 To see how far each end sits on its wall, column or girder, and which ends sit too little, see [Beam bearing](topic:design-checks#beam-bearing).
 
+## Blockouts: openings through a beam
+
+A {{ui:Blockout}} is a box opening cut through a beam at a place you type, so that a column or a pipe passing through it is not a clash.
+
+1. Select one straight, level beam. In {{ui:Properties}}, press {{ui:Add}} under {{ui:Blockouts}}. A box 400 by 400, through the whole beam, is placed at the middle.
+2. Type {{ui:From the start}} (the distance to the middle of the box), {{ui:Length along}}, {{ui:Width across}} and {{ui:Offset across}} (positive is to the left, going from the start to the end). On a double tee, the offset puts the box on a stem.
+3. {{ui:Depth}}: {{ui:Through}} goes through the whole height. {{ui:To a depth}} takes {{ui:Deep}} and {{ui:Below the top}}.
+4. {{ui:Remove}} takes one blockout away. Every step is one step in Undo.
+
+The hole shows in 3D, and as a dashed rectangle on the plan. The beam's {{ui:Volume}}, the {{ui:Beams}} schedule, the quantities and the weight leave out only the material that is really cut away: a box larger than the section takes only the section, and two boxes that overlap count once. A change of size makes the hole again.
+
+A copy, a mirrored copy (the offset flips) and a copy to another level keep the blockouts. Splitting a beam gives each blockout to the part that holds its middle. The distance is measured from the start, so moving the start of the beam moves the blockouts with it. A beam is not cut back at a column that stands wholly inside a blockout going through its whole height.
+
+A curved or a sloped beam takes no blockout, and {{ui:Add}} is off with the reason. A blockout that lies beyond the ends of the beam, or outside its cross-section, is refused. A beam can have 24. In the IFC file each blockout is an opening element that voids the beam.
+
+:::note
+On a section with cores, such as a hollow-core plank, the hole is cut and the volume is right, but the picture does not close every face inside the hole.
+:::
+
+## A beam system
+
+A {{ui:Beam system}} fills a floor or an outline with parallel beams and keeps them as one element that lays itself out again. Use it for a row of secondary beams or purlins that you would otherwise draw one by one.
+
+1. Choose {{ui:Build}} › {{ui:Beam system}}, or type `Beam system` in the Command box at the bottom and press {{key:Enter}} (use the Command box in the ribbon layout). The options hold the layout and the same beam type as the {{ui:Beam}} tool.
+2. Click a floor. The beams are shown dashed before you click. They stop at the floor's openings, their tops are under the floor, and they follow the floor when it changes.
+3. Or click anywhere that is not a floor (or tick {{ui:Draw an outline}}) and draw a polygon. Click the first corner, double-click or press {{key:Enter}} to close it; {{key:Backspace}} takes a corner back and {{key:Esc}} cancels.
+
+The layout:
+
+- {{ui:At a spacing}}: the first beam is {{ui:Start offset}} from one edge, then one every {{ui:Spacing}}. No extra beam is added at the far edge.
+- {{ui:By count}}: that many lines of beams, evenly between the edges.
+- {{ui:Direction}}: along the longest edge, or at an angle you type.
+- {{ui:End offset}}: each beam stops that far short of the outline and of openings, at both ends.
+- {{ui:Shortest beam}}: shorter pieces are left out; **Properties** says how many.
+
+Click any of its beams to pick the system. **Properties** changes the layout, the beam type and where the tops are; each change lays the beams again and is one step in Undo. {{key:Delete}} asks, then removes the whole system. One beam of a system cannot be changed or deleted by itself. If the floor is deleted, the beams stay on the outline it last had. The {{ui:Beams}} schedule counts each beam once.
+
+In the IFC file the system is one element assembly made of ordinary beams.
+
+### Worked example: beams under an L-shaped floor
+
+In the lab build. You draw a floor, fill it with beams, then change the layout.
+
+1. Make a new building with two levels, 3000 apart, and set {{ui:Entry units}} to millimeters. On the plan of Level 1, draw a floor with {{ui:Floor by outline}}: an L about 8000 wide and 8000 high, with a 4000 by 4000 corner left out. Click the first corner again to close it.
+2. Type `Beam system` in the Command box and press {{key:Enter}}. Move the pointer over the floor: the beams show dashed, with their number beside the pointer (13 on a floor of this size, at a spacing of 600).
+3. Click the floor. Choose {{ui:Modify}}, then click one of the beams: {{ui:Properties}} shows the system, with {{ui:Outline}} set to follow the floor and the number of {{ui:Beams}}.
+4. Set {{ui:Layout}} to {{ui:By count}} and type `7` in {{ui:Count}}. Seven beams are spread evenly between the edges.
+5. Set {{ui:Direction}} to {{ui:At an angle}} and type `45` in {{ui:Angle (°)}}. The beams turn and are cut to the L again. {{key:Mod+Z}} takes each change back, one at a time.
+
+Now change the floor's outline: the system is laid out again to fit it.
+
+:::note
+An older BimCraft shows these as ordinary beams that do not lay out again. Moving, turning or copying a whole system, and copying it to other levels, are not built yet. Nothing is designed or checked.
+:::
+
 ## What you should see
 
 - On the plan of its level: the beam dashed, because it is overhead, with its center line.
@@ -85,5 +140,5 @@ Other BIM and analysis programs read the type, the profile and the material from
 The section can also be a profile you drew: pick {{ui:Drawn profile}} in the kind list. A section line through such a beam cuts it to the profile's true shape, hatched by its material. See [Profiles and sweeps](topic:profiles-and-sweeps). Ready precast shapes (tees, hollow-core plank, ledger beam, I girder) are made from typed sizes under [Precast shapes](topic:profiles-and-sweeps#precast-shapes).
 
 :::note
-Beams along splines, a sloped curved beam, and cuts or copes where one beam meets another are not drawn here yet. Steel connections are detailed in DetailCraft.
+Beams along splines, a sloped curved beam, blockouts in a curved or sloped beam, and cuts or copes where one beam meets another are not drawn here yet. Steel connections are detailed in DetailCraft.
 :::

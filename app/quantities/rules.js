@@ -108,17 +108,22 @@ export function outlineArea(outer, holes = [], rule = null) {
 
 /**
  * The faces of a wall type that carry a finish, from its layers (exterior side first). A finish layer is a layer whose
- * function is 'finish', that is a material (not a cavity) with a thickness. Its side is the side of the core it lies on.
+ * function is 'finish', that is a material (not a cavity) with a thickness. Its side is the side of the core it lies on;
+ * with no core, the half of the assembly its centre lies in (the exterior half takes the middle).
  */
 export function finishFaces(layers) {
   const list = Array.isArray(layers) ? layers : [];
   const cores = list.map((l, i) => (l && l.core ? i : -1)).filter((i) => i >= 0);
   const first = cores.length ? cores[0] : -1, last = cores.length ? cores[cores.length - 1] : -1;
   const out = [];
+  const total = list.reduce((s, l) => s + (l?.t > 0 ? l.t : 0), 0);
+  let start = 0;
   list.forEach((l, index) => {
+    const centre = start + (l?.t > 0 ? l.t : 0) / 2;
+    start += l?.t > 0 ? l.t : 0;
     if (!l || l.function !== 'finish' || l.kind === 'cavity' || !(l.t > 0)) return;
     if (index >= first && index <= last && first >= 0) return;                       // inside the core: not a face finish
-    out.push({ index, mat: String(l.mat ?? ''), materialId: l.materialId ?? null, side: first < 0 || index < first ? 'exterior' : 'interior' });
+    out.push({ index, mat: String(l.mat ?? ''), materialId: l.materialId ?? null, side: (first < 0 ? centre <= total / 2 + 1e-9 : index < first) ? 'exterior' : 'interior' });
   });
   return out;
 }

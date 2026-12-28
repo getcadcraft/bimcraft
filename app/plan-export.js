@@ -15,7 +15,9 @@
  * Not drawn here: what the tools did not make (imported meshes, furniture, rooms, dimensions). The result says how many walls
  * and openings were drawn, so a caller can tell an empty level from a missing one.
  */
+import { viewMarkups, PSET as ISSUES_PSET } from './issue-markups.js';   // MW.1659: markups kept with the model's issues
 import { snapshotModel } from './model-ops.js';
+import { ids } from './ifc-util.js';
 import { wallOutlines } from './model-walls.js';
 import { wallPieces } from './model-plan.js';
 import { openingSymbol } from './model-openings.js';
@@ -24,11 +26,18 @@ import { wallPlanEdges } from './wall-plan-graphics.js';
 import { planCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: format 'dwg' | 'dxf' (and the other DWG versions)
 import { readSetups, findSetup, frameFor } from './export-setups.js';   // MW.707: an export setup by name
 import { ModelWriter } from './model-write.js';
+import { readDrawStd } from './drawing-standard.js';   // MW.1687
+import { setActiveDrawing } from './dim-ends.js';
 import { handContext, handForView } from './hand-views.js';   // MW.1143: the plan's line style, read from the file (DOM-free)
 import { handStrokes, handSegStrokes, handArcStrokes, passLook, fade } from './hand-lines.js';
 import { escXml as esc } from './util.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 /** The scene of a level (plan mm, y up) cut at cutZ above the level's floor (default 1200 mm). */
+function markupsOf(ed, levelGuid) {
+  const w = new ModelWriter(ed.W, ed.api, ed.mid), pj = ids(w.api, w.mid, 'IFCPROJECT');
+  return pj.length ? viewMarkups(String(w.readPset(pj[0], ISSUES_PSET)?.issues || ''), 'plan:' + levelGuid, (m) => (m.kind === 'dimcheck' ? Math.round(m.len) + ' mm' : '')) : [];
+}
+
 export function planSceneOf(snap, levelId, { cutZ = 1200, hand = null } = {}) {
   const walls = snap.walls.filter((w) => w.storey === levelId);
   const outlines = wallOutlines(walls.map((w) => ({ key: w.guid, a: w.a, b: w.b, t: w.t, bulge: w.bulge, off: w.joinOff, ts: w.ts, te: w.te, fix: w.fix })));
@@ -69,7 +78,7 @@ export function planSvg(scene, { title = '', lines = [], paper = 'a3', units = '
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${PW}mm" height="${PH}mm" viewBox="0 0 ${PW} ${PH}" font-family="Helvetica, Arial, sans-serif">`);
   out.push(`<rect width="${PW}" height="${PH}" fill="#fff"/>`);
-  for (const w of scene.walls) for (const p of w.pieces || []) if (p.length) out.push(`<path d="${d(p, true)}" fill="#8c8c8c"/>`);
+  for (const w of scene.walls) for (const p of [...(w.pieces || []), ...(w.joinFill || [])]) if (p.length) out.push(`<path d="${d(p, true)}" fill="#8c8c8c"/>`);
   for (const p of scene.wallEdges || []) if (p.length) { if (HD) out.push(...byHand(handStrokes(p, true, HD), 0.5)); else out.push(`<path d="${d(p, true)}" fill="none" stroke="#000" stroke-width="0.5" stroke-linejoin="round"/>`); }
   for (const s of scene.symbols) {
     if (s.fill) for (const p of s.fill) out.push(`<path d="${d(p, true)}" fill="#fff"/>`);
@@ -92,6 +101,9 @@ export function planSvg(scene, { title = '', lines = [], paper = 'a3', units = '
   return { bytes: new TextEncoder().encode(out.join('\n')), scale: sc[1], sheet: { w: PW, h: PH, scale: sc[1], fits: true } };
 }
 
+/** MW.1687: the project's dimension ends and line types, for the drawing about to be made. */
+const useDrawing = (ed) => { try { setActiveDrawing(readDrawStd(new ModelWriter(ed.W, ed.api, ed.mid))); } catch (e) { setActiveDrawing(null); } };
+
 /** One level of the model an IfcEditor holds, as a PDF or SVG file. Names the levels when the one asked for is missing. */
 export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale = null, name = '', cutZ = 1200, setup = null } = {}) {
   const snap = snapshotModel(ed);
@@ -100,6 +112,7 @@ export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale
   const lv = ref === null ? (snap.levels.find((l) => Math.abs(l.elevation) < 1) || snap.levels[0])
     : snap.levels.find((l) => l.guid === level) || snap.levels.find((l) => String(l.name).toLowerCase() === ref);
   if (!lv) throw new Error('No level "' + level + '". Levels: ' + snap.levels.map((l) => l.name).join(', ') + '.');
+  useDrawing(ed);   // MW.1687
   let chosen = null, w = null;
   if (setup != null && setup !== '') {
     if (!CAD_FORMATS[format]) throw new Error('An export setup applies to a .dwg or .dxf file, not to .' + format + '.');
@@ -107,6 +120,7 @@ export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale
     chosen = findSetup(readSetups(w), setup);
   }
   const scene = planSceneOf(snap, lv.id, { cutZ, hand: CAD_FORMATS[format] ? null : planHandOf(ed, lv) });   // MW.1143: DWG and DXF keep the true lines
+  scene.markups = markupsOf(ed, lv.guid);   // MW.1659
   const opts = { title: lv.name, lines: [name || 'IFC model', 'Plan cut at ' + Math.round(cutZ) + ' mm above the level'], paper, units: 'mm', scale };
   const sheet = sheetFor(scene, { paper, units: 'mm', scale });
   if (CAD_FORMATS[format]) {   // SU.1994: the same plan as DWG or DXF, at true size, annotation sized for the sheet's scale
@@ -125,6 +139,7 @@ export function planFile(ed, { level = null, format = 'pdf', paper = 'a3', scale
  * Each page's title strip: level, project, "Sheet A-101 · 1 of 3", the date. Returns { bytes, pages, sheets: [{ number, level, walls, openings, scale }], skipped }.
  */
 export function planSheets(ed, { levels = 'all', skipEmpty = false, prefix = 'A-', start = 101, paper = 'a3', scale = null, name = '', cutZ = 1200, date = null } = {}) {
+  useDrawing(ed);   // MW.1687
   const snap = snapshotModel(ed);
   if (!snap.levels.length) throw new Error('The model has no levels (IfcBuildingStorey), so there is no plan to draw.');
   let list;
@@ -137,7 +152,7 @@ export function planSheets(ed, { levels = 'all', skipEmpty = false, prefix = 'A-
       return lv;
     });
   }
-  const made = list.map((lv) => ({ lv, scene: planSceneOf(snap, lv.id, { cutZ, hand: planHandOf(ed, lv) }) }));
+  const made = list.map((lv) => ({ lv, scene: Object.assign(planSceneOf(snap, lv.id, { cutZ, hand: planHandOf(ed, lv) }), { markups: markupsOf(ed, lv.guid) }) }));
   const kept = skipEmpty ? made.filter((m) => m.scene.walls.length) : made;
   const skipped = skipEmpty ? made.filter((m) => !m.scene.walls.length).map((m) => m.lv.name) : [];
   if (!kept.length) throw new Error('No level has anything to draw' + (skipped.length ? ' (empty: ' + skipped.join(', ') + ')' : '') + '.');

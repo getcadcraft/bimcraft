@@ -31,6 +31,7 @@ import { pageStep } from './plan-turn.js';   // MW.246
 import { mountNudge } from './nudge-ui.js';   // MW.651: arrow keys nudge the pick
 import { ModelWriter } from './model-write.js';
 import { readWalls } from './model-walls.js';
+import { mountTagArrange, tagArrange } from './tag-arrange-ui.js';   // MW.1706: tags line up too
 import { movables, alignMoves, distributeMoves, moveElements } from './model-modify.js';
 import { readLineElements } from './line-elements.js';   // MW.271
 import { withShapeCopies } from './wall-shape.js';
@@ -127,6 +128,8 @@ export function mountModify(modelUi) {
   }
   function align(point = null) {
     const sel = alignable();
+    const TG = tagArrange();
+    if (TG?.picked().length) return TG.align({ side: R.side, to: R.to, point }, sel);
     if (sel.length < (R.to === 'point' ? 1 : 2)) { A.host.status(t('model.move.pick2'), true); return false; }
     const m = alignMoves(sel, { side: R.side, to: R.to, point });
     if (!m.size) { A.host.status(t('model.move.aligned')); return true; }
@@ -134,6 +137,8 @@ export function mountModify(modelUi) {
   }
   function distribute() {
     const sel = selected();
+    const TG = tagArrange();
+    if (TG?.picked().length) return TG.distribute({ axis: R.axis, mode: R.mode }, sel);
     if (sel.length < 3) { A.host.status(t('model.move.pick3'), true); return false; }
     const m = distributeMoves(sel, { axis: R.axis, mode: R.mode });
     if (!m.size) { A.host.status(t('model.move.even')); return true; }
@@ -237,7 +242,7 @@ export function mountModify(modelUi) {
   function scaleTyped(text) {
     if (!R.centre) { A.host.status(t(hasScalePick() ? 'model.scale.base' : 'model.scale.pick'), true); return false; }
     if (R.ref) {
-      const v = parseTyped(String(text ?? ''), A.S.units), d0 = Math.hypot(R.ref[0] - R.centre[0], R.ref[1] - R.centre[1]);
+      const v = parseTyped(String(text ?? ''), A.S.units, { math: true }), d0 = Math.hypot(R.ref[0] - R.centre[0], R.ref[1] - R.centre[1]);
       const len = v && Number.isFinite(v.len) ? v.len : null;
       if (len === null || !(len > 0)) { A.host.status(t('model.scale.err.length'), true); return false; }
       return scaleBy(len / d0);
@@ -292,7 +297,7 @@ export function mountModify(modelUi) {
   }
   /** The spacing the row's text gives: "dx,dy", "@dx,dy", "length<angle" or a length (along X). */
   function typedSpacing(text) {
-    const v = parseTyped(text, A.S.units);
+    const v = parseTyped(text, A.S.units, { math: true });
     if (!v) return null;
     // MW.246: a spacing is read along the page of the view
     if (v.kind === 'rel') return pageStep([v.dx, v.dy]);
@@ -623,6 +628,7 @@ export function mountModify(modelUi) {
   }
 
   const TOOLS = ['move', 'align', 'distribute', 'rotate', 'scale', 'mirror', 'array'];
+  mountTagArrange(modelUi);   // MW.1706: before the tools that draw tags, so a press on a picked tag is heard here first
   A = modelUi.extend({
     tools: TOOLS,
     hint: (name) => 'model.hint.' + name,
@@ -644,7 +650,7 @@ export function mountModify(modelUi) {
       if (name !== 'move') return text === undefined ? false : false;
       if (text === undefined) return true;   // the tool takes typed values: the field stays
       const minus = R.axis && R.base && /^\s*-/.test(text);
-      const v = parseTyped(minus ? String(text).replace(/^\s*-/, '') : text, A.S.units);
+      const v = parseTyped(minus ? String(text).replace(/^\s*-/, '') : text, A.S.units, { math: true });
       if (!v) { A.host.status(t('model.err.typed'), true); return false; }
       if (R.axis && R.base && v.kind === 'len') {   // MW.819: a distance along the held axis
         const s = typedAlong(minus ? -v.len : v.len, R.axis === 'z' ? 0 : R.hs, R.axis);

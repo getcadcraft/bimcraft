@@ -21,6 +21,8 @@ Choose the plane you draw on, see where it is, and draw on a plane that stands u
 3. Choose **Show Work Plane** to see it: a tinted sheet with a meter grid in the 3D view, a dashed outline or line in the plan, and a dashed outline in the elevation and section panel. Choose it again to hide it.
 4. Choose **Work Plane Viewer** to look straight at the plane. The black lines are the model cut by the plane. Use its tools to draw a model line, a model text or a reference plane on the plane. **Look at it in 3D** turns the 3D view to face the plane.
 
+To model on the work plane, choose {{ui:Solid}} and {{ui:Work plane}}: see [Solids drawn in the model](topic:free-solids).
+
 ## Reference planes
 
 A reference plane is a named plane you draw as a line.

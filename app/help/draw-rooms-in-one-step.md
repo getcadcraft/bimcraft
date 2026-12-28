@@ -47,6 +47,7 @@ The wall they shared is gone and Room 1 reads **17.70 m²**: 12 m² and 5.4 m²,
 
 ## More
 
+- A whole floor from a list of rooms with sizes: [Lay out rooms from a list](topic:lay-out-rooms-from-a-list).
 - Rooms drawn as polygons, sizes to wall centers and what happens when you draw across a room: [Rooms and room separators](topic:rooms-and-separators).
 - Picked sides, finish wall height and selecting all of a room's linings: [Finish walls](topic:wall-tools).
 - Finishes that are only named and counted: [Room finishes](topic:room-finishes).

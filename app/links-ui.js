@@ -18,15 +18,17 @@ import { lengthUnitMm, mul4, inv4, apply4 } from './ifc-util.js';
 import { viewerToPlan, planCut } from './model-plan.js';
 import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
+import { op } from './model-ops.js';
 import { setLinkProvider, linkWallsAt } from './link-source.js';   // 0.12 FX.481 (/suggest #1990): the loaded links' rooms and walls for the lighting check, the load check and wall devices
 import { syncLinkedDevices, linkedDevicesOff } from './res-elec.js';
-import { lookFor, cleanLook, isAsIs, kindOfClass, penOf, readLinkLooks, setLinkLook, LINK_STYLES, LINK_KINDS } from './link-look.js';   // MW.322: a look per link and view
+import { syncSeatedParts, seatedPartsOff } from './res-seat.js';   // MW.1482: other seated parts follow too
+import { lookFor, cleanLook, MAX_HIDDEN, isAsIs, kindOfClass, penOf, readLinkLooks, setLinkLook, setLinkLookIn, LINK_STYLES, LINK_KINDS } from './link-look.js';   // MW.322: a look per link and view
 
 const POLL_MS = 4000;
 const YUP = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1], S = (k) => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1];
 
 export function mountLinks(modelUi, o) {
-  const R = { links: [], loaded: new Map(), fixed: new Map(), picking: null, cut: null, cutKey: '', vl: new Map(), draft: null, open: null, groups: [] };   // loaded: id → { ent, hf, stamp, changed }
+  const R = { links: [], loaded: new Map(), fixed: new Map(), picking: null, cut: null, cutKey: '', vl: new Map(), draft: null, open: null, groups: [], elems: [], hidOpen: null };   // loaded: id → { ent, hf, stamp, changed }
   let A = null, timer = 0;
   const t = (...a) => A.t(...a);
   const sec = o.root.querySelector('[data-links-sec]');
@@ -45,17 +47,26 @@ export function mountLinks(modelUi, o) {
   const wallsOfLinks = (id = null, m = null) => (storey, linkId) => { const e = id && linkId === id ? entry(id, m) : entry(linkId); const w = W(); return e && w ? linkWallsAt(w, storey, [e]) : []; };
   /** A change of a link's placement that takes the devices on its walls along (one step). */
   const withDevices = (id, m, opFn) => (ed) => {
-    const r1 = opFn(ed);
-    let r2 = null;
-    try { r2 = syncLinkedDevices(wallsOfLinks(id, m))(ed); } catch (e) { r2 = null; }
-    return r2?.moved ? { ...r1, journal: A.mergeJournals(r1.journal, r2.journal) } : r1;
+    let r = opFn(ed);
+    for (const sync of [syncLinkedDevices, syncSeatedParts]) {
+      let r2 = null;
+      try { r2 = sync(wallsOfLinks(id, m))(ed); } catch (e) { r2 = null; }
+      if (r2?.moved) r = { ...r, journal: A.mergeJournals(r.journal, r2.journal) };
+    }
+    return r;
   };
   function rehost(name) {
     const w = W();
     if (!w) return;
-    let n = 0;
+    let n = 0, m = 0;
     try { n = linkedDevicesOff(w, wallsOfLinks()); } catch (e) { n = 0; }
-    if (n) A.commit(syncLinkedDevices(wallsOfLinks()), { label: t('link.rehost', { n, file: name }), verb: t('model.verb.moved') });
+    try { m = seatedPartsOff(w, wallsOfLinks()); } catch (e) { m = 0; }
+    if (!n && !m) return;
+    const both = (ed) => {
+      const r1 = n ? syncLinkedDevices(wallsOfLinks())(ed) : null, r2 = m ? syncSeatedParts(wallsOfLinks())(ed) : null;
+      return r1 && r2 ? { ...r2, journal: A.mergeJournals(r1.journal, r2.journal) } : r1 || r2;
+    };
+    A.commit(both, { label: m ? t('link.rehost.parts', { n: n + m, file: name }) : t('link.rehost', { n, file: name }), verb: t('model.verb.moved') });
   }
   /** The model's file mm → the scene. */
   function F() {
@@ -114,6 +125,7 @@ export function mountLinks(modelUi, o) {
     R.loaded.set(link.id, { ent, hf, stamp: hf.lastModified || file.lastModified || 0, changed: false });
     if (hf.name !== link.location) A.commit(changeLink(link.id, { location: hf.name }), { label: link.name, verb: t('model.verb.changed') });
     place(link.id);
+    pruneHidden(link.id);
     poll();
     render();
   }
@@ -130,6 +142,7 @@ export function mountLinks(modelUi, o) {
     R.loaded.set(id, { ent, hf: L.hf, stamp: file.lastModified || 0, changed: false });
     place(id);
     o.status(t('link.reloaded', { file: L.hf.name }), false, true);
+    pruneHidden(id);
     render();
     rehost(L.hf.name);   // FX.481: devices on this link's walls go where the walls are now
   }
@@ -199,8 +212,10 @@ export function mountLinks(modelUi, o) {
       el('button', { type: 'button', className: 'btn-icon-cc', 'data-link-eye': link.id, 'aria-pressed': look.show ? 'true' : 'false', title: t(look.show ? 'link.look.hide' : 'link.look.show'), 'aria-label': t(look.show ? 'link.look.hide' : 'link.look.show'),
         onClick: () => setView(link, { ...lookOf(link, key), show: !look.show }) }, el('i', { className: 'bi ' + (look.show ? 'bi-eye' : 'bi-eye-slash'), 'aria-hidden': 'true' })),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-look': link.id, onClick: () => { R.open = R.open === link.id ? null : link.id; R.draft = R.open ? { id: link.id, look: { ...lookOf(link, key) } } : null; redraw(); } }, t('link.look.open')),
-      own ? el('span', { className: 'bc-sub', 'data-link-badge': link.id, title: t('link.look.badge.hint') }, t('link.look.badge')) : null);
+      own && !own.inherit ? el('span', { className: 'bc-sub', 'data-link-badge': link.id, title: t('link.look.badge.hint') }, t('link.look.badge')) : null);
   }
+  /** A look about to be written for a view keeps what that view has hidden. */
+  const keepHidden = (link, look, key = viewKey()) => { const { hidden, inherit, ...rest } = look; const h = hiddenIn(link.id, key); return h.length ? { ...rest, hidden: h } : rest; };
   function lookEditor(link) {
     const d = R.draft && R.draft.id === link.id ? R.draft : (R.draft = { id: link.id, look: { ...lookOf(link) } }), L = d.look;
     const upd = (patch) => { d.look = { ...d.look, ...patch }; redraw(); };
@@ -222,15 +237,19 @@ export function mountLinks(modelUi, o) {
       field(t('link.look.weights'), sel('weights', L.weights, [['model', t('link.look.weights.model')], ['table', t('link.look.weights.table')]], (v) => upd({ weights: v }))),
       table,
       el('div', { className: 'bc-link-actions' },
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-apply': link.id, onClick: () => { setView(link, d.look); R.open = null; R.draft = null; redraw(); } }, t('link.look.apply')),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-default': link.id, onClick: () => { A.commit(changeLink(link.id, { look: d.look }), { label: link.name, verb: t('model.verb.changed') }); } }, t('link.look.default')),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-copyto': link.id, onClick: () => { to.hidden = !to.hidden; if (!to.hidden) to.replaceChildren(...views().map((x) => el('label', {}, el('input', { type: 'checkbox', 'data-link-copy-view': x.key }), ' ' + x.name)), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-copy-go': link.id, onClick: () => { const ticked = [...to.querySelectorAll('[data-link-copy-view]:checked')].map((c) => c.getAttribute('data-link-copy-view')); for (const k of ticked) setView(link, d.look, k); to.hidden = true; } }, t('link.look.copy.go'))); } }, t('link.look.copy')),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-reset': link.id, onClick: () => { setView(link, null); R.open = null; R.draft = null; redraw(); } }, t('link.look.reset')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-apply': link.id, onClick: () => { setView(link, keepHidden(link, d.look)); R.open = null; R.draft = null; redraw(); } }, t('link.look.apply')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-default': link.id, onClick: () => { A.commit(changeLink(link.id, { look: { ...d.look, hidden: undefined, inherit: undefined } }), { label: link.name, verb: t('model.verb.changed') }); } }, t('link.look.default')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-copyto': link.id, onClick: () => { to.hidden = !to.hidden; if (!to.hidden) to.replaceChildren(...views().map((x) => el('label', {}, el('input', { type: 'checkbox', 'data-link-copy-view': x.key }), ' ' + x.name)), el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-copy-go': link.id, onClick: () => { const ticked = [...to.querySelectorAll('[data-link-copy-view]:checked')].map((c) => c.getAttribute('data-link-copy-view')); for (const k of ticked) setView(link, keepHidden(link, d.look, k), k); to.hidden = true; } }, t('link.look.copy.go'))); } }, t('link.look.copy')),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-reset': link.id, onClick: () => { setView(link, entryWith(link, viewKey(), []) && hiddenIn(link.id).length ? { ...lookFor(link, null), inherit: true, hidden: hiddenIn(link.id) } : null); R.open = null; R.draft = null; redraw(); } }, t('link.look.reset')),
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-cancel': link.id, onClick: () => { R.open = null; R.draft = null; redraw(); } }, t('link.look.cancel'))),
       to);
   }
 
+  let loadedSig = '';
   function render() {
+    // 0.16: what reads the linked models (Heating and cooling, Room loads) hears when the loaded set changes
+    const sig = [...R.loaded].map(([id, L]) => id + ':' + (L.ent?.model?.modelID ?? '')).join(' ');
+    if (sig !== loadedSig) { loadedSig = sig; setTimeout(() => globalThis.dispatchEvent?.(new Event('cc-bimcraft-links')), 0); }
     if (!sec) return;
     sec.hidden = !host();
     const list = sec.querySelector('[data-links]');
@@ -244,6 +263,7 @@ export function mountLinks(modelUi, o) {
       return el('li', { className: 'bc-link', 'data-link': link.id },
         el('div', { className: 'bc-model-row' }, el('span', { className: 'bc-model-name', title: link.location }, link.name), el('span', { className: 'bc-sub', 'data-link-state': '' }, state)),
         lookRow(link),
+        hiddenRow(link),
         R.open === link.id ? lookEditor(link) : null,
         el('div', { className: 'bc-link-actions' },
           el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-load': link.id, onClick: () => (L ? reload(link.id) : load(link)) }, t(L ? 'link.reload' : 'link.load')),
@@ -262,14 +282,125 @@ export function mountLinks(modelUi, o) {
     A.commit(addLink({ name: hf.name, location: hf.path || hf.name, mode: 'file' }), { label: hf.name, verb: t('model.verb.added') });
   }
 
+  // MW.1269: single elements of a link hidden in one view (kept in that view's look entry; the linked file is never changed)
+  /** The line number of a GlobalId in a loaded link's own file, or null. */
+  const lineOf = (id, guid) => { const e = entry(id); try { return e ? e.w.productByGuid(guid) : null; } catch (err) { return null; } };
+  const curKey = () => A.ask('elevationKey') || viewKey();   // an open elevation or section comes first: that is the view looked at
+  const hiddenIn = (id, key = curKey()) => R.vl.get(key)?.[id]?.hidden || [];
+  const nameOfLine = (id, line) => {
+    const e = entry(id), L = R.loaded.get(id);
+    let name = '';
+    try { name = e?.w.api.GetLine(e.w.mid, line, false)?.Name?.value || ''; } catch (err) { name = ''; }
+    return { name: name || t('prop.unnamed'), cls: String(L?.ent?.model?.classOf?.get(line) || '').replace(/^Ifc/i, '') };
+  };
+  /** A view's entry with this list of hidden elements; one that only held them goes away when the list is empty. */
+  function entryWith(link, key, hidden) {
+    const cur = R.vl.get(key)?.[link.id];
+    if (!hidden.length) { if (!cur || cur.inherit) return null; const { hidden: h, ...rest } = cur; return rest; }
+    return { ...(cur || { ...lookFor(link, null), inherit: true }), hidden };
+  }
+  function writeHidden(link, hidden, key = curKey()) {
+    A.commit(setLinkLook(key, link.id, entryWith(link, key, hidden)), { label: link.name, verb: t('model.verb.changed') });
+    R.cutKey = '';
+    setTimeout(() => { if (A.S.on) A.refresh(); render(); hideAsked(); }, 0);
+  }
+  function hideElement(id, guid) {
+    const link = R.links.find((x) => x.id === id), key = curKey();
+    if (!link || !key || key === '3d') { o.status(t('link.look.noview'), true); return; }
+    const have = hiddenIn(id, key);
+    if (have.includes(guid)) return;
+    if (have.length >= MAX_HIDDEN) { o.status(t('link.hidden.full', { n: MAX_HIDDEN }), true); return; }
+    writeHidden(link, [...have, guid], key);
+  }
+  function showElement(id, guid = null) {
+    const link = R.links.find((x) => x.id === id), key = curKey();
+    if (link && key) writeHidden(link, guid === null ? [] : hiddenIn(id, key).filter((g) => g !== guid), key);
+  }
+  /** After a link is read again: hidden elements that are no longer in its file leave every view's list, counted in one status line. */
+  function pruneHidden(id) {
+    const e = entry(id), w = W();
+    if (!e || !w) return;
+    const link = R.links.find((x) => x.id === id), gone = new Set(), writes = [];
+    for (const [key, m] of readLinkLooks(w)) {
+      const cur = m[id];
+      if (!cur?.hidden) continue;
+      const keep = cur.hidden.filter((g) => { const n = lineOf(id, g); if (n === null || n === undefined) { gone.add(g); return false; } return true; });
+      if (keep.length !== cur.hidden.length) writes.push([key, keep.length || !cur.inherit ? { ...cur, hidden: keep } : null]);
+    }
+    if (!writes.length) return;
+    A.commit(op((ww) => { for (const [key, look] of writes) setLinkLookIn(ww, key, id, look); return { id: null, ids: [] }; }), { label: link.name, verb: t('model.verb.changed') });
+    o.status(t('link.hidden.gone', { n: gone.size, file: link.name }), false, true);
+  }
+  /** The count line of a link row, with Show all and the list. */
+  function hiddenRow(link) {
+    const hidden = hiddenIn(link.id);
+    if (!hidden.length) return null;
+    const loaded = R.loaded.has(link.id), open = R.hidOpen === link.id;
+    return el('div', { className: 'bc-link-hidden', 'data-link-hidden': link.id },
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-hidden-list': link.id, 'aria-expanded': open ? 'true' : 'false', onClick: () => { R.hidOpen = open ? null : link.id; render(); } }, t('link.hidden.count', { n: hidden.length })),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-showall': link.id, onClick: () => showElement(link.id) }, t('link.hidden.showall')),
+      open ? el('ul', { className: 'list-unstyled d-grid gap-1', 'data-link-hidden-items': '' }, ...hidden.map((g) => {
+        const line = loaded ? lineOf(link.id, g) : null, who = line === null || line === undefined ? { name: g, cls: '' } : nameOfLine(link.id, line);
+        return el('li', { className: 'bc-model-row', 'data-hidden-guid': g }, el('span', { className: 'bc-model-name', title: g }, who.name), el('span', { className: 'bc-sub' }, who.cls),
+          el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-show': g, onClick: () => showElement(link.id, g) }, t('link.hidden.show')));
+      })) : null);
+  }
+  /** Properties of a linked element: hide it (or show it again) in the view shown. Null with no drawing view. */
+  function hideAction(linkId, guid) {
+    const key = curKey(), link = R.links.find((x) => x.id === linkId);
+    if (!link || !guid || !(A.S.on || A.ask('elevationKey')) || !key || key === '3d') return null;
+    const hidden = hiddenIn(linkId, key).includes(guid);
+    return el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-link-hide-el': guid, onClick: () => (hidden ? showElement(linkId, guid) : hideElement(linkId, guid)) }, t(hidden ? 'link.hidden.showin' : 'link.hidden.hidein'));
+  }
+  /** After a hide or a show: Properties of the picked element says what it can do now. */
+  const hideAsked = () => { const b = document.querySelector('[data-link-hide-el]'); if (!b) return; const id = b.dataset.linkId, next = hideAction(id, b.dataset.linkHideEl); if (next) { next.dataset.linkId = id; b.replaceWith(next); } };
+  /** Picking in a plan: a linked element cut there, by its outline (the plan's own pick knows only the model's elements). */
+  function elementAt(p, tol) {
+    for (const e of R.elems) {
+      const s = e.segs;
+      let inside = false, near = false;
+      for (let i = 0; i + 3 < s.length && !near; i += 4) {
+        const x0 = s[i], y0 = s[i + 1], x1 = s[i + 2], y1 = s[i + 3], dx = x1 - x0, dy = y1 - y0;
+        if ((y0 > p[1]) !== (y1 > p[1]) && p[0] < x0 + (p[1] - y0) / (y1 - y0) * dx) inside = !inside;
+        const u = Math.max(0, Math.min(1, ((p[0] - x0) * dx + (p[1] - y0) * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(p[0] - x0 - u * dx, p[1] - y0 - u * dy) <= tol) near = true;
+      }
+      if (inside || near) return e;
+    }
+    return null;
+  }
+  function pickLinked(p, ev) {
+    if (ev?.clientX === undefined || !A.pv() || !A.S.on || !R.loaded.size) return false;
+    linkCut();
+    const hit = elementAt(p, A.pv().pxToMm(6));
+    if (!hit) return false;
+    const k = A.pv().hit(ev.clientX, ev.clientY), sc = A.pv().scene;
+    // one of the model's own elements under the pointer comes first; a room, floor or roof the linked element stands in does not
+    if (k !== null && !(sc.rooms || []).some((r) => r.key === k) && !(sc.symbols || []).some((s) => s.key === k && (s.under || s.roof))) return false;
+    A.host.select([hit.key]);
+    return true;
+  }
+
   // MW.322: the look of each link in the view shown
   const viewKey = () => globalThis.bimcraftViews?.api?.viewKey?.() || (A.S.on && A.S.level ? (A.S.kind === 'rcp' ? 'rcp:' : 'plan:') + ((A.S.data?.levels || []).find((l) => l.id === A.S.level)?.guid || '') : (o.fed.viewer() ? '3d' : null));   // MW.622: with no plan shown the look is the 3D view's
   const ownLook = (id, key = viewKey()) => R.vl.get(key)?.[id] || null;
-  const lookOf = (link, key = viewKey()) => (R.draft && R.draft.id === link.id ? cleanLook(R.draft.look) : lookFor(link, ownLook(link.id, key)));
+  const lookOf = (link, key = viewKey()) => {
+    const now = lookFor(link, ownLook(link.id, key));
+    if (!R.draft || R.draft.id !== link.id) return now;
+    const { hidden, inherit, ...draft } = cleanLook(R.draft.look);   // MW.1269: the open editor never changes what is hidden
+    return now.hidden ? { ...draft, hidden: now.hidden } : draft;
+  };
   const lookSig = () => R.links.map((l) => JSON.stringify(lookOf(l))).join('|');
+  /** MW.1269: the drawing keys of a loaded link's elements that this look hides. */
+  function hiddenKeys(id, look) {
+    if (!look?.hidden) return null;
+    const base = R.loaded.get(id)?.ent?.model?.keyBase || 0, out = new Set();
+    for (const g of look.hidden) { const n = lineOf(id, g); if (n !== null && n !== undefined) out.add(base + n); }
+    return out.size ? out : null;
+  }
   // the plan: each loaded link cut at the level's cut height (thin lines), and snapped to
   function linkCut() {
-    if (!A.S.on || !R.loaded.size) return null;
+    if (!A.S.on || !R.loaded.size) { R.elems = []; return null; }
     const h = host(), v = o.fed.viewer(), ed = A.ed();
     if (!h || !v || !ed) return null;
     const w = ed.placer(), st = w.api.GetLine(w.mid, A.S.level, false);
@@ -278,7 +409,7 @@ export function mountLinks(modelUi, o) {
     const toPlan = mul4(viewerToPlan([...h.ifc.api.GetCoordinationMatrix(h.model.modelID)], SW), inv4(v.modelMatrix(h.mi)));
     const key = A.S.level + ':' + viewKey() + ':' + lookSig() + ':' + [...R.loaded.values()].map((L) => L.ent.mi + ':' + v.modelMatrix(L.ent.mi).map((x) => Math.round(x * 1e6)).join(',')).join('|');
     if (key === R.cutKey) return R.cut;
-    const segs = [], groups = [];
+    const segs = [], groups = [], elems = [];
     for (const [id, L] of R.loaded) {
       if (L.ent.visible === false) continue;
       const link = R.links.find((x) => x.id === id), look = link ? lookOf(link) : lookFor(null, null);
@@ -286,8 +417,10 @@ export function mountLinks(modelUi, o) {
       const M = mul4(toPlan, v.modelMatrix(L.ent.mi));
       const storeys = new Set(L.ent.model.batches.map((b) => b.storey));
       const classOf = L.ent.model.classOf;
+      const skip = hiddenKeys(id, look);   // MW.1269
       for (const sid of storeys) {
-        const c = planCut(L.ent.model, { M, storey: sid, cutZ: 1200, edges: false });
+        const c = planCut(L.ent.model, { M, storey: sid, cutZ: 1200, edges: false, skip });
+        for (const [k, s] of c.cut) elems.push({ key: k, link: id, segs: s });
         const byKind = new Map();
         for (const [k, s] of c.cut) {
           segs.push(...s);
@@ -300,12 +433,18 @@ export function mountLinks(modelUi, o) {
         }
       }
     }
-    R.cutKey = key; R.cut = segs; R.groups = groups;
+    R.cutKey = key; R.cut = segs; R.groups = groups; R.elems = elems;
     return segs;
   }
 
   A = modelUi.extend({
     refresh() { read(); },
+    selectClick: (p, ev) => pickLinked(p, ev),   // MW.1269
+    overlay(o2) {   // the picked linked element, marked on the plan
+      const sel = new Set(o.fed.viewer()?.selection || []);
+      if (!A.S.on || !sel.size) return;
+      for (const e of R.elems) if (sel.has(e.key)) for (let i = 0; i + 3 < e.segs.length; i += 4) o2.lines.push([e.segs[i], e.segs[i + 1], e.segs[i + 2], e.segs[i + 3]]);
+    },
     scene(sc) { const segs = linkCut(); if (segs?.length) sc.below.push(...R.groups); },
     snapCtx(ctx) {
       const segs = linkCut();
@@ -318,6 +457,9 @@ export function mountLinks(modelUi, o) {
   });
   sec?.querySelector('[data-link-add]')?.addEventListener('click', () => addNew());
   const api = {
+    // MW.1683: the loaded links belong to the tab that linked them
+    park() { const s = { loaded: new Map(R.loaded), fixed: new Map(R.fixed) }; R.loaded.clear(); R.fixed.clear(); return s; },
+    adopt(s) { R.loaded.clear(); R.fixed.clear(); for (const [k, v] of s.loaded) R.loaded.set(k, v); for (const [k, v] of s.fixed) R.fixed.set(k, v); },
     modelChanged() {
       read();
       // a link just added: load the file that was chosen for it
@@ -329,7 +471,7 @@ export function mountLinks(modelUi, o) {
           const ent = await o.fed.add(new File([file], hf.name, { lastModified: hf.lastModified || Date.now() }), { link: { id: link.id } });
           if (!ent) return;
           R.loaded.set(link.id, { ent, hf, stamp: hf.lastModified || file.lastModified || 0, changed: false });
-          place(link.id); poll(); render(); apply3d();
+          place(link.id); pruneHidden(link.id); poll(); render(); apply3d();
         })();
       }
       for (const id of R.loaded.keys()) place(id);   // a moved link (its placement changed): placed again
@@ -357,10 +499,12 @@ export function mountLinks(modelUi, o) {
       for (const [id, L] of R.loaded) {
         const link = R.links.find((x) => x.id === id);
         if (!link || !L?.ent?.model) continue;
-        out.push({ id, name: link.name, model: L.ent.model, hidden: L.ent.visible === false, rel: mul4(Vh, v.modelMatrix(L.ent.mi)), look: (key) => lookOf(link, key) });
+        out.push({ id, name: link.name, model: L.ent.model, hidden: L.ent.visible === false, rel: mul4(Vh, v.modelMatrix(L.ent.mi)), look: (key) => lookOf(link, key), skip: (key) => hiddenKeys(id, lookOf(link, key)) });
       }
       return out;
     },
+    hideAction: (linkId, guid) => { const b = hideAction(linkId, guid); if (b) b.dataset.linkId = linkId; return b; },   // MW.1269 (Properties of a linked element)
+    elements: () => { linkCut(); return R.elems.map((e) => ({ key: e.key, link: e.link, segs: [...e.segs] })); },   // MW.1269 (tests)
     entries: () => [...R.loaded.keys()].map((id) => entry(id)).filter(Boolean),   // FX.481 (tests)
   };
   if (typeof window !== 'undefined') window.bimcraftLinks = { state: R, api };   // for tests

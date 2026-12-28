@@ -71,7 +71,9 @@ export function replaceLine(api, mid, line) {
 export function ids(api, mid, name, inherited = false) {
   const v = api.GetLineIDsWithType(mid, code(api, name), inherited);
   const out = [], skip = gone(api, mid);
-  for (let i = 0; i < v.size(); i++) { const id = v.get(i); if (!skip.has(id)) out.push(id); }
+  // MW.1183: web-ifc lists a line written again (by an undo) twice: once is enough
+  const seen = new Set();
+  for (let i = 0; i < v.size(); i++) { const id = v.get(i); if (!skip.has(id) && !seen.has(id)) { seen.add(id); out.push(id); } }
   return out;
 }
 
@@ -91,6 +93,10 @@ export function retypeLine(api, mid, line) {
   for (const k of Object.keys(line)) if (k !== 'expressID' && k !== 'type') line[k] = fix(line[k]);
   return line;
 }
+
+/** Value types that are text although their names read like a number's: IFCDURATION and IFCTEXTDECORATION hold "RATIO",
+ *  IFCDESCRIPTIVEMEASURE holds "MEASURE". The number tests that go by name ask this first. */
+export const isTextType = (type) => /^IFC(DURATION|TEXTDECORATION|DESCRIPTIVEMEASURE)$/.test(type);
 
 export function val(v) {
   if (v === null || v === undefined) return null;

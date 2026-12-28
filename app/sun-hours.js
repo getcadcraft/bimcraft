@@ -43,9 +43,9 @@ export function sunSamples(site, date, step = DEFAULTS.step) {
 
 const boxOf = (tr) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < tr.length; i += 3) for (let k = 0; k < 3; k++) { const v = tr[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } return { lo, hi }; };
 /** The products that stop the sun, from gatherRooms(…, { keep: true }).prods (Map id → { cls, tr, box }). Glass lets the sun through. */
-export function blockersOf(prods) {
+export function blockersOf(prods, glass = null) {   // glass (MW.1634): the ids of curtain systems' glass panes
   const out = [];
-  for (const [, p] of prods || []) if (p && p.tr && p.tr.length && !GLASS.test(p.cls || '')) out.push({ tr: p.tr, box: p.box || boxOf(p.tr), cls: p.cls });
+  for (const [id, p] of prods || []) if (p && p.tr && p.tr.length && !GLASS.test(p.cls || '') && !glass?.has(id)) out.push({ tr: p.tr, box: p.box || boxOf(p.tr), cls: p.cls });
   return out;
 }
 

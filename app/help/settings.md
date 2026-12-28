@@ -3,7 +3,7 @@ title: BimCraft settings
 summary: Choose whether rooms and spaces show, whether edges are drawn and which view a model opens in, and start placing with wall snap on.
 section: reference
 order: 5
-keywords: settings, preferences, options, spaces, rooms, ifcspace, edges, lines, performance, large model, opening view, camera, top view, wall snap, snapping, search settings, find a setting
+keywords: light graphics, drawn with, slow view, settings, preferences, options, spaces, rooms, ifcspace, edges, lines, performance, large model, opening view, camera, top view, wall snap, snapping, search settings, find a setting
 ---
 
 Open {{ui:Settings}} with the gear in the app bar or {{key:Mod+,}}. The first tab, {{ui:BimCraft}}, holds the settings that belong to this app; {{ui:General}} holds the ones every CadCraft app shares (theme, toolbar, panels). BimCraft's settings exist only in the app: you change them here, and this browser remembers them. {{ui:Reset BimCraft settings}} at the bottom of the dialog puts them, and the shared ones, back to the start.
@@ -57,9 +57,9 @@ What sits in the bottom-right corner of the 3D views (an IFC model, and a drawin
 
 On the view cube, click a face, an edge or a corner to look from that side, drag the cube to orbit, drag the ring to turn round, and click the house for the starting view.
 
-## Start with safe graphics
+## Drawn with
 
-{{ui:Start with safe graphics}} makes BimCraft draw 3D plainly the next time the page is loaded: no edge smoothing, no shadows, standard resolution, the live view in WebGL 2 at its lowest quality. Use it for a black or flickering 3D view after a driver update. It changes at once in the box, and a line says it takes effect when the page is loaded again. See [The 3D view will not start](topic:3d-view-will-not-start).
+Under {{ui:3D graphics}}. {{ui:Drawn with}} says how the 3D view is drawn: {{ui:For this computer}} (the step BimCraft settled on here), the graphics card, {{ui:Light graphics}}, safe graphics, or the processor with no graphics card. It takes effect when the page is loaded again. {{ui:Light graphics}} is for speed on a modest graphics chip: the view starts again with no smoothed edges, shadows or sharp high-density drawing, while looks, moods and the render stay. See [When the 3D view does not start](topic:3d-view-will-not-start#when-the-3d-view-does-not-start).
 
 ## Your name on issues
 

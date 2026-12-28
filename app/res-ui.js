@@ -1,4 +1,5 @@
 import { documentPages } from './assembly-schedule-layout.js';
+import { mountRoofOutline } from './roof-outline-ui.js';   // MW.1654
 import { t as tI18n } from './i18n.js';   // the same t the plan's API hands out (A.t); used while A is not set yet (the sections' hidden jog buttons are made at mount)
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
@@ -96,6 +97,7 @@ import { mountRsuFraming } from './rsu-framing.js';
 import { mountRsuTerrain } from './rsu-terrain.js';
 import { mountRsuTerrainBrush } from './rsu-terrain-brush.js';   // 0.14 MW.290
 import { mountRsuElectrical } from './rsu-electrical.js';
+import { mountElecSeat } from './elec-seat-ui.js';
 import { mountRsuTakeoff } from './rsu-takeoff.js';
 import { mountRsuSheets } from './rsu-sheets.js';
 
@@ -148,7 +150,7 @@ export function mountRes(modelUi) {
     get tjiBar() { return tjiBar; },
     get tjiSrc() { return tjiSrc; }, set tjiSrc(v) { tjiSrc = v; },
   });
-  const { groundLevel, toWorld, ensureTin, makeFromSpots, groundFromFile, exportLandXml, terrainScene, terrainOverlay, finishPaving, finishRegion, terrainProps } = mountRsuTerrain({
+  const { terrainEdit, groundLevel, toWorld, ensureTin, makeFromSpots, groundFromFile, exportLandXml, terrainScene, terrainOverlay, finishPaving, finishRegion, terrainProps } = mountRsuTerrain({
     R, t, L, writer, levelGuid, inv4m,
     get A() { return A; },
     get UNIT_MM() { return UNIT_MM; },
@@ -168,7 +170,7 @@ export function mountRes(modelUi) {
   });
 
 
-  const { planeClick, finishPlane, planeOverlay, planesScene, planeProps } = mountRsuRoof({
+  const { planeClick, finishPlane, planeOverlay, planesScene, planeProps, planeMount, planeSketch, cancelPlaneRedraw } = mountRsuRoof({
     R, t, L, levelGuid, snap, again,
     get A() { return A; },
     get D2R() { return D2R; },
@@ -201,8 +203,10 @@ export function mountRes(modelUi) {
   // ---- terrain (RC.10) ----
   const UNIT_MM = { mm: 1, m: 1000, ft: 304.8, ftUS: 1200 / 3937 * 1000 };
 
+  let seatUi = null;
   const { bindElecRow, elClick, elOverlay, elScene, elBoxes, endLink, elProps, elSchedules, elScheduleKeys } = mountRsuElectrical({
     R, t, L, levelGuid,
+    get seatUi() { return seatUi; },
     get A() { return A; },
   });
 
@@ -354,9 +358,9 @@ export function mountRes(modelUi) {
     },
     scene(scene) { terrainScene(scene); PL.plantingScene(scene); planesScene(scene); foundScene(scene); counterScene(scene); stairScene(scene); frameScene(scene); sectionScene(scene); elScene(scene); },
     overlay(o) { brushOverlay(o); planeOverlay(o); foundOverlay(o); counterOverlay(o); stairOverlay(o); frameOverlay(o); terrainOverlay(o); PL.plantingOverlay(o); sectionOverlay(o); elOverlay(o); },
-    toolDown(p) { return brushDown(p); },   // MW.626: a press with the brush that moves is a stroke along a path
-    drag(p) { brushDrag(p); },
-    up(p, e, o) { return brushUp(p, e, o); },
+    toolDown(p) { return brushDown(p) || terrainEdit.down(p); },   // MW.626: a press with the brush that moves is a stroke along a path; MW.1535: a ground point dragged
+    drag(p) { brushDrag(p); terrainEdit.drag(p); },
+    up(p, e, o) { if (A.S.tool === 'terrain') return terrainEdit.up(p, e, o); return brushUp(p, e, o); },
     move(p, e) {
       if (A.S.tool === 'roofplane') R.plane.at = snap(p, e, R.plane.pts || []);
       if (A.S.tool === 'foundation') R.found.hover = foundHover(p);
@@ -364,7 +368,7 @@ export function mountRes(modelUi) {
       if (A.S.tool === 'stair') { R.stair.at = snap(p, e, R.stair.mid ? [R.stair.mid] : R.stair.start ? [R.stair.start] : []); R.stair.spec = stairSpecAt(p, e); }
       if (A.S.tool === 'railing') { R.rail.at = snap(p, e, R.rail.pts || []); R.rail.side = p; }
       if (A.S.tool === 'framing') R.frame.hover = frameHostAt(p);
-      if (A.S.tool === 'terrain') R.tr.at = p;
+      if (A.S.tool === 'terrain') { R.tr.at = p; terrainEdit.move(p); }
       if (A.S.tool === 'section') R.sec.at = snap(p, e, R.sec.a ? [R.sec.a] : []);
       if (A.S.tool === 'elevation') R.elv.at = snap(p, e, R.elv.a ? [R.elv.a] : []);
       if (A.S.tool === 'electrical' || A.S.tool === 'ellink') R.el.at = p;
@@ -435,6 +439,7 @@ export function mountRes(modelUi) {
         A.commit(placeSectionLine({ level: levelGuid(), a, b: q }), { label: t('res.sec.line'), verb: t('model.verb.placed') });
         return;
       }
+      if (terrainEdit.click(p, e, snap)) return;
       if (A.S.tool === 'terrain') { const q = toWorld(p); R.tr.spots.push({ x: q[0], y: q[1], z: R.tr.z + (A.level()?.elevation || 0) }); return; }
       if (A.S.tool === 'pad') {
         const o = A.S.loops && loopAt(A.S.loops.outlines, p);
@@ -493,16 +498,20 @@ export function mountRes(modelUi) {
       }
     },
     dbl() {
-      if (A.S.tool === 'roofplane' && R.plane.pts) { R.plane.pts.pop(); finishPlane(); }
+      if (A.S.tool === 'roofplane' && R.plane.way === 'corners' && R.plane.pts.length) { if (!R.plane.items.at(-1)?.arc) planeSketch.backspace(); finishPlane(); }
       if (A.S.tool === 'railing' && R.rail.pts) { R.rail.pts.pop(); R.rail.through = null; finishRailing(); }
       if (A.S.tool === 'paving' && R.tr.hard.pts) { R.tr.hard.pts.pop(); finishPaving(); }
       if (A.S.tool === 'region' && R.tr.region.pts) { R.tr.region.pts.pop(); finishRegion(); }
+      terrainEdit.dbl();
       PL.plantingDbl();
     },
     escape() {
       if (brushEscape()) return true;
+      if (terrainEdit.escape()) return true;
       if (PL.plantingEscape()) return true;
-      if (R.plane.pts) { R.plane.pts = null; return true; }
+      if (planeSketch.dropArc()) return true;
+      if (cancelPlaneRedraw()) return true;
+      if (R.plane.items.length) { planeSketch.clear(); return true; }
       if (R.stair.start) { R.stair.start = null; R.stair.mid = null; R.stair.spec = null; return true; }
       if (R.rail.pts) { R.rail.pts = null; R.rail.bulges = null; R.rail.through = null; R.rail.radius = null; R.rail.end = null; return true; }
       if (R.tr.hard.pts) { R.tr.hard.pts = null; return true; }
@@ -512,8 +521,10 @@ export function mountRes(modelUi) {
       return false;
     },
     key(e, low) {
+      if (terrainEdit.key(e)) return true;
       if (e.key === 'Enter' && A.S.tool === 'section' && R.sec.pts) { finishSectionJogs(); A.drawOverlay(); return true; }
-      if (e.key === 'Enter' && A.S.tool === 'roofplane' && R.plane.pts) { finishPlane(); A.drawOverlay(); return true; }
+      if (e.key === 'Backspace' && A.S.tool === 'roofplane' && planeSketch.backspace()) { A.drawOverlay(); return true; }
+      if (e.key === 'Enter' && A.S.tool === 'roofplane' && R.plane.items.length) { finishPlane(); A.drawOverlay(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'railing' && R.rail.pts) { finishRailing(); A.drawOverlay(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'paving' && R.tr.hard.pts) { finishPaving(); A.drawOverlay(); return true; }
       if (e.key === 'Enter' && A.S.tool === 'region' && R.tr.region.pts) { finishRegion(); A.drawOverlay(); return true; }
@@ -522,7 +533,7 @@ export function mountRes(modelUi) {
       if (e.key === 'Enter' && A.S.tool === 'ellink') { const g = R.el.link; endLink(); const d = R.devs.find((x) => x.guid === g); if (d) A.host.select([A.kb() + d.id]); return true; }
       return false;
     },
-    toolChanged(name) { if (name === 'railing') regsTag(); brushReset(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; R.plane.pts = null; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); elBoxes(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
+    toolChanged(name) { if (name === 'railing') regsTag(); brushReset(name); terrainEdit.toolChanged(name); PL.plantingReset(name); if (name === 'terrain' || name === 'pad' || name === 'paving' || name === 'region') ensureTin().catch(() => {}); R.tr.hard.pts = null; R.tr.region.pts = null; R.tr.padHover = null; planeSketch.clear(); R.plane.arcOn = false; R.plane.at = null; R.found.hover = null; R.counter.hover = null; R.stair.start = null; R.stair.mid = null; R.stair.spec = null; R.rail.pts = null; R.rail.radius = null; R.rail.end = null; R.rail.through = null; R.el.at = null; if (name !== 'ellink') R.el.link = null; bindRows(); bindElecRow(); elBoxes(); if (name === 'railing' && (R.rail.kind === 'guard' || R.rail.kind === 'handrail')) fillRailTypes();   // MW.683: asked again each time the tool is taken
       const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false; },
     pick(key) {
       const k = A.kb();
@@ -601,6 +612,9 @@ export function mountRes(modelUi) {
     },
   };
   A = modelUi.extend(ext);
+  seatUi = mountElecSeat({ modelUi, A, R, t, L });   // MW.1294: Seat on a linked model's walls
+  planeMount(modelUi);
+  mountRoofOutline(modelUi);   // MW.1654: the outline of a roof made from walls
   mountFenceGrips(modelUi, R);   // MW.377: grips on a picked fence
   mountSectionJogGrips(modelUi, R);   // MW.491: grips at the steps of a picked jogged section line
   // 0.8 GH.3-F (symbols-ui.js): the symbol palette picked an electrical symbol: the Electrical tool takes it, placing is its own click

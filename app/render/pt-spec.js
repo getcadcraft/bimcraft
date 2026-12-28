@@ -18,7 +18,7 @@
  * IEC 61966-2-1 (sRGB), Hill's RRT+ODT fit as three.js ships it (MIT, constants only), O'Neill 2014 (PCG), Roberts 2018 (R2).
  */
 
-export const SPEC_VERSION = 8;   // 2: BVH layout 2 (§ 6.3); 3: the OpenPBR record (§ 6.4, 64 floats), 10 dimensions a bounce; 4: RN.3 lights (§ 6.5, § 6.8); 5: RN.4 the camera (words 86–127); 6: RN.6 elements + light groups (words 93–95, aux); 7: RN.7 volumes; 8: MT.1 textured materials (80-float record, data + emission layers, mapping, normal maps)
+export const SPEC_VERSION = 9;   // 2: BVH layout 2 (§ 6.3); 3: the OpenPBR record (§ 6.4, 64 floats), 10 dimensions a bounce; 4: RN.3 lights (§ 6.5, § 6.8); 5: RN.4 the camera (words 86–127); 6: RN.6 elements + light groups (words 93–95, aux); 7: RN.7 volumes; 8: MT.1 textured materials (80-float record, data + emission layers, mapping, normal maps); 9: MW.1585 the material's stretch per axis (words 72–74)
 export const MAGIC = 0x43435054;   // "CCPT"
 export const HEADER_WORDS = 128;
 export const TRI_FLOATS = 12;      // 3 × vec4

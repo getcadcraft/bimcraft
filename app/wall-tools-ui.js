@@ -33,13 +33,15 @@ import { squareMove, MEASURE_FROM } from './wall-square.js';
 import { readDrafting, isUpright } from './drafting.js';
 import { wallOutlines, typeThickness } from './model-walls.js';
 import { readGrids, toPlan } from './model-grids.js';
-import { fmtLen, parseLen, parseTyped } from './model-units.js';
+import { fmtLen, parseLen, parseTyped, lenWhyKey } from './model-units.js';
 import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
 import { breakDrafting } from './drafting-break-ui.js';   // MW.717: Split also breaks drafting splines and polylines
 import { isDraftingId } from './drafting-views.js';
 import { readLineElements, hitLine, splitLine, offsetLine, moveLines } from './line-elements.js';   // MW.271: Split, Offset and Align for other line elements
+import { pathLines, locationStrip, locationLegend } from './wall-snap.js';   // MW.1711: the strip's location line
 import { mountTypeSwap } from './wall-typeswap-ui.js';   // 0.10 BK.7 / BK.16 (bk-typeswap-10): Swap type and its what-moved report
+import { mountJoins } from './joins-ui.js';   // MW.1531
 import { mountWallJoins } from './wall-joinstyle-ui.js';   // 0.9 WT.5 / FX.70 (walls-join-10): Join style, Disallow join, Layer priority
 import { withShapeCopies } from './wall-shape.js';   // WT.6: an offset copy keeps the wall's shape
 import { mountWallStacks } from './wall-stack-ui.js';   // MW.823: stacked walls
@@ -92,6 +94,13 @@ export function mountWallTools(modelUi) {
     const h = p && hitLine(R.elems, p, A.pv().pxToMm(8)), w = h && wallAt(p);
     return h && (!w || (h.sc === 0 && h.d < Math.abs(station(w, p).off))) ? h : null;
   }
+  /** MW.1183: a curved ramp under p that no tool here changes: said in the status line. */
+  function curvedRampAt(p) {
+    const ed = A.ed();
+    const hit = ed && !wallAt(p) && hitLine(readLineElements(new ModelWriter(ed.W, ed.api, ed.mid), A.S.level).filter((e) => e.curvedRamp), p, A.pv().pxToMm(8));
+    if (hit) status('line.err.ramp.curved', null, true);
+    return !!hit;
+  }
   const splitOther = (h, s) => A.commit(splitLine(h.el, s), { label: t('walls.tool.split'), verb: t('walls.verb.split'), select: [] });
   // ---- the lines Pick lines and Trace outline use: this view's drafting lines, the trace reference, the grid lines ----
   function pickLines() {
@@ -116,13 +125,13 @@ export function mountWallTools(modelUi) {
   function wallSpec() {
     const S = A.S, type = A.projectWallType(S.wall.typeKey);
     const top = A.drawTop(A.levelAbove());
-    return { storey: A.level().guid, typeKey: S.wall.typeKey, reference: S.wall.reference, side: S.wall.side, joinOff: !O.join, t: type ? typeThickness(type) : 150, ...top };
+    return { storey: A.level().guid, typeKey: S.wall.typeKey, type, reference: S.wall.reference, side: S.wall.side, joinOff: !O.join, t: type ? typeThickness(type) : 150, ...top };
   }
   const withOffset = (path) => (!O.offset ? path : path.smooth ? offsetSmooth(path, O.offset) : offsetPath(path, O.offset));
   function drawIt(path, label) {
     const spec = wallSpec(), p = withOffset(path);
     const run = drawPath({ ...spec, path: p });
-    A.commit(A.ask('stackRun', run) || run, { label: t(label), verb: t('model.verb.drew'), preview: segsOf(p).map((s) => ({ ...s, t: spec.t })) });
+    A.commit(A.ask('stackRun', run) || run, { label: t(label), verb: t('model.verb.drew'), preview: centreOf(p, spec).segs.map((s) => ({ ...s, t: spec.t })) });
     reset(); hintNow();
   }
   /** MW.264: a fitted curve, refused here (with its radius) when the wall can't follow it with the offset and Reference set. */
@@ -188,7 +197,7 @@ export function mountWallTools(modelUi) {
     }
     if (!R.wall) { status('model.typed.wall', null, true); return false; }
     const mm = parseLen(s, units());
-    if (!Number.isFinite(mm)) { status('model.err.length', null, true); return false; }
+    if (!Number.isFinite(mm)) { status(lenWhyKey().key, lenWhyKey().vars, true); return false; }
     offsetGo(offsetDistance(R.wall, R.at || R.wall.a, mm)); return true;
   }
   function hintNow() {
@@ -272,6 +281,7 @@ export function mountWallTools(modelUi) {
       if (noModel()) { status('walls.err.brknone', null, true); return; }
       const h = otherAt(p);
       if (h) { splitOther(h, h.s); return; }
+      if (curvedRampAt(p)) return;
       const w = wallAt(p);
       if (!w) { status('model.err.trim.nowall', null, true); return; }
       // a crossing wall near the click: split where it meets
@@ -298,6 +308,7 @@ export function mountWallTools(modelUi) {
     if (ty === 'woffset') {
       const h = R.wall ? null : otherAt(p);
       if (h) { R.wall = { a: h.seg.a, b: h.seg.b, bulge: 0, t: 0, el: h.el }; R.step = 'side'; hintNow(); return; }   // MW.271
+      if (!R.wall && curvedRampAt(p)) return;
       if (!R.wall) { const w = wallAt(p); if (!w || w.bulge) { status('model.err.trim.nowall', null, true); return; } R.wall = w; R.step = 'side'; hintNow(); return; }   // a click at the distance or Copy question takes what is set and goes on
       offsetGo(offsetDistance(R.wall, p, O.dist));
       return;
@@ -312,6 +323,7 @@ export function mountWallTools(modelUi) {
       if (!R.ref) { const r = refAt(p); if (!r) { status('walls.err.noref', null, true); return; } R.ref = r; hintNow(); return; }
       const h = otherAt(p);
       if (h && !(h.el.kind === 'grid' && h.el.tag === R.ref.grid)) { alignOther(h); return; }   // MW.271
+      if (curvedRampAt(p)) return;
       const w = wallAt(p, 10);
       if (!w || w.bulge || (R.ref.wall && R.ref.wall.guid === w.guid)) { status('model.err.trim.nowall', null, true); return; }
       alignGo(w, p);
@@ -319,7 +331,7 @@ export function mountWallTools(modelUi) {
   }
   function offsetGo(d) {
     const w = R.wall;
-    if (!Number.isFinite(d) || Math.abs(d) < 1) { status('model.err.length', null, true); return; }
+    if (!Number.isFinite(d) || Math.abs(d) < 1) { status(lenWhyKey().key, lenWhyKey().vars, true); return; }
     if (w.el) A.commit(offsetLine(w.el, d), { label: t('walls.tool.offset'), verb: t('model.verb.drew'), select: [] });   // MW.271: always a copy
     else if (O.copy) {
       const n = [-(w.b[1] - w.a[1]) / dist(w.a, w.b), (w.b[0] - w.a[0]) / dist(w.a, w.b)];
@@ -374,7 +386,7 @@ export function mountWallTools(modelUi) {
     const over = name === 'wsplit' ? otherAt(R.at) : null;
     if (over) { const mm = parseLen(text, units()); if (!Number.isFinite(mm)) return false; splitOther(over, mm); return true; }
     if (name === 'wsplit' && wallAt(R.at || [0, 0])) { const w = wallAt(R.at), mm = parseLen(text, units()); if (!Number.isFinite(mm)) return false; A.commit(splitWall(w.guid, { s: mm, gap: O.gap, free: O.free }), { label: t('walls.tool.split'), verb: t('walls.verb.split'), select: [] }); return true; }
-    const v = parseTyped(text, units());
+    const v = parseTyped(text, units(), { math: true });
     if (!v) { status('model.err.typed', null, true); return false; }
     const last = R.pts[R.pts.length - 1] || R.from?.p || null;
     let q = null;
@@ -390,6 +402,20 @@ export function mountWallTools(modelUi) {
     click(q, {});
     return true;
   }
+  /**
+   * MW.1711: the strip of a path about to be drawn: the walls where drawPath() will put them (location line and Offset applied) and the
+   * location line itself, dash-dot, through the clicked points (moved by Offset). Returns the centre-line pieces (null: it can't be made).
+   */
+  function strip(o, clicked) {
+    const spec = wallSpec(), line = withOffset(clicked);
+    let segs;
+    try { segs = centreOf(line, spec).segs; } catch (e) { o.hud = { p: R.at, text: t(e.key || 'walls.err.small', e.r !== undefined ? { r: L(e.r) } : undefined) }; return null; }
+    for (const poly of wallOutlines(segs.map((s, i) => ({ key: 'n' + i, a: s.a, b: s.b, bulge: s.bulge, t: spec.t, ...(spec.joinOff ? { off: { a: true, b: true } } : {}) }))).values()) o.walls.push(poly);
+    locationStrip(o, pathLines(line.points, line.bulges, line.closed));
+    const hint = A.root.querySelector('[data-model-hint]');
+    locationLegend(tool(), hint, t('wall.locline.hint'));
+    return segs;
+  }
   function overlay(o) {
     if (!mine()) return;
     const p = R.at;
@@ -397,24 +423,23 @@ export function mountWallTools(modelUi) {
     if (DRAW.includes(tool())) {
       if (tool() === 'wpick' && p) {
         const lines = pickLines(), i = lineAt(lines, p, A.pv().pxToMm(10));
-        if (i !== null) { const ch = R.tab ? chainFrom(lines, i) : { points: [lines[i].a, lines[i].b], bulges: [0], closed: false }; for (const s of segsOf(ch)) o.lines.push([...s.a, ...s.b]); o.hud = { p, text: t(R.tab ? 'walls.hud.chain' : 'walls.hud.line') }; }
+        if (i !== null) { const ch = R.tab ? chainFrom(lines, i) : { points: [lines[i].a, lines[i].b], bulges: [0], closed: false }; for (const s of segsOf(ch)) o.lines.push([...s.a, ...s.b]); strip(o, ch); o.hud = { p, text: t(R.tab ? 'walls.hud.chain' : 'walls.hud.line') }; }
         return;
       }
-      if (tool() === 'wtrace' && p) { try { const pa = outlineAround([...pickLines(), ...A.wallsHere().map((w) => ({ a: w.a, b: w.b }))], p); for (const s of segsOf(pa)) o.dashed.push([...s.a, ...s.b]); } catch (e) { o.hud = { p, text: t('walls.err.open') }; } return; }
+      if (tool() === 'wtrace' && p) { try { const pa = outlineAround([...pickLines(), ...A.wallsHere().map((w) => ({ a: w.a, b: w.b }))], p); strip(o, pa); } catch (e) { o.hud = { p, text: t('walls.err.open') }; } return; }
       if (tool() === 'wtan' && R.from) o.points.push(R.from.p);
       if (!p) return;
       const now = pathNow(p);
       if (now?.error) { o.hud = { p, text: t(now.error, now.r !== undefined ? { r: L(now.r) } : undefined) }; return; }
       if (!now) return;
-      const spec = wallSpec(), path = withOffset(now.path);
-      if (now.guide) { o.dashed.push([...path.points[0], ...path.points[1]]); o.hud = { p, text: 'R ' + L(dist(path.points[0], path.points[1])) }; return; }
-      const segs = segsOf(path), polys = wallOutlines(segs.map((s, i) => ({ key: 'n' + i, a: s.a, b: s.b, bulge: s.bulge, t: spec.t })));
-      for (const poly of polys.values()) o.walls.push(poly);
+      if (now.guide) { const g = withOffset(now.path); o.dashed.push([...g.points[0], ...g.points[1]]); o.hud = { p, text: 'R ' + L(dist(g.points[0], g.points[1])) }; return; }
+      const path = withOffset(now.path), segs = strip(o, now.path);
+      if (!segs) return;
       if (CURVES.includes(tool())) {   // MW.264: the number of wall pieces, before the click that makes them
         if (path.smooth) o.hud = { p, text: t('walls.hud.pieces', { n: segs.length }) + (tool() === 'wcircle' ? ' · R ' + L(dist(R.pts[0], p)) : tool() === 'wellipse' ? ' · ' + L(dist(R.pts[0], R.pts[1])) + ' / ' + L(halfWidth(R.pts[0], R.pts[1], p)) : '') };
         return;
       }
-      if (segs.length) { const s0 = segs[0]; o.hud = { p, text: segs.length + ' x ' + L(dist(s0.a, s0.b)) }; }
+      if (segs.length) { const s0 = segsOf(path)[0]; o.hud = { p, text: segs.length + ' x ' + L(dist(s0.a, s0.b)) }; }
       return;
     }
     if (tool() === 'wbox' && R.pts.length >= 1) {
@@ -527,7 +552,7 @@ export function mountWallTools(modelUi) {
   const row = (name, ...kids) => el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids);
   const num = (value, attr, label, onSet, { any = false } = {}) => {
     const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: value ? L(value) : '0', [attr]: '', 'aria-label': label });
-    i.addEventListener('change', () => { const mm = parseLen(i.value, units()); if (!Number.isFinite(mm) || (!any && mm < 0)) { status('model.err.length', null, true); i.value = L(0); return; } onSet(mm); });
+    i.addEventListener('change', () => { const mm = parseLen(i.value, units()); if (!Number.isFinite(mm) || (!any && mm < 0)) { status(lenWhyKey().key, lenWhyKey().vars, true); i.value = L(0); return; } onSet(mm); });
     return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
   };
   const check = (on, attr, label, onSet) => { const c = el('input', { type: 'checkbox', checked: on, [attr]: '' }); c.addEventListener('change', () => onSet(c.checked)); return el('label', { className: 'bc-mb-field' }, c, ' ' + label); };
@@ -621,5 +646,6 @@ export function mountWallTools(modelUi) {
   try { mountTypeSwap(modelUi); } catch (e) { console.error(e); }   // Swap type (wall-typeswap-ui.js) is on this menu too
   try { mountDivide(modelUi, { free: () => O.free, wallAt, otherAt: (p) => { R.elems = null; return otherAt(p); } }); } catch (e) { console.error(e); }
   try { mountWallJoins(modelUi); } catch (e) { console.error(e); }   // the Join tools (wall-joinstyle-ui.js) share this menu
+  try { mountJoins(modelUi); } catch (e) { console.error(e); }   // MW.1531: Join, Unjoin, Switch join order (joins-ui.js), same menu
   return { state: R, opts: O };
 }

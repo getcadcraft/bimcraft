@@ -21,6 +21,7 @@ const imp = (p) => import(pathToFileURL(path.join(APP, p)).href);
 const WebIFC = await import(pathToFileURL(path.join(APP, 'ifc/api.js')).href);
 const { IfcModel } = await imp('ifc-model.js'), { IfcEditor } = await imp('ifc-edit.js'), { ModelWriter } = await imp('model-write.js'), { readLevels } = await imp('model-levels.js');
 const F = await imp('fence-bim.js'), TR = await imp('res-terrain.js'), CO = await imp('model-columns.js'), WS = await imp('wall-shape.js'), MW = await imp('model-walls.js'), MO = await imp('model-ops.js');
+const ST = await imp('res-stair.js'), FL = await imp('model-floors.js'), DA = await imp('draw-advice-model.js');
 const quiet = (fn) => async (...a) => { const l = console.log, w = console.warn, e = console.error; console.log = console.warn = console.error = () => {}; try { return await fn(...a); } finally { console.log = l; console.warn = w; console.error = e; } };
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
@@ -126,6 +127,100 @@ ok(col3 && near(col3.baseOffset, keepCol, 0.01), 'saved and reloaded: the column
 const wl = MW.readWalls(wr2()).find((x) => x.guid === wall.guid);
 ok(wl && WS.readBaseOnGround(wr2(), wl).onGround && WS.readBaseOnGround(wr2(), wl).step === 200, 'the wall keeps its base choice and step');
 ok(F.readFences(wr2()).length >= 1 && wr2().readPset(F.readFences(wr2())[0].id, F.FENCE_PSET).OnGround, 'the fence keeps its flag');
+
+
+console.log('== MW.1182: the foot search on a made-up slope, worked out by hand');
+{
+  // straight, start x = 0 going +x, treads 250, risers up to 200, top 1000: at the level 5 risers, the top riser at x = 1000.
+  const spec = { kind: 'straight', start: [0, 0], angle: 0, width: 900, riserMax: 200, tread: 250, split: 0.5 };
+  // ground -400 + 0.2 x: with n risers the foot is at x = 1000 - 250 (n - 1) and the height is 1150 + 50 n <= 200 n from n = 8: height 1550, foot x -750
+  const f = ST.findStairFoot(spec, 1000, (x) => -400 + 0.2 * x);
+  ok(f.minRisers === 8 && near(f.start[0], -750, 1e-6) && near(f.baseOffset, -550, 1e-6) && f.footState === 'ok', 'slope: 8 risers, foot at x = -750, 550 below the level', f);
+  const L8 = ST.stairLayout({ ...spec, ...f, height: 1000 - f.baseOffset });
+  ok(L8.n === 8 && near(L8.riser, 193.75, 1e-6) && near(L8.base, -550, 1e-6) && near(Math.max(...L8.pieces[0].treads.map((t) => t.z)), -550 + 7 * 193.75, 1e-6), 'equal risers from the foot; the top tread is one riser under 1000');
+  const flat = ST.findStairFoot(spec, 1000, () => 0);
+  ok(flat.minRisers === 5 && near(flat.start[0], 0, 1e-6) && flat.baseOffset === 0, 'flat ground at the floor: the stair as at the level', flat);
+  const none = ST.findStairFoot(spec, 1000, () => null);
+  ok(none.footState === 'noground' && none.baseOffset === 0 && none.start[0] === 0 && !none.minRisers, 'no ground: built to the level, marked', none);
+  const high = ST.findStairFoot(spec, 1000, () => 900);
+  ok(high.footState === 'buried' && high.minRisers === 2 && near(high.baseOffset, 800, 1e-6), 'ground 900 high: two risers, buried', high);
+  const Ls = { ...spec, kind: 'l', turn: 'left' }, lv = ST.stairLayout({ ...Ls, height: 2600 });
+  const fl = ST.findStairFoot(Ls, 2600, () => -600), lg = ST.stairLayout({ ...Ls, ...fl, height: 3200 });
+  const top = (l) => l.walk[l.walk.length - 1];
+  ok(near(top(lv)[0], top(lg)[0], 1e-6) && near(top(lv)[1], top(lg)[1], 1e-6) && lg.n === 16 && lg.pieces.at(-1).treads.length === lv.pieces.at(-1).treads.length, 'L stair: the flight above the turn and the top end stay; the lower flight grows', [top(lv), top(lg), lg.n]);
+}
+console.log('== MW.1182: a stair and a floor in the model, on the sloping ground');
+{
+  // a fresh copy of the house
+  const e3 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e3.load(b))(new Uint8Array(fs.readFileSync(path.join(ROOT, 'fixtures/bimcraft/small-house.ifc'))));
+  const d = new IfcEditor(WebIFC, e3), W = () => new ModelWriter(WebIFC, d.api, d.mid), lv = readLevels(W())[0];
+  const text = () => new TextDecoder().decode(d.save());
+  d.modelChange(TR.placeTerrain({ points: sv, source: 'points', interval: 500 }));
+  const spec = { level: lv.guid, start: [-4000, -9000], angle: 0, kind: 'straight', top: 'rise', rise: 1000, riserMax: 200, tread: 250, width: 900 };
+  const r = d.modelChange(ST.placeStair(spec));
+  const one = () => ST.readStairs(W()).find((x) => x.id === r.id);
+  const lay = () => ST.stairLayout({ ...one(), height: ST.stairHeight(W(), one()).height });
+  ok(!/GroundFoot|GroundTop/.test(text()), 'a stair without the choice writes nothing new');
+  const before = { start: one().start, n: lay().n };
+  d.modelChange(ST.changeStair(one().guid, { groundFoot: true }));
+  const g = TR.groundLookup(W(), lv.id);
+  const s1 = one(), l1 = lay();
+  ok(s1.groundFoot && s1.footState === 'ok' && near(l1.base, g(...s1.start), 0.5) && l1.n !== before.n, 'on the ground: the foot is on the ground, the count changed', [before.n, l1.n, l1.base, g(...s1.start)]);
+  ok(near(l1.walk.at(-1)[0], -4000 + (before.n - 1) * 250, 1e-6) && l1.riser <= 200 + 1e-6, 'the top end did not move; risers within the limit', [l1.walk.at(-1), l1.riser]);
+  const gw = (x, y) => TR.groundAt(W(), x, y);
+  const beforeG = gw(...s1.start);
+  d.modelChange(TR.changeTerrain(TR.readTerrain(W()).guid, { raise: -400 }));
+  const s2 = one(), l2 = lay();
+  ok(gw(...s1.start) < beforeG - 100 && l2.n > l1.n && s2.start[0] < s1.start[0] && near(l2.base, TR.groundLookup(W(), lv.id)(...s2.start), 0.5), 'the ground lowered: more risers, the foot moves out, still on the ground', [l1.n, l2.n, s1.start[0], s2.start[0]]);
+  d.undo();
+  ok(lay().n === l1.n && near(one().start[0], s1.start[0], 0.01) && near(gw(...s1.start), beforeG, 0.01), 'one undo restores ground and stair');
+  const e4 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e4.load(b))(d.save());
+  const again = ST.readStairs(new ModelWriter(WebIFC, new IfcEditor(WebIFC, e4).api, new IfcEditor(WebIFC, e4).mid))[0];
+  ok(again?.groundFoot && near(again.baseOffset, s1.baseOffset, 0.01) && again.minRisers === s1.minRisers, 'saved and reopened: the choice is kept');
+  d.modelChange(ST.changeStair(one().guid, { groundFoot: false }));
+  ok(!one().groundFoot && near(one().start[0], before.start[0], 0.01) && lay().n === before.n && !lay().base, 'back At the level: same start, same count');
+  const sp = d.modelChange(ST.placeStair({ level: lv.guid, start: [0, -15000], kind: 'spiral', top: 'rise', rise: 2000 }));
+  let err = null; try { d.modelChange(ST.changeStair(ST.readStairs(W()).find((x) => x.id === sp.id).guid, { groundFoot: true })); } catch (e) { err = e.key; }
+  ok(err === 'res.err.groundfoot.kind', 'a spiral stair refuses the choice', err);
+  d.modelChange(ST.changeStair(one().guid, { groundFoot: true }));
+  // the floor by outline: ground z = x/10 - 200; x 2000..6000 gives 0 (low) .. 400 (high), 200 in the middle (world), less the level's elevation
+  const out = [[2000, -13000], [6000, -13000], [6000, -11000], [2000, -11000]], e = lv.elevation;
+  const fr = d.modelChange(FL.placeDrawnFloor({ storey: lv.guid, points: out, thickness: 200, offset: 50 }));
+  const flo = () => FL.readDrawnFloors(W()).find((x) => x.id === fr.id);
+  d.modelChange(FL.addFloorOpening(flo().guid, [[3000, -12500], [3500, -12500], [3500, -12000]]));
+  ok(!/GroundTop/.test(text()), 'a floor without the choice writes nothing new');
+  d.modelChange(FL.changeDrawnFloor(flo().guid, { ground: { measure: 'high' } }));
+  ok(near(flo().offset, 400 - e, 1) && flo().openings.length === 1, 'highest point: top at 400 - level, opening kept', flo().offset);
+  d.modelChange(FL.changeDrawnFloor(flo().guid, { ground: { measure: 'low' } }));
+  ok(near(flo().offset, 0 - e, 1), 'lowest point', flo().offset);
+  d.modelChange(FL.changeDrawnFloor(flo().guid, { ground: { measure: 'mid', above: 150 } }));
+  ok(near(flo().offset, 350 - e, 1), 'middle of the outline plus 150 above', flo().offset);
+  ok(near(FL.gapUnderCorner(W(), flo()), flo().offset - 200 - (0 - e), 1), 'ground under the lowest corner', FL.gapUnderCorner(W(), flo()));
+  const top0 = flo().offset;
+  d.modelChange(TR.changeTerrain(TR.readTerrain(W()).guid, { raise: 300 }));
+  ok(near(flo().offset, top0 + 300, 1) && flo().openings.length === 1, 'the ground raised 300: the floor follows with its opening', flo().offset);
+  d.undo();
+  ok(near(flo().offset, top0, 0.01), 'one undo restores both');
+  d.modelChange(FL.changeDrawnFloor(flo().guid, { ground: null }));
+  ok(!flo().ground && near(flo().offset, 50, 0.01), 'back At the level: the typed top again', flo().offset);
+  const out2 = d.modelChange(FL.placeDrawnFloor({ storey: lv.guid, points: [[18000, 0], [26000, 0], [26000, 2000], [18000, 2000]], thickness: 200, offset: 0 }));
+  const f2 = () => FL.readDrawnFloors(W()).find((x) => x.id === out2.id);
+  d.modelChange(FL.changeDrawnFloor(f2().guid, { ground: { measure: 'high' } }));
+  ok(f2().ground.state === 'ok' && near(f2().offset, 19750 / 10 - 200 - e, 1), 'partly outside the ground: the samples that found it', f2().offset);
+  const out3 = d.modelChange(FL.placeDrawnFloor({ storey: lv.guid, points: [[50000, 0], [52000, 0], [52000, 2000]], thickness: 200, offset: 75 }));
+  const f3 = () => FL.readDrawnFloors(W()).find((x) => x.id === out3.id);
+  d.modelChange(FL.changeDrawnFloor(f3().guid, { ground: { measure: 'high' } }));
+  ok(f3().ground.state === 'noground' && near(f3().offset, 75, 0.01), 'no ground under it: stays at its level, marked');
+  const codes = DA.readAdvice(W()).map((a) => a.code);
+  ok(codes.includes('advice.floor.noground'), 'the problem list says so', codes);
+  d.modelChange(ST.changeStair(one().guid, { rise: 1000 }));
+  const x0 = one().start[0];
+  d.modelChange((ed9) => new ModelWriter(ed9.W, ed9.api, ed9.mid).run((w) => ({ id: ST.moveStairIn(w, one().guid, -1500, 0), ids: [] })));
+  ok(one().start[0] < x0 - 1000 && near(lay().base, TR.groundLookup(W(), lv.id)(...one().start), 0.5), 'moved: the foot is found again at the new place', [x0, one().start[0]]);
+  d.modelChange(ST.changeStair(one().guid, { rise: 110 }));
+  d.modelChange(TR.changeTerrain(TR.readTerrain(W()).guid, { raise: 1500 }));
+  ok(DA.readAdvice(W()).some((a) => a.code === 'advice.stair.buried') && lay().n === 2, 'a top barely above the ground: two risers and named as buried', [lay().n, one().footState]);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

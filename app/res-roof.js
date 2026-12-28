@@ -36,7 +36,7 @@ export { ROOF_DEFAULTS, segDist };   // re-exported: every importer of res-roof.
 export { readShape };
 /** The roof over an outline. kinds.shape (set by edgeKinds from the roof's settings) turns it into a barrel or a mansard (MW.367). */
 export function roofGeometry(outline, kinds, opts = {}) {
-  if (kinds && kinds.shape) return shapedGeometry(outline, kinds, kinds.shape, { thickness: opts.thickness, plate: opts.plate || 0, overhang: kinds.shapeOverhang || 0 });
+  if (kinds && kinds.shape) return shapedGeometry(outline, kinds, kinds.shape, { thickness: opts.thickness, plate: opts.plate || 0, overhang: kinds.shapeOverhang || 0, fascia: opts.fascia, soffit: opts.soffit });   // MW.1708: boards and soffits
   return baseRoofGeometry(outline, kinds, opts);
 }
 /** The underside's height over p (null outside). */
@@ -121,8 +121,9 @@ export function edgeKinds(outline, walls, roof) {
   const guids = edgeWalls(outline, walls);
   const map = roof.edges instanceof Map ? roof.edges : parseEdges(roof.edges);
   const gables = new Set(roof.gables || []);
+  const own = roof.points?.length >= 3;   // MW.1654: its own outline: settings by edge number; the wall under an edge still gives a gable its thickness
   const kinds = outline.map((_, i) => {
-    const e = map.get(keyOf(guids, i)) || (gables.has(i) && !map.size ? { kind: 'gable' } : { kind: 'pitch' });
+    const e = map.get(keyOf(own ? [] : guids, i)) || (gables.has(i) && !map.size ? { kind: 'gable' } : { kind: 'pitch' });
     const pitch = e.kind === 'pitch' ? (Number.isFinite(e.pitch) ? e.pitch : roof.pitch) : null;
     const overhang = e.kind === 'none' ? 0 : Number.isFinite(e.overhang) ? e.overhang : e.kind === 'gable' ? (Number.isFinite(roof.rake) ? roof.rake : roof.overhang) : roof.overhang;
     return { kind: e.kind, pitch, overhang, wall: guids[i] };
@@ -179,7 +180,7 @@ export function writeRoofParts(w, r, { wallsLv, L, outline, top }) {
   const slabName = w.L(tr('model.roof.slab'));
   const roofing = w.surfaceStyle(tr('model.style.roofing'), [0.42, 0.33, 0.3], 0);
   const glazing = plan.kind === 'barrel' || plan.kind === 'profile' ? null : cleanGlazing(r.glazing);
-  if (plan.kind === 'barrel') parts.push(...writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness: r.thickness }));
+  if (plan.kind === 'barrel') parts.push(...writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness: r.thickness, fascia }));
   else if (plan.kind === 'profile') parts.push(...writeProfileRoof(w, plan, { P, D, place, roofing, slabName, thickness: r.thickness }));   // MW.1054
   else for (const f of plan.faces) {
     const cos = Math.cos(f.pitch * D2R), sin = Math.sin(f.pitch * D2R);
@@ -403,7 +404,7 @@ const clipBandLocal = (poly, axis, lo, hi) => clipBand(poly, (p) => p[axis], lo,
  * when glazed, a plate for every pane and one member holding every bar (bars follow the arc; each pane is flat between its bars).
  * ctx = { P, D (point / direction through the storeys), place, roofing, slabName, thickness }. → the new product ids.
  */
-function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
+function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness, fascia = 0 }) {
   const b = plan.barrel, plate = plan.plate, out = [];
   const along = b.along, across = b.across;
   const rot = [-along[1], along[0]];   // across the barrel so that along x rot points up: the profile's X
@@ -436,7 +437,9 @@ function writeBarrel(w, plan, { P, D, place, roofing, slabName, thickness }) {
       inner.unshift([inner[0][0] - tx, inner[0][1] - tz]); inner.push([inner[inner.length - 1][0] + tx, inner[inner.length - 1][1] - tz]);
       outer.unshift([outer[0][0] - tx, outer[0][1] - tz]); outer.push([outer[outer.length - 1][0] + tx, outer[outer.length - 1][1] - tz]);
     }
-    const prof = [...inner, ...outer.reverse()];
+    let prof = [...inner, ...outer.reverse()];
+    // MW.1708: with a fascia board the eave is cut plumb, so the board closes the roof's end (the arc's own end is square to its slope)
+    if (fascia > 0 && b.eave > 0) prof = clipBand(prof, (p) => p[0], -(b.span / 2 + b.eaveRun), b.span / 2 + b.eaveRun);
     const sid = w.make('IFCSLAB', w.guid(), w.ownerHistory(), slabName, null, slabName, w.H(place()), null, null, 'ROOF');
     const solid = cut(w.extrudeAt(w.profile(prof), frameAt(-b.length / 2), b.length));
     w.styleItem(solid, style);

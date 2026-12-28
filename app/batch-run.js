@@ -14,14 +14,16 @@
  *                                  project, each with a signature of its values (geometry, placement, properties, type, material, host)
  *   diffElements(before, after, touched)  → { made, changed, removed, remade }; touched[i] = the line ids step i + 1 wrote
  */
+import { checkBuild, newErrors } from './build-errors.js';   // MW.1628
 import { IfcEditor } from './ifc-edit.js';
 import { ids } from './ifc-util.js';
 import { COUNTER_PSET, NUMBER_PSET } from './element-numbers.js';
+import { JOURNAL_PSET } from './step-journal.js';
 
 export const LIST_LIMIT = 100;
 const FAMILY_OBJECT_TYPE = 'Family';   // family-model.js
 // written by the tools themselves (element numbers and the next one, the materials a first wall brings, the "not checked yet" mark): not a change to report
-const BOOKKEEPING = [COUNTER_PSET, NUMBER_PSET, 'CadCraft_MaterialLibrary', 'CadCraft_Verification'];
+const BOOKKEEPING = [COUNTER_PSET, NUMBER_PSET, 'CadCraft_MaterialLibrary', 'CadCraft_Verification', JOURNAL_PSET];
 
 /** IFC string escapes (\X2\…\X0\, \X\hh, \S\c) → text. */
 const decode = (s) => (!s.includes('\\') ? s : s
@@ -130,7 +132,7 @@ export function snapshotElements(api, mid) {
   }
   const full = (id) => {
     const [sig, deps] = own(id), extra = (about.get(id) || []).slice().sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-    return { text: sig + extra.map((x) => x[0]).join('|'), deps: [id, ...deps, ...extra.flatMap((x) => x[1])] };
+    return { text: sig + extra.map((x) => x[0]).join('|'), deps: [id, ...deps, ...extra.flatMap((x) => x[1])], rels: extra.map((x) => x[1][0]) };   // MW.1793: x[1][0] is the relationship
   };
   for (const [o, t, rid] of typed) { const f = full(t); add(o, 'T' + guidOf(t) + ':' + hash(f.text), [rid, ...f.deps]); }
 
@@ -144,7 +146,7 @@ export function snapshotElements(api, mid) {
     if (kind === 'IfcGroup' && textOf(l.ObjectType) === FAMILY_OBJECT_TYPE) return;   // the model's list of families, not something in the building
     const f = full(id);
     const name = textOf(l.Name);
-    out.set(guid, { id, kind, name: name == null ? '' : decode(String(name)), sig: hash(f.text), deps: f.deps });
+    out.set(guid, { id, kind, name: name == null ? '' : decode(String(name)), sig: hash(f.text), deps: f.deps, rels: f.rels });
   };
   for (const [cls, inherited] of [['IFCPRODUCT', true], ['IFCGROUP', true], ['IFCPROJECT', false]]) {
     let list = [];
@@ -156,19 +158,23 @@ export function snapshotElements(api, mid) {
 
 export function diffElements(before, after, touched = []) {
   const steps = (deps) => { const want = new Set(deps), out = []; touched.forEach((t, i) => { for (const id of t) if (want.has(id)) { out.push(i + 1); break; } }); return out; };
+  // MW.1793: a relationship lists many elements (a floor's contents), so a step that adds one would count for all of them: the element's own
+  // lines say which steps touched it; the relationships only when nothing else does
+  const own = (...es) => { const rels = new Set(es.flatMap((e) => e.rels || [])); return es.flatMap((e) => e.deps).filter((id) => !rels.has(id)); };
+  const touchedOn = (...es) => { const on = steps(own(...es)); return on.length ? on : steps(es.flatMap((e) => e.deps)); };
   const row = (e, guid, on) => ({ kind: e.kind, name: e.name, guid, step: on[0] ?? null, ...(on.length > 1 ? { alsoSteps: on.slice(1) } : {}) });
   const made = [], changed = [], removed = [];
   for (const [guid, a] of after) {
     const b = before.get(guid);
     if (!b) made.push(row(a, guid, steps([a.id])));
-    else if (b.sig !== a.sig) changed.push({ ...row(a, guid, steps([...a.deps, ...b.deps])), ...(b.name !== a.name ? { nameBefore: b.name } : {}) });
+    else if (b.sig !== a.sig) changed.push({ ...row(a, guid, touchedOn(a, b)), ...(b.name !== a.name ? { nameBefore: b.name } : {}) });
   }
   // a made element's later steps (a rename, a door in it) are told too
   for (const m of made) {
-    const also = steps(after.get(m.guid).deps).filter((n) => n > (m.step ?? 0));
+    const also = steps(own(after.get(m.guid))).filter((n) => n > (m.step ?? 0));
     if (also.length) m.alsoSteps = also;
   }
-  for (const [guid, b] of before) if (!after.has(guid)) removed.push(row(b, guid, steps(b.deps)));
+  for (const [guid, b] of before) if (!after.has(guid)) removed.push(row(b, guid, touchedOn(b)));
   // drawn again with the same values (a roof's planes after a new wall): neither new nor gone, though the GlobalId is another
   const gone = new Map();
   for (const r of removed) { const b = before.get(r.guid), k = b.kind + '|' + b.sig; if (!gone.has(k)) gone.set(k, []); gone.get(k).push(r); }
@@ -250,10 +256,12 @@ export async function dryRunBatch(ed, { steps, makeTools, groupOf = () => null, 
   if (mid < 0) throw new Error('The dry run could not copy the model. Nothing was changed.');
   try {
     const copy = new IfcEditor(ed.W, { api, modelID: mid });
-    const copyEnv = { ...env, ed: () => copy, busy: () => null, refresh: () => {}, download: null, apply: async (label, op) => copy.modelChange(op, { label: 'Assistant: ' + label, verb: '' }) };
+    const copyEnv = { ...env, dry: true, ed: () => copy, busy: () => null, refresh: () => {}, download: null, journal: () => false, apply: async (label, op) => copy.modelChange(op, { label: 'Assistant: ' + label, verb: '' }) };
     const tools = new Map(makeTools(copyEnv).filter((t) => t.group === 'edit').map((t) => [t.name, t]));
     const before = snapshotElements(api, mid);
     inspect?.before(api, mid);   // MW.768: the preview reads the copy before the steps and after them, while it is still open
+    let errorsWas = null;   // MW.1628: the build errors of the copy before the steps
+    try { errorsWas = checkBuild(copy); } catch (e) { console.warn('build errors', e); }
     const results = [], touched = [], warnings = [], refused = [];
     for (let i = 0; i < steps.length; i++) {
       const st = steps[i], tool = tools.get(st.tool), at = copy.changes.length;
@@ -267,7 +275,7 @@ export async function dryRunBatch(ed, { steps, makeTools, groupOf = () => null, 
           const args = resolveRefs(st.args || {}, results.slice(0, i));
           const bad = check ? check(tool.inputSchema, args, 'steps[' + i + '].args') : [];
           if (bad.length) throw new Error(bad.slice(0, 3).join(' '));
-          const r = await tool.run(args, {});
+          const r = await tool.run(args, { batch: true });
           results[i] = r;
           if (r && r.dryRun) warnings.push({ step: i + 1, tool: st.tool, what: 'dryRun', detail: 'The step has dryRun of its own, so it changes nothing.' });
           for (const k of NOTICES) {
@@ -283,6 +291,8 @@ export async function dryRunBatch(ed, { steps, makeTools, groupOf = () => null, 
     const after = snapshotElements(api, mid);
     const d = diffElements(before, after, touched);
     inspect?.after(api, mid, d);
+    let left = {};
+    if (errorsWas) { try { left = { errors: newErrors(errorsWas, checkBuild(copy)), errorsBefore: errorsWas.length }; } catch (e) { console.warn('build errors', e); } }
     const listed = new Set([...d.made, ...d.changed, ...d.removed, ...d.remade].flatMap((x) => [x.step, ...(x.alsoSteps || [])]));
     touched.forEach((t, i) => { if (t.size && !listed.has(i + 1)) warnings.push({ step: i + 1, tool: steps[i].tool, what: 'data', detail: 'The step changes model data that is not an element (a setting, a type or the like), or nothing that lasts to the end of the batch.' }); });
     const counts = { made: d.made.length, changed: d.changed.length, removed: d.removed.length, remade: d.remade.length };
@@ -291,7 +301,7 @@ export async function dryRunBatch(ed, { steps, makeTools, groupOf = () => null, 
       dryRun: true, steps: steps.length, counts,
       made: d.made.slice(0, limit), changed: d.changed.slice(0, limit), removed: d.removed.slice(0, limit), remade: d.remade.slice(0, limit),
       warnings: warnings.slice(0, limit), refused: refused.slice(0, limit),
-      ...(cut ? { truncated: true } : {}),
+      ...(cut ? { truncated: true } : {}), ...left,
       note: 'Nothing was changed. ' + (refused.length ? 'A real run would stop at step ' + refused[0].step + ' and change nothing; what is listed comes from the steps that did run. ' : '') + 'GlobalIds of made elements are only for this list: a real run makes new ones.',
     };
   } finally {

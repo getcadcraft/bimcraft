@@ -131,6 +131,7 @@ async function newChecks() {
   await setRange(100);
   await page.click('[data-toolbar] [data-toggle="measure"]');
 
+  if (process.argv.includes('--no-render')) return;   // MW.1563: Render is path traced; on a machine without a graphics card it runs past a check's time
   console.log('== Save a picture (Render) while exploded');
   await page.evaluate(() => document.querySelector('[data-canvas]').viewer.view('front'));
   const renderOnce = async (name) => {
@@ -231,13 +232,157 @@ async function sheetChecks() {
   if (!(await page.isVisible('[data-explodebar]'))) await page.click(btn);
   await setRange(40);
   await page.waitForTimeout(600);
+  await page.waitForFunction(() => [...document.querySelector('[data-canvas]').viewer.layers.values()].every((L) => L.edgesReady !== false), null, { timeout: 60000 });   // the sheet's save rebuilt the model: its edge lines come after it
+  await page.waitForTimeout(500);
   const live = await view();
   await page.evaluate(() => window.bimcraftViews.api.openSheet(window.bimcraftViews.state.sheets.find((x) => x.number === 'A-931').id)); await page.waitForSelector(D + '[open]'); await page.waitForTimeout(2000);
   const [flat2, ex2] = await pictures();
   keep(flat2, '15-sheet-flat-again');
-  ok(!!flat2 && flat2 === flatPic && ex2 === exPic, 'both pictures are the same with the 3D view at 40 %');
+  keep(ex2, '16-sheet-exploded-again');
+  ok(!!flat2 && flat2 === flatPic && ex2 === exPic, 'both pictures are the same with the 3D view at 40 %' + (flat2 === flatPic ? '' : ' (the flat one differs)') + (ex2 === exPic ? '' : ' (the exploded one differs)'));
   ok((await view()) === live, 'and the screen stays at 40 %');
   await page.click(D + ' button[value="cancel"]'); await page.waitForSelector(D, { state: 'detached' });
+  await page.click('[data-ex-back]');
+}
+/** MW.1563: pulled apart by trade, on the test building (trade-fixture.mjs), then the frame time on a large services model. */
+async function tradeChecks() {
+  const { tradeBuilding, TRADE_COUNTS } = await import('./trade-fixture.mjs');
+  const btn = '[data-toolbar] [data-toggle="explode"]';
+  const open = async (name, buffer, n = 1) => {
+    await page.setInputFiles('[data-file]', { name, mimeType: 'application/x-step', buffer });
+    await page.click('dialog[open] button:has-text("Discard changes")', { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction((t) => new RegExp('^Opened ' + t).test(document.querySelector('[data-status]')?.textContent || '') && window.bimcraftExplode?.ui.spec.pct === 0, name.replace('.', '\\.'), { timeout: 120000 });
+    await page.waitForTimeout(1500);
+    await page.click('[data-rcpt-close]', { timeout: 1500 }).catch(() => {});
+  };
+  /** Where every mesh is drawn (world translation), and each trade's drawn box. */
+  const drawn = () => page.evaluate(() => {
+    const v = document.querySelector('[data-canvas]').viewer;
+    v.root.updateMatrixWorld(true);
+    const boxes = {}, at = {};
+    for (const L of v.layers.values()) for (const m of L.meshes) {
+      const b = m.userData.batch;
+      if (b.space) continue;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
+      for (const k of b.elems.ids) at[k] = [m.matrixWorld.elements[12], m.matrixWorld.elements[13], m.matrixWorld.elements[14]];
+      if (b.trade && ![...b.elems.ids].every((k) => v.vis.state(k) === 0)) { const x = boxes[b.trade] || (boxes[b.trade] = { min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] }); for (let i = 0; i < 3; i++) { x.min[i] = Math.min(x.min[i], bb.min.getComponent(i)); x.max[i] = Math.max(x.max[i], bb.max.getComponent(i)); } }
+    }
+    return { boxes, at };
+  });
+  const visible = () => page.evaluate(() => { const v = document.querySelector('[data-canvas]').viewer; let n = 0; const seen = new Set(); for (const L of v.layers.values()) for (const m of L.meshes) { if (m.userData.batch.space) continue; for (const k of new Set(m.userData.triIds)) if (!seen.has(k)) { seen.add(k); n++; } } return n; });
+  const rowsNow = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-ex-trade]')].map((r) => [r.dataset.exTrade, { n: Number(r.querySelector('[data-ex-count]').textContent), on: r.querySelector('[data-ex-on]').checked, off: r.querySelector('[data-ex-on]').disabled }])));
+  const gapsOf = (boxes, axis) => ['arch', 'struct', 'plumb', 'hvac', 'elec', 'other'].filter((t) => boxes[t]).reduce((out, t, i, all) => (i ? [...out, boxes[t].min[axis] - boxes[all[i - 1]].max[axis]] : out), []);
+  const onSwitch = (t) => `[data-ex-trade="${t}"] [data-ex-on]`;
+  const sameAt = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k].every((x, i) => Math.abs(x - b[k][i]) < 1e-6));
+
+  console.log('== MW.1563: pull apart by trade');
+  await open('trades.ifc', Buffer.from(tradeBuilding()));
+  const home = await drawn();
+  await page.click(btn);
+  ok((await page.inputValue('[data-ex-by]')) === 'storey' && (await page.isVisible('[data-ex-walls]')) && !(await page.isVisible('[data-ex-trades]')) && !(await page.isVisible('[data-ex-dir]')), 'the bar opens pulling apart storeys, with its storey options and no trade rows');
+  await page.selectOption('[data-ex-by]', 'trade');
+  ok((await page.isVisible('[data-ex-trades]')) && (await page.isVisible('[data-ex-dir]')) && !(await page.isVisible('[data-ex-walls]')) && !(await page.isVisible('[data-ex-out]')) && !(await page.isVisible('[data-ex-services]')), 'Trades: the direction and six rows; Walls outwards, Out by and Show services are gone');
+  const rows = await rowsNow(), total = await visible();
+  ok(Object.entries(TRADE_COUNTS).every(([t, n]) => rows[t].n === n) && Object.values(rows).reduce((a, r) => a + r.n, 0) === total, `(a)(b) counts per trade, adding up to the ${total} elements shown: ${JSON.stringify(Object.fromEntries(Object.entries(rows).map(([t, r]) => [t, r.n])))}`);
+  await page.fill('[data-ex-gap]', '2'); await page.press('[data-ex-gap]', 'Enter');
+  await setRange(100);
+  const up = await drawn(), gu = gapsOf(up.boxes, 1);
+  ok(gu.length === 5 && gu.every((g) => Math.abs(g - 2) < 0.02), '(c) up: each trade begins one gap (2 m) above the one before: ' + gu.map((g) => g.toFixed(3)).join(', '));
+  await page.evaluate(() => document.querySelector('[data-canvas]').viewer.view('front'));
+  await page.waitForTimeout(700);
+  await shot('20-trades-up');
+  // a moved element: picked, hovered, its Properties as in place
+  await page.evaluate(() => { const v = document.querySelector('[data-canvas]').viewer, keys = [...v.layers.get(0).meshes].filter((m) => m.userData.batch.trade === 'elec').flatMap((m) => [...m.userData.batch.elems.ids]); v.view('iso'); v.frameKeys(keys); });
+  await page.waitForTimeout(1000);
+  const pick = await page.evaluate(() => { const v = document.querySelector('[data-canvas]').viewer, L = v.layers.get(0); for (const m of L.meshes) { if (m.userData.batch.trade !== 'elec') continue; for (const k of m.userData.batch.elems.ids) { const p = v.screenOf(k), h = p && v.hitAt(p.x, p.y); if (h && h.id === k && document.elementFromPoint(p.x, p.y)?.matches('canvas')) return { key: k, ...p, up: v.shiftOfKey(k)[1] }; } } return null; });
+  ok(!!pick && pick.up > 5, 'a lifted electrical element is under the pointer (' + JSON.stringify(pick) + ')');
+  let lifted = '';
+  if (pick) {
+    await page.mouse.move(pick.x, pick.y); await page.waitForTimeout(300);
+    await page.mouse.click(pick.x, pick.y); await page.waitForTimeout(600);
+    lifted = await page.textContent('[data-props]');
+    ok((await page.evaluate(() => document.querySelector('[data-canvas]').viewer.selected)) === pick.key && lifted.length > 20, 'a click picks it and Properties shows it');
+  }
+  await shot('21-trades-picked');
+  await page.evaluate(() => document.querySelector('[data-canvas]').viewer.select([]));
+  await page.uncheck(onSwitch('plumb'));
+  const less = await drawn(), gl = gapsOf(less.boxes, 1), nLess = await visible();
+  const yOf = (d, t) => d.boxes[t].min[1];
+  ok(nLess === total - TRADE_COUNTS.plumb && !less.boxes.plumb, `(d) Plumbing off: hidden, ${total} → ${nLess} visible`);
+  ok(yOf(less, 'hvac') < yOf(up, 'hvac') - 1 && yOf(less, 'elec') < yOf(up, 'elec') - 1 && gl.every((g) => Math.abs(g - 2) < 0.02), '(d) the trades after it move down and the gaps stay 2 m');
+  await shot('22-trades-plumbing-off');
+  await page.check(onSwitch('plumb'));
+  await page.selectOption('[data-ex-dir]', 'side');
+  const side = await drawn(), gs = gapsOf(side.boxes, 0);
+  ok(gs.length === 5 && gs.every((g) => Math.abs(g - 2) < 0.02), 'Sideways: one gap apart along the longer side: ' + gs.map((g) => g.toFixed(3)).join(', '));
+  await page.evaluate(() => document.querySelector('[data-canvas]').viewer.view('iso'));
+  await page.waitForTimeout(700);
+  await shot('23-trades-sideways');
+  await page.selectOption('[data-ex-dir]', 'up');
+  await setRange(0);
+  await page.click('[data-ex-play]');
+  await page.waitForTimeout(2200);
+  const mid = await page.evaluate(() => window.bimcraftExplode.ui.spec.pct);
+  await page.waitForFunction(() => window.bimcraftExplode.ui.spec.pct === 0 && !document.querySelector('[data-ex-play]').textContent.match(/Stop/), null, { timeout: 30000 });
+  ok(mid > 5 && sameAt((await drawn()).at, home.at), `(e) Play runs out (${mid} % seen) and back to every element in place`);
+  await page.uncheck(onSwitch('elec'));
+  await setRange(100);
+  await page.click('[data-ex-back]');
+  const back = await drawn(), rb = await rowsNow();
+  ok(sameAt(back.at, home.at) && (await visible()) === total && Object.values(rb).every((r) => r.on), '(f) Back to the model: every element at its place (to 1e-6) and all trades shown');
+  if (pick) {
+    await page.evaluate((k) => document.querySelector('[data-canvas]').viewer.frameKeys([k]), pick.key);
+    await page.waitForTimeout(900);
+    const p = await page.evaluate((k) => document.querySelector('[data-canvas]').viewer.screenOf(k), pick.key);
+    await page.mouse.click(p.x, p.y); await page.waitForTimeout(600);
+    const flat = await page.textContent('[data-props]');
+    ok((await page.evaluate(() => document.querySelector('[data-canvas]').viewer.selected)) !== pick.key || flat === lifted, 'its Properties in place read the same');
+    await page.evaluate(() => document.querySelector('[data-canvas]').viewer.select([]));
+  }
+
+  console.log('== MW.1563: saved views, save and reopen the file');
+  const saveView = async (name) => { if (!(await page.isVisible('[data-view-name]'))) await page.click('[data-saved-views]'); await page.fill('[data-view-name]', name); await page.click('[data-view-save]'); await page.waitForTimeout(900); if (await page.isVisible('[data-view-name]')) await page.click('[data-saved-views]'); };
+  await page.selectOption('[data-ex-by]', 'storey');
+  await setRange(100);
+  const storeyAt = (await drawn()).at;
+  await saveView('By storey');
+  await setRange(0);
+  await page.selectOption('[data-ex-by]', 'trade');
+  await page.selectOption('[data-ex-dir]', 'side');
+  await page.uncheck(onSwitch('elec'));
+  await setRange(100);
+  const tradeAt = (await drawn()).at;
+  await saveView('By trade');
+  await page.click('[data-ex-back]');
+  const bytes = Buffer.from(await page.evaluate(() => window.bimcraftExplode.bytes()));
+  await open('trades-saved.ifc', bytes);
+  ok(!(await page.isVisible('[data-explodebar]')) && (await visible()) === total, 'the reopened file starts in place with every trade shown');
+  const go = async (name) => { if (!(await page.isVisible('[data-view-name]'))) await page.click('[data-saved-views]'); await page.click(`[data-view-go]:has-text("${name}")`); await page.waitForTimeout(1800); if (await page.isVisible('[data-view-name]')) await page.click('[data-saved-views]'); };
+  await go('By trade');
+  const got = await page.evaluate(() => window.bimcraftExplode.ui.spec);
+  ok(got.by === 'trade' && got.dir === 'side' && got.pct === 100 && got.off.join() === 'elec' && !(await rowsNow()).elec.on && (await visible()) === total - TRADE_COUNTS.elec && sameAt((await drawn()).at, tradeAt), '(g) the saved view keeps mode, direction and switches after save and reopen: ' + JSON.stringify(got));
+  await shot('24-saved-view');
+  await go('By storey');
+  const old = await page.evaluate(() => window.bimcraftExplode.ui.spec);
+  ok(old.by === 'storey' && !old.off.length && (await visible()) === total && sameAt((await drawn()).at, storeyAt), '(g)(h) a view saved with the five numbers only opens in the storey mode, with the same offsets');
+  await page.click('[data-ex-back]');
+
+  console.log('== MW.1563: frame time on the services model');
+  await open('Duplex_MEP.ifc', fs.readFileSync(MEP));
+  const frame = () => page.evaluate(() => { const v = document.querySelector('[data-canvas]').viewer, r = v.renderer, gl = r.getContext(), px = new Uint8Array(4); const one = () => { const t = performance.now(); v.render(); r.render(v.scene, v.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; }; const a = []; for (let i = 0; i < 7; i++) a.push(one()); a.sort((x, y) => x - y); v.flatten(); return { ms: Math.round(a[3] * 10) / 10, meshes: v.layers.get(0)._meshes.length }; });
+  await page.click(btn);
+  await setRange(100);
+  const before = await frame();
+  await page.selectOption('[data-ex-by]', 'trade');
+  const t0 = Date.now();
+  await setRange(99);
+  const after = await frame(), rm = await rowsNow();
+  console.log(`   frame time by storey ${JSON.stringify(before)}, by trade ${JSON.stringify(after)}; switched in ${Date.now() - t0} ms; rows ${JSON.stringify(Object.fromEntries(Object.entries(rm).map(([t, r]) => [t, r.n])))}`);
+  ok(rm.plumb.n > 0 && rm.hvac.n > 0 && rm.arch.off === (rm.arch.n === 0), 'a services file from another program is sorted by trade; a trade with none has no switch');
+  await setRange(100);
+  await page.waitForTimeout(600);
+  await shot('25-services-model');
   await page.click('[data-ex-back]');
 }
 try {
@@ -246,6 +391,7 @@ try {
   console.log('   machine: ' + await machine(page));
   await page.evaluate(() => localStorage.setItem('bimcraft.model.units', 'm'));
   await page.reload({ waitUntil: 'networkidle' });
+  if (process.argv.includes('--trades')) { await tradeChecks(); throw Object.assign(new Error('done'), { done: true }); }   // MW.1563: only the trade checks
   await page.setInputFiles('[data-file]', IFC);
   await waitStatus(/^Opened /);
   await page.waitForTimeout(1500);
@@ -338,10 +484,11 @@ try {
 
   await newChecks();
   await sheetChecks();
+  if (!process.argv.includes('--no-trades')) await tradeChecks();   // run apart with --trades
 } catch (e) {
-  fail++;
+  if (!e.done) { fail++;
   console.log('  FAIL ' + (e.stack || e.message));
-  await shot('zz-failure').catch(() => {});
+  await shot('zz-failure').catch(() => {}); }
 } finally {
   const real = problems.filter((p) => !/status of 429/.test(p));   // the lab's own rate limit on a side request, as in the other browser runs
   ok(!real.length, 'no console errors' + (real.length ? ': ' + real.slice(0, 5).join(' | ') : ''));

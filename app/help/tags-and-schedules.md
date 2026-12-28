@@ -124,6 +124,21 @@ Find and Color by property see the keynote as `CadCraft_Keynote.Key`.
 
 Choose {{ui:Annotate}}, then {{ui:Tag all untagged}}. Tick the kinds to tag: **Doors**, **Windows**, **Walls**, **Ducts**, **Pipes**, **Terminals**, **Fixtures** and **Equipment** (the ticks are remembered). Choose **Scope** (this view, or the selection) and the **Shortest run** (600 mm by default: a duct or pipe whose longest straight piece is shorter is skipped, and the message counts how many). Choose what the walls show (their mark, type name, core material or all layers), the shape and whether to draw leaders. The panel counts how many of each kind would get a mark, and the message after it counts them again, kind by kind. A new mark that would meet another mark or a wall is moved to the nearest free place. {{ui:Tag all untagged}} puts a mark, at the usual place clear of the wall, on every one of those on this level's plan that has none. Elements that already have a mark are left alone, and one Undo takes away all the new ones. To change the marks already there, select one, set it as you want, and use Tag like this one with **Replace marks already there**.
 
-The marks are saved in the file, print in the plan's PDF and are in the DXF (layer A-ANNO-TEXT). A copy of a view keeps its marks. Marks of a plan stay with that plan; sections and elevations have marks of their own (below). Ceiling plans have no stored marks yet. Marks do not name several elements at once, and 3D views have none.
+The marks are saved in the file, print in the plan's PDF and are in the DXF (layer A-ANNO-TEXT). A copy of a view keeps its marks. Marks of a plan stay with that plan; sections and elevations have marks of their own (below). Ceiling plans have no stored marks yet. Marks do not name several elements at once. Saved 3D views have marks of their own (below).
+
+### Marks in a saved 3D view
+
+In the lab. A saved 3D view takes marks too. Save one with {{ui:Views}} in the 3D view, or go to one you saved before: a bar appears over the view with its name and {{ui:Mark}}, {{ui:Tag like this one}} and {{ui:Tag all untagged}}. With the plan closed, the same three commands in the Annotate menu work here. In a 3D view that is not saved, they ask you to save it first (or to mark on the plan instead).
+
+- {{ui:Mark}}: click a door, window, wall, duct, pipe, air terminal, fixture or piece of equipment. Its mark stands on the middle of the element and follows it when you turn, move or zoom the view.
+- **Drag** a mark to where it reads well. A line runs back to the element. One Undo puts it back.
+- **Click** a mark to pick it: {{ui:Properties}} shows its shape, its words and **Draw a leader**; {{key:Delete}} removes it.
+- {{ui:Tag like this one}} and {{ui:Tag all untagged}} work as in a section, on the elements the view shows now: hidden or filtered-out elements and those off the screen are not tagged.
+- Each saved 3D view has its own marks. Renaming the view keeps them; deleting it removes them. They are kept in the IFC file. A mark is hidden while its element is hidden, filtered out, cut away whole, behind the camera or off the screen.
+- A view shows at most 400 marks and says so in the status line when there are more.
+
+Not built: a mark is not hidden when its element is behind a wall or another element, and 3D marks do not print on sheets, pictures, renders or PDF.
 
 To ask the model a one-off question as a table (area per level, doors per wall) and keep it as a report, see [Ask the model a question with Query](topic:query).
+
+To line up several marks, space them evenly or straighten their leaders, see [Line up tags and straighten leaders](topic:room-and-area-tags#line-up-tags-and-straighten-leaders).

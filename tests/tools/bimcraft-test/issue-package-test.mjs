@@ -6,6 +6,7 @@
  * quantities, the changes, a first issue, no sheets, and the kept copies of the model.
  */
 import path from 'node:path';
+import { readParquet, sameAsCsv } from './parquet-read.mjs';
 
 export async function issuePackageMode({ APP, WebIFC, IfcModel, quiet }) {
   let bad = 0, good = 0;
@@ -36,7 +37,7 @@ export async function issuePackageMode({ APP, WebIFC, IfcModel, quiet }) {
   const cover = { title: 'Issue package', rows: [['Project', 'Pack house'], ['Revision', 'A'], ['To', 'Council']], sheetsTitle: 'Sheets', sheets: ['A-101 Plan'], notes: [] };
   const kinds = P.quantityKinds(A.ed.api, A.ed.mid);
   const first = await P.buildIssuePackage({ ifc: A.bytes, pdf: new TextEncoder().encode('%PDF-1.4 x'), side: A, code: 'A', cover, words, kinds, units: { length: 'mm', area: 'm²', volume: 'm³' } });
-  ok(first.files.map((f) => f.name).join() === '00-cover.txt,01-model.ifc,02-sheets.pdf,03-elements.csv,04-quantities.csv,05-changes.csv,05-changes.txt', 'seven files', first.files.map((f) => f.name));
+  ok(first.files.map((f) => f.name).join() === '00-cover.txt,01-model.ifc,02-sheets.pdf,03-elements.csv,03-elements.parquet,04-quantities.csv,04-quantities.parquet,05-changes.csv,05-changes.txt', 'nine files', first.files.map((f) => f.name));
   const file = (r, n) => r.files.find((f) => f.name === n);
   const rows = (b) => text(b).replace(/^﻿/, '').trim().split('\r\n');
   const el = rows(file(first, '03-elements.csv').data);
@@ -56,7 +57,7 @@ export async function issuePackageMode({ APP, WebIFC, IfcModel, quiet }) {
   S.ed.modelChange(MOD.moveElements([{ guid: wallC.guid, dx: 0, dy: 500 }]));
   const B = await boot(bytesOf(S));
   const second = await P.buildIssuePackage({ ifc: B.bytes, side: B, prev: A, prevCode: 'A', code: 'B', cover: { ...cover, sheets: [], notes: ['No sheets.'] }, words, kinds });
-  ok(second.files.map((f) => f.name).join() === '00-cover.txt,01-model.ifc,03-elements.csv,04-quantities.csv,05-changes.csv,05-changes.txt', 'no sheets: no 02', second.files.map((f) => f.name));
+  ok(second.files.map((f) => f.name).join() === '00-cover.txt,01-model.ifc,03-elements.csv,03-elements.parquet,04-quantities.csv,04-quantities.parquet,05-changes.csv,05-changes.txt', 'no sheets: no 02', second.files.map((f) => f.name));
   ok(text(file(second, '00-cover.txt').data).includes('No sheets.'), 'and the cover says so');
   ok(JSON.stringify(second.counts) === JSON.stringify({ added: 1, removed: 1, changed: 3 }), 'one added, one removed; changed = the moved wall and the two walls whose openings changed', second.counts);
   const ch = rows(file(second, '05-changes.csv').data).slice(1).map((r) => r.split(','));
@@ -68,9 +69,33 @@ export async function issuePackageMode({ APP, WebIFC, IfcModel, quiet }) {
   const lost = await P.buildIssuePackage({ ifc: B.bytes, side: B, prevCode: 'A', code: 'B', cover, words });
   ok(text(file(lost, '05-changes.txt').data) === 'Model of A not kept.\n', 'an issue before whose model was not kept is said so');
 
+  console.log('== the Parquet files say what the CSV files say (MW.1325)');
+  for (const n of ['03-elements', '04-quantities']) {
+    const pq = readParquet(file(first, n + '.parquet').data), diff = sameAsCsv(pq, text(file(first, n + '.csv').data));
+    ok(!diff, n + '.parquet: the same columns, rows and values as the CSV', diff);
+  }
+  const el2 = readParquet(file(first, '03-elements.parquet').data);
+  ok(el2.types.slice(0, 5).every((t) => t === 'string') && el2.types.slice(5).includes('double') && el2.columns.slice(5).some((c) => c.includes(null)), 'quantities are numbers, and an element without one is null', el2.types);
+
+  // 50+ elements of 4 classes, some with no quantities
+  S = await boot(A.bytes);
+  S.ed.modelChange(OPS.drawWalls({ storey: L1.guid, segs: Array.from({ length: 24 }, (_, i) => ({ a: [10000 + i * 3000, 0], b: [12500 + i * 3000, 0] })), typeKey: 'ext-2x6', height: 2700 }));
+  const many0 = OPS.snapshotModel(S.ed).walls.filter((w) => w.a[0] >= 9000 || w.b[0] >= 9000);
+  for (const w of many0.slice(0, 16)) S.ed.modelChange(OPS.placeOpening({ wall: w.guid, typeKey: 'door-single', offset: 200, face: 'left' }));
+  for (const w of many0.slice(16, 24)) S.ed.modelChange(OPS.placeOpening({ wall: w.guid, typeKey: 'win-casement', offset: 600, face: 'left' }));
+  S.ed.modelChange(OPS.drawWalls({ storey: L1.guid, segs: [{ a: [0, -9000], b: [6000, -9000] }, { a: [6000, -9000], b: [6000, -3000] }, { a: [6000, -3000], b: [0, -3000] }, { a: [0, -3000], b: [0, -9000] }], typeKey: 'ext-2x6', height: 2700 }));
+  S.ed.modelChange(OPS.placeFloor({ storey: L1.guid, seed: [3000, -6000], mode: 'room', kind: 'concrete' }));
+  const M = await boot(bytesOf(S));
+  const big = await P.buildIssuePackage({ ifc: M.bytes, side: M, code: 'C', cover, words: { ...words, parquet: 'Also as Parquet: 03-elements.parquet' }, kinds: P.quantityKinds(M.ed.api, M.ed.mid) });
+  const bpq = readParquet(file(big, '03-elements.parquet').data);
+  const classes = new Set(bpq.columns[1]);
+  ok(bpq.numRows >= 50 && classes.size >= 4 && bpq.columns.slice(5).some((c) => c.includes(null) && c.some((v) => v !== null)), '50 or more elements of 4 classes, some without a quantity', [bpq.numRows, [...classes]]);
+  ok(!sameAsCsv(bpq, text(file(big, '03-elements.csv').data)), 'and they read back as the CSV does', sameAsCsv(bpq, text(file(big, '03-elements.csv').data)));
+  ok(text(file(big, '00-cover.txt').data).includes('Also as Parquet: 03-elements.parquet'), 'the cover names the Parquet file');
+
   console.log('== the zip and the kept copies');
   const back = await unzip(zip(first.files));
-  ok([...(back.keys?.() ? back.keys() : Object.keys(back))].length === 7, 'the zip holds the seven files');
+  ok([...(back.keys?.() ? back.keys() : Object.keys(back))].length === 9, 'the zip holds the nine files');
   const kept = await P.packKept(A.bytes);
   ok(kept.startsWith(P.KEEP_MARK) && kept.length < A.bytes.length / 2, 'the kept copy is compressed', [kept.length, A.bytes.length]);
   const again = await P.unpackKept(kept);
@@ -91,6 +116,18 @@ export async function issuePackageMode({ APP, WebIFC, IfcModel, quiet }) {
   ok((await P.unpackKept(wr().readPset(pj(), IS.ISSUES_PSET).Model_iA))?.length === A.bytes.length, 'the kept copy reads back out of the model');
   S.ed.modelChange(IS.setHistoryOp({ ...IS.readIssues(wr()), issues: [] }, { dropPrints: ['iA'] }));
   ok(!wr().readPset(pj(), IS.ISSUES_PSET).Model_iA && !text(bytesOf(S)).includes(P.KEEP_MARK), 'and is gone from the file when the issue is removed');
+
+  console.log('== MW.1639: the package "For party" holds the model as that party may see it');
+  const AN = await import(path.join(APP, 'plan-annos.js')), RS = await import(path.join(APP, 'responsibilities.js')), PC = await import(path.join(APP, 'party-copy.js'));
+  S = await boot(A.bytes);
+  S.ed.modelChange(RS.saveOp({ parties: [{ id: 'p1', name: 'Architect', role: '' }, { id: 'p2', name: 'Contractor', role: '' }], groups: [] }), {});
+  const lvl = OPS.snapshotModel(S.ed).levels[0].guid;
+  S.ed.modelChange(AN.savePlanAnno({ kind: 'text', view: 'plan:' + lvl, level: lvl, p: [500, 500], text: 'PACK SECRET', rot: 0, privateTo: 'p1' }), {});
+  const whole = bytesOf(S), api = { WebIFC, api: S.ed.api };
+  const forOther = PC.copyFor(api, whole, 'p2').bytes, forOwn = PC.copyFor(api, whole, 'p1').bytes;
+  const modelIn = async (ifc) => text(file(await P.buildIssuePackage({ ifc, pdf: null, side: await boot(ifc), code: 'B', cover, words, kinds, units: { length: 'mm', area: 'm²', volume: 'm³' } }), '01-model.ifc').data);
+  ok(!(await modelIn(forOther)).includes('PACK SECRET') && (await modelIn(forOwn)).includes('PACK SECRET'), 'the package for another party leaves the private note out, its own party keeps it');
+  ok(text((await P.unpackKept(await P.packKept(whole)))).includes('PACK SECRET') && text(bytesOf(S)).includes('PACK SECRET'), 'what is kept with the issue and the open model stay whole');
 
   console.log('\n' + good + ' passed, ' + bad + ' failed');
   return bad ? 1 : 0;

@@ -19,6 +19,7 @@
  *   addSweep(spec) → op · changeSweep(guid, changes) → op · deleteSweep(guid) → op · syncSweeps(w) → n written
  *   sweepRows(w) → [{ profile, material, length, count, ids }] lengths per profile and material (the schedule)
  */
+import { roofOutline } from './roof-outline.js';   // MW.1654
 import { op } from './model-ops.js';
 import { readWalls } from './model-walls.js';
 import { readOpenings } from './model-openings.js';
@@ -222,7 +223,7 @@ export function sweepRuns(w, rec, ctx = null) {
     if (!r) return lost;
     const levels = C.levels(), wallsLv = levels.find((l) => l.guid === r.walls), mine = levels.find((l) => l.id === r.storey);
     if (!wallsLv) return lost;
-    const L = C.loops(wallsLv.id), outline = loopAt(L.outlines, r.seed);
+    const L = C.loops(wallsLv.id), outline = roofOutline(r, L);
     if (!outline) return lost;
     const top = L.walls.reduce((m, x) => Math.max(m, x.baseOffset + x.height), 0) || wallsLv.height;
     const plan = roofGeometry(outline.poly, edgeKinds(outline.poly, L.walls, r), { thickness: r.thickness, plate: Number.isFinite(r.plate) && r.plate > 0 ? r.plate : top, fascia: Number.isFinite(r.fascia) ? r.fascia : ROOF_DEFAULTS.fascia, fasciaT: ROOF_DEFAULTS.fasciaT, soffit: r.soffit !== false });

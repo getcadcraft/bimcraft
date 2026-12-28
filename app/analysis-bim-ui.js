@@ -15,6 +15,9 @@ import * as THREE from 'three';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { framePanel, defaultAnalysis, cleanAnalysis } from './frame/frame-panel.js';
+import { calcCheck } from './calc-check-ui.js';   // MW.1473: a named person marks the run's figures as checked
+import { frameFigures } from './calc-check.js';
+import { reportData } from './frame/frame-report.js';
 import { modalOfFrame, modeSolution, MODAL_NOTE } from './fem/frame-fem.js';
 import { DYN } from './fem/frame-dyn.js';   // 0.9 SU.1056: response spectrum, time history, pushover (lib/fem)   // 0.9 SU.908: natural frequencies (lib/fem)
 import { resultGeometry } from './frame/frame-draw.js';
@@ -29,6 +32,7 @@ import * as B from './study/breakit.js';   // 0.8 EG.31: findings, reserve, Prob
 import { frameLive } from './study/live.js';   // 0.8 EG.29: live re-solve
 import { analyticalJson, LOCK_TOL } from './frame/frame-analytical.js';
 import { drawAnalytical } from './analysis-bim-view.js';
+import { asterExport } from './analysis-aster-ui.js';   // the Code_Aster case (.zip)
 import { readAnalyticalIfc, frameFromFile, settingsFromFile, writeAnalyticalIfc, removeAnalyticalIfc, readRecordsChoice, putRecordsChoice } from './analytical-ifc.js';   // 0.14 MW.388: the analytical model inside the IFC file   // 0.14 MW.388: the analytical model drawn before a run
 import { op } from './model-ops.js';
 import { lengthHooks, getDisplayUnits, isMetric } from './model-units.js';   // 0.9 GH.3-A: the frame tab's lengths in the display unit
@@ -55,7 +59,22 @@ export function mountAnalysisBim(host) {
     const r = readFrameElements(host.W, e.api, e.mid);
     cache = { version, editor: e, elements: r.elements, slabs: r.slabs, walls: r.walls, skipped: r.skipped, byGid: new Map(r.elements.map((x) => [x.gid, x])), byId: new Map(r.elements.map((x) => [x.id, x])), settings: readAnalysis(host.W, e.api, e.mid), ...fileOf(r, e) };
     if (cache.useRecords) cache.settings = recordsSettings(cache, e);
+    dropGoneValues(cache);
     return cache;
+  }
+  // MW.1289: own design values are kept by GlobalId; those of elements no longer in the model are left out as the settings are read
+  // (the file is only rewritten with the next change of the settings, so an undo of the delete brings them back)
+  let saidDropped = '';
+  function dropGoneValues(s) {
+    const o = s.settings?.design?.overrides;
+    if (!o) return;
+    const have = new Set([...s.byGid.keys(), ...s.skipped.map((x) => x.gid)]);
+    const gone = Object.keys(o).filter((k) => !have.has(k));
+    s.ownDropped = gone.length;
+    if (!gone.length) { saidDropped = ''; return; }
+    s.settings = { ...s.settings, design: { ...s.settings.design, overrides: Object.fromEntries(Object.entries(o).filter(([k]) => have.has(k))) } };
+    const sig = gone.sort().join();
+    if (sig !== saidDropped) { saidDropped = sig; setTimeout(() => host.status(t('frame.own.dropped', { n: gone.length })), 0); }
   }
   // 0.15 MW.634: with both beams and analytical records the person chooses; the records unless they said otherwise
   const fileOf = (r, e) => {
@@ -193,10 +212,20 @@ export function mountAnalysisBim(host) {
     host.afterEdit();
     return true;
   }
+  // MW.1473: the checked mark, beside the settings in the project's CadCraft_Analysis set. Writing it changes no figure, so the results stay on screen.
+  let keepResults = false;
+  const check = calcCheck({
+    editor: ed, W: host.W, pset: ANALYSIS_PSET, status: host.status,
+    figures: (run) => frameFigures(reportData(run.model, run.sol)),
+    write: (change, label) => { ed().modelChange(change, { label, verb: null }); keepResults = true; try { host.afterEdit(); } finally { keepResults = false; } render(); },
+  });
   const keyOf = (id) => id;                         // the open model is the first one: its keys are its express ids
   const panel = framePanel({
     el, t,
+    check: { view: (run) => check.view(run && { ...run, key: run.sol }), mark: (run) => check.mark(run && { ...run, key: run.sol }), clear: () => check.clear(), labels: check.labels },
     design: true,   // 0.7 SU.878: the sections carry an I shape (analysis-bim.js), so the Design checks block shows
+    memberDesign: true,   // MW.1289: picked members take their own design values, kept by GlobalId in the analysis settings
+    ownDropped: () => state()?.ownDropped || 0,
     cls: { block: 'fa-block', note: 'bc-muted', head: 'fa-head', table: 'bc-qto-table fa-table', btn: 'btn-line btn-sm-cc', primary: 'btn-plot btn-sm-cc', link: 'bc-linkbtn', select: 'select-cc fa-select', input: 'bc-input fa-input', error: 'fa-error' },
     version: () => version,
     analysis: () => state()?.settings || defaultAnalysis(t),
@@ -226,6 +255,8 @@ export function mountAnalysisBim(host) {
     download: host.download,
     fileName: () => String(host.fileName() || 'model').replace(/\.ifc$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 80) || 'model',
     show, hide,
+    // the Code_Aster case of the analytical model (from the beams, or from the file's analytical records); plates and floors are written
+    exports: [{ label: () => t('aster.button'), attrs: { 'data-fa-aster': '', title: t('aster.button-title') }, run: () => exportAster() }],
     analytical: {
       build: amBuild, show: amShow, hide: amHide, app: 'bimcraft',
       // the IFC records: what the file holds, writing them into the open model (one undo step), taking them out
@@ -245,6 +276,16 @@ export function mountAnalysisBim(host) {
     rerender: () => render(),
     len: lengthHooks(),   // 0.9 GH.3-A: load positions, points, deflections, floor heights and drifts in the display unit (DetailCraft keeps mm)
   });
+  function exportAster() {
+    const s = state();
+    if (!s) { host.status(t('frame.err.empty'), true); return; }
+    try {
+      const frame = makeFrame(s);
+      if (!frame.model.members.length && !frame.model.plates?.length) { host.status(t('frame.err.empty'), true); return; }
+      asterExport({ frame, readerLeftOut: s.useRecords ? s.file.leftOut : [], fileName: String(host.fileName() || 'model').replace(/\.ifc$/i, ''), download: host.download });
+      host.status(t('aster.done'));
+    } catch (err) { host.status(t('frame.err.internal', { message: err?.message || String(err) }), true); }
+  }
   if (typeof window !== 'undefined') window.addEventListener('bimcraft-units', () => render());
   // 0.15 MW.547: a handle per point load on the beams, columns and braces (not on members read from analytical records)
   const lengths = lengthHooks();
@@ -318,7 +359,7 @@ export function mountAnalysisBim(host) {
       return frame.model && frame.model.members.length ? frame.model : null;
     },
     /** After every edit, undo, rebuild or new model: results go stale, elements are read again. */
-    changed() { version++; cache = null; takedown.changed(); panel.modelChanged(); render(); },
+    changed() { if (!keepResults) { version++; takedown.changed(); } cache = null; panel.modelChanged(); render(); },
     picked() { render(); },
   };
 }

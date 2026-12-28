@@ -44,3 +44,7 @@ On very large models (over 1.5 million triangles) the button is grayed out with 
 - **Hiding storeys to see inside.** A section box is often quicker: see [Cut an IFC model with a section plane](topic:section-plane#a-section-box). You can also untick rows in the {{ui:Model tree}} (see [Find your way with the model tree](topic:model-tree)).
 - **Clicking a space through a wall.** Clicking picks the nearest visible surface. Hide the storey above, or switch to {{ui:Top}}, then click.
 - **Storey names look odd.** BimCraft shows the storey names saved in the file. If they say "Level 1" or a number, that is what the exporter wrote.
+
+## Next
+
+- [See the building services (Services view)](topic:services-view): one storey at a time

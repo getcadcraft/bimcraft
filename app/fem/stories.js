@@ -75,6 +75,8 @@ export function floorMotion(fem, st, full) {
   for (const q of st.nodes) { const dx = fem.nodes[q][0] - st.xc, dy = fem.nodes[q][1] - st.yc; num += dx * (full[6 * q + 1] - uy) - dy * (full[6 * q] - ux); den += dx * dx + dy * dy; }
   return [ux, uy, den > 1e-9 ? num / den : full[6 * st.nodes[0] + 5]];
 }
+/** The vertical movement of a floor's node that moves most (signed), from a full displacement vector. */
+export const floorLift = (st, full) => st.nodes.reduce((m, q) => (Math.abs(full[6 * q + 2]) > Math.abs(m) ? full[6 * q + 2] : m), 0);
 /** Signed drift of every probe (X, Y) of every story, as one array: [s0p0x, s0p0y, s0p1x, …]. */
 export function driftVector(fem, S, full) {
   const mot = S.map((st) => floorMotion(fem, st, full)), out = [];

@@ -28,8 +28,8 @@ export async function hvacMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] }
   // ============================================================================================ 1. data (no IFC)
   if (want('data')) {
     console.log('== the pack, the tube and the table (DOM-free)');
-    const kinds = ['split-wall', 'split-cassette', 'split-ducted', 'split-outdoor', 'vrf-outdoor', 'refnet', 'fancoil'];
-    ok(kinds.every((k) => E.EQUIPMENT[k] && E.EQUIPMENT_KINDS.includes(k)) && H.registerHvac().length === 7 && E.EQUIPMENT_KINDS.filter((k) => k === 'refnet').length === 1, 'seven kinds join the MEP equipment table once (registering again adds nothing)');
+    const kinds = ['split-wall', 'split-cassette', 'split-ducted', 'split-outdoor', 'vrf-outdoor', 'refnet', 'fancoil', 'bs-box', 'ref-header', 'cond-pump', 'cond-trap'];
+    ok(kinds.every((k) => E.EQUIPMENT[k] && E.EQUIPMENT_KINDS.includes(k)) && H.registerHvac().length === 11 && E.EQUIPMENT_KINDS.filter((k) => k === 'refnet').length === 1, 'eleven kinds join the MEP equipment table once (0.17 MEP.5: selector box, header, condensate pump and trap; registering again adds nothing)');
     const LI = await import(path.join(APP, 'libitem.js'));
     for (const k of kinds) {
       const item = E.equipmentItem(k, {}, { name: k });

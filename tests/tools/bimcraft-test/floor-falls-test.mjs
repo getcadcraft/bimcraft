@@ -142,6 +142,21 @@ export async function fallsMode({ APP, WebIFC, IfcModel, quiet }) {
   ok(!hc({ points: [{ p: [500, 500], h: 20 }], corners: [20, null, null, null], lines: [{ a: 'p0', b: 'c2' }] }).err, 'a height equal to least is fine; a line from a point to a corner');
   ok(F.cleanFalls({ drains: [pt(1200, 900)] }, rect(0, 0, 2400, 1800), []).mode === undefined, 'the drains record is as before (no mode)');
 
+  console.log('== MW.1391: a slope from an edge');
+  const R43 = rect(0, 0, 4000, 3000), north = 2;
+  const sx = F.edgeSlopeCorners(R43, north, 60, 1 / 80);
+  ok(!sx.err && near(sx.corners[0], 22.5, 1e-9) && near(sx.corners[1], 22.5, 1e-9) && sx.corners[2] === 60 && sx.corners[3] === 60, '1:80 from the north edge at 60: south corners 22.5', sx);
+  ok(F.edgeSlopeCorners(R43, north, 60, 1 / 20).err === 'below' && F.edgeSlopeCorners(R43, north, 60, 1 / 20).n === 1, '1:20 is refused: a corner would be under the least thickness');
+  ok(F.edgeSlopeCorners(R43, north, 120, 1 / 80).err === 'limit' && F.edgeSlopeCorners(R43, north, 10, 1 / 80).err === 'below' && F.edgeSlopeCorners(R43, 4, 60, 1 / 80).err === 'edge' && F.edgeSlopeCorners(R43, north, 60, 1 / 5).err === 'fall', 'high over the limit, high under least, no such edge, fall out of range');
+  const cw = F.edgeSlopeCorners(R43.slice().reverse(), 0, 60, 1 / 80);
+  ok(!cw.err && cw.corners[0] === 60 && cw.corners[1] === 60 && near(cw.corners[2], 22.5, 1e-9), 'the other winding', cw);
+  const behind = F.edgeSlopeCorners([[0, 0], [4000, 0], [4000, 1500], [2000, 1500], [2000, 3000], [0, 3000]], 2, 60, 1 / 80);
+  ok(!behind.err && behind.corners[4] === 60 && behind.corners[5] === 60 && near(behind.corners[0], 41.25, 1e-9), 'corners behind the line of the edge take the high height', behind);
+  const slf = F.cleanFalls({ mode: 'heights', edge: 40, corners: sx.corners, slope: { edge: north, fall: 1 / 80 } }, R43, []);
+  const slm = F.fallsMesh(R43, [], slf), ar = F.edgeSlopeArrow(R43, [], north, 1 / 80);
+  ok(near(slm.stats.thinnest, 22.5) && near(slm.stats.thickest, 60) && slf.slope.edge === north, 'thinnest 22.5, thickest 60', slm.stats);
+  ok(near(ar.dir[0], 0, 1e-9) && near(ar.dir[1], -1, 1e-9) && F.onFloor(ar.at, R43, []), 'the arrow points south, on the floor', ar);
+
   const model = await import('./floor-falls-model-test.mjs');
   const r = await model.fallsModel({ APP, WebIFC, IfcModel, quiet, ok, near });
   void r;

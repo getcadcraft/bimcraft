@@ -13,6 +13,7 @@
  * Nothing leaves the computer; no point is rewritten (a transform per scan); the dialog's picture shows at most
  * DISPLAY_POINTS points per scan.
  */
+import { boxReader } from './model-units.js';
 import { Session, fileHead, describeM, PROJECT_FORMAT } from './register.js';
 import { readCloudInfo, loadCloud, LIMITS } from './pointcloud.js';
 import { CLOUD_ACCEPT, isCloudFile } from './cloud-types.js';
@@ -276,7 +277,9 @@ export function installRegister(host = {}) {
     busy = true; refresh();
     abort = new AbortController();
     ui.log.replaceChildren(); ui.errs = [];
-    const n0 = ui.maxd.value.trim() === '' ? 0 : Number(String(ui.maxd.value).replace(',', '.'));
+    const md = ui.maxd.value.trim() === '' ? null : boxReader(t)(ui.maxd.value, 'm');   // MW.1780: metres; a typed unit or a sum is read
+    if (md && !md.ok) { say(md.why, true); busy = false; refresh(); return; }
+    const n0 = md ? md.value : 0;
     try {
       const run = await S.icp(mi, [ai], {
         mode: ui.mode.value, movingPoints: Number(ui.pts.value), fixedPoints: Number(ui.pts.value) * 3, maxDistance: n0 > 0 ? n0 : 0, signal: abort.signal,

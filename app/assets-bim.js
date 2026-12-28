@@ -15,7 +15,9 @@
  *   assetDataOp(guid, patch)                            patch keys as `data`; '' clears that value (the property is removed)
  *   addEntryOp(guid, entry) / editEntryOp(taskGuid, entry) / removeEntryOp(taskGuid)
  *   Each op is `(ed) => { journal, … }` for IfcEditor.modelChange: one undo step; ops name things by GlobalId (redo safe).
- *   addDocOp(guid, { title, location, kind }) / removeDocOp(guid, relGuid)     documents per asset (0.7 LC.12 item 1, bim-ops)
+ *   addDocOp(guid, { title, location, kind }, at?) / removeDocOp(guid, relGuid, at?)   documents per asset (0.7 LC.12 item 1,
+ *                              bim-ops); at = the element's line, when the caller read one · isPictureRef(line) → a picture's own link
+ *   assetValue(v4, set, property, value) → { set, property, type, value } | null   a property this module keeps, typed as it writes it
  *   assetsCsv(assets) → text   one row per asset (its data, last, next due) + one per maintenance entry + one per document;
  *                              formula cells escaped
  *   isDay(s) → bool             a real calendar day 'YYYY-MM-DD'
@@ -77,6 +79,8 @@ export function isDay(s) {
 const dayNum = (s) => Math.round(Date.parse(s + 'T00:00:00Z') / 86400000);
 const err = (key) => Object.assign(new Error(key), { key });
 const clip = (s, n = 255) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+/** A placed picture's own link to its bytes (model-picture.js writes Identification 'pic-<GlobalId>'): not a document to list or remove. */
+export const isPictureRef = (d) => !!String(val(d?.Identification ?? d?.ItemReference) ?? '').match(/^pic-[0-9A-Za-z_$]{22}$/);
 
 /** A value read back from the file into the form's text: dates 'YYYY-MM-DD', service life in whole years. */
 function fromFile(field, v) {
@@ -148,7 +152,7 @@ export function readAssets(W, api, mid, { today = new Date().toISOString().slice
   for (const rid of tryIds(api, mid, 'IFCRELASSOCIATESDOCUMENT')) {
     const r = api.GetLine(mid, rid, false), dref = r?.RelatingDocument?.value;
     const d = dref ? api.GetLine(mid, dref, false) : null;
-    if (!d) continue;
+    if (!d || isPictureRef(d)) continue;
     const ours = val(r.Name) === DOC_REL;
     const k0 = String((ours ? val(r.Description) : val(d.Description)) ?? '').toLowerCase();
     const entry = { rel: val(r.GlobalId), title: String(val(d.Name) ?? ''), location: String(val(d.Location) ?? ''), kind: DOC_KINDS.includes(k0) ? k0 : 'other', ours };
@@ -189,7 +193,9 @@ export function readAssets(W, api, mid, { today = new Date().toISOString().slice
 }
 
 // ---- writing ----
-function elementOf(w, guid) {
+/** The element with that GlobalId: line `at` (the one the caller read, as a broken file can give two elements one) while it has it. */
+function elementOf(w, guid, at = null) {
+  if (at && val(w.api.GetLine(w.mid, at, false)?.GlobalId) === guid) return at;
   for (const id of ids(w.api, w.mid, 'IFCROOT', true)) { const l = w.api.GetLine(w.mid, id, false); if (l && val(l.GlobalId) === guid) return id; }
   throw err('assets.err.gone');
 }
@@ -245,6 +251,19 @@ function cleanData(patch) {
   }
   return out;
 }
+/**
+ * One of the properties the Assets panel keeps (MAP; the names in any letter case), for another writer (property_add): the value
+ * checked and typed as the panel writes it → { set, property, type, value } with the standard's spelling, or null for any other
+ * property. A date or a service life the panel refuses throws its { key }; a service life is a number of years, or 'P<n>Y'.
+ */
+export function assetValue(v4, set, property, value) {
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const f = FIELDS.find((k) => same(MAP[k][0], set) && same(MAP[k][1], property));
+  if (!f) return null;
+  const v = String(value).trim();
+  const [type, x] = typed({ v4 }, f, cleanData({ [f]: f === 'life' ? v.replace(/^P(\d+(?:\.\d+)?)Y$/i, '$1') : v })[f]);
+  return { set: MAP[f][0], property: MAP[f][1], type, value: x };
+}
 
 export function trackOp(guid) {
   return (ed) => { const w = new ModelWriter(ed.W, ed.api, ed.mid); return w.run(() => { const id = elementOf(w, guid); w.upsertPset(id, MARK, [['Tracked', 'IFCBOOLEAN', true]]); return { id }; }); };
@@ -295,7 +314,7 @@ export function importOp(changes) {
       for (const c of clean) {
         const id = elementOf(w, c.guid);
         if (c.data && Object.keys(c.data).length) writeData(w, id, c.data);
-        for (const d of c.docs) writeDoc(w, id, d);
+        for (const d of c.docs) writeDoc(w, id, d, (d.rel ||= val(w.guid())));   // one GlobalId a link across redos, as addDocOp
         ids2.push(id);
       }
       return { id: ids2[0] ?? null, ids: ids2 };
@@ -382,38 +401,48 @@ export function docLocation(s) {
 export const openable = (s) => /^https?:\/\//i.test(String(s ?? '').trim()) && docLocation(s) === '';
 const lastPart = (s) => String(s).replace(/[?#].*$/, '').split(/[\\/]/).filter(Boolean).pop() || String(s);
 
-export function addDocOp(guid, { title = '', location = '', kind = 'other' } = {}) {
+export function addDocOp(guid, { title = '', location = '', kind = 'other' } = {}, at = null) {
   const loc = String(location ?? '').trim();
   const bad = docLocation(loc);
   if (bad) throw err(bad);
   const d = { loc, kind: DOC_KINDS.includes(kind) ? kind : 'other', name: clip(title) || clip(lastPart(loc)) };
+  let rel = null;   // the link's GlobalId: a redo writes the same one, so a later removal still finds it
   return (ed) => {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
-    return w.run(() => { const id = elementOf(w, guid); return { id, ref: writeDoc(w, id, d) }; });
+    return w.run(() => { const id = elementOf(w, guid, at); rel ||= val(w.guid()); return { id, ref: writeDoc(w, id, d, rel), rel }; });
   };
 }
-function writeDoc(w, id, { loc, kind, name }) {
+function writeDoc(w, id, { loc, kind, name }, rel = null) {
   const ref = w.v4
     ? w.make('IFCDOCUMENTREFERENCE', w.T('IFCURIREFERENCE', loc), null, w.L(name), w.X(kind), null)
     : w.make('IFCDOCUMENTREFERENCE', w.T('IFCLABEL', loc), null, w.L(name));
-  w.make('IFCRELASSOCIATESDOCUMENT', w.guid(), w.ownerHistory(), w.L(DOC_REL), w.X(kind), [w.H(id)], w.H(ref));
+  w.make('IFCRELASSOCIATESDOCUMENT', rel || w.guid(), w.ownerHistory(), w.L(DOC_REL), w.X(kind), [w.H(id)], w.H(ref));
   return ref;
 }
-/** Take a document off the element: out of the relation; the relation (and the reference, when nothing else uses it) go when emptied. */
-export function removeDocOp(guid, relGuid) {
+/** Does any line of the file still name line `ref`, in any attribute at any depth? */
+function isNamed(w, ref) {
+  const f = w.api.file(w.mid);
+  const has = (v) => !!v && typeof v === 'object' && (Array.isArray(v) ? v.some(has) : v.ref === ref || has(v.value));
+  for (const x of f.ids()) if (has(f.params(x) ?? f.complex(x)?.map((part) => part.params))) return true;
+  return false;
+}
+/** Take a document off the element: out of the relation; the relation (and the reference, when nothing else names it) go when emptied. */
+export function removeDocOp(guid, relGuid, at = null) {
   return (ed) => {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
     return w.run(() => {
-      const id = elementOf(w, guid);
+      const id = elementOf(w, guid, at);
       let rid = null;
-      for (const r of ids(w.api, w.mid, 'IFCRELASSOCIATESDOCUMENT')) { const l = w.api.GetLine(w.mid, r, false); if (l && val(l.GlobalId) === relGuid) { rid = r; break; } }
+      // the link of that GlobalId which this element has: a broken file can give two links one
+      for (const r of ids(w.api, w.mid, 'IFCRELASSOCIATESDOCUMENT')) { const l = w.api.GetLine(w.mid, r, false); if (l && val(l.GlobalId) === relGuid && (l.RelatedObjects || []).some((h) => h.value === id)) { rid = r; break; } }
       if (rid === null) throw err('assets.err.gone');
       const rel = w.touch(rid), dref = rel.RelatingDocument?.value;
       const keep = (rel.RelatedObjects || []).filter((h) => h.value !== id);
       if (keep.length) { rel.RelatedObjects = keep; w.write(rel); return { id }; }
       deleteLine(w.api, w.mid, rid);   // touched above: undo writes it back
-      const used = dref && ids(w.api, w.mid, 'IFCRELASSOCIATESDOCUMENT').some((r) => r !== rid && w.api.GetLine(w.mid, r, false)?.RelatingDocument?.value === dref);
-      if (dref && !used && /REFERENCE$/i.test(w.api.GetLine(w.mid, dref, false)?.constructor?.name || '')) w.dropTree(dref);
+      // the reference's own line goes with it when nothing else names it. No dropTree: another program's reference may name an
+      // IfcDocumentInformation whose owner the rest of the file uses
+      if (dref && String(w.api.GetLine(w.mid, dref, false)?.constructor?.name || '').toUpperCase().endsWith('REFERENCE') && !isNamed(w, dref)) { w.touch(dref); deleteLine(w.api, w.mid, dref); }
       return { id };
     });
   };

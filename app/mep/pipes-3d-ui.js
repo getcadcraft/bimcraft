@@ -13,15 +13,21 @@
  * Geometry: mep/pipes-3d.js (bin/test-bimcraft.mjs --pipes3d).
  */
 import { rayZ, rayLineParam, rayHeight, landPoints, riserPoints, preview, moveVertex, slideDir, slideLeg, releaseEnds, pickNearest, nearestOnPolyline } from './pipes-3d.js';
-import { changeRun, placeRun } from '../mep-model.js';
+import { changeRun, placeRun, addValve, moveValve, inlineFits, sectionOf, VALVE_KINDS, readRuns, systemLabel, runWordKey } from '../mep-model.js';
+import { familyById } from './oem-families.js';
+import { bearingsOf } from './bearings-model.js';
+import { checkBearings } from './fittings-catalog.js';
+import { readWalls } from '../model-walls.js';
+import { readBeams } from '../model-beams.js';
 import { snapPoint } from '../model-tools.js';
 import { planConnect } from './connect-ports.js';
 import { specOfMaterial } from './pipe-specs.js';
 import { obstaclesFrom, toPlanOf } from './autoroute.js';
 import { ModelWriter } from '../model-write.js';
 import { mountAlternatives } from './route-alternatives-ui.js';
-import { mountFittings } from './fittings-ui.js';   // FX.1357: fittings catalogue and parallel runs
-import { parallelRun } from './parallel-run.js';   // FX.1357: route alternatives as previews
+import { mountFittings, DRAG_TYPE } from './fittings-ui.js';   // FX.1357: fittings catalogue and parallel runs
+import { INLINE } from './inline.js';
+import { parallelRun, followLine } from './parallel-run.js';   // FX.1357: route alternatives as previews
 
 const R10 = (x) => Math.round(x * 10) / 10;
 
@@ -30,15 +36,66 @@ export function mountPipes3d(K) {
   const P = { vert: false, res: null, ev: null, lastClick: null, tag: null, on: false, drawn: false, conn: false, a: null, plan: null };
   const ALT = mountAlternatives({ doc: A.root.ownerDocument, t, L: (mm) => K.L(mm), view: () => view(), level: () => E(), onPick: (alt) => { if (P.plan && alt) { P.plan.points = alt.points.map((q) => q.slice()); P.plan.bends = alt.bends; P.plan.length = alt.length; host().status(t('mep.alt.found', { n: P.alts?.length || 1 })); overlay({ plan: P.plan }); } } });
   // FX.1357: the Fittings panel (catalogue of valid fittings; a parallel run of the picked run)
-  const FIT = mountFittings({ doc: A.root.ownerDocument, t, L: (mm) => K.L(mm), opts: () => K.opts(), picked: () => pickedRun(),
+  const levelOf = (s) => (A.S.data?.levels || []).find((l) => l.guid === s || l.id === s)?.guid || s;
+  /** Draw a run; a refusal of the layout check (a leg too short for its fittings) comes back as its words for the panel. */
+  function drawRun(spec) {
+    let err = null; const H = host(), st = H.status;
+    H.status = (m, bad) => { if (bad) err = m; return st.call(H, m, bad); };
+    try { K.commit(placeRun({ ...spec, kind: 'pipe', ends: [null, null] }), { label: t('mep.run.pipe'), verb: t('model.verb.drew') }); } finally { H.status = st; }
+    return err;
+  }
+  /** The one wall or beam picked: { kind, a, b, width, name, storey } (level plan mm), for a run that follows it. */
+  function pickedRef() {
+    let keys = [];
+    try { keys = A.selectedKeys() || []; } catch { return null; }
+    if (!keys.length) return null;
+    const ids = new Set(keys.map((k) => k - A.kb())), ed = A.ed();
+    if (!ed) return null;
+    const w = new ModelWriter(ed.W, ed.api, ed.mid);
+    for (const [kind, read] of [['wall', readWalls], ['beam', readBeams]]) {
+      let list = []; try { list = read(w); } catch { /* none of them */ }
+      const x = list.find((q) => ids.has(q.id));
+      if (x) return { kind, a: x.a, b: x.b, width: kind === 'wall' ? x.t : x.width, name: x.name || x.mark || (kind === 'wall' ? x.typeName : x.section) || '', storey: x.storey };
+    }
+    return null;
+  }
+  /** Every pipe run of the model that runs in a direction its system does not allow (mep/fittings-catalog.js checkBearings). */
+  function bearingFaults() {
+    const ed = A.ed();
+    if (!ed) return [];
+    try {
+      const w = new ModelWriter(ed.W, ed.api, ed.mid), choice = new Map(), out = [];
+      for (const r of readRuns(w)) {
+        if (r.kind !== 'pipe') continue;
+        if (!choice.has(r.system)) choice.set(r.system, bearingsOf(w, r.system));
+        for (const f of checkBearings(r.points, { runs: choice.get(r.system).runs, wye: r.junction === 'wye' })) out.push({ ...f, guid: r.guid, name: (r.line || systemLabel('pipe', r.system)) + ' ' + r.size });
+      }
+      return out;
+    } catch (e) { console.error(e); return []; }
+  }
+  // FX.1357: the Fittings panel (catalogue of valid fittings; a parallel run of the picked run; a run along a picked wall or beam)
+  const FIT = mountFittings({ doc: A.root.ownerDocument, t, L: (mm) => K.L(mm), opts: () => K.opts(), picked: () => pickedRun(), pickedRef, bearingFaults,
+    chips: () => (tool() === 'pipe' ? [{ id: 'branch', label: t('mep.drop.branch') }, ...Object.keys(VALVE_KINDS).filter((k) => INLINE[k]?.on === 'pipe').map((k) => ({ id: k, label: t('mep.valve.' + k) }))] : []),
+    onCatalog: (on) => {
+      const r = pickedRun();
+      if (!r || r.kind !== 'pipe') return t('mep.par.none');
+      let err = null; const H = host(), st = H.status;
+      H.status = (m, bad) => { if (bad) err = m; return st.call(H, m, bad); };
+      try { K.commit(changeRun(r.guid, { catalogue: on, catalogueSet: true }), { label: t('mep.run.pipe'), verb: t('model.verb.changed'), reselect: K.partKeys(r.guid) }); } finally { H.status = st; }
+      return err;
+    },
     onParallel: ({ spacing, side, dz }) => {
       const r = pickedRun();
       if (!r || r.kind !== 'pipe') return t('mep.par.none');
-      const pts = parallelRun(r.points, { spacing, side, dz });
-      let err = null; const H = host(), st = H.status;
-      H.status = (m, bad) => { if (bad) err = m; return st.call(H, m, bad); };   // a refusal of the layout check (a leg too short for its fittings) comes back to the panel
-      try { K.commit(placeRun({ storey: (A.S.data?.levels || []).find((l) => l.guid === r.storey || l.id === r.storey)?.guid || r.storey, kind: 'pipe', system: r.system, mat: r.mat, cls: r.cls, size: r.size, slope: r.slope, points: pts, ends: [null, null], insulation: r.insulation || 0 }), { label: t('mep.run.pipe'), verb: t('model.verb.drew') }); } finally { H.status = st; }
-      return err;
+      return drawRun({ storey: levelOf(r.storey), system: r.system, mat: r.mat, cls: r.cls, size: r.size, slope: r.slope, points: parallelRun(r.points, { spacing, side, dz }), insulation: r.insulation || 0 });
+    },
+    onFollow: ({ gap, side, z }) => {
+      const ref = pickedRef(), o = K.opts();
+      if (!ref) return t('mep.follow.none');
+      const od = sectionOf({ kind: 'pipe', mat: o.mat, cls: o.cls, size: o.size })?.od || 60;
+      const pts = followLine(ref.a, ref.b, { width: ref.width, od, gap, side, z });
+      if (!pts) return t('mep.follow.none');
+      return drawRun({ storey: levelOf(ref.storey), system: o.system, mat: o.mat, cls: o.cls, size: o.size, points: pts, insulation: o.insulation || 0 });
     } });
   let G = null;           // the picked run's grips: { run, D, off, list, drag }
   let vHeld = false;      // V is down (a drag's height mode)
@@ -271,7 +328,46 @@ export function mountPipes3d(K) {
     syncButton();
     for (const b of document.querySelectorAll('[data-mep-conn]')) b.setAttribute('aria-pressed', P.conn ? 'true' : 'false');
   }
+  // ---- a chip of the Fittings panel dropped on a pipe: a valve goes in there (the pipe is split), a branch starts from it (the tee follows) ----
+  /** The pipe run under the page point → { run, s (mm along it), p (level mm) } | null, on the 3D view or the plan. */
+  function pipeUnder(e) {
+    const V = view(), over = e.target, px = [e.clientX, e.clientY];
+    let proj = null;
+    if (V?.canvas && over === V.canvas) proj = (q) => V.project([q[0], q[1], E() + q[2]]);
+    else { const pv = A.pv?.(); if (!pv?.canvas || over !== pv.canvas) return null; const r = pv.canvas.getBoundingClientRect(); proj = (q) => { const s = pv.toScreen([q[0], q[1]]); return { x: r.left + s.x, y: r.top + s.y }; }; }
+    let best = null;
+    for (const { r, pl } of R.runs.filter((x) => x.kind === 'pipe' && K.visible(x)).map((x) => ({ r: x, pl: x.verts.map((v) => [v[0], v[1], v[2] + K.elevOf(x.storey) - E()]) }))) {
+      const hit = nearestOnPolyline(pl, proj, px, 14);
+      if (!hit || (best && hit.d >= best.hit.d)) continue;
+      best = { r, hit, pl };
+    }
+    if (!best) return null;
+    let s = 0;
+    for (let i = 0; i < best.hit.i; i++) s += Math.hypot(best.pl[i + 1][0] - best.pl[i][0], best.pl[i + 1][1] - best.pl[i][1], best.pl[i + 1][2] - best.pl[i][2]);
+    const a = best.pl[best.hit.i], p = best.hit.p;
+    s += Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]);
+    return { run: best.r, s: Math.round(s * 10) / 10, p };
+  }
+  function dropOn(e) {
+    const id = e.dataTransfer?.getData(DRAG_TYPE);
+    if (!id) return;
+    e.preventDefault(); e.stopPropagation();
+    const hit = pipeUnder(e);
+    if (!hit) { host().status(t('mep.err.nopipe'), true); return; }
+    if (id === 'branch') {
+      if (tool() !== 'pipe' || R.pts.length) return;
+      R.snapPort = null; R.snapRun = { r: hit.run, z: hit.p[2], kind: 'mid' };
+      K.addPoint([Math.round(hit.p[0]), Math.round(hit.p[1])]); replane(); overlay({});
+      host().status(t('mep.drop.branch.started'));
+      return;
+    }
+    if (!VALVE_KINDS[id] || INLINE[id]?.on !== 'pipe') return;
+    if (!inlineFits(hit.run, { kind: id })) { host().status(t('mep.err.valve'), true); return; }
+    K.commit(addValve(hit.run.guid, hit.s, id), { label: t('mep.valve.' + id), verb: t('model.verb.placed'), reselect: K.partKeys(hit.run.guid) });
+  }
   if (typeof document !== 'undefined') {
+    document.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes(DRAG_TYPE)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; } }, true);
+    document.addEventListener('drop', dropOn, true);
     document.addEventListener('click', (e) => {
       const b = e.target?.closest?.('[data-mep-fit]');
       if (b) { FIT.toggle(); for (const x of document.querySelectorAll('[data-mep-fit]')) x.setAttribute('aria-pressed', FIT.on() ? 'true' : 'false'); return; }
@@ -305,6 +401,11 @@ export function mountPipes3d(K) {
     D.forEach((q, i) => list.push({ k: 'v', i, p: up(q), kind: 'corner' }));
     D.forEach((q, i) => list.push({ k: 'h', i, p: [q[0], q[1], q[2] + e1 + 320], kind: 'face' }));
     for (let i = 0; i + 1 < D.length; i++) list.push({ k: 's', i, p: up([(D[i][0] + D[i + 1][0]) / 2, (D[i][1] + D[i + 1][1]) / 2, (D[i][2] + D[i + 1][2]) / 2]), kind: 'edge' });
+    // s-3355: a grip under each valve or damper of the run (beside a riser): drag it along the run
+    (r.valves || []).forEach((v, i) => {
+      const a = alongD(D, v.s);
+      if (a) list.push({ k: 'i', i, p: [a.p[0] + (a.riser ? 320 : 0), a.p[1], a.p[2] + e1 - (a.riser ? 0 : 320)], kind: 'face' });
+    });
     G = { guid: r.guid, e1, D, off, list, drag: null };
     const ok = host().grips3d(list.map((g) => ({ p: g.p, kind: g.kind })), {
       start: (i) => { G.drag = { i, pts: null, ends: null, snap: null, note: '' }; },
@@ -314,9 +415,39 @@ export function mountPipes3d(K) {
     if (ok === false) G = null;
   }
   const Dpts = () => G.D.map((q) => q.slice());
+  /** The point `s` mm along the corners `D` → { p, riser (that leg is vertical) } | null. */
+  function alongD(D, s) {
+    for (let k = 0, left = s; k + 1 < D.length; k++) {
+      const a = D[k], b = D[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      if (left <= L || k + 2 === D.length) { const f = L ? Math.min(1, left / L) : 0; return { p: a.map((x, j) => x + (b[j] - x) * f), riser: Math.abs(b[2] - a[2]) > 0.7 * L }; }
+      left -= L;
+    }
+    return null;
+  }
+  const inlineName = (v) => (v.fam ? familyById(v.fam)?.name || t('mep.oem.gone') : t('mep.valve.' + v.kind));
+  /** s-3355: the valve grip being dragged: the place on the run under the pointer, in 10 mm steps. */
+  function dragInline(g, ray, e) {
+    const V = view(), run = R.runs.find((r) => r.guid === G.guid);
+    if (!V || !e || !run?.valves[g.i]) return;
+    const D = G.D, e1 = G.e1;
+    const hit = nearestOnPolyline(D.map((q) => [q[0], q[1], q[2] + e1]), (q) => V.project(q), [e.clientX, e.clientY], 1e9);
+    if (!hit) return;
+    // the leg by the screen, the place on it by the pointer's ray (a screen fraction is off under perspective)
+    const at = D[hit.i], to = D[hit.i + 1], L = Math.hypot(to[0] - at[0], to[1] - at[1], to[2] - at[2]);
+    if (!(L > 0)) return;
+    const u = [(to[0] - at[0]) / L, (to[1] - at[1]) / L, (to[2] - at[2]) / L], q = rayLineParam(ray, [at[0], at[1], at[2] + e1], u);
+    if (q === null) return;
+    const along = Math.max(0, Math.min(L, q));
+    let s = along;
+    for (let k = 0; k < hit.i; k++) s += Math.hypot(D[k + 1][0] - D[k][0], D[k + 1][1] - D[k][1], D[k + 1][2] - D[k][2]);
+    G.drag.s = Math.round(s / 10) * 10;
+    V.draw({ lines: [], dashed: [], marks: [[at[0] + u[0] * along, at[1] + u[1] * along, at[2] + e1 + u[2] * along, 160]] });
+    showTag(t('mep.valve.at', { kind: inlineName(run.valves[g.i]), at: K.L(G.drag.s) }), e);
+  }
   function dragTo(i, ray, e) {
     const g = G.list[i], dr = G.drag, e1 = G.e1;
     dr.refused = null;
+    if (g.k === 'i') { dragInline(g, ray, e); return; }
     const D0 = Dpts();
     let nd = D0, snap = null;
     if (g.k === 'v' || g.k === 'h') {
@@ -360,6 +491,11 @@ export function mountPipes3d(K) {
     const dr = G?.drag, g = G?.list[i], run = G && R.runs.find((r) => r.guid === G.guid);
     showTag('', null); view()?.draw(null);
     if (G) G.drag = null;
+    if (g?.k === 'i') {
+      const v = run?.valves[g.i];
+      if (v && Number.isFinite(dr?.s) && Math.abs(dr.s - v.s) >= 1) K.commit(moveValve(run.guid, g.i, dr.s), { label: inlineName(v), verb: t('model.verb.changed'), reselect: K.partKeys(run.guid) });
+      return;
+    }
     if (!dr?.pts || !run || !g) return;
     if (dr.refused) { host().status(t('mep.fit.refused', { why: dr.refused }), true); return; }   // dropped on a system that does not fit: nothing changes
     const old = run.points, off = G.off;
@@ -368,7 +504,7 @@ export function mountPipes3d(K) {
     let { ends, released } = releaseEnds(run.ends || [null, null], pts, old.map((q) => q));
     const k = g.k === 'v' && (g.i === 0 || g.i === pts.length - 1) ? (g.i ? 1 : 0) : -1;
     if (k >= 0 && dr.snap?.snapPort) { ends = ends.slice(); ends[k] = { eq: dr.snap.snapPort.eq.guid, port: dr.snap.snapPort.port.name }; released = released.filter((x) => x !== k); }
-    K.commit(changeRun(run.guid, { points: pts, ends }), { label: t(run.kind === 'duct' ? 'mep.run.duct' : 'mep.run.pipe'), verb: t('model.verb.changed'), reselect: K.partKeys(run.guid) });
+    K.commit(changeRun(run.guid, { points: pts, ends }), { label: t(runWordKey(run)), verb: t('model.verb.changed'), reselect: K.partKeys(run.guid) });
     if (released.length) A.host.status(t('mep.p3.released'));
   }
 

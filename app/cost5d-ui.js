@@ -33,7 +33,7 @@ export const STRINGS = {
   'cost5d.save': 'Save prices in the file', 'cost5d.saved': 'Saved in the file.', 'cost5d.csv.out': 'Export prices (CSV)', 'cost5d.json.out': 'Export prices (JSON)',
   'cost5d.profile': 'Spread a task\'s cost over its days', 'cost5d.p.even': 'Evenly', 'cost5d.p.front': 'Front-loaded', 'cost5d.p.back': 'Back-loaded', 'cost5d.p.bell': 'Bell',
   'cost5d.per': 'Curve by', 'cost5d.per.day': 'Day', 'cost5d.per.week': 'Week', 'cost5d.per.month': 'Month', 'cost5d.date': 'Planned vs built on (YYYY-MM-DD)',
-  'cost5d.check': 'Cost the schedule', 'cost5d.total': 'Total', 'cost5d.scheduled': 'In tasks', 'cost5d.unscheduled': 'Priced but in no task', 'cost5d.unpriced': '{n} parts have no price.',
+  'cost5d.check': 'Cost the schedule', 'cost5d.total': 'Total', 'cost5d.byrecipe': 'priced by recipe', 'cost5d.scheduled': 'In tasks', 'cost5d.unscheduled': 'Priced but in no task', 'cost5d.unpriced': '{n} parts have no price.',
   'cost5d.groups': 'By stage and package', 'cost5d.tasks': 'By task', 'cost5d.curve': 'Cash flow (cumulative)', 'cost5d.planned': 'Planned to date', 'cost5d.built': 'Built (finished tasks)', 'cost5d.running': 'In progress', 'cost5d.remaining': 'Not started',
   'cost5d.currency': 'Currency of these prices (three letters, optional)', 'cost5d.cur.set': 'Every price and cost here is in {cur}.', 'cost5d.cur.default': 'This price table has no currency: costs are shown as {cur}, the shell default. Type one above to say what they are.', 'cost5d.err.currency': 'A currency is three letters, for example USD or EUR.',
   'cost5d.csv.result': 'Export costs (CSV)', 'cost5d.err.noprices': 'Load prices first.', 'cost5d.err.notasks': 'Load tasks in the 4D schedule first.',
@@ -260,11 +260,11 @@ export function mountCost5d(pane, app) {
     S.rows = S.rows.map((x) => (x.id === id ? c.row : x));
     if (S.last) check();
   }
-  const words = () => ({ head: ['chapter', 'article', 'text', 'unit', 'qty', 'waste', 'bought', 'unit-price', 'cost', 'share'].map((k) => (k === 'unit-price' ? tr('cost5d.time.rate') : k === 'waste' ? tr('cost5d.waste') : tr('cost5d.' + k))), none: tr('cost5d.nochapter'), sub: tr('cost5d.subtotal'), total: tr('cost5d.total') });
+  const words = () => ({ head: ['chapter', 'article', 'text', 'unit', 'qty', 'waste', 'bought', 'unit-price', 'cost', 'share'].map((k) => (k === 'unit-price' ? tr('cost5d.time.rate') : k === 'waste' ? tr('cost5d.waste') : tr('cost5d.' + k))), none: tr('cost5d.nochapter'), sub: tr('cost5d.subtotal'), total: tr('cost5d.total'), byRecipe: tr('cost5d.byrecipe') });
   const qty = (x) => (Number.isFinite(x) ? Math.round(x * 10000) / 10000 : '');
   const pct = (x) => (Math.round(x * 1000) / 10) + ' %';
   function itemRow(it) {
-    return el('tr', { 'data-cost5d-line': it.id }, el('td', {}, it.id), el('td', {}, it.name), el('td', {}, it.unit),
+    return el('tr', { 'data-cost5d-line': it.id }, el('td', {}, it.id), el('td', {}, it.name, it.recipe ? el('span', { class: 'text-muted', 'data-cost5d-byrecipe': true }, ' · ' + tr('cost5d.byrecipe')) : null), el('td', {}, it.unit),
       el('td', { class: 'text-end', 'data-q': 'model' }, it.time ? '' : String(qty(it.qty))), el('td', { class: 'text-end', 'data-q': 'waste' }, it.time ? '' : pct(it.waste)), el('td', { class: 'text-end', 'data-q': 'bought' }, it.time ? '' : String(qty(it.bought))), el('td', { class: 'text-end', 'data-q': 'cost' }, money(it.cost)));
   }
   const itemHead = () => el('thead', {}, el('tr', {}, ...['article', 'text', 'unit', 'qty', 'waste', 'bought', 'cost'].map((k, i) => el('th', i > 2 ? { class: 'text-end' } : {}, tr('cost5d.' + k)))));

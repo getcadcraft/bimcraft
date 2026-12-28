@@ -10,6 +10,7 @@
  *            select(keys), selection() → keys, openSheet(id), presetSheets() → [sheet id] | null,
  *            ifc(), frame(), sheetsPdf(ids), grouping(), linked() (issue-package-ui.js) }
  */
+import { forPartyChoice } from './party-ui.js';   // MW.1639
 import { mountIssuePanel } from './issuelog/panel.js';
 import { readIssues, elementPrints, planFor, recordIssueOp, setHistoryOp, changesFor, sheetsNow, allPrints } from './issue-set.js';
 import { ModelWriter } from './model-write.js';
@@ -17,6 +18,8 @@ import { sha256Hex } from './handover-docs.js';
 import { issuePackage } from './issue-package-ui.js';   // MW.888: the issue package (zip)
 import { t } from './i18n.js';
 import { readReceipts, receiptsForIssue, pagesOf } from './sheet-sets.js';   // MW.301
+import { copyFor } from './party-copy.js';   // MW.1639
+import { stampedIfc } from './checksum/notice.js';
 
 export function mountIssues(host) {
   const box = host.root?.querySelector('[data-issuelog]')   /* its own container: [data-issues] is the BCF issues pane */;
@@ -32,6 +35,14 @@ export function mountIssues(host) {
   const empty = { format: 'cadcraft-issues', version: 1, issues: [], records: [] };
 
   const pkg = issuePackage(host);
+  let packFor = '';   // MW.1639: "For party" of the package
+  const forParty = () => {
+    const w = W(), choice = forPartyChoice(w, 'data-party-pack'), sel = choice.row?.querySelector('select');
+    if (!sel) { packFor = ''; return null; }
+    if ([...sel.options].some((o) => o.value === packFor)) sel.value = packFor; else packFor = '';
+    sel.addEventListener('change', () => { packFor = sel.value; });
+    return choice.row;
+  };
   const panel = mountIssuePanel(box, {
     t: (k, v) => t(k, v), app: 'bimcraft', canSnapshot: true,
     cls: { button: 'btn-plot btn-sm-cc', input: 'bc-input', table: 'bc-table', muted: 'bc-muted', note: 'bc-sub' },
@@ -41,7 +52,7 @@ export function mountIssues(host) {
     preset: () => host.presetSheets?.() || null,
     presetPurpose: () => { const s = stage(); return s === 'submission' ? 'submission' : s === 'tender' ? 'tender' : s === 'working-drawings' ? 'construction' : s === 'concept' ? 'concept' : s === 'close-out' ? 'record' : ''; },
     issue: (spec) => record(spec),
-    pack: { label: t('pkg.tick'), note: t('pkg.tick.note'), row: t('pkg.row'), build: (id) => pkg.build(id) },
+    pack: { label: t('pkg.tick'), note: t('pkg.tick.note'), row: t('pkg.row'), build: (id) => pkg.build(id), extra: forParty },
     changes: (id) => { const w = W(); return w ? changesFor(w, id, prints()) : null; },
     select: (guids) => host.select(keysOf(guids)),
     selection: () => guidsOf(host.selection()),
@@ -66,7 +77,9 @@ export function mountIssues(host) {
     const pr = prints();
     let snapshot = null;
     if (spec.snapshot) {
-      const bytes = await (window.bimcraftSchema?.out(e.save()) ?? e.save()), data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;   // 0.11 IFC43.2: the IFC version pick
+      const bytes = await (window.bimcraftSchema?.out(e.save()) ?? e.save()), whole = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;   // 0.11 IFC43.2: the IFC version pick
+      const data = await stampedIfc(spec.package && packFor ? copyFor({ WebIFC: e.W, api: e.api }, whole, packFor).bytes : whole);   // MW.1726: stamped before the size and hash are recorded
+        // MW.1639: a package "For party" takes its snapshot the same way
       const name = base() + '-issue-' + String(spec.code || 'A').replace(/[^A-Za-z0-9._-]/g, '_') + '.ifc';
       snapshot = { name, bytes: data.length, sha256: await sha256Hex(data) };
       host.download(name, data, 'application/x-step');
@@ -75,7 +88,7 @@ export function mountIssues(host) {
     commit(recordIssueOp(issue, pr), t('issues.undo.issue', { code: issue.code }));
     host.status(t('issues.issued', { code: issue.code, n: issue.sheets.length, revised: issue.sheets.filter((s) => s.state === 'revised').length }) + (issue.elements || !pr ? '' : ' ' + t('issues.noprints.kept')));
     if (spec.package) {
-      try { await pkg.record(issue); } catch (err) { host.status(t('pkg.err.failed', { code: issue.code, why: err?.message || String(err) }), true); }
+      try { await pkg.record(issue, packFor); } catch (err) { host.status(t('pkg.err.failed', { code: issue.code, why: err?.message || String(err) }), true); }
     }
     return issue;
   }

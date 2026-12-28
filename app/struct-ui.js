@@ -15,17 +15,19 @@
  */
 import { bulgeThrough, BULGE_MAX, wallGeom, arcLength } from './model-arcs.js';
 import { beamArcShape, mountBeamGrips } from './beam-grips-ui.js';   // MW.419   // MW.419 (read only, synced by tools/arcs)
-import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams, readBeamCuts, setBeamCuts } from './model-beams.js';
-import { FOOTING_DEFAULTS, PILE_COUNTS, PILE_KINDS, capSize, pileLayout, footingPoly, footingAt, readFootings, readPiles, placeFootings, changeFooting, removeFootings, placePiles, changePile, removePiles, columnsOntoFootings } from './model-footings.js';
+import { BEAM_DEFAULTS, readBeams, placeBeams, changeBeam, removeBeams, readBeamCuts, setBeamCuts, blockoutVolume, sectionOf } from './model-beams.js';
+import { BLOCKOUT_DEFAULTS, BLOCKOUT_MAX, blockoutBoxes } from './beam-blockouts.js';   // MW.1227
+import { FOOTING_DEFAULTS, PILE_COUNTS, PILE_KINDS, capSize, pileLayout, footingPoly, footingAt, readFootings, readPiles, placeFootings, changeFooting, removeFootings, placePiles, changePile, removePiles, columnsOntoFootings, placeStrips, STRIP_DEFAULTS, polyArea } from './model-footings.js';
 import { readColumns } from './model-columns.js';
 import { hiddenFor } from './design-options.js';   // MW.286
 import { memberSpec, sectionFamilies, sectionNames, sectionLabel, sectionRecord, memberProfiles } from './struct-types.js';
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, isMetric } from './model-units.js';
+import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 import { portalSchedule } from './portalframe-bim.js';   // 0.14 MW.393: the portal frame's columns and beams in the schedules below
 import { mountPortal } from './portalframe-ui.js';   // 0.14 MW.393: Structure > Portal frame building
 import { mountRack } from './plantsteel-bim-ui.js';   // 0.13 FX.745 P6a: Structure > Pipe rack
+import { mountBeamSystem } from './beam-system-ui.js';   // MW.1794: Structure > Beam system
 
 /** The section selects (a family, then its sizes), shared with the Column tool (model-grids-ui.js). */
 export function fillFamilies(sel, cur) {
@@ -47,7 +49,10 @@ export function mountStructure(modelUi) {
     a: null, end: null, hover: null,   // MW.419: `end` = the arc beam's second click (its end) while the third (a point on the arc) is awaited
     beam: { shape: 'line', kind: 'concrete', width: BEAM_DEFAULTS.width, depth: BEAM_DEFAULTS.depth, section: BEAM_DEFAULTS.section, top: 'level', height: BEAM_DEFAULTS.height, topOffset: 0, endRise: 0 },
     ft: { ...FOOTING_DEFAULTS, lower: true },
+    st: { ...STRIP_DEFAULTS, chain: false, under: false },   // MW.1183: the Strip footing tool
   };
+  const planOf = (f) => (f.kind === 'strip' ? f.outline || footingPoly(f) : footingPoly(f));
+  const footArea = (f) => (f.kind === 'strip' ? polyArea(planOf(f)) : f.width * f.length);
   let A = null;
   const t = (...a) => A.t(...a);
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
@@ -55,10 +60,45 @@ export function mountStructure(modelUi) {
   const levelGuid = () => A.S.data.levels.find((l) => l.id === A.S.level)?.guid;
   const levelName = (id) => A.S.data?.levels.find((l) => l.id === id)?.name || '';
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
-  const hintNow = () => hint(A.S.tool === 'footing' ? 'struct.hint.footing' : R.end ? 'struct.hint.beam3' : R.a ? 'struct.hint.beam2' : 'struct.hint.beam');
+  const hintNow = () => hint(A.S.tool === 'stripfooting' ? (R.st.under ? 'struct.hint.strip.wall' : R.a ? 'struct.hint.strip2' : 'struct.hint.strip') : A.S.tool === 'footing' ? 'struct.hint.footing' : R.end ? 'struct.hint.beam3' : R.a ? 'struct.hint.beam2' : 'struct.hint.beam');
   const pp = (poly) => poly.map((p, i) => [p[0], p[1], poly[(i + 1) % poly.length][0], poly[(i + 1) % poly.length][1]]);
   const ring = (c, r, n = 20) => { const pts = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } return pts; };
   const several = (ops) => (ed) => { let r = null; for (const o of ops) { const r2 = o(ed); r = r ? { ...r2, journal: A.mergeJournals(r.journal, r2.journal) } : r2; } return r; };
+
+  /** MW.1227: the beam's blockouts on the plan: a dashed rectangle each, at its place. */
+  const blockoutPlan = (b) => {
+    const len = b.len || 1, u = [(b.b[0] - b.a[0]) / len, (b.b[1] - b.a[1]) / len], at = (s, o) => [b.a[0] + u[0] * s - u[1] * o, b.a[1] + u[1] * s + u[0] * o];
+    return (b.blockouts || []).flatMap((o) => pp([at(o.along - o.length / 2, o.across - o.width / 2), at(o.along + o.length / 2, o.across - o.width / 2), at(o.along + o.length / 2, o.across + o.width / 2), at(o.along - o.length / 2, o.across + o.width / 2)]));
+  };
+  /** MW.1227: Properties of one beam: its volume, then Blockouts: Add, and each one's place and size with Remove. */
+  function blockoutRows(b, kit, W1) {
+    let spec = null;
+    try { spec = memberSpec(b, W1); } catch (e) { return; }
+    const list = b.blockouts || [], removed = blockoutVolume(W1, b);
+    kit.rows.push(el('dt', {}, t('struct.beam.volume')), el('dd', { 'data-mp-beamvolume': '' }, isMetric(A.units()) ? ((spec.area * b.netLen - removed) / 1e9).toFixed(3) + ' m³' : vol(spec.area * b.netLen - removed)));
+    const run = (next) => A.commit(changeBeam(b.guid, { blockouts: next }), kit.one(t('struct.beam')));
+    const why = b.bulge ? 'struct.err.beam.blockout.curved' : b.endRise ? 'struct.err.beam.blockout.sloped' : list.length >= BLOCKOUT_MAX ? 'struct.err.beam.blockout.many' : '';
+    const add = kit.button(t('struct.blockout.add'), 'data-mp-blockoutadd', () => run([...list, { ...BLOCKOUT_DEFAULTS, along: Math.round(b.len / 2) }]));
+    if (why) { add.disabled = true; add.title = t(why); }
+    kit.field(t('struct.blockouts'), add, why ? el('span', { className: 'bc-muted', 'data-mp-blockoutwhy': '' }, ' ' + t(why)) : null);
+    let boxes = [];
+    try { boxes = blockoutBoxes(b, list, sectionOf(spec)); } catch (e) { boxes = []; }
+    list.forEach((o, i) => {
+      const put = (ch) => run(list.map((x, j) => (j === i ? { ...x, ...ch } : x))), a = (k) => 'data-mp-blockout' + k;
+      const rm = kit.button(t('struct.blockout.remove'), a('remove'), () => run(list.filter((x, j) => j !== i)));
+      rm.setAttribute('data-mp-blockoutn', String(i));
+      kit.field(t('struct.blockout.n', { n: i + 1 }), rm, !boxes[i] && !why ? el('span', { className: 'bc-muted', 'data-mp-blockoutnothing': '' }, ' ' + t('struct.blockout.nothing')) : null);
+      const len = (key, label, opts) => { const inp = kit.lenInput(o[key], a(key), (mm) => put({ [key]: mm }), opts); inp.setAttribute('data-mp-blockoutn', String(i)); kit.field(t(label), inp); };
+      len('along', 'struct.blockout.along', { any: true });
+      len('length', 'struct.blockout.length', { min: 10 });
+      len('width', 'struct.blockout.width', { min: 10 });
+      const mode = kit.select([['through', t('struct.blockout.depth.through')], ['typed', t('struct.blockout.depth.typed')]], o.depth > 0 ? 'typed' : 'through', a('mode'), (v) => put({ depth: v === 'typed' ? Math.round(spec.depth / 2) : 0, down: 0 }));
+      mode.setAttribute('data-mp-blockoutn', String(i));
+      kit.field(t('struct.blockout.depth'), mode);
+      if (o.depth > 0) { len('depth', 'struct.blockout.deep', { min: 10 }); len('down', 'struct.blockout.down', { allowZero: true, min: 0 }); }
+      len('across', 'struct.blockout.across', { any: true });
+    });
+  }
 
   function read() {
     const ed = A.ed();
@@ -113,7 +153,7 @@ export function mountStructure(modelUi) {
       kind.dataset.bound = '1';
       kind.addEventListener('change', () => { R.beam.kind = kind.value; bindRows(); A.drawOverlay(); });
       q('[data-beam-shape]')?.addEventListener('change', (e) => { R.beam.shape = e.target.value === 'arc' ? 'arc' : 'line'; R.a = null; R.end = null; hintNow(); bindRows(); A.drawOverlay(); });
-      const len = (sel, obj, key, min, any = false) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && (any || mm >= min)) obj[key] = mm; else A.host.status(t('model.err.length'), true); i.value = L(obj[key]); if (obj === R.ft && (key === 'pileDia' || key === 'pileSpacing')) capAuto(); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); };
+      const len = (sel, obj, key, min, any = false) => { const i = q(sel); i?.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (Number.isFinite(mm) && (any || mm >= min)) obj[key] = mm; else A.host.status(lenWhy(t), true); i.value = L(obj[key]); if (obj === R.ft && (key === 'pileDia' || key === 'pileSpacing')) capAuto(); bindRows(); A.drawOverlay(); }); i?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } }); };
       len('[data-beam-width]', R.beam, 'width', 10); len('[data-beam-depth]', R.beam, 'depth', 10); len('[data-beam-height]', R.beam, 'height', 0, true); len('[data-beam-offset]', R.beam, 'topOffset', 0, true); len('[data-beam-rise]', R.beam, 'endRise', 0, true);
       q('[data-beam-family]')?.addEventListener('change', (e) => { R.beam.section = firstOf(e.target.value); bindRows(); A.drawOverlay(); });
       q('[data-beam-section]')?.addEventListener('change', (e) => { R.beam.section = e.target.value; A.drawOverlay(); });
@@ -128,6 +168,10 @@ export function mountStructure(modelUi) {
       q('[data-ft-lower]')?.addEventListener('change', (e) => { R.ft.lower = e.target.checked; });
       q('[data-ft-cols]')?.addEventListener('click', () => underColumns());
       q('[data-ft-onto]')?.addEventListener('click', () => A.commit(columnsOntoFootings(levelGuid()), { label: t('model.col'), verb: t('model.verb.changed') }));
+      // MW.1183: strip footings
+      len('[data-st-width]', R.st, 'width', 100); len('[data-st-thick]', R.st, 'thickness', 50); len('[data-st-top]', R.st, 'top', 0, true);
+      q('[data-st-chain]')?.addEventListener('change', (e) => { R.st.chain = e.target.checked; });
+      q('[data-st-under]')?.addEventListener('change', (e) => { R.st.under = e.target.checked; R.a = null; hintNow(); A.drawOverlay(); });
     }
     const set = (sel, v) => { const i = q(sel); if (i && document.activeElement !== i) i.value = v; };
     const show = (sel, on) => { const i = q(sel); const lab = i?.closest('label') || i; if (lab) lab.hidden = !on; };
@@ -161,7 +205,40 @@ export function mountStructure(modelUi) {
     show('[data-ft-width]', !pile); show('[data-ft-length]', !pile); show('[data-ft-thick]', !pile);
     show('[data-ft-piles]', cap); show('[data-ft-pilespace]', cap); show('[data-ft-piledia]', cap || pile); show('[data-ft-pilelen]', cap || pile); show('[data-ft-pilekind]', cap || pile);
     show('[data-ft-lower]', true);
+    set('[data-st-width]', L(R.st.width)); set('[data-st-thick]', L(R.st.thickness)); set('[data-st-top]', L(R.st.top));
+    const sc = q('[data-st-chain]'); if (sc) sc.checked = R.st.chain;
+    const su = q('[data-st-under]'); if (su) su.checked = R.st.under;
   }
+  // ---- MW.1183: strip footings ----
+  function placeStrip(a, b) {
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < R.st.width) { A.host.status(t('struct.err.strip.short'), true); return false; }
+    A.commit(placeStrips({ storey: levelGuid(), segs: [{ a, b }], width: R.st.width, thickness: R.st.thickness, top: R.st.top }), { label: t('struct.ft.strip'), verb: t('model.verb.drew') });
+    return true;
+  }
+  /** The straight wall under p (its thickness + 8 px). */
+  function wallUnder(p) {
+    let best = null;
+    for (const w of A.wallsHere()) {
+      if (w.bulge) continue;
+      const u = [(w.b[0] - w.a[0]) / w.len, (w.b[1] - w.a[1]) / w.len], s = (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], d = Math.abs((p[0] - w.a[0]) * -u[1] + (p[1] - w.a[1]) * u[0]);
+      const off = Math.max(0, d - w.t / 2);
+      if (s >= 0 && s <= w.len && off <= A.pv().pxToMm(8) && (!best || off < best.off)) best = { off, w };
+    }
+    return best?.w || null;
+  }
+  function stripClick(p, e) {
+    if (R.st.under) {
+      const w = wallUnder(p);
+      if (!w) { A.host.status(t('struct.strip.nowall'), true); return; }
+      if (placeStrip([w.a[0], w.a[1]], [w.b[0], w.b[1]])) A.host.status(t('struct.strip.under.done'));
+      return;
+    }
+    if (!R.a) { R.a = A.snapAt(p, e).p; hintNow(); return; }
+    const a = R.a, b = A.snapFrom(p, e, a).p;
+    if (!placeStrip(a, b)) return;   // the first point stays for another try
+    R.a = R.st.chain ? b : null; hintNow();
+  }
+
   /** A pile cap's size follows its piles (150 mm of concrete round them). */
   function capAuto() { if (R.ft.kind !== 'pilecap') return; const s = capSize(R.ft.piles || 4, R.ft.pileSpacing, R.ft.pileDia); R.ft.width = s.width; R.ft.length = s.length; if (R.ft.thickness < 600) R.ft.thickness = 900; }
 
@@ -180,7 +257,7 @@ export function mountStructure(modelUi) {
     try { gone = hiddenFor(wr, {}, {}); } catch (e) { gone = new Set(); }   // MW.286: the members of an option that is not primary are not counted
     const kept = (list) => (gone.size ? list.filter((x) => !gone.has(x.guid)) : list);
     const members = (list, lenOf, ready = []) => {   // ready: rows that carry their section already (portal frame pieces)
-      const rows = byType([...list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), ...ready], (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x); r.len += l; r.vol += x._s.area * l; r.kg += x._s.mass * l / 1000; });
+      const rows = byType([...list.map((x) => ({ x, s: safe(x) })).filter((q) => q.s).map(({ x, s }) => ({ ...x, _s: s })), ...ready], (x) => x.typeName || x._s.name, (r, x) => { const l = lenOf(x), v = x._s.area * l - (x.blockouts?.length ? blockoutVolume(wr, x) : 0); r.len += l; r.vol += v; r.kg += x._s.mass * (x._s.area > 0 ? v / x._s.area : l) / 1000; });   // MW.1227: less what blockouts take out
       return {
         head: [t('struct.sch.type'), t('struct.sch.material'), t('model.sch.count.h'), t('struct.sch.length'), t('struct.sch.volume'), t('struct.sch.weight')],
         rows: rows.map((r) => [r.name, matWord(r.first._s.material), String(r.n), L(r.len), vol(r.vol), mass(r.kg)]),
@@ -191,7 +268,7 @@ export function mountStructure(modelUi) {
     };
     const oneOf = (r, f) => (r.all.every((x) => Math.abs(f(x) - f(r.first)) < 0.5) ? L(f(r.first)) : t('model.prop.mixed'));   // a type's rows that differ say so
     const fr = [
-      ...byType(kept(R.foots), (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += f.width * f.length * f.thickness; }).map((r) => ({ ...r, kind: t(r.first.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad'), size: L(r.first.width) + ' × ' + L(r.first.length) + ' × ' + L(r.first.thickness), top: oneOf(r, (f) => f.top) })),
+      ...byType(kept(R.foots), (f) => f.typeName || t('struct.ft.' + f.kind), (r, f) => { r.vol += footArea(f) * f.thickness; r.len += f.kind === 'strip' ? f.length : 0; }).map((r) => ({ ...r, kind: t('struct.ft.' + r.first.kind), size: r.first.kind === 'strip' ? L(r.first.width) + ' × ' + L(r.first.thickness) + ', ' + t('struct.strip.total', { len: L(r.len) }) : L(r.first.width) + ' × ' + L(r.first.length) + ' × ' + L(r.first.thickness), top: oneOf(r, (f) => f.top) })),
       ...byType(kept(R.piles), (p) => p.typeName || t('struct.pile'), (r, p) => { r.vol += Math.PI * (p.diameter / 2) ** 2 * p.length; }).map((r) => ({ ...r, kind: t('struct.pile'), size: '⌀ ' + L(r.first.diameter) + (r.all.every((p) => Math.abs(p.length - r.first.length) < 0.5) ? ' × ' + L(r.first.length) : ''), top: oneOf(r, (p) => p.top) })),
     ];
     const footings = {
@@ -206,13 +283,14 @@ export function mountStructure(modelUi) {
   }
 
   A = modelUi.extend({
-    tools: ['beam', 'footing'],
-    hint: (name) => (name === 'footing' ? 'struct.hint.footing' : 'struct.hint.beam'),
+    tools: ['beam', 'footing', 'stripfooting'],
+    hint: (name) => (name === 'footing' ? 'struct.hint.footing' : name === 'stripfooting' ? (R.st.under ? 'struct.hint.strip.wall' : 'struct.hint.strip') : 'struct.hint.beam'),
     typed: () => false,
     classes: /^Ifc(Beam|Footing|Pile)$/,
     // 0.12.2 FX.718: column centres (and corners) are in every tool's snap list now (snap-feats-ui.js); no beam / footing-only list any more
-    move(p, e) { R.hover = (A.S.tool === 'beam' && R.a && !R.end ? A.snapFrom(p, e, R.a) : A.snapAt(p, e)).p; },
+    move(p, e) { R.hover = ((A.S.tool === 'beam' || A.S.tool === 'stripfooting') && R.a && !R.end ? A.snapFrom(p, e, R.a) : A.snapAt(p, e)).p; if (A.S.tool === 'stripfooting' && R.st.under) R.hover = p; },
     click(p, e) {
+      if (A.S.tool === 'stripfooting') { stripClick(p, e); return; }
       if (A.S.tool === 'footing') { placeAt([A.snapAt(p, e).p]); return; }
       if (!R.a) { R.a = A.snapAt(p, e).p; hintNow(); return; }
       if (R.beam.shape === 'arc') {   // MW.419: start, end, then a point the beam passes through
@@ -232,7 +310,7 @@ export function mountStructure(modelUi) {
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 100) { A.host.status(t('struct.err.beam.short'), true); return; }
       A.commit(placeBeams({ storey: levelGuid(), segs: [{ a, b }], ...beamSpec() }), { label: t('struct.beam'), verb: t('model.verb.drew') });
     },
-    escape() { if (A.S.tool !== 'beam' || !R.a) return false; R.a = null; R.end = null; hintNow(); A.drawOverlay(); return true; },
+    escape() { if ((A.S.tool !== 'beam' && A.S.tool !== 'stripfooting') || !R.a) return false; R.a = null; R.end = null; hintNow(); A.drawOverlay(); return true; },
     toolChanged() { R.a = null; R.end = null; R.hover = null; bindRows(); if (A.S.on) A.buildScene(); },
     refresh() { read(); bindRows(); },
     scene(scene) {
@@ -248,11 +326,11 @@ export function mountStructure(modelUi) {
         }
         for (const [from, l] of b.pieces) {
           const p = at(from), q = at(from + l), poly = beamPoly(p, q, b.width);
-          scene.symbols.push({ key: k + b.id, dashed: pp(poly), thin: [[p[0], p[1], q[0], q[1]], ...(b.endRise ? riseArrow(b) : [])], poly, roof: A.S.tool !== 'beam' });
+          scene.symbols.push({ key: k + b.id, dashed: [...pp(poly), ...(from === b.pieces[0][0] ? blockoutPlan(b) : [])], thin: [[p[0], p[1], q[0], q[1]], ...(b.endRise ? riseArrow(b) : [])], poly, roof: A.S.tool !== 'beam' });   // MW.1227: with its blockouts
         }
       }
       if (A.S.kind === 'rcp') return;
-      for (const f of R.foots) { if (f.storey !== A.S.level) continue; const poly = footingPoly(f); scene.symbols.push({ key: k + f.id, dashed: pp(poly), poly, roof: A.S.tool !== 'footing' }); }
+      for (const f of R.foots) { if (f.storey !== A.S.level) continue; const poly = planOf(f); scene.symbols.push({ key: k + f.id, dashed: pp(poly), poly, roof: A.S.tool !== 'footing' && A.S.tool !== 'stripfooting' }); }
       for (const p of R.piles) { if (p.storey !== A.S.level) continue; const poly = ring(p.at, p.diameter / 2); scene.symbols.push({ key: k + p.id, dashed: pp(poly), poly, roof: A.S.tool !== 'footing' }); }
     },
     overlay(o) {
@@ -271,6 +349,17 @@ export function mountStructure(modelUi) {
           o.points.push(R.a);
           o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1])) };
         }
+      } else if (A.S.tool === 'stripfooting' && R.hover) {
+        const w = R.st.under ? wallUnder(R.hover) : null;
+        if (w) o.walls.push(beamPoly(w.a, w.b, R.st.width));
+        else if (!R.st.under) {
+          o.snap = A.snapAt(R.hover, null);
+          if (R.a && Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1]) > 1) {
+            o.walls.push(beamPoly(R.a, R.hover, R.st.width));
+            o.points.push(R.a);
+            o.hud = { p: R.hover, text: L(Math.hypot(R.hover[0] - R.a[0], R.hover[1] - R.a[1])) };
+          }
+        }
       } else if (A.S.tool === 'footing' && R.hover) {
         const f = R.ft, p = R.hover;
         if (f.kind === 'pile') o.walls.push(ring(p, f.pileDia / 2));
@@ -288,9 +377,10 @@ export function mountStructure(modelUi) {
     pick(key) {
       const k = A.kb();
       const b = R.beams.find((x) => k + x.id === key);
+      if (b?.systemPart) return null;   // MW.1794: picks its beam system (beam-system-ui.js)
       if (b) return { kind: 'beam', guid: b.guid, label: t('struct.beam') };
       const f = R.foots.find((x) => k + x.id === key);
-      if (f) return { kind: 'footing', guid: f.guid, label: t(f.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad') };
+      if (f) return { kind: 'footing', guid: f.guid, label: t('struct.ft.' + f.kind) };
       const p = R.piles.find((x) => k + x.id === key);
       if (p) return { kind: 'pile', guid: p.guid, label: t('struct.pile') };
       return null;
@@ -351,14 +441,26 @@ export function mountStructure(modelUi) {
             (v) => { if (v) run({ [key]: v === 'auto' ? '' : v }); }));
         }
         if (one && Math.abs(b0.netLen - b0.len) > 0.5) kit.rows.push(el('dt', {}, t('struct.cuts.centers')), el('dd', { 'data-mp-beamcenters': '' }, L(b0.len)));
-        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, L(b0.netLen))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); }
+        if (one) { kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-beamlen': '' }, L(b0.netLen))); kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-beamtype': '' }, b0.typeName)); blockoutRows(b0, kit, W()); }
         return { title };
       }
       if (kind === 'footing') {
         const fs = items.map((x) => R.foots.find((f) => f.guid === x.guid)).filter(Boolean);
         if (!fs.length) return null;
-        const f0 = fs[0], word = t(f0.kind === 'pilecap' ? 'struct.ft.pilecap' : 'struct.ft.pad');
+        const f0 = fs[0], word = t('struct.ft.' + f0.kind);
         const run = (chOf) => A.commit(several(fs.map((f) => changeFooting(f.guid, typeof chOf === 'function' ? chOf(f) : chOf))), kit.one(word));
+        if (fs.some((f) => f.kind === 'strip')) {   // MW.1183: width, thickness and top; a strip has no kind, piles or turn of its own
+          kit.field(t('model.col.width'), kit.lenInput(mixed(fs, (f) => f.width), 'data-mp-ftwidth', (mm) => run({ width: mm }), { min: 100 }));
+          kit.field(t('model.prop.thickness'), kit.lenInput(mixed(fs, (f) => f.thickness), 'data-mp-ftthick', (mm) => run({ thickness: mm }), { min: 50 }));
+          kit.field(t('struct.ft.top'), kit.lenInput(mixed(fs, (f) => f.top), 'data-mp-fttop', (mm) => run({ top: mm }), { any: true }));
+          const strips = fs.filter((f) => f.kind === 'strip');
+          if (strips.length === fs.length) {
+            kit.rows.push(el('dt', {}, t('model.prop.length')), el('dd', { 'data-mp-ftlen': '' }, L(strips.reduce((s, f) => s + f.length, 0))));
+            kit.rows.push(el('dt', {}, t('struct.beam.volume')), el('dd', { 'data-mp-ftvolume': '' }, vol(strips.reduce((s, f) => s + footArea(f) * f.thickness, 0))));
+          }
+          if (one) kit.rows.push(el('dt', {}, t('struct.sch.type')), el('dd', { 'data-mp-fttype': '' }, f0.typeName));
+          return { title: one ? word : t('model.elements', { n: fs.length }) };
+        }
         const sameK = same(fs, (f) => f.kind);
         kit.field(t('struct.ft.kind'), kit.select(opts([['pad', t('struct.ft.pad')], ['pilecap', t('struct.ft.pilecap')]], sameK), sameK ? f0.kind : '', 'data-mp-ftkind', (v) => {
           // a pad made a pile cap: four piles to start with, and the cap grows to cover them (150 mm of concrete round them), at least 900 thick
@@ -420,6 +522,7 @@ export function mountStructure(modelUi) {
   mountBeamGrips(modelUi, R);   // MW.419: grips on a picked beam (beam-grips-ui.js)
   mountPortal(A, modelUi);   // 0.14 MW.393: the Portal frame building button (portalframe-ui.js)
   mountRack(A);   // 0.13 FX.745 P6a: the Pipe rack button beside Footing (plantsteel-bim-ui.js)
+  mountBeamSystem(modelUi, { state: R.beam, spec: beamSpec, sync: bindRows });   // MW.1794: the Beam system tool shares the Beam tool's beam type
   if (typeof window !== 'undefined') window.bimcraftStructure = { ...(window.bimcraftStructure || {}), state: R, api: A };   // for tests
   return { state: R };
 }

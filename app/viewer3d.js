@@ -9,7 +9,7 @@
  *   v.setModel(model);  v.view('iso');  v.setStoreyVisible(id, false);  v.select(id);
  *   v.setModel(model, { keepCamera: true })   reload after an edit without moving the camera
  *   v.placing = { move(pt|null, e), click(pt, e) }   while set, the pointer hits the plane y = v.placeY instead of picking
- *   v.setExplode({ pct, gap, walls, wallOut }|null)   0.14 MW.346 exploded view: storeys, roof and outer walls drawn apart (explode.js); the model is not changed
+ *   v.setExplode({ pct, gap, walls, wallOut, by, dir, off }|null)   0.14 MW.346 exploded view: storeys, roof and outer walls drawn apart (explode.js); the model is not changed
  *   v.setGhost(corners|null)                  a see-through box (8 viewer-space corners) where an item would go
  *   v.setSection({ axis, offset, flip }|null) section plane (three.js clipping planes); picking skips the cut-away side
  *   v.setSection({ axis: 'box', box } | { axis: 'box', cells })   section box, or a free-form volume (0.5 WL.1:
@@ -45,20 +45,27 @@
 import { isGlowRgb } from './coves-shape.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies } from './viewer-instances.js';   // MW.962
+import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies, thinCopy } from './viewer-instances.js';   // MW.962
+import { watchMotion, skipPixels } from './view-motion.js';   // MW.963
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
 import { KEY_SPAN } from './ifc-model.js';
 import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
 import { BvhWorkers } from './bvh-build.js';   // picking trees built off the page's thread
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
-import { normSpec, storeySteps, explodeOffset, topContentStep } from './explode.js';   // 0.14 MW.346 exploded view
+import { normSpec, storeySteps, explodeOffset, topContentStep, cut } from './explode.js';   // 0.14 MW.346 exploded view
+import { tradeOffsets } from './explode-trade.js';   // 0.16 MW.1563: pulled apart by trade
 import { onMouse } from './input-mouse.js';
 import { cleanLook, cleanTime, moodOfTime, moodLight, sunAt, sunDir, DEFAULT_TIME, TRI_BUDGET, PASS_LOOKS } from './looks3d.js';
-import { safe as safeGfx, contextParams, noteLoss, PIXEL_RATIO } from './gfx-safe.js';   // MW.1058 safe graphics
+import { safe as safeGfx, noteLoss, begin as gfxBegin, drawn as gfxDrawn, renderer as gfxRenderer, light as gfxLight, PIXEL_RATIO } from './gfx-safe.js';   // MW.1058 safe graphics
+import { LAMP_BUDGET, LampPool, cleanLampMode, cleanFog, litOf, modeActive, chooseLamps, useSwitch, useFitting, fogRange } from './view-lamps.js';   // MW.1767 fittings, switches, flashlight, fog
+import { lampCandela } from './render/looks.js';
+import { screenStep } from './view-render.js';   // MW.1789
 import { LookPass } from './looks3d-pass.js';   // 0.14 MW.353 looks and moods
 import { levelHit } from './plane-pick.js';   // MW.481: the ray to the level's plane, refused when level with it
 import { footprint, buildDoor, doorMotion, doorState, leafIndex, PASS } from './walk-doors.js';   // MW.70
+import { createHand, useDoor, stepHand, handleOnMesh, handlePoint, motionOf, REACH_NEAR } from './walk-hands.js';   // MW.1599
+import { makeArm, placeOwnArm, dropArm } from './walk-figures.js';
 import { wheelPixels, rollFor, addRoll, rollTake, zoomedFov, wheelMode } from './walk-wheel.js';   // GH.3   // 0.5 IP.1: the input profile's buttons and wheel
 
 const CLIP_EPS = 0.0005;   // m: section planes sit this far outside the kept part (setClip)
@@ -84,6 +91,19 @@ function setBounds(geo, p) {
   geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
 }
 
+/** A cell's words, drawn over its centre so they read from any side. */
+function cellLabel(c) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), font = '600 40px system-ui, sans-serif';
+  g.font = font; cv.width = Math.ceil(g.measureText(c.label).width) + 24; cv.height = 56;
+  g.font = font; g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); g.strokeStyle = c.color; g.lineWidth = 6; g.strokeRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#14181f'; g.textBaseline = 'middle'; g.fillText(c.label, 12, 30);
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, sizeAttenuation: false }));
+  s.position.set(...[0, 1, 2].map((k) => c.pts.reduce((a, p) => a + p[k], 0) / c.pts.length));
+  s.scale.set((cv.width / cv.height) * 0.028, 0.028, 1); s.center.set(0.5, -0.4); s.renderOrder = 10;
+  return s;
+}
+
 export class Viewer3D {
   constructor(canvas, { onPick = () => {}, onContext = null } = {}) {
     this.canvas = canvas;
@@ -92,8 +112,10 @@ export class Viewer3D {
     // stencil: filled cut faces (0.4 B5). Clipping is per material (localClippingEnabled): every material shares
     // `this.clip` (the section's planes), so the capping passes can be clipped by one plane only.
     // MW.1058 safe graphics (gfx-safe.js, read once at load): the plainest context, pixel ratio 1, no shadows, Look and Mood held plain
+    gfxBegin();
+    this.renderer = gfxRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true }, (p) => new THREE.WebGLRenderer(p));   // MW.1618
     this.safe = safeGfx().on;
-    this.renderer = new THREE.WebGLRenderer(contextParams({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true }));
+    this.light = gfxLight();   // MW.1785: Light graphics: no smoothing, pixel ratio 1, no shadows; looks, moods and lamps stay
     // a lost drawing surface is counted (the second one offers the safe start); three.js's own handler keeps today's behavior
     canvas.addEventListener('webglcontextlost', () => { const n = noteLoss(); try { this.onContextLost?.(n); } catch (e) { console.error(e); } });
     this.renderer.localClippingEnabled = true;
@@ -104,7 +126,7 @@ export class Viewer3D {
     this.capsOn = true;
     this.sectionTurn = 0;
     this.viewTurn = 0;
-    this.renderer.setPixelRatio(this.safe ? PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.safe || this.light ? PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10000);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -130,7 +152,8 @@ export class Viewer3D {
     }, { capture: true, passive: false });
     // GH.3: while walking OrbitControls is off and leaves the wheel alone; Walk takes it (after the turned-round copy above)
     canvas.addEventListener('wheel', (e) => this.walkWheel(e), { passive: false });
-    this.controls.addEventListener('change', () => this.render());
+    this.motion = watchMotion({ rest: () => this.rested() });   // MW.963: draw() leaves tiny copies out while the view moves
+    this.controls.addEventListener('change', () => { this.motion.moved(); this.render(); });
     this.controls.addEventListener('start', () => this.onUserMove?.());   // e.g. stop a view-cube turn
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2);
@@ -140,13 +163,18 @@ export class Viewer3D {
     this.scene.add(sun);
     this.sun = sun;
     this.look = 'shaded'; this.time = DEFAULT_TIME; this.place = null; this.doy = null; this.moving = false; this.pass = null;   // 0.14 MW.353: look and mood of the view
+    this.soft = false; this.walkMoving = false;   // MW.1805: Soft shading (per view); Walk's own moving mark
     this.controls.addEventListener('start', () => { this.moving = true; });
-    this.controls.addEventListener('end', () => { this.moving = false; if (this.look !== 'shaded') this.render(); });
+    this.controls.addEventListener('end', () => { this.moving = false; if (this.look !== 'shaded' || this.soft) this.render(); });
+
+    // MW.1767: the fittings' light (view-lamps.js). lampSource (set by ifc-open-ui.js) reads the model; visit = what was switched by hand this visit.
+    this.lampMode = 'night'; this.fogMode = 'off'; this.flashOn = false; this.visit = new Map(); this.lampSource = null; this.lampData = null; this.lampPool = null;
 
     this.root = new THREE.Group();
     this.scene.add(this.root);
     this.shifts = new WeakMap();   // 0.14 MW.346: batch → [dx, dy, dz] the exploded view draws it at
     this.explode = null;
+    this.tradeMaps = new WeakMap();   // MW.1563: model → Map(key → trade)
     this.layers = new Map();       // model index → { group, meshes, edges, spaceMeshes, batches, storeyGroups, box }
     this.matrices = new Map();     // model index → placement (kept over rebuilds)
     this.hiddenModels = new Set();
@@ -300,6 +328,8 @@ export class Viewer3D {
    */
   setModel(model, { keepCamera = false, add = false } = {}) {
     if (!add) this.previewEnd();
+    this.tradeMaps.delete(model);   // MW.1563: an edit may have changed an element's trade
+    this.lampData = null; this.lampPool?.dirty(); if (!keepCamera && !add) this.visit.clear();   // MW.1767: the fittings are read again; a new file forgets the switches
     const cam = (keepCamera || add) && !this.box.isEmpty() ? { p: this.camera.position.clone(), t: this.controls.target.clone() } : null;
     const mi = Math.floor((model.keyBase || 0) / KEY_SPAN);
     this.select(null);
@@ -330,6 +360,7 @@ export class Viewer3D {
     if (this.explode) this.setExplode(this.explode);   // 0.14 MW.346: a rebuild keeps the exploded view
     if (cam) { this.camera.position.copy(cam.p); this.controls.target.copy(cam.t); this.controls.update(); this.render(); }
     else this.view('iso');
+    if (typeof window !== 'undefined') window.dispatchEvent?.(new Event('bimcraft-model-shown'));   // MW.1704: the Services view reads the model again
   }
 
   /** One batch of a layer as a merged mesh (`again`: a batch of copies being flattened, already listed). */
@@ -386,6 +417,7 @@ export class Viewer3D {
         ]);
         lines.userData.edges = b.lines;
         host.add(lines);
+        mesh.userData.lines = lines;
         L.markerLines.push(lines);
       } else if (b.space) {
         L.spaceMeshes.push(mesh);
@@ -405,6 +437,7 @@ export class Viewer3D {
           lines.userData.edges = ed;
           lines.visible = this.edgesOn;
           host.add(lines);
+          mesh.userData.lines = lines;
           L.edges.push(lines);
           (L.edgeJobs ||= []).push({ lines, b });
         }
@@ -558,11 +591,13 @@ export class Viewer3D {
     if (!L) return;
     this.select([...this.selection].filter((k) => Math.floor(k / KEY_SPAN) !== mi));
     this.disposeLayer(L);
+    this.lampData = null;
     this.layers.delete(mi);
     this.matrices.delete(mi);
     this.hiddenModels.delete(mi);
     this.relist();
     if (this.clip.length) this.updateCaps(); else this.render();
+    if (typeof window !== 'undefined') window.dispatchEvent?.(new Event('bimcraft-model-shown'));   // MW.1704
   }
   /**
    * MW.622: a model drawn see-through: pct 0 = as drawn, 1-100 = that share see-through (a linked model's look in the 3D view). The model's own
@@ -590,12 +625,14 @@ export class Viewer3D {
     if (on) this.hiddenModels.delete(mi); else this.hiddenModels.add(mi);
     const L = this.layers.get(mi);
     if (L) L.group.visible = on;
+    this.lampData = null; this.lampPool?.dirty();
     this.relist();
     this.select([...this.selection].filter((k) => on || Math.floor(k / KEY_SPAN) !== mi));
   }
   /** A model's placement in the scene: a column-major 4 × 4 (viewer space), kept over rebuilds. */
   setModelMatrix(mi, m) {
     this.matrices.set(mi, [...m]);
+    this.lampData = null; this.lampPool?.dirty();
     const L = this.layers.get(mi);
     if (L) { L.group.matrix.fromArray(m); L.group.matrixWorldNeedsUpdate = true; }
     this.relist();
@@ -719,6 +756,71 @@ export class Viewer3D {
     this.render();
   }
 
+  /** Flat coloured cells shown over the model (an add-on's result at one height; never picked): [{ color, pts: 4 corners in viewer space }], or null / [] to remove them. FX.1355 */
+  setZoneCells(list, layer = 'zones') {
+    const layers = (this.cellLayers ||= new Map());
+    // a layer name clears itself and its "name:…" parts
+    for (const [key, group] of layers) if (key === layer || (!list?.length && key.startsWith(layer + ':'))) { group.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); group.removeFromParent(); layers.delete(key); }
+    if (list?.length) {
+      const group = new THREE.Group();
+      const by = new Map();
+      for (const c of list) { let a = by.get(c.color); if (!a) by.set(c.color, a = []); for (const i of [0, 1, 2, 0, 2, 3]) a.push(...c.pts[i]); }
+      for (const [color, a] of by) {
+        const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(a, 3)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+        mesh.renderOrder = 9;
+        group.add(mesh);
+      }
+      for (const c of list) if (c.label) group.add(cellLabel(c));
+      this.scene.add(group);
+      layers.set(layer, group);
+    }
+    this.render();
+  }
+
+  /**
+   * Moving air (FX.1355): paths [[x, y, z (viewer space), speed m/s, t seconds from the start]…] drawn faintly, with dots that travel along them in real time;
+   * null / [] removes them. Never picked. The animation runs only while a layer is shown.
+   */
+  setFlowPaths(paths, layer = 'flow') {
+    const flows = (this.flowLayers ||= new Map());
+    const old = flows.get(layer);
+    if (old) { old.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); old.group.removeFromParent(); flows.delete(layer); }
+    if (paths?.length) {
+      const group = new THREE.Group(), seg = [], col = [];
+      const top = Math.max(0.05, ...paths.flatMap((p) => p.map((q) => q[3])));
+      const hue = (s) => new THREE.Color().setHSL(0.62 * (1 - Math.min(1, s / top)), 0.85, 0.5);
+      for (const p of paths) for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; seg.push(a[0], a[1], a[2], b[0], b[1], b[2]); for (const q of [a, b]) { const k = hue(q[3]); col.push(k.r, k.g, k.b); } }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false }));
+      const each = 3, dg = new THREE.BufferGeometry();
+      dg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(paths.length * each * 3), 3)); dg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(paths.length * each * 3), 3));
+      const dots = new THREE.Points(dg, new THREE.PointsMaterial({ vertexColors: true, size: 6, sizeAttenuation: false, depthTest: false, depthWrite: false }));
+      lines.renderOrder = 9; dots.renderOrder = 10; lines.frustumCulled = dots.frustumCulled = false;
+      group.add(lines, dots); this.scene.add(group);
+      flows.set(layer, { group, dots, paths, each, hue, start: performance.now() });
+      this._flowStep(performance.now());
+      if (!this._flowRaf) { const tick = (now) => { this._flowRaf = 0; if (!this.flowLayers.size) return; this._flowStep(now); this.draw(); this._flowRaf = requestAnimationFrame(tick); }; this._flowRaf = requestAnimationFrame(tick); }
+    }
+    this.render();
+  }
+
+  _flowStep(now) {
+    for (const f of this.flowLayers.values()) {
+      const pos = f.dots.geometry.attributes.position, col = f.dots.geometry.attributes.color;
+      f.paths.forEach((p, n) => {
+        const total = p[p.length - 1][4] || 1;
+        for (let d = 0; d < f.each; d++) {
+          const t = ((now - f.start) / 1000 + total * d / f.each) % total;
+          let i = 1; while (i < p.length - 1 && p[i][4] < t) i++;
+          const a = p[i - 1], b = p[i], u = Math.min(1, Math.max(0, (t - a[4]) / ((b[4] - a[4]) || 1))), k = n * f.each + d, c = f.hue(a[3]);
+          pos.setXYZ(k, a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+          col.setXYZ(k, c.r, c.g, c.b);
+        }
+      });
+      pos.needsUpdate = col.needsUpdate = true;
+    }
+  }
+
   /** Ghost box: 8 corners [x,y,z] in viewer space (bottom 0-3, top 4-7), or null to remove it. */
   setGhost(c) {
     if (!c) {
@@ -754,11 +856,14 @@ export class Viewer3D {
     const s = spec ? normSpec(spec) : null;
     this.explode = s && s.pct > 0 ? s : null;
     if (this.explode) this.flatten();
+    const byTrade = this.explode?.by === 'trade';
+    if (byTrade) this.splitByTrade();
     this.shifts = new WeakMap();
     this._secBox = null;
     for (const L of this.layers.values()) {
       const steps = storeySteps(L.model.storeys), top = topContentStep(steps, L.batches);
-      const move = !!this.explode && !L.model.still;   // a linked model stays in place
+      const move = !!this.explode && !byTrade && !L.model.still;   // a linked model stays in place
+      for (const m of L._meshes) { m.position.set(0, 0, 0); m.userData.lines?.position.set(0, 0, 0); }
       const put = (g, o) => { g.position.set(o[0], o[1], o[2]); g.updateMatrix(); };
       for (const [sid, g] of L.storeyGroups) {
         const k = steps.get(sid), o = move ? explodeOffset(k, null, top, s) : [0, 0, 0];
@@ -773,11 +878,79 @@ export class Viewer3D {
         }
       }
     }
+    if (byTrade) this.moveByTrade(s);
     this.root.updateMatrixWorld(true);
     if (this.clip.length) this.updateCaps();
     if (this.selection?.size) this.select([...this.selection]);   // the highlight sits on the moved element
     else this.render();
     this.onExplode?.(this.explode);
+  }
+
+  /** MW.1563: the trade of every element of a model (read once per model; IfcModel.readTrades). */
+  tradeMap(model) {
+    let map = this.tradeMaps.get(model);
+    if (!map) { map = model.readTrades?.() || new Map(); this.tradeMaps.set(model, map); }
+    return map;
+  }
+  /** Map(key → trade) over every element the 3D view draws (spaces are rooms, not elements). */
+  tradeKeys() {
+    const out = new Map();
+    for (const L of this.layers.values()) {
+      const map = this.tradeMap(L.model);
+      for (const b of [...L.batches, ...L.markers]) if (!b.space) for (const k of b.elems.ids) out.set(k, map.get(k) || 'other');
+    }
+    return out;
+  }
+  /** Give every batch one trade: a batch that mixes them is cut, as the roof and outer walls are (explode.js). */
+  splitByTrade() {
+    let did = false;
+    for (const L of this.layers.values()) {
+      const map = this.tradeMap(L.model);
+      for (const m of [...L._meshes]) {
+        const b = m.userData.batch;
+        if (b.space || m.userData.tradeDone === map) continue;   // cut already (this runs on every frame of Play)
+        const labels = Array.from(b.elems.ids, (k) => map.get(k) || 'other');
+        if (b.marker || labels.every((l) => l === labels[0])) { b.trade = labels[0]; m.userData.tradeDone = map; continue; }
+        const pieces = cut(b, labels).map((n) => { const trade = n.part; if (b.part) n.part = b.part; else delete n.part; n.trade = trade; return n; });
+        for (const o of [m, m.userData.lines]) if (o) { o.removeFromParent(); o.geometry.dispose(); for (const mat of [].concat(o.material)) mat.dispose(); }
+        m.userData.dead = true; m.userData.treeWant = null; m.userData.fullTree = null; m.geometry.boundsTree = null;
+        L._meshes.splice(L._meshes.indexOf(m), 1);
+        if (m.userData.lines) L.edges.splice(L.edges.indexOf(m.userData.lines), 1);
+        L.batches.splice(L.batches.indexOf(b), 1, ...pieces);
+        for (const piece of pieces) { this.addBatch(L, piece, L.drawEdges, true); L._meshes[L._meshes.length - 1].userData.tradeDone = map; }
+        did = true;
+      }
+    }
+    if (!did) return;
+    this._bvhWorkers?.prune();
+    for (const L of this.layers.values()) { this.fillEdges(L); this.prepareHits(L); }
+    this.relist();
+    this.applyVisibility(false);
+    if (this.colorMap) this.setColors(this.baseColors);
+  }
+  /** Draw each trade where explode-trade.js puts it. A linked model stays in place. */
+  moveByTrade(s) {
+    const moving = [...this.layers.values()].filter((L) => !L.model.still), boxes = new Map();
+    for (const L of moving) for (const m of L._meshes) {
+      const b = m.userData.batch;
+      if (b.space || !b.trade) continue;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox.clone().applyMatrix4(L.group.matrix);
+      const at = boxes.get(b.trade) || boxes.set(b.trade, new THREE.Box3()).get(b.trade);
+      at.union(bb);
+    }
+    const off = tradeOffsets(new Map([...boxes].map(([t, x]) => [t, { min: x.min.toArray(), max: x.max.toArray() }])), s), f = s.pct / 100;
+    for (const L of moving) {
+      const inv = new THREE.Matrix3().setFromMatrix4(L.group.matrix).invert();
+      for (const m of L._meshes) {
+        const d = off.get(m.userData.batch.trade);
+        if (m.userData.batch.space || !d) continue;
+        const q = new THREE.Vector3(...d).multiplyScalar(f).applyMatrix3(inv);
+        if (!q.lengthSq()) continue;
+        m.position.copy(q); m.userData.lines?.position.copy(q);
+        this.shifts.set(m.userData.batch, q.toArray());
+      }
+    }
   }
 
   /** How far the exploded view draws element `key` from where it is in the model (world metres; zeros when in place). */
@@ -953,7 +1126,7 @@ export class Viewer3D {
         stencilFail: THREE.InvertStencilOp, stencilZFail: THREE.InvertStencilOp, stencilZPass: THREE.InvertStencilOp });
       for (const { m, geo, copies } of parts) {
         const sm = copies ? new THREE.InstancedMesh(geo, flip, copies.count) : new THREE.Mesh(geo, flip);
-        if (copies) { sm.instanceMatrix = copies.instanceMatrix; sm.userData.shared = true; }   // one stencil geometry per batch, shared by every plane's pass
+        if (copies) { sm.instanceMatrix = copies.instanceMatrix; sm.userData.shared = true; sm.userData.copy = copies; }   // one stencil geometry per batch, shared by every plane's pass
         sm.userData.capStencil = true;
         sm.renderOrder = order;
         sm.frustumCulled = false;
@@ -1155,22 +1328,107 @@ export class Viewer3D {
   triangles() { let n = 0; for (const m of this._meshes) n += (m.geometry.index ? m.geometry.index.count : 0) / 3; for (const c of this._copies) n += c.userData.nSolid * c.count; return n; }
   /** One frame: the look's pass when it is on and the view rests (or the model is small), else plain Shaded. `force` = a picture, always the full look. */
   draw(force = false) {
+    this.lightWatch?.frame();   // MW.1785: times frames while the view is turned or walked (ifc-open-ui.js)
+    // MW.1789: the open saved view's exposure and white balance. None (null) = the drawing below exactly as it always was
+    const vl = this.viewLook && (!this.viewLook.valid || this.viewLook.valid()) ? this.viewLook : null;
+    const bg = this.scene.background, step = vl ? screenStep(vl) : null;
+    if (step && bg?.isColor) this.scene.background = bg.clone().multiply(new THREE.Color(...step.tint)).multiplyScalar(step.k);   // the sky follows too (the fog takes its colour from it)
+    try { this.drawFrame(force, step); } finally { this.scene.background = bg; }
+  }
+  /** MW.1789: {stops, wb} of view-exposure.js viewDisplay, or null; valid() false = the file it came from is no longer open. */
+  setViewLook(look, valid = null) {
+    const next = look ? { ...look, valid } : null;
+    if (!next && !this.viewLook) return;
+    this.viewLook = next;
+    this.render();
+  }
+  drawFrame(force, step) {
     this.syncShadows();
-    const pass = PASS_LOOKS.includes(this.look);
-    if (pass && (force || !this.moving || this.triangles() <= TRI_BUDGET)) {
-      this.pass ||= new LookPass(this.renderer);
-      if (this.pass.render(this.scene, this.camera, this.look)) { this.lookDrawn = this.look; return; }
-      this.look = 'shaded'; this.applyDisplayMode(); this.onLookFail?.();   // no render targets here: Shaded
+    this.syncAtmosphere(force);
+    const untint = step ? this.tintLights(step.tint) : null;
+    try { this.drawScene(force, step); } finally { untint?.(); }
+  }
+  drawScene(force, step) {
+    const small = () => this.triangles() <= TRI_BUDGET;
+    const pass = PASS_LOOKS.includes(this.look) && (force || !this.moving || small());
+    // MW.1805: Soft shading rests while a large model is turned or walked. A look keeps its own rule (Walk never held it back).
+    const soft = this.softOn && (force || !(this.moving || this.walkMoving) || small());
+    this.softDrawn = false;
+    const r = this.renderer;
+    const plain = () => {
+      if (step) { r.toneMapping = THREE.LinearToneMapping; r.toneMappingExposure = step.k; }   // MW.1789: a stop up is twice the light
+      try { r.render(this.scene, this.camera); } finally { if (step) { r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1; } }
+    };
+    if (pass || soft) {
+      this.pass ||= new LookPass(this.renderer, { samples: this.light ? 0 : 4 });
+      if (this.withoutTiny(force, () => this.pass.render(this.scene, this.camera, pass ? this.look : 'shaded', { gain: step && [step.k, step.k, step.k], soft, base: plain, quality: !force && (this.moving || this.walkMoving) ? 'moving' : 'still' }))) {
+        this.lookDrawn = pass ? this.look : 'shaded'; this.softDrawn = soft;
+        gfxDrawn();   // MW.1618: a frame through the pass counts as drawn too
+        return;
+      }
+      if (PASS_LOOKS.includes(this.look)) { this.look = 'shaded'; this.applyDisplayMode(); }   // no render targets here: Shaded
+      this.soft = false; this.onLookFail?.(); this.onLookChange?.();
     }
     this.lookDrawn = 'shaded';
-    this.renderer.render(this.scene, this.camera);
+    this.withoutTiny(force, plain);
+    gfxDrawn();   // MW.1618: the start mark goes, the step that drew is kept
   }
+  /** MW.1789: the white balance as a tint of every light (the lamps of syncAtmosphere too) for this one frame → back(). */
+  tintLights(tint) {
+    if (!tint.some((x) => Math.abs(x - 1) > 1e-3)) return () => {};
+    const t = new THREE.Color(...tint), was = [];
+    this.scene.traverse((o) => { if (!o.isLight) return; for (const c of [o.color, o.groundColor]) if (c) { was.push([c, c.clone()]); c.multiply(t); } });
+    return () => { for (const [c, v] of was) c.copy(v); };
+  }
+  /** MW.963: paints a frame; one of a moving view (not a picture) without the copies a few pixels large, unless Settings turns that off. */
+  withoutTiny(force, paint) {
+    this.leftOut = false;   // whether the frame on screen lacks anything
+    if (force) return paint();
+    this.motion.painting();
+    const min = skipPixels();   // Settings › BimCraft; 0 = off
+    if (!min || !this.motion.moving || !this._copies?.length || !this.camera.isPerspectiveCamera) return paint();   // the size test is a perspective one
+    // a lamp's shadow map is drawn once and kept: a frame that is about to draw one has every placement
+    if (this.renderer.shadowMap?.enabled && this.lampPool && [...this.lampPool.points, ...this.lampPool.spots].some((l) => l.castShadow && l.shadow.needsUpdate)) return paint();
+    this.camera.updateMatrixWorld();
+    const back = this._copies.map((c) => thinCopy(c, this.camera, this.canvas.clientHeight, { min }));
+    this.leftOut = back.some((undo) => undo.left);
+    const caps = this.caps.filter((o) => o.userData.copy).map((o) => [o, o.count]);
+    for (const [o] of caps) o.count = o.userData.copy.count;   // a cut face is worked out from what is drawn
+    try { return paint(); } finally { for (const undo of back) undo(); for (const [o, n] of caps) o.count = n; }
+  }
+  /** MW.963: the view stands still again: draw it whole, if the frame on screen left anything out. */
+  rested() { if (this.leftOut) this.render(); }
   setLook(name) {
     const look = this.safe ? 'shaded' : cleanLook(name);   // MW.1058: safe graphics holds the plainest look
     if (look === 'wireframe') { this.look = 'shaded'; this.applyClay(); this.setDisplayMode('wireframe'); this.setTime(this.time); this.onLookChange?.(); return; }
     this.look = look;
     if (PASS_LOOKS.includes(look) && this.displayMode === 'wireframe') this.displayMode = 'shaded';
     this.applyClay(); this.applyDisplayMode(); this.setTime(this.time); this.onLookChange?.();
+  }
+  /** MW.1805: Soft shading, a switch of its own beside the look (a saved view keeps it). Safe graphics holds it off. */
+  setSoft(on) {
+    const soft = !this.safe && !!on;
+    if (soft === this.soft) return;
+    this.soft = soft;
+    this.render(); this.onLookChange?.();
+  }
+  /** Whether frames are drawn with it now: not in Safe or Light graphics, on the processor fallback or in Wireframe. */
+  get softOn() { return this.soft && !this.safe && !this.light && !this.renderer.isCpuView && this.displayMode !== 'wireframe'; }
+  /** Walk moved or turned the eye: mark it moving, and draw the resting picture a moment after it stops. */
+  markWalkMoving() {
+    const c = this.camera, at = [...c.position.toArray(), ...c.quaternion.toArray(), c.fov].map((x) => x.toFixed(4)).join();
+    if (at === this._walkAt) return;
+    const first = this._walkAt === undefined;
+    this._walkAt = at;
+    if (first) return;   // entering Walk is not a movement
+    this.walkMoving = true;
+    clearTimeout(this._walkRest);
+    const rest = () => {
+      // a key still held (or the wheel's distance left) is not a rest, however long a frame took to draw
+      if (this.walk && (this.walk.keys.size || this.walk.roll)) { this._walkRest = setTimeout(rest, 250); return; }
+      this.walkMoving = false; if (this.soft) this.render();
+    };
+    this._walkRest = setTimeout(rest, 250);
   }
   /** Clay: one matte colour on every solid batch; glass (see-through batches) keeps its own. */
   applyClay() {
@@ -1201,16 +1459,95 @@ export class Viewer3D {
     this.syncShadows(true); this.render(); this.onLookChange?.();
   }
   get mood() { return moodOfTime(this.time); }
+  // ---- MW.1767: light fittings, switches, flashlight and fog. Nothing here changes the model, the file or undo.
+  lampsRead() {
+    const stamp = this.lampStamp?.();   // an edit of a fitting or a switch (no rebuild of the meshes) is read again
+    if (stamp !== this._lampStamp) { this._lampStamp = stamp; this.lampData = null; }
+    if (!this.lampData && this.lampSource) this.lampData = this.lampSource();
+    return this.lampData || { lamps: [], switches: new Map() };
+  }
+  lampList() { return this.lampsRead().lamps; }
+  lampLit(l) { return litOf(l, this.visit, this.lampMode, this.mood); }
+  setMood(m) { this.setTime({ day: 12, evening: 17, night: 23 }[m] ?? DEFAULT_TIME); }
+  lampsChanged() { this.render(); this.onAtmosChange?.(); }
+  setLampMode(m) { this.lampMode = this.safe ? 'night' : cleanLampMode(m); this.lampsChanged(); }
+  setFog(f) { this.fogMode = this.safe ? 'off' : cleanFog(f); this.render(); this.onAtmosChange?.(); }
+  setFlashlight(on) { this.flashOn = !this.safe && !!on; this.render(); this.onAtmosChange?.(); }
+  resetLights() { this.visit.clear(); this.lampsChanged(); }
+  /** Before each frame: the pool's lights go to the lit fittings nearest the camera, the beam and the fog follow it. `picture` = no flashlight. */
+  syncAtmosphere(picture = false) {
+    if (this.safe) return;
+    const flash = this.flashOn && !!this.walk && !picture;
+    const mayLight = this.visit.size > 0 || modeActive(this.lampMode, this.mood);
+    if (this.lampPool || mayLight || flash) {
+      const all = mayLight ? this.lampList().filter((l) => this.lampLit(l)) : [], lit = chooseLamps(all, this.camera.position.toArray(), LAMP_BUDGET, () => true);
+      if (lit.length || flash || this.lampPool) {
+        this.lampPool ||= new LampPool(THREE, this.scene);
+        this.lampPool.assign(lit, this.mood, lampCandela, all);
+        this.lampPool.aim(flash, this.camera);
+      }
+    }
+    if (this.fogMode === 'off') { this.scene.fog = null; return; }
+    const R = this.box.isEmpty() ? 10 : Math.max(this.box.getSize(new THREE.Vector3()).length() / 2, 1), c = this.box.isEmpty() ? new THREE.Vector3() : this.box.getCenter(new THREE.Vector3());
+    const r = fogRange(this.fogMode, !!this.walk || this.box.containsPoint(this.camera.position), this.camera.position.distanceTo(c), R);
+    this.scene.fog ||= new THREE.Fog(0xffffff, 1, 100);
+    const bg = this.scene.background;
+    if (bg?.isColor) this.scene.fog.color.copy(bg); else this.renderer.getClearColor(this.scene.fog.color);
+    this.scene.fog.near = r.near; this.scene.fog.far = r.far;
+  }
+  /** A switch or a fitting used by hand: the visit map changes, the view is redrawn (Walk's loop may be asleep), onLampNote says what happened. */
+  useLamp(key) {
+    if (this.safe) return false;
+    const data = this.lampsRead(), sw = data.switches.get(key), lit = (l) => this.lampLit(l);
+    const res = sw ? useSwitch(this.visit, sw, data.lamps, lit) : useFitting(this.visit, data.lamps.find((l) => l.key === key)?.guid, data.lamps, lit);
+    if (!res) return false;
+    this.lampsChanged(); this.onLampNote?.(res); this.walkLoop();
+    return true;
+  }
+  /** How far the eye is from an element's box (m). */
+  eyeDistance(key) {
+    const bb = this.keyBounds([key]), p = this.walk.pos.toArray();
+    return bb ? Math.hypot(...p.map((v, i) => Math.max(bb.min[i] - v, 0, v - bb.max[i]))) : Infinity;
+  }
+  /** The use key (F) with no door in front: the switch in front of the eye within 1.5 m, else the fitting looked at. */
+  useInFront() {
+    if (!this.walk || this.safe) return false;
+    const f = this.walkForward(true), p = this.walk.pos;
+    let best = null, bd = 0.7;
+    for (const key of this.lampsRead().switches.keys()) {
+      if (this.vis.state(key) !== SOLID || this.eyeDistance(key) > 1.5) continue;
+      const bb = this.keyBounds([key]), to = new THREE.Vector3((bb.min[0] + bb.max[0]) / 2 - p.x, (bb.min[1] + bb.max[1]) / 2 - p.y, (bb.min[2] + bb.max[2]) / 2 - p.z).normalize();
+      const flat = this.walkForward(false), score = Math.max(to.dot(f), flat.x * to.x + flat.z * to.z);   // a switch is below the eye: looking level at its wall counts
+      if (score > bd) { best = key; bd = score; }
+    }
+    if (best !== null) return this.useLamp(best);
+    const r = this.canvas.getBoundingClientRect(), hit = this.hitAt(r.left + r.width / 2, r.top + r.height / 2);
+    return hit && this.eyeDistance(hit.id) <= 1.5 ? this.useLamp(hit.id) : false;
+  }
+  /** A click while walking that opened no door: the switch or fitting clicked, or a switch right beside the point hit (they are small). */
+  clickLamp(hit) {
+    if (!hit || !this.walk || this.safe) return false;
+    const data = this.lampsRead();
+    let key = data.switches.has(hit.id) || data.lamps.some((l) => l.key === hit.id) ? hit.id : null;
+    if (key === null) {
+      for (const k of data.switches.keys()) {
+        const bb = this.keyBounds([k]);
+        if (bb && hit.point.every((v, i) => v > bb.min[i] - 0.1 && v < bb.max[i] + 0.1)) { key = k; break; }
+      }
+    }
+    return key !== null && this.eyeDistance(key) <= 1.5 ? this.useLamp(key) : false;
+  }
   /** 0.14 MW.353: the project's place for the sun ({ lat, turn } from looks3d placeOf, or null = the default place) and the day of the year (null = the equinox). */
   setSun(place, doy) { this.place = place || null; this.doy = Number.isFinite(doy) ? doy : null; this.setTime(this.time); }
   /** The sun now: elevation and azimuth (degrees, true north) and whether the project's place gave it. */
   sunInfo() { const pl = this.place, s = sunAt(this.time, { lat: pl ? pl.lat : 48, doy: this.doy || 80 }); return { ...s, lat: pl ? pl.lat : 48, placed: !!pl, doy: this.doy || 80, ...(this.sunExactInfo || {}) }; }   // MW.320: the sun path's own height and bearing while it is in use
   /** Shadows from the sun: on for Clay and whenever the time is not the default one. Cheap: only the flags change. */
   syncShadows(force = false) {
-    const on = !this.safe && (this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact), key = on + ':' + this._meshes.length;
+    const on = !this.safe && !this.light && (this.look === 'clay' || this.time !== DEFAULT_TIME || !!this.sunExact), key = on + ':' + this._meshes.length;
     if (!force && this._shKey === key) return;
     this._shKey = key; this.applyClay();
     this.renderer.shadowMap.enabled = on; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.lampPool?.dirty();
     this.sun.castShadow = on;
     if (on && !this.box.isEmpty()) {
       const R = Math.max(this.box.getSize(new THREE.Vector3()).length() / 2, 1), c = this.box.getCenter(new THREE.Vector3()), sc = this.sun.shadow.camera;
@@ -1326,8 +1663,8 @@ export class Viewer3D {
       if (multi) { if (!fingers.size) multi = false; down = null; return; }
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > slack(e)) { down = null; return; }
       down = null;
-      if (this.walk) { if (e.button === 0) this.clickDoor(this.hitAt(e.clientX, e.clientY, ray)?.id ?? null); return; }   // a drag looks round; a click opens the door it is on (MW.70), nothing else
-      if (this.walkPick) { if (e.button === 0) { const h = this.hitAt(e.clientX, e.clientY, ray); this.walkPick(h ? h.point : null); } return; }
+      if (this.walk) { if (e.button === 0) { const h = this.hitAt(e.clientX, e.clientY, ray); if (!this.clickDoor(h?.id ?? null)) this.clickLamp(h); } return; }   // a drag looks round; a click opens the door it is on (MW.70), else works the switch or fitting (MW.1767)
+      if (this.walkPick) { if (e.button === 0) { const h = this.hitAt(e.clientX, e.clientY, ray); this.walkPick(h ? h.point : null, h); } return; }
       if (this.measuring) { if (e.button === 0) this.measuring.click(e.clientX, e.clientY, e); return; }
       if (this.placing) {
         if (e.button === 0) { const q = this.placeHit(e.clientX, e.clientY); if (q.p) this.placing.click(q.p, e); else this.placing.refuse?.(q.err, e); }
@@ -1373,7 +1710,11 @@ export class Viewer3D {
     ray.setFromCamera(p, this.camera);
     const targets = this.drawn().filter((m) => this.isShown(m));
     const hit = ray.intersectObjects(targets, false).find((h) => h.faceIndex < h.object.userData.nSolid && this.keeps(h.point));
-    return hit ? { id: this.hitKey(hit), point: hit.point.toArray() } : null;
+    if (!hit) return null;
+    // MW.1500: the face's normal in viewer space, turned to the side that was clicked (an add-on's pickPoint)
+    const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : null;
+    if (n && n.dot(ray.ray.direction) > 0) n.negate();
+    return { id: this.hitKey(hit), point: hit.point.toArray(), normal: n ? n.toArray() : null };
   }
 
   /**
@@ -1381,6 +1722,8 @@ export class Viewer3D {
    * Call after changing this.vis. The highlight drops elements that are no longer shown solid.
    */
   applyVisibility(render = true) {
+    if (render) this.lampData = null;   // MW.1767: a hidden fitting gives no light (a door moving in Walk passes false)
+    this.lampPool?.dirty();
     const stale = [];
     for (const m of this._meshes) {
       const r = batchIndex(m.userData.batch, this.vis);
@@ -1419,6 +1762,7 @@ export class Viewer3D {
     this.baseColors = map && map.size ? map : null;   // MW.876: the colors Color by property asked for; the 3D view's filter colors go over them
     const fc = this.filterColors;
     this.colorMap = fc && fc.size ? new Map([...(this.baseColors || []), ...fc]) : this.baseColors;
+    if (this.serviceColors) this.colorMap = new Map([...(fc || []), ...this.serviceColors]);   // MW.1704: the Services view: Color by waits, filter colors do not reach services
     map = this.colorMap;
     if (map) this.flatten();
     const c = new THREE.Color();
@@ -1443,6 +1787,13 @@ export class Viewer3D {
       for (const mat of mats) { mat.vertexColors = true; mat.color.setRGB(1, 1, 1); mat.needsUpdate = true; }
     }
     this.render();
+  }
+
+  /** MW.1704: the Services view's colors (Map key → '#rrggbb'), or null. Painted over everything; Color by and the filters return when it ends. */
+  setServiceColors(map) {
+    if (!map && !this.serviceColors) return;
+    this.serviceColors = map && map.size ? map : null;
+    this.setColors(this.baseColors);
   }
 
   /** MW.876: the 3D view's filter colors (Map key → '#rrggbb' | null) and Hidden keys; painted over Color by property. */
@@ -1487,6 +1838,21 @@ export class Viewer3D {
     }
     if (!h) return null;
     return this.measureAt0(h, clientX, clientY);
+  }
+  /** MW.1733: every triangle of element `key` as it is drawn (world, nine numbers each), for Measure's volume and radius. */
+  elementSoup(key) {
+    this.flatten();
+    const out = [], v = new THREE.Vector3();
+    for (const m of this._meshes) {
+      const b = m.userData.batch;
+      if (!b || m.userData.marker || m.userData.dead) continue;
+      const run = runOf(b, key);
+      if (run < 0) continue;
+      m.updateWorldMatrix(true, false);
+      const P = b.positions, I = b.indices;
+      for (let i = b.elems.t0[run] * 3, end = (b.elems.t0[run] + b.elems.tn[run]) * 3; i < end; i++) { v.fromArray(P, I[i] * 3).applyMatrix4(m.matrixWorld); out.push(v.x, v.y, v.z); }
+    }
+    return out;
   }
   measureAt0(h, clientX, clientY) {
     const m = h.object, b = m.userData.batch, key = m.userData.triIds[h.faceIndex];
@@ -1558,12 +1924,14 @@ export class Viewer3D {
     this.camera.near = 0.05; this.camera.updateProjectionMatrix();
     this.settle();
     this.setWalkDoors(this.walkDoorList?.() || []);
+    this.drive?.walkStart();   // MW.1600 (walk-drive.js)
     this.applyWalk();
     if (!this._walkKeys) {
       const k = (e, on) => {
         if (!this.walk || e.target.closest?.('input, textarea, select')) return;   // i18n-ignore: a CSS selector
         const key = e.key.toLowerCase();
-        if (key === 'f' && on && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); this.pushDoor(); this.walkLoop(); return; }   // MW.70: open the door in front
+        if (key === 'f' && on && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (this.walkGameUse?.()) { /* MW.1684: a game's thing in front */ } else if (this.drive?.pressF()) this.applyWalk(); else if (!this.pushDoor()) this.useInFront(); this.walkLoop(); return; }   // MW.70: open the door in front; MW.1600: in or out of a vehicle first
+        if (key === 'l' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); if (on && !e.repeat) this.setFlashlight(!this.flashOn); return; }   // MW.1767: the flashlight
         if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown', 'shift'].includes(key)) {
           if (on) this.walk.keys.add(key); else this.walk.keys.delete(key);
           if (key !== 'shift') e.preventDefault();
@@ -1583,6 +1951,56 @@ export class Viewer3D {
     this.clearWalkDoors();
     const M = this.measureDoors(found);
     if (M) this.walkDoors = { ...M, proxies: new Map(), manual: new Set() };
+  }
+  // ---- MW.1599: the walker's hand at a door (maths in walk-hands.js); the others see it on the walker's figure, the walker as an own arm.
+  /** Where the hand goes on `door` now, from its handle hardware when its mesh has one. */
+  walkHandlePoint(door, side, along) {
+    const W = this.walkDoors, p = W.proxies.get(door.key), motion = p?.motion || motionOf(door);
+    const cache = door.hw || (door.hw = {});
+    if (!(side in cache)) {
+      const v = new THREE.Vector3(), flat = [];
+      for (const { m, r } of W.runs.get(door.key) || []) {
+        const E = m.userData.batch.elems, P = m.userData.batch.positions;
+        for (let i = E.v0[r], end = E.v0[r] + E.vn[r]; i < end; i++) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(m.matrixWorld); flat.push(v.x, v.y, v.z); }
+      }
+      cache[side] = handleOnMesh(door, flat, side);
+    }
+    return handlePoint(door, motion, side, along, p ? p.open : 0, cache[side]);
+  }
+  /** A door just told to open (F, a click) or a locked one tried: the hand goes to its handle. */
+  walkUse(door, locked) {
+    const w = this.walk;
+    if (!w) return;
+    useDoor(this.walkHand || (this.walkHand = createHand()), door, w.pos.x, w.pos.z, locked);
+    this.walkLoop();
+  }
+  /** One frame of the hand, and a door that opens by itself within arm's reach takes it. → true while the arm is out. */
+  stepWalkHand(dt) {
+    const W = this.walkDoors, w = this.walk;
+    if (!W || !w) return false;
+    const h = this.walkHand || (this.walkHand = createHand());
+    for (const d of W.doors) {
+      if (!d.s?.p && !d.s?.want) { h.done.delete(d.key); continue; }
+      if (h.st || h.done.has(d.key) || d.locked || !d.s.want || d.s.p >= 1) continue;
+      const p = this.walkHandlePoint(d, Math.sign((w.pos.x - d.cx) * d.uz - (w.pos.z - d.cz) * d.ux) || 1, (w.pos.x - d.cx) * d.ux + (w.pos.z - d.cz) * d.uz);
+      if (Math.hypot(p[0] - w.pos.x, p[2] - w.pos.z) <= REACH_NEAR && Math.abs(p[1] - (w.pos.y - w.o.height)) < 2) useDoor(h, d, w.pos.x, w.pos.z, false);
+    }
+    return stepHand(h, dt, h.key === null ? null : W.doors.find((d) => d.key === h.key), w.pos.x, w.pos.z);
+  }
+  /** What the hand is doing now: { key, point, st: reach | hold | tried, w } or null. */
+  walkHandUse() {
+    const h = this.walkHand, W = this.walkDoors;
+    const d = h?.st && W ? W.doors.find((x) => x.key === h.key) : null;
+    return d ? { key: h.key, point: this.walkHandlePoint(d, h.side, h.along), st: h.st === 'back' ? (h.locked ? 'tried' : 'hold') : h.st, w: h.w } : null;
+  }
+  /** The walker's own arm, in from the lower edge of the view (Walk's "Show my hand at doors"). */
+  drawOwnHand() {
+    const use = this.walk && this.walk.o.hand !== false ? this.walkHandUse() : null;
+    if (!use) { if (this.ownArm) { dropArm(this.ownArm); this.ownArm = null; } return; }
+    if (!this.ownArm) this.ownArm = makeArm(0xc9a48a, true);
+    if (!this.ownArm.group.parent) this.scene.add(this.ownArm.group);
+    this.camera.updateMatrixWorld(true);
+    this.ownHandAt = placeOwnArm(this.ownArm, this.camera, use.point, use.w);
   }
   /** The doors measured from the view's own triangles → { doors, runs: key → [{ m (batch mesh), r (its run) }] }, or null. */
   measureDoors(found) {
@@ -1614,15 +2032,17 @@ export class Viewer3D {
     const was = this.vis.proxied;
     const put = (set) => { if (!set.size && !this.vis.proxied.size) return; this.vis.proxied = set; this.vis.version++; this.applyVisibility(false); };
     put(new Set(away));
-    try { return fn(); } finally { put(was); }
+    const unveil = this.drive?.veil();   // MW.1600: a picture or a saved walk shows vehicles where the file has them
+    try { return fn(); } finally { unveil?.(); put(was); }
   }
   clearWalkDoors() {
     const W = this.walkDoors;
     if (!W) return;
     for (const p of W.proxies.values()) this.dropProxy(p);
+    const keys = [...W.proxies.keys()];   // MW.1600: only the doors come back; a vehicle's stand-in keeps its element out
     W.proxies.clear();
     this.walkDoors = null;
-    if (this.vis.proxied.size) { this.vis.proxied.clear(); this.vis.version++; this.applyVisibility(false); }
+    if (keys.length) { for (const k of keys) this.vis.proxied.delete(k); this.vis.version++; this.applyVisibility(false); }
   }
   dropProxy(p) {
     for (const g of p.groups) { g.group.removeFromParent(); g.mesh.geometry.dispose(); g.mesh.material.dispose(); }
@@ -1664,7 +2084,7 @@ export class Viewer3D {
     if (!W || !W.doors.length) return false;
     const w = this.walk;
     const e = eye || { x: w.pos.x, y: w.pos.y, z: w.pos.z, fx: this.walkForward(false).x, fz: this.walkForward(false).z };
-    const opens = doorState(W.doors, e, dt, { auto: auto === null ? w?.o.doors !== false : auto, manual: W.manual });
+    const opens = doorState(W.doors, e, dt, { auto: auto === null ? w?.o.doors !== false : auto, manual: W.manual, others: this.walkOthers });   // MW.1684: game characters
     let changed = false, busy = false;
     W.doors.forEach((d, i) => {
       const open = opens[i];
@@ -1702,19 +2122,23 @@ export class Viewer3D {
       const dist = this.doorDist(d, w.pos.x, w.pos.z);
       if (dist < bd && (dx * f.x + dz * f.z) / l > 0.34) { best = d; bd = dist; }
     }
-    if (!best) return;
-    if (best.locked) { this.onWalkNote?.('locked'); return; }
+    if (!best) return false;
+    if (best.locked) { this.onWalkNote?.('locked'); this.walkUse(best, true); return true; }
     W.manual.add(best.key);
+    this.walkUse(best, false);
+    return true;
   }
   doorDist(d, x, z) { const h = d.len / 2, t = Math.max(-h, Math.min(h, (x - d.cx) * d.ux + (z - d.cz) * d.uz)); return Math.hypot(x - d.cx - d.ux * t, z - d.cz - d.uz * t); }
   /** A click while walking: the door under it (within 1.5 m) opens, or says it is locked. */
   clickDoor(key) {
     const W = this.walkDoors, w = this.walk;
     const d = key !== null && W ? W.doors.find((x) => x.key === key) : null;
-    if (!d || !w || this.doorDist(d, w.pos.x, w.pos.z) > 1.5) return;
-    if (d.locked) { this.onWalkNote?.('locked'); return; }
+    if (!d || !w || this.doorDist(d, w.pos.x, w.pos.z) > 1.5) return false;
+    if (d.locked) { this.onWalkNote?.('locked'); this.walkUse(d, true); return true; }
     W.manual.add(d.key);
+    this.walkUse(d, false);
     this.walkLoop();
+    return true;
   }
   /** A walk key held by an on-screen button (touch): 'w' 'a' 's' 'd' 'q' 'e', on = pressed. */
   walkKey(key, on) {
@@ -1726,11 +2150,16 @@ export class Viewer3D {
     if (!this.walk) return;
     const f = this.walkForward(true);
     this.controls.target.copy(this.walk.pos).addScaledVector(f, 3);
+    this.walkHand = null;
+    if (this.ownArm) { dropArm(this.ownArm); this.ownArm = null; }
+    this.drive?.walkEnd();   // MW.1600: a moved vehicle stays until the person says what to do with it
     this.camera.near = this.walkFrom?.near || this.camera.near;
     this.camera.fov = this.walkFrom?.fov || this.camera.fov;
     this.camera.updateProjectionMatrix();
     this.clearWalkDoors();
     this.walk = null;
+    clearTimeout(this._walkRest); this.walkMoving = false; this._walkAt = undefined;
+    if (this.flashOn) { this.flashOn = false; this.onAtmosChange?.(); }   // MW.1767: the flashlight goes off with the walk
     this.controls.enabled = true;
     this.controls.update();
     this.render();
@@ -1742,7 +2171,7 @@ export class Viewer3D {
   }
   walkLook(dx, dy) {
     const w = this.walk;
-    w.yaw -= dx * 0.004;
+    if (this.drive?.driving) this.drive.look(dx); else w.yaw -= dx * 0.004;
     w.pitch = Math.max(-1.45, Math.min(1.45, w.pitch - dy * 0.004));
     this.applyWalk();
   }
@@ -1750,6 +2179,10 @@ export class Viewer3D {
     const w = this.walk;
     this.camera.position.copy(w.pos);
     this.camera.lookAt(w.pos.clone().add(this.walkForward(true)));
+    this.controls.target.copy(w.pos).addScaledVector(this.walkForward(true), 3);   // MW.1599: what Follow and the others see you look at
+    this.drawOwnHand();
+    this.drive?.hint();
+    this.markWalkMoving();
     this.render();
   }
   /** The first solid surface a ray meets (what is drawn solid and kept by a section), or null. */
@@ -1757,6 +2190,7 @@ export class Viewer3D {
     const ray = new THREE.Raycaster(from, dir, 0, far);
     const list = this._meshes.filter((m) => this.isShown(m) && !m.userData.space && !m.userData.marker);
     if (this.walkDoors) for (const p of this.walkDoors.proxies.values()) if (p.open <= PASS) list.push(...p.meshes);   // MW.70: a door more than 80% open does not stop you
+    if (this.drive) list.push(...this.drive.solids());   // MW.1600: a parked vehicle is as solid where it stands now
     const h = ray.intersectObjects(list, false).find((x) => x.faceIndex < x.object.userData.nSolid && this.keeps(x.point));
     return h || null;
   }
@@ -1782,8 +2216,10 @@ export class Viewer3D {
       if (!w) return;
       const dt = Math.min(0.05, w.last ? (time - w.last) / 1000 : 0.016);
       w.last = time;
-      const animating = this.stepWalkDoors(dt);
-      const moving = this.walkStep(dt) || animating;
+      const driving = !!this.drive?.driving;
+      const animating = this.stepWalkDoors(dt, null, driving ? false : null);   // MW.1600: doors do not open for a vehicle
+      const stepped = driving ? this.drive.frame(dt) : this.walkStep(dt);
+      const moving = this.stepWalkHand(dt) || stepped || animating;
       this.applyWalk();
       if (moving) this._walkRaf = requestAnimationFrame(tick); else w.last = 0;
     };
@@ -1822,10 +2258,11 @@ export class Viewer3D {
     if (!w) return;
     e.preventDefault();   // the page does not scroll, and a pinch does not zoom the page
     const px = wheelPixels(e), speed = this.controls.zoomSpeed;
-    if (!px) return;
+    if (!px || (this.drive?.driving && wheelMode() !== 'zoom')) return;
     if (wheelMode() === 'zoom') {
       this.camera.fov = zoomedFov(this.camera.fov, px, speed);
       this.camera.updateProjectionMatrix();
+      this.markWalkMoving();
       this.render();
       return;
     }
@@ -1855,6 +2292,7 @@ export class Viewer3D {
     const roll = w.roll ? rollTake(w.roll, dt) : 0;   // GH.3: what the wheel asked for, walked like the keys
     if (roll) { w.roll -= roll; v.addScaledVector(f, roll); }
     let moved = false;
+    if (this.walkHeld?.()) { v.set(0, 0, 0); w.roll = 0; }   // MW.1684: a game holds the walker still
     if (v.lengthSq() > 0) {
       if (!this.walkMove(v)) w.roll = 0;   // a wall straight ahead: the rest of the wheel's distance is dropped
       moved = true;
@@ -1898,6 +2336,18 @@ export class Viewer3D {
     if (o.lines?.length) {
       const ls = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(o.lines.flat().map((p) => new THREE.Vector3(...p))), new THREE.LineBasicMaterial({ color: col, depthTest: false }));
       ls.renderOrder = 31; g.add(ls);
+    }
+    // MW.1702: the picked measurement: a thick line (a thin rod whose width follows the camera) and a larger dot
+    for (const [a, b] of o.strong || []) {
+      const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), dir = B.clone().sub(A), len = dir.length();
+      if (len < 1e-6) continue;
+      const mid = A.clone().add(B).multiplyScalar(0.5), r = Math.max(this.camera.position.distanceTo(mid) * 0.004, 0.004);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false }));
+      rod.position.copy(mid); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.divideScalar(len)); rod.renderOrder = 31; g.add(rod);
+    }
+    if (o.marks?.length) {
+      const big = new THREE.Points(new THREE.BufferGeometry().setFromPoints(o.marks.map((p) => new THREE.Vector3(...p))), new THREE.PointsMaterial({ color: col, size: 16, sizeAttenuation: false, depthTest: false }));
+      big.renderOrder = 33; g.add(big);
     }
     const dots = [...(o.points || []), ...(o.hover ? [o.hover.point] : [])];
     if (dots.length) {
@@ -1983,6 +2433,51 @@ export class Viewer3D {
     this.controls.update();
     this.render();
     return true;
+  }
+
+  /** MW.1793: the triangles of these elements as drawn (world points, x y z per corner), whether shown or hidden. */
+  litTriangles(keys) {
+    const lit = keys instanceof Set ? keys : new Set(keys), pos = [], q = new THREE.Vector3();
+    for (const L of this.layers.values()) {
+      for (const b of L.batches) {
+        const E = b.elems, sh = this.shifts.get(b) || [0, 0, 0];
+        for (let r = 0; r < E.ids.length; r++) {
+          if (!lit.has(E.ids[r])) continue;
+          for (let t = E.t0[r] * 3, end = (E.t0[r] + E.tn[r]) * 3; t < end; t++) { const v = b.indices[t] * 3; q.set(b.positions[v] + sh[0], b.positions[v + 1] + sh[1], b.positions[v + 2] + sh[2]).applyMatrix4(L.group.matrix); pos.push(q.x, q.y, q.z); }
+        }
+      }
+      if (L.copies.length) litCopies(L, L.copyBatches, lit, (b) => this.shifts.get(b), pos);
+    }
+    return new Float32Array(pos);
+  }
+
+  /** MW.1793: the camera as it is, for setPose. */
+  pose() { const c = this.camera; return { pos: c.position.toArray(), target: this.controls.target.toArray(), near: c.near, far: c.far }; }
+  setPose(p) {
+    this.camera.position.set(...p.pos); this.controls.target.set(...p.target); this.camera.near = p.near; this.camera.far = p.far;
+    this.camera.updateProjectionMatrix(); this.controls.update(); this.render();
+  }
+
+  /**
+   * MW.1793: move to look at `bb` from the direction the camera looks now, over `ms` (0, or reduced motion: at once). It does not call
+   * onUserMove (the caller watches that for the person's own moves). → a stop function for the running move.
+   */
+  glideTo(bb, ms = 600, minRadius = 2) {
+    const box = new THREE.Box3(new THREE.Vector3(...bb.min), new THREE.Vector3(...bb.max));
+    const c = box.getCenter(new THREE.Vector3()), radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, minRadius);
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.1;
+    const from = this.pose(), d = this.camera.position.clone().sub(this.controls.target).normalize();
+    const to = { pos: c.clone().addScaledVector(d, dist).toArray(), target: c.toArray(), near: Math.max(dist / 1000, 0.01), far: Math.max(from.far, dist * 20) };
+    if (!ms || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.setPose(to); return () => {}; }
+    let raf = 0;
+    const t0 = performance.now(), mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f);
+    const step = (now) => {
+      const f = Math.min(1, Math.max(0, (now - t0) / ms)), e = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
+      this.setPose({ pos: mix(from.pos, to.pos, e), target: mix(from.target, to.target, e), near: to.near, far: to.far });
+      raf = f < 1 ? requestAnimationFrame(step) : 0;
+    };
+    raf = requestAnimationFrame(step);
+    return () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
   }
 
   /** Highlight every triangle of the picked elements (a key, a list of keys, or null), across all their batches. */

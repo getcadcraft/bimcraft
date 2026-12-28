@@ -1,0 +1,1 @@
+{"format":"cadcraft-finishes","format_version":1,"item_sha256":"c5063f0f9e7bbf9f256db414ad37b30b2a3cebe1cbd839b8616114fe6a9d6294","parts":[{"name":"canopy","finish":"metal-black","tri0":0,"tri1":88},{"name":"shade","finish":"metal-black","tri0":88,"tri1":816},{"name":"bulb","finish":"bulb-warm","tri0":816,"tri1":864}]}

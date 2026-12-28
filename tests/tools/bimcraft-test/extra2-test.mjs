@@ -161,4 +161,5 @@ async function glbPart({ APP, ROOT, ok, near }) {
       ok(rep.issues.numErrors === 0 && !warns.length, 'Khronos glTF validator ' + rep.validatorVersion + ', ' + label + ': 0 errors, 0 warnings', [...errs, ...warns].map((m) => m.code + ' ' + m.pointer).join('; '));
     }
   } else console.log('  (gltf-validator not installed in tools/modelcraft-test: validator check skipped)');
+  await (await import('./extra2-glb-more.mjs')).glbMore({ APP, ROOT, ok, near });
 }

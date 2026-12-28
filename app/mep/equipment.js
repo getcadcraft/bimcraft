@@ -18,6 +18,7 @@
  *   diffuser    IfcAirTerminal DIFFUSER                                 IfcFlowTerminal + IfcAirTerminalType
  *   grille      IfcAirTerminal GRILLE                                   IfcFlowTerminal + IfcAirTerminalType
  *   tank        IfcTank STORAGE                                         IfcFlowStorageDevice + IfcTankType (NOTDEFINED)
+ *   sensor      IfcSensor TEMPERATURESENSOR (MW.1617, no ports)         IfcDistributionControlElement + IfcSensorType
  *
  * Ports: IfcDistributionPort (FlowDirection in → SINK, out → SOURCE, both → SOURCEANDSINK; PIPE / DUCT; the system's type),
  * placed in the element's own axes, facing out, nested (IFC2X3: IfcRelConnectsPortToElement), with CadCraft_Port { PortName,
@@ -27,6 +28,7 @@
  * element is made again from that set. It is assigned to the systems of its ports.
  *
  *   EQUIPMENT · equipmentDefaults(kind) · equipmentItem(kind, values) · portsAt(eq) (plan positions) · readEquipment(w)
+ *   placeEquipmentMany(specs) → one op (MW.1283) ·
  *   placeEquipment(spec) → op · changeEquipment(guid, changes) → op · removeEquipment(guids) → op
  *     changes.kind (0.12 SU.1813): Replace with another kind, e.g. { kind: 'oem', values: { family } } — a manufacturer's family in the
  *     generic's place; its ports are made again and runs fixed to the old ones follow (regenMep), the class follows the kind
@@ -39,10 +41,12 @@ import { ids, val, deleteLine, replaceLine, retypeLine } from '../ifc-util.js';
 import { round } from '../model-write.js';
 import { STEEL } from './tables.js';
 import { PSETS } from '../ifc-place.js';
-import { systemForKey, assignToSystem, regenMep, PIPE_SYSTEMS, DUCT_SYSTEMS } from '../mep-model.js';
+import { systemForKey, assignToSystem, regenMep, readRuns, PIPE_SYSTEMS, DUCT_SYSTEMS } from '../mep-model.js';
+import { cleanWeight, operating, WEIGHT_KEYS } from './equip-weights.js';   // MW.1241: dry, fill and curb weight
 import { syncMepData } from './pipe-specs-model.js';   // 0.9.1 #1499: a manufacturer's family placed as equipment is read from the model
 
 export const EQ_PSET = 'CadCraft_MepEquipment';
+import { sectionValues } from './unit-sections.js';   // MW.1615: an air handler's sections
 import { cleanPortMats } from './port-material.js';   // FX.1078: an optional pipe material per port
 export const PORT_PSET = 'CadCraft_Port';
 const IN = 25.4;
@@ -195,6 +199,14 @@ export const EQUIPMENT = {
       };
     },
   },
+  // MW.1617: a room temperature sensor on a wall: origin at the bottom of its back face, it faces +Y. Linked to a unit in mep/room-sensor.js.
+  sensor: {
+    cls: ['IFCSENSOR', 'IFCSENSORTYPE', 'TEMPERATURESENSOR', 'IFCDISTRIBUTIONCONTROLELEMENT', 'IFCSENSORTYPE', 'TEMPERATURESENSOR'], category: 'mechanical/equipment', z: 1500,
+    fields: [],
+    build() {
+      return { w: 80, d: 30, h: 80, solids: [box(-40, 0, 0, 40, 30, 80)], plan: [rect(-40, 0, 40, 30), { type: 'circle', layer: '0', color: null, x: 0, y: 60, r: 15 }], ports: [] };
+    },
+  },
 };
 export const EQUIPMENT_KINDS = Object.keys(EQUIPMENT);
 /** 0.9.1: field types a pack adds (type → check(value) → bool), and a kind's own classes by its values (`clsOf(v)`: a family's). */
@@ -209,6 +221,9 @@ export function equipmentDefaults(kind) {
   if (!def) return null;
   return Object.fromEntries(def.fields.map(([k, , d]) => [k, d]));
 }
+// MW.1562: a unit that handles air may state its outdoor air (L/s; 0 is a value), and another one for heating
+function AIR_VALUES() { return [['scheduledFlow', 0.001, 1e7], ['outdoorAir', 0, 1e7], ['outdoorAirHeating', 0, 1e7]]; }
+export const OPTIONAL_VALUES = { ahu: AIR_VALUES(), fan: AIR_VALUES(), terminal: AIR_VALUES(), diffuser: [['terminalPa', 0, 1e5]], grille: [['terminalPa', 0, 1e5]] };
 export function equipmentValues(kind, values = {}) {
   const def = EQUIPMENT[kind];
   if (!def) refuse('mep.eq.err.kind');
@@ -222,6 +237,15 @@ export function equipmentValues(kind, values = {}) {
     else if (FIELD_CHECKS[type]) { v = String(v); if (!FIELD_CHECKS[type](v)) refuse('mep.eq.err.value', { what: k }); }   // 0.9.1: a pack's own field type (mep/equip-more.js 'fam')
     out[k] = v;
   }
+  // MW.1247: written only when typed: a unit's scheduled airflow (L/s), a diffuser's or grille's own pressure (Pa)
+  for (const [k, lo, hi] of OPTIONAL_VALUES[kind] || []) {
+    const v = values[k];
+    if (v === undefined || v === null || v === '') continue;
+    const n = Number(v);
+    if (!(n >= lo && n <= hi)) refuse('mep.eq.err.value', { what: k });
+    out[k] = round(n, 6);
+  }
+  if (kind === 'ahu') Object.assign(out, sectionValues(values));
   return out;
 }
 
@@ -285,7 +309,7 @@ export function equipmentItem(kind, values, { name = '' } = {}) {
     }),
   };
 }
-const IFC4_NAME = { IFCUNITARYEQUIPMENT: 'IfcUnitaryEquipment', IFCFAN: 'IfcFan', IFCPUMP: 'IfcPump', IFCBOILER: 'IfcBoiler', IFCCHILLER: 'IfcChiller', IFCAIRTERMINALBOX: 'IfcAirTerminalBox', IFCAIRTERMINAL: 'IfcAirTerminal', IFCTANK: 'IfcTank', IFCPIPEFITTING: 'IfcPipeFitting', IFCSPACEHEATER: 'IfcSpaceHeater', IFCVALVE: 'IfcValve' };   // + 0.8 SU.888 (sx-mep): refnet joints
+const IFC4_NAME = { IFCUNITARYEQUIPMENT: 'IfcUnitaryEquipment', IFCFAN: 'IfcFan', IFCPUMP: 'IfcPump', IFCBOILER: 'IfcBoiler', IFCCHILLER: 'IfcChiller', IFCAIRTERMINALBOX: 'IfcAirTerminalBox', IFCAIRTERMINAL: 'IfcAirTerminal', IFCTANK: 'IfcTank', IFCPIPEFITTING: 'IfcPipeFitting', IFCSPACEHEATER: 'IfcSpaceHeater', IFCVALVE: 'IfcValve', IFCSENSOR: 'IfcSensor' };   // + 0.8 SU.888 (sx-mep): refnet joints
 
 /** Where each port of a placed piece sits, in its storey's plan mm, and the way it faces. */
 export function portsAt(eq) {
@@ -295,9 +319,19 @@ export function portsAt(eq) {
   return built.ports.map((p) => { const q = R(p.at); return { ...p, ...(eq.portMats?.[p.name] ? { mat: eq.portMats[p.name] } : {}), at: [eq.x + q[0], eq.y + q[1], (eq.z || 0) + q[2]], axis: R(p.axis), local: p }; });
 }
 
+/** 0.17 MEP.5: a piece of equipment of any level, placed in the axes of level `storey` (express id): for a run that rises or falls between
+ *  levels. Levels are taken as turned about the vertical only. */
+export function inStorey(w, storey, eq) {
+  if (eq.storey === storey || eq.storey == null) return eq;
+  const A = w.storeyWorld(eq.storey), B = w.storeyWorld(storey), a = Math.atan2(A[1], A[0]), b = Math.atan2(B[1], B[0]);
+  const wx = A[12] + eq.x * Math.cos(a) - eq.y * Math.sin(a), wy = A[13] + eq.x * Math.sin(a) + eq.y * Math.cos(a), dx = wx - B[12], dy = wy - B[13];
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  return { ...eq, x: r3(dx * Math.cos(b) + dy * Math.sin(b)), y: r3(-dx * Math.sin(b) + dy * Math.cos(b)), z: r3(A[14] + (eq.z || 0) - B[14]), rot: r3((eq.rot || 0) + (a - b) * 180 / Math.PI), ownStorey: eq.storey };
+}
+
 // ---- reading ----
 const readJson = (s, d) => { try { const v = JSON.parse(String(s || '')); return v ?? d; } catch (e) { return d; } };
-const EQ_CLASSES = ['IFCUNITARYEQUIPMENT', 'IFCFAN', 'IFCPUMP', 'IFCBOILER', 'IFCCHILLER', 'IFCAIRTERMINALBOX', 'IFCAIRTERMINAL', 'IFCTANK', 'IFCENERGYCONVERSIONDEVICE', 'IFCFLOWMOVINGDEVICE', 'IFCFLOWCONTROLLER', 'IFCFLOWTERMINAL', 'IFCFLOWSTORAGEDEVICE', 'IFCPIPEFITTING', 'IFCFLOWFITTING', 'IFCSPACEHEATER', 'IFCVALVE', 'IFCFLOWMETER'];   // + 0.9.1: radiators / convectors (mep/equip-more.js), a manufacturer's valve placed as equipment   // + 0.8 SU.888 (sx-mep): refnet joints (mep/hvac.js); run fittings carry no CadCraft_MepEquipment and are skipped
+const EQ_CLASSES = ['IFCUNITARYEQUIPMENT', 'IFCFAN', 'IFCPUMP', 'IFCBOILER', 'IFCCHILLER', 'IFCAIRTERMINALBOX', 'IFCAIRTERMINAL', 'IFCTANK', 'IFCENERGYCONVERSIONDEVICE', 'IFCFLOWMOVINGDEVICE', 'IFCFLOWCONTROLLER', 'IFCFLOWTERMINAL', 'IFCFLOWSTORAGEDEVICE', 'IFCPIPEFITTING', 'IFCFLOWFITTING', 'IFCSPACEHEATER', 'IFCVALVE', 'IFCFLOWMETER', 'IFCSENSOR', 'IFCDISTRIBUTIONCONTROLELEMENT'];   // + 0.9.1: radiators / convectors (mep/equip-more.js), a manufacturer's valve placed as equipment   // + 0.8 SU.888 (sx-mep): refnet joints (mep/hvac.js); run fittings carry no CadCraft_MepEquipment and are skipped
 export function readEquipment(w) {
   const so = w.storeyOf(), out = [], seen = new Set();
   syncMepData(w);
@@ -312,7 +346,7 @@ export function readEquipment(w) {
       let values;
       try { values = equipmentValues(ps.Kind, readJson(ps.Values, {})); } catch (e) { continue; }   // a hand-edited file: skipped, not guessed
       const mm = (x) => (Number(x) || 0);
-      out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, kind: ps.Kind, values, x: mm(ps.X), y: mm(ps.Y), z: mm(ps.Z), rot: mm(ps.Rotation), tag: String(ps.Tag || ''), portMats: cleanPortMats(readJson(ps.PortMaterials, {})) });
+      out.push({ id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id) ?? null, kind: ps.Kind, values, x: mm(ps.X), y: mm(ps.Y), z: mm(ps.Z), rot: mm(ps.Rotation), tag: String(ps.Tag || ''), portMats: cleanPortMats(readJson(ps.PortMaterials, {})), weights: cleanWeights({ dry: ps.DryWeightKg, fill: ps.FillWeightKg, curb: ps.CurbWeightKg }) });
     }
   }
   return out;
@@ -327,6 +361,39 @@ export function equipmentSchedule(w) {
     const r = rows.get(key); r.n++; r.ids.push(e.id);
   }
   return [...rows.values()].sort((a, b) => a.kind.localeCompare(b.kind) || JSON.stringify(a.values).localeCompare(JSON.stringify(b.values)));
+}
+
+// ---- MW.1241: weights (kg in the file whatever the model's units; written only when typed) ----
+const WEIGHT_PROP = { dry: 'DryWeightKg', fill: 'FillWeightKg', curb: 'CurbWeightKg' };
+const cleanWeights = (w) => Object.fromEntries(WEIGHT_KEYS.map((k) => [k, cleanWeight(w?.[k])]));
+/** The standard IFC4 base quantity set of a kind's class (it has GrossWeight), or null. */
+function weightQto(kind, values) {
+  const name = IFC4_NAME[clsFor(kind, values)[0]];
+  return name && name !== 'IfcSensor' ? 'Qto_' + (name === 'IfcAirTerminalBox' ? 'AirTerminalBoxType' : name.slice(3)) + 'BaseQuantities' : null;
+}
+/** Take named properties or quantities out of the element's own set; an emptied set goes too. */
+function unsetRows(w, id, set, key, names) {
+  const d = w.defNamed(id, set);
+  if (!d) return;
+  const all = d.line[key] || [], gone = all.filter((h) => names.includes(val(w.api.GetLine(w.mid, h.value, false)?.Name)));
+  if (!gone.length) return;
+  const line = w.touch(d.def);
+  line[key] = all.filter((h) => !gone.includes(h));
+  if (line[key].length) { w.write(line); for (const h of gone) w.dropTree(h.value); return; }
+  line[key] = all;
+  w.touch(d.rel);
+  deleteLine(w.api, w.mid, d.rel);
+  w.dropTree(d.def);
+  w._defs = null;
+}
+/** The weights as properties, and the operating weight (only when complete) as the element's gross weight quantity. */
+function writeWeights(w, id, eq) {
+  const o = operating(eq);
+  unsetRows(w, id, EQ_PSET, 'HasProperties', o.missing.map((k) => WEIGHT_PROP[k]));
+  const set = weightQto(eq.kind, eq.values);
+  if (!set) return;
+  if (o.total === null) { if (eq.hadTotal) unsetRows(w, id, set, 'Quantities', ['GrossWeight']); }   // only one we wrote is taken away
+  else w.upsertQto(id, set, [['GrossWeight', 'weight', o.total]]);
 }
 
 // ---- writing ----
@@ -402,7 +469,8 @@ function writeBody(w, id, eq, item) {
 }
 function writeSets(w, id, eq, item) {
   w.upsertPset(id, EQ_PSET, [['Kind', 'IFCLABEL', eq.kind], ['Values', 'IFCTEXT', JSON.stringify(eq.values)], ['X', 'IFCLENGTHMEASURE', round(eq.x, 3)], ['Y', 'IFCLENGTHMEASURE', round(eq.y, 3)],
-    ['Z', 'IFCLENGTHMEASURE', round(eq.z || 0, 3)], ['Rotation', 'IFCPLANEANGLEMEASURE', round(eq.rot || 0, 6)], ['Tag', 'IFCLABEL', eq.tag || ''], ['Generic', 'IFCBOOLEAN', eq.kind !== 'oem'], ...(Object.keys(eq.portMats || {}).length || eq.portMatsTouched ? [['PortMaterials', 'IFCTEXT', JSON.stringify(eq.portMats)]] : [])]);   // 0.9.1: a manufacturer's family is not a generic body
+    ['Z', 'IFCLENGTHMEASURE', round(eq.z || 0, 3)], ['Rotation', 'IFCPLANEANGLEMEASURE', round(eq.rot || 0, 6)], ['Tag', 'IFCLABEL', eq.tag || ''], ['Generic', 'IFCBOOLEAN', eq.kind !== 'oem'], ...WEIGHT_KEYS.filter((k) => cleanWeight(eq.weights?.[k]) !== null).map((k) => [WEIGHT_PROP[k], 'IFCREAL', cleanWeight(eq.weights[k])]), ...(Object.keys(eq.portMats || {}).length || eq.portMatsTouched ? [['PortMaterials', 'IFCTEXT', JSON.stringify(eq.portMats)]] : [])]);   // 0.9.1: a manufacturer's family is not a generic body
+  writeWeights(w, id, eq);
   w.upsertPset(id, PSETS.library, w.libraryProps(item, { library: 'cadcraft-generic' }));
   w.upsertPset(id, PSETS.equipment, w.equipmentProps(item));
   // FX.614: a kind may add its own sets (mep/plant.js: the capacity, electrical input and clearances a schedule or the asset register reads)
@@ -417,17 +485,32 @@ function assignSystems(w, id, item) {
 export function placeEquipment(spec) {
   const s = { ...spec };
   return op((w) => {
+    const r = placeIn(w, s);
+    regenMep(w, r.storey);   // runs that end on its ports
+    return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) };
+  });
+}
+/** MW.1283: many pieces as ONE undo step (Fill a room); what follows the model runs once, after the last. */
+export function placeEquipmentMany(specs) {
+  const list = specs.map((x) => ({ ...x }));
+  return op((w) => {
+    const done = list.map((s) => placeIn(w, s));
+    for (const st of new Set(done.map((r) => r.storey))) regenMep(w, st);
+    return { id: done[0]?.id ?? null, ids: done.map((r) => r.id), made: new Map(done.map((r) => [r.guid, r.id])) };
+  });
+}
+function placeIn(w, s) {
     const storey = w.byGuid(s.storey);
     if (!storey) refuse('model.err.nolevel');
     const v = equipmentValues(s.kind, s.values);
-    const eq = { kind: s.kind, values: v, x: Number(s.x) || 0, y: Number(s.y) || 0, z: Number(s.z) || 0, rot: Number(s.rot) || 0, tag: String(s.tag || ''), portMats: cleanPortMats(s.portMats) };
+    const eq = { kind: s.kind, values: v, x: Number(s.x) || 0, y: Number(s.y) || 0, z: Number(s.z) || 0, rot: Number(s.rot) || 0, tag: String(s.tag || ''), portMats: cleanPortMats(s.portMats), weights: cleanWeights(s.weights) };
     const item = equipmentItem(s.kind, v, { name: s.name });
     const def = { ...EQUIPMENT[s.kind], cls: clsFor(s.kind, v) };
     const g = w.gid(s.guid); s.guid = g;
     const lp = w.placeAt(w.api.GetLine(w.mid, storey, false).ObjectPlacement.value, eq.x, eq.y, eq.z, eq.rot);
     const objType = def.objectType ? w.L(def.objectType) : null;
     const id = w.v4 ? w.make(def.cls[0], g, w.ownerHistory(), w.L(item.name), null, objType, w.H(lp), null, eq.tag ? w.L(eq.tag) : null, def.cls[2])
-      : w.make(def.cls[3], g, w.ownerHistory(), w.L(item.name), null, objType || w.L(def.cls[0].slice(3)), w.H(lp), null, eq.tag ? w.L(eq.tag) : null);
+      : w.make(def.cls[3], g, w.ownerHistory(), w.L(item.name), null, objType || w.L(def.cls[0].slice(3)), w.H(lp), null, eq.tag ? w.L(eq.tag) : null, ...(def.cls[3] === 'IFCDISTRIBUTIONCONTROLELEMENT' ? [null] : []));   // MW.1617: a control element has one more attribute
     w.noteGuid(g, id);
     w.make('IFCRELCONTAINEDINSPATIALSTRUCTURE', w.guid(), w.ownerHistory(), null, null, [w.H(id)], w.H(storey));   // its own (Live: no two people write one line)
     w.relateType(id, typeFor(w, s.kind, v, item.name));
@@ -435,11 +518,9 @@ export function placeEquipment(spec) {
     writeSets(w, id, eq, item);
     writePorts(w, id, item.ports.map((p) => ({ ...p, mat: eq.portMats[p.name], nominal: buildEquipment(s.kind, v).built.ports.find((q) => q.name === p.name)?.nominal })));
     assignSystems(w, id, item);
-    regenMep(w, storey);   // runs that end on its ports
-    return { id, ids: [id], made: new Map([[g, id]]) };
-  });
+    return { id, guid: g, storey };
 }
-/** Move, turn, resize or retag: { x, y, z, rot, values, tag, name }. Its ports are made again where they now are; runs fixed to
+/** Move, turn, resize or retag: { x, y, z, rot, values, tag, name, weights: { dry, fill, curb } (kg; null takes one away) }. Its ports are made again where they now are; runs fixed to
  *  them follow (mep-model.js regenMep). */
 export function changeEquipment(guid, ch) {
   return op((w) => changeEquipmentIn(w, guid, ch));
@@ -455,6 +536,9 @@ export function changeEquipmentIn(w, guid, ch) {
     if (kind !== cur.kind && !EQUIPMENT[kind]) refuse('mep.eq.err.kind');
     const eq = { ...cur, ...c, portMats: c.portMats !== undefined ? cleanPortMats(c.portMats) : cur.portMats || {}, portMatsTouched: c.portMats !== undefined, kind, values: kind !== cur.kind ? equipmentValues(kind, c.values || {}) : c.values ? equipmentValues(cur.kind, { ...cur.values, ...c.values }) : cur.values };
     if (kind !== cur.kind) c.values = eq.values;
+    eq.weights = cleanWeights({ ...cur.weights, ...c.weights });   // MW.1241
+    eq.hadTotal = operating(cur).total !== null;
+    if (kind !== cur.kind && eq.hadTotal) { const was = weightQto(cur.kind, cur.values); if (was && was !== weightQto(kind, eq.values)) unsetRows(w, cur.id, was, 'Quantities', ['GrossWeight']); }
     const item = equipmentItem(eq.kind, eq.values, { name: c.name || val(w.api.GetLine(w.mid, cur.id, false).Name) || eq.kind });
     let line = w.touch(cur.id);
     if (kind !== cur.kind) {
@@ -494,6 +578,7 @@ export function changeEquipmentIn(w, guid, ch) {
     writePorts(w, cur.id, item.ports.map((p) => ({ ...p, mat: eq.portMats?.[p.name], nominal: buildEquipment(eq.kind, eq.values).built.ports.find((q) => q.name === p.name)?.nominal })));
     if (c.values) dropUnusedTypes(w);
     regenMep(w, cur.storey);
+    for (const st of new Set(readRuns(w).filter((r) => r.storey !== cur.storey && r.ends.some((f) => f?.eq === cur.guid)).map((r) => r.storey))) regenMep(w, st);   // 0.17 MEP.5: risers from other levels
     return { id: cur.id, ids: [cur.id] };
   }
 }
