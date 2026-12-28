@@ -23,7 +23,7 @@
 const EPS = 1e-6;
 
 /** The grid lines of one axis: every edge given, each interval filled from both ends with cells that grow from h0 up to hMax. */
-function gridLines(edges, h0 = 5, hMax = 100, growth = 1.5) {
+export function gridLines(edges, h0 = 5, hMax = 100, growth = 1.5) {
   const e = [...edges].sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > EPS);
   const out = [e[0]];
   for (let i = 1; i < e.length; i++) {
@@ -37,15 +37,15 @@ function gridLines(edges, h0 = 5, hMax = 100, growth = 1.5) {
   }
   return out;
 }
-const halve = (a) => a.flatMap((v, i) => (i ? [(a[i - 1] + v) / 2, v] : [v]));
+export const halve = (a) => a.flatMap((v, i) => (i ? [(a[i - 1] + v) / 2, v] : [v]));
 /** The index of the grid line at v (v is always one of the lines). */
-function lineAt(a, v) {
+export function lineAt(a, v) {
   let lo = 0, hi = a.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < v - EPS) lo = m + 1; else hi = m; }
   return lo;
 }
 /** The cell that holds v: i with a[i] <= v <= a[i + 1], or -1. */
-function cellAt(a, v) {
+export function cellAt(a, v) {
   if (v < a[0] - EPS || v > a[a.length - 1] + EPS) return -1;
   let lo = 0, hi = a.length - 2;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= v) lo = m; else hi = m - 1; }
