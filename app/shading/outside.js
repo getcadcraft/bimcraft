@@ -18,6 +18,12 @@
  *   visit.take(bytes) → {state: 'taken', w, h, resized} | {state: 'not_picture' | 'too_big' | 'ended'}
  *   visit.cancel() → bool (the first picture was put back)
  *   visit.finish() → {swap()} | null (nothing changed). swap() exchanges the first and the edited picture: undo and redo are both it
+ *   folderNames(names, taken?) → a unique '<name>.png' for each, a number on a clash (case-insensitive)
+ *   startFolderVisit({items: [{id, record, pixels}], decode, encode64, put(id, pixels), others(id), taken?}) → FolderVisit
+ *     items[i]: {id, record, name, file, visit, state, size}   failed: [name] of pictures that could not be read
+ *     watch(item, handle)   poll() / reload() → [{item, r}] for the pictures that changed or went wrong since the last look
+ *     match(fileName) → item | null      take(fileName, bytes) → {item, r} | null
+ *     cancel() → bool (every first picture is back)     finish() → {swap(), count} | null
  *   sniff(bytes) → 'image/png' | 'image/jpeg' | 'image/webp' | null
  *   fileName(name, suffix?) → a safe '<name><suffix>.png'
  *   guideLines(loops, W, H) → {lines: [[[x, y]]], copies, cut}   face outlines in tile units (v up) → closed lines in picture
@@ -114,6 +120,85 @@ export async function startVisit(o) {
   v.size = { w: d.w, h: d.h };
   if (!v.pixels) v.pixels = v.first.pixels = d.pixels;
   return v;
+}
+
+export function folderNames(names, taken = []) {
+  const used = new Set([...taken].map((n) => String(n).toLowerCase()));
+  return names.map((name) => {
+    let file = fileName(name);
+    for (let i = 2; used.has(file.toLowerCase()); i++) file = fileName(name, ' ' + i);
+    used.add(file.toLowerCase());
+    return file;
+  });
+}
+
+const stem = (n) => String(n || '').toLowerCase().replace(/\.(png|jpe?g|webp)$/, '');
+
+class FolderVisit {
+  constructor(items, failed) { this.items = items; this.failed = failed; this.ended = false; }
+  get changed() { return this.items.some((i) => i.visit.changed); }
+  watch(item, handle) { item.handle = handle; return item.visit.watch(handle); }
+  /** Keep what came of a look; true when there is something new to say. */
+  _note(item, r) {
+    if (r.state === 'same' || r.state === 'busy' || r.state === 'ended') return false;
+    const same = r.state !== 'taken' && item.state === r.state;
+    item.state = r.state;
+    if (r.state === 'taken') item.now = { w: r.w, h: r.h };
+    return !same;
+  }
+  async _look(how) {
+    const out = [];
+    for (const item of this.items) {
+      if (this.ended) break;
+      if (!item.handle) continue;
+      let r;
+      try { r = await item.visit[how](); } catch (e) { r = { state: 'not_picture' }; }
+      if (this._note(item, r)) out.push({ item, r });
+    }
+    return out;
+  }
+  poll() { return this._look('poll'); }
+  reload() { for (const i of this.items) i.state = null; return this._look('reload'); }
+  /** The item a handed-in file belongs to: its name, another picture extension, or a browser's ' (1)' copy of it. */
+  match(name) {
+    const at = (n) => this.items.find((i) => stem(i.file) === n) || null;
+    const s = stem(name);
+    return at(s) || at(s.replace(/ ?\(\d+\)$/, ''));
+  }
+  async take(name, bytes) {
+    const item = this.match(name);
+    if (!item || this.ended) return null;
+    const r = await item.visit.take(bytes);
+    this._note(item, r);
+    return { item, r };
+  }
+  cancel() {
+    if (this.ended) return false;
+    this.ended = true;
+    let any = false;
+    for (const i of this.items) any = i.visit.cancel() || any;
+    return any;
+  }
+  finish() {
+    if (this.ended) return null;
+    this.ended = true;
+    const steps = this.items.map((i) => i.visit.finish()).filter(Boolean);
+    if (!steps.length) return null;
+    return { swap: () => { for (const s of steps) s.swap(); }, count: steps.length };
+  }
+}
+
+export async function startFolderVisit({ items, decode, encode64, put, others = () => 0, taken = [] }) {
+  const out = [], failed = [];
+  const files = folderNames(items.map((i) => i.record.name || i.id), taken);
+  for (const [k, { id, record, pixels }] of items.entries()) {
+    const name = record.name || files[k];
+    try {
+      const visit = await startVisit({ record, pixels, decode, encode64, put: (p) => put(id, p), others: () => others(id) });
+      out.push({ id, record, name, file: files[k], visit, handle: null, state: null, size: visit.size, now: null });
+    } catch (e) { failed.push(name); }
+  }
+  return new FolderVisit(out, failed);
 }
 
 export function guideLines(loops, W, H) {

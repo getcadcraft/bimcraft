@@ -301,6 +301,49 @@ export function travelDistances(scene, o = {}) {
   });
 }
 
+/**
+ * MW.1296: the way out of every room as a whole, from the middle of the room to its nearest exit: the ids of the openings passed, in
+ * order, the exit last. Two ways within 50 mm of each other are a tie, and the lower opening id wins, so the order of the input never
+ * decides. → [{ room, at: [x, y], reachable, through: [ids], metres }]
+ */
+export function routeToExit(scene, o = {}) {
+  const shut = shutSet(o), exitSet = exitsOf(scene, o), dist = costToGoal(scene, { exit: true }, shut, exitSet), E = scene.ends, TIE = 0.05;
+  const idOf = (i) => String(scene.openings[E[i].o].id);
+  const pick = (room, p, skip) => {
+    const cand = [];
+    for (const i of scene.inRoom[room]) {
+      if (skip.has(E[i].o) || !Number.isFinite(dist[i]) || shut.has(scene.openings[E[i].o].id)) continue;
+      const d = inRoomRoute(scene, room, p, E[i].p, false).d + dist[i];
+      if (Number.isFinite(d)) cand.push({ i, d });
+    }
+    if (!cand.length) return null;
+    const min = Math.min(...cand.map((c) => c.d));
+    return cand.filter((c) => c.d <= min + TIE).sort((a, b) => (idOf(a.i) < idOf(b.i) ? -1 : 1))[0];
+  };
+  return scene.rooms.map((r) => {
+    const g = r.g;
+    let sx = 0, sy = 0, n = 0;
+    for (let c = 0; c < g.free.length; c++) if (g.free[c]) { const q = centre(g, c); sx += q[0]; sy += q[1]; n++; }
+    // the true middle where it lies on the floor (so a symmetric room is a real tie), else the floor cell nearest to it (an L-shaped room)
+    let p = n ? [sx / n, sy / n] : r.poly[0] || [0, 0];
+    const own = cellOf(g, p[0], p[1]);
+    if (n && !(own >= 0 && g.free[own])) p = centre(g, nearFree(g, p[0], p[1]) >= 0 ? nearFree(g, p[0], p[1]) : g.free.indexOf(1));
+    const res = { room: r.index, at: p.map(Math.round), reachable: false, through: [], metres: null };
+    const used = new Set();
+    let step = n ? pick(r.index, p, used) : null;
+    if (step) res.metres = Math.round(step.d * 100) / 100;
+    while (step) {
+      const e = E[step.i], op = scene.openings[e.o], other = op.end[1 - e.side];
+      used.add(e.o); res.through.push(op.id);
+      if (exitSet.has(op.id) && other.room < 0) { res.reachable = true; break; }
+      if (other.room < 0) break;
+      step = pick(other.room, other.p, used);
+    }
+    if (!res.reachable) res.through = [];
+    return res;
+  });
+}
+
 const dens = (count, area, minF) => { const D = count / Math.max(area, 0.5); return D <= D_FREE ? 1 : Math.max(minF, (1 - A * D) / (1 - A * D_FREE)); };
 function along(leg, s) {
   const p = leg.path, c = leg.cum;

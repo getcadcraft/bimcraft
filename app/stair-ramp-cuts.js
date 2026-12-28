@@ -53,7 +53,7 @@ export function syncHeadroomCuts(w) {
     const base = levels.find((l) => l.id === r.storey);
     n += syncCut(w, { owner: r.guid, set: RAMPCUT_PSET, prop: 'Ramp', name: tr('model.ramp.cutname'), storey: r.storey, levels,
       targets: L && !L.error && base ? levels.filter((l) => l.elevation > base.elevation + 1) : [], headroom: r.headroom,
-      surface: (zMin, zMax) => (L && !L.error ? rampSurface(L, r.width, zMin, zMax) : []), floors, known: kept });
+      surface: (zMin, zMax) => (L && !L.error ? rampSurface(L, r.width, zMin - (r.base || 0), zMax - (r.base || 0)) : []), floors, known: kept });   // MW.1183: a ramp that starts above its floor
   }
   return n;
 }

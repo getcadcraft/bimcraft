@@ -18,8 +18,9 @@
  *   mgroup     with elements picked: they become a group (named in the row). Then: Place another, Add the picked, Ungroup.
  * Test hook: window.bimcraftSpaces = { state, read }.
  */
+import { registerTagStore, previewOf } from './tag-arrange-ui.js';   // MW.1706
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, fmtArea, isMetric, lenMark } from './model-units.js';
+import { fmtLen, parseLen, fmtArea, isMetric, lenMark, lenWhy } from './model-units.js';
 import { loopAt } from './model-rooms.js';
 import { el } from './ui-util.js';
 import { spellable } from './spelling.js';   // MW.404: names are checked as you type, numbers and types are not
@@ -35,6 +36,13 @@ import { roomFormulaText, roomFormulaProblem, roomFormulaProps, ROOM_FORMULA_FIE
 import { roomPropsFor } from './tag-style-store.js';   // MW.564: a room tag line by formula
 import { formulaWords } from './schedule-layouts.js';
 import * as OP from './spaces-ops.js';
+import { arrange, leaderStart } from './room-tag-place.js';   // MW.1283
+import { levelItems } from './room-occupants.js';   // MW.1283
+import { outlineSketch } from './outline-sketch.js';
+import { outlineGrips } from './outline-grips.js';
+import { removeCorner } from './model-floor-edit.js';
+import { shaftProblem, reshapeShaft } from './outline-reshape.js';
+import { outlineRedraw } from './outline-redraw.js';   // MW.1642
 import { openedRooms } from './imported-host.js';   // #1993: the rooms of a model opened from another program (its IfcSpaces)
 import { pointInRing } from './geom2d.js';
 import { tagExample, tagLikePlan, tagLikeSpecs, nudge, clashes, boxOf } from './tag-like.js';   // MW.85
@@ -47,7 +55,7 @@ export function mountSpaces(modelUi) {
   const R = {
     bounds: [], areas: [], tags: [], shafts: [], groups: [], hosts: null,
     data: { uses: new Map() }, schemes: [], fill: new Map(), uses: new Map(), useList: [],   // MW.1024
-    hover: null, chain: null, pts: [],
+    hover: null, chain: null,
     room: { name: '', number: '', use: '' },
     area: { scheme: 'gross', name: '', number: '', type: '', category: '' },
     bound: { scheme: 'gross', pick: 'draw' },
@@ -56,12 +64,17 @@ export function mountSpaces(modelUi) {
     vop: { cut: 'floor' },
     group: { name: '', placing: null },
     dragTag: null,
+    keepMoved: false,   // MW.1283: Arrange room tags leaves a person's places alone
     like: { example: null, place: true, size: true, scope: 'view', replace: false, nudged: false, plan: null, bad: new Set() },   // MW.85
   };
   // 0.10 BK.10: a new tag starts at the building's tag height (Annotation sizes), when it has one
   onAnno((std) => { if (typeof std?.heights?.tag === 'number') R.tag.paper = std.heights.tag; });
   let A = null;
   const t = (k, v) => A.t('spaces.' + k, v);
+  // Shaft and Vertical Opening are given like a floor's outline: the three ways, an arc edge, the check on finish (outline-sketch.js)
+  const rd = outlineRedraw(modelUi);
+  const sk = outlineSketch({ api: () => A, state: R, done: () => finishSketch(), cornersHint: '', rule: (pts) => rd.problem(A.S.tool, pts) });
+  const sketching = () => A.S.tool === 'shaft' || A.S.tool === 'vopening';
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
   const fmtVol = (mm3) => (isMetric(A.units()) ? (mm3 / 1e9).toFixed(2) + ' m³' : (mm3 / 28316846.592).toFixed(1) + ' ft³');
@@ -105,6 +118,7 @@ export function mountSpaces(modelUi) {
   const hintNow = () => {
     const tool = A.S.tool;
     if (!SPACE_TOOLS.includes(tool)) return;
+    if (sketching() && (sk.hintKey() || rd.hintText(tool))) { const h = document.querySelector('[data-model-hint]'); if (h) h.textContent = sk.hintKey() ? A.t(sk.hintKey()) : rd.hintText(tool); return; }
     hint(tool === 'mgroup' ? (R.group.placing ? 'hint.mgroup.place' : 'hint.mgroup') : tool === 'areabound' && R.bound.pick !== 'draw' ? 'hint.areabound.pick' : (tool === 'roomsep' || tool === 'areabound') && R.chain ? 'hint.line2' : 'hint.' + tool);
   };
 
@@ -206,8 +220,74 @@ export function mountSpaces(modelUi) {
     const tagged = new Set(R.tags.map((x) => x.target));
     const list = (kind === 'area' ? R.areas.filter((a) => a.storey === A.S.level && a.enclosed) : [...spaces(), ...importedHere()]).filter((x) => !tagged.has(x.guid));
     if (!list.length) { say('tag.none'); return; }
-    A.commit(OP.placeTags(list.map((x) => tagSpec(x))), meta('tag.' + kind, 'placed'));
+    let specs = list.map((x) => tagSpec(x));
+    if (kind === 'room') {   // MW.1283: each new tag goes where it is clear of walls, furniture and the other tags
+      try {
+        const places = arrangeHere(list.map((x) => ({ x, tag: null })), R.tags.filter((g) => g.storey === A.S.level));
+        specs = list.map((x, i) => tagSpec(x, places[i].failed ? {} : { offset: places[i].offset, leader: places[i].leader, auto: true }));
+      } catch (e) { console.error(e); }
+    }
+    A.commit(OP.placeTags(specs), meta('tag.' + kind, 'placed'));
     say('tag.all', { n: list.length });
+  }
+  // ---- MW.1283: room tags placed clear (room-tag-place.js) ----
+  const viewScale = () => A.viewRange?.()?.scale || 100;
+  const roomRings = (sp) => {
+    if (sp.imported) return [sp.poly, ...(sp.holes || [])];
+    const loop = A.S.loops && loopAt(A.S.loops.rooms, sp.seed);
+    return loop ? [loop.poly, ...(loop.holes || [])] : null;
+  };
+  /** The tag's symbol as the plan draws it now (its text depends on the view's scale). */
+  function symbolOf(tag, sp, scale) {
+    const loop = sp.imported ? null : A.S.loops && loopAt(A.S.loops.rooms, sp.seed);
+    const area = loop ? loop.area : sp.area;
+    return tagSymbol(tag, sp, scale, area > 0 ? fmtArea(area, A.units()) : '', '0', { area, perimeter: loop ? loop.perimeter : sp.perimeter });
+  }
+  /** The box round the text and its frame. */
+  const extentOf = (sym) => (sym.lines || []).reduce((b, [x0, y0, x1, y1]) => [Math.min(b[0], x0, x1), Math.min(b[1], y0, y1), Math.max(b[2], x0, x1), Math.max(b[3], y0, y1)], sym.box.slice());
+  /** want: [{ x: the room, tag: its tag or null }] · standing: the other tags of the level, which stay. → per want { failed, offset, leader, at } */
+  function arrangeHere(want, standing) {
+    const scale = viewScale(), here = [...spaces(), ...importedHere()];
+    const items = want.map(({ x, tag }) => {
+      const sym = symbolOf({ guid: tag?.guid || '-', kind: 'room', offset: [0, 0], paper: tag?.paper || R.tag.paper, lines: tag?.lines || R.tag.lines }, x, scale), b = extentOf(sym);
+      return { id: x.guid, rings: roomRings(x) || [], label: x.seed, size: { w: b[2] - b[0], h: b[3] - b[1] }, current: tag ? [x.seed[0] + tag.offset[0], x.seed[1] + tag.offset[1]] : x.seed };
+    });
+    const others = standing.map((tag) => {
+      const target = tag.kind === 'area' ? R.areas.find((a) => a.guid === tag.target) : here.find((s) => s.guid === tag.target);
+      if (!target) return null;
+      return extentOf(tag.kind === 'area' ? tagSymbol(tag, target, scale, target.enclosed ? fmtArea(target.area, A.units()) : '', '0') : symbolOf(tag, target, scale));
+    }).filter(Boolean);
+    const blockers = A.ed() ? levelItems(W(), A.S.level).map((i) => i.box) : [];
+    const walls = (A.S.data?.walls || []).filter((w) => w.storey === A.S.level).map((w) => ({ a: w.a, b: w.b, t: w.t }));
+    return arrange(items, { blockers, others, walls, rooms: here.map(roomRings).filter(Boolean) }).map((r, i) => {
+      const seed = want[i].x.seed;
+      return r.failed ? { failed: true } : { failed: false, at: r.at, offset: [r.at[0] - seed[0], r.at[1] - seed[1]], leader: r.leader ? [r.leader[0] - seed[0], r.leader[1] - seed[1]] : null };
+    });
+  }
+  const handMoved = (tag) => !tag.auto && Math.hypot(tag.offset[0], tag.offset[1]) > 1;
+  function arrangeRoomTags() {
+    const here = [...spaces(), ...importedHere()], onLevel = R.tags.filter((g) => g.storey === A.S.level);
+    const want = [], standing = [];
+    for (const tag of onLevel) {
+      const x = tag.kind === 'room' ? here.find((s) => s.guid === tag.target) : null;
+      if (x && !(R.keepMoved && handMoved(tag))) want.push({ x, tag }); else standing.push(tag);
+    }
+    const total = onLevel.filter((g) => g.kind === 'room').length;
+    if (!total) { say('arrange.none'); return; }
+    const places = arrangeHere(want, standing);
+    const changes = [], differs = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 1;
+    let moved = 0, leaders = 0, failed = 0;
+    want.forEach(({ tag }, i) => {
+      const p = places[i];
+      if (p.failed) { failed++; return; }
+      const move = differs(p.offset, tag.offset), lead = !!p.leader !== !!tag.leader || (p.leader && differs(p.leader, tag.leader));
+      if (move) moved++;
+      if (p.leader) leaders++;
+      if (move || lead) changes.push({ guid: tag.guid, offset: p.offset, leader: p.leader });
+    });
+    leaders += standing.filter((g) => g.kind === 'room' && g.leader).length;
+    if (changes.length) A.commit(OP.arrangeTagsOp(changes), meta('tag.room', 'moved'));
+    say('arrange.done', { n: total, moved, leaders, failed });
   }
   // ---- MW.85: Tag like this one (tag-like.js): the place and the size of one room or area tag copied onto the others of its kind on this level ----
   function likeCandidates(kind) {
@@ -258,9 +338,9 @@ export function mountSpaces(modelUi) {
   }
   const hosts = () => { if (!R.hosts) { try { R.hosts = hostsOf(W()); } catch (e) { console.error(e); R.hosts = []; } } return R.hosts; };
   function finishSketch() {
-    const pts = R.pts.slice(), tool = A.S.tool;
-    R.pts = [];
-    if (pts.length < 3) { hintNow(); return; }
+    const tool = A.S.tool, pts = sk.take();
+    if (!pts) { hintNow(); return; }
+    if (rd.active(tool)) { rd.finish(A, pts); return; }
     if (polyProblem(pts)) { say('err.outline', null, true); return; }
     if (tool === 'shaft') {
       const ls = A.S.data.levels, base = R.shaft.base || levelGuid(), top = R.shaft.top || (ls[ls.length - 1]?.guid);
@@ -278,6 +358,23 @@ export function mountSpaces(modelUi) {
     if (!cand.length) { say('vopening.nohost', { what: t('cut.' + want) }); return; }
     A.commit(OP.placeShaft({ kind: 'vertical', storey: levelGuid(), points: pts, host: cand[0].h.guid }), meta('vopening', 'placed'));
     say(cand[0].a < absArea(pts) - 1 ? 'vopening.part' : 'vopening.cut', { what: t('cut.' + want), area: fmtArea(cand[0].a, A.units()) });
+  }
+  /** MW.1642: draw a shaft's or vertical opening's outline again; only the points change. */
+  function redrawShaft(s) {
+    const tool = s.kind === 'shaft' ? 'shaft' : 'vopening';
+    // where it is picked: a shaft on any level it passes, an opening on its own; else go to the level it was drawn on
+    const ls = A.S.data.levels, me = level(), b = ls.find((l) => l.guid === s.base), tp = ls.find((l) => l.guid === s.top);
+    const passes = s.kind === 'shaft' && me && b && tp && me.elevation >= Math.min(b.elevation, tp.elevation) - 1 && me.elevation <= Math.max(b.elevation, tp.elevation) + 1;
+    const own = ls.find((l) => l.guid === s.storey || l.id === s.storey)?.id;
+    rd.start(A, {
+      tool, guid: s.guid, key: A.kb() + s.id, points: s.points, levelId: passes ? A.S.level : own, hint: 'model.redraw.hint.' + tool,
+      rule: (pts) => shaftProblem(pts, s.points), op: (pts) => reshapeShaft(s.guid, pts), label: () => t(tool),
+      after: (pts) => {
+        let n = 0;
+        try { n = cutsOf(W(), { ...s, points: pts }, hosts(), ls).length; } catch (e) { return null; }
+        return () => say(tool === 'shaft' ? 'shaft.reshaped' : 'vopening.reshaped', { n });
+      },
+    });
   }
   // ---- groups ----
   const keyGuid = () => {
@@ -318,7 +415,7 @@ export function mountSpaces(modelUi) {
   const text = (attr, get, set, label, size = 10) => { const i = el('input', { type: 'text', className: 'bc-input', size, [attr]: '', 'aria-label': label }); spellable(i, /name/.test(attr) ? 'words' : 'code'); i.addEventListener('change', () => set(i.value)); i._get = get; return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i); };
   const lenIn = (attr, get, set, label, { any = false } = {}) => {
     const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, [attr]: '', 'aria-label': label });
-    i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm) || (!any && mm < 0)) { A.host.status(A.t('model.err.length'), true); syncRows(); return; } set(mm); syncRows(); });
+    i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm) || (!any && mm < 0)) { A.host.status(lenWhy(A.t), true); syncRows(); return; } set(mm); syncRows(); });
     i._get = () => L(get());
     return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
   };
@@ -353,7 +450,7 @@ export function mountSpaces(modelUi) {
     const mk = (name, ...kids) => { rows[name] = el('div', { className: 'bc-modelbar-row', 'data-mopts': name, hidden: true }, ...kids); bar.append(rows[name]); };
     mk('room', text('data-sp-rname', () => R.room.name, (v) => { R.room.name = v; }, t('f.name'), 14), text('data-sp-rnum', () => R.room.number, (v) => { R.room.number = v; }, t('f.number'), 6), useBox(), dlgBtn());
     mk('roomsep');
-    mk('tagroom', lenPaper('data-sp-paper'), sel('data-sp-tlines', () => [...TAG_LINES.map((v) => [v, t('tag.lines.' + v)]), ['@formula', t('tag.lines.formula')]], () => (String(R.tag.lines).startsWith('f:') || R.tag.fxPending ? '@formula' : R.tag.lines), (v) => { if (v === '@formula') { R.tag.fxPending = true; R.tag.lines = tagFormulaLines(); } else { R.tag.fxPending = false; R.tag.lines = cleanTagLines(v); } }, t('f.second')), tagFormulaBox(), btn('data-sp-tagall', t('tag.allbtn'), () => tagAll('room')));
+    mk('tagroom', lenPaper('data-sp-paper'), sel('data-sp-tlines', () => [...TAG_LINES.map((v) => [v, t('tag.lines.' + v)]), ['@formula', t('tag.lines.formula')]], () => (String(R.tag.lines).startsWith('f:') || R.tag.fxPending ? '@formula' : R.tag.lines), (v) => { if (v === '@formula') { R.tag.fxPending = true; R.tag.lines = tagFormulaLines(); } else { R.tag.fxPending = false; R.tag.lines = cleanTagLines(v); } }, t('f.second')), tagFormulaBox(), btn('data-sp-tagall', t('tag.allbtn'), () => tagAll('room')), btn('data-sp-arrange', t('arrange.btn'), arrangeRoomTags), chk('data-sp-keep', 'arrange.keep', () => R.keepMoved, (v) => { R.keepMoved = v; }));
     mk('area', sel('data-sp-scheme', schemes, () => R.area.scheme, (v) => { R.area.scheme = v; R.area.category = ''; }, t('f.scheme')), sel('data-sp-acat', () => catOptions(R.area.scheme), () => R.area.category, (v) => { R.area.category = v; }, t('f.category')), text('data-sp-aname', () => R.area.name, (v) => { R.area.name = v; }, t('f.name'), 14),
       text('data-sp-anum', () => R.area.number, (v) => { R.area.number = v; }, t('f.number'), 6), text('data-sp-atype', () => R.area.type, (v) => { R.area.type = v; }, t('f.type'), 10), dlgBtn());
     mk('areabound', sel('data-sp-bscheme', schemes, () => R.bound.scheme, (v) => { R.bound.scheme = v; }, t('f.scheme')), dlgBtn(),
@@ -367,6 +464,8 @@ export function mountSpaces(modelUi) {
     mk('shaft', sel('data-sp-base', levels, () => R.shaft.base || levelGuid(), (v) => { R.shaft.base = v; }, t('f.base')), lenIn('data-sp-baseoff', () => R.shaft.baseOffset, (mm) => { R.shaft.baseOffset = mm; }, t('f.baseoff'), { any: true }),
       sel('data-sp-top', levels, () => R.shaft.top || (A.S.data?.levels.at(-1)?.guid), (v) => { R.shaft.top = v; }, t('f.top')), lenIn('data-sp-topoff', () => R.shaft.topOffset, (mm) => { R.shaft.topOffset = mm; }, t('f.topoff'), { any: true }));
     mk('vopening', sel('data-sp-cut', () => [['floor', t('cut.floor')], ['ceiling', t('cut.ceiling')], ['roof', t('cut.roof')]], () => R.vop.cut, (v) => { R.vop.cut = v; }, t('f.cut')));
+    // the way to give the outline, Arc and Finish, at the end of each of the two rows
+    for (const name of ['shaft', 'vopening']) rows[name].append(...sk.controls(() => { if (sketching()) { finishSketch(); A.drawOverlay(); } }));
     mk('mgroup', text('data-sp-gname', () => R.group.name, (v) => { R.group.name = v; const g = groupOfSelection(); if (g && v.trim()) { A.commit(OP.renameGroupOp(g.guid, v.trim()), meta('group', 'renamed', A.selectedKeys())); R.group.name = ''; } }, t('f.gname'), 14),
       btn('data-sp-gmake', t('group.makebtn'), makeGroupNow),
       btn('data-sp-gplace', t('group.placebtn'), () => { const g = groupOfSelection(); if (!g) { say('group.pickone'); return; } const why = groupWhy(g); if (why) { say(why.replace('spaces.', '')); return; } R.group.placing = g.guid; hintNow(); }),
@@ -428,10 +527,16 @@ export function mountSpaces(modelUi) {
     const ts = tagStyle()[tag.kind === 'room' ? 'room' : 'area'], lns = tag.kind === 'room' && ts.second ? ts.second : tag.lines;   // MW.638: the project's room tag second line, when it sets one
     const formula = tag.kind === 'room' && String(lns).startsWith('f:') && facts ? roomFormulaText({ name: target.name, number: target.number, area: facts.area, perimeter: facts.perimeter, height: heightOf(A.S.level), props: R.roomProps?.get(target.guid) }, lns, A.units()) : '';
     const lines = tagLines(target, { area: areaText, size: tag.kind === 'room' ? sizeOf(target) : '', second: lns, formula }), sz = tagSize(lines, tag.paper, scale || 100);
-    const at0 = R.dragTag && R.dragTag.guid === tag.guid && R.dragTag.at ? R.dragTag.at : [target.seed[0] + tag.offset[0], target.seed[1] + tag.offset[1]];
+    const by = previewOf(key);   // MW.1706: tags dragged together
+    const at0 = R.dragTag && R.dragTag.guid === tag.guid && R.dragTag.at ? R.dragTag.at : [target.seed[0] + tag.offset[0] + (by?.[0] || 0), target.seed[1] + tag.offset[1] + (by?.[1] || 0)];
     const y0 = at0[1] + (lines.length - 1) * sz.gap / 2;
     const frame = ts.shape !== 'none' ? frameSegments(ts.shape, at0[0], at0[1], sz.w / 2, sz.h / 2) : [];   // MW.638: the frame is part of the symbol, so sheets, PDF and DXF carry it
-    return { key, lines: frame, tagFrame: true, thin: [], printText: true, texts: lines.map((text, i) => ({ p: [at0[0], y0 - i * sz.gap], h: i === 0 ? sz.hgt : sz.hgt * 0.85, text })), box: [at0[0] - sz.w / 2, at0[1] - sz.h / 2, at0[0] + sz.w / 2, at0[1] + sz.h / 2], at: at0 };
+    const sym = { key, lines: frame, tagFrame: true, thin: [], printText: true, texts: lines.map((text, i) => ({ p: [at0[0], y0 - i * sz.gap], h: i === 0 ? sz.hgt : sz.hgt * 0.85, text })), box: [at0[0] - sz.w / 2, at0[1] - sz.h / 2, at0[0] + sz.w / 2, at0[1] + sz.h / 2], at: at0 };
+    if (tag.leader) {   // MW.1283: a line from the tag's edge to a dot in its room
+      const end = [target.seed[0] + tag.leader[0], target.seed[1] + tag.leader[1]], start = leaderStart(extentOf(sym), end), r = (scale || 100) * 0.4;
+      if (start) { sym.lines = [...frame, [start[0], start[1], end[0], end[1]]]; sym.arcs = [{ c: end, r, a0: 0, a1: Math.PI * 2 }, { c: end, r: r / 2, a0: 0, a1: Math.PI * 2 }]; sym.leader = [start, end]; }
+    }
+    return sym;
   }
   function scene(sc) {
     if (sc.kind === 'rcp') return;
@@ -514,14 +619,7 @@ export function mountSpaces(modelUi) {
       if (h) o.snap = { p: h, kind: 'free' };
       if (R.chain) { o.points.push(R.chain); if (h) { o.lines.push(seg(R.chain, h)); o.hud = { p: h, text: L(Math.hypot(h[0] - R.chain[0], h[1] - R.chain[1])) }; } }
     } else if (tool === 'shaft' || tool === 'vopening') {
-      if (h) o.snap = { p: h, kind: 'free' };
-      if (R.pts.length) {
-        const pts = h ? [...R.pts, h] : R.pts;
-        if (pts.length >= 3) o.walls.push(pts);
-        for (let i = 0; i + 1 < pts.length; i++) o.lines.push(seg(pts[i], pts[i + 1]));
-        for (const q of R.pts) o.points.push(q);
-        if (h) o.hud = { p: h, text: L(Math.hypot(h[0] - R.pts.at(-1)[0], h[1] - R.pts.at(-1)[1])) + (pts.length >= 3 ? '\n' + fmtArea(absArea(pts), A.units()) : '') };
-      }
+      sk.overlay(o, h, L);
     } else if (tool === 'mgroup' && R.group.placing && h) {
       const g = R.groups.find((x) => x.guid === R.group.placing);
       if (g) { try { const d = describe(W(), g.members); if (d.box) { const dx = h[0] - g.origin[0], dy = h[1] - g.origin[1]; o.walls.push([[d.box[0] + dx, d.box[1] + dy], [d.box[2] + dx, d.box[1] + dy], [d.box[2] + dx, d.box[3] + dy], [d.box[0] + dx, d.box[3] + dy]]); } } catch (e) { /* nothing to show */ } }
@@ -540,6 +638,29 @@ export function mountSpaces(modelUi) {
     return p[0] >= sym.box[0] && p[0] <= sym.box[2] && p[1] >= sym.box[1] && p[1] <= sym.box[3] ? { tag, target, grab: [p[0] - sym.at[0], p[1] - sym.at[1]] } : null;
   };
 
+  // MW.1706: the tags of this level as tag-arrange-ui.js lines them up: the drawn box (without the leader) and the drawn leader
+  registerTagStore('spaces', () => {
+    const k = A.kb(), lv = A.S.level, scale = viewScale(), here = [...spaces(), ...importedHere()], out = [];
+    if (A.S.kind === 'rcp') return out;
+    for (const tag of R.tags.filter((x) => x.storey === lv)) {
+      const target = tag.kind === 'area' ? R.areas.find((a) => a.guid === tag.target) : here.find((s) => s.guid === tag.target);
+      if (!target) continue;
+      const sym = tag.kind === 'area' ? tagSymbol({ ...tag }, target, scale, target.enclosed ? fmtArea(target.area, A.units()) : t('area.notenclosed'), '0') : symbolOf(tag, target, scale);
+      const b = extentOf({ ...sym, lines: sym.leader ? sym.lines.slice(0, -1) : sym.lines });
+      out.push({
+        key: k + tag.id, store: 'tag', guid: tag.guid, kind: tag.kind, leader: tag.leader, rings: tag.kind === 'room' ? roomRings(target) : null,
+        pos: [target.seed[0] + tag.offset[0], target.seed[1] + tag.offset[1]],
+        box: [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]],
+        at: (by) => {
+          if (!tag.leader) return null;
+          const c = [sym.at[0] + by[0], sym.at[1] + by[1]], tip = [target.seed[0] + tag.leader[0], target.seed[1] + tag.leader[1]];
+          const moved = [b[0] + by[0], b[1] + by[1], b[2] + by[0], b[3] + by[1]];
+          return leaderStart(moved, tip) ? { from: c, tip } : null;
+        },
+      });
+    }
+    return out;
+  });
   let extSelf = null;
   A = modelUi.extend(extSelf = {
     tools: SPACE_TOOLS,
@@ -562,11 +683,7 @@ export function mountSpaces(modelUi) {
       else if (tool === 'tagroom') clickTag(p, 'room');
       else if (tool === 'tagarea') clickTag(p, 'area');
       else if (tool === 'taglike') clickLike(p);
-      else if (tool === 'shaft' || tool === 'vopening') {
-        const q = at(p, e, R.pts.at(-1) || null);
-        if (R.pts.length >= 3 && Math.hypot(q[0] - R.pts[0][0], q[1] - R.pts[0][1]) < A.pv().pxToMm(8)) { finishSketch(); return; }
-        R.pts.push(q);
-      } else if (tool === 'mgroup') {
+      else if (tool === 'shaft' || tool === 'vopening') sk.click(p, at(p, e, R.pts.at(-1) || null)); else if (tool === 'mgroup') {
         if (R.group.placing) { placeGroupAt(p); return; }
         // a click picks the whole group the element is in (or adds / takes the element with Ctrl or Shift, to gather members)
         const key = e && e.clientX !== undefined ? A.pv().hit(e.clientX, e.clientY) : null;
@@ -585,21 +702,23 @@ export function mountSpaces(modelUi) {
     dbl() { if (A.S.tool === 'shaft' || A.S.tool === 'vopening') finishSketch(); else if (R.chain) { R.chain = null; hintNow(); } },
     key(e) {
       const tool = A.S.tool;
-      if ((tool === 'shaft' || tool === 'vopening') && e.key === 'Enter' && R.pts.length) { finishSketch(); return true; }
-      if ((tool === 'shaft' || tool === 'vopening') && e.key === 'Backspace' && R.pts.length) { R.pts.pop(); return true; }
+      if ((tool === 'shaft' || tool === 'vopening') && e.key === 'Enter' && R.items.length) { finishSketch(); return true; }
+      if ((tool === 'shaft' || tool === 'vopening') && e.key === 'Backspace' && sk.backspace()) { hintNow(); return true; }
       if ((tool === 'roomsep' || tool === 'areabound') && e.key === 'Enter' && R.chain) { R.chain = null; hintNow(); return true; }
       if (tool === 'mgroup' && e.key === 'Enter' && !R.group.placing) { makeGroupNow(); return true; }
       return false;
     },
     escape() {
       const tool = A.S.tool;
-      if ((tool === 'shaft' || tool === 'vopening') && R.pts.length) { R.pts = []; hintNow(); return true; }
+      if ((tool === 'shaft' || tool === 'vopening') && sk.dropArc()) { hintNow(); return true; }
+      if (rd.active(tool)) { sk.clear(); rd.cancel(A); return true; }
+      if ((tool === 'shaft' || tool === 'vopening') && R.items.length) { sk.clear(); hintNow(); return true; }
       if ((tool === 'roomsep' || tool === 'areabound') && R.chain) { R.chain = null; hintNow(); return true; }
       if (tool === 'mgroup' && R.group.placing) { R.group.placing = null; hintNow(); return true; }
       return false;
     },
     toolChanged(name) {
-      R.pts = []; R.chain = null; R.hover = null; R.group.placing = null;
+      sk.clear(); R.arcOn = false; R.chain = null; R.hover = null; R.group.placing = null;
       R.group.keys = null;
       if (SPACE_TOOLS.includes(name)) {
         const d = document.querySelector('[data-space-tools]'); if (d?.open) d.open = false;
@@ -719,6 +838,7 @@ export function mountSpaces(modelUi) {
         }
         kit.rows.push(el('dt', {}, t('f.outline')), el('dd', { 'data-mp-sarea': '' }, fmtArea(absArea(s.points), A.units())), el('dt', {}, t('f.cuts')), el('dd', { 'data-mp-scuts': '' }, t('shaft.cutsn', { n: new Set(s.openings.map((o) => o.host)).size })),
           el('dt', {}, t('f.deducted')), el('dd', { 'data-mp-sded': '' }, fmtArea(s.openings.reduce((x, o) => x + o.area, 0), A.units())));
+        kit.field('', kit.button(A.t('model.ce.redraw'), 'data-mp-olredraw', () => redrawShaft(s)));
         return { title: t(s.kind === 'shaft' ? 'shaft' : 'vopening') };
       }
       return null;
@@ -760,6 +880,30 @@ export function mountSpaces(modelUi) {
   const icons = () => { const set = globalThis.ccIconSet; if (!set?.node) return; for (const i of document.querySelectorAll('[data-space-tools] i[data-ccic]')) { const n = set.node(i.dataset.ccic); if (n) { n.dataset.ccic = i.dataset.ccic; i.replaceWith(n); } } };
   icons(); globalThis.addEventListener?.('cc-icon-set', icons);
   buildRows();
-  if (typeof window !== 'undefined') window.bimcraftSpaces = { state: R, read: () => { read(); return R; }, openDialog, tagAll, makeGroupNow, finishSketch };
+  // grips on a picked shaft (on every level it passes) or vertical opening: what it cuts is cut again in the same step
+  outlineGrips(modelUi).add({
+    find(api, key) {
+      if (api.S.kind === 'rcp') return null;
+      const k = api.kb(), ls = api.S.data?.levels || [], me = ls.find((l) => l.id === api.S.level);
+      const s = R.shafts.find((x) => k + x.id === key);
+      if (!s || !me || s.points.length < 3) return null;
+      if (s.kind !== 'shaft') return s.storey === me.guid ? s : null;
+      const b = ls.find((l) => l.guid === s.base), tp = ls.find((l) => l.guid === s.top);
+      if (!b || !tp) return null;
+      const z0 = b.elevation + s.baseOffset, z1 = tp.elevation + s.topOffset;
+      return me.elevation >= Math.min(z0, z1) - 1 && me.elevation <= Math.max(z0, z1) + 1 ? s : null;
+    },
+    problem: (next, s) => shaftProblem(next, s.points),
+    remove: removeCorner,
+    few: 'model.err.ol.corners',
+    op: (s, pts) => reshapeShaft(s.guid, pts),
+    label: (tr, s) => tr(s.kind === 'shaft' ? 'spaces.shaft' : 'spaces.vopening'),
+    after(api, s, pts) {
+      let n = 0;
+      try { n = cutsOf(W(), { ...s, points: pts }, hosts(), api.S.data.levels).length; } catch (e) { return null; }
+      return () => say(s.kind === 'shaft' ? 'shaft.reshaped' : 'vopening.reshaped', { n });
+    },
+  });
+  if (typeof window !== 'undefined') window.bimcraftSpaces = { state: R, read: () => { read(); return R; }, openDialog, tagAll, arrangeRoomTags, symbolOf, extentOf, makeGroupNow, finishSketch };
   return { state: R };
 }

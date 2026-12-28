@@ -12,6 +12,7 @@
  *     families; a type read from another program's file is marked as guessed; what was left out is listed), what to do with a type the
  *     project already has [data-tp-conflict], Add to the project [data-tp-import] → what was done [data-tp-result]. One undo step.
  */
+import { nc } from './assembly-words.js';
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { IfcModel } from './ifc-model.js';
@@ -106,7 +107,7 @@ export function mountTypePacks({ modelUi, t, status }) {
           el('span', { className: 'n' }, L(x.thickness) + ' · ' + T('layers', { n: x.recipe.layers.length }))))),
         p.typeValues ? el('ul', { className: 'bc-counts', 'data-tp-found-values': '' }, ...p.typeValues.map((v) => el('li', {}, el('span', {}, T('kind.' + v.kind) + ': ' + (openingType(v.key) ? openingTypeName(openingType(v.key)) : v.key)), el('span', { className: 'n' }, v.values.map((x) => x.name + ' = ' + x.expr).join('; '))))) : null,
         p.types.some((x) => x.guessed) ? el('p', { className: 'bc-muted', 'data-tp-guessnote': '' }, T('guessed.note')) : null,
-        (r.notes || []).length ? el('ul', { className: 'bc-muted', 'data-tp-notes': '' }, ...r.notes.map((n) => el('li', {}, t(n.key, n.fill || {})))) : null,
+        (r.notes || []).length ? el('ul', { className: 'bc-muted', 'data-tp-notes': '' }, ...r.notes.map((n) => el('li', {}, (n.key === 'typepack.note.nocore' ? nc(n.key, n.fill) : t(n.key, n.fill || {}))))) : null,
         el('label', { className: 'bc-dlg-field' }, T('conflict'), conflict));
       foundBox.hidden = false; result.hidden = true; add.disabled = !(p.types.length || p.families?.length || p.typeValues?.length);
     };
@@ -118,7 +119,7 @@ export function mountTypePacks({ modelUi, t, status }) {
       try {
         if (/\.ifc$/i.test(f.name)) {
           const r = await (await scratch()).fromIfc(new Uint8Array(await f.arrayBuffer()), { name: f.name.replace(/\.ifc$/i, '') });
-          if (!r.pack.types.length && !r.pack.families?.length && !r.pack.typeValues?.length) { error.textContent = T('err.notypes'); if (r.notes.length) error.textContent += ' ' + r.notes.map((n) => t(n.key, n.fill || {})).join(' '); return; }
+          if (!r.pack.types.length && !r.pack.families?.length && !r.pack.typeValues?.length) { error.textContent = T('err.notypes'); if (r.notes.length) error.textContent += ' ' + r.notes.map((n) => (n.key === 'typepack.note.nocore' ? nc(n.key, n.fill) : t(n.key, n.fill || {}))).join(' '); return; }
           const chk = readTypePack(r.pack);
           if (!chk.ok) { error.textContent = T('err.format', { why: chk.errors[0] }); return; }
           show({ pack: chk.pack, notes: r.notes }, f.name);

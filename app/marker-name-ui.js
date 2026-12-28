@@ -28,7 +28,7 @@ export function mountMarkerNames(modelUi) {
     if (!A.S.on || !sc || !w) return [];
     const out = [], kb = A.kb(), tol = pv.pxToMm(12);
     try {
-      const secs = readSectionLines(w).filter((s) => s.storey === A.S.level);
+      const secs = readSectionLines(w).filter((s) => s.storey === A.S.level && !s.hidden);   // MW.1649
       for (const r of sc.rooms || []) {
         if (typeof r.key !== 'number' || !r.at) continue;   // a key is the model's key base + the element's id (kb(), a number)
         const sl = secs.find((s) => kb + s.id === r.key);

@@ -28,6 +28,7 @@ import { planCut, chainLoops, viewerToPlan, wallDims, wallPieces } from './model
 import { assemblySchedules } from './assembly-schedule.js';
 import { materialBackground } from './project-materials.js';
 import { schedules, scheduleCsv, signoffLine, withSignoffLine } from './model-schedule.js';
+import { leadLine } from './room-check-ui.js';   // MW.1473: who checked the room loads, on the first line of their CSV
 import { rules, onRules } from './rules-hook.js';   // 0.8 REG.1: one more schedule when a regulations add-on is on
 import { planPdf, sheetFor } from './model-pdf.js';
 import { planCad, cadFile, CAD_FORMATS } from './plan-cad.js';   // SU.1994: the plan as DWG or DXF
@@ -107,7 +108,7 @@ export function mountModel(host) {
       window: { typeKey: WINDOW_TYPES[1].key, width: WINDOW_TYPES[1].width, height: WINDOW_TYPES[1].height, sill: WINDOW_TYPES[1].sill, hand: 'a' },
     },
     hover: null, drag: null,
-    slab: { floor: { mode: 'room', kind: 'wood', thickness: FLOOR_KINDS[0].t }, ceiling: { mode: 'room', height: null, thickness: 12.7 }, roof: { pitch: Math.atan(6 / 12) * 180 / Math.PI, overhang: 304.8, ends: 'hip', fascia: true, shape: '', rise: 1500, lower: 70, upper: 20, brk: 2400 } },
+    slab: { floor: { mode: 'room', kind: 'wood', thickness: FLOOR_KINDS[0].t }, ceiling: { mode: 'room', height: null, thickness: 12.7 }, roof: { pitch: Math.atan(6 / 12) * 180 / Math.PI, overhang: 304.8, ends: 'hip', fascia: true, fasciaH: null, soffit: true, rake: null, shape: '', rise: 1500, lower: 70, upper: 20, brk: 2400 } },
     loops: null, dims: (() => { try { return JSON.parse(localStorage.getItem('bimcraft.walls') || '{}')?.dims === 'all'; } catch { return false; } })(), sched: 'doors',   // 0.14 (#2595): the plan's own wall dimensions on every wall only when Settings › BimCraft › Walls says so; else a picked wall shows its own (tempdims-ui.js)
   };
   ui.dims?.setAttribute('aria-pressed', S.dims ? 'true' : 'false');
@@ -253,7 +254,7 @@ export function mountModel(host) {
     const sc = scheduleData()[S.sched];
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
     const laidCsv = exts.map((x) => x.scheduleCsv?.(S.sched, sc)).find((v) => typeof v === 'string') || null;   // 0.10 BK.149: the CSV follows the layout shown (schedule-layouts-ui.js)
-    host.download(base + ' ' + (sc.title || t(schedNameKey(S.sched))).toLowerCase() + '.csv', '\ufeff' + withSignoffLine(laidCsv ?? scheduleCsv(sc), signoffLine(window.ccDocInfo?.info, t)), 'text/csv');   // 0.12 BK.144: unsigned says so   // i18n-ignore: a file name
+    host.download(base + ' ' + (sc.title || t(schedNameKey(S.sched))).toLowerCase() + '.csv', '\ufeff' + leadLine(sc) + withSignoffLine(laidCsv ?? scheduleCsv(sc), signoffLine(window.ccDocInfo?.info, t)), 'text/csv');   // 0.12 BK.144: unsigned says so   // i18n-ignore: a file name
   });
   ui.print?.addEventListener('click', async () => {
     if (!MS.pv || !S.data) return;
@@ -262,6 +263,7 @@ export function mountModel(host) {
     if (asked === null) return;
     const shown = asked === 'full' ? phaseShown(api.sceneFor(S.level, S.kind, S.callout)) : MS.pv.scene;   // MW.548: the print keeps the view's phase view
     const sc = { ...shown, symbols: (shown.symbols || []).filter((x) => !x.ghost), dims: (shown.dims || []).map((d) => ({ ...d, offPx: undefined })) };
+    sc.markups = window.bimcraftIssueMarkups?.planItems(window.bimcraftViews?.api?.viewKey?.()) || [];   // MW.1659
     const dv = isDraftingId(S.callout) ? api.ask('draftingName') : null;   // MW.236: a drafting view prints under its own name, with no cut height
     const lv = level(), when = new Date().toISOString().slice(0, 10);
     const base = String(host.fileName?.() || 'model').replace(/\.ifc$/i, '');
@@ -282,6 +284,7 @@ export function mountModel(host) {
   ui.cad?.addEventListener('click', async () => {
     if (!MS.pv || !S.data) return;
     const sc = { ...MS.pv.scene, symbols: (MS.pv.scene.symbols || []).filter((x) => !x.ghost) };   // dimensions keep offPx: plan-cad.js reads it as the sheets do; MW.375: a ghost is never printed
+    sc.markups = window.bimcraftIssueMarkups?.planItems(window.bimcraftViews?.api?.viewKey?.()) || [];   // MW.1659
     const paper = isMetric(S.units) ? 'a4' : 'letter';
     const [ratio, label] = sheetFor(sc, { paper, units: S.units, scale: viewRange().scale || null }).sc;
     const setups = projectSetups({ ed, t, commit, host, root: host.root });   // MW.658
@@ -360,7 +363,7 @@ export function mountModel(host) {
       if (S.tool !== 'select') { e.preventDefault(); e.stopImmediatePropagation(); setTool('select'); return; }
       return;
     }
-    if (S.tool !== 'select' && /^[0-9@'"<.,\-\/]$/.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); ui.typed.focus(); ui.typed.value += k; return; }
+    if (S.tool !== 'select' && /^[0-9@'"<.,\-\/+(]$/.test(k)) { e.preventDefault(); e.stopImmediatePropagation(); ui.typed.focus(); ui.typed.value += k; return; }
     if (k === 'Enter' && S.chain) { e.preventDefault(); e.stopImmediatePropagation(); endChain(); return; }
     const low = k.toLowerCase();
     if (exts.some((x) => x.key?.(e, low))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -462,9 +465,9 @@ export function mountModel(host) {
     },
     schedules: () => scheduleData(),
     /** MW.320: the shadow of a level's plan at another date and time (a study's frame, a sheet's view), the level shown left as it was. */
-    sunShadowAt(levelId, opt) {
+    sunShadowAt(levelId, opt, callout = null) {
       const keep = { level: S.level, kind: S.kind, callout: S.callout };
-      try { S.level = levelId; S.kind = 'plan'; S.callout = null; return sunShadowsHere({ ...opt, force: true }); }
+      try { S.level = levelId; S.kind = 'plan'; S.callout = callout || null; return sunShadowsHere({ ...opt, force: true }); }
       finally { Object.assign(S, keep); }
     },
     sunSiteHere, setSunKernel(k) { MS.sunKernel = k; }, sunKernel: () => MS.sunKernel || null,
@@ -479,8 +482,20 @@ export function mountModel(host) {
     askAll(method, ...args) { return exts.flatMap((x) => (typeof x[method] === 'function' ? x[method](...args) || [] : [])); },   // MW.750: every module's answer (the project browser's groups)
     viewRange, markDraftingTools, applyLayout: () => applyLayout(), rangeChanged() { S.cutFor = null; if (S.on && S.data) { cutPlan(); buildScene(); } },
   };
-  return {
+  const pub = {
     decorate,
+    // MW.1683: a tab's plan (model-tabs-ui.js): what it shows, and putting it back
+    viewState: () => ({ on: S.on, level: S.level, kind: S.kind, layout: S.layout, cam: S.on && MS.pv ? { cx: MS.pv.cx, cy: MS.pv.cy, scale: MS.pv.scale } : null }),
+    setViewState(v) {
+      if (!v.on) { if (S.on) show(false); return; }
+      show(true);
+      if (!S.on) return;
+      S.layout = v.layout; applyLayout();
+      if (S.data?.levels.some((l) => l.id === v.level)) showKind(v.level, v.kind);
+      if (v.cam) requestAnimationFrame(() => this.setPlanCam(v.cam));
+    },
+    setPlanCam(cam) { if (!MS.pv || !S.on) return; MS.pv.resize(); Object.assign(MS.pv, cam); MS.pv.userMoved = true; MS.pv.fitNext = false; MS.pv.render(); },
+    workspaceCancel: () => { if (S.on) api.workspaceCancel(); },
     schedules: () => scheduleData(),   // 0.14 MW.339: the model's schedules by key (the Deliverables dialog ties rows to them)
     issueSheets: (ids) => api.ask('issueSheetsPdf', ids),   // MW.888: your own sheets as one PDF, for the issue package (res-ui.js)
     /** FX.767: a right-click in the 3D view (viewer3d.js onContext): key = the element under the pointer or null → the model menu (mui-layout.js). */
@@ -503,6 +518,7 @@ export function mountModel(host) {
       // a new building's first walls: frame the 3D view once (it had nothing to look at)
       const v = host.viewer(), n = v?.allKeys?.().size || 0;
       if (v && !v._ccAutoWatch && v.canvas) { v._ccAutoWatch = true; for (const ev of ['pointerdown', 'wheel']) v.canvas.addEventListener(ev, () => { S.autoFit3d = false; }, { passive: true }); }
+      if (v?.holdView) S.autoFit3d = false;   // MW.1366: a shape is being edited in the view: it stays where it is
       if ((S.empty3d || S.autoFit3d) && n > 0) { v.view('iso'); S.autoFit3d = true; }   // 0.7 SU.751: keeps framing the new building as it grows until you move the camera
       S.empty3d = n === 0;
       if (S.on) refresh();
@@ -537,9 +553,14 @@ export function mountModel(host) {
     /** Bring the plan up (from 3D alone: Split, or the plan alone on a small stage) and show `level` in it. True when it is showing. */
     ensurePlan(levelId) { if (!S.on) show(true); if (!S.on) return false; if (levelId !== undefined && levelId !== null && levelId !== S.level && S.data?.levels.some((l) => l.id === levelId)) api.goLevel(levelId); return true; },
     /** MW.1008: bring the plan up on a level with p (plan mm) in the middle, 8 m across (an item with no shape to zoom to). */
-    centerPlan(levelId, p) {
+    /** MW.1659: for issue markups: a level by its GlobalId, the display units, the plan or ceiling plan switch. */
+    levelByGuid(guid) { const s = S.data || (ed() ? snapshotModel(ed()) : null); return s?.levels.find((l) => l.guid === guid)?.id ?? null; },
+    unitsNow() { return S.units; },
+    levelNow() { return S.level; },   // MW.1750: the level the room layout places on
+    setViewKind(kind) { if (ui.kind && (kind === 'plan' || kind === 'rcp') && S.kind !== kind) { ui.kind.value = kind; ui.kind.dispatchEvent(new Event('change', { bubbles: true })); } },
+    centerPlan(levelId, p, half = 4000, underBar = false) {   // MW.1491: half = half the side of the square shown (mm); underBar: keep it below the Draw bar that floats over the plan
       if (!this.ensurePlan(levelId)) return false;
-      const go = (n) => { if (!MS.pv) return; MS.pv.resize(); if (!MS.pv.w && n < 20) { setTimeout(() => go(n + 1), 100); return; } MS.pv.fit({ x0: p[0] - 4000, y0: p[1] - 4000, x1: p[0] + 4000, y1: p[1] + 4000 }); MS.pv.userMoved = true; };   // the pane may not have its size yet: wait for it
+      const go = (n) => { if (!MS.pv) return; MS.pv.resize(); if (!MS.pv.w && n < 20) { setTimeout(() => go(n + 1), 100); return; } const pad = MS.pv.padTop, bar = underBar ? MS.pv.barBoxFn?.() : null; if (bar && bar.h < MS.pv.h2 - 100) MS.pv.padTop = Math.max(pad || 0, bar.h); MS.pv.fit({ x0: p[0] - half, y0: p[1] - half, x1: p[0] + half, y1: p[1] + half }); MS.pv.padTop = pad; MS.pv.userMoved = true; };   // the pane may not have its size yet: wait for it
       requestAnimationFrame(() => go(0)); setTimeout(() => go(20), 400); setTimeout(() => go(20), 800);   // and again once the level and layout changes have settled
       return true;
     },
@@ -590,6 +611,9 @@ export function mountModel(host) {
       return false;
     },
   };
+  // MW.1491: a row of the Building regulations schedule about a door or ramp: its level's plan, with the point in the middle
+  window.addEventListener('bimcraft-plan-at', (e) => { const l = S.data?.levels.find((x) => x.guid === e.detail?.levelId) || (ed() ? snapshotModel(ed()).levels.find((x) => x.guid === e.detail?.levelId) : null); if (l) pub.centerPlan(l.id, e.detail.at, 2500, true); });
+  return pub;
 }
 
 /** One journal from two (the second's first states of lines the first already changed are dropped). */

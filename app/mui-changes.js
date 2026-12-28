@@ -7,6 +7,8 @@
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { t } from './i18n.js';
 import { takeSkipped } from './pin-core.js';   // MW.315
+import { takeLineFallbacks } from './model-walls.js';
+import { nc } from './assembly-words.js';
 
 export function mountMuiChanges(ctx) {
   const { S, exts, PR, ed, kb, host, mergeJournals } = ctx;
@@ -18,6 +20,7 @@ export function mountMuiChanges(ctx) {
   }
   function apply(run, meta) {
     let r;
+    takeLineFallbacks(); S.lineNote = '';
     try { r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals, ...(meta.coalesceMs ? { ms: meta.coalesceMs } : {}) } } : {}) }); }
     catch (e) {
       refused(e, meta);
@@ -36,6 +39,7 @@ export function mountMuiChanges(ctx) {
     host.afterEdit();
     scheduleRebuild(r.id != null ? kb() + r.id : null);
     { const n = takeSkipped(); if (n) host.status(t('model.pin.skipped', { n }), false); }   // MW.315: pinned walls left out of a change of heights
+    { const lines = takeLineFallbacks(); if (lines.length) { S.lineNote = nc('wall.nocore.follows', { line: lines.map((j) => t('comforts.just.' + j.toLowerCase())).join(', ') }); host.status(S.lineNote, false); } }
   }
   async function scheduleRebuild(selectKey) {
     if (S.busy) { S.again = true; return; }
@@ -57,7 +61,7 @@ export function mountMuiChanges(ctx) {
    *  asked (meta.onError, 0.6 DC.114) shows it itself, also when the change waited for a reload. */
   function refused(e, meta) {
     const k = e.key || e.message;
-    const ours = !!(k && /^(model|fam|comforts|pic|tji|res\.err|walls\.err|wshape\.err|spaces\.err|roomdraw\.err|mep\.err|match\.err|copylv\.err|drawnclip\.err|typepack\.err|fence\.err|stdfile\.err|stack\.err|struct\.err)\./.test(k));   // MW.1083: struct.err (a beam's refusals)
+    const ours = !!(k && /^(model|fam|comforts|pic|tji|line\.err|res\.err|walls\.err|joins\.err|wshape\.err|spaces\.err|roomdraw\.err|mep\.err|match\.err|copylv\.err|drawnclip\.err|typepack\.err|fence\.err|stdfile\.err|stack\.err|struct\.err)\./.test(k));   // MW.1083: struct.err (a beam's refusals)
    // 0.9 walls-09: the wall tool's refusals; 0.12 #1989: pipes' and ducts' (mep.err.short.at) read as words, not a fault
     if (!ours) console.error(e);
     const why = ours ? t(k, e.fill || {}) : t('model.err.failed', { why: e.message || e });

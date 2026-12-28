@@ -32,14 +32,17 @@ import { readWalls } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES, openingType } from './opening-types.js';
 import { STARTER_KEYS, STARTER_FURNITURE, STARTER_FIXTURES, starterRecipe } from './family-starters.js';
 import { readFamily, evaluateFamily, familyIndex, familyFor, storeFamily, sizeTypeFor, writeSizeMaps, sizeValues, sizeKey, sizeRows,
-  typePset, setTypePset, LIMITS, SIZE_PSET, FAMILY_PSET, CONNECTOR_PSET, newFamilyKey, defaultSizeName, forgetFamilyIndex, DETAIL_PSET, DETAIL_CHOICES, evalCtx, readInstance, writeInstance, hasInstance, instanceValues, familyShape } from './family-model.js';
+  typePset, setTypePset, LIMITS, SIZE_PSET, FAMILY_PSET, CONNECTOR_PSET, newFamilyKey, defaultSizeName, forgetFamilyIndex, DETAIL_PSET, DETAIL_CHOICES, evalCtx, readInstance, writeInstance, hasInstance, instanceValues, familyShape, rangeProblem } from './family-model.js';
 import { PIPE_SYSTEMS, DUCT_SYSTEMS, joinPorts } from './mep-model.js';
+import * as PTS from './family-points.js';   // MW.1657: families placed by several points
+import { pinGuard } from './pin.js';
 import { round } from './model-write.js';
 import { classesFor } from './ifc-place.js';
 import { categoryKeyOf, categoryOf, categoryFor, hostingOf, applyCategory, categoryClasses, isCategory, isPaperCategory } from './family-categories.js';   // DC.123
-import { buildScene, resolveHost, writeHost, readHost, dropHost, setWriterPatch } from './family-host.js';   // DC.123
+import { buildScene, resolveHost, writeHost, readHost, dropHost, setWriterPatch, keepHost } from './family-host.js';   // DC.123
 import { ModelWriter } from './model-write.js';
-import { sizesFromCsv, sizesToCsv } from './family-csv.js';
+import { sizesFromCsv, sizesFromRows, sizesToCsv } from './family-csv.js';
+import { cleanRecipe, RECIPE_PSET, RECIPE_FORMAT } from './family-recipe.js';
 import { ids, val, deleteLine } from './ifc-util.js';
 import { t as tr } from './i18n.js';
 
@@ -84,7 +87,7 @@ export function readFamilies(w) {
   for (const cls of TYPE_CLASSES) for (const tid of listOf(w, cls)) {
     if (idx.sizes.has(tid)) continue;
     const tl = w.api.GetLine(w.mid, tid, false);
-    if ((tl.HasPropertySets || []).some((h) => /^CadCraft_/.test(String(val(w.api.GetLine(w.mid, h.value, false)?.Name) || '')))) continue;   // ours (starter kinds, wall types, library items)
+    if ((tl.HasPropertySets || []).some((h) => { const n = String(val(w.api.GetLine(w.mid, h.value, false)?.Name) || ''); return n !== RECIPE_PSET && /^CadCraft_/.test(n); })) continue;   // ours (starter kinds, wall types, library items)
     const elements = (idx.occ.get(tid) || []).filter((id) => w.api.GetLine(w.mid, id, false));
     if (!elements.length) continue;
     const name = String(val(tl.Name) || '').trim() || cls;
@@ -141,7 +144,8 @@ export function readFamilyElements(w) {
       if (storey && !stl.has(storey)) stl.set(storey, w.api.GetLine(w.mid, storey, false));
       const st = storey ? stl.get(storey) : null;
       const M = st?.ObjectPlacement ? w.relMatrix(st.ObjectPlacement.value, l.ObjectPlacement.value) : null;
-      out.push({ id, guid: val(l.GlobalId), family: s.family, typeId: tid, size: s.name, values: s.values, instance: readInstance(w, id, g.fam), storey, x: M ? M[12] : 0, y: M ? M[13] : 0, z: M ? M[14] : 0, rot: M ? Math.atan2(M[1], M[0]) * 180 / Math.PI : 0, category: categoryKeyOf(g.fam), host: readHost(w, id) });   // DC.123: category, host record
+      const at = { x: M ? M[12] : 0, y: M ? M[13] : 0, z: M ? M[14] : 0, rot: M ? Math.atan2(M[1], M[0]) * 180 / Math.PI : 0 };
+      out.push({ ...pointsAt(w, id, g.fam, s, at), id, guid: val(l.GlobalId), family: s.family, typeId: tid, size: s.name, values: s.values, instance: readInstance(w, id, g.fam), storey, x: M ? M[12] : 0, y: M ? M[13] : 0, z: M ? M[14] : 0, rot: M ? Math.atan2(M[1], M[0]) * 180 / Math.PI : 0, category: categoryKeyOf(g.fam), host: readHost(w, id) });   // DC.123: category, host record
     }
   }
   return out;
@@ -174,6 +178,8 @@ export function newSize(key, { name = '', values = {} } = {}) {
     patchWriter(w);
     const fam = familyFor(w, key);
     if (!fam) throw fail('fam.err.nofamily');
+    const out = rangeProblem(fam, values);   // MW.1722
+    if (out) throw fail(out.key, out.fill);
     const sv = sizeValues(fam, values), sk = sizeKey(fam, sv);
     for (const [tid, s] of familyIndex(w).sizes) if (s.family === key && sizeKey(fam, s.values) === sk && w.api.GetLine(w.mid, tid, false)) throw fail('fam.err.samesize', { name: s.name });
     const ev = evaluateFamily(fam, sv, evalCtx(w));
@@ -187,12 +193,21 @@ export function newSize(key, { name = '', values = {} } = {}) {
  * that does not read or that the family cannot draw refuses the whole table (nothing is made), the error naming its line (`errors` lists them all).
  * → { added, skipped, notes }
  */
-export function importSizes(key, text) {
+const sizeCheck = (w, fam) => (sv) => { const out = rangeProblem(fam, sv); if (out) return out; const ev = evaluateFamily(fam, sv, evalCtx(w)); return ev.ok ? null : ev.error; };
+export function importSizes(key, text) { return addSizesFrom(key, (w, fam) => sizesFromCsv(fam, text, { check: sizeCheck(w, fam) })); }
+/** MW.1339: a spreadsheet sheet's rows, checked as a CSV table is. */
+export function importSizeRows(key, rows) { return addSizesFrom(key, (w, fam) => sizesFromRows(fam, rows, { check: sizeCheck(w, fam), firstNames: true })); }
+/** What importSizeRows would do: { fam, sizes, errors, notes }, nothing written. */
+export function previewSizeRows(w, key, rows) {
+  const fam = familyFor(w, key);
+  return fam ? { fam, ...sizesFromRows(fam, rows, { check: sizeCheck(w, fam), firstNames: true }) } : null;
+}
+function addSizesFrom(key, read) {
   return op((w) => {
     patchWriter(w);
     const fam = familyFor(w, key);
     if (!fam) throw fail('fam.err.nofamily');
-    const r = sizesFromCsv(fam, text, { check: (sv) => { const ev = evaluateFamily(fam, sv, evalCtx(w)); return ev.ok ? null : ev.error; } });
+    const r = read(w, fam);
     if (r.errors.length) throw Object.assign(fail(r.errors[0].key, { ...r.errors[0].fill, n: r.errors.length }), { errors: r.errors, notes: r.notes });
     if (!r.sizes.length) throw fail('fam.err.csvempty');
     let added = 0, skipped = 0;
@@ -221,6 +236,24 @@ export function renameSize(typeGuid, name) {
     const l = w.touch(tid); l.Name = w.L(fam.name + ' ' + nm); w.write(l);
     setTypePset(w, tid, SIZE_PSET, sizeRows(w, fam, nm, s.values));
     forgetFamilyIndex(w);
+    return { id: null, ids: [] };
+  });
+}
+/** MW.1178: keep a size's cost recipe on its type object (one undo step); no lines takes it off. A recipe that does not read is refused. */
+export function setSizeRecipe(typeGuid, recipe) {
+  return op((w) => {
+    patchWriter(w);
+    const tid = w.byGuidAny(typeGuid);
+    if (!tid) throw fail('fam.err.nosize');
+    const c = cleanRecipe(recipe);
+    if (c.errors.length) throw fail('fam.recipe.err.' + c.errors[0]);
+    if (c.recipe) setTypePset(w, tid, RECIPE_PSET, [['Recipe', 'IFCTEXT', JSON.stringify(c.recipe)], ['Format', 'IFCLABEL', RECIPE_FORMAT]]);
+    else {
+      const tl = w.touch(tid), keep = [];
+      for (const h of tl.HasPropertySets || []) { if (val(w.api.GetLine(w.mid, h.value, false)?.Name) === RECIPE_PSET) w.dropTree(h.value); else keep.push(h); }
+      tl.HasPropertySets = keep.length ? keep : null;
+      w.write(tl);
+    }
     return { id: null, ids: [] };
   });
 }
@@ -268,7 +301,7 @@ export function saveFamily(recipe, table = null) {
     let sizes = [...idx.sizes].filter(([tid, s]) => s.family === fam.key && w.api.GetLine(w.mid, tid, false));
     const plan = sizeChanges(w, fam, sizes, table);
     sizes = plan.sizes;
-    for (const [, s] of sizes) { const ev = evaluateFamily(fam, s.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: s.name, why: ev.error.key, ...ev.error.fill }); }
+    for (const [, s] of sizes) { const out = rangeProblem(fam, s.values), ev = out ? { ok: false, error: out } : evaluateFamily(fam, s.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: s.name, why: ev.error.key, ...ev.error.fill }); }
     storeFamily(w, fam, { update: true });
     for (const [tid, s] of sizes) {
       const sv = sizeValues(fam, s.values);
@@ -327,6 +360,7 @@ function sizeChanges(w, fam, sizes, table) {
     if (name !== now.name) out.renamed.set(tid, name);
     if (sizeKey(fam, values) !== sizeKey(fam, now.values) || name !== now.name) out.changed.set(tid, next.get(tid));
   }
+  for (const u of [...(table.update || []), ...(table.add || [])]) { const bad = rangeProblem(fam, u.values); if (bad) throw fail('fam.err.atsize', { size: u.name || defaultSizeName(fam, sizeValues(fam, u.values)), why: bad.key, ...bad.fill }); }   // MW.1722
   out.add = (table.add || []).map((z) => { const values = sizeValues(fam, z.values); return { name: clean(z.name, values), values }; });
   const all = [...[...next.values()], ...out.add];
   if (all.length > LIMITS.sizes) throw fail('fam.err.csvrows', { n: LIMITS.sizes });
@@ -364,6 +398,16 @@ function regenFamily(w, fam) {
 function reshape(w, id, typeId) {
   // an element that sets instance parameters has a shape of its own (drawn at its size and its own values)
   const size = familyIndex(w).sizes.get(typeId), fam = size ? familyFor(w, size.family) : null;
+  if (fam?.points) {   // MW.1657: its own shape, through its own points
+    const rec = readElementPoints(w, id, fam);
+    const ev = evaluateFamily(fam, { ...size.values, ...readInstance(w, id, fam) }, evalCtx(w, { points: rec.local, flip: rec.flip }));
+    if (!ev.ok) throw fail(ev.error.key, ev.error.fill);
+    w.setShape(id, familyShape(w, fam, ev));
+    writePoints(w, id, rec);
+    const qto = [...(ev.measure?.length !== undefined ? [['Length', 'length', ev.measure.length]] : []), ...(ev.measure?.area !== undefined ? [['Area', 'area', ev.measure.area]] : [])];
+    if (qto.length) w.upsertQto(id, POINTS_QTO, qto);
+    return;
+  }
   if (fam) {
     const inst = readInstance(w, id, fam);
     if (hasInstance(fam, inst)) {
@@ -526,7 +570,7 @@ function importOne(w, recipe, wantKey) {
   fam.key = wantKey || (familyIndex(w).groups.has(fam.key) || STARTER_KEYS.includes(fam.key) ? freeKey(w) : fam.key);
   const sizes = fam.sizes?.length ? fam.sizes : [{ name: null, values: sizeValues(fam, {}) }];
   delete fam.sizes;
-  for (const s of sizes) { const ev = evaluateFamily(fam, s.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: s.name || '', why: ev.error.key, ...ev.error.fill }); }
+  for (const s of sizes) { const out = rangeProblem(fam, s.values), ev = out ? { ok: false, error: out } : evaluateFamily(fam, s.values, evalCtx(w)); if (!ev.ok) throw fail('fam.err.atsize', { size: s.name || '', why: ev.error.key, ...ev.error.fill }); }
   storeFamily(w, fam);
   if (!isPaperCategory(fam.category)) for (const s of sizes) sizeTypeFor(w, fam, s.values, { name: s.name });   // MW.698
   return fam;
@@ -604,7 +648,7 @@ export function placeFamilies(list) {
     return { id: ids[0], ids, made };
   });
 }
-function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = null, x = 0, y = 0, rot = 0, hosting = null } = {}, s0) {
+function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = null, x = 0, y = 0, rot = 0, hosting = null, points = null, flip = false, z: z0 = 0 } = {}, s0) {
   {
     patchWriter(w);
     const st = w.byGuid(storey);
@@ -615,17 +659,28 @@ function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = nu
       fam = familyFor(w, family);
       if (!fam) throw fail('fam.err.nofamily');
       if (fam.host === 'wall') throw fail('fam.err.hosted');
+      const out = rangeProblem(fam, values);   // MW.1722
+      if (out) throw fail(out.key, out.fill);
       const ev = evaluateFamily(fam, values, evalCtx(w));
       if (!ev.ok) throw fail(ev.error.key, ev.error.fill);
       tid = sizeTypeFor(w, fam, values, {});
     }
     if (fam.host === 'wall') throw fail('fam.err.hosted');
+    const own = rangeProblem(fam, instance);   // MW.1722
+    if (own) throw fail(own.key, own.fill);
     const stl = w.api.GetLine(w.mid, st, false);
     // DC.123: hosting = { mode: face | level | vertical | free, hostGuid?, height? }: the family goes onto the face under (x, y), and keeps to it when the host moves
-    let z = 0, hostRes = null;
-    if (hosting && hosting.mode) {
+    let z = 0, hostRes = null, rec = null;
+    if (fam.points) {   // MW.1657: the clicked points (level mm), else the family's defaults at (x, y); never hosted
+      const abs = points ? PTS.cleanPoints(points, fam.points.length) && points.map((p) => p.slice(0, 3).map(Number)) : PTS.toLevel([x, y, z0], rot, PTS.defaultPoints(fam));
+      if (!abs) throw fail('fam.err.pts.count');
+      const same = PTS.samePoints(abs);
+      if (same) throw fail('fam.err.pts.same', { a: same[0], b: same[1] });
+      [x, y, z] = abs[0];
+      rec = { local: PTS.toLocal(rot, abs), flip: !!flip };
+    } else if (hosting && hosting.mode) {
       const cat = categoryFor(fam);
-      hostRes = resolveHost(buildScene(w, st), [x, y], hosting.mode, { hostGuid: hosting.hostGuid || null, prefer: cat.prefer, height: Number.isFinite(hosting.height) ? hosting.height : cat.height || 0, rot, fallback: hosting.fallback });
+      hostRes = resolveHost(buildScene(w, st), [x, y], hosting.mode, { hostGuid: hosting.hostGuid || null, prefer: hosting.prefer || cat.prefer, height: Number.isFinite(hosting.height) ? hosting.height : cat.height || 0, rot, fallback: hosting.fallback });
       x = hostRes.x; y = hostRes.y; z = hostRes.z; rot = hostRes.rot;
     }
     const lp = w.placeAt(stl.ObjectPlacement.value, x, y, z, rot);
@@ -638,7 +693,9 @@ function placeOne(w, { storey, family, values = {}, instance = {}, typeGuid = nu
     w.relateType(id, tid);
     w.contain(id, st);
     if (hostRes) writeHost(w, id, hostRes);
-    if (hasInstance(fam, instance)) { writeInstance(w, id, fam, instance); reshape(w, id, tid); }   // sets parameters of its own: its own shape
+    if (rec) writePoints(w, id, rec);
+    if (hasInstance(fam, instance)) writeInstance(w, id, fam, instance);
+    if (rec || hasInstance(fam, instance)) reshape(w, id, tid);   // sets parameters of its own: its own shape
     writePorts(w, id, fam, size?.values || values);
     forgetFamilyIndex(w);
     return { id, ids: [id], made: new Map([[g, id]]) };
@@ -683,6 +740,8 @@ export function resizeFamilyElements(guids, values) {
       patchWriter(w);
       const id0 = w.byGuidAny(guids[0]), tid0 = id0 ? typeOf(w, id0) : null, size0 = tid0 ? familyIndex(w).sizes.get(tid0) : null, fam = size0 ? familyFor(w, size0.family) : null;
       if (!fam) throw fail('fam.err.nofamily');
+      const bad = rangeProblem(fam, values);   // MW.1722
+      if (bad) throw fail(bad.key, bad.fill);
       const ev = evaluateFamily(fam, values, evalCtx(w));
       if (!ev.ok) throw fail(ev.error.key, ev.error.fill);
       const tid = sizeTypeFor(w, fam, values, {});
@@ -733,6 +792,8 @@ export function setFamilyInstance(guids, values) {
           if (!id) continue;
           const tid = typeOf(w, id), size = tid ? familyIndex(w).sizes.get(tid) : null, fam = size ? familyFor(w, size.family) : null;
           if (!fam) throw fail('fam.err.nofamily');
+          const bad = rangeProblem(fam, values);   // MW.1722
+          if (bad) throw fail(bad.key, bad.fill);
           writeInstance(w, id, fam, { ...readInstance(w, id, fam), ...values });
           reshape(w, id, tid);
           writePorts(w, id, fam, { ...(size.values || {}), ...readInstance(w, id, fam) });
@@ -746,16 +807,71 @@ export function setFamilyInstance(guids, values) {
     return r || { id: null, ids: [] };
   };
 }
-export function moveFamilyElement(guid, { x, y, rot }) {
+export function moveFamilyElement(guid, { x, y, rot, z }) {
   return op((w) => {
     patchWriter(w);
     const id = w.byGuidAny(guid);
     const e = readFamilyElements(w).find((q) => q.id === id);
     if (!e) throw fail('fam.err.noelement');
-    w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, Number.isFinite(x) ? x : e.x, Number.isFinite(y) ? y : e.y, e.z, Number.isFinite(rot) ? rot : e.rot);
+    w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, Number.isFinite(x) ? x : e.x, Number.isFinite(y) ? y : e.y, Number.isFinite(z) ? z : e.z, Number.isFinite(rot) ? rot : e.rot);
+    keepHost(w, id);   // MW.1647
     return { id, ids: [id] };
   });
 }
+// ======================================================================================================== placed by points (MW.1657)
+export const POINTS_PSET = 'CadCraft_FamilyPoints', POINTS_QTO = 'CadCraft_FamilyPointQuantities';
+/** An element's points in its own axes (mm, from point 1), and whether it is mirrored. A family that gained or lost points since: the
+ *  ones stored, then its defaults. */
+export function readElementPoints(w, id, fam) {
+  const local = PTS.defaultPoints(fam);
+  let ps = null, stored = [];
+  try { ps = w.readPset(id, POINTS_PSET); stored = JSON.parse(String(ps?.Points ?? '[]')); } catch (e) { stored = []; }
+  if (Array.isArray(stored)) stored.slice(0, local.length).forEach((p, i) => { if (Array.isArray(p) && p.length >= 3 && p.slice(0, 3).every((v) => Number.isFinite(v) && Math.abs(v) <= 1e7)) local[i] = p.slice(0, 3); });
+  return { local, flip: ps?.Flip === true || /^\.?T\.?$|^true$/i.test(String(ps?.Flip ?? '')) };
+}
+function writePoints(w, id, rec) {
+  w.upsertPset(id, POINTS_PSET, [['Points', 'IFCTEXT', JSON.stringify(rec.local.map((p) => p.map((v) => Math.round(v * 1000) / 1000)))], ['Flip', 'IFCBOOLEAN', !!rec.flip]]);
+}
+/** What readFamilyElements adds for an element placed by points: points (level mm), flip and measure { length?, area? }. */
+function pointsAt(w, id, fam, size, at) {
+  if (!fam.points) return {};
+  const rec = readElementPoints(w, id, fam);
+  let measure = null;
+  try { const ev = evaluateFamily(fam, { ...size.values, ...readInstance(w, id, fam) }, evalCtx(w, { points: rec.local, flip: rec.flip })); if (ev.ok) measure = ev.measure; } catch (e) { measure = null; }
+  return { points: PTS.toLevel([at.x, at.y, at.z], at.rot, rec.local), flip: rec.flip, measure: measure || {} };
+}
+/** Put an element's points (level mm) inside a running writer: it moves to point 1 and is drawn again. rot / flip: unchanged when not given. */
+export function setElementPointsIn(w, guid, pts, { rot = null, flip = null } = {}) {
+  patchWriter(w);
+  const id = w.byGuidAny(guid);
+  const e = readFamilyElements(w).find((q) => q.id === id);
+  if (!e?.points) throw fail('fam.err.noelement');
+  pinGuard(w, id);
+  if (!PTS.cleanPoints(pts, e.points.length)) throw fail('fam.err.pts.count');
+  const same = PTS.samePoints(pts);
+  if (same) throw fail('fam.err.pts.same', { a: same[0], b: same[1] });
+  const turn = Number.isFinite(rot) ? rot : e.rot;
+  w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, pts[0][0], pts[0][1], pts[0][2], Math.round(turn * 1e6) / 1e6);
+  writePoints(w, id, { local: PTS.toLocal(turn, pts), flip: flip === null ? e.flip : flip });
+  reshape(w, id, e.typeId);
+  const size = familyIndex(w).sizes.get(e.typeId), fam = familyFor(w, size.family);
+  writePorts(w, id, fam, { ...size.values, ...readInstance(w, id, fam) });
+  return id;
+}
+/** One change: the element's points (level mm; point 1 is its origin). */
+export function setElementPoints(guid, pts, opts = {}) {
+  const list = pts.map((p) => p.slice(0, 3));
+  return op((w) => { const id = setElementPointsIn(w, guid, list, opts); return { id, ids: [id] }; });
+}
+/** A copy of an element placed by points inside a running writer, at other points (level mm) on a level. → its express id. */
+export function copyPointElementIn(w, e, { storey = null, points, rot = e.rot, flip = e.flip, guid = null }) {
+  patchWriter(w);
+  const st = storey || w.guidOf(e.storey);
+  return placeOne(w, { storey: st, typeGuid: w.guidOf(e.typeId), instance: e.instance, points, rot, flip }, { guid }).id;
+}
+/** The elements placed by points, as readFamilyElements gives them. */
+export const readPointElements = (w) => { patchWriter(w); return readFamilyElements(w).filter((e) => e.points); };
+
 export function removeFamilyElements(guids) {
   return op((w) => {
     patchWriter(w);
@@ -779,7 +895,8 @@ function writePorts(w, id, fam, values) {
   const old = elementPorts(w, id);
   if (old.length) w.dropProduct(old);
   if (!fam.connectors?.length) return [];
-  const ev = evaluateFamily(fam, values, {});
+  const rec = fam.points ? readElementPoints(w, id, fam) : null;
+  const ev = evaluateFamily(fam, values, rec ? { points: rec.local, flip: rec.flip } : {});
   if (!ev.ok) throw fail(ev.error.key, ev.error.fill);
   const lp = w.api.GetLine(w.mid, id, false).ObjectPlacement.value, made = [];
   for (const c of ev.connectors) {

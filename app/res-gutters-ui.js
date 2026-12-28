@@ -3,7 +3,7 @@
  * res-gutters-ui.js — the "Pick eaves" and "Place outlet" parts of a roof's Rainwater section in Properties (0.15 MW.613), and the pure helpers under them.
  *   eaveList(plan, set) → [{ edge, a, b, len }]        every eave run of the roof (before the picked edges choose among them)
  *   nearestGutter(plan, set, p, reach) → { edge, t, at: [x, y], dist } | null   the point of a gutter nearest a plan point (mm), within reach
- *   mountGutterPicks(c) adds the rows: c = { gt, plan, S, host, t, el, field, run, drawOverlay, roofType: { key, save } | null, wlId }
+ *   mountGutterPicks(c) adds the rows: c = { gt, plan, S, host, t, el, field, run, drawOverlay, wlId }
  */
 import { gutterRuns } from './res-gutters.js';
 
@@ -23,7 +23,7 @@ export function nearestGutter(plan, set, p, reach = 800) {
   return best;
 }
 
-export function mountGutterPicks({ gt, plan, S, host, t, el, field, run, drawOverlay, roofType, fmtLen, wlId }) {
+export function mountGutterPicks({ gt, plan, S, host, t, el, field, run, drawOverlay, fmtLen, wlId }) {
   if (!plan || plan.error) return;
   const eaves = eaveList(plan, gt);
   if (!eaves.length) return;
@@ -68,9 +68,4 @@ export function mountGutterPicks({ gt, plan, S, host, t, el, field, run, drawOve
   const clr = el('button', { type: 'button', className: 'btn-line btn-sm-cc', hidden: !(gt.outlets || []).length, 'data-mp-rfgutclear': '' }, t('gut.outlet.clear'));
   clr.addEventListener('click', () => run({ gutters: { outlets: [] } }));
   field(t('gut.outlets'), el('span', {}, btn, ' ', clr), el('span', { className: 'bc-sub', 'data-mp-rfgutoutlets': String((gt.outlets || []).length) }, ' ' + ((gt.outlets || []).length ? t('gut.outlet.count', { n: gt.outlets.length }) : t('gut.outlet.ends'))));
-  if (roofType) {
-    const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-mp-rfguttype': '' }, t('gut.type.save'));
-    b.addEventListener('click', () => roofType.save());
-    field(t('gut.type'), b, el('span', { className: 'bc-sub' }, ' ' + t('gut.type.note', { name: roofType.name })));
-  }
 }

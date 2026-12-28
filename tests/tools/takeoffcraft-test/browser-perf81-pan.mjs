@@ -117,13 +117,13 @@ try {
   await page.evaluate(() => document.querySelector('button[data-tool="select"]').click()); await page.waitForTimeout(300);
   let sel = { rest: 0, changed: 0 }, picked = false;
   for (let tries = 0; tries < 8 && !sel.changed; tries++) {
-    const before = await page.evaluate(() => __now().slice());
+    await page.evaluate(() => { window.__before = __now().slice(); });   // kept in the page: a pixel array sent out to Node and back does not arrive as one (2026-12-23: that made "changed" read 0)
     const pt = await page.evaluate((k) => { const g = window.takeoffcraft, ms = g.model.state.marks.filter((m) => m.sheet === g.sheet() && m.pts.length >= 2); for (let i = 7 * k + 3; i < ms.length; i++) { const m = ms[i], a = g.toScreen(m.pts[0]), z = g.toScreen(m.pts[1]), x = (a.x + z.x) / 2, y = (a.y + z.y) / 2; const r = window.takeoffcraft.view.over.getBoundingClientRect(); if (x > r.left + 40 && y > r.top + 40 && x < r.right - 40 && y < r.bottom - 40) return { x, y }; } return null; }, tries);   // inside the drawing canvas (2026-12-20: the old fixed box reached below the canvas in Windows Chrome, so the clicks hit the panels, not marks)
     if (!pt) break;
     picked = true;
     await page.mouse.click(pt.x, pt.y); await page.waitForTimeout(500);
     console.log('select try', tries, JSON.stringify({ pt, ...(await page.evaluate(() => ({ tool: window.takeoffcraft.tool(), selection: window.takeoffcraft.selection(), dpr: devicePixelRatio, rect: (({ x, y, width, height }) => ({ x, y, width, height }))(window.takeoffcraft.view.over.getBoundingClientRect()) }))) }));
-    sel = await page.evaluate((b) => { const a = __now(); return { rest: __diff(a, __ref()).s, changed: __diff(b, a).s, anyChanged: __diff(b, a).n }; }, before);
+    sel = await page.evaluate(() => { const a = __now(), b = window.__before; return { rest: __diff(a, __ref()).s, changed: __diff(b, a).s, anyChanged: __diff(b, a).n }; });
   }
   check(picked && sel.rest <= 25 && sel.changed > 0, `selecting a mark after a pan shows at once (stale diff ${sel.rest}, changed ${sel.changed}, any change ${sel.anyChanged})`);
   // selection DURING a pan: the key holds the selection, so an in-flight cache is dropped

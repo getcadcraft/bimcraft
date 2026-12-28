@@ -11,7 +11,7 @@
  * Fix all like this: the fix and every one like it (coordinator.js likeOf) are accepted and applied at once; where the host cannot
  * apply that kind of fix the button only accepts them.
  */
-import { ReviewList, likeIndex, likeOf } from './coordinator.js';
+import { ReviewList, likeIndex, likeOf, movedRun } from './coordinator.js';
 import { LIMITS } from './disciplines.js';
 
 const CSS = `
@@ -32,6 +32,9 @@ dialog.cf-panel[open] { display: flex; flex-direction: column; position: fixed; 
 .cf-foot { justify-content: space-between; }   /* the summary sits at the start, Apply at the end */
 .cf-foot-note { margin-right: auto; display: grid; gap: .4rem; }
 .cf-foot-note p { margin: 0; }
+.cf-order { margin: .25rem 0; padding-left: 1.4rem; display: grid; gap: .2rem; }
+.cf-order li > span { display: inline-block; min-width: 16rem; }
+.cf-order button { margin-left: .25rem; }
 `;
 
 export function mountClashPanel(o) {
@@ -72,7 +75,9 @@ export function mountClashPanel(o) {
     const n = likeOf(S.review, p.id, S.like).length;
     if (!n) return null;
     const doable = !!o.canApply?.(p);
-    return h('button', { type: 'button', className: 'cf-btn btn-line btn-xs-cc', 'data-cf-like': p.id, title: W('clashfix.like.title'), disabled: S.busy, onClick: () => fixLike(p, doable) }, W(doable ? 'clashfix.like.fix' : 'clashfix.like.accept', { n }));
+    const run = movedRun(S.model, p), sys = !!(run?.system && run.sizeLabel);
+    const key = sys ? (doable ? 'clashfix.like.sys.fix' : 'clashfix.like.sys.accept') : doable ? 'clashfix.like.fix' : 'clashfix.like.accept';
+    return h('button', { type: 'button', className: 'cf-btn btn-line btn-xs-cc', 'data-cf-like': p.id, title: W(sys ? 'clashfix.like.sys.title' : 'clashfix.like.title'), disabled: S.busy, onClick: () => fixLike(p, doable) }, W(key, { n: sys ? n + 1 : n }));
   }
   const waiting = () => S.review.accepted().filter((p) => !S.done.has(p.id));
   const toApply = () => ({ accepted: waiting, result: S.result, model: S.model });
@@ -117,7 +122,7 @@ export function mountClashPanel(o) {
   }
   function choose(p, what) {
     const r = what === 'accept' ? S.review.accept(p.id) : what === 'reject' ? S.review.reject(p.id) : S.review.clear(p.id);
-    S.msg = r.ok ? '' : r.code === 'conflict' ? W('clashfix.conflict') : '';
+    S.msg = r.ok ? '' : r.code === 'conflict' ? W('clashfix.conflict') : r.code === 'too_dense' ? W('clashfix.c.too_dense', { max: r.vars.max, per: fmt(r.vars.per) }) : r.code === 'valve' ? W('clashfix.c.valve') : '';
     render();
   }
   async function apply() {
@@ -130,6 +135,22 @@ export function mountClashPanel(o) {
     } catch (e) { S.msg = W('clashfix.failed', { why: e.message || String(e) }); o.status?.(S.msg, true); }
     S.busy = false; render();
   }
+  /** The order of services (MW.1501): highest first; the lower of two runs is the one that jogs. */
+  function orderList() {
+    const list = o.order?.();
+    if (!list) return null;
+    const set = (next) => { o.onOrder(next); };
+    const move = (i, d) => { const next = list.slice(); [next[i], next[i + d]] = [next[i + d], next[i]]; set(next); };
+    const btn = (attr, val, label, icon, off, fn) => h('button', { type: 'button', className: 'cf-btn btn-line btn-xs-cc', [attr]: val, title: label, 'aria-label': label, disabled: off || S.busy, onClick: fn }, icon);
+    return h('details', { 'data-cf-order': true, open: S.orderOpen !== false, onToggle: (ev) => { S.orderOpen = ev.target.open; } },
+      h('summary', {}, W('clashfix.order.title')),
+      h('p', { className: 'cf-muted' }, W('clashfix.order.note')),
+      h('ol', { className: 'cf-order' }, list.map((k, i) => h('li', { 'data-cf-service': k }, h('span', {}, W('clashfix.order.' + k)),
+        btn('data-cf-up', k, W('clashfix.order.up', { name: W('clashfix.order.' + k) }), '↑', i === 0, () => move(i, -1)),
+        btn('data-cf-down', k, W('clashfix.order.down', { name: W('clashfix.order.' + k) }), '↓', i === list.length - 1, () => move(i, 1))))),
+      h('button', { type: 'button', className: 'cf-btn btn-line btn-xs-cc', 'data-cf-reset': true, disabled: S.busy, onClick: () => set(null) }, W('clashfix.order.reset')));
+  }
+  const itemNote = (n) => W(n.key, Object.fromEntries(Object.entries(n.vars || {}).map(([k, v]) => [k, typeof v === 'number' ? fmt(v) : v])));
   function render() {
     if (!S.result) return;
     const R = S.result, L = R.limits || LIMITS, n = o.assistants ? o.assistants() : 0;
@@ -138,6 +159,7 @@ export function mountClashPanel(o) {
       const shown = S.open.has(it.clash.id) ? it.proposals : it.proposals.slice(0, 4);
       return h('section', { className: 'cf-clash', 'data-cf-clash': it.clash.id },
         h('h3', {}, h('span', {}, (o.nameOf ? o.nameOf(it.clash.a) : it.clash.a) + ' × ' + (o.nameOf ? o.nameOf(it.clash.b) : it.clash.b)), o.onShow ? h('button', { type: 'button', className: 'cf-btn btn-line btn-xs-cc', 'data-cf-show-clash': it.clash.id, onClick: () => o.onShow(it.clash) }, W('clashfix.show')) : null),
+        ...(it.notes || []).map((n) => h('p', { className: 'cf-muted', 'data-cf-note': n.key }, itemNote(n))),
         it.proposals.length ? shown.map(propNode) : h('p', { className: 'cf-muted', 'data-cf-none': true }, W('clashfix.none')),
         it.proposals.length > shown.length ? h('button', { type: 'button', className: 'cf-btn btn-line btn-xs-cc', 'data-cf-more': it.clash.id, onClick: () => { S.open.add(it.clash.id); render(); } }, W('clashfix.more', { n: it.proposals.length - shown.length })) : null,
         ...it.refused.slice(-3).map((p) => h('p', { className: 'cf-muted', 'data-cf-refused': true }, byLabel(p) + ': ' + W('clashfix.refused', { why: p.refused.map((x) => W('clashfix.c.' + x.code, Object.fromEntries(Object.entries(x.vars || {}).map(([k, v]) => [k, typeof v === 'number' && k !== 'max' ? fmt(v) : v])))).join(', ') }))));
@@ -150,6 +172,7 @@ export function mountClashPanel(o) {
         h('p', { className: 'cf-muted' }, W('clashfix.lede')),
         h('p', { className: 'cf-muted', 'data-cf-who': String(n) }, n ? W('clashfix.who.some', { n }) : W('clashfix.who.none')),
         h('p', { className: 'cf-muted' }, W('clashfix.limits', { shift: fmt(L.shift.dz), rise: fmt(L.crossover.rise), col: fmt(L.move_column.dxy), gap: fmt(L.gap) })),
+        orderList(),
         R.items.length ? items : h('p', { 'data-cf-empty': true }, W('clashfix.empty'))),
       h('div', { className: 'cf-foot dlg-foot-cc' },
         h('div', { className: 'cf-foot-note' }, h('p', { 'data-cf-sum': true }, sum),

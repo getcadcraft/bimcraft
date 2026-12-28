@@ -116,16 +116,18 @@ export function fanFolds(ctx, r) {
   if (!b.ok) balBody.push(el('p', {}, t('mepfan.bal.none')));
   else {
     const head = t('mepfan.bal.head', { q: U.mark('airflow', imp), p: U.mark('airpressure', imp) }).split('|');
+    if (b.damperLoss) head.push(t('mepfan.bal.ownloss', { p: U.mark('airpressure', imp) }));   // MW.1247: the open damper's own loss, apart from what it has to take up
     balBody.push(el('p', {}, t('mepfan.bal.intro')));
-    balBody.push(el('table', { 'data-fanpt-table': 'balance', style: 'width:100%;border-collapse:collapse;margin:0.5rem 0' },
+    balBody.push(el('div', { style: 'overflow-x:auto' }, el('table', { 'data-fanpt-table': 'balance', style: 'width:100%;border-collapse:collapse;margin:0.5rem 0' },
       el('thead', {}, el('tr', {}, ...head.map((h) => el('th', { style: 'text-align:left' }, h)))),
       el('tbody', {}, ...b.rows.map((row, i) => el('tr', { 'data-fanpt-term': row.key, 'data-fanpt-index': i === 0 ? 'yes' : undefined },
         el('td', {}, row.label + (i === 0 ? ' ' + t('mepfan.bal.indexmark') : '')), el('td', {}, U.show('airflow', row.designLps, imp)), el('td', {}, U.show('airpressure', row.pathPa, imp)),
         el('td', {}, i === 0 ? t('mepfan.bal.open') : U.show('airpressure', row.damperPa, imp)), el('td', {}, U.show('airflow', row.openLps, imp)),
-        el('td', {}, row.openPct == null ? '—' : String(Math.round(row.openPct))))))));
+        el('td', {}, row.openPct == null ? '—' : String(Math.round(row.openPct))), b.damperLoss ? el('td', { 'data-fanpt-ownloss': true }, row.ownOpenPa ? (imp ? String(Math.round(U.value('airpressure', row.ownOpenPa, true) * 1000) / 1000) : U.show('airpressure', row.ownOpenPa, false)) : '—') : null))))));
     balBody.push(el('p', { 'data-fanpt-open': b.fanAssumed ? 'assumed' : b.status }, b.fanAssumed ? t('mepfan.bal.assumed', { q: q(b.designTotalLps) })
       : b.status === 'ok' ? t('mepfan.bal.fromfan', { q: q(b.openTotalLps), p: pa(b.openPa), dq: q(b.designTotalLps) }) : t('mepfan.bal.fanoff')));
-    if (!b.termDpPa) balBody.push(el('p', { style: 'opacity:0.8' }, t('mepfan.bal.free')));
+    if (b.ownTerm) balBody.push(el('p', { 'data-fanpt-ownterm': true, style: 'opacity:0.8' }, t('mepfan.bal.ownterm', { n: b.ownTerm })));
+    if (!b.termDpPa && !b.ownTerm) balBody.push(el('p', { style: 'opacity:0.8' }, t('mepfan.bal.free')));
     if (b.unreached.length) balBody.push(el('p', {}, t('mepfan.bal.unreached', { names: b.unreached.join(', ') })));
     balBody.push(el('p', { style: 'opacity:0.8' }, t('mepfan.bal.note')));
   }

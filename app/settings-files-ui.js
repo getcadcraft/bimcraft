@@ -4,10 +4,12 @@
  * mountSettingsFiles(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
+import { dictionaryOn } from './classify/dictionary-client.js';
 import { t, has } from './i18n.js';
+import { lenBox } from './render/len-box.js';
+import { boxReader } from './model-units.js';
 import { spellingOn } from './spelling.js';
 import { selbarOn } from './selbar.js';   // MW.1077
-import { storedOn as storedSafe } from './gfx-safe.js';   // MW.1058
 import { mountViewCube, mountAxisIcon } from './m3d/viewcube.js';
 
 export function mountSettingsFiles(ctx) {
@@ -50,20 +52,21 @@ export function mountSettingsFiles(ctx) {
     f('bcTurned').forEach((i) => { i.checked = i.value === ctx.settings.turned; });
     f('bcSnap').forEach((i) => { i.checked = ctx.settings.snap; });
     f('bcCorner').forEach((i) => { i.checked = i.value === ctx.settings.corner; });
-    f('bcBoxMargin').forEach((i) => { i.value = String(ctx.settings.boxMargin); });
+    f('bcBoxMargin').forEach((i) => { if (!i.hasAttribute('data-len-box')) lenBox(i, { read: boxReader(t), unit: 'mm', refuse: (why) => { i.title = why; } }); i.value = String(ctx.settings.boxMargin); });   // MW.1780
     f('bcGeoCrs').forEach((i) => syncGeoOption(i));
     f('bcDwgStart').forEach((i) => { i.checked = i.value === ctx.settings.dwgStart; });
     f('bcPlanDrag').forEach((i) => { i.checked = i.value === (ctx.settings.planDrag || 'pan'); });   // m-1711
     f('bcWheel2d').forEach((i) => { i.checked = i.value === (ctx.settings.wheel2d || 'auto'); });   // m-2739
-    f('bcSkipTiny').forEach((i) => { i.checked = Number(i.value) === (ctx.settings.skipPixels ?? 4); });   // MW.963
+    f('bcSkipTiny').forEach((i) => { i.checked = Number(i.value) === (ctx.settings.skipPixels ?? 0); });   // MW.963
     f('bcExportReview').forEach((i) => { i.checked = ctx.settings.exportReview !== false; });   // MW.329
     f('bcSaveRoomCheck').forEach((i) => { i.checked = ctx.settings.saveRoomCheck !== false; });   // MW.1008
+    f('bcStepJournal').forEach((i) => { i.checked = ctx.settings.stepJournal !== false; });
     f('bcOfferAdopt').forEach((i) => { i.checked = ctx.settings.offerAdopt !== false; });   // MW.1097
     f('bcIdsEmbed').forEach((i) => { i.checked = ctx.settings.idsEmbed; });   // 0.7.1 71.25
+    f('bcDictionary').forEach((i) => { i.checked = dictionaryOn(); });   // MW.1463
     f('bcSpelling').forEach((i) => { i.checked = spellingOn(); });   // MW.404
     f('bcSelbar').forEach((i) => { i.checked = selbarOn(); });   // MW.1077
     f('bcIfcx').forEach((i) => { i.checked = ctx.settings.ifcx; });   // 0.9 SU.882
-    f('bcSafeGraphics').forEach((i) => { i.checked = storedSafe(); });   // MW.1058
     f('bcPanelFocus').forEach((i) => { i.checked = ctx.settings.panelFocus; });   // 0.9 FX.55
     applyPanelFocus();
     const as = ctx.settings.assistants;

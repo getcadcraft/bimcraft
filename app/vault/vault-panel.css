@@ -64,3 +64,14 @@ html.cc-phone .cc-vaultpanel { width: calc(100vw - 1rem); margin: auto .5rem .5r
 .cc-vault-report { max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
 .cc-vault-report ul { list-style: none; margin: 0 0 .3rem; padding: 0; }
 .cc-vault-sel progress { width: 100%; }
+/* back up automatically (vault-autobackup-ui.js) */
+.cc-vault-auto { margin: .5rem 0; }
+.cc-vault-auto [hidden] { display: none !important; }
+.cc-vault-auto-fields { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; font-size: .8125rem; }
+.cc-vault-auto-fields label { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.cc-vault-auto-fields .cc-vinput { width: auto; }
+.cc-vault-auto-fields .cc-vault-keep { width: 5rem; }
+.cc-vault-auto .cc-vault-h { font-size: .875rem; margin: .4rem 0 0; }
+.cc-vault-auto-list { max-height: 14rem; overflow: auto; }
+.cc-vault-auto-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem .6rem; }
+.cc-vault-auto-list .cc-vault-path { flex: 1 1 14rem; }

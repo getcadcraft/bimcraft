@@ -32,6 +32,9 @@ import { connectorSection } from './block-connect-ui.js';
 const pbTextWidth = (str, h, wf) => fontAdvance(String(str)) / 1000 * h / 0.718 * (wf || 1);
 import { BUILTIN_SYMBOLS } from './library-symbols.js';
 import { t, locale } from "./i18n.js";
+import { busy } from './app-busy.js';
+import { readSolidAsync, stoppedError } from './library-read-async.js';   // MW.1626: STEP, glTF and OBJ read off the page
+import { word } from './library-read.js';
 /** 0.9 (owner 2026-11-09): a Library card or detail picture dragged onto the plan / the 3D view carries this type (not a file: the page's own
  *  file-drop handling checks for it first). The item itself is read when it is dropped (the card's load()). */
 export const DRAG_TYPE = 'application/x-cadcraft-library-item';
@@ -39,6 +42,9 @@ const NATIVE_DND = !/Firefox\//.test(globalThis.navigator?.userAgent || '');   /
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: a note's lengths in the display unit
 
 const API = '/api/v1/library';
+const extOf = (f) => (f.name.split('.').pop() || '').toLowerCase();
+/** MW.1626: the kinds read under the card with Stop. */
+const SOLID_FILES = ['step', 'stp', 'glb', 'gltf', 'obj'];
 /** 2026-11-02: the axes ('x' | 'y' | 'z') an item may be stretched along, as the Library says ([] = none, the default). */
 export const stretchAxes = (v) => (Array.isArray(v) ? ['x', 'y', 'z'].filter((a) => v.includes(a)) : []);
 const TOKEN_KEY = 'bimcraft.library.token';
@@ -252,31 +258,93 @@ export class LibraryPanel {
    *   Chair.rfa + Chair.ifc|glb|gltf|obj   the family gives the data, the other file the real shape (one item instead of two)
    */
   async readFiles(files) {
-    const READ = ['dwg', 'dxf', 'ifc', 'glb', 'gltf', 'obj', 'rfa', 'csv'], SHAPES = ['ifc', 'glb', 'gltf', 'obj'];
-    const ext = (f) => (f.name.split('.').pop() || '').toLowerCase();
+    const READ = ['dwg', 'dxf', 'ifc', 'glb', 'gltf', 'obj', 'step', 'stp', 'rfa', 'csv'], SHAPES = ['ifc', 'glb', 'gltf', 'obj', 'step', 'stp'];
+    const ext = extOf;
     const stem = (f) => ((f.webkitRelativePath || '').replace(/[^/]*$/, '') + f.name.replace(/\.[^.]+$/, '')).toLowerCase();
     const catalogs = new Map(), shapes = new Map(), families = new Set();
     for (const f of files) { if (ext(f) === 'txt') catalogs.set(stem(f), f); else if (ext(f) === 'rfa') families.add(stem(f)); }
     for (const f of files) if (SHAPES.includes(ext(f)) && families.has(stem(f)) && !shapes.has(stem(f))) shapes.set(stem(f), f);
     const paired = new Set(shapes.values());
     const todo = files.filter((f) => READ.includes(ext(f)) && !paired.has(f));
-    if (!todo.length) { this.host.status(t('lib.files.none'), true); return; }
-    if (todo.length === 1 && !catalogs.has(stem(todo[0])) && !shapes.has(stem(todo[0]))) return this.readFile(todo[0]);
+    if (!todo.length) { this.host.status(word('lib.files.none.step'), true); return; }
+    const one = todo.length === 1 && !catalogs.has(stem(todo[0])) && !shapes.has(stem(todo[0]));
+    const solid = todo.slice(0, 200).map((f) => (ext(f) === 'rfa' ? shapes.get(stem(f)) : f)).filter((f) => f && SOLID_FILES.includes(ext(f)));
+    if (solid.length) return this.readUnderCard(todo, solid, (run) => (one ? this.readFile(todo[0], run) : this.readMany(todo, catalogs, shapes, stem, run)));
+    this.readStop?.abort();
+    this.readToken = (this.readToken || 0) + 1;
+    return one ? this.readFile(todo[0]) : this.readMany(todo, catalogs, shapes, stem);
+  }
+
+  /**
+   * MW.1626: STEP, glTF and OBJ are read under the shared card (stage, bar, count of files, Stop). The units of OBJ files are asked
+   * before the card opens. Stop leaves the previous list as it was; a newer read ends this one, and a late result is ignored.
+   */
+  async readUnderCard(todo, solid, work) {
+    const asked = new Map();
+    for (const f of solid) {
+      if (extOf(f) !== 'obj' || this.box.querySelector('[data-lib-units]')?.value || !window.ccImportUnits) continue;
+      const a = await window.ccImportUnits.resolve({ file: f, format: 'OBJ', stated: null, choices: ['mm', 'cm', 'm', 'in', 'ft'] });
+      asked.set(f, a ? { units: a.unit, text: a.text } : null);
+    }
+    this.readStop?.abort();
+    const stop = this.readStop = new AbortController();
+    const token = this.readToken = (this.readToken || 0) + 1;
+    const before = { entries: this.fileEntries, notes: this.fileNotes };
+    const both = new AbortController();   // Stop on the card, or a newer read
+    const size = solid.reduce((n, f) => n + (f.size || 0), 0);
+    const title = word('lib.read.title', { file: solid[0].name + (solid.length > 1 ? ' +' + (solid.length - 1) : '') });
+    try {
+      await busy({ title, delayMs: size < 1048576 ? 1500 : 300, detail: size ? (size / 1048576).toFixed(1) + ' MB' : '' }, (job) => {
+        for (const s of [job.signal, stop.signal]) s.addEventListener('abort', () => both.abort(), { once: true });
+        return work({ job, asked, token, signal: both.signal });
+      });
+    } catch (e) {
+      if (token !== this.readToken) return;   // a newer read has taken over
+      if (!e?.stopped) throw e;
+      this.fileEntries = before.entries; this.fileNotes = before.notes;
+      this.host.status('');
+    }
+  }
+
+  /** One STEP, glTF or OBJ file → { items, notes } (library-read.js, in a worker); rejects with `stopped` after Stop. */
+  async readSolidFile(bytes, kind, file, opts, how = {}) {
+    const job = opts.job;
+    try {
+      return await readSolidAsync(bytes, kind, { name: file.name.replace(/\.[^.]+$/, ''), ...how }, {
+        signal: opts.signal || null,
+        onStage: (stage, fraction) => { job?.stage((opts.prefix || '') + word('lib.read.stage.' + stage)); job?.progress(fraction ?? null); },
+        onPage: () => { job?.canStop(false); job?.stage(word('lib.read.stage.on_page')); },
+      });
+    } catch (e) {
+      if (/^step\./.test(e?.code || '')) throw new Error(word(e.code, e.vars || {}));
+      throw e;
+    } finally { job?.canStop(true); }
+  }
+
+  /** Several files, one after another; their items are listed together. `run` = the card's (readUnderCard), when there is one. */
+  async readMany(todo, catalogs, shapes, stem, run = {}) {
+    const ext = extOf, paired = new Set(shapes.values());
+    const check = () => { if (run.signal?.aborted || (run.token && run.token !== this.readToken)) throw stoppedError(); };
     const all = [], notes = [];
     let failed = 0, done = 0;
     for (const f of todo.slice(0, 200)) {
-      this.host.status(t('lib.files.reading', { i: ++done, n: Math.min(todo.length, 200), file: f.name }));
+      check();
+      const n = Math.min(todo.length, 200);
+      this.host.status(t('lib.files.reading', { i: ++done, n, file: f.name }));
+      run.job?.count(word('lib.read.count', { i: done, n }));
+      run.job?.stage(f.name); run.job?.progress(null);
+      const opts = { ...run, quiet: true, prefix: f.name + ': ' };
       try {
         let types = null;
         const cat = ext(f) === 'rfa' ? catalogs.get(stem(f)) : null;
         if (cat && cat.size < 4 * 1024 * 1024) types = L.parseTypeCatalog(await cat.text());
-        await this.readFile(f, { quiet: true, types });
+        await this.readFile(f, { ...opts, types });
         let entries = this.fileEntries, fnotes = this.fileNotes;
         const sh = ext(f) === 'rfa' ? shapes.get(stem(f)) : null;
         if (sh && entries.length === 1) {
           try {
             const data = entries[0];
-            await this.readFile(sh, { quiet: true });
+            await this.readFile(sh, { ...opts, prefix: sh.name + ': ' });
             const got = this.fileEntries.filter((x) => x.item && x.item.body);
             if (got.length) {
               // several objects in the shape file: the one that fills the most space is taken, and the note says so
@@ -287,11 +355,12 @@ export class LibraryPanel {
               const metaNotes = fnotes.slice();
               entries = [{ ...data, item, load: async () => ({ item, meta: { library: 'file', source: f.name, sourceFile: f.name + ' + ' + sh.name, sha256: await L.itemHash(item), notes: metaNotes } }) }];
             } else { entries = [data]; fnotes = fnotes.concat([t('lib.files.shape.none', { file: sh.name })]); paired.delete(sh); }
-          } catch (e) { entries = [entries[0]]; fnotes = fnotes.concat([sh.name + ': ' + ((e && e.message) || String(e))]); }
+          } catch (e) { if (e?.stopped) throw e; entries = [entries[0]]; fnotes = fnotes.concat([sh.name + ': ' + ((e && e.message) || String(e))]); }
         }
         all.push(...entries); notes.push(...fnotes.map((n) => f.name + ': ' + n));
-      } catch (e) { failed++; notes.push(f.name + ': ' + ((e && e.message) || String(e))); }
+      } catch (e) { if (e?.stopped) throw e; failed++; notes.push(f.name + ': ' + ((e && e.message) || String(e))); }
     }
+    check();
     if (todo.length > 200) notes.push(t('lib.files.toomany', { n: 200 }));
     all.forEach((x, i) => { x.key = 'file:' + i + ':' + x.name; });
     this.fileEntries = all; this.fileNotes = notes;
@@ -383,16 +452,22 @@ export class LibraryPanel {
       catch (e) { console.warn(e); throw new Error(t('lib.err.read_here', { file: file.name })); }
       if (!(db.header?.INSUNITS > 0) && !(await askUnits(ext === 'dxf' ? 'DXF' : 'DWG'))) throw notAsked();
       r = L.itemsFromDwg(db, { fileName: file.name, units: units || null });
+    } else if (ext === 'step' || ext === 'stp') {   // MW.1626: by the name, before the IFC test (both are ISO-10303-21)
+      r = await this.readSolidFile(bytes, 'step', file, opts);
     } else if (head.startsWith('ISO-10303-21') || ext === 'ifc') {
       const api = await this.host.ifcApi();
       const { itemsFromIfc } = await import('./libitem-ifc.js');
       const mid = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: false });
       try { r = itemsFromIfc(api, mid); } finally { api.CloseModel(mid); }
     } else if (ext === 'glb' || ext === 'gltf' || head.startsWith('glTF')) {
-      r = L.itemFromMesh(bytes, ext === 'gltf' ? 'gltf' : 'glb', { units: units || null, upAxis: up || null, name: file.name.replace(/\.[^.]+$/, '') });
+      r = await this.readSolidFile(bytes, ext === 'gltf' ? 'gltf' : 'glb', file, opts, { units: units || null, upAxis: up || null });
     } else if (ext === 'obj') {
-      if (!(await askUnits('OBJ'))) throw notAsked();
-      r = L.itemFromMesh(bytes, 'obj', { units: units || null, upAxis: up || null, name: file.name.replace(/\.[^.]+$/, '') });
+      if (opts.asked?.has(file)) {   // asked before the card opened
+        const a = opts.asked.get(file);
+        if (!a) throw notAsked();
+        units = a.units; unitsSaid = a.text;
+      } else if (!(await askUnits('OBJ'))) throw notAsked();
+      r = await this.readSolidFile(bytes, 'obj', file, opts, { units: units || null, upAxis: up || null });
     } else if (ext === 'rfa' || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) {
       const info = await this.host.readRevit(bytes, file.name);
       r = L.itemFromRfa(info, opts.types && opts.types.length ? { types: opts.types } : {});
@@ -400,12 +475,14 @@ export class LibraryPanel {
       if (info.preview && info.preview.png && info.preview.png.length < 4 * 1024 * 1024) { try { r.picture = URL.createObjectURL(new Blob([info.preview.png], { type: 'image/png' })); } catch (e) { /* no picture */ } }
     } else if (ext === 'csv') {
       r = L.itemsFromCsv(new TextDecoder().decode(bytes));
-    } else throw new Error(t('lib.err.unsupported', { file: file.name }));
+    } else throw new Error(word('lib.err.unsupported.step', { file: file.name }));
+    if (opts.signal?.aborted || (opts.token && opts.token !== this.readToken)) throw stoppedError();
+    const wholeFile = SOLID_FILES.includes(ext);   // a mesh or STEP file is one item: every note is about it
     this.fileNotes = unitsSaid ? [unitsSaid, ...r.notes] : r.notes;
     this.fileEntries = r.items.map((raw, i) => {
       const item = L.cleanItem(raw);
       return { key: 'file:' + i + ':' + item.name, name: L.localized(item, locale()).name, maker: item.maker, model: item.model, category: item.category, license: null, version: null, local: true, item, picture: r.picture || null,
-        load: async () => ({ item, meta: { library: 'file', source: file.name, sourceFile: file.name, sha256: await L.itemHash(item), notes: r.notes.filter((n) => n.startsWith(raw.name) || !/: /.test(n)) } }) };
+        load: async () => ({ item, meta: { library: 'file', source: file.name, sourceFile: file.name, sha256: await L.itemHash(item), notes: wholeFile ? r.notes : r.notes.filter((n) => n.startsWith(raw.name) || !/: /.test(n)) } }) };
     });
     if (opts.quiet) return;   // readFiles gathers several and lists them once
     this.source = 'files';
@@ -648,7 +725,7 @@ export class LibraryPanel {
   }
 
   filesRow() {
-    const input = el('input', { type: 'file', className: 'visually-hidden', accept: '.dwg,.dxf,.ifc,.glb,.gltf,.obj,.rfa,.csv,.txt', 'data-lib-file': '' });
+    const input = el('input', { type: 'file', className: 'visually-hidden', accept: '.dwg,.dxf,.ifc,.glb,.gltf,.obj,.step,.stp,.rfa,.csv,.txt', 'data-lib-file': '' });
     // PO.4: a whole folder (and the folders inside it): families with their type catalogs and same-name shape files
     const dir = el('input', { type: 'file', className: 'visually-hidden', 'data-lib-folder': '' });
     dir.webkitdirectory = true; dir.multiple = true;
@@ -669,7 +746,7 @@ export class LibraryPanel {
     return el('div', { className: 'bc-lib-files' },
       el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => input.click() }, el('i', { className: 'bi bi-file-earmark-plus', 'aria-hidden': 'true' }), ' ' + t('lib.files.choose')), input, ' ',
         'webkitdirectory' in dir ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-folder-btn': '', title: t('lib.files.folder.title'), onClick: () => dir.click() }, el('i', { className: 'bi bi-folder-plus', 'aria-hidden': 'true' }), ' ' + t('lib.files.folder')) : null, dir),
-      el('p', { className: 'bc-muted' }, t('lib.files.intro')),
+      el('p', { className: 'bc-muted' }, word('lib.files.intro.step')),
       !this.host.localOnly && this.fileEntries.some((x) => !x.kept) ? el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-lib-keep-all': '', title: t('lib.mine.keep.title'),
         onClick: (ev) => this.keepMine(this.fileEntries.filter((x) => !x.kept), ev.currentTarget) }, el('i', { className: 'bi bi-lock', 'aria-hidden': 'true' }), ' ' + t('lib.mine.keep_all', { n: this.fileEntries.filter((x) => !x.kept).length }))) : null,
       el('div', { className: 'bc-lib-filter' }, unitSel, upSel));

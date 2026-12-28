@@ -155,6 +155,26 @@ export async function acousticsMode({ APP, WebIFC, IfcModel, quiet }) {
   }
   console.log('== EG.49 round 3: finishes read from the model, people and furniture, a source and a listener the person places');
   ok(west.finishSource.wall === 'model' || west.finishSource.wall === 'default', 'the room says where each finish came from: ' + JSON.stringify(west.finishSource));
+  {   // MW.1315: typed readings in the model itself: add, undo, redo, save and reopen, the other room untouched
+    const RD = await import(path.join(APP, 'acoustics-readings.js')), { acousticsRooms } = await import(path.join(APP, 'acoustics-model.js'));
+    const two = acousticsRooms(ed), [one, other] = two;
+    const set = (note, v) => RD.cleanReadings({ note, date: '2026-12-20', t: ['', v, v, v, '', ''] }).set;
+    const has = (e, r) => RD.roomSets(e, two, r).map((x) => x.note).join();
+    ok(two.length === 2 && has(ed, one) === '' && !/CadCraft_RoomReadings/.test(new TextDecoder().decode(ed.save())), 'a model with no readings carries no property for them');
+    ed.modelChange(RD.saveSetsOp(two, one, [set('before panels', 1.1)]), { label: 'add' });
+    ed.modelChange(RD.saveSetsOp(two, one, [...RD.roomSets(ed, two, one), set('after panels é', 0.7)]), { label: 'add' });
+    ok(has(ed, one) === 'before panels,after panels é' && has(ed, other) === '', 'two sets for one room, none for the other');
+    ed.undo();
+    ok(has(ed, one) === 'before panels', 'one undo takes the second set only');
+    ed.redo();
+    ok(has(ed, one) === 'before panels,after panels é', 'redo brings it back');
+    const bytes = ed.save(), eng = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => eng.load(b))(bytes);
+    const again = new IfcEditor(WebIFC, eng), rooms2 = acousticsRooms(again);
+    ok(RD.roomSets(again, rooms2, rooms2.find((r) => r.id === one.id)).map((x) => x.note + ' ' + x.t[1]).join() === 'before panels 1.1,after panels é 0.7' && RD.roomSets(again, rooms2, rooms2.find((r) => r.id === other.id)).length === 0, 'saved and reopened: both sets, for that room and no other');
+    ed.undo(); ed.undo();
+    ok(has(ed, one) === '', 'undoing both leaves the room with none');
+  }
   // a house of masonry walls: the inside layer is concrete, which the room now reads from the wall type
   const text2 = N.newBuilding({ name: 'Block', levels: N.stackLevels(1, 3000, (i) => 'Level ' + (i + 1)), fileName: 'b.ifc', now: new Date('2026-10-28T12:00:00Z') });
   const engine2 = await quiet(IfcModel.create)(WebIFC, null);
@@ -196,6 +216,21 @@ export async function acousticsMode({ APP, WebIFC, IfcModel, quiet }) {
   try { tool.run({ finishes: { [west.id]: { floor: 'lava' } } }); } catch (e) { thrown = e; }
   ok(thrown && thrown.code === 'invalid_argument' && /Use one of/.test(thrown.next[0]), 'an unknown finish is refused with the list to choose from');
 
+  console.log('== pairs of rooms sharing a wall (MW.1276)');
+  const prs = AM.roomPairs(ed);
+  const inW = readOpenings(mw).filter((o) => o.kind === 'door' && o.wallGuid === inner.guid)[0];
+  ok(prs.length === 1 && [prs[0].a, prs[0].b].sort().join() === [west.id, east.id].sort().join(), 'the two rooms are one pair', JSON.stringify(prs));
+  ok(prs[0] && prs[0].area_m2 > 14 && prs[0].area_m2 < 15.1, 'the shared area is about 4.83 m × 3 m: ' + prs[0]?.area_m2.toFixed(2) + ' m²');
+  ok(prs[0] && prs[0].walls.length === 1 && prs[0].walls[0].guid === inner.guid && prs[0].walls[0].mat === null && prs[0].walls[0].t > 80, 'the wall is the inner stud wall; a layered wall gets no material guess (' + prs[0]?.walls[0]?.t + ' mm)');
+  ok(prs[0] && prs[0].openings.length === 1 && prs[0].openings[0].kind === 'door' && near(prs[0].openings[0].area_m2, door(inW), 0.01), 'its door is listed, the outside door and window are not');
+  {
+    const ed3 = new IfcEditor(WebIFC, engine);
+    ed3.modelChange(OPS.drawWalls({ storey: L1, segs: [{ a: [20000, 0], b: [24000, 0] }, { a: [24000, 0], b: [24000, 4000] }, { a: [24000, 4000], b: [20000, 4000] }, { a: [20000, 4000], b: [20000, 0] }, { a: [24000, 4000], b: [28000, 4000] }, { a: [28000, 4000], b: [28000, 8000] }, { a: [28000, 8000], b: [24000, 8000] }, { a: [24000, 8000], b: [24000, 4000] }], typeKey: 'int-2x4', height: 3000 }));
+    const rr = AM.acousticsRooms(ed3, {}), pp = AM.roomPairs(ed3, rr);
+    const corner = rr.filter((r) => r.poly.every((p) => p[0] >= 19000));
+    ok(corner.length === 2 && !pp.some((x) => corner.some((c) => c.id === x.a) && corner.some((c) => c.id === x.b)), 'rooms that only touch at a corner are not paired', corner.length + ' rooms');
+  }
+
   console.log('== panels (MW.1079)');
   const PN = await import(path.join(APP, 'acoustics-panels.js'));
   const pnBase = { name: 'P', surface: 'wall', area_m2: 6, alpha: [0.1, 0.3, 0.6, 0.8, 0.9, 0.9], rated: { kind: 'gap', mm: 50 }, built: { kind: 'gap', mm: 50 }, source: 'report 12' };
@@ -226,6 +261,25 @@ export async function acousticsMode({ APP, WebIFC, IfcModel, quiet }) {
   const pnShell = { volume_m3: 240, surfaces: [{ area_m2: 268, alpha: flat(0.1) }] }, withP = { ...pnShell, extra: PN.panelExtras([okp], A.MATERIALS) };
   const rWithout = A.reverb(pnShell), rWith = A.reverb(withP);
   ok(rWith.mid.T < rWithout.mid.T && near(rWith.bands[2].A - rWithout.bands[2].A, 6 * 0.6, 1e-9), 'reverb with the panel extra: ' + rWithout.mid.T.toFixed(3) + ' s → ' + rWith.mid.T.toFixed(3) + ' s; A rises by 6 m² × 0.6');
+
+  console.log('== reverberation times typed from a meter (MW.1315)');
+  const RD = await import(path.join(APP, 'acoustics-readings.js')), MT = await import(path.join(APP, 'metrics.js'));
+  const good1 = RD.cleanReadings({ date: '2026-12-20', note: ' before panels ', t: ['', '0,9', '0.8', 1.1, '30', ''] });
+  ok(good1.ok && good1.set.t.join('|') === '|0.9|0.8|1.1|30|' && good1.set.note === 'before panels' && good1.set.date === '2026-12-20', 'empty bands kept empty, a comma decimal and 30 s accepted');
+  const why = (v) => RD.cleanReadings({ t: ['0.5', v, '', '', '', ''] }).why;
+  ok(why('abc') === 'number' && why('0x10') === 'number' && why('0') === 'range' && why('-1') === 'range' && why('31') === 'range' && why('30.01') === 'range' && RD.cleanReadings({ t: ['', '', '', '', '', ''] }).why === 'empty', 'text, 0, a negative, over 30 and all empty are refused');
+  const pred = { bands: A.BANDS.map((f) => ({ f, t30: 1, t20: 1, edt: 1, c50: 2, c80: 4, d50: 0.5 })) };
+  const cmpT = MT.compare(pred, RD.toMeasured(RD.cleanReadings({ t: ['1.02', '1.2', '', '', '', '0.96'] }).set));
+  ok(cmpT.length === 3 && cmpT.every((c) => c.key === 't30') && cmpT.map((c) => c.within).join() === 'true,false,true', 'compare(): only T30, only the typed bands; 1.02 and 0.96 within 5 %, 1.2 not');
+  const square = (x, y, d) => [[x, y], [x + d, y], [x + d, y + d], [x, y + d]];
+  const rdHall = { id: 'L:0', level: 'L', poly: square(0, 0, 9000), area_m2: 81, at: [4500, 4500] }, rdInner = { id: 'L:1', level: 'L', poly: square(3000, 3000, 3000), area_m2: 9, at: [4500, 4500] };
+  const two = [rdHall, rdInner], seed = RD.seedFor(two, rdHall);
+  ok(seed && RD.setsOf([{ level: 'L', at: seed, sets: [1] }], two, rdInner).length === 0 && RD.setsOf([{ level: 'L', at: seed, sets: [1] }], two, rdHall).length === 1, 'a room round another room keeps a point of its own');
+  const rec = RD.withRoomSets([], two, rdInner, [good1.set]);
+  const file = JSON.stringify({ format: RD.FORMAT, version: 1, rooms: rec }), back = RD.cleanRecords(file);
+  ok(JSON.stringify(RD.setsOf(back, two, rdInner)) === JSON.stringify([good1.set]) && RD.setsOf(back, two, rdHall).length === 0, 'round trip through the record: the same set, for that room only');
+  ok(RD.setsOf(back, [{ ...rdInner, id: 'L:7' }], { ...rdInner, id: 'L:7' }).length === 1 && RD.withRoomSets(back, two, rdInner, []).length === 0, 'it follows the room when the room numbering changes; removing the last set drops the record');
+  ok(RD.cleanRecords(null).length === 0 && RD.cleanRecords('not json').length === 0, 'a file with none, or a damaged value, reads as none');
 
   console.log(`\nacoustics: ${good} ok, ${bad} failed`);
   return bad ? 1 : 0;

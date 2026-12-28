@@ -65,6 +65,7 @@ export function typesPanel(c) {
     const at = e.target.getAttribute?.('data-fe-cell');
     if (!at) return;
     const [row, col] = at.split(':').map(Number);
+    if (E.pick?.row !== row && E.sizes[row]) c.showType?.(E.sizes[row].values);
     E.pick = { row, col };
     mark();
   });

@@ -236,5 +236,15 @@ ok(longestPiece([[0, 0], [10, 0], [10, 50]]).L === 50 && longestPiece([[0, 0, 0]
   const P2 = markAllPlan({ ctx: kctx, storey: 'L1', kinds: ['wall'], src: 'mark', tags: [] });
   ok(P2.specs.length === 2 && Object.values(P2.noKeynote).every((n) => n === 0), 'Tag all without Keynote is as before: no skips counted');
 }
+// FX.1381: Tag all on pipe runs keeps the mark off the run's own size / system label (drawn to the left of the run)
+{
+  const run = (guid, pts) => ({ id: guid, guid, of: 'pipe', storey: 'L1', pts, half: 30, words: { size: '2"', sys: 'CHW', slope: '' }, typeName: '2" CHW', mark: '' });
+  const lctx = { walls: [], openings: [], services: { runs: [run('p1', [[0, 0], [6000, 0]]), run('p2', [[0, 3000], [3000, 3000], [3000, 6000]]), run('p3', [[6000, 7000], [0, 7000]])], devices: [] } };
+  const all = markAllPlan({ ctx: lctx, storey: 'L1', tags: [], kinds: ['pipe'], view: 'v', level: 'x' }).specs.map((s, i) => ({ key: String(i), spec: s }));
+  ok(markClashes(all, [], lctx, 'L1', 50, 0).has('0') && markClashes(all, [], lctx, 'L1', 50, 0).has('1'), 'the default place is on the run label');
+  const res = markNudge(all, [], lctx, 'L1', 50, 0);
+  ok(res.stuck.length === 0 && res.list[0].spec.offset[1] < 0 && res.list[1].spec.offset[1] < 0, 'the mark goes to the other side of the run', res.list.map((x) => x.spec.offset));
+  ok(res.list[2].spec.offset[1] > 0, 'a run drawn right to left has its label below: the mark stays above', res.list[2].spec.offset);
+}
 console.log(`plan-marks: ${pass} ok, ${fail} failed`);
 process.exit(fail ? 1 : 0);

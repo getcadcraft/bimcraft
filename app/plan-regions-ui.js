@@ -14,7 +14,7 @@ import { readPlanViews, setPlanView, copyPlanRegions } from './views-model.js';
 import { readCopies, saveCopy } from './view-copies.js';
 import { ModelWriter } from './model-write.js';
 import { regionProblem, regionsOverlap, inOutline } from './plan-regions.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 
 const FIELDS = ['cut', 'top', 'bottom', 'depth'];
@@ -70,7 +70,7 @@ export function mountPlanRegions(modelUi) {
     const s = store();
     if (!s) return;
     const text = inputs[k].value.trim(), mm = text === '' && k === 'top' ? 0 : parseLen(text, A.units());
-    if (!Number.isFinite(mm)) { A.host.status(t('model.err.length'), true); sync(); return; }
+    if (!Number.isFinite(mm)) { A.host.status(lenWhy(t), true); sync(); return; }
     const r = picked(s);
     if (!r) { R.next[k] = mm; sync(); return; }
     if (Math.abs(r[k] - mm) < 0.005) return;

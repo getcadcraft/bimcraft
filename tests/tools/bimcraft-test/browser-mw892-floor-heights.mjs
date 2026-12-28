@@ -4,27 +4,22 @@
  * browser-mw892-floor-heights.mjs — MW.892 (heights you set on the finish) in the real /lab page, headless. A floor 6 x 4 m drawn with the model's own
  * operation; points, corner heights and fold lines are placed with the Properties buttons and real clicks on the plan; every
  * action is one undo step; the floor is stretched and moved; save as IFC and reopen.
- *   flock /var/lock/cmp-browser.lock timeout 900 node tools/bimcraft-test/browser-mw892-floor-heights.mjs [--shots <dir>]     (as root)
+ * Section 6 (MW.1391): Slope from an edge, a fall typed, the high edge picked by a click.
+ *   tools/gpu-remote/run.sh --session mw892 --lab --timeout 600 -- tools/bimcraft-test/browser-mw892-floor-heights.mjs [--shots tmp/mw892-shots] [--slope-only]
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { launch, labCookie, machine, BASE } from '../gpu-remote/browser.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
 const si = process.argv.indexOf('--shots');
+const SLOPE_ONLY = process.argv.includes('--slope-only');   // section 6 alone
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' - ' + d : '')); } };
 const near = (a, b, e = 1) => Math.abs(a - b) <= e;
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimmw892'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const problems = [], notMine = [];
 const page = await ctx.newPage();
@@ -60,7 +55,7 @@ const sectionAt = (x, ys) => page.evaluate(async ({ E, x, ys }) => {
 }, { E, x, ys });
 const t0 = Date.now();
 try {
-  await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await ctx.addCookies(labCookie());
   await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'load' });
   await page.waitForSelector('[data-empty] [data-new]', { timeout: 60000 });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); localStorage.setItem('cc-autofocus', 'off'); } catch (e) { /* none */ } });
@@ -74,6 +69,7 @@ try {
   await page.waitForSelector('[data-plan-wrap]:not([hidden])');
   await settled();
 
+  if (!SLOPE_ONLY) {
   console.log('== 1. a floor 6 x 4 m; Heights you set, edge 60, one point at 20 in the middle');
   await page.evaluate(async (E) => {
     const F = await import(E + 'model-floors.js'), A = window.bimcraftPicture.ext;
@@ -180,7 +176,7 @@ try {
   await page.keyboard.press('Escape');
   await pickFloor();
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-save]').click())]);
-  const file = path.join('/tmp', 'mw892-' + process.pid + '.ifc');
+  const file = path.join(os.tmpdir(), 'mw892-' + process.pid + '.ifc');
   await dl.saveAs(file);
   const text = fs.readFileSync(file, 'latin1');
   ok(/CadCraft_FloorFalls/.test(text) && /HPoints/.test(text) && /HLines/.test(text) && /IFCTRIANGULATEDFACESET/.test(text), 'the saved file carries the covering, points and lines');
@@ -194,6 +190,91 @@ try {
   const back = await model();
   ok(back.mode === 'heights' && JSON.stringify(back.points) === JSON.stringify(was2.points) && JSON.stringify(back.lines) === JSON.stringify(was2.lines) && JSON.stringify(back.corners) === JSON.stringify(was2.corners) && Math.abs(back.stats.thickest - was2.stats.thickest) < 0.01, 'reopened: finish, points, corners and lines are back', JSON.stringify(back.points));
   fs.rmSync(file, { force: true });
+  }
+  console.log('   machine', await machine(page));
+
+  console.log('== 6. MW.1391: a 4 x 3 m floor, Slope from an edge 1:80, high 60, the north edge clicked');
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('[data-empty] [data-new]', { timeout: 60000 });
+  await page.click('[data-empty] [data-new]');
+  await page.waitForSelector('dialog.bc-new');
+  await page.fill('[data-new-name]', 'Slope'); await page.fill('[data-new-levels]', '1'); await page.fill('[data-new-height]', '3000 mm');
+  await page.click('[data-new-ok]');
+  await waitStatus(/^New building Slope/);
+  await page.waitForSelector('[data-plan-wrap]:not([hidden])');
+  await settled();
+  await page.evaluate(async (E) => {
+    const F = await import(E + 'model-floors.js'), A = window.bimcraftPicture.ext;
+    A.commit(F.placeDrawnFloor({ storey: A.S.data.levels[0].guid, points: [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], kind: 'concrete', thickness: 150 }), { label: 'Floor', verb: 'Drew' });
+  }, E);
+  await wait();
+  await page.evaluate(() => window.bimcraftPicture.ext.fitPlan());
+  await page.waitForTimeout(600);
+  await clickAt([1000, 0]); await page.waitForTimeout(600);
+  await page.click('[data-mp-fallmode-heights]'); await wait(); await pickFloor();
+  const pickNorth = async () => {
+    await page.click('[data-mp-hslope-pick]');
+    const hint = await txt('[data-model-hint]');
+    console.log('   click at', JSON.stringify(await at([1600, 3000])), 'under it:', await page.evaluate((c) => { const e = document.elementFromPoint(c.x, c.y); return e?.tagName + ' ' + e?.className; }, await at([1600, 3000])));
+    await clickAt([1600, 3000]);
+    const early = await txt('[data-status]');
+    await wait();
+    const status = await txt('[data-status]');
+    console.log('   status', JSON.stringify([early, status]));
+    await pickFloor();
+    return { hint, status };
+  };
+  ok(await page.inputValue('[data-mp-hslope-fall]') === '1:80', 'the fall box starts at 1:80', await page.inputValue('[data-mp-hslope-fall]'));
+  await page.fill('[data-mp-hslope-high]', '60'); await page.press('[data-mp-hslope-high]', 'Enter');
+  await page.fill('[data-mp-hslope-fall]', '1:80'); await page.press('[data-mp-hslope-fall]', 'Enter');
+  const got = await pickNorth();
+  ok(/Click the high edge/.test(got.hint || ''), 'Pick an edge: the hint', got.hint);
+  let S = await model();
+  ok(JSON.stringify(S.corners) === '[22.5,22.5,60,60]', 'north corners 60, south corners 22.5', JSON.stringify(S.corners));
+  ok(/^22\.5 /.test(await txt('[data-mp-fallsat]') || ''), 'the read-out: thinnest 22.5 mm', await txt('[data-mp-fallsat]'));
+  console.log('   corner boxes', await page.inputValue('[data-mp-hcorner-0]'), await page.inputValue('[data-mp-hcorner-2]'), '| note:', await txt('[data-mp-hslope-note]'));
+  ok(/1:80/.test(await txt('[data-mp-hslope-note]') || '') && /Corner 3 to Corner 4/.test(await txt('[data-mp-hslope-note]') || ''), 'the panel says the corners came from a slope and which edge', await txt('[data-mp-hslope-note]'));
+  const arrow = await page.evaluate(() => {
+    const sc = window.bimcraftPlan.view.scene, sym = sc.symbols.find((x) => x.falls);
+    return { thin: sym?.thin.slice(0, 3), labels: (sc.rooms || []).map((r) => r.label?.[0]) };
+  });
+  const shaft = arrow.thin?.[0];
+  ok(shaft && Math.abs(shaft[0] - shaft[2]) < 1 && shaft[3] < shaft[1] && arrow.thin.length === 3 && arrow.labels.filter((l) => l === '1:80').length === 1, 'one arrow on the plan, pointing south, with 1:80 on it', JSON.stringify(arrow));
+  await shot('6-slope');
+  await undo();
+  S = await model();
+  ok(S.mode === 'heights' && S.corners.every((c) => c === null) && Math.abs(S.stats.thickest - S.stats.thinnest) < 0.01, 'one Undo: the flat finish is back', JSON.stringify(S));
+  await page.click('[data-act="redo"]'); await wait(); await pickFloor();
+  const before = await model();
+  await page.fill('[data-mp-hslope-fall]', '1:20'); await page.press('[data-mp-hslope-fall]', 'Enter');
+  const no = await pickNorth();
+  S = await model();
+  ok(/lower than the least thickness/.test(no.status || '') && JSON.stringify(S.corners) === JSON.stringify(before.corners), '1:20 is refused in words and nothing changes', no.status + ' ' + JSON.stringify(S.corners));
+  await page.fill('[data-mp-hslope-fall]', 'steep'); await page.press('[data-mp-hslope-fall]', 'Enter');
+  ok(await page.inputValue('[data-mp-hslope-fall]') === '1:20', 'a fall that is not a fall is put back', await page.inputValue('[data-mp-hslope-fall]'));
+  const [dl2] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.evaluate(() => document.querySelector('[data-save]').click())]);
+  const file2 = path.join(os.tmpdir(), 'mw1391-' + process.pid + '.ifc');
+  await dl2.saveAs(file2);
+  ok(/HSlope/.test(fs.readFileSync(file2, 'latin1')), 'the saved file carries the slope');
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('[data-file]', { state: 'attached', timeout: 60000 });
+  await page.waitForTimeout(1500);
+  await page.setInputFiles('[data-file]', file2);
+  await page.waitForFunction(() => window.bimcraftFloors?.state?.falls?.length === 1, null, { timeout: 60000 }).catch(() => {});
+  await wait();
+  // an opened file shows in 3D: a person turns the plan on to go on editing
+  if (await page.evaluate(() => window.bimcraftPicture.ext.S.level === null)) await page.click('[data-model-toggle]');
+  await page.click('[data-model-layout="plan"]');
+  await page.waitForFunction(() => window.bimcraftFloors?.state?.floors?.length === 1, null, { timeout: 30000 }).catch(() => {});
+  await wait();
+  console.log('   after reopen', await page.evaluate(() => JSON.stringify({ floors: window.bimcraftFloors?.state?.floors?.length, falls: window.bimcraftFloors?.state?.falls?.length, level: window.bimcraftPicture?.ext?.S?.level, ed: !!window.bimcraftPicture?.ext?.ed() })));
+  await pickFloor();
+  S = await model();
+  ok(JSON.stringify(S.corners) === JSON.stringify(before.corners) && /1:80/.test(await txt('[data-mp-hslope-note]') || '') && (await labels()).filter((l) => l === '1:80').length === 1, 'reopened: the slope is as left (corners, note, arrow)', JSON.stringify(S.corners) + ' ' + (await txt('[data-mp-hslope-note]')));
+  await typeIn('[data-mp-hcorner-0]', '30');
+  ok(/Picking an edge/.test(await txt('[data-mp-hslope-note]') || ''), 'a corner typed by hand: the slope note goes', await txt('[data-mp-hslope-note]'));
+  await shot('7-typed-corner');
+  fs.rmSync(file2, { force: true });
 } catch (e) {
   fail++; console.log('  FAIL script: ' + (e.stack || e));
   await shot('zz-error').catch(() => {});

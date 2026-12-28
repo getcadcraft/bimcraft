@@ -23,7 +23,7 @@ import { tableCsv } from './ifc-qto.js';
 import { onDefaults } from './defaults-hook.js';
 import { measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
-import { toCsv, toTsv, figureIds } from './tables/table.js';
+import { toCsv, toTsv, figureIds, LIMITS } from './tables/table.js';
 import { writeXlsx } from './tables/xlsx.js';
 import { readSetups, saveSetupsOp, setupId, withProps, layOut, officeStandard, sheetOf, elementsOf, formulaColumns, formulaWords, literalUnit, MAX_FORMULAS, classGrouped } from './schedule-layouts.js';
 import { CLS_PREFIX } from './classify-schedule.js';   // MW.1147
@@ -113,8 +113,8 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     const empty = L.empty.length ? el('p', { className: 'bc-muted', 'data-sched-empty': '' }, t('sched.prop.empty', { list: L.empty.join(', ') })) : null;
     const wrong = (L.formulaErrors || []).map((e) => el('p', { className: 'bc-muted bc-fx-err', 'data-sched-formula-error': '' }, t('sched.fx.errline', { name: e.label, why: formulaWords(e.error, A.t) })));
     const title = L.active && laid.title ? el('p', { className: 'bc-sch-title', 'data-sched-title': '' }, el('strong', {}, laid.title)) : null;
-    box.replaceChildren(...[sc.note ? el('p', { className: 'bc-muted', 'data-schedule-note': '' }, sc.note) : null, std, empty, ...wrong, title,
-      laid.count ? el('table', { 'data-sched-laid': '' }, el('thead', {}, el('tr', {}, laid.head.map((h) => el('th', {}, h)))), el('tbody', {}, body), foot.length ? el('tfoot', {}, foot) : null) : el('p', { className: 'bc-muted' }, t('model.sch.none'))].filter(Boolean));
+    box.replaceChildren(...[laid.note ? el('p', { className: 'bc-muted', 'data-schedule-note': '' }, laid.note) : null, std, empty, ...wrong, title,
+      laid.count ? el('table', { 'data-sched-laid': '' }, el('thead', {}, el('tr', {}, laid.head.map((h) => el('th', {}, h)))), el('tbody', {}, body), foot.length ? el('tfoot', {}, foot) : null) : el('p', { className: 'bc-muted', 'data-sched-none': '' }, t(L.table.rows.length ? 'sched.filter.none' : 'model.sch.none'))].filter(Boolean));
     cells.decorate(box, { laid, table: L.table, source: L.source, w: W() });
   }
 
@@ -149,6 +149,9 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
         el('a', { className: 'btn-line btn-sm-cc', href: 'https://sheets.new', target: '_blank', rel: 'noopener noreferrer', 'data-sched-sheets-new': '' }, t('sched.sheets.new'))),   // i18n-ignore: link attributes
       el('p', { className: 'bc-muted', 'data-sched-sheets-note': '' }, t('sched.sheets.note')),
       el('div', { className: 'bc-sched-row' }, btn('finishes', 'bricks', t('fin.open'), () => openFinishes()), btn('curtains', 'layout-sidebar', t('cur.open'), () => openCurtains()), btn('cutplan', 'scissors', t('fin.wp.csv'), () => exportCutPlan()), btn('spec', 'card-text', t('spec.open'), () => openSpec())));
+    // MW.1259: rows kept or dropped by a list of values
+    top.append(el('details', { className: 'bc-sched-filter', 'data-sched-filter': '' }, el('summary', { 'data-sched-filter-head': '' }, t('sched.filter')), el('div', { className: 'bc-sched-layout', 'data-sched-filter-list': '' }),
+      el('div', { className: 'bc-sched-row' }, btn('filter-add', 'funnel', t('sched.filter.add'), () => addFilter()))));
     top.querySelector('[data-sched-group]').addEventListener('change', (e) => setPanel('groupBy', e.target.value));
     top.querySelector('[data-sched-totals]').addEventListener('change', (e) => setPanel('totals', e.target.value));
     const head = top.querySelector('[data-sched-heading]'), pickf = top.querySelector('[data-sched-headfield]');
@@ -174,6 +177,53 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     if (!list.some((p) => p.name.toLowerCase() === v.toLowerCase())) list.push({ name: v });
     P.props.set(k, list); input.value = '';
     rerender();
+  }
+  // ---- filters (MW.1259): each rule keeps or drops the rows whose cell is one of its values; a rule with no value yet does nothing
+  const filtersOf = (L) => { const own = P.panel.get(L.kind)?.filters; return (own || L.setup?.layout?.filters || []).map((f) => ({ column: f.column, op: f.op, values: f.values.slice() })); };
+  const columnsOf = (L) => L.table.cols.filter((c) => !c.id.startsWith(CLS_PREFIX));
+  const shownText = (v) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIMITS.value);   // as table.js compares
+  function addFilter() {
+    const L = P.last;
+    if (!L) return;
+    const list = filtersOf(L), cols = columnsOf(L);
+    if (!cols.length || list.length >= LIMITS.filters) return;
+    list.push({ column: (cols.find((c) => c.role === 'type') || cols[0]).id, op: 'oneOf', values: [] });
+    setPanel('filters', list);
+  }
+  function fillFilters(L) {
+    const box = P.top.querySelector('[data-sched-filter]'), out = box.querySelector('[data-sched-filter-list]'), list = filtersOf(L), cols = columnsOf(L);
+    const at = document.activeElement?.closest?.('[data-sched-filter-list]') ? document.activeElement.dataset.k : null;
+    const scrolls = [...out.querySelectorAll('[data-sched-filter-values]')].map((n) => n.scrollTop);
+    const on = list.filter((f) => f.values.length && cols.some((c) => c.id === f.column)).length;
+    box.querySelector('[data-sched-filter-head]').textContent = on ? t('sched.filter.on', { n: on }) : t('sched.filter');
+    if (box.dataset.for !== L.kind) { box.open = on > 0; box.dataset.for = L.kind; }
+    const change = (i, patch) => { const next = filtersOf(L); Object.assign(next[i], patch); setPanel('filters', next); };
+    out.replaceChildren(...list.map((f, i) => {
+      const j = L.table.cols.findIndex((c) => c.id === f.column);
+      const col = el('select', { className: 'bc-mb-select field-cc', 'data-sched-filter-col': String(i), 'data-k': 'col' + i, 'aria-label': t('sched.filter.column') }, cols.map((c) => el('option', { value: c.id }, L.table.head[L.table.cols.indexOf(c)])));
+      if (j < 0) col.append(el('option', { value: f.column }, t('sched.filter.gone')));
+      col.value = f.column; col.addEventListener('change', () => change(i, { column: col.value, values: [] }));
+      const op = el('select', { className: 'bc-mb-select field-cc', 'data-sched-filter-op': String(i), 'data-k': 'op' + i, 'aria-label': t('sched.filter.rule') }, el('option', { value: 'oneOf' }, t('sched.filter.oneof')), el('option', { value: 'notOneOf' }, t('sched.filter.notoneof')));
+      op.value = f.op; op.addEventListener('change', () => change(i, { op: op.value }));
+      const gone = el('button', { type: 'button', className: 'bc-fx-x btn-icon-cc', title: t('sched.filter.remove'), 'aria-label': t('sched.filter.remove'), 'data-sched-filter-remove': String(i) }, '×');
+      gone.addEventListener('click', () => { const next = filtersOf(L); next.splice(i, 1); setPanel('filters', next); });
+      // the values present in the column, and any listed that no row has now
+      const present = j < 0 ? [] : [...new Set(L.table.rows.map((r) => shownText(r[j])))];
+      const all = [...new Set([...present, ...f.values])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const values = el('div', { className: 'bc-sched-values', role: 'group', 'aria-label': t('sched.filter.values'), 'data-sched-filter-values': String(i) }, all.map((v, n) => {
+        const tick = el('input', { type: 'checkbox', checked: f.values.includes(v), 'data-sched-filter-value': v, 'data-k': 'v' + i + '-' + n });
+        tick.addEventListener('change', () => { const now = filtersOf(L)[i].values; change(i, { values: tick.checked ? [...now, v] : now.filter((x) => x !== v) }); });
+        return el('label', {}, tick, el('span', {}, v || t('sched.novalue')));
+      }));
+      const typed = el('input', { type: 'text', className: 'bc-input', 'data-sched-filter-type': String(i), 'data-k': 'type' + i, maxLength: LIMITS.value, placeholder: t('sched.filter.type'), 'aria-label': t('sched.filter.type'), autocomplete: 'off' });
+      const add = () => { const v = shownText(typed.value), now = filtersOf(L)[i].values; if (!v) return; typed.value = ''; if (!now.includes(v)) change(i, { values: [...now, v] }); };
+      typed.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); });
+      const addBtn = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sched-filter-addvalue': String(i) }, t('sched.filter.addvalue'));
+      addBtn.addEventListener('click', add);
+      return el('div', { className: 'bc-sched-rule', 'data-sched-filter-rule': String(i) }, el('div', { className: 'bc-sched-row' }, col, op, gone), values, el('div', { className: 'bc-sched-row' }, typed, addBtn));
+    }));
+    out.querySelectorAll('[data-sched-filter-values]').forEach((n, i) => { n.scrollTop = scrolls[i] || 0; });
+    if (at) out.querySelector('[data-k="' + at + '"]')?.focus({ preventScroll: true });
   }
   // ---- formula columns (MW.203)
   const formulasOf = (L) => [...(L.setup?.formulas || []), ...(P.formulas.get(L.kind) || [])];
@@ -256,11 +306,12 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
       hd.value = own.title || '';
       let groups = [];
       try { groups = readProjectInfo(W()).groups; } catch (e) { groups = []; }
-      pf.replaceChildren(opt('', t('pi.sched.pick')), ...groups.flatMap((gr) => gr.fields.map((f) => opt(f.key, gr.name + ' › ' + f.name))));
+      pf.replaceChildren(opt('', t('pi.sched.pick')), ...groups.flatMap((gr) => gr.fields.map((f) => opt(f.key, gr.name + ' › ' + f.name))), opt('codes', t('pi.codes')));
     }
     const name = C.querySelector('[data-sched-name]');
     if (document.activeElement !== name && name.dataset.for !== L.kind) { name.value = sc.setup ? sc.setup.name : ''; name.dataset.for = L.kind; }
     C.querySelector('[data-sched-remove]').hidden = !sc.setup;
+    fillFilters(L);
     fillFormulas(L);
   }
   function save() {

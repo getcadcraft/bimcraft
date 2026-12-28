@@ -11,6 +11,7 @@ import { el } from './ui-util.js';
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
+import { mountFloodOpenings } from './flood-openings-ui.js';
 import { floodScene, hazardBuilding, hazardFrameBuilding } from './hazard-model.js';
 import { floodRun, windRun, quakeRun, staticSway, groundMotion } from './hazard.js';
 import { parseScenario, scenarioAt, futureFlood } from './climate.js';   // 0.8 EG.46: the person's own scenario file; no data is shipped
@@ -24,6 +25,7 @@ const fmt = (v, d = 1) => (Number.isFinite(v) ? String(Math.round(v * 10 ** d) /
 export function mountHazard(host) {
   const box = host.root?.querySelector('[data-eg47]');
   if (!box) return null;
+  const openingsMap = mountFloodOpenings(host);   // MW.1515: Openings near the ground, by the map (flood-openings-ui.js)
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch (e) { saved = {}; }
   const S = { kind: saved.kind || 'flood', peak: saved.peak || '1.5', rise: saved.rise || '60', hold: saved.hold || '0', fall: saved.fall || '0', tol: saved.tol || '',
@@ -269,8 +271,9 @@ export function mountHazard(host) {
     }
     rows.push(el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg47-run': '', onClick: () => run() }, t('eg47.run'))));
     if (S.run) rows.push(...results(S.run), playback(S.run));
+    if (S.kind === 'flood') rows.push(openingsMap.node());   // MW.1515
     box.replaceChildren(...rows);
   }
   window.addEventListener('bimcraft-units', () => { try { render(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit
-  return { render, run, last: () => S.run };
+  return { render, run, last: () => S.run, openingsMap };
 }

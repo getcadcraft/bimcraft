@@ -4,14 +4,19 @@
  * play the views in order, and record a walkthrough while walking and play it back. Kept in the IFC (views-bim.js); each
  * save, rename, reorder or delete is one undo step. Imported on first use by bimcraft.js ("Views").
  *
- *   mountViews({ root, parent, crop: { get(), set(crop) } | null, section: { get(), set(cut | null) }, viewer(), editor(), frameC(), stopWalk(), status(text, isError, fade), afterEdit(), renderWalk(walk) })
+ *   mountViews({ root, parent, crop: { get(), set(crop) } | null, section: { get(), set(cut | null) }, viewer(), editor(), frameC(), stopWalk(), status(text, isError, fade), afterEdit(), renderWalk(walk), renderShow({state, save}) })
  *     → { open(), close(), isOpen(), refresh() }
  */
 import { t } from "./i18n.js";
-import { readViews, writeViewsOp, cleanName, viewAt, ease, MAX_WALK } from './views-bim.js';
+import { keepTied, readViews, writeViewsOp, writeViewsIn, cleanName, viewAt, ease, MAX_WALK } from './views-bim.js';
+import { carry3dMarks } from './elev-marks.js';   // MW.1398
 import { overlayView3d, readKindTemplates } from './kind-template-store.js';   // MW.289: a saved view that follows a view template
 import { ModelWriter } from './model-write.js';
 import { toIfcPoint, toIfcDir, fromIfcPoint, fromIfcDir } from './bcf.js';
+import { viewDisplay } from './view-exposure.js';   // MW.1789
+import * as RS from './view-render-store.js';   // MW.1621: the render settings of the view that is open
+import { VW } from './view-render-words.js';
+import { presentationSection } from './presentation-ui.js';   // MW.1333: the presentation video's shot list
 import { parseScript, scriptOf, cueAt, endOf, readSeconds, toSrt, toVtt, voiceFor, cleanNarration } from './narration.js';   // 0.8 EG.50
 
 const CSS = `
@@ -22,6 +27,7 @@ const CSS = `
 .bc-views-body { overflow: auto; padding: .5rem .6rem; display: grid; gap: .5rem; font-size: var(--fs-sm, .875rem); }
 .bc-views-save { display: flex; gap: .4rem; }
 .bc-views-save input { flex: 1; min-width: 0; }
+.bc-views-keep { display: flex; gap: .35rem; align-items: center; }
 .bc-views ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
 .bc-views li { display: flex; gap: .25rem; align-items: center; }
 .bc-views li > .bc-views-go { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -32,6 +38,16 @@ const CSS = `
   color: #fff; background: rgba(0,0,0,.72); border-radius: var(--radius, 2px); font-size: 1.05rem; line-height: 1.35; pointer-events: none; }
 .bc-narr textarea { width: 100%; min-height: 9rem; font-family: inherit; }
 .bc-narr-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .4rem 0; }
+.bc-pres, .bc-views .bc-pres ol, .bc-pres-shot { display: grid; gap: .3rem; }
+.bc-views .bc-pres ol { list-style: none; margin: 0; padding: 0; }
+.bc-views .bc-pres li.bc-pres-shot { display: grid; border: var(--pen-1, 1px) solid var(--line); border-radius: var(--radius, 2px); padding: .3rem; }
+.bc-pres-line { display: flex; gap: .25rem; align-items: center; }
+.bc-pres-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-pres-line input.bc-pres-secs { width: 4.2rem; }
+.bc-pres-grip { cursor: grab; touch-action: none; }
+.bc-pres-source { width: 100%; }
+.bc-pres-add { display: flex; flex-wrap: wrap; gap: .3rem; }
+.bc-pres-missing { margin: 0; color: var(--danger, #b3261e); }
 `;
 
 function el(tag, attrs = {}, ...kids) {
@@ -55,18 +71,36 @@ export function mountViews(o) {
   const state = () => { const ed = o.editor(); return ed ? readViews(ed.api, ed.mid) : { views: [], walks: [] }; };
   /** MW.289: the view as shown: with the template it follows laid over it. */
   const shown = (vw) => { const ed = o.editor(); if (!ed || !vw.template) return vw; try { return overlayView3d(vw, readKindTemplates(new ModelWriter(ed.W, ed.api, ed.mid))); } catch (e) { console.error(e); return vw; } };
-  /** MW.289: saving a following view again moves its camera; what the template sets stays as the view had it. */
-  const keepTied = (old, cam) => {
-    if (!old?.template) return cam;
-    const { pos, dir, fov } = cam, out = { ...old, name: cam.name, pos, dir, fov };
-    delete out.section;   // MW.911: a template sets no cut, so the view keeps the one on screen (or none)
-    if (cam.section) out.section = cam.section;
-    return out;
-  };
-  function save(next, label) {
+  let drawn = '';   // MW.1333: the data the panel shows, so an undo or redo redraws it
+  const onChanges = () => { if (panel && JSON.stringify(state()) !== drawn) renderPanel(); };
+  // MW.1398: the saved view in front (marks are shown for it); renaming or deleting it takes its marks along, in the same step
+  let front = null;
+  const inFront = (name) => { front = name; window.dispatchEvent(new CustomEvent('bimcraft-view3d')); };
+  // MW.1621: the open view's render settings (view-render-store.js). The store follows the file: an undo or a delete shows.
+  const openRender = (name, kept, cam = null) => { const ed = o.editor(); RS.openView({ name, kept: kept || null, cam, valid: () => o.editor() === ed }); };
+  // MW.1789: a view that keeps render settings gives the 3D view and Walk its exposure and white balance while it is the open view
+  const applyLook = () => { const v = o.viewer(); if (!v?.setViewLook) return; const st = RS.openState(), ed = o.editor(); v.setViewLook(st?.kept ? viewDisplay(RS.readSettings()) : null, () => o.editor() === ed); };
+  const syncRender = () => { const st = RS.openState(); if (!st) return; const vw = state().views.find((x) => x.name === st.name); if (vw) RS.setKept(vw.render || null); else RS.closeView(); };
+  window.addEventListener('bimcraft-changes', syncRender);
+  RS.onChange((kind) => { if (kind !== 'used') applyLook(); const box = panel?.querySelector('[data-view-keep-render]'); if (box && kind === 'used') box.checked = RS.keepWanted(); });
+  /** "Save to this view" (on) and "Clear from this view": one undo step. → true when the view was written */
+  function writeRender(on) {
+    const st = RS.openState(), s = state(), at = st ? s.views.findIndex((x) => x.name === st.name) : -1;
+    if (at < 0) return false;
+    const list = s.views.slice(), vw = { ...list[at] }, kept = on ? RS.workingSubset() : null;
+    if (kept) vw.render = kept; else delete vw.render;
+    list[at] = vw;
+    if (!save({ views: list, walks: s.walks }, st.name)) return false;
+    RS.settle(kept);
+    o.status(VW(on ? 'views.render.saved' : 'views.render.cleared', { name: st.name }), false, true);
+    if (panel) renderPanel();
+    return true;
+  }
+  function save(next, label, carry = null) {
     const ed = o.editor();
     if (!ed) return false;
-    ed.modelChange(writeViewsOp(next), { label, verb: t('views.verb'), keepLock: true });
+    const run = carry ? (e) => { const w = new ModelWriter(e.W, e.api, e.mid); return w.run(() => { const r = writeViewsIn(w, next); carry3dMarks(w, carry.from, carry.to); return r; }); } : writeViewsOp(next);
+    ed.modelChange(run, { label, verb: t('views.verb'), keepLock: true });
     o.afterEdit();
     return true;
   }
@@ -151,7 +185,9 @@ export function mountViews(o) {
     const { views } = state();
     if (views.length < 2) { o.status(t('views.tour.few'), true); return; }
     playing = { stop: false };
+    RS.closeView();   // MW.1621: a tour shows many views: none is the open one
     renderPanel();
+    inFront(null);
     o.status(t('views.tour.playing'));
     for (const vw of views) {
       if (!playing || playing.stop) break;
@@ -165,6 +201,7 @@ export function mountViews(o) {
     if (v.walk) o.stopWalk();
     playing = { stop: false };
     renderPanel();
+    inFront(null);
     v.controls.enabled = false;
     const start = performance.now(), end = walk.pts[walk.pts.length - 1].t;
     let lastNow = start;
@@ -265,9 +302,12 @@ export function mountViews(o) {
   function renderPanel() {
     if (!panel) return;
     const body = panel.querySelector('.bc-views-body');
-    const { views, walks } = state();
+    const data = state(), { views, walks } = data, scrolled = body.scrollTop;
+    drawn = JSON.stringify(data);
     const nameIn = el('input', { type: 'text', className: 'bc-input', maxlength: '80', value: t('views.default', { n: views.length + 1 }), 'aria-label': t('views.name'), dataset: { viewName: '' } });
     const saveBtn = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', dataset: { viewSave: '' } }, t('views.save'));
+    const keepBox = el('input', { type: 'checkbox', checked: RS.keepWanted(), dataset: { viewKeepRender: '' } });
+    keepBox.addEventListener('change', () => RS.setKeepWanted(keepBox.checked));
     const doSave = () => {
       const s = state(), name = cleanName(nameIn.value) || t('views.default', { n: s.views.length + 1 });
       const at = s.views.findIndex((x) => x.name === name), cam = { name, ...capture() };
@@ -277,9 +317,15 @@ export function mountViews(o) {
       const ph = o.phase?.get(); if (ph && ph !== 'all') { cam.phase = ph; if (o.phase.pale?.()) cam.pale = true; }   // 0.14 MW.548: the view keeps the phase view the Phases section shows
       const ex = o.explode?.get(); if (ex && ex.pct > 0) cam.explode = ex;   // 0.14 MW.346: the view keeps the exploded view (slider, gap, choices)
       const dc = o.design?.get(); if (dc) cam.designChoice = dc;   // 0.14 MW.286: the view keeps the design options it shows
-      const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }   // 0.14 MW.353: the view keeps the look and the time of day
+      const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; if (lk.soft) cam.soft = true; }   // 0.14 MW.353: the view keeps the look and the time of day (MW.1805: and Soft shading)
+      const sv = o.services?.get(); if (sv) cam.services = sv;   // MW.1704: the view keeps the Services view, its storey and hidden systems
+      const ticked = keepBox.checked;
+      if (ticked) cam.render = RS.workingSubset(); else if (at >= 0 && s.views[at].render) cam.render = s.views[at].render;   // MW.1621: unticked, a view saved again keeps what it had
       const list = s.views.slice(); if (at >= 0) list[at] = keepTied(s.views[at], cam); else list.push(cam);
-      if (save({ views: list, walks: s.walks }, name)) o.status(t(at >= 0 ? 'views.updated' : 'views.saved', { name }), false, true);
+      if (save({ views: list, walks: s.walks }, name)) {
+        o.status(t(at >= 0 ? 'views.updated' : 'views.saved', { name }), false, true); inFront(name);
+        if (ticked || RS.openState()?.name !== name) openRender(name, cam.render);   // unticked on the open view: its unsaved changes stay
+      }
       renderPanel();
     };
     saveBtn.addEventListener('click', doSave);
@@ -287,17 +333,17 @@ export function mountViews(o) {
     const move = (i, d) => { const s = state(), l = s.views.slice(), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; save({ views: l, walks: s.walks }, l[j].name); renderPanel(); };
     const rename = (i) => {
       const li = body.querySelectorAll('[data-view-row]')[i], s = state(), inp = el('input', { type: 'text', className: 'bc-input', maxlength: '80', value: s.views[i].name, 'aria-label': t('views.name') });
-      const done = (keep) => { const nm = cleanName(inp.value); if (keep && nm && nm !== s.views[i].name) { const l = s.views.slice(); l[i] = { ...l[i], name: nm }; save({ views: l, walks: s.walks }, nm); } renderPanel(); };
+      const done = (keep) => { const nm = cleanName(inp.value); if (keep && nm && nm !== s.views[i].name) { if (RS.openState()?.name === s.views[i].name) RS.renameOpen(nm); const l = s.views.slice(); l[i] = { ...l[i], name: nm }; const pr = s.presentation && { ...s.presentation, shots: s.presentation.shots.map((x) => (x.view === s.views[i].name ? { ...x, view: nm } : x)) }; save({ views: l, walks: s.walks.map((w) => (w.view === s.views[i].name ? { ...w, view: nm } : w)), presentation: pr }, nm, { from: s.views[i].name, to: nm }); if (front === s.views[i].name) inFront(nm); } renderPanel(); };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
       inp.addEventListener('blur', () => done(true));
       li.replaceChildren(inp); inp.focus(); inp.select();
     };
-    const del = (i) => { const s = state(), l = s.views.slice(), [gone] = l.splice(i, 1); if (save({ views: l, walks: s.walks }, gone.name)) o.status(t('views.deleted', { name: gone.name }), false, true); renderPanel(); };
+    const del = (i) => { const s = state(), l = s.views.slice(), [gone] = l.splice(i, 1); if (RS.openState()?.name === gone.name) RS.closeView(); if (save({ views: l, walks: s.walks.map((w) => (w.view === gone.name ? { ...w, view: undefined } : w)) }, gone.name, { from: gone.name, to: null })) { o.status(t('views.deleted', { name: gone.name }), false, true); if (front === gone.name) inFront(null); } renderPanel(); };
     const delWalk = (i) => { const s = state(), l = s.walks.slice(), [gone] = l.splice(i, 1); save({ views: s.views, walks: l }, gone.name); renderPanel(); };
     const ic = (cls, label, fn, data) => { const b = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-ic', title: label, 'aria-label': label, dataset: data || {} }, icon(cls)); b.addEventListener('click', fn); return b; };
     const list = el('ul', { dataset: { viewList: '' } }, views.map((vw, i) => {
       const go = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-views-go', dataset: { viewGo: String(i) } }, vw.name);
-      go.addEventListener('click', () => { const vw = shown(state().views.find((x) => x.name === views[i].name) || views[i]); stopPlaying();if (vw.crop) o.crop?.set(vw.crop); o.phase?.set(vw.phase || 'all', vw.pale === true); o.explode?.set(vw.explode || null); o.design?.set(vw.designChoice || null); o.look?.set(vw.look || 'shaded', vw.time); const cutOff = !vw.section && !!o.section?.get(); o.section?.set(vw.section || null); goTo(vw); o.status(t('views.shown', { name: vw.name }) + (cutOff ? ' ' + t('views.cutoff') : ''), false, !cutOff); });
+      go.addEventListener('click', () => goNamed(views[i].name, views[i]));
       return el('li', { dataset: { viewRow: String(i) } }, go,
         ic('bi-sliders', t('model.vt.view3d', { name: vw.name }), () => window.bimcraftViews?.api?.open3dSettings?.(vw.name), { viewSettings: String(i) }),
         ic('bi-arrow-up', t('views.up'), () => move(i, -1)), ic('bi-arrow-down', t('views.down'), () => move(i, 1)),
@@ -310,21 +356,48 @@ export function mountViews(o) {
     const wl = el('ul', { dataset: { walkList: '' } }, walks.map((w, i) => {
       const play = el('button', { type: 'button', className: 'btn-line btn-sm-cc bc-views-go', dataset: { walkPlay: String(i) } }, t('views.walk.item', { name: w.name, s: Math.round(w.pts[w.pts.length - 1].t) }));
       play.addEventListener('click', () => { stopPlaying(); playWalk(w); });
-      return el('li', {}, play, ic('bi-chat-left-text', t(w.narration ? 'narr.edit' : 'narr.add'), () => { stopPlaying(); editNarration(w); }, { walkNarr: String(i) }), o.renderWalk ? ic('bi-camera-reels', t('views.walk.video'), () => { stopPlaying(); o.renderWalk(w); }, { walkVideo: String(i) }) : null, ic('bi-trash', t('views.delete'), () => delWalk(i)));   // 0.8 WALK: Render video of this walk
+      return el('li', {}, play, ic('bi-chat-left-text', t(w.narration ? 'narr.edit' : 'narr.add'), () => { stopPlaying(); editNarration(w); }, { walkNarr: String(i) }), o.renderWalk ? ic('bi-camera-reels', t('views.walk.video'), () => { stopPlaying(); o.renderWalk(w, walkView(w.name)); }, { walkVideo: String(i) }) : null, ic('bi-trash', t('views.delete'), () => delWalk(i)));   // 0.8 WALK: Render video of this walk
     }));
     body.replaceChildren(
       el('div', { className: 'bc-views-save' }, nameIn, saveBtn),
+      el('label', { className: 'bc-views-keep' }, keepBox, VW('views.render.keep')),
       views.length ? list : el('p', { className: 'bc-views-note' }, t('views.none')),
       el('div', {}, tour),
       el('h3', {}, t('views.walk.h')),
       el('p', { className: 'bc-views-note' }, t('views.walk.hint')),
       el('div', {}, rec),
-      ...(walks.length ? [wl] : []));   // replaceChildren writes a null as the word "null"
+      ...(walks.length ? [wl] : []),   // replaceChildren writes a null as the word "null"
+      ...(o.renderShow ? [presentationSection({ el, icon, state, save: savePresentation, make: () => { stopPlaying(); o.renderShow({ state, save: savePresentation }); } })] : []));
+    body.scrollTop = scrolled;
   }
+
+  /** MW.1789: the walkthrough's choice "use the settings of view", for its video dialog (kept with the walkthrough; one undo step). */
+  const walkView = (name) => ({
+    views: () => state().views,
+    get: () => state().walks.find((w) => w.name === name)?.view || '',
+    set(view) {
+      const s = state(), walks = s.walks.map((w) => (w.name === name ? { ...w, view: view || undefined } : w));
+      if (save({ views: s.views, walks }, name) && panel) renderPanel();
+    },
+  });
+
+  function savePresentation(presentation, label) {   // MW.1333
+    const s = state(), done = save({ views: s.views, walks: s.walks, presentation }, label);
+    renderPanel();
+    return done;
+  }
+
+  /** A saved view as a click on its row gives it (the row and, MW.1214, the page around a frame use this). */
+  function goNamed(name, fallback, ms) { const vw = shown(state().views.find((x) => x.name === name) || fallback); stopPlaying(); const C = o.frameC(); openRender(vw.name, vw.render, { pos: fromIfcPoint(C, vw.pos), dir: fromIfcDir(C, vw.dir), fov: vw.fov }); if (vw.crop) o.crop?.set(vw.crop); if (!vw.services) o.services?.set(null); o.phase?.set(vw.phase || 'all', vw.pale === true); o.explode?.set(vw.explode || null); if (vw.services) o.services?.set(vw.services); o.design?.set(vw.designChoice || null); o.look?.set(vw.look || 'shaded', vw.time, vw.soft === true); const cutOff = !vw.section && !!o.section?.get(); o.section?.set(vw.section || null); const moved = goTo(vw, ms); inFront(vw.name); o.status(t('views.shown', { name: vw.name }) + (cutOff ? ' ' + t('views.cutoff') : ''), false, !cutOff); return moved; }
 
   const onKey = (e) => { if (e.key === 'Escape' && playing) { e.preventDefault(); stopPlaying(); } };
   const api = {
     isOpen: () => !!panel,
+    go: (name) => { const vw = state().views.find((x) => x.name === name); if (vw) goNamed(name, vw); return !!vw; },   // MW.1214
+    /** MW.1621: as go, without the move, resolving when the camera is there (the assistant's render_still by view name). */
+    goView: async (name) => { const vw = state().views.find((x) => x.name === name); return vw ? goNamed(name, vw, 0) : false; },
+    saveRender: () => writeRender(true),   // MW.1621
+    clearRender: () => writeRender(false),
     /** 0.14 MW.390: save the 3D view as it is now under this name (one undo step, as Save does); a name in use is made unique. → the name, or null. */
     saveCurrent(name) {
       const s = state();
@@ -334,12 +407,18 @@ export function mountViews(o) {
       const cam = { name: nm, ...capture() };
       const sc = o.section?.get(); if (sc) cam.section = sc;   // MW.911
       const dc = o.design?.get(); if (dc) cam.designChoice = dc;   // 0.14 MW.286: the view keeps the design options it shows
-      const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; }
+      const lk = o.look?.get(); if (lk && lk.look !== undefined) { cam.look = lk.look; cam.time = lk.time; if (lk.soft) cam.soft = true; }
+      const sv = o.services?.get(); if (sv) cam.services = sv;   // MW.1704
+      if (RS.keepWanted()) cam.render = RS.workingSubset();   // MW.1621
       const done = save({ views: [...s.views, cam], walks: s.walks }, nm);
+      if (done) openRender(nm, cam.render);
       if (done && panel) renderPanel();
+      if (done) inFront(nm);
       return done ? nm : null;
     },
     refresh: () => renderPanel(),
+    /** MW.1398: the name of the saved view last gone to or saved, while the file still has it. → string | null */
+    current: () => (front !== null && state().views.some((x) => x.name === front) ? front : null),
     open() {
       if (panel) return;
       const close = el('button', { type: 'button', className: 'btn-line btn-sm-cc', dataset: { viewsClose: '' } }, t('paint.close'));
@@ -349,6 +428,7 @@ export function mountViews(o) {
       (o.parent || o.root).append(panel);
       renderPanel();
       document.addEventListener('keydown', onKey, true);
+      window.addEventListener('bimcraft-changes', onChanges);
       panel.querySelector('[data-view-name]')?.focus();
     },
     close() {
@@ -357,6 +437,7 @@ export function mountViews(o) {
       if (recording) toggleRecord();
       panel.remove(); panel = null;
       document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('bimcraft-changes', onChanges);
       o.onClose?.();
     },
   };

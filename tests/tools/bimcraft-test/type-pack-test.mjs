@@ -89,7 +89,10 @@ export async function typePackMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   refuse('a layer whose material is not in the pack', (o) => { o.materials = o.materials.filter((m) => m.id !== 'material-clt'); }, /its material material-clt is not in the pack/);
   refuse('a thickness that is not the sum of the layers', (o) => { o.types[0].thickness = 1; }, /thickness: must be the sum of the layers/);
   refuse('a type that names no IFC class', (o) => { delete o.types[0].ifc; }, /ifc\.class: must be IfcWallType/);
-  refuse('a recipe with no core', (o) => { o.types[0].recipe.layers.forEach((l) => { l.core = false; }); }, /types\[0\]\.recipe:/);
+  refuse('a recipe with a split core', (o) => { const l = o.types[0].recipe.layers; l.forEach((x, i) => { x.core = i === 0 || i === l.length - 1; }); }, /types\[0\]\.recipe:/);
+  { const o = JSON.parse(textA); o.types[0].recipe.layers.forEach((l) => { l.core = false; });
+    const r = TP.readTypePack(JSON.stringify(o));
+    ok(r.ok && r.pack.types[0].recipe.version === 2 && r.pack.types[0].recipe.layers.every((l) => !l.core) && r.pack.types.slice(1).every((t) => t.recipe.version === 1), 'a recipe with no core is accepted and marked version 2; the cored ones stay version 1', r.errors); }
   refuse('two types with one key', (o) => { o.types[1].recipe.key = o.types[0].recipe.key; }, /is there twice/);
   refuse('a classification system that is not one of the three', (o) => { o.types[0].classification = { masterformat: { code: '04 20 00' } }; }, /classification\.masterformat: must be one of/);
   refuse('inches', (o) => { o.unit = 'in'; }, /^unit: must be "mm"/);
@@ -182,6 +185,25 @@ export async function typePackMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const LD = OPS.snapshotModel(D).levels[0];
     D.modelChange(OPS.drawWalls({ storey: LD.guid, segs: [{ a: [0, 0], b: [3000, 0] }], typeKey: ft.recipe.key, height: 2700 }));
     ok(near(OPS.snapshotModel(D).walls[0].t, 405.5), 'imported into a project, a wall of that type draws 405.5 mm thick', OPS.snapshotModel(D).walls[0].t);
+  }
+
+  console.log('== import: a layer set with no structure layer comes in with no core');
+  {
+    const F = await blank('Foreign bare');
+    F.modelChange(OPS.op((w) => {
+      const mat = (n) => w.make('IFCMATERIAL', w.L(n), null, null);
+      const layer = (m, t) => w.make('IFCMATERIALLAYER', w.H(m), w.u(t), null, null, null, null, null);
+      const set = w.make('IFCMATERIALLAYERSET', [layer(mat('Gypsum board'), 12.5), layer(mat('Gypsum board'), 12.5)].map((x) => w.H(x)), w.L('PART-25'), null);
+      const ty = w.make('IFCWALLTYPE', w.guid(), w.ownerHistory(), w.L('PART-25'), null, null, null, null, null, null, 'STANDARD');
+      w.associateMaterial(ty, set);
+      return { id: ty, ids: [ty] };
+    }));
+    const got = await quiet((b) => scratch.fromIfc(b))(F.save()), r = got.pack.types[0]?.recipe;
+    ok(r && r.layers.length === 2 && r.layers.every((l) => !l.core) && r.version === 2 && got.notes.some((x) => x.key === 'typepack.note.nocore' && x.fill.name === 'PART-25') && TP.readTypePack(got.pack).ok, 'two boards, no structure layer: no core (not the thickest), version 2, and the import report says so', [r, got.notes]);
+    const D = await blank('Project bare');
+    D.modelChange(TP.importTypePack(got.pack));
+    const back = await quiet((b) => scratch.fromIfc(b))(D.save());
+    ok(back.pack.types[0]?.recipe.layers.every((l) => !l.core) && back.pack.types[0].recipe.version === 2, 'saved and read back: the type is still without a core');
   }
 
   console.log('== starter types and families');

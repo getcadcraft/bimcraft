@@ -3,7 +3,7 @@ title: Families and their sizes
 summary: Doors, windows and furniture come in families. Each size of a family is one type in the IFC file, so the type list stays short in BimCraft while other programs read plain types.
 section: tasks
 order: 37
-keywords: family, families, type, types, size, sizes, door type, window type, furniture, table, shelf, cabinet, new size, duplicate, place family, family file, ccfamily, ifc library, project library, group, visibility, IfcDoorType, IfcWindowType, IfcGroup, cost per family, quantities per family, family cost, type cost, family total
+keywords: family, families, type, types, size, sizes, door type, window type, furniture, table, shelf, cabinet, new size, duplicate, place family, family file, ccfamily, ifc library, project library, group, visibility, IfcDoorType, IfcWindowType, IfcGroup, cost per family, quantities per family, family cost, type cost, family total, cost recipe, recipe per size, assembly cost
 ---
 
 ## What a family is
@@ -11,6 +11,8 @@ keywords: family, families, type, types, size, sizes, door type, window type, fu
 A family is one kind of thing in several sizes: a single swing door that comes 32, 36 and 42 inches wide, or a table that comes long and short. In BimCraft you see the family once, with its sizes under it, instead of a long list of types.
 
 IFC has no families. In the file each size is an ordinary type (a door type, a window type, a furniture type…), and the family is a group that lists its sizes. Other BIM programs read the types and the group as they are; BimCraft reads the family back from them.
+
+A family's profile can be driven by dimensions, angles, equal spacing, alignments and locks: see [Relations and dimensions on the sketch](topic:family-editor#relations-and-dimensions-on-the-sketch).
 
 ## Where to find them
 
@@ -33,6 +35,21 @@ The figures are worked out each time the dialog opens and when the model changes
 
 {{ui:Save family schedule}} adds the same figures to the file it saves: a column for each quantity, the cost and how many are without a price. That file lists free-standing family elements; doors and windows are in the door and window schedules.
 
+## The cost recipe of a size
+
+This section is in the lab build.
+
+A recipe says which rows of your price list one placed element of a size takes: for a door, one leaf, three hinges and twice its area of paint. The **Recipe** column of the family dialog shows where each size stands, and {{ui:Recipe…}} opens its editor. On each line pick a **Price row** (type part of the article number or the text), give an **Amount** and choose how it is counted:
+
+- **For each element**: the amount is for one placed element.
+- **Times the quantity**: the amount is multiplied by the element's own length, area, volume or weight, in the unit of that price row.
+
+{{ui:Add line}} and {{ui:Remove}} change the lines (at most 40); {{ui:Save}} keeps the recipe on the size, in the model, and one {{ui:Undo}} takes it back. Saving a recipe with no lines takes it off. A size with a recipe is priced by it instead of by its materials, with waste on the material and labor without, as everywhere else. The **Quantity** column of such a size shows the elements' own area, volume and length. The family total, the cost pane (where those lines say **priced by recipe**), the estimate, the IFC cost export and the assistant use the same figures.
+
+The status is **No recipe**, **Complete**, **Incomplete** (it names the lines your price list does not have; the other lines are priced and the elements are counted as **priced only in part**) or **No price list** (you can still read and edit the recipe, typing the article number or the text). A line is found by its article number, or else by its text. {{ui:Save family schedule}} adds the status in a **Recipe** column.
+
+A size of a file made before families is not saved as a size of its own yet and cannot carry a recipe: make it with **New size** and give the elements that size first. Family files do not carry recipes.
+
 ## Doors and windows
 
 The Door and Window tools list the families of that kind, then a **size list** beside them. Pick a size, or type **W** and **H**: a width and height no size has yet becomes a new size of the family when you place the door. Doors of the same size share one type.
@@ -40,6 +57,8 @@ The Door and Window tools list the families of that kind, then a **size list** b
 In {{ui:Properties}}, a picked door or window shows its **Family** and **Size**. Choose another size from the list, or type a new width or height. {{ui:Open the family}} opens the family it belongs to.
 
 Each door's or window's frame follows its own wall's thickness, as before families. The size's type also keeps the door drawn in a 140 mm wall, for programs that read types.
+
+A family can carry a void that cuts its wall, floor, roof or ceiling: a round or arched window, a recessed light. See [Voids](topic:family-editor#voids-a-family-that-cuts-its-host).
 
 ## New size from this family
 
@@ -94,9 +113,23 @@ Each category starts in its own mode (furniture on the level, lighting on the ce
 
 To move a placed family onto another host, pick it and choose {{ui:Pick new host}} in {{ui:Properties}}, press {{key:H}} to choose the mode, and click the surface. {{key:Esc}} stops. Each change is one undo step.
 
+## Families placed by several points
+
+Some families are placed by clicking their points one after another: a brace, a tie rod, a cable tray hanger, a glass panel.
+
+1. Choose the family and {{ui:Place}}. The status line names the point wanted, for example "Point 2 of 4".
+2. In the plan each click takes the level's height plus the offset typed beside the tool. In the 3D view a click on a corner, an edge or a face of an element takes that exact place.
+3. **Backspace** takes the last click back and **Escape** leaves. The last click places the element, on the level of point 1, as one undo step.
+
+Pick a placed element to drag any of its points by its grip, in the plan or in 3D, or type the coordinates in Properties. Move, turn, copy, mirror, array, copy to levels and the clipboard carry all the points. It is not hosted, so it does not follow the element you clicked on when that element moves.
+
+The family schedule counts these elements by family and size and adds their total length (two points) or area (panels). The IFC file holds each element's own shape and its points, so it opens again the same. Because every such element has its own shape, many of them make a larger file than copies of one ordinary family.
+
 ## Sizes from a table
 
 {{ui:Sizes from a table…}} in a family's window reads a CSV file (comma, semicolon or tab). The first row names the columns: a parameter's name or label, and optionally `Name`. Lengths are millimeters unless you write a unit (`1.2 m`, `36 in`), Yes / No columns take yes, no, true, false, 1 or 0, and a parameter with no column keeps its default. Every row becomes a size, in one step you can undo; a size that is already there is skipped. One row that does not read, or that the family cannot draw, refuses the whole table and names its line. At most 200 rows and 1 MB. {{ui:Save the sizes as a table}} writes the same table back out.
+
+{{ui:Type table from a spreadsheet (.ods)…}}, beside it, reads an `.ods` spreadsheet (also the command **Type table from a spreadsheet (.ods)…**, which asks for the family first). The first row names the parameters and the first column names the sizes, whatever its heading. With several sheets you pick one; a preview lists the sizes it would add, and **Add these sizes** adds them in one step you can undo. The checks are those of a CSV table. A formula gives the value saved in the file, a merged cell holds its value in the first cell only, and a percentage is its plain number (50 % is 0.5). A file protected with a password, or a zip file that is not a spreadsheet, is refused. The spreadsheet may be up to 16 MB, and the 200-row limit of a table applies.
 
 ## Set on each element
 
@@ -116,6 +149,16 @@ You do not have to start from nothing. {{ui:Duplicate}} copies a family with its
 - {{ui:Save as IFC}} saves the family as a small IFC file: its sizes' types and its group, declared by an IFC project library. Other programs open it as a set of types; BimCraft opens it as the family again.
 
 A family file opened here is read as data and checked before anything is written. A family whose key is already in the model comes in as a separate family. A family that holds others (see Families inside, in the editor help) brings them along: the file lists them, and the model keeps the ones it already has.
+
+## One size on its own, as GLB or STEP (in the lab)
+
+In a family's window, each size has a **GLB** and a **STEP** button. The file is named after the family and the size, for example "Table Large.glb". It holds that one size only, at the family's own origin: a table stands on the ground, and a window comes out as its frame and panes standing on the ground, without a wall.
+
+- **GLB** is a 3D file for rendering programs and web viewers: meters, Y up, one object with a part for each material color. Glass is see-through.
+- **STEP** is a CAD file: millimeters, Z up, a closed solid for each solid of the family, with its name. It is made of **flat faces**: a round leg comes out as many small flat faces, not as a cylinder. STEP carries no colors here.
+- A door or window is built for a wall 184 mm thick (a 2 × 6 stud wall), whatever wall yours stand in.
+- If one of the family's cuts cannot be made, no file is written and the window says so.
+- An assistant can do the same (`families_list`, `family_export`), and so can the command line (`cadcraft convert`, see [Assistants](topic:assistants)).
 
 ## Families in the Library
 

@@ -4,7 +4,7 @@
  * look kept with a saved view (written into an IFC property row and read back). */
 import path from 'node:path';
 
-export async function looks3dMode({ APP }) {
+export async function looks3dMode({ APP, WebIFC, IfcModel, quiet }) {
   let good = 0, bad = 0;
   const ok = (c, m, d = '') => { if (c) good++; else { bad++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
   const L = await import(path.join(APP, 'looks3d.js'));
@@ -48,6 +48,26 @@ export async function looks3dMode({ APP }) {
   ok(L.decodeLook('oil 20').look === 'shaded' && L.decodeLook('oil 20').time === 20, 'an unknown look in a file falls back to Shaded, the time stays');
   const op = V.writeViewsOp({ views: [{ name: 'Sketch at dusk', pos: [1, 2, 3], dir: [0, 1, 0], fov: 45, look: 'sketch', time: 17.5 }, { name: 'Plain', pos: [0, 0, 1], dir: [1, 0, 0], fov: 45, look: 'shaded', time: 12 }], walks: [] });
   ok(typeof op === 'function', 'writeViewsOp builds the op');
+  console.log('== Soft shading (MW.1805): its own row, read back; the Look row stays two words');
+  const N = await import(path.join(APP, 'new-model.js')), K = await import(path.join(APP, 'kind-template-store.js'));
+  const { IfcEditor } = await import(path.join(APP, 'ifc-edit.js'));
+  const text = N.newBuilding({ name: 'Soft test', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 's.ifc', now: new Date('2026-12-26T12:00:00Z') });
+  const engine = await quiet(IfcModel.create)(WebIFC, null);
+  await quiet((b) => engine.load(b))(new TextEncoder().encode(text));
+  const ed = new IfcEditor(WebIFC, engine);
+  const cam = { pos: [1, 2, 3], dir: [0, 1, 0], fov: 45 };
+  ed.modelChange(V.writeViewsOp({ views: [{ name: 'Soft room', ...cam, look: 'shaded', time: 12, soft: true }, { name: 'Soft sketch', ...cam, look: 'sketch', time: 17.5, soft: true }, { name: 'Other', ...cam, look: 'clay', time: 12 }], walks: [] }), { label: 'views' });
+  const again = await quiet(IfcModel.create)(WebIFC, null);
+  const m2 = await quiet((b) => again.load(b))(ed.save());
+  const rv = V.readViews(again.api, m2.modelID).views;
+  ok(rv.length === 3 && rv[0].soft === true && rv[1].soft === true && rv[2].soft === undefined, 'saved, reopened: on again for those views, off for the other', JSON.stringify(rv.map((x) => x.soft)));
+  ok(rv[1].look === 'sketch' && rv[1].time === 17.5, 'the look and time are still read beside it');
+  const saved = ed.save(), str = typeof saved === 'string' ? saved : new TextDecoder().decode(saved);
+  ok(/'Soft shading: Soft room',\$,IFCTEXT\('on'\)/.test(str) && /'Look: Soft sketch',\$,IFCTEXT\('sketch 17\.5'\)/.test(str) && !/Look: Soft room/.test(str), 'its own row; no third word in the Look row');
+  ok(L.decodeLook('sketch 17.5').look === 'sketch' && L.decodeLook('sketch 17.5 soft') === null, 'an old two-word look still decodes');
+  const tOn = { name: 'T', kind: '3d', settings: K.cleanSettings('3d', { look: { look: 'clay', time: 12, soft: true } }) }, tOff = { name: 'O', kind: '3d', settings: K.cleanSettings('3d', { look: { look: 'clay', time: 12 } }) };
+  ok(tOn.settings.look.soft === true && !('soft' in tOff.settings.look), 'a 3D template keeps it (only when on)');
+  ok(K.overlayView3d({ name: 'a', template: 'T' }, [tOn]).soft === true && K.overlayView3d({ name: 'a', template: 'O', soft: true }, [tOff]).soft === undefined, 'a following view takes the template\'s choice');
   console.log('== A saved 3D view on a sheet');
   const S = await import(path.join(APP, 'res-sheets.js'));
   const asked = [], pic = { image: { kind: 'jpeg', comps: 3, w: 945, h: 650, bytes: new Uint8Array(4) }, w: 945, h: 650, href: 'data:image/jpeg;base64,AAAAAA==' };
@@ -60,6 +80,20 @@ export async function looks3dMode({ APP }) {
   ok(/<image href="data:image\/jpeg/.test(svg) && /\/Subtype \/Image \/Width 945 \/Height 650/.test(pdf) && /DCTDecode/.test(pdf), 'the SVG and the PDF carry the picture');
   const gone = S.composeSheet({ views: [{ kind: 'view3d', ref: 'Deleted', x: 200, y: 150 }] }, input, { paper: 'tabloid' });
   ok(!gone.items.some((i) => i.t === 'image') && gone.views.length === 1 && gone.missing.join() === '0' && gone.items.filter((i) => i.t === 'line').length >= 2, 'a deleted view leaves a framed box, counted as gone');
+  console.log('== The placed view as a line drawing (MW.1631)');
+  const drawing = { lines: [[-40, -30, 40, -30, 1], [-40, 0, 40, 0, 0], [-40, 30, 40, 30, 2]], fills: [[[[0, 0], [10, 0], [10, 10]]]], tris: 3 };
+  const as3d = (lines, draw) => S.composeSheet({ views: [{ kind: 'view3d', ref: 'V', x: 200, y: 150, w: 160, h: 110, ...(draw ? { draw } : {}) }] }, { ...input, views3d: [{ ref: 'V', title: 'V', picture: () => pic, lines: () => lines }] }, { paper: 'tabloid' });
+  const lined = as3d(drawing, 'lines'), pens = lined.items.filter((i) => i.t === 'line').map((i) => i.w);
+  ok(!lined.items.some((i) => i.t === 'image') && lined.items.some((i) => i.t === 'fill') && [0.13, 0.18, 0.35].every((w) => pens.includes(w)), 'Lines: line items in three pens and the cut fill, no picture', pens.join());
+  ok(lined.items.some((i) => i.t === 'line' && i.pts[0].join() === '160,120' && i.pts[1].join() === '240,120'), 'placed about the middle of the box');
+  const lpdf = Buffer.from(S.setPdf([lined], { paper: 'tabloid' })).toString('latin1');
+  ok(!/\/Subtype \/Image/.test(lpdf) && !/<image/.test(S.sheetSvg(lined, { paper: 'tabloid' })), 'the PDF and the SVG hold no picture of it');
+  const PC = await import(path.join(APP, 'plan-cad.js'));
+  const ents = PC.sheetAsCad(lined, { units: 'mm' }).blocks.find((b) => b.name === '*Model_Space').entities;
+  ok(ents.filter((e) => e.layer === 'A-SHEET-LINE').length >= 3, 'DWG / DXF: the lines are on the sheet line layer', String(ents.length));
+  ok(as3d(drawing).items.some((i) => i.t === 'image'), 'without the choice the picture, as before');
+  const big = as3d({ tooBig: 900000 }, 'lines');
+  ok(big.items.some((i) => i.t === 'image') && big.items.some((i) => i.t === 'text' && /Too many faces/.test(i.s)), 'too large a model keeps the picture and says so');
   const M = await import(path.join(APP, 'views-model.js'));
   const later = S.composeSheet({ views: [{ kind: 'hologram', ref: 'x', x: 1, y: 1 }] }, input, { paper: 'tabloid' });
   ok(M.SHEET_KINDS.includes('view3d') && !later.views.length && later.missing.join() === '0', 'a kind this build does not know is left out (readSheets keeps only SHEET_KINDS)');

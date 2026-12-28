@@ -416,7 +416,7 @@ export function addDraftingIn(w, spec) {
   if (kind === 'hatch') { const at = placeOf(spec); if (at) { d.patternOrigin = at.origin; d.patternAngle = at.angle; } }   // MW.706
   if (!guid) guid = val(w.guid());
   const sl = w.api.GetLine(w.mid, st, false);
-  const place = isUpright(d.view) && spec.frame ? uprightPlace(w, sl.ObjectPlacement.value, spec.frame) : w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0);
+  const place = (isUpright(d.view) || /^callout:/.test(d.view)) && spec.frame ? uprightPlace(w, sl.ObjectPlacement.value, spec.frame) : w.placeAt(sl.ObjectPlacement.value, 0, 0, 0, 0);
   const id = w.make('IFCANNOTATION', guid, w.ownerHistory(), w.L(kind === 'hatch' ? 'Hatch region' : kind === 'mask' ? 'Masking region' : kind === 'arc' ? 'Drafting arc' : kind === 'circle' ? 'Drafting circle' : kind === 'piece' ? 'Detail piece' : kind === 'insul' ? 'Insulation line' : kind === 'repeat' ? 'Repeating detail' : kind === 'spline' ? 'Drafting spline' : 'Drafting line'), null, w.L(OBJECT_TYPE), w.H(place), null, ...(/^IFC4X3/i.test(w.schema || '') ? ['USERDEFINED'] : []));   // i18n-ignore: IFC Name / ObjectType (IFC4X3 adds PredefinedType)
   w.noteGuid(guid, id);
   writeShape(w, id, d);
@@ -714,6 +714,7 @@ export function patternFamilies(d) {
 /** The plan scene's item for one drafting item. */
 export function draftingItem(d, key) {
   const it = { key, guid: d.guid, kind: d.kind === 'arc' || d.kind === 'circle' || d.kind === 'spline' || onPath(d.kind) ? 'lines' : d.kind, lines: [d.pts], closed: d.closed, rings: null, solid: false, segs: [] };
+  if (d.kind === 'insul') it.insul = { width: d.width, ratio: d.ratio };   // MW.1609: the legend draws a sample of the insulation line
   if (d.center) it.arc = { c: d.center, r: d.radius, a0: d.a0 * D2R, a1: d.a1 * D2R };   // MW.562: radians, as the plan's own arcs; DXF writes it as a true ARC / CIRCLE
   if (d.kind === 'spline') {   // MW.660: DXF / DWG write it as a true SPLINE; the screen and the PDF draw the chords
     const c = d.curve || splineCurve({ mode: d.mode, pts: d.ctl, closed: d.closed });
@@ -729,6 +730,7 @@ export function draftingItem(d, key) {
     it.lines = it.rings;
     it.solid = d.pattern === 'solid';
     const at = it.solid ? null : placeOf(d);   // MW.706
+    it.pat = { name: isPatKey(d.pattern) ? nameOfKey(d.pattern) : d.pattern, pattern: isPatKey(d.pattern) ? 'diagonal' : d.pattern, lines: d.patLines || null, scale: d.scale };   // MW.1609: for the sheet's legend
     it.segs = it.solid ? [] : inFrame(d.pts, d.holes, at, (outer, holes) => (d.patLines ? patSegments(outer, holes, d.patLines, d.scale) : hatchSegments(outer, holes, isPatKey(d.pattern) ? 'diagonal' : d.pattern, d.scale)));
     if (at) it.placed = at;
     const lines = it.solid ? null : patternFamilies(d);

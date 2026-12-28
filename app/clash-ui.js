@@ -72,7 +72,7 @@ export function mountClash(ctx) {
       i === ST.clashAt ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-clash-issue': '', onClick: () => clashIssue(c) }, t('clash.issue')) : null,
       i === ST.clashAt ? CR.approveButton(i) : null))));
     kids.push(CR.node());   // ORS5.3: the last run's numbers, the groups, what was resolved
-    ui.clash.replaceChildren(el('div', { className: 'bc-clash' }, ...kids.filter(Boolean)), ctx.mepStruct.node((a, b) => { ST.clashA = a; ST.clashB = b; renderClash(); runClash(); }), ctx.mepRoute.node());
+    ui.clash.replaceChildren(el('div', { className: 'bc-clash' }, ...kids.filter(Boolean)), ctx.mepStruct.node((a, b) => { ST.clashA = a; ST.clashB = b; renderClash(); runClash(); }), ctx.mepRoute.node(), ...(ctx.clearance ? [ctx.clearance.node()] : []));   // s-3357: Service clearances
   }
   async function runClash() {
     const tolText = String(ST.clashTol).trim().replace(',', '.');   // GH.3-A: a bare number is metres (the label says so); a unit mark (2 cm, 1/2") is read in that unit
@@ -92,9 +92,13 @@ export function mountClash(ctx) {
     const run = { done: 0, total: 0, stop: null };
     ST.clashRun = run;
     renderClash();
+    const jobName = t('clash.title'), LOG = window.ccAboutLog;   // MW.1481: the check's start, end or stop in Help > Activity log
+    LOG?.step?.(LOG.word('shell.actlog.step.job', { name: jobName }))?.end();
+    const job = LOG?.step?.(LOG.word('shell.actlog.step.job.done', { name: jobName }));
     const finish = (res, why) => {
       if (ST.clashRun !== run) return;
       ST.clashRun = null;
+      if (res) job?.end(); else if (why) job?.fail(why); else LOG?.step?.(LOG.word('shell.actlog.step.job.stopped', { name: jobName }))?.end();
       if (res) { ST.clashRes = res; ST.clashMsg = foundLine(res, t); status(ST.clashMsg); rec.tested = run.total; CR.afterRun(res, { tol, run: rec }); }   // ORS5.3: compared with the saved run, kept in the file
       else { ST.clashMsg = why ? t('clash.failed', { why }) : t('clash.stopped'); status(ST.clashMsg, !!why); }
       renderClash();

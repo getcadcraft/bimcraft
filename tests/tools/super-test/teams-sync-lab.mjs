@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The REAL lab page, not the test harness: sign in at https://getcadcraft.com as a throwaway lab account (bin/lab-sync-fixture.php), open /lab/supercadcraft as served by Apache, and see whether the
+// The REAL lab page, not the test harness: sign in at https://getcadcraft.com as a throwaway lab account (bin/lab-sync-fixture.php), open /lab/supercadstudio as served by Apache, and see whether the
 // Teams plugin connects with the site session by itself and syncs. Run as ROOT.   node tools/super-test/teams-sync-lab.mjs
 import { launch, OUT } from './serve.mjs';
 import { execFileSync } from 'node:child_process'; import path from 'node:path';
@@ -15,7 +15,7 @@ try {
   page.on('request', r => { const u = new URL(r.url()); if (/\/api\/(v1\/(team|account)|account\/super-connect)/.test(u.pathname)) calls.push(r.method() + ' ' + u.pathname + u.search); });
   await page.goto(SITE + '/login'); await page.fill('input[name="email"]', F.email); await page.fill('input[name="password"]', F.password);
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), page.click('#login button[type="submit"], form[action="/api/auth/login"] button[type="submit"]')]);
-  await page.goto(SITE + '/lab/supercadcraft', { waitUntil: 'load' }); await page.waitForSelector('[data-sc-ready]', { timeout: 60000 });
+  await page.goto(SITE + '/lab/supercadstudio', { waitUntil: 'load' }); await page.waitForSelector('[data-sc-ready]', { timeout: 60000 });
   ok(await page.evaluate(() => !!window.superWindow), 'the real lab page opened signed in (window.superWindow is there)');
   const ST = '[data-pstat="teams:sync"]', TXT = ST + ' .sc-pstat-text';
   await page.waitForSelector(ST, { timeout: 20000 });

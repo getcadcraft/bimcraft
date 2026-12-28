@@ -29,12 +29,13 @@
  */
 import { MAT_FLOATS, LIGHT_FLOATS, TRI_FLOATS, ATTR_FLOATS, HEADER_WORDS, MAGIC, SPEC_VERSION, TEX_SIZE, LIGHT, MAT_FLAG,
   HDR_FLAG, VCOL_FLOATS, SUN_HALF_ANGLE_DEG, MAX_LAMPS, hexToAp1, rgbToAp1, srgbToLinear, HW, IES_THETA, IES_PHI, PORTAL_FLOATS, MAX_PORTALS,
-  MAX_TRI_LIGHTS, LIGHT_SCALE, MIN_ALPHA, MAX_GROUPS, ELEMENT_COUNT, GUIDE_COUNT, GROUND_OBJ, MAPPING } from './pt-spec.js';
+  MAX_TRI_LIGHTS, LIGHT_SCALE, MIN_ALPHA, MAX_GROUPS, ELEMENT_COUNT, GUIDE_COUNT, GROUND_OBJ, MAPPING, mul3, AP1_TO_REC709 } from './pt-spec.js';
 import { modulatedEta, frDielectric } from './pt-ggx.js';
 import { buildLightTree } from './pt-lighttree.js';
 import { fogSigma, packVolumes, placeBox, cloudGrid, plumeGrid } from './pt-volume.js';
 import { causticBlock } from './pt-caustic.js';
-import { preetham, sunTransmittance, bakeEnvMap, envFromImage, envTables, horizonBand } from './pt-sky.js';
+import { sunHalfAngle, warmthTint, skyBlurDeg, blurSky } from './light-tune.js';
+import { preetham, sunTransmittance, bakeEnvMap, envFromImage, envTables, horizonBand, withClouds, bluer, sunThroughClouds } from './pt-sky.js';
 import { readIes, profileGrid } from './pt-ies.js';
 import { buildScene, packV2, sceneFromV2, sceneHit } from '../compute/bvh-scene.js';
 import { CURVE } from '../compute/bvh-core.js';
@@ -58,6 +59,7 @@ class Grow {
  */
 export function bakeKey(it) {
   const k = (it && it.look) || 'default';
+  if (it && it.open && k.startsWith('mat:')) return k + '|open';
   return it && it.maps && (it.maps.normal || it.maps.occlusion) && !k.startsWith('mat:') ? k + '|bk:' + (it.maps.normal || '') + ':' + (it.maps.occlusion || '') : k;
 }
 
@@ -80,7 +82,7 @@ export function bakeTriangles(items, planes = [], ids = null) {
     const ua = key.includes('|bk:') ? g.getAttribute('uv1') || g.getAttribute('uv') : g.getAttribute('uv');   // MW.633: a baked item's one UV set is the baked one
     if (!pa) continue;
     const m = it.matrix || null;
-    const geo = key.startsWith('mat:') ? libDef(key.slice(4))?.geo || null : null;   // texture coordinates from geometry values
+    const geo = key.startsWith('mat:') ? libDef(key.slice(4).split('|')[0])?.geo || null : null;   // texture coordinates from geometry values
     // normal matrix = inverse transpose of the upper 3 × 3 (column-major m)
     let nm = null;
     if (m) {
@@ -155,6 +157,8 @@ export const OPENPBR_DEFAULTS = Object.freeze({
   fuzz_weight: 0, fuzz_color: [1, 1, 1], fuzz_roughness: 0.5,
   thin_film_weight: 0, thin_film_thickness: 0.5, thin_film_ior: 1.4,
   emission_luminance: 0, emission_color: [1, 1, 1], geometry_opacity: 1, geometry_thin_walled: false,
+  // inside the body: scattering (1/m, 0 = none) with its color, and the light from behind that shows through thin parts
+  interior_scatter: 0, interior_color: [0.8, 0.8, 0.8], interior_glow: 0, interior_glow_depth: 0.01,
 });
 export function recordFrom(o, tex = null) {
   const d = OPENPBR_DEFAULTS, g = (k) => (o[k] !== undefined && o[k] !== null ? o[k] : d[k]);
@@ -183,7 +187,8 @@ export function recordFrom(o, tex = null) {
   r.set([n('fuzz_roughness', 0, 1), n('thin_film_weight', 0, 1), n('thin_film_thickness', 0), n('thin_film_ior', 1e-4)], 36);
   r.set([...c('subsurface_color'), n('subsurface_weight', 0, 1)], 40);
   r.set([...c('subsurface_radius_scale'), n('subsurface_radius', 0)], 44);
-  r.set([...c('transmission_scatter'), n('transmission_depth', 0)], 48);
+  const sigma = n('interior_scatter', 0, 1e5);
+  r.set([...c(sigma > 0 ? 'interior_color' : 'transmission_scatter'), n('transmission_depth', 0)], 48);
   r.set([n('transmission_scatter_anisotropy', -1, 1), n('transmission_dispersion_scale', 0, 1), n('transmission_dispersion_abbe_number', 1, 1000), n('subsurface_scatter_anisotropy', -1, 1)], 52);
   r.set([n('geometry_opacity', 0, 1), n('coat_roughness_anisotropy', 0, 1), 0, 0], 56);
   if (data >= 0 || emit >= 0 || base >= 0) {
@@ -192,8 +197,11 @@ export function recordFrom(o, tex = null) {
     const ns = Number.isFinite(t.normalStrength) ? Math.min(8, Math.max(0, t.normalStrength)) : 1;
     if (base < 0 && t.scale) { r[17] = t.scale[0]; r[18] = t.scale[1]; }   // the tile's scale also places the data and emission layers
     r.set([data, emit, m, k], 64);
-    r.set([ns, 0, 0, 0], 68);
+    r[68] = ns;
+    // MW.1585 (§ 6.4 vec4 18): 1/stretch − 1 along x, y, z, so 0 (and an older all-zero record) is "none"
+    if (m !== MAPPING.GEO && t.stretch) for (let i = 0; i < 3; i++) { const s = t.stretch[i]; if (Number.isFinite(s) && s > 0) r[72 + i] = 1 / Math.min(10, Math.max(0.1, s)) - 1; }
   } else r.set([-1, -1, MAPPING.UV, 4], 64);
+  r.set([sigma, n('interior_glow', 0, 1), n('interior_glow_depth', 1e-6)], 69);
   return finishRecord(r);
 }
 
@@ -218,8 +226,26 @@ export function finishRecord(r) {
   return r;
 }
 
+/**
+ * A node material's parameters with what it is like inside (shading/inside.js): a see-through body lets light in and tints it
+ * by the distance traveled, scatters it (fog); an opaque one may let light from behind show through thin parts (glow).
+ */
+export function withInside(pbr, inside) {
+  if (!inside) return pbr;
+  const o = { ...pbr };
+  if (inside.tint !== null || inside.fog > 0) {
+    const tint = hexToAp1(inside.tint || '#ffffff');
+    Object.assign(o, { transmission_weight: 1, transmission_color: tint, transmission_depth: inside.tintDepth, geometry_thin_walled: false, base_metalness: 0 });
+    if (inside.fog > 0) Object.assign(o, { interior_scatter: 1 / inside.fog, interior_color: hexToAp1(inside.fogColor) });
+  } else if (inside.glow > 0) Object.assign(o, { interior_glow: inside.glow, interior_glow_depth: inside.glowDepth });
+  return o;
+}
+
 /** The record for one of the apps' material keys (looks.js looks, materials.js mat: ids, imported img: textures, the ground). */
 export function materialRecord(key, settings, scene, tex = null) {
+  // an open body has no inside: its material renders as without one
+  const open = key.endsWith('|open');
+  if (open) key = key.slice(0, -5);
   if (key.includes('|bk:')) key = key.slice(0, key.indexOf('|bk:'));   // MW.633: the baked maps are in `tex` (the data layer)
   let color = '#e6e3dc', rough = 0.78, metal = 0, glass = 0;
   if (key === '__ground') {
@@ -234,8 +260,12 @@ export function materialRecord(key, settings, scene, tex = null) {
   }
   else if (key.startsWith('mat:') && libDef(key.slice(4))) {
     const m = libDef(key.slice(4));
-    if (m.pbr) return recordFrom(m.pbr, tex);   // a node material (MT.1): its own OpenPBR parameters (materials.js)
+    if (m.pbr) return recordFrom(open ? m.pbr : withInside(m.pbr, m.inside), tex);   // a node material (MT.1): its own OpenPBR parameters (materials.js)
     color = m.color; rough = m.rough; metal = m.metal; glass = m.glass;
+    if (m.glow) {   // a library material that gives off light (lamp shades, bulbs): as a glowing colour does
+      const c3 = hexToAp1(color);
+      return recordFrom({ base_color: c3, specular_roughness: rough, base_metalness: 0, emission_color: c3, emission_luminance: m.glow }, tex);
+    }
     if (m.disp) {   // MW.521: a gem entry: a solid with its own index and Diamond dispersion
       const c0 = hexToAp1(color);
       return recordFrom({ base_color: c0, specular_roughness: rough, specular_ior: m.ior || 1.5, base_metalness: 0, transmission_weight: glass, transmission_color: c0, transmission_dispersion_scale: 1, transmission_dispersion_abbe_number: m.disp, geometry_thin_walled: false }, tex);
@@ -310,7 +340,7 @@ export function buildLights({ env, sun = null, lamps = [], tris = [], ies = [], 
   if (sun) {
     const s0 = sun.dir, l = Math.hypot(s0[0], s0[1], s0[2]) || 1;
     sunIdx = recs.length;
-    recs.push([LIGHT.SUN, 0, 0, 0, s0[0] / l, s0[1] / l, s0[2] / l, Math.cos((SUN_HALF_ANGLE_DEG * Math.PI) / 180), 0, 0, 0, 0, sun.E[0], sun.E[1], sun.E[2], 0]); meta.push(-1); groupKey.push('sun');
+    recs.push([LIGHT.SUN, 0, 0, 0, s0[0] / l, s0[1] / l, s0[2] / l, Math.cos((sunHalfAngle(sun.softness, SUN_HALF_ANGLE_DEG) * Math.PI) / 180), 0, 0, 0, 0, sun.E[0], sun.E[1], sun.E[2], 0]); meta.push(-1); groupKey.push('sun');
   }
   // the pick shares
   const powEnv = Math.PI * mapAvg * Math.PI * R * R, powSun = sun ? lum(sun.E) * Math.PI * R * R : 0;
@@ -365,6 +395,29 @@ function upscaleMap(m, k) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4, q = (Math.floor(j / k) * m.w + Math.floor(i / k)) * 4; rgb[o] = m.rgb[q]; rgb[o + 1] = m.rgb[q + 1]; rgb[o + 2] = m.rgb[q + 2]; rgb[o + 3] = 1; }
   return { w, h, rgb };
 }
+// Warmth and Shadow softness on the sky: the colours (or the map) are tinted, and where no separate sun is left (a sky picture)
+// the map is blurred. Always a new map: the kept horizon map and the loaded picture stay as they are. 6500 K / 50 change nothing.
+const TUNED = { from: null, key: '', map: null };
+function tuneSky(env, sun, s) {
+  const warm = s.warmth && s.warmth !== 6500, tint = warm ? warmthTint(s.warmth) : null;
+  const t709 = (ap1) => (warm ? rgbToAp1(mul3(AP1_TO_REC709, ap1).map((x, i) => x * tint[i])) : ap1);
+  env.zen = t709(env.zen); env.hor = t709(env.hor); env.gnd = t709(env.gnd);
+  if (sun) sun.E = t709(sun.E);
+  const blur = !sun && env.map ? skyBlurDeg(s.softness, SUN_HALF_ANGLE_DEG) : 0;
+  if (!env.map || (!warm && !(blur > 0))) return;
+  const key = [s.warmth, blur].join();
+  if (TUNED.from !== env.map.rgb || TUNED.key !== key) {
+    let rgb = env.map.rgb;
+    if (blur > 0) rgb = blurSky(rgb, env.map.w, env.map.h, blur);
+    if (warm) {   // the map is AP1: tint it through Rec.709
+      const out = Float32Array.from(rgb);
+      for (let i = 0; i < out.length; i += 4) { const c = t709([out[i], out[i + 1], out[i + 2]]); out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; }
+      rgb = out;
+    }
+    TUNED.from = env.map.rgb; TUNED.key = key; TUNED.map = { ...env.map, rgb };
+  }
+  env.map = TUNED.map;
+}
 /** The app's sky, sun, lamps and their options (looks.js SKIES / NIGHT; physical sky, HDRI, IES profiles) → buildLights parts. */
 // MW.1090: the finished map with a horizon picture laid, kept by (sky settings, pictures, turn, top) so a camera move does not bake again
 const HMAP = { key: '', map: null, bakes: 0 };
@@ -387,16 +440,24 @@ export function appLightParts(scene, settings, R, { hdri = null, horizon = null 
   if (!night && sky0.physical) {
     // Preetham's sky in the scene's daylight scale (sun 3.2 ⇔ ~100 klux: 1 kcd/m² → 0.032), the sun through the atmosphere
     const T = s.turbidity || 3, sd = scene.sun || [0, 0, 1], P = preetham(sd, up, T);
-    const hz = horizon && horizon.img ? horizon : null, key = hz ? [skyKey, T, sd.join(','), up.join(','), pid(hz.img), hz.turn, hz.top].join('|') : '';
-    if (hz && HMAP.key === key) env.map = HMAP.map;
+    // MW.1303: the blue overhead, then the clouds, then the horizon picture in front of both
+    const cl = { cover: (s.cloudCover || 0) / 100, size: (s.cloudSize ?? 50) / 100, seed: s.cloudSeed ?? 1, rotation: env.rotation, up, sunDir: sd };
+    const blue = (s.blueOverhead || 0) / 100;
+    const hz = horizon && horizon.img ? horizon : null;
+    const key = hz || cl.cover > 0 ? [skyKey, T, sd.join(','), up.join(','), hz ? [pid(hz.img), hz.turn, hz.top].join(',') : '', cl.cover ? [cl.cover, cl.size, cl.seed, cl.rotation].join(',') : '', blue].join('|') : '';
+    if (key && HMAP.key === key) env.map = HMAP.map;
     else {
-      env.map = bakeEnvMap((d) => rgbToAp1(P.radiance(d)).map((x) => x * 0.032), hz ? 2048 : 256, hz ? 1024 : 128, up, 0);
-      if (hz) { env.map = horizonBand(env.map, hz.img, { up, turn: hz.turn || 0, top: hz.top || 10 }); HMAP.key = key; HMAP.map = env.map; HMAP.bakes++; }
+      const mw = hz || cl.cover > 0 ? 2048 : 256;
+      env.map = bakeEnvMap((d) => rgbToAp1(P.radiance(d)).map((x) => x * 0.032), mw, mw / 2, up, 0);
+      env.map = withClouds(bluer(env.map, { amount: blue, up }), cl);
+      if (hz) env.map = horizonBand(env.map, hz.img, { up, turn: hz.turn || 0, top: hz.top || 10 });
+      if (key) { HMAP.key = key; HMAP.map = env.map; if (hz) HMAP.bakes++; }
     }
     env.rotation = 0;
     if (sun) {
       const cs = (sd[0] * up[0] + sd[1] * up[1] + sd[2] * up[2]) / (Math.hypot(sd[0], sd[1], sd[2]) || 1), tau = sunTransmittance(cs, T), ref = sunTransmittance(1, 3)[1];
-      sun = { dir: sd, E: rgbToAp1(tau.map((x) => (x / ref) * SKIES.clear.sun)) };
+      const through = sunThroughClouds(sd, cl);
+      sun = { dir: sd, E: rgbToAp1(tau.map((x) => (x / ref) * SKIES.clear.sun * through)) };
     }
   } else if (sky0.hdri) {
     if (hdri) {   // an HDRI carries its own sun
@@ -419,6 +480,8 @@ export function appLightParts(scene, settings, R, { hdri = null, horizon = null 
     try { const prof = readIes(v.text); byName.set(name, ies.length); ies.push(profileGrid(prof, IES_THETA, IES_PHI)); } catch (e) { notes.push('ies:' + (e.code || 'bad') + ':' + name); }
   }
   const lamps = (scene.lights || []).map((L) => (L && byName.has(L.name) ? { ...L, ies: byName.get(L.name) } : L));
+  if (sun) sun = { ...sun, softness: s.softness };
+  tuneSky(env, sun, s);
   return { env, sun, lamps, ies, up, R, night, sky, envI, notes };
 }
 
@@ -586,6 +649,7 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
   // materials: 0 = ground, then one per key (textures as layers)
   const keys = ['__ground'], index = new Map([['__ground', 0]]), texLayers = [], texOf = new Map(), matRecs = [];
   const layerFor = (key) => {
+    if (key.endsWith('|open')) return layerFor(key.slice(0, -5));
     if (texOf.has(key)) return texOf.get(key);
     let t = null;
     const bk = key.indexOf('|bk:');
@@ -609,7 +673,7 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
     if (nl) {
       const push = (px) => (px ? (texLayers.push(px), texLayers.length - 1) : -1);
       t = { layer: push(nl.base), data: push(nl.data), emit: push(nl.emit), scale: [1 / nl.size[0], 1 / nl.size[1]], rough: !!nl.rough,
-        normal: !!nl.normal, metal: !!nl.metal, opacity: !!nl.opacity, mapping: nl.mapping, sharpness: nl.sharpness, normalStrength: nl.normalStrength };
+        normal: !!nl.normal, metal: !!nl.metal, opacity: !!nl.opacity, mapping: nl.mapping, stretch: nl.stretch, sharpness: nl.sharpness, normalStrength: nl.normalStrength };
     } else if (key.startsWith('mat:')) { const Lr = libLayer(key.slice(4)); if (Lr) { texLayers.push(Lr.px); t = { layer: texLayers.length - 1, scale: [1 / Lr.size[0], 1 / Lr.size[1]], rough: true }; } }
     else if (key.startsWith('img:') && images && images.get(key)) { texLayers.push(images.get(key)); t = { layer: texLayers.length - 1, scale: [1, 1], rough: false }; }
     texOf.set(key, t);
@@ -642,10 +706,14 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
   const geoms = new Map();
   for (const it of items) geoms.set(it.geometry, (geoms.get(it.geometry) || 0) + 1);
   // emissive placements are baked to world space (their triangles become lights, one each, RN.3)
-  const emissive = (it) => { const r = matRecs[matIndex(bakeKey(it))]; return r[23] > 0 && (r[20] > 0 || r[21] > 0 || r[22] > 0); };
+  // (MW.1585: a stretched patterned glow is no light (§ 5.2), so it stays in the object's own space like any stretched material)
+  const emissive = (it) => { const r = matRecs[matIndex(bakeKey(it))]; return r[23] > 0 && (r[20] > 0 || r[21] > 0 || r[22] > 0) && !((r[15] & MAT_FLAG.EMIT_TEX) && (r[72] || r[73] || r[74])); };
   // a material that reads geometry has its own values on every placement: no shared (instanced) meshes then
   const geoMats = items.some((it) => (it.look || '').startsWith('mat:') && libDef(it.look.slice(4))?.geo);
-  const two = instancing && !geoMats && !(scene.clip && scene.clip.length) && items.length > 1 && [...geoms.values()].some((n) => n > 1);
+  // MW.1585: a stretched box or triplanar material is placed along the object's own axes, so a moved or turned object that wears one
+  // is kept in its own space (flattening to world space would stretch along the world's axes). A section cut still flattens.
+  const stretchedMoved = items.some((it) => { const m = it.matrix && (it.look || '').startsWith('mat:') && libDef(it.look.slice(4)); return !!m && (m.mapping === MAPPING.BOX || m.mapping === MAPPING.TRIPLANAR) && !!m.stretch && m.stretch.some((v) => v !== 1) && it.matrix.some((v, i) => v !== (i % 5 === 0 ? 1 : 0)); });
+  const two = instancing && !geoMats && !(scene.clip && scene.clip.length) && (stretchedMoved || (items.length > 1 && [...geoms.values()].some((n) => n > 1)));
   let meshes, instances = null;
   if (two) {
     // a mesh per distinct geometry (object space, its first placement's look); an instance per placement (its own look)
@@ -662,7 +730,7 @@ export function packScene(scene, settings, { w, h, images = null, instancing = t
       if (emissive(it)) continue;
       let mi = meshOf.get(it.geometry);
       if (mi === undefined) {
-        const baked = bakeTriangles([{ geometry: it.geometry, look: it.look, maps: it.maps }], []);
+        const baked = bakeTriangles([{ geometry: it.geometry, look: it.look, maps: it.maps, open: it.open }], []);
         if (!baked.n) { meshOf.set(it.geometry, -1); continue; }
         const m0 = matIndex(bakeKey(it));
         meshes.push(meshRecords(baked, () => m0));

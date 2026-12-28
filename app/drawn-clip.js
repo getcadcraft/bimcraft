@@ -25,6 +25,7 @@
 import { op } from './model-ops.js';
 import { readLevels } from './model-levels.js';
 import { readWalls, wallType, typeName, WALL_TYPES, wallShapeHooks } from './model-walls.js';
+import { carryHosts } from './wall-host.js';   // MW.1653
 import { wholeStackGuids, carryStacks, readStackTypes, addStackTypes } from './wall-stack-model.js';   // MW.823
 import { readOpenings, readNiches, libraryOf } from './model-openings.js';
 import { readDerived } from './model-slabs.js';
@@ -38,7 +39,7 @@ import { readAssemblies, assemblyKind } from './wall-assemblies.js';
 import { elementType, elementTypes } from './element-types.js';
 import { makeTypePack, readTypePack, importTypesInto } from './type-pack.js';
 import { readTypeValues, listTypeValues, typeValueId } from './type-values.js';
-import { familyFile, importRecipeInto } from './family-ops.js';
+import { familyFile, importRecipeInto, readPointElements } from './family-ops.js';
 import { familyIndex, readFamily } from './family-model.js';
 import { STARTER_KEYS } from './family-starters.js';
 import { readStyles, writeStyles, cleanStyle, freeName } from './opening-styles.js';
@@ -47,21 +48,21 @@ import { val } from './ifc-util.js';
 export const BESIDE_GAP = 100;   // mm, as clipboard.js GAP_MM
 
 const only = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
-const WALL = ['guid', 'a', 'b', 'typeKey', 'baseOffset', 'topOffset', 'height', 'extSide', 'bulge', 'justification', 'ts', 'te', 'fix', 'half', 'shape', 'stack'];
+const WALL = ['guid', 'a', 'b', 'typeKey', 'baseOffset', 'topOffset', 'height', 'extSide', 'bulge', 'justification', 'ts', 'te', 'fix', 'half', 'shape', 'stack', 'hostTie'];
 const OPENING = ['guid', 'wallGuid', 'kind', 'typeKey', 'family', 'values', 'instance', 'sizeName', 'offset', 'width', 'height', 'sill', 'hand', 'face', 'detail', 'style', 'shade', 'project'];
 const NICHE = ['wallGuid', 'offset', 'width', 'height', 'sill', 'depth', 'face'];
 const COLUMN = ['guid', 'at', 'shape', 'profileId', 'width', 'depth', 'angle', 'topLevel', 'topOffset', 'height', 'h', 'baseOffset', 'onGround', 'section', 'material'];
 const BEAM = ['guid', 'a', 'b', 'bulge', 'shape', 'profileId', 'width', 'depth', 'section', 'material', 'topLevel', 'topOffset', 'height', 'top', 'cutA', 'cutB', 'endRise'];
 const FLOOR = ['guid', 'seed', 'mode', 'kind', 'thickness', 'offset', 'typeKey', 'frame'];
 const CEILING = ['guid', 'seed', 'mode', 'height', 'thickness', 'typeKey', 'points', 'pattern', 'gridU', 'gridV', 'gridX', 'gridY', 'gridAngle', 'ceilingKind', 'filmWidth', 'shrink', 'barLength', 'drop', 'direction'];
-const STAIR = ['guid', 'kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'top', 'rise', 'post', 'through', 'end', 'land', 'built', 'plate', 'wallSide', 'embed', 'sdepth', 'open', 'uturn', 'showOn', 'showAs'];
+const STAIR = ['guid', 'kind', 'turn', 'start', 'angle', 'width', 'riserMax', 'tread', 'split', 'gap', 'railings', 'railHeight', 'well', 'fixedHeight', 'top', 'rise', 'post', 'through', 'end', 'land', 'built', 'plate', 'wallSide', 'embed', 'sdepth', 'open', 'uturn', 'showOn', 'showAs', 'groundFoot', 'levelStart'];
 const RAMP = ['guid', 'start', 'angle', 'width', 'rise', 'riseUsed', 'mode', 'slope', 'shape', 'radius', 'dir', 'sweep', 'length', 'thickness', 'maxRise', 'landing', 'kind', 'ruleSet', 'own', 'driveMax', 'easing', 'cut', 'headroom'];
 const RAILING = ['guid', 'points', 'height', 'base', 'kind', 'profileId', 'spec'];
-const ROOF = ['guid', 'seed', 'pitch', 'overhang', 'thickness', 'gables', 'typeKey', 'edges', 'rake', 'plate', 'fascia', 'soffit', 'shape', 'gutters', 'glazing'];
+const ROOF = ['guid', 'seed', 'points', 'pitch', 'overhang', 'thickness', 'gables', 'typeKey', 'edges', 'rake', 'plate', 'fascia', 'soffit', 'shape', 'gutters', 'glazing'];
 const WALLOPENING = ['guid', 'wallGuid', 'offset', 'width', 'height', 'sill', 'head', 'reveal', 'lintel'];
 
 export function collectDrawn(w, picks) {
-  const s = { walls: [], openings: [], columns: [], beams: [], floors: [], ceilings: [], stairs: [], ramps: [], railings: [], roofs: [], ...picks };
+  const s = { walls: [], openings: [], columns: [], beams: [], floors: [], ceilings: [], stairs: [], ramps: [], railings: [], roofs: [], placed: [], ...picks };
   const levels = readLevels(w), allWalls = readWalls(w), allOpenings = readOpenings(w, null, allWalls), D = readDerived(w);
   const whole = wholeStackGuids(allWalls, s.walls);   // MW.823: a stacked wall is copied whole
   const walls = allWalls.filter((x) => whole.includes(x.guid));
@@ -73,12 +74,13 @@ export function collectDrawn(w, picks) {
   const beams = readBeams(w).filter((x) => s.beams.includes(x.guid));
   const floors = D.floors.filter((x) => s.floors.includes(x.guid));
   const ceilings = D.ceilings.filter((x) => s.ceilings.includes(x.guid));
-  const stairs = readStairs(w).filter((x) => s.stairs.includes(x.guid)).map((x) => ({ ...x, height: stairHeight(w, x, levels).height, topNext: x.top !== 'rise' && !x.topLevel && levels.findIndex((l) => l.id === x.storey) + 1 < levels.length }));
+  const stairs = readStairs(w).filter((x) => s.stairs.includes(x.guid)).map((x) => ({ ...x, height: stairHeight(w, x, levels).height + (x.baseOffset || 0), topNext: x.top !== 'rise' && !x.topLevel && levels.findIndex((l) => l.id === x.storey) + 1 < levels.length }));
   const ramps = readRamps(w).filter((x) => s.ramps.includes(x.guid));
   const railings = readRailings(w).filter((x) => s.railings.includes(x.guid));
   // a roof stands on its walls' level: that is the level it is copied with (its own storey is the one above)
   const roofs = D.roofs.filter((x) => s.roofs.includes(x.guid)).map((x) => ({ ...x, storey: levels.find((l) => l.guid === x.walls)?.id ?? null }));
-  const used = [...new Set([...walls, ...hosted, ...loose, ...columns, ...beams, ...floors, ...ceilings, ...stairs, ...ramps, ...railings, ...roofs].map((x) => x.storey))]
+  const placed = s.placed.length ? readPointElements(w).filter((x) => s.placed.includes(x.guid)) : [];   // MW.1657
+  const used = [...new Set([...placed, ...walls, ...hosted, ...loose, ...columns, ...beams, ...floors, ...ceilings, ...stairs, ...ramps, ...railings, ...roofs].map((x) => x.storey))]
     .map((id) => levels.findIndex((l) => l.id === id)).filter((i) => i >= 0).sort((a, b) => a - b);
   if (!used.length) return null;
   const lv = (x) => used.indexOf(levels.findIndex((l) => l.id === x.storey));
@@ -97,6 +99,7 @@ export function collectDrawn(w, picks) {
     wallOpenings: wallOpenings.map((o) => ({ ...only(o, WALLOPENING), ...(o.lintel ? { lintel: { ...o.lintel, guid: '' } } : {}), lv: lv(o) })),
     stairs: rows(stairs, STAIR, (x) => ({ height: x.height, up: x.top === 'rise' ? 0 : x.topLevel ? levelsUp(levels, x) : x.topNext ? 1 : 0 })),
     ramps: rows(ramps, RAMP, (x) => ({ up: levelsUp(levels, x) })), railings: rows(railings, RAILING), roofs: rows(roofs, ROOF),
+    placed: rows(placed, ['guid', 'family', 'values', 'instance', 'points', 'rot', 'flip']),
     pack: null, families: [], styles: [],
     stacks: readStackTypes(w).filter((t) => walls.some((x) => x.stack?.type === t.id)),   // MW.823
   };
@@ -112,6 +115,7 @@ export function collectDrawn(w, picks) {
     const f = familyFile(w, key);
     if (f) data.families.push(f);
   }
+  for (const key of new Set(placed.map((x) => x.family))) { const f = familyFile(w, key); if (f && !data.families.some((q) => q.key === f.key)) data.families.push(f); }
   const styleIds = new Set(openings.map((o) => o.style).filter(Boolean));
   if (styleIds.size) data.styles = readStyles(w).filter((x) => styleIds.has(x.id));
   if (!data.stacks.length) delete data.stacks;   // the clip's check keeps no empty list
@@ -195,6 +199,7 @@ function widthX(d) {
   for (const x of [...d.floors, ...d.ceilings, ...(d.roofs || [])]) xs.push(x.seed[0]);
   for (const x of [...(d.stairs || []), ...(d.ramps || [])]) xs.push(x.start[0]);
   for (const x of d.railings || []) for (const p of x.points) xs.push(p[0]);
+  for (const x of d.placed || []) for (const p of x.points) xs.push(p[0]);
   return xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
 }
 
@@ -241,6 +246,7 @@ export function pasteDrawnIn(w, data, { mode = 'place', levels: chosen = [], sam
       walls: data.walls.map(typed), hosted: openingsHere(data.hosted), loose: openingsHere(data.loose), niches: data.niches, columns: data.columns,
       beams: data.beams, floors: data.floors.map(typed), ceilings: data.ceilings.map(typed), wallOpenings: data.wallOpenings,
       stairs: data.stairs || [], ramps: data.ramps || [], railings: data.railings || [], roofs: (data.roofs || []).map(typed),
+      placed: (data.placed || []).map((x) => ({ ...x, family: famMap.get(x.family) || x.family })),
     };
 
     // which level each copied level goes to
@@ -263,9 +269,9 @@ export function pasteDrawnIn(w, data, { mode = 'place', levels: chosen = [], sam
     // beside the originals when they are still standing where the copies would go
     let dx = 0;
     if (sameModel && !inPlace) {
-      const lists = [readWalls(w), readColumns(w), readBeams(w), readOpenings(w), readDerived(w).floors, readDerived(w).ceilings, readStairs(w), readRamps(w), readRailings(w)];
+      const lists = [readWalls(w), readColumns(w), readBeams(w), readOpenings(w), readDerived(w).floors, readDerived(w).ceilings, readStairs(w), readRamps(w), readRailings(w), data.placed?.length ? readPointElements(w) : []];
       const where = new Map(lists.flat().map((x) => [x.guid, x.storey]));
-      const originals = ['walls', 'columns', 'beams', 'floors', 'ceilings', 'loose', 'stairs', 'ramps', 'railings'].flatMap((k) => data[k] || []);
+      const originals = ['walls', 'columns', 'beams', 'floors', 'ceilings', 'loose', 'stairs', 'ramps', 'railings', 'placed'].flatMap((k) => data[k] || []);
       if (pairs.some(([i, to]) => originals.some((x) => x.lv === i && where.get(x.guid) === to.id))) { dx = widthX(data) + BESIDE_GAP; out.beside = true; }
     }
 
@@ -278,6 +284,7 @@ export function pasteDrawnIn(w, data, { mode = 'place', levels: chosen = [], sam
       tally.note = (guid, id, from) => { if (from) copied.set(from, guid); note(guid, id, from); };
       const n = makeElements(w, at, to, { levels, allWalls, out: tally, shift: [dx + (shift[0] || 0), shift[1] || 0], tolerant: true, replaces });
       carryStacks(w, at.walls, copied);   // MW.823
+      carryHosts(w, at.walls, copied);   // MW.1653
       out.keptHeight += tally.kept;
       const had = out.perLevel.find((x) => x.guid === to.guid);
       if (had) for (const [k, v] of Object.entries(n)) had[k] += v; else out.perLevel.push({ guid: to.guid, name: to.name, ...n });

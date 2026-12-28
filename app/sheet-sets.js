@@ -4,7 +4,9 @@
  * (tools/bimcraft-test/sheet-sets-test.mjs). Kept in the project in property set CadCraft_SheetSets on the IfcProject:
  *   Sets (IfcText: JSON list) · Receipts (IfcText: JSON list, newest first). A file without the set reads as no sets and no receipts.
  *
- *   set     { id, name, sheets: [sheet key], out: 'pdf-one' | 'pdf-each' | 'cad-each', cad?: format key, naming?: pattern }
+ *   set     { id, name, sheets: [sheet key], out: 'pdf-one' | 'pdf-each' | 'cad-each', cad?: format key, naming?: pattern, rule?: { stage, disciplines: [] } }
+ *           MW.1300: a set with a rule holds the project's own sheets of that stage and discipline (an empty list = any); `sheets` is ignored while
+ *           the rule is on and is filled with the sheets of that moment when it is taken off (ruleOff). inRule(rule, props) · ruleOff(sets, id, sheets, props)
  *   sheet key: the project sheet's id ('sheet-3'); a sheet made from the model has no id and is keyed 'n:<number>'.
  *   ALL_SHEETS: the built-in set "All sheets" (never stored).
  *   readSets(w) / readReceipts(w) · saveSetsOp(sets) / saveReceiptsOp(list) → op (one undo step)
@@ -37,8 +39,23 @@ export function cleanSet(s) {
   if (s.layout === 'paper') out.layout = 'paper';   // MW.1144: CAD files as each sheet is laid out; none = true size, as every older set
   if (s.setup) out.setup = str(s.setup, 60);   // MW.707: the export setup a CAD publish uses, by name
   if (s.naming) out.naming = str(s.naming, 120);
+  const rule = cleanRule(s.rule);
+  if (rule) out.rule = rule;
   return out;
 }
+const fold = (v) => String(v ?? '').trim().toLowerCase();
+export function cleanRule(r) {
+  if (!r || typeof r !== 'object') return null;
+  const disciplines = [...new Set((Array.isArray(r.disciplines) ? r.disciplines : []).map((x) => str(x, 60).trim()).filter(Boolean))].slice(0, 12);
+  return { stage: str(r.stage, 60).trim(), disciplines };
+}
+/** A sheet's props ({ stage, discipline }) meet a rule. A rule with no stage holds nothing. */
+export function inRule(rule, p) {
+  if (!rule || !fold(rule.stage) || fold(p?.stage) !== fold(rule.stage)) return false;
+  return !rule.disciplines.length || rule.disciplines.some((d) => fold(d) === fold(p.discipline));
+}
+/** A rule set goes back to by hand: it keeps the sheets it holds now. */
+export const ruleOff = (sets, id, sheets, props) => sets.map((s) => (s.id === id && s.rule ? cleanSet({ ...s, sheets: sheetsOf(s, sheets, props).map(sheetKey), rule: null }) : s));
 export const cleanSets = (list) => (Array.isArray(list) ? list : []).map(cleanSet).filter(Boolean).slice(0, LIMITS.sets);
 
 export function nextSetId(sets) { let n = 1; while (sets.some((x) => x.id === 'set-' + n)) n++; return 'set-' + n; }
@@ -64,7 +81,8 @@ export const tickSheet = (sets, id, key, on) => change(sets, id, (s) => ({ sheet
 /** A sheet deleted from the project drops out of every set. */
 export const dropGoneSheets = (sets, keys) => { const have = new Set(keys); return sets.map((s) => ({ ...s, sheets: s.sheets.filter((k) => have.has(k)) })); };
 /** The sheets a set publishes, in the set's order (All sheets: all, in the order given). Keys with no sheet are skipped. */
-export function sheetsOf(set, sheets) {
+export function sheetsOf(set, sheets, props = {}) {
+  if (set?.rule) return sheets.filter((s) => s.id && inRule(set.rule, props['sheet:' + s.id]));   // MW.1300: in the order given (the project's)
   if (!set || !set.sheets) return [...sheets];
   const by = new Map(sheets.map((s) => [sheetKey(s), s]));
   return set.sheets.map((k) => by.get(k)).filter(Boolean);

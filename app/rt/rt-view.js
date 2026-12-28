@@ -13,7 +13,9 @@
  *   adapter = { app, up: [x, y, z],
  *     scene(settings) → plain scene (render/render-core.js),  camera(aspect) → {world, proj} (the app's view now),
  *     key() → string (changes when what the view shows changes: edits, visibility),  camKey() → string (the view's camera),
- *     settings() → the app's render settings,  sunBase() → {month, day, hour},  sun({month, day, hour}) → [x, y, z] | null }
+ *     settings() → the app's render settings,  sunBase() → {month, day, hour},  sun({month, day, hour}) → [x, y, z] | null,
+ *     MW.1789, optional (BimCraft's saved views): onView(fn({kept, cam})) → off: the settings of the open view changed (kept =
+ *     it has its own; cam = {pos, dir, fov} of a view just gone to, else null),  openView() → {kept, cam} as they are now }
  *
  * Drawn with (the bar) picks WebGPU or WebGL 2. The pick is kept on this computer (localStorage `<app>.rtBackend`), never in
  * the model; a change restarts the view on a fresh canvas. `?rt=` in the address still wins.
@@ -27,6 +29,7 @@ import { BACKENDS, availableBackends, backendFromQuery, chooseBackend, cleanBack
 import { probeCached } from '../compute/probe.js';
 import { walkScene, createWalker } from './rt-walk.js';
 import { QUALITY } from './rt-look.js';
+import { cleanSettings } from '../render/looks.js';
 import { createScatterPanel } from './rt-scatter-ui.js';
 import { createShareMenu } from './rt-present.js';
 
@@ -160,6 +163,10 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
   const view = { el, rt: null, walking: false, closed: false, window: win, builds: 0, close, get walker() { return walker; }, get scatter() { return panel; }, share };
   el.rtView = view;   // tests and tools reach the view through its element
   let held = 0;   // > 0 while a Share runs (ctx.hold)
+  // MW.1789: what of the settings needs the scene built again (exposure, white balance and tone are live: rt.setDisplay)
+  let sceneLook = null, viewSun = false, offView = null;
+  const sceneKeys = (s) => { const c = cleanSettings(s); return JSON.stringify([c.sky, c.warmth, c.turbidity, c.cloudCover, c.ground, c.softness]); };   // cleaned: a setting that is absent is its default
+  const displayOf = (s) => ({ exposure: s.exposure || 0, exposureMode: s.exposureMode || 'slider', fstop: s.fstop, shutter: s.shutter, iso: s.iso, whiteBalance: s.whiteBalance || 6500, post: s.post || null });
   let rt = null, plain = null, frames = 0, dirty = true, keyNow = null, camNow = null, rebuildAt = 0, walker = null, raf = 0, lastT = 0, msg = null, panel = null;
   const keysDown = new Set();
   const sunNow = () => ({ month: Number(month.value), day: 21, hour: Number(hour.value) });
@@ -243,9 +250,10 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     plain.sun = adapter.sun(sunNow());
     if (panel) { plain.scatter = panel.lists(plain); plain.scatterLibrary = adapter.scatter.library(); }
     keyNow = adapter.key();
+    sceneLook = sceneKeys(adapter.settings() || {});
     await rt.setScene(plain, { ...(adapter.settings() || {}), sun: sunNow() });
     view.builds++;
-    if (walker) startWalk(walker.eye, walker.forward());   // the model changed under the walker: new collisions, same place
+    if (walker) startWalk(walker.eye, walker.forward(), walker.opts.fov);   // the model changed under the walker: new collisions, same place
     else rt.setCamera(adapter.camera(aspect()));
     dirty = true;
   }
@@ -260,11 +268,11 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
   ro.observe(stage);
 
   // ---- walking ----
-  function startWalk(eye = null, forward = null) {
+  function startWalk(eye = null, forward = null, fov = null) {
     const cam = adapter.camera(aspect());
     const from = eye || [cam.world[12], cam.world[13], cam.world[14]];
     const fwd = forward || [-cam.world[8], -cam.world[9], -cam.world[10]];
-    walker = createWalker(walkScene(plain), { up: plain.up || adapter.up, eye: from, forward: fwd, opts: { gravity: gravity.checked } });
+    walker = createWalker(walkScene(plain), { up: plain.up || adapter.up, eye: from, forward: fwd, opts: { gravity: gravity.checked, fov: fov ?? adapter.openView?.()?.cam?.fov ?? 60 } });
     view.walking = true;
     walkBtn.setAttribute('aria-pressed', 'true');
     follow.checked = false;
@@ -279,7 +287,7 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     describe();
   }
   walkBtn.addEventListener('click', () => { if (view.walking) stopWalk(); else if (rt && plain) startWalk(); });
-  gravity.addEventListener('change', () => { if (walker) startWalk(walker.eye, walker.forward()); });
+  gravity.addEventListener('change', () => { if (walker) startWalk(walker.eye, walker.forward(), walker.opts.fov); });
   const onKeyDown = (e) => {
     if (e.key === 'Escape' && view.walking) { stopWalk(); e.preventDefault(); return; }
     const k = KEYMAP[e.key.toLowerCase()];
@@ -331,6 +339,32 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
     drag = null; keysDown.clear();
     if (focused) canvas.focus({ preventScroll: true });
   }
+
+  // ---- MW.1789: the saved view that is open (the app's adapter says when it or its settings change) ----
+  function showViewSun(kept) {
+    const s = adapter.settings() || {}, own = kept && s.sun ? s.sun : null;
+    if (!own && !viewSun && !kept) return false;   // a view with no settings of its own leaves the sliders where they are
+    const b = adapter.sunBase(), before = hour.value + '|' + month.value;
+    hour.value = String(own?.hour ?? b.hour ?? 15);
+    month.value = String(own?.month || b.month || 6);
+    viewSun = !!kept;
+    showSun();
+    return before !== hour.value + '|' + month.value;
+  }
+  function onViewChange({ kept = false, cam = null } = {}) {
+    if (view.closed) return;
+    const moved = showViewSun(kept), s = adapter.settings() || {};
+    if (cam && walker) startWalk(cam.pos, cam.dir, cam.fov);
+    if (!rt || !plain) return;   // still starting: the first build reads the settings and the camera
+    if (moved) rt.setSun(adapter.sun(sunNow()));
+    rt.setDisplay(displayOf(s));
+    if (cam && !walker && !follow.checked) rt.setCamera(createWalker({ triCount: 0 }, { up: plain.up || adapter.up, eye: cam.pos, forward: cam.dir, opts: { gravity: false, fov: cam.fov } }).camera(aspect()));
+    if (sceneKeys(s) !== sceneLook) rebuildAt = 1;   // another sky or shadows: built again, the view does not restart
+    dirty = true;
+    loop();
+  }
+  offView = adapter.onView?.(onViewChange) || null;
+  if (adapter.openView) showViewSun(!!adapter.openView()?.kept);
 
   // ---- sun, quality, follow ----
   const sunInput = () => { showSun(); if (rt) { rt.setSun(adapter.sun(sunNow())); dirty = true; } };
@@ -393,6 +427,7 @@ export async function openLiveView(adapter, { t, parent = document.body, pool = 
   function close() {
     if (view.closed) return;
     view.closed = true;
+    offView?.();
     if (raf) W.cancelAnimationFrame(raf);
     ro.disconnect();
     rt?.dispose();

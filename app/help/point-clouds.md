@@ -36,6 +36,10 @@ With the Point clouds add-on (needed for Scan to BIM), the same choices are in i
 
 When the file does not say its units, BimCraft reads meters and offers {{ui:Units}} in the bar.
 
+### Move the cloud and keep its place
+
+{{ui:Move}} in the bar moves and turns the cloud beside its up axis and tilt. Type {{ui:X}}, {{ui:Y}}, {{ui:Z}} (how far its middle moves from where {{ui:Place}} puts it) and {{ui:Turn°}}, choose what the turn goes round, and click {{ui:Apply}}; or use {{ui:By two points}}: click a point on the cloud and then where it goes, twice. With a model open the move is a step of {{ui:Undo}}, and the place (with the up axis, angle and tilt) is kept in the model you edit when you save it. Opening that model again and then the same scan puts the scan back; a scan that changed since is named as changed.
+
 ## Crop the cloud to a box
 
 A box round the scan hides every point outside it, so you can look at one room or one plant area. The box is not drawn into the model. It is kept in the project file with the scan's name, so another computer that opens the file and the same scan gets the box, and every change to it is a step of the main {{ui:Undo}} and {{ui:Redo}}.

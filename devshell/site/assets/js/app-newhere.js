@@ -340,6 +340,7 @@
   window.addEventListener('cc-work-started', function () { if (firstStart && root.dataset.open === '1') { returnFocus = null; close(null); } });
   var looked = false;
   function maybeOffer() {
+    if (document.documentElement.hasAttribute('data-cc-class')) return;   // MW.1350: a class window offers nothing at start
     looked = true;
     var question = owed();
     if (working || (get(KEY) && !question) || get(TOURS) === 'off' || root.dataset.open === '1') return;

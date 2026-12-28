@@ -63,6 +63,7 @@ export function buildTree(model, { className = () => 'Unknown', also = null } = 
 
 /** Keys of every element with geometry at or under a node. */
 export function leaves(node, out = []) {
+  if (node.all) { for (const k of node.all) out.push(k); return out; }   // a model's branch (multi-tree.js): every element, built or not
   if (node.geo) out.push(node.key);
   for (const k of node.kids) leaves(k, out);
   return out;
@@ -75,7 +76,7 @@ export function checkState(node, vis) {
     if (n.geo) { if (vis.hidden.has(n.key)) off++; else on++; }
     for (const k of n.kids) { walk(k); if (on && off) return; }
   };
-  walk(node);
+  if (node.all) { for (const k of node.all) { if (vis.hidden.has(k)) off++; else on++; if (on && off) break; } } else walk(node);
   return off === 0 ? 'on' : on === 0 ? 'off' : 'mixed';
 }
 

@@ -377,6 +377,7 @@ export const MESSAGES = {
   'libitem.v.plant_body': 'must be null for a plant',
   'libitem.v.plant_plan': 'must have no entities for a plant',
   'libitem.v.plant_extra': 'a plant has no ports or variants',
+  'libitem.v.requires': 'this item needs CadCraft {version} or later',
   'libitem.v.plant_bad': 'a plant record: {what}',
   'libitem.v.template_kind': 'only an item of kind template has one',
   'libitem.v.template_required': 'is required for a template',
@@ -631,7 +632,7 @@ const ENTITY_KEYS = {
   ellipse: ['cx', 'cy', 'mx', 'my', 'ratio', 't0', 't1'], text: ['x', 'y', 'h', 'rot', 'value'], point: ['x', 'y'], hatch: ['loops', 'solid'],
 };
 const TOP_KEYS = ['format', 'format_version', 'uuid', 'version', 'name', 'kind', 'category', 'description', 'maker', 'model', 'ifc', 'lod', 'classification',
-  'plan', 'body', 'clearances', 'params', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'source_attrs', 'license', 'provenance', 'i18n', 'ports', 'variants', 'dynamic', 'data', 'connectors'];   // 0.14 MW.447: connectors (lib/paramblock/connectors.js)
+  'plan', 'body', 'clearances', 'params', 'material', 'regulation', 'component', 'plant', 'template', 'type', 'kit', 'source_attrs', 'license', 'provenance', 'i18n', 'ports', 'variants', 'dynamic', 'data', 'connectors', 'requires'];   // 0.14 MW.447: connectors (lib/paramblock/connectors.js)
 
 /**
  * 0.12 EC.23: the `data` block of a "Your data" item. Mirrors LibraryOwnData::problems (strict): format, version, addon, source{title, edition, note},
@@ -786,7 +787,7 @@ export const PLANT = {
   forms: ['broadleaf', 'conifer', 'columnar', 'palm', 'weeping', 'multistem', 'rounded', 'upright', 'spreading', 'mounded', 'clumping', 'turf', 'mat', 'vine', 'fern', 'succulent'],
   foliage: ['evergreen', 'deciduous', 'semi'], growth: ['slow', 'medium', 'fast'], light: ['sun', 'part', 'shade'], water: ['low', 'medium', 'high'],
   soils: ['any', 'well-drained', 'moist', 'wet', 'dry', 'sandy', 'loam', 'clay', 'chalk', 'acid', 'neutral', 'alkaline', 'saline'],
-  regions: ['temperate', 'mediterranean', 'subtropical', 'coastal'],
+  regions: ['temperate', 'mediterranean', 'subtropical', 'coastal', 'desert', 'rainforest', 'mountain', 'swamp', 'xeriscape'],
   symbols: ['canopy', 'canopy-scallop', 'conifer', 'palm', 'shrub', 'grass', 'groundcover', 'climber', 'hedge'],
 };
 function checkPlant(c, err) {
@@ -1005,6 +1006,8 @@ export function validateItem(obj, { partial = false, content = false } = {}) {
   };
 
   keys('item', obj, TOP_KEYS);
+  // LD.16: an item may name the oldest version that can use it; this one reads up to 0.17
+  if ('requires' in obj) { const m = /^(\d{1,2})\.(\d{1,3})$/.exec(String(obj.requires)); if (!m || Number(m[1]) > 0 || Number(m[2]) > 17) err('requires', msg('libitem.v.requires', { version: String(obj.requires) })); }
   const required = ['format', 'format_version', 'name', 'kind', 'category', 'plan', 'body', 'params'];
   if (!partial) required.push('uuid', 'version', 'license');
   for (const k of required) if (!(k in obj)) err(k, msg(k === 'license' ? 'libitem.v.license_required' : 'libitem.v.required'));   // BK.155: a licence on every item, with its reason
@@ -1879,12 +1882,23 @@ export function itemsFromCsv(text, { category = null, kind = null } = {}) {
  * pass them; default mm with a note). upAxis 'y' (glTF's and most OBJ exporters') or 'z' (STL's default). The mesh is moved
  * so its bounding box is centred in X, its back (max Y) is on y = 0 and its bottom on z = 0.
  */
-export function itemFromMesh(bytes, kind, { units = null, upAxis = null, name = '' } = {}) {
+export function itemFromMesh(bytes, kind, opts = {}) {
+  const { mesh, notes } = meshFromFile(bytes, kind, opts);
+  if (!mesh) return { items: [], notes };
+  return itemFromTriangles(mesh, { name: opts.name || '', notes });
+}
+
+/**
+ * The parsing half of itemFromMesh (MW.1626): { mesh: { positions (mm, Z up), indices, name, ranges? } | null, notes }.
+ * colors: true adds mesh.ranges [{ from, to, color: '#rrggbb'[/alpha] | null }] over the triangles (glTF materials).
+ * onProgress(0…1) is called now and then while the file is read.
+ */
+export function meshFromFile(bytes, kind, { units = null, upAxis = null, colors = false, onProgress = null } = {}) {
   const notes = [];
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let tri;
   if (kind === 'obj') {
-    tri = readObj(new TextDecoder().decode(u8), notes);
+    tri = readObj(new TextDecoder().decode(u8), notes, onProgress);
     if (!units) notes.push(msg('libitem.mesh.obj_units'));
     if (!upAxis) notes.push(msg('libitem.mesh.obj_up'));
   } else if (kind === 'stl') {
@@ -1892,19 +1906,30 @@ export function itemFromMesh(bytes, kind, { units = null, upAxis = null, name = 
     if (!units) notes.push(msg('libitem.mesh.stl_units'));
     if (!upAxis) notes.push(msg('libitem.mesh.stl_up'));
   } else {
-    tri = readGltf(u8, notes);
+    tri = readGltf(u8, notes, onProgress);
     if (units && units !== 'm') notes.push(msg('libitem.mesh.gltf_units', { units }));
   }
-  if (!tri) return { items: [], notes };
+  if (!tri) return { mesh: null, notes };
   const scale = UNIT_MM[units || (kind === 'obj' || kind === 'stl' ? 'mm' : 'm')] || 1;
   const up = upAxis || (kind === 'stl' ? 'z' : 'y');
   const P = tri.positions, n = P.length / 3;
-  if (tri.indices.length / 3 > LIMITS.triangles) return { items: [], notes: [...notes, msg('libitem.mesh.too_many', { n: tri.indices.length / 3, limit: LIMITS.triangles })] };
   const out = new Array(P.length);
-  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   for (let i = 0; i < n; i++) {
     let x = P[i * 3] * scale, y = P[i * 3 + 1] * scale, z = P[i * 3 + 2] * scale;
     if (up === 'y') { const t = y; y = -z; z = t; }   // Y-up → Z-up
+    out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z;
+  }
+  return { mesh: { positions: out, indices: tri.indices, name: tri.name, ...(colors && tri.ranges ? { ranges: tri.ranges } : {}) }, notes };
+}
+
+/** The finishing half (MW.1626): triangles in mm, Z up → one item, centred in X, back on y = 0, bottom on z = 0, with a hull plan. */
+export function itemFromTriangles(mesh, { name = '', notes = [] } = {}) {
+  const P = mesh.positions, n = P.length / 3, indices = mesh.indices;
+  if (indices.length / 3 > LIMITS.triangles) return { items: [], notes: [...notes, msg('libitem.mesh.too_many', { n: indices.length / 3, limit: LIMITS.triangles })] };
+  const out = new Array(P.length);
+  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
     out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z;
     if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
   }
@@ -1912,8 +1937,8 @@ export function itemFromMesh(bytes, kind, { units = null, upAxis = null, name = 
   const cx = (minX + maxX) / 2;
   for (let i = 0; i < n; i++) { out[i * 3] = r4(out[i * 3] - cx); out[i * 3 + 1] = r4(out[i * 3 + 1] - maxY); out[i * 3 + 2] = r4(out[i * 3 + 2] - minZ); }
   notes.push(msg('libitem.mesh.moved'));
-  const it = baseItem(name || tri.name || 'Mesh item');   // i18n-ignore: item data, the same in every language (the server converter writes it too)
-  it.body = { type: 'mesh', positions: out, indices: Array.from(tri.indices) };
+  const it = baseItem(name || mesh.name || 'Mesh item');   // i18n-ignore: item data, the same in every language (the server converter writes it too)
+  it.body = { type: 'mesh', positions: out, indices: Array.from(indices) };
   const hull = convexHull(Array.from({ length: n }, (_, i) => [out[i * 3], out[i * 3 + 1]]));
   it.plan.layers = [{ name: 'EQUIP', color: 7 }];
   if (hull.length >= 3) it.plan.entities.push({ type: 'poly', layer: 'EQUIP', color: null, pts: hull, closed: true });
@@ -1927,11 +1952,13 @@ export function itemFromMesh(bytes, kind, { units = null, upAxis = null, name = 
   return { items: [it], notes };
 }
 
-function readObj(text, notes) {
+function readObj(text, notes, onProgress = null) {
   const v = [], idx = [];
   let name = '', skipped = 0;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
+  const lines = text.split(/\r?\n/);
+  for (let li = 0; li < lines.length; li++) {
+    if (onProgress && li % 4096 === 0) onProgress(li / lines.length);
+    const line = lines[li].trim();
     if (line.startsWith('v ')) { const p = line.split(/\s+/); v.push(+p[1], +p[2], +p[3]); }
     else if (line.startsWith('f ')) {
       const ids = line.split(/\s+/).slice(1).map((t) => { const k = parseInt(t.split('/')[0], 10); return k < 0 ? v.length / 3 + k : k - 1; });
@@ -1984,7 +2011,7 @@ function readStl(u8, notes) {
   return { positions, indices, name };
 }
 
-function readGltf(u8, notes) {
+function readGltf(u8, notes, onProgress = null) {
   let json, bin = null;
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   try {
@@ -2026,8 +2053,16 @@ function readGltf(u8, notes) {
     }
     return out;
   };
-  const positions = [], indices = [];
-  let skippedModes = 0;
+  const positions = [], indices = [], ranges = [];
+  let skippedModes = 0, visited = 0;
+  /** A material's base color (linear in the file) as '#rrggbb', '/alpha' added when it is not opaque; null = none said. */
+  const colorOf = (mi) => {
+    const f = json.materials?.[mi]?.pbrMetallicRoughness?.baseColorFactor;
+    if (!Array.isArray(f) || f.length < 3 || !f.every(Number.isFinite)) return null;
+    const srgb = (v) => { const c = Math.min(1, Math.max(0, v)); return Math.round((c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055) * 255).toString(16).padStart(2, '0'); };
+    const a = f.length > 3 ? Math.min(1, Math.max(0, f[3])) : 1;
+    return '#' + srgb(f[0]) + srgb(f[1]) + srgb(f[2]) + (a < 0.995 ? '/' + Math.round(a * 100) / 100 : '');
+  };
   const mat = (node) => {
     if (node.matrix) return node.matrix.slice();
     const [tx, ty, tz] = node.translation || [0, 0, 0], [qx, qy, qz, qw] = node.rotation || [0, 0, 0, 1], [sx, sy, sz] = node.scale || [1, 1, 1];
@@ -2040,6 +2075,7 @@ function readGltf(u8, notes) {
   const visit = (ni, parent, depth) => {
     const node = json.nodes?.[ni];
     if (!node || depth > 64) return;
+    if (onProgress) onProgress(Math.min(1, visited++ / (json.nodes?.length || 1)));
     const m = mul(parent, mat(node));
     const mesh = node.mesh !== undefined ? json.meshes?.[node.mesh] : null;
     for (const prim of mesh?.primitives || []) {
@@ -2052,7 +2088,10 @@ function readGltf(u8, notes) {
         positions.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
       }
       const ix = prim.indices !== undefined ? read(prim.indices, 1) : Array.from({ length: pos.length / 3 }, (_, i) => i);
+      const t0 = indices.length / 3;
       if (ix) for (const k of ix) indices.push(base + k);
+      const t1 = Math.floor(indices.length / 3);
+      if (t1 > t0) ranges.push({ from: t0, to: t1 - 1, color: colorOf(prim.material) });
     }
     for (const c of node.children || []) visit(c, m, depth + 1);
   };
@@ -2062,7 +2101,7 @@ function readGltf(u8, notes) {
   for (const r of roots) visit(r, I, 0);
   if (skippedModes) notes.push(msg('libitem.mesh.gltf_lines', { n: skippedModes }));
   if (!indices.length) { notes.push(msg('libitem.mesh.gltf_none')); return null; }
-  return { positions, indices, name: clip(scene?.name || json.meshes?.[0]?.name || '', 120) };
+  return { positions, indices, ranges, name: clip(scene?.name || json.meshes?.[0]?.name || '', 120) };
 }
 
 // ---------------------------------------------------------------------------

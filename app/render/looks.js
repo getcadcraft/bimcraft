@@ -22,6 +22,7 @@ import { cleanMix, MAX_PRESETS } from './pt-mix.js';
 import { cleanPost, POST_DEFAULTS } from './pt-post.js';
 import { cleanEngineId } from './engines.js';
 import { cleanKeep } from './keep-copy.js';   // 0.14 MW.362
+import { cleanSoftness, cleanWarmth } from './light-tune.js';
 
 export const MAX_SIDE = 4096;
 
@@ -132,12 +133,18 @@ export const DEFAULTS = Object.freeze({
   size: 'view2', quality: 'good', sky: 'clear', exposure: 0, edges: false, ground: true,
   scans: true,        // MW.1190: the shown point-cloud scans appear in the picture as dots (nothing happens without the add-on or a shown scan)
   dotSize: 0,         // the dots' size in millimetres; 0 = automatic (closes the gaps at the scan's own spacing)
+  softness: 50,       // the lighting's shadow softness 0 (hard) … 100; 50 = each engine's own sun disc (light-tune.js)
+  warmth: 6500,       // kelvin: the colour of the sun and sky light (6500 = as the sky is); lamps keep their own colour
   sun: null,          // null = the model's own sun (its place, date and time); else {month, day, hour} for this render
   looks: {},          // '#rrggbb' | 'default' → a LOOK_KEYS name
   glow: {},           // MW.1127: '#rrggbb' | 'default' → brightness in cd/m² (10 … 100000) for a colour whose look is 'glow'
   disp: {},           // MW.521: '#rrggbb' | 'default' → 'glass' | 'crystal' | 'diamond' | 'own:<Abbe number>' (absent = none); only a look that lets light through
   turbidity: 3,       // 0.7 RN.3: the physical sky's haze, 2 (very clear) … 10 (hazy)
-  envRotation: 0,     // the sky picture turned about up, degrees
+  cloudCover: 0,      // MW.1303: fair-weather clouds in the physical sky, share of the sky in percent; 0 = none
+  cloudSize: 50,      // 0 (small) … 100 (large)
+  cloudSeed: 1,       // another number, other clouds
+  blueOverhead: 0,    // MW.1303: how much deeper the blue is overhead, percent
+  envRotation: 0,     // the sky picture (and the physical sky's clouds) turned about up, degrees
   envExposure: 0,     // the sky picture's brightness, stops
   hdriName: '',       // the sky picture's file name (the picture itself is kept for the session, not in settings)
   horizonName: '',    // MW.1090: the horizon picture's file name (kept for the session, as the sky picture)
@@ -152,11 +159,13 @@ export const DEFAULTS = Object.freeze({
   blades: 0,          // aperture blades: 0 round, 5–9
   bladeRot: 0,        // degrees
   twoPoint: false,    // two-point perspective (vertical lines stay vertical)
+  keepSize: true,     // the field of view box moves the camera so the model at the view's target keeps its size
   whiteBalance: 6500, // kelvin: the light colour that shows as white
   projection: 'normal',   // 'normal' | 'equirect' (360° panorama) | 'stereo' (360° stereo) | 'cube' (cube map)
   // 0.7 RN.6 (pt-mix.js): render elements and light mixing after the render (graphics card); the mix and named mixes
   elements: false, lightMix: false,
   denoise: true,      // 0.7 RN.5: denoise high-quality pictures (Open Image Denoise's network, our own inference)
+  denoiseOn: 'auto',  // MW.1159: where the denoiser runs: 'auto' | 'gpu' (the graphics card only) | 'cpu' (the processor)
   mix: {},            // light group key → {on, color, stops}
   mixPresets: {},     // name → a mix
   post: POST_DEFAULTS,  // 0.7 RN.8 (pt-post.js): view transform, contrast, highlights, bloom, glare, vignette, LUT
@@ -166,6 +175,7 @@ export const DEFAULTS = Object.freeze({
   adaptive: Object.freeze({ on: false, noise: 0.02, min: 16 }),
   caustics: false,    // light tracing for the light that bends through glass or bounces off mirrors onto surfaces
 });
+export const DENOISE_ON = ['auto', 'gpu', 'cpu'];
 export const VOLUME_KINDS = ['cloud', 'plume', 'file'];
 export const VOLUME_RES = [24, 32, 48, 64, 96];
 export const CAM_FSTOPS = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
@@ -243,11 +253,17 @@ export function cleanSettings(obj) {
     ground: o.ground !== false,
     scans: o.scans !== false,
     dotSize: Number.isFinite(Number(o.dotSize)) && Number(o.dotSize) > 0 ? Math.min(1000, Math.max(0.5, Math.round(Number(o.dotSize) * 10) / 10)) : 0,
+    softness: cleanSoftness(o.softness),
+    warmth: cleanWarmth(o.warmth),
     sun: null,
     looks: {},
     glow: {},
     disp: {},
     turbidity: Math.round(num(o.turbidity, 2, 10, DEFAULTS.turbidity) * 2) / 2,
+    cloudCover: Math.round(num(o.cloudCover, 0, 100, 0)),
+    cloudSize: Math.round(num(o.cloudSize, 0, 100, DEFAULTS.cloudSize)),
+    cloudSeed: Math.round(num(o.cloudSeed, 0, 99999, DEFAULTS.cloudSeed)),
+    blueOverhead: Math.round(num(o.blueOverhead, 0, 100, 0)),
     envRotation: Math.round(num(o.envRotation, -180, 180, 0)),
     envExposure: Math.round(num(o.envExposure, -5, 5, 0) * 2) / 2,
     hdriName: typeof o.hdriName === 'string' ? o.hdriName.replace(/[\u0000-\u001f]/g, '').slice(0, 120) : '',
@@ -264,10 +280,12 @@ export function cleanSettings(obj) {
     blades: CAM_BLADES.includes(o.blades) ? o.blades : 0,
     bladeRot: Math.round(num(o.bladeRot, 0, 360, 0)),
     twoPoint: o.twoPoint === true,
+    keepSize: o.keepSize !== false,
     whiteBalance: Math.round(num(o.whiteBalance, 2000, 12000, 6500) / 100) * 100,
     projection: PROJECTIONS.includes(o.projection) ? o.projection : 'normal',
     elements: o.elements === true,
     denoise: o.denoise !== false,
+    denoiseOn: DENOISE_ON.includes(o.denoiseOn) ? o.denoiseOn : 'auto',
     lightMix: o.lightMix === true,
     mix: cleanMix(o.mix),
     mixPresets: {},
@@ -277,6 +295,7 @@ export function cleanSettings(obj) {
     adaptive: cleanAdaptive(o.adaptive),
     caustics: o.caustics === true,
   };
+  if (['plant', 'young', 'established'].includes(o.planting)) s.planting = o.planting;   // "Show planting at" (absent = mature)
   { const k = cleanKeep(o.keepCopy); if (k) s.keepCopy = k; }   // 0.14 MW.362: the kept copy's file, format and when (never restarts by itself)
   if (o.mixPresets && typeof o.mixPresets === 'object' && !Array.isArray(o.mixPresets)) {
     for (const [name, m] of Object.entries(o.mixPresets).slice(0, MAX_PRESETS)) {

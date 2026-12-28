@@ -81,6 +81,24 @@ const rc = receipt(ed.api, ed.mid, { batches: ed.model?.batches || [] });
 ok(rc.walls.groups.editable.length === 2 && rc.walls.total === 3, 'the receipt counts 2 editable of 3', rc.walls.groups);
 const after = state();
 
+console.log('== shared placements (s-3323): the walls, the door, the window and another object all on the level\'s own placement');
+{
+  const src = adoptFixture(), find = (re) => src.split('\n').find((l) => re.test(l));
+  const lpOf = (l) => l.match(/#\d+/g).slice(1).find((r) => new RegExp('^' + r + '=IFCLOCALPLACEMENT', 'm').test(src));
+  const stPl = lpOf(find(/=IFCBUILDINGSTOREY\(/));
+  let text = src;
+  for (const re of [/IFCWALL\('0AdoptFixture000000001/, /=IFCDOOR\(/, /=IFCWINDOW\(/]) { const l = find(re); text = text.replace(l, l.replace(lpOf(l), stPl)); }
+  text = text.replace('ENDSEC;\nEND-ISO', "#9999=IFCBUILDINGELEMENTPROXY('0Proxy0000000000000001',$,'Ground',$,$," + stPl + ',$,$,$);\nENDSEC;\nEND-ISO');
+  const e2 = await load(new TextEncoder().encode(text)), w2 = () => new ModelWriter(WebIFC, e2.api, e2.mid);
+  const lineOf = (g) => w2().api.GetLine(e2.mid, w2().productByGuid(g), false);
+  const storeyLp = () => e2.api.GetLine(e2.mid, ids(e2.api, e2.mid, 'IFCBUILDINGSTOREY')[0], false).ObjectPlacement.value;
+  const parent = () => e2.api.GetLine(e2.mid, storeyLp(), false).PlacementRelTo.value;
+  const ground = () => lineOf('0Proxy0000000000000001').ObjectPlacement.value, p0 = parent(), g0 = e2.api.GetLine(e2.mid, ground(), false).PlacementRelTo.value;
+  e2.modelChange(A.adoptWalls(guids), { label: 'Make editable' });
+  ok(MW.readWalls(w2()).length === 2, 'converted');
+  ok(parent() === p0 && ground() === storeyLp() && e2.api.GetLine(e2.mid, ground(), false).PlacementRelTo.value === g0, 'the shared placement and the level are not re-hung');
+  ok([11, 12].every((n) => lineOf(GUID(n)).ObjectPlacement.value !== storeyLp()), 'the door and the window each got their own placement');
+}
 console.log('== 3. length, thickness, move');
 ed.modelChange(OPS.changeWall(GUID(1), { a: [-500, 0] }), { label: 'Lengthen' });
 ok(near(wa().len, 6500) && same(at(11), places[0]) && same(at(12), places[1]), 'lengthened from the start: door and window keep their place', [wa().len, at(11)]);

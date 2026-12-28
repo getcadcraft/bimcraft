@@ -1,0 +1,332 @@
+{
+ "_recorded": "2026-12-23 from https://api.bsdd.buildingsmart.org (public read API, no key), cut down to a few entries. IFC dictionary (c) buildingSMART International, CC BY-ND 4.0.",
+ "dictionaries": {
+  "dictionaries": [
+   {
+    "availableLanguages": [
+     {
+      "code": "EN",
+      "name": "English"
+     },
+     {
+      "code": "de-DE",
+      "name": "German"
+     },
+     {
+      "code": "es-ES",
+      "name": "Spanish"
+     }
+    ],
+    "code": "ifc",
+    "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+    "name": "IFC",
+    "version": "4.3",
+    "organizationCodeOwner": "buildingsmart",
+    "organizationNameOwner": "buildingSMART International",
+    "defaultLanguageCode": "EN",
+    "isLatestVersion": true,
+    "isVerified": true,
+    "isPrivate": false,
+    "license": "CC BY-ND 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nd/4.0/legalcode",
+    "qualityAssuranceProcedureUrl": "https://technical.buildingsmart.org/standards/ifc/",
+    "status": "Preview",
+    "moreInfoUrl": "https://ifc43-docs.standards.buildingsmart.org/",
+    "releaseDate": "2024-01-11T00:00:00Z",
+    "lastUpdatedUtc": "2024-01-12T14:09:50Z"
+   },
+   {
+    "availableLanguages": [
+     {
+      "code": "EN",
+      "name": "English"
+     }
+    ],
+    "code": "etim",
+    "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0",
+    "name": "ETIM",
+    "version": "9.0",
+    "organizationCodeOwner": "etim",
+    "organizationNameOwner": "ETIM International",
+    "defaultLanguageCode": "EN",
+    "isLatestVersion": false,
+    "isVerified": false,
+    "isPrivate": false,
+    "license": "No license (rights reserved)",
+    "licenseUrl": "https://technical.buildingsmart.org/services/bsdd/license/",
+    "status": "Active",
+    "releaseDate": "2022-12-05T00:00:00Z",
+    "lastUpdatedUtc": "2022-12-21T10:33:29Z"
+   }
+  ],
+  "totalCount": 2,
+  "offset": 0,
+  "count": 2
+ },
+ "search": {
+  "dictionary": {
+   "name": "IFC",
+   "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+   "classes": [
+    {
+     "name": "Opening Element",
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcOpeningElement",
+     "referenceCode": "IfcOpeningElement",
+     "classType": "Class",
+     "definition": "The opening element stands for opening, recess or chase, all reflecting voids. It represents a void within any element t"
+    },
+    {
+     "name": "Curtain Wall",
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcCurtainWall",
+     "referenceCode": "IfcCurtainWall",
+     "classType": "Class",
+     "definition": "A curtain wall is a wall of a building which is an assembly of components, hung from the edge of the floor/roof structur"
+    },
+    {
+     "name": "Railing",
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcRailing",
+     "referenceCode": "IfcRailing",
+     "classType": "Class",
+     "definition": "The railing is a frame assembly adjacent to human or vehicle circulation spaces and at some space boundaries where it is"
+    },
+    {
+     "name": "Wall",
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall",
+     "referenceCode": "IfcWall",
+     "classType": "Class",
+     "definition": "The wall represents a vertical construction that may bound or subdivide spaces. Wall are usually vertical, or nearly ver"
+    }
+   ]
+  },
+  "totalCount": 4,
+  "offset": 0,
+  "count": 4
+ },
+ "class": {
+  "classType": "Class",
+  "referenceCode": "IfcWall",
+  "isIfcPredefinedType": false,
+  "parentClassReference": {
+   "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcBuiltElement",
+   "name": "Built Element",
+   "code": "IfcBuiltElement"
+  },
+  "dictionaryUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+  "activationDateUtc": "2024-01-12T00:00:00Z",
+  "code": "IfcWall",
+  "countriesOfUse": [],
+  "definition": "The wall represents a vertical construction that may bound or subdivide spaces. Wall are usually vertical, or nearly vertical, planar elements, often designed t",
+  "isDeprecated": false,
+  "name": "Wall",
+  "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall",
+  "replacedObjectCodes": [],
+  "replacingObjectCodes": [],
+  "status": "Active",
+  "subdivisionsOfUse": [],
+  "uid": "6cb09e6f-b387-44bc-afcc-563e5b5b5ead",
+  "versionDateUtc": "2024-01-12T00:00:00Z"
+ },
+ "classProperties": {
+  "classUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall",
+  "classProperties": [
+   {
+    "name": "Name",
+    "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall/prop/Attributes/Name",
+    "description": "Optional name for use by the participating software systems or users. For some s",
+    "definition": "Optional name for use by the participating software systems or users. For some s",
+    "dataType": "String",
+    "ifcDataType": "IfcText",
+    "arePropertyValues": false,
+    "propertyCode": "Name",
+    "propertyDictionaryName": "IFC",
+    "propertyDictionaryUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Name",
+    "propertySet": "Attributes",
+    "propertyStatus": "Active",
+    "propertyValueKind": "Single",
+    "propertyType": "Property"
+   },
+   {
+    "name": "Assembly Place",
+    "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall/prop/Pset_ConcreteElementGeneral/AssemblyPlace",
+    "description": "Enumeration defining where the assembly is intended to take place, either in a f",
+    "definition": "Enumeration defining where the assembly is intended to take place, either in a f",
+    "dataType": "String",
+    "ifcDataType": "IfcText",
+    "arePropertyValues": false,
+    "propertyCode": "AssemblyPlace",
+    "propertyDictionaryName": "IFC",
+    "propertyDictionaryUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/AssemblyPlace",
+    "propertySet": "Pset_ConcreteElementGeneral",
+    "propertyStatus": "Active",
+    "propertyValueKind": "Single",
+    "propertyType": "Property"
+   },
+   {
+    "name": "Casting Method",
+    "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall/prop/Pset_ConcreteElementGeneral/CastingMethod",
+    "description": "The method of casting the concrete into its designed form.",
+    "definition": "The method of casting the concrete into its designed form.",
+    "dataType": "String",
+    "ifcDataType": "IfcText",
+    "arePropertyValues": false,
+    "propertyCode": "CastingMethod",
+    "propertyDictionaryName": "IFC",
+    "propertyDictionaryUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/CastingMethod",
+    "propertySet": "Pset_ConcreteElementGeneral",
+    "propertyStatus": "Active",
+    "propertyValueKind": "Single",
+    "propertyType": "Property"
+   },
+   {
+    "name": "Status",
+    "propertyCode": "Status",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Status",
+    "propertySet": "Pset_WallCommon",
+    "dataType": "String",
+    "ifcDataType": "IfcText",
+    "allowedValues": [
+     {
+      "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Status/value/DEMOLISH",
+      "code": "DEMOLISH",
+      "value": "DEMOLISH",
+      "description": "'Demolish' - element existed but is to be demolished"
+     },
+     {
+      "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Status/value/EXISTING",
+      "code": "EXISTING",
+      "value": "EXISTING",
+      "description": "'Existing' - element exists and remains"
+     },
+     {
+      "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Status/value/NEW",
+      "code": "NEW",
+      "value": "NEW",
+      "description": "The status can be assigned to as 'New' - element designed as new addition"
+     }
+    ],
+    "definition": "[[Status]] of the element, predominately used in renovation or retrofitting proj"
+   },
+   {
+    "name": "Fire Rating",
+    "propertyCode": "FireRating",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/FireRating",
+    "propertySet": "Pset_WallCommon",
+    "dataType": "String",
+    "ifcDataType": "IfcText",
+    "definition": "Fire rating for this object. It is given according to the national fire safety c"
+   }
+  ],
+  "totalCount": 5,
+  "offset": 0,
+  "count": 5
+ },
+ "etimProperties": {
+  "classProperties": [
+   {
+    "name": "Suitable as side panel",
+    "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/class/EC002524/prop/undefined_set/EF008287",
+    "dataType": "Boolean",
+    "ifcDataType": "IfcBoolean",
+    "arePropertyValues": false,
+    "propertyCode": "EF008287",
+    "propertyDictionaryName": "ETIM",
+    "propertyDictionaryUri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/prop/EF008287",
+    "propertySet": "undefined_set",
+    "propertyStatus": "Active",
+    "propertyValueKind": "Single",
+    "propertyType": "Property",
+    "sortNumber": 1
+   },
+   {
+    "name": "Width",
+    "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/class/EC002524/prop/undefined_set/EF000008",
+    "dataType": "Real",
+    "ifcDataType": "IfcReal",
+    "arePropertyValues": false,
+    "propertyCode": "EF000008",
+    "propertyDictionaryName": "ETIM",
+    "propertyDictionaryUri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/prop/EF000008",
+    "propertySet": "undefined_set",
+    "propertyStatus": "Active",
+    "propertyValueKind": "Single",
+    "propertyType": "Property",
+    "sortNumber": 6,
+    "units": [
+     "mm"
+    ],
+    "qudtCodes": [
+     "MilliM"
+    ]
+   },
+   {
+    "name": "Material",
+    "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/class/EC002524/prop/undefined_set/EF002169",
+    "dataType": "String",
+    "ifcDataType": "IfcText",
+    "allowedValues": [
+     {
+      "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/class/EC002524/prop/undefined_set/EF002169/value/EV000072",
+      "code": "EV000072",
+      "value": "Aluminium",
+      "sortNumber": 1
+     },
+     {
+      "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/class/EC002524/prop/undefined_set/EF002169/value/EV000139",
+      "code": "EV000139",
+      "value": "Plastic",
+      "sortNumber": 2
+     },
+     {
+      "uri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/class/EC002524/prop/undefined_set/EF002169/value/EV000154",
+      "code": "EV000154",
+      "value": "Other",
+      "sortNumber": 5
+     }
+    ],
+    "arePropertyValues": false,
+    "propertyCode": "EF002169",
+    "propertyDictionaryName": "ETIM",
+    "propertyDictionaryUri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0",
+    "propertyUri": "https://identifier.buildingsmart.org/uri/etim/etim/9.0/prop/EF002169",
+    "propertySet": "undefined_set",
+    "propertyStatus": "Active",
+    "propertyValueKind": "Single",
+    "propertyType": "Property",
+    "sortNumber": 8
+   }
+  ],
+  "totalCount": 3
+ },
+ "property": {
+  "connectedPropertyCodes": [],
+  "dataType": "String",
+  "ifcDataType": "IfcText",
+  "propertyValueKind": "Single",
+  "units": [],
+  "qudtCodes": [],
+  "dictionaryUri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+  "activationDateUtc": "2024-01-12T00:00:00Z",
+  "code": "FireRating",
+  "countriesOfUse": [],
+  "definition": "Fire rating for this object. It is given according to the national fire safety classification.",
+  "isDeprecated": false,
+  "description": "Technical note: in IFC this property takes 'IfcLabel' as value. Such objects are",
+  "name": "Fire Rating",
+  "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/FireRating",
+  "replacedObjectCodes": [],
+  "replacingObjectCodes": [],
+  "status": "Active",
+  "subdivisionsOfUse": [],
+  "versionDateUtc": "2024-01-12T00:00:00Z"
+ },
+ "notFound": {
+  "message": "Class with URI 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/Nope' not found",
+  "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/Nope",
+  "statusCode": 400
+ }
+}

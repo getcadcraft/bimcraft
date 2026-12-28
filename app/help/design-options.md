@@ -3,7 +3,7 @@ title: Design options, sets of alternatives for part of a model
 summary: Keep two entrances or three kitchen layouts in one model, edit one option at a time, choose which option each view shows, pick a primary option and accept it when the client decides.
 section: tasks
 order: 23
-keywords: design options, option set, alternatives, variants, primary option, edit option, accept primary, options in model, entrance, kitchen layout, per view, show option, scheme, variant
+keywords: design options, option set, alternatives, variants, primary option, edit option, accept primary, options in model, entrance, kitchen layout, per view, show option, scheme, variant, undo in this option, changes of an option
 ---
 
 ## What you'll do
@@ -52,6 +52,16 @@ Elements a view does not show cannot be picked in it. Every schedule that lists 
 - {{ui:Accept primary}} makes the primary option's elements ordinary, deletes the elements of the other options and removes the set. One Undo brings everything back.
 - {{ui:Delete set}} removes the set and keeps all its elements in the main model. {{ui:Remove}} on an option does the same for that option's elements.
 
+## The changes of one option
+
+The {{ui:Changes}} section on the left names the option on each step made while that option was edited. Once the list holds such a step, a filter over it shows {{ui:All options}}, {{ui:Main model}} (steps made while no option was edited, adding sets and options among them) or one option that has steps in the list. Both filters apply together.
+
+While you edit an option, {{ui:Undo in this option}} stands over the list. It is Undo, offered only when the newest step of the whole list was made in this option. Otherwise it is greyed and names the newer step that is in the way: nothing is taken back out of order.
+
+Redo puts what it makes back in the option the step was made in, whichever option you edit at the time.
+
+The list and these names belong to the session: opening a file starts an empty list. A renamed option's earlier steps keep the name it had when they were made.
+
 ## Good to know
 
 - In the IFC file the sets are in the project's property set `CadCraft_DesignOptions` and each element in an option has the property set `CadCraft_DesignOption` (Set, Option). Save and reopen keep them, and other programs read the elements as ordinary elements.
@@ -59,3 +69,7 @@ Elements a view does not show cannot be picked in it. Every schedule that lists 
 - Elements made through the drawing tools, pasting and the add-on and assistant commands that write the model belong to the edited option; a few special paths may not, so check {{ui:Select}} on the option.
 - When you export a 3D or exchange file with Review before download on, the report says how many elements of design options the 3D view does not show were left out; the file carries the option the view shows.
 - Not built yet: the layer and finish totals and roofs and stairs in the schedules still count every option, options inside options, and a cost and area table of options. In 3D, a wall keeps the end shape it was given where it meets a wall of a hidden option.
+
+## Options or tabs?
+
+Design options are alternatives for part of one model, kept in one file: a porch or a canopy, with schedules that follow the primary one. [Project tabs](topic:project-tabs) hold whole copies of the project, each with its own Undo and file, and show two side by side.

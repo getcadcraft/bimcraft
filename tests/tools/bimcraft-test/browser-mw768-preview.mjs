@@ -15,7 +15,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 
-const browser = await launch({ webgl: true });
+// ip=<the server holding this lab> spki=<its certificate's key hash>: for when the public name points elsewhere and the lab has a test certificate
+const arg = (n) => process.argv.find((x) => x.startsWith(n + '='))?.slice(n.length + 1), ip = arg('ip'), spki = arg('spki');
+const browser = await launch({ webgl: true, ...(ip && process.env.CC_GPU_REMOTE === '1' ? { args: ['--host-resolver-rules=MAP getcadcraft.com ' + ip, ...(spki ? ['--ignore-certificate-errors-spki-list=' + spki] : [])] } : {}) });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 await ctx.addCookies(labCookie());
@@ -25,7 +27,7 @@ page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' 
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
 try {
-  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/lab/bimcraft?space=paper', { waitUntil: 'networkidle', timeout: 180000 });
   console.log(await machine(page));
   await page.setInputFiles('[data-file]', path.join(REPO, 'tools/bimcraft-test/mw681-empty.ifc'));
   await page.waitForFunction(() => /^Opened .*mw681-empty/.test(document.querySelector('[data-status]')?.textContent || ''), null, { timeout: 90000 });
@@ -81,6 +83,7 @@ try {
   ok(pv?.preview === true && pv.applied === false && /Only their Apply/.test(pv.waiting) && pv.would.counts.made === 2 && pv.would.counts.removed === 1 && pv.would.counts.changed >= 1, 'returns at once: waiting for the person, with the dry run', JSON.stringify(pv)?.slice(0, 500));
   await card.waitFor({ timeout: 15000 });
   ok(await card.isVisible(), 'the card is on screen');
+  ok(/No new build errors/.test(await card.locator('[data-batch-errors]').innerText()) && Array.isArray(pv.would.errors) && pv.would.errors.length === 0, 'MW.1628: the card and the answer say there are no build errors', await card.innerText());
   ok(await state() === s0, 'model, undo list and the unsaved count unchanged');
   ok(await count('made') === '2' && await count('removed') === '1' && +(await count('changed')) >= 1, 'the card counts', await card.innerText());
   const madeText = await card.locator('[data-walls="made"]').textContent(), goneText = await card.locator('[data-walls="removed"]').textContent();
@@ -111,6 +114,9 @@ try {
   await card.waitFor({ state: 'detached', timeout: 30000 });
   const after = JSON.parse(await state());
   ok(after.changes === before.changes + 1 && after.steps.done[0].label === 'Assistant: garden walls' && after.walls.walls.length === 3 && !after.walls.walls.some((w) => w.guid === north), 'applied as one step', JSON.stringify([before.changes, after.changes, after.steps.done[0], after.walls.walls.length]));
+  const plain = await call('selection_get', {});
+  ok(!('notice' in plain.structuredContent) && plain.content.length === 1, 'MW.1546 (f, g): a preview the person applied is not announced: no notice field', JSON.stringify(plain.structuredContent));
+  ok((await val('ifc_batch_previews', {})).previews.length === 0, 'MW.1546: an applied preview is no longer listed');
   const listed = await page.locator('[data-change-list]').textContent();
   ok(/Assistant: garden walls/.test(listed) && !/\{prop\}|empty to empty/.test(listed), 'the Changes list names the step', listed);
   await page.keyboard.press('Control+z');   // the person's Undo, in either layout
@@ -137,15 +143,41 @@ try {
   if (box) { await box.fill('Renamed by hand'); await box.press('Enter'); }
   else await page.screenshot({ path: path.join(REPO, 'tmp/mw768-noname.png') });
   await page.waitForTimeout(1500);
+  ok(await page.locator('[data-batch-apply]').isDisabled() && /has changed since this preview/.test(await card.locator('.bc-batchplan-say').textContent()) && await card.getAttribute('data-batch-stale') !== null, 'MW.1546 (a): the card says out of date at once and Apply is off', await card.innerText());
+  ok(/has changed since/.test(await page.locator('[data-batch-apply]').getAttribute('title') || ''), 'MW.1546: the reason is on the Apply button');
+  await page.screenshot({ path: path.join(REPO, 'tmp/mw1546-stale-card.png') });
+  const told = await call('model_describe', {});
+  const nt = told.structuredContent.notice;
+  ok(nt?.stale.length === 1 && nt.stale[0].kind === 'preview' && nt.stale[0].id && nt.stale[0].title === 'batch of 4 steps' && nt.stale[0].since && /fresh preview/.test(nt.hint) && told.content.at(-1).text.includes('"notice"'), 'MW.1546 (a): the next result of any tool carries the notice', JSON.stringify(nt));
+  ok(!('notice' in (await val('model_describe', {}))), 'MW.1546 (a): the call after that has none');
+  const waitingList = await val('ifc_batch_previews', {});
+  ok(waitingList.previews.length === 1 && waitingList.previews[0].stale === true && waitingList.previews[0].changes >= 4 && waitingList.previews[0].steps === 4 && /fresh preview/.test(waitingList.hint), 'MW.1546 (b): ifc_batch_previews lists it as stale', JSON.stringify(waitingList));
   await val('selection_set', { guids: [south] });   // the edit drops the selection: choose the wall again to read its name back
   await page.waitForTimeout(500);
   const chosen = await val('selection_get', {}), s4 = await state();
   ok(!!box && chosen.selected[0]?.name === 'Renamed by hand' && JSON.parse(s4).steps.done[0]?.by === 'person', 'the person renames the wall in Properties', box ? JSON.stringify([chosen, JSON.parse(s4).steps.done[0]]) : 'no name field on screen');
-  await page.click('[data-batch-apply]');
+  await page.evaluate(() => document.querySelector('[data-batch-apply]').click());
   const said = await card.locator('.bc-batchplan-say').textContent();
   ok(/has changed since this preview/.test(said) && await state() === s4 && await page.locator('[data-batch-apply]').isDisabled(), 'refused with the reason, nothing changed', said);
   await page.screenshot({ path: path.join(REPO, 'tmp/mw768-stale.png') });
+
+  console.log('== MW.1546: a fresh preview');
+  const fresh = await val('ifc_batch', { steps: [steps[0]], preview: true, label: 'fresh plan' });
+  ok(fresh.preview === true && !('notice' in fresh), 'the old one it replaces is not announced again', JSON.stringify(fresh.notice));
+  await card.waitFor();
+  const two = await val('ifc_batch_previews', {});
+  ok(two.previews.length === 1 && two.previews[0].title === 'fresh plan' && two.previews[0].stale === false && !two.hint, 'MW.1546 (c): only the fresh one is listed, not stale', JSON.stringify(two));
+  ok(await page.locator('[data-batch-apply]').isEnabled() && await card.getAttribute('data-batch-stale') === null, 'MW.1546 (c): Apply is on');
+  await page.click('[data-batch-apply]');
+  await card.waitFor({ state: 'detached', timeout: 30000 });
+  ok(!('notice' in (await val('walls_list', { level }))), 'MW.1546 (c): Apply works and nothing is announced');
+  await val('undo', {});
+  // a preview the person discards is never announced
+  await val('ifc_batch', { steps: [steps[0]], preview: true });
+  await card.waitFor();
   await page.click('[data-batch-discard]');
+  await val('element_set', { guid: south, attribute: 'Name', value: 'South wall' });
+  ok(!('notice' in (await val('walls_list', { level }))), 'MW.1546: a discarded preview is not announced');
 
   console.log('== a refused step');
   await val('ifc_batch', { preview: true, steps: [steps[0], { tool: 'opening_add', args: { wall: 'AAAAAAAAAAAAAAAAAAAAAA', kind: 'door' } }] });
@@ -303,7 +335,7 @@ try {
   await page.screenshot({ path: path.join(REPO, 'tmp/mw768-fail.png') }).catch(() => {});
 } finally {
   const heard = problems.length;
-  for (let i = problems.length - 1; i >= 0; i--) if (/status of 429 .*\/api\/(account\/library-session|library\/connect-auto)/.test(problems[i])) problems.splice(i, 1);
+  for (let i = problems.length - 1; i >= 0; i--) if (/status of 429 .*\/api\/(account\/library-session|library\/connect-auto|v1\/hardware)/.test(problems[i])) problems.splice(i, 1);
   console.log('     429 rate-limit console lines set aside: ' + (heard - problems.length));
   ok(!problems.length, 'no console errors', problems.slice(0, 5).join(' | '));
   await browser.close();

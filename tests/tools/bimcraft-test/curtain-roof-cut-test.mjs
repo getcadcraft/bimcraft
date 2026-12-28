@@ -3,6 +3,7 @@
 /** MW.494 lane 1: curtain-roof-cut.js — one slope, a ridge over the run, a sliver, an eave. Node only: nice -n 10 timeout 60 node tools/bimcraft-test/curtain-roof-cut-test.mjs */
 import { layoutCurtain, linesAtSpacing } from '../../public_html/assets/apps/bimcraft/dev/curtain/layout.js';
 import { cutCurtain, topLine } from '../../public_html/assets/apps/bimcraft/dev/curtain-roof-cut.js';
+import { parseTop, topProblem, sliceTop, scaleTop, lowerLine, topEligible } from '../../public_html/assets/apps/bimcraft/dev/curtain-top.js';
 let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d !== '' ? ' (' + JSON.stringify(d) + ')' : '')); } };
 const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
@@ -56,6 +57,24 @@ const run = (L, under, h, len, breaks) => cutCurtain(L, topLine(under, 0, len, h
   const top = r3.panes.find((p) => p.from.length > 1);
   ok(top && near(top.area, 3000 * (2060 - 1025), 1), 'joined pane covers the neighbour and the sliver');
   ok(!r3.horizontals.some((m) => near(m.a[1], 2000)), 'the mullion between them is dropped');
+}
+// 6. MW.1408: a typed top profile
+{
+  const gable = [[0, 3000], [3000, 4500], [6000, 3000]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  ok(topProblem(gable, 6000) === '', 'a gable profile is accepted');
+  ok(topProblem([[0, 3000]], 6000) === 'model.err.cw.top.few', 'one point refused');
+  ok(topProblem([[0, 3000], [7000, 3000]], 6000) === 'model.err.cw.top.past', 'a distance past the end refused');
+  ok(topProblem([[0, 3000], [6000, 0]], 6000) === 'model.err.cw.top.height', 'height 0 refused');
+  ok(topProblem([[0, 3000], [0, 4000]], 6000) === 'model.err.cw.top.order', 'two points at one distance refused');
+  ok(same(parseTop(JSON.stringify(gable)), gable) && parseTop('-') === null && parseTop('[[0,1]]') === null && parseTop('x') === null, 'stored text round trip; junk is no profile');
+  ok(same(sliceTop(gable, 0, 3000), [[0, 3000], [3000, 4500]]) && same(sliceTop(gable, 3000, 6000), [[0, 4500], [3000, 3000]]), 'split: each half keeps its slope');
+  ok(same(sliceTop(gable, 1000, 6000), [[0, 3500], [2000, 4500], [5000, 3000]]), 'trim at the start: a point at the cut');
+  ok(same(sliceTop(gable, -1000, 7000), [[0, 3000], [1000, 3000], [4000, 4500], [7000, 3000], [8000, 3000]]), 'lengthened: the new parts run level');
+  ok(same(scaleTop(gable, 2), [[0, 3000], [6000, 4500], [12000, 3000]]), 'scaled along the system, heights kept');
+  const low = lowerLine(gable, [[0, 4000], [6000, 4000]]);
+  ok(low.length === 5 && near(low[1][0], 2000) && near(low[1][1], 4000) && near(low[2][1], 4000) && near(low[3][0], 4000), 'the lower of two lines, with a point where they cross', low);
+  const F = { y: [0, 0, 1] }, o = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  ok(topEligible({ source: 'line', outline: o, frame: F }) === '' && topEligible({ source: 'face', outline: o, frame: F }) === 'face' && topEligible({ source: 'line', bulge: 0.2, outline: o, frame: F }) === 'arc' && topEligible({ source: 'line', outline: o.slice(0, 3), frame: F }) === 'shape', 'which systems take one');
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -23,13 +23,14 @@
 import { routeNetwork } from './network.js';
 import { route, legsOf, lengthOf, hitsObstacle } from './route.js';
 import { arcOf } from './gravity.js';
+import { shaped, boxesOfLeg } from './bearings.js';
 
 const G = 9.80665;
 /** The boxes of runs' straight legs as obstacles. `snap` (mm) rounds every face outwards to a multiple of it: the router's grid has a line at every
  *  face, so a handful of pipes side by side would otherwise make a grid too fine to search (9 s → minutes). */
-export const boxesOfRuns = (runs, extra = 0, snap = 0) => runs.flatMap((r) => legsOf(r.points).map((l) => {
+export const boxesOfRuns = (runs, extra = 0, snap = 0) => runs.flatMap((r) => legsOf(r.points).flatMap((l) => {
   const h = (r.od || 20) / 2 + extra, lo = (v) => (snap ? Math.floor(v / snap) * snap : v), hi = (v) => (snap ? Math.ceil(v / snap) * snap : v);
-  return { min: [0, 1, 2].map((k) => lo(Math.min(l.a[k], l.b[k]) - h)), max: [0, 1, 2].map((k) => hi(Math.max(l.a[k], l.b[k]) + h)) };
+  return boxesOfLeg(l.a, l.b, h).map((b) => ({ min: b.min.map(lo), max: b.max.map(hi) }));   // a 45 degree leg: a row of small boxes along it
 }));
 /** A hot connector next to a cold one (a fixture family with a cold connector only): offset mm along X, a drafting default. */
 export const hotFrom = (p, offset = 100) => [p[0] + offset, p[1], p[2]];
@@ -49,7 +50,9 @@ function returnLine(opt, runs, obstacles, entries, R) {
   for (const host of hosts) {
     const legs = legsOf(host.points);
     for (let i = legs.length - 1; i >= 0; i--) {
-      const l = legs[i], ax = 'xyz'.indexOf(l.axis), margin = Math.max(75, 3 * Math.max(host.od, sz.od));
+      const l = legs[i];
+      if (l.axis === 'd') continue;   // the return line tees off a leg along X, Y or Z
+      const ax = 'xyz'.indexOf(l.axis), margin = Math.max(75, 3 * Math.max(host.od, sz.od));
       if (l.len < 2 * margin) continue;
       for (const back of [margin, l.len / 2]) {
         const p = l.b.map((v, k) => v - (l.b[k] - l.a[k]) / l.len * back);
@@ -66,7 +69,8 @@ function returnLine(opt, runs, obstacles, entries, R) {
           const boxes = supply.flatMap((x) => boxesOfRuns([{ points: [x.a, x.b], od: x.r.od }]));
           const coarse = boxesOfRuns(runs, 0, opt.snap || 0).filter((b) => !near(b, p) && !near(b, to.p));
           const close = boxes.filter((b) => (near(b, p) || near(b, to.p)) && !to.p.every((v, k) => v >= b.min[k] - clear && v <= b.max[k] + clear));
-          const found = route({ from: { p, out }, to: { p: to.p, out: to.out }, obstacles: [...obstacles, ...coarse, ...close], od: sz.od, clearance: clear, lead: 100, maxNodes: 3000000 });
+          const found = route({ from: { p, out }, to: { p: to.p, out: to.out }, obstacles: [...obstacles, ...coarse, ...close], od: sz.od, clearance: clear, lead: 100, maxNodes: 3000000,
+            runs: (opt.loopBearings || opt.bearings)?.runs, turns: (opt.loopBearings || opt.bearings)?.turns, radius: opt.bearings?.radius?.(sz) });
           if (!found.ok) { error = found.error; continue; }
           const run = { role: 'loop', points: found.points, size: sz.key, od: sz.od, id: sz.id, units: 0, flow: 0, terminal: null, system: opt.loopSystem || 'hwr' };
           if (opt.loop.check && !opt.loop.check([...runs, run])) { error = 'no-route'; continue; }
@@ -96,6 +100,7 @@ export function planWater(opt) {
     source: { p: opt.source.p, out: opt.source.out, ...(opt.source.section ? { section: opt.source.section } : {}) }, pipe: true, clearance: opt.clearance ?? 25,
     terminals: fixtures.map((f) => ({ id: f.id, p: f.p, out: f.out, flow: f.units, section: sec(sizeBy(f.units) || R.sizes[R.sizes.length - 1]) })),
     obstacles, sizeFor, levels: opt.levels, zones: opt.zones && opt.zones.length ? opt.zones : undefined,
+    runs: opt.bearings?.runs, turns: opt.bearings?.turns, elbowRadius: opt.bearings?.radius,
   });
   if (!net.ok) return { ok: false, runs: [], paths: [], worst: null, failed: net.failed, notes, loop: null, schedule: [] };
   for (const f of net.failed) failed.push(f);
@@ -106,13 +111,15 @@ export function planWater(opt) {
   const byTerm = new Map(fixtures.map((f) => [f.id, f]));
   const K = R.K || {}, C = R.C ?? 130;
   const loss = (r, len) => R.friction(r.flow, r.id / 1000, C) * len / 1000;   // Pa
-  const bendsOf = (pts) => Math.max(0, legsOf(pts).length - 1);
+  // elbows along a line, counted as 90 degree elbows: a 45 loses 16 fT against a 90's 20 fT (Crane TP-410), so it counts 0.8
+  const weight = (a, b, c) => { const u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => c[k] - b[k]); const cos = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1); return cos > 0.6 && cos < 0.8 ? 0.8 : 1; };
+  const bendsOf = (pts) => { const legs = legsOf(pts); let n = 0; for (let i = 1; i < legs.length; i++) n += weight(legs[i - 1].a, legs[i - 1].b, legs[i].b); return n; };
   const paths = [];
   const pieceStart = []; { let a = 0; for (const r of mainRuns) { pieceStart.push(a); a += lengthOf(r.points); } }
   const upTo = (s) => {   // friction, bends and reducers along the main up to arc s
     let fr = 0, bends = 0, red = 0, len = 0;
     mainRuns.forEach((r, k) => { const L = lengthOf(r.points), take = Math.max(0, Math.min(L, s - pieceStart[k])); if (take > 0) { fr += loss(r, take); len += take; } if (k && s > pieceStart[k]) red++; });
-    const cut = main.points; let acc = 0; for (let i = 1; i < cut.length - 1; i++) { acc += Math.hypot(cut[i][0] - cut[i - 1][0], cut[i][1] - cut[i - 1][1], cut[i][2] - cut[i - 1][2]); if (acc < s) bends++; }
+    const cut = main.points; let acc = 0; for (let i = 1; i < cut.length - 1; i++) { acc += Math.hypot(cut[i][0] - cut[i - 1][0], cut[i][1] - cut[i - 1][1], cut[i][2] - cut[i - 1][2]); if (acc < s) bends += weight(cut[i - 1], cut[i], cut[i + 1]); }
     return { fr, bends, red, len };
   };
   const zAtMainArc = (s) => { let acc = 0; const P = main.points; for (let i = 1; i < P.length; i++) { const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]); if (acc + L >= s - 1e-9) return P[i - 1][2] + (P[i][2] - P[i - 1][2]) * (L ? (s - acc) / L : 0); acc += L; } return P[P.length - 1][2]; };

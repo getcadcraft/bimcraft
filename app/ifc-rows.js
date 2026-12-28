@@ -41,7 +41,7 @@ const refsIn = (s) => (s.includes('#') ? (s.replace(/'(?:[^']|'')*'/g, '').match
 function headerText(b) {
   const s = dec.decode(b.subarray(0, Math.min(b.length, 1 << 20)));
   const m = /\bHEADER\s*;([\s\S]*?)\bENDSEC\s*;/.exec(s);
-  return m ? m[1].trim() : '';
+  return m ? m[1].replace(/^\/\* CadCraft-Checksum: sha256 [0-9a-f]{64} \*\/\r?\n/gm, '').trim() : '';   // MW.1726: an old checksum is never carried into a new file
 }
 
 export function modelTables(bytes) {

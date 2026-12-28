@@ -28,7 +28,7 @@ import { params, evalBsdf, sampleBsdf, frDielectric, emitted, CAT } from './pt-b
 import { anisoAlphas } from './pt-ggx.js';
 import { makeLights } from './pt-lights.js';
 import { cameraRay } from './pt-camera.js';
-import { makeMedia, VOL, hgPhase, hgSampleCos } from './pt-volume.js';
+import { makeMedia, VOL, hgPhase, hgSampleCos, BODY_FOG_G } from './pt-volume.js';
 import { CAUS, readCaustic } from './pt-caustic.js';
 import { sceneFromV2, sceneHit } from '../compute/bvh-scene.js';
 import { traverseWide, newStack } from '../compute/bvh-wide.js';
@@ -179,7 +179,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     }
     S.mat = matOf(hr.slot, hr.inst);
     const mo = S.mat * MAT_FLOATS;
-    if (mats[mo + 66] !== MAPPING.UV || (mats[mo + 15] & MAT_FLAG.NORMAL_TEX)) texSurface(o, a, mo, b1, b2, hr.inst, pathIx, s, k);
+    if (mats[mo + 66] !== MAPPING.UV || (mats[mo + 15] & MAT_FLAG.NORMAL_TEX) || mats[mo + 72] !== 0 || mats[mo + 73] !== 0 || mats[mo + 74] !== 0) texSurface(o, a, mo, b1, b2, hr.inst, pathIx, s, k);
     const li = attrU[a + 15];
     S.light = hr.inst < 0 || li !== 0xffffffff ? (li === 0xffffffff ? -1 : li) : -1;
     return S;
@@ -197,9 +197,10 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
   function texSurface(o, a, mo, b1, b2, instSlot, pathIx, s, k) {
     const mapping = mats[mo + 66], flags = mats[mo + 15];
     const e1x = tris[o + 4], e1y = tris[o + 5], e1z = tris[o + 6], e2x = tris[o + 8], e2y = tris[o + 9], e2z = tris[o + 10];
-    let haveFrame = false;
+    let haveFrame = false, su = 1, sv = 1;   // MW.1585: the inverse stretch along the u and v directions
     if (mapping === MAPPING.BOX || mapping === MAPPING.TRIPLANAR) {
-      for (let c = 0; c < 3; c++) pm[c] = tris[o + c] + b1 * tris[o + 4 + c] + b2 * tris[o + 8 + c];   // the mesh's own space
+      // the mesh's own space, divided by the stretch (the normal that picks the side is left as it is)
+      for (let c = 0; c < 3; c++) pm[c] = (tris[o + c] + b1 * tris[o + 4 + c] + b2 * tris[o + 8 + c]) * (1 + mats[mo + 72 + c]);
       gm[0] = e1y * e2z - e1z * e2y; gm[1] = e1z * e2x - e1x * e2z; gm[2] = e1x * e2y - e1y * e2x;
       const gl = Math.hypot(gm[0], gm[1], gm[2]), ax0 = gl > 0 ? Math.abs(gm[0]) / gl : 0, ay0 = gl > 0 ? Math.abs(gm[1]) / gl : 0, az0 = gl > 0 ? Math.abs(gm[2]) / gl : 1;
       let ax;
@@ -211,6 +212,10 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
       }
       project(ax);
       haveFrame = true;
+      for (let c = 0; c < 3; c++) { if (dpu[c]) su = 1 + mats[mo + 72 + c]; if (dpv[c]) sv = 1 + mats[mo + 72 + c]; }
+    } else if (mapping === MAPPING.UV) {
+      su = 1 + mats[mo + 72]; sv = 1 + mats[mo + 73];
+      S.uv[0] *= su; S.uv[1] *= sv;
     }
     if (!(flags & MAT_FLAG.NORMAL_TEX)) return;
     if (!haveFrame) {
@@ -225,7 +230,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     const t = texLookup(mats[mo + 64], S.uv[0] * mats[mo + 17], S.uv[1] * mats[mo + 18]), str = mats[mo + 68];
     let x = Math.min(1, Math.max(-1, (255 * t[0] - 128) / 127)), y = Math.min(1, Math.max(-1, (255 * t[1] - 128) / 127));
     const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
-    x *= str; y *= str;
+    x *= str * su; y *= str * sv;   // MW.1585: the slope along a stretched direction is that much gentler
     const n = S.ns, d = n[0] * tw[0] + n[1] * tw[1] + n[2] * tw[2];
     let Tx = tw[0] - n[0] * d, Ty = tw[1] - n[1] * d, Tz = tw[2] - n[2] * d;
     const tl = Math.hypot(Tx, Ty, Tz);
@@ -298,7 +303,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
   // ---- one sample of one pixel ----
   const ro = [0, 0, 0], rd = [0, 0, 0], wo = [0, 0, 0], woL = [0, 0, 0], wiL = [0, 0, 0], nd = [0, 0, 0], so = [0, 0, 0], n = [0, 0, 0];
   const tB = [0, 0, 0], bB = [0, 0, 0], tmp = new Float64Array(8), bs = new Float64Array(9), env = [0, 0, 0], att = [1, 1, 1];
-  const hit = { t: 0, slot: -1, inst: -1, u: 0, v: 0 };
+  const hit = { t: 0, slot: -1, inst: -1, u: 0, v: 0 }, thickHit = { t: 0, slot: -1, inst: -1, u: 0, v: 0 };
   const mis = (a, b) => (a * a) / (a * a + b * b);
   const local = (v, out) => {
     out[0] = v[0] * tB[0] + v[1] * tB[1] + v[2] * tB[2];
@@ -347,6 +352,22 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
       // RN.7: a medium collision before the surface (or the sky) ends the segment there
       let evented = false;
       if (media) { vpx = px; vpy = py; vs = s; vd = depth; vk = 0; evented = media.event(ro, rd, got ? hit.t : INF, rndV, MV); }
+      // fog inside a body: a ray that will leave a scattering body through its wall may be scattered on the way (the body's own
+      // uniform medium; its tint absorbs over the same distance). The fog's color is the albedo; it scatters mostly forward
+      // (Henyey–Greenstein, BODY_FOG_G, as haze and smoke do), so a lamp behind shows a soft halo.
+      if (got) {
+        const fm = P[matOf(hit.slot, hit.inst)];
+        if (fm.fogS > 0 && !fm.thin) {
+          const fs = surface(ro, rd, hit, curPix, s, depth);
+          if (fs.ng[0] * rd[0] + fs.ng[1] * rd[1] + fs.ng[2] * rd[2] > 0) {
+            const tf = -Math.log(1 - sample(mask, px, py, s, VOL.DIM0 + VOL.STRIDE * depth + VOL.STRIDE - 1)) / fm.fogS;
+            if (tf < (evented ? MV.t : hit.t)) {
+              evented = true; MV.t = tf; MV.g = BODY_FOG_G;
+              for (let k = 0; k < 3; k++) MV.albedo[k] = fm.fogCol[k] * Math.exp(-fm.mut[k] * tf);
+            }
+          }
+        }
+      }
       if (nLights && LT.lampHit(ro, rd, evented ? MV.t : got ? hit.t : INF, LH)) {
         const wgt = delta ? 1 : mis(prevPdf, LT.pickProb(LH.i, prevP) * LT.pdf(LH.i, prevP, rd, LH.t));
         if (!(CB && delta && sawND && !specBefore)) add(beta[0] * LH.L[0] * wgt, beta[1] * LH.L[1] * wgt, beta[2] * LH.L[2] * wgt, groupOf(LH.i), scat);
@@ -369,7 +390,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
             const tEndm = LS.dist >= INF ? INF : LS.dist - epsm;
             if (tEndm > 0 && transmit(xp, LS.wi, tEndm, att)) {
               sk = 0;
-              const Tm = media.transmit(xp, LS.wi, tEndm, rndS);
+              const Tm = media ? media.transmit(xp, LS.wi, tEndm, rndS) : 1;
               const pl = pkm.prob * LS.pdf, wgt = mis(pl, ph), k0 = (ph * Tm * wgt) / pl;
               if (Tm > 0) add(beta[0] * att[0] * LS.L[0] * k0, beta[1] * att[1] * LS.L[1] * k0, beta[2] * att[2] * LS.L[2] * k0, groupOf(pkm.i), scat + 1);
             }
@@ -451,9 +472,32 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
         if (lit) AX[EL.IDS * 4] = raw === GROUND_OBJ ? -1 : raw + 1; if (lit) { AX[EL.IDS * 4 + 1] = sp.mat + 1; AX[EL.IDS * 4 + 2] = hit.inst >= 0 ? 1 : 0; AX[EL.IDS * 4 + 3] = 1; }
       }
       // (origins are offset along the geometric normal, to the side each new ray leaves from)
-      // NEE
+      // NEE. A glowing material: half the time the light is looked for behind the body instead (each then counts twice).
       const pk0 = nLights ? LT.pick(sp.p, sample(mask, px, py, s, dim + DIMS.LIGHT_PICK)) : null;
-      if (pk0 && pk0.i >= 0) {
+      let thick = -1;
+      if (p.glow > 0 && front && !(p.trans > 0)) {
+        for (let k = 0; k < 3; k++) { so[k] = sp.p[k] - sp.ng[k] * eps; wiL[k] = -sp.ng[k]; }
+        if (trace(so, wiL, INF, thickHit)) thick = thickHit.t + eps;
+      }
+      const back = thick >= 0 && sample(mask, px, py, s, VOL.DIM0 + VOL.STRIDE * depth + VOL.STRIDE - 2) < 0.5;
+      const half = thick >= 0 ? 2 : 1;
+      if (back && pk0 && pk0.i >= 0) {
+        for (let k = 0; k < 3; k++) xp[k] = sp.p[k] - sp.ng[k] * (thick + eps);
+        if (LT.sample(pk0.i, xp, sample(mask, px, py, s, dim + DIMS.LIGHT_U), sample(mask, px, py, s, dim + DIMS.LIGHT_V), pk0.u, LS)) {
+          const cb = -(sp.ng[0] * LS.wi[0] + sp.ng[1] * LS.wi[1] + sp.ng[2] * LS.wi[2]);
+          if (cb > 0 && (LS.L[0] > 0 || LS.L[1] > 0 || LS.L[2] > 0)) {
+            att[0] = att[1] = att[2] = 1;
+            const tEnd = LS.dist >= INF ? INF : LS.dist - eps;
+            if (tEnd > 0 && transmit(xp, LS.wi, tEnd, att)) {
+              if (media) { vpx = px; vpy = py; vs = s; vd = depth; sk = 0; const Tm = media.transmit(xp, LS.wi, tEnd, rndS); att[0] *= Tm; att[1] *= Tm; att[2] *= Tm; }
+              const k0 = (half * p.glow * Math.exp(-thick / p.glowD) * cb) / (Math.PI * pk0.prob * LS.pdf);
+              if (lit && scat === 0) { cat = CAT.DIFFUSE; ratio[0] = ratio[1] = ratio[2] = 1; }
+              add(beta[0] * p.base[0] * att[0] * LS.L[0] * k0, beta[1] * p.base[1] * att[1] * LS.L[1] * k0, beta[2] * p.base[2] * att[2] * LS.L[2] * k0, groupOf(pk0.i), scat + 1);
+            }
+          }
+        }
+      }
+      if (!back && pk0 && pk0.i >= 0) {
         const li = pk0.i, pick = pk0.prob;
         if (LT.sample(li, sp.p, sample(mask, px, py, s, dim + DIMS.LIGHT_U), sample(mask, px, py, s, dim + DIMS.LIGHT_V), pk0.u, LS)) {
           if (li === envIndex && aoK < 1) { LS.L[0] *= aoK; LS.L[1] *= aoK; LS.L[2] *= aoK; }   // MW.633: the occlusion map darkens the light from the sky only
@@ -465,7 +509,7 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
           if ((tmp[3] > 0 || tmp[4] > 0 || tmp[5] > 0) && (LS.L[0] > 0 || LS.L[1] > 0 || LS.L[2] > 0)) {
             const g = sp.ng[0] * LS.wi[0] + sp.ng[1] * LS.wi[1] + sp.ng[2] * LS.wi[2] >= 0 ? eps : -eps;
             for (let k = 0; k < 3; k++) so[k] = sp.p[k] + sp.ng[k] * g;
-            att[0] = att[1] = att[2] = 1;
+            att[0] = att[1] = att[2] = half;
             // the segment ends short of the light by the origin's own offset (an emissive triangle is geometry: never shadow itself)
             const tEnd = LS.dist >= INF ? INF : LS.dist - ((so[0] - sp.p[0]) * LS.wi[0] + (so[1] - sp.p[1]) * LS.wi[1] + (so[2] - sp.p[2]) * LS.wi[2]) - eps;
             if (tEnd > 0 && transmit(so, LS.wi, tEnd, att)) {
@@ -625,7 +669,9 @@ export function makeTracer(pk, { mask, caustics = true, measure = false }) {
     }
     return STRIDE ? Object.assign(accum, { aux }) : accum;
   }
-  return { render, radiance, trace, transmit, lightTrace, suppressed: SUP, caustics: !!CB, w, h, counts: { tris: nTri, nodes: hu[3], instances: hu[62], lights: nLights }, R };
+  /** MW.1585 (tests): the surface the first hit of a ray shades (mapping, stretch and normal map applied), or null. */
+  const surfaceAt = (ro, rd) => { const h = { t: 0, slot: -1, inst: -1, u: 0, v: 0 }; return trace(ro, rd, 1e30, h) ? surface(ro, rd, h) : null; };
+  return { render, radiance, trace, surfaceAt, transmit, lightTrace, suppressed: SUP, caustics: !!CB, w, h, counts: { tris: nTri, nodes: hu[3], instances: hu[62], lights: nLights }, R };
 }
 
 export function toBytes(accum, w, h, exposure = 0, wb = null) {

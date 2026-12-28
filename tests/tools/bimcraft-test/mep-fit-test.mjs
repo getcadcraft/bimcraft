@@ -283,6 +283,73 @@ export async function mepFitMode({ APP, ROOT, WebIFC, IfcModel, quiet, args = []
     ok(!RL.error && rp.length === 1 && rp[0].double && rp[0].form === 'wye', 'and its runs lay out as one Double wye', RL.error || JSON.stringify(rp.map((p) => [p.double, p.form])));
   }
 
+  // ============================================================================================ MW.1162 the double fixture fitting
+  console.log('== MW.1162 two branches that ask for a fixture fitting: one double fixture fitting');
+  {
+    const pvc = (guid, size, points, extra = {}) => ({ guid, kind: 'pipe', system: 'san', mat: 'pvc', cls: '40', size, points, ...extra });
+    const fx = { junction: 'fixture' };
+    const stack = pvc('stack', '4', [[0, 0, 0], [0, 0, 3000]]);
+    const left = (e = fx, size = '2') => pvc('left', size, [[-1500, 0, 1500], [0, 0, 1500]], e);
+    const right = (e = fx, size = '2') => pvc('right', size, [[1500, 0, 1500], [0, 0, 1500]], e);
+    const tees = (L) => [...L.runs.values()].flatMap((x) => x.parts).filter((p) => p.kind === 'tee');
+    const T0 = tees(lay([stack, left({}), right({})]))[0];
+    let L = lay([stack, left(), right()]), t = tees(L)[0];
+    const near = (a, b) => Math.abs(a - b) < 1e-6, same = (a, b) => a.every((x, i) => near(x, b[i]));
+    ok(!L.error && t.form === 'fixture' && t.double && !t.fixWhy, 'both ask, on a drain stack: the form is fixture', L.error || JSON.stringify(t));
+    const R = M.fixtureSweep(t.branchSec.w, t.mb);
+    ok(near(R, Math.min(t.branchSec.w, t.mb)) && near(t.ext, R) && t.down === -1 && near(t.m, T0.m) && near(t.mb, T0.mb), 'sizes by the rule: above and arms as the double tee, below longer by the sweep radius', JSON.stringify([R, t.ext, t.m, T0.m]));
+    ok(t.ports.length === 4 && near(t.ports[0].p[2], 1500 - t.m - R) && near(t.ports[1].p[2], 1500 + t.m) && same(t.ports[2].p, T0.ports[2].p) && same(t.ports[3].p, T0.ports[3].p), 'four ports: the lower one further down, the arms where the tee has them', JSON.stringify(t.ports.map((q) => q.p)));
+    const segs = L.runs.get('stack').parts.filter((p) => p.kind === 'segment');
+    ok(near(segs[0].b[2], 1500 - t.m - R) && near(segs[1].a[2], 1500 + t.m), 'the stack is cut to fit it');
+    L = lay([pvc('stack', '4', [[0, 0, 3000], [0, 0, 0]]), left(), right()]); t = tees(L)[0];
+    ok(!L.error && t.down === 1 && near(t.ports[1].p[2], 1500 - t.m - t.ext), 'a stack drawn top down: still longer below', L.error);
+    L = lay([stack, left(), right({})]); t = tees(L)[0];
+    ok(!L.error && t.double && !t.form && t.fixWhy === 'mep.join.why.one' && L.runs.get('left').fixWhy === 'mep.join.why.one', 'one branch only: a double tee, and the reason', L.error || JSON.stringify(t.fixWhy));
+    L = lay([stack, left()]); t = tees(L)[0];
+    ok(!L.error && !t.form && t.fixWhy === 'mep.join.why.one', 'a single branch: a tee, and the reason');
+    const flat = pvc('stack', '4', [[0, 0, 0], [6000, 0, 0]]);
+    L = lay([flat, pvc('a', '2', [[3000, 1500, 0], [3000, 0, 0]], fx), pvc('b', '2', [[3000, -1500, 0], [3000, 0, 0]], fx)]); t = tees(L)[0];
+    ok(!L.error && t.double && !t.form && t.fixWhy === 'mep.join.why.flat', 'on a horizontal pipe: a double tee, and the reason', L.error || JSON.stringify(t));
+    const water = (r) => ({ ...r, system: 'cw', mat: 'copper', cls: 'L', size: r.guid === 'stack' ? '1' : '3/4' });
+    L = lay([water(stack), water(left()), water(right())]); t = tees(L)[0];
+    ok(!L.error && t.double && !t.form && t.fixWhy === 'mep.join.why.system', 'a pressure system: a double tee, and the reason', L.error || JSON.stringify(t));
+    ok(M.doubleKey('fixture', 'san') === 'fix2' && M.doubleKey('', 'san') === 'tee2.drain', 'its word key is fix2');
+
+    // the model: names, set, schedule, spools, piping file, reopen
+    const { ed, w } = await build([stack, left(), right()].map(({ guid, ...r }) => r));
+    const fitOf = (wr) => M.readRuns(wr).flatMap((r) => r.parts).filter((id) => wr.readPset(id, 'CadCraft_MepFitting'));
+    const F = fitOf(w), ps = F.length ? w.readPset(F[0], 'CadCraft_MepFitting') : null, name = F.length ? w.api.GetLine(w.mid, F[0], false).Name.value : '';
+    ok(F.length === 1 && name.startsWith('Double fixture fitting') && ps.Double && ps.Form === 'fixture' && ps.Branch2Size, 'IFC: one fitting named Double fixture fitting, Form fixture', name + ' ' + JSON.stringify(ps));
+    let S = M.runSchedules(w).fittings;
+    ok(S.length === 1 && S[0].what === 'fix2' && S[0].n === 1, 'schedule: 1 double fixture fitting and no tee', JSON.stringify(S));
+    const e2 = await quiet(IfcModel.create)(WebIFC, null); await quiet((b) => e2.load(b))(ed.save());
+    const ed2 = new IfcEditor(WebIFC, e2), w2 = new ModelWriter(WebIFC, ed2.api, ed2.mid);
+    const runs = M.readRuns(w2), L2 = M.planLayout(runs.map((r) => ({ ...r })));
+    ok(runs.filter((r) => r.junction === 'fixture').length === 2 && w2.readPset(fitOf(w2)[0], 'CadCraft_MepFitting').Form === 'fixture' && tees(L2)[0].form === 'fixture', 'saved and reopened: the same part');
+    const P = await import(path.join(APP, 'mep/pcf-bim.js')), PCF = await import(path.join(APP, 'interop/pcf.js'));
+    const X = P.exportPcf(runs);
+    ok((X.text.match(/^CROSS$/gm) || []).length === 1 && /^ +FORM FIXTURE/m.test(X.text), 'piping file: one CROSS with its form');
+    const I = P.importPcf(PCF.readPcf(X.text)), BL = lay(I.runs.map((r, i) => ({ ...r, guid: 'r' + i })));
+    ok(!BL.error && tees(BL).length === 1 && tees(BL)[0].form === 'fixture', 'the piping file read back gives the fixture fitting', BL.error || JSON.stringify(I.runs.map((r) => [r.system, r.junction, r.points])));
+    const SP = await import(path.join(APP, 'mep/spools.js'));
+    const sr = runs.find((r) => r.size === '4'), lp = L2.runs.get(sr.guid).parts;
+    const sheet = SP.spoolSheet(sr, M.sectionOf(sr), lp, [{ id: 'S1', index: 1, parts: lp.map((q, i) => i), s0: 0, s1: 3000, length: 3000 }], 'S1');
+    ok(sheet.fittings.length === 1 && sheet.fittings[0].word === 'fix2', 'spool sheet: it is listed as the fixture fitting', JSON.stringify(sheet.fittings));
+    // taking the choice back gives the double sanitary tee again
+    const lg = runs.find((r) => r.junction === 'fixture').guid;
+    ed2.modelChange(M.changeRun(lg, { junction: null }), { label: 'run' });
+    const w3 = new ModelWriter(WebIFC, ed2.api, ed2.mid), F3 = fitOf(w3), p3 = w3.readPset(F3[0], 'CadCraft_MepFitting');
+    ok(M.readRuns(w3).filter((r) => r.junction === 'fixture').length === 1 && p3.Form === 'tee' && w3.api.GetLine(w3.mid, F3[0], false).Name.value.startsWith('Double sanitary tee'), 'one choice taken back: a double sanitary tee again', JSON.stringify(p3));
+    // a pipe spec with a fittings table gives the lengths above and along the arms
+    const PS = await import(path.join(APP, 'mep/pipe-specs.js'));
+    const sp = PS.cleanSpec({ name: 'Fix table', sizes: [{ name: 'S4', od: 114, wall: 3, teeRun: 130, teeBranch: 140 }, { name: 'S2', od: 60, wall: 3 }], pairs: [{ from: 'S4', to: 'S2', run: 90, branch: 120 }] }).spec;
+    PS.setModelSpecs([sp]);
+    const tab = (guid, size, points, e) => ({ guid, kind: 'pipe', system: 'san', mat: PS.specMaterial(sp.id), cls: 'spec', size, points, ...e });
+    L = lay([tab('stack', 'S4', [[0, 0, 0], [0, 0, 3000]]), tab('left', 'S2', [[-1500, 0, 1500], [0, 0, 1500]], fx), tab('right', 'S2', [[1500, 0, 1500], [0, 0, 1500]], fx)]); t = tees(L)[0];
+    ok(!L.error && t.form === 'fixture' && t.fit?.by === 'spec' && near(t.m, 90) && near(t.mb, 120) && near(t.ext, 60), 'with a table row: run 90, arms 120 from the table; below longer by the 60 mm branch diameter', L.error || JSON.stringify([t.fit, t.m, t.mb, t.ext]));
+    PS.setModelSpecs([]);
+  }
+
   // ============================================================================================ MW.1052 a branch ending on a duct's top or bottom face is a tap
   console.log('== MW.1052 taps on the top or bottom face of a duct');
   {

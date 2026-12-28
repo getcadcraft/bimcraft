@@ -113,6 +113,7 @@ import { mountWallShape } from './wall-shape-ui.js';   // 0.9 WT.6 (walls-09): t
 import { mountStairSketch } from './stair-sketch-ui.js';   // 0.8 SU.1055 (bim-08): a stair from a sketch
 import { mountPens } from './pens-ui.js';
 import { mountReportAs } from './report-as.js';
+import { setDictionaryOn } from './classify/dictionary-client.js';   // MW.1463
 import { mountClassify } from './classify-ui.js';   // 0.10 BK.94 (bk-content-10): classification codes
 import { mountVerify } from './verify-ui.js';   // 0.10 BK.64 / BK.49 (bk-r3-checks-10): unverified → checked → field-verified
 import { mountAudit } from './audit-ui.js';
@@ -130,6 +131,7 @@ import { mountModify } from './modify-ui.js';   // 0.8 D8.3 (bim-08): Move, Alig
 import { mountSymbols } from './symbols-ui.js';   // 0.8 GH.3-F/G (gh3sym_PART_3): the symbol palette (electrical, plumbing), lib/symbols
 import { mountGrids } from './model-grids-ui.js';   // 0.6 DF.16 (bim-draw): Build › Grid, Column
 import { mountPlanMeasure } from './model-measure-ui.js';   // 0.9 D9.3: Measure on the plan
+import { mountMeasureList } from './measure-list-ui.js';   // MW.1702
 import { mountRollover } from './rollover-bim.js';   // 0.10 BK.33: rollover information on the plan
 import { mountFloors } from './model-floors-ui.js';   // 0.6 DF.18 (bim-draw): Build › Floor by outline, Ramp
 import { mountPanelFocus } from './panel-focus.js';   // 0.9 FX.55: panel sections close each other; a lock keeps one open
@@ -202,6 +204,7 @@ import { ids as idsOfType, lengthUnitOf } from './ifc-util.js';   // 0.7.1 → 0
 import { distance, ifcDelta, fmtLength, fmtArea, axisSnap, orthoPoint } from './measure.js';
 import { readGeoref, fileToMap, siteLonLat, datumOf, dms, viewerToFile } from './ifc-geo.js';
 import { writeBcf, readBcf, newGuid, toIfcPoint, toIfcDir, fromIfcPoint, fromIfcDir } from './bcf.js';
+import { readViews } from './views-bim.js';   // MW.1214
 import { buildTree, leaves } from './ifc-tree.js';
 import { propertyIndex, colorBy, CATEGORICAL, schemeOf, readScheme, applyScheme } from './ifc-props.js';
 import { compareModels, compareCsv, compareWords } from './ifc-compare.js';
@@ -209,6 +212,7 @@ import { readMspdi, writeMspdi, readCsv, writeCsv, plan as planTasks, ganttSvg }
 import { parseTasks, matchTasks, statusAt, span, templateCsv, dayText, groupsOf, inGroup, groupKeys, groupState } from './ifc-4d.js';
 import { find, cleanSets, suggestions, OPS, SETS_KEY } from './ifc-find.js';
 import { elementsOf, clashes } from './clash.js';
+import { mountClearance } from './mep/clearance-ui.js';   // s-3357: service clearances
 import { mountStructure } from './mep/structure-ui.js';   // 0.7 LC.9 (mep-07): MEP against the structure in the Clash check
 import { mountAutoroute } from './mep/autoroute-ui.js';   // 0.10 MEP.1 (#1556): route ducts from an outlet to its terminals, under the MEP × structure section
 import { mountClashFix } from './clashfix-bim.js';   // 0.9 EG.42 (clash-assistants-09): one assistant per discipline to settle clashes
@@ -259,6 +263,7 @@ import { mountMachineCard } from './compute-bim.js';   // 0.7 CU.1: Settings ›
 import { mountSidePanels } from './side-panels-ui.js';
 import { mountQuery } from './query-ui.js';   // 0.14 MW.365: the typed query
 import { mountDesignChecks } from './design-checks-ui.js';   // 0.12 DOME.22: the Design checks tab
+import { mountShellMark } from './outside-shell-ui.js';   // 0.16 MW.1586
 import { designProblems, DESIGN_SOURCE_ID } from './design-problems.js';   // 0.12 DOME.23: the same findings in the top bar's Problems flag
 import { onDesignChange } from './design-hook.js';
 import { rules as designRules } from './rules-hook.js';
@@ -285,13 +290,17 @@ import { mountSettingsFiles } from './settings-files-ui.js';
 import { mountNewBuilding } from './new-building-ui.js';
 import { mountHowWork, showModel } from './how-work.js';
 import { mountLibraryDrop } from './library-drop-ui.js';
-import { safe as safeGfx, setStored as setSafeStored, withoutWord } from './gfx-safe.js';   // MW.1058
+import { safe as safeGfx, setStored as setSafeStored, withoutWord, sg as safeSg } from './gfx-safe.js';   // MW.1058
+import { showChip, settingsSwitch, logOn, logLine } from './safe-gfx.js';   // MW.1618: the note, Drawn with and the log line
 import { setSkipPixels } from './view-motion.js';   // MW.963
 import { mountFoldersIfcx } from './folders-ifcx-ui.js';
 import { mountTreeAccess } from './tree-access-ui.js';
 import { mountChecksPanels } from './checks-panels-ui.js';
 import { mountColorBy } from './color-ui.js';
 import { mountFederation } from './federation-ui.js';
+import { mountModelTabs } from './model-tabs-ui.js';   // MW.1683: a project as several tabs
+import { mountPlaces } from './places-ui.js';   // typed and kept places of added models and point clouds
+import { mountMultiTree } from './multi-tree.js';   // one tree and level list for several models
 import { mountEditingAddons } from './editing-addons-ui.js';
 import { mountDocumentsPanel } from './documents-ui.js';
 import { mountSection } from './section-ui.js';
@@ -301,7 +310,10 @@ import { mountRenderExport } from './render-export-ui.js';
 import { mountCrsModel } from './crs-model-ui.js';
 import { mountProjectInfo } from './project-info-ui.js';   // 0.13 MW.83
 import { mountResponsibilities } from './responsibilities-ui.js';   // 0.14 MW.406
+import { mountPartyCopy } from './party-ui.js';   // MW.1639
+import { mountShareLink } from './share-ui.js';   // MW.1680
 import { mountDeliverables } from './deliverables-ui.js';   // 0.14 MW.339
+import { mountProjectOverview } from './project-overview-ui.js';   // MW.1638
 import { mountVisAgents } from './vis-agents-ui.js';
 import { mountStructure3d } from './structure-3d-ui.js';   // MW.623
 import { mountStageBar } from './stage-ui.js';
@@ -323,6 +335,7 @@ import { mountWalkWire } from './walk-wire.js';
 import { mountSectionBoxWire } from './section-box-wire.js';
 import { mountSectionPlaneWire } from './section-plane-wire.js';
 import { mountExplode } from './explode-ui.js';   // 0.14 MW.346 exploded view
+import { mountServicesView } from './services-view-ui.js';   // MW.1704 Services view
 import { mountCompareWire } from './compare-wire.js';
 import { mountFederationWire } from './federation-wire.js';
 import { mountColorWire } from './color-wire.js';
@@ -335,6 +348,7 @@ import { mountFourdWire } from './fourd-wire.js';
 import { mountLibraryDropWire } from './library-drop-wire.js';
 import { mountFilesWire2 } from './files-wire-2.js';
 import { mountFilesWire } from './files-wire.js';
+import { mountEmbed, markFrame, isFrame } from './embed-mode.js';   // MW.1214, MW.1673: ?embed=view|edit, BimCraft in a frame of another page
 import { mountSettingsWire } from './settings-wire.js';
 import { setDragSelect, setWheelAlwaysZoom } from './input-mouse.js';   // m-1711: Settings › BimCraft, a left drag on empty plan
 
@@ -342,6 +356,7 @@ import { setDragSelect, setWheelAlwaysZoom } from './input-mouse.js';   // m-171
 const libraryOn = (() => { try { const ed = JSON.parse(document.getElementById('cc-edition')?.textContent || 'null'); return !ed || ed.library !== false; } catch { return true; } })();
 
 const root = document.querySelector('[data-bimcraft]');
+if (root) markFrame();   // MW.1214, MW.1673: before anything draws, so the wrong interface never shows in a frame
 if (root) init(root);
 // Touch screens (0.4 S.8): the first touch marks the app, so CSS gives bigger targets and the walk pad shows
 if (root) root.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') root.classList.add('is-touch'); }, { capture: true, passive: true });
@@ -452,6 +467,7 @@ function init(root) {
     clearTimeout(ST.statusTimer);
     ui.status.textContent = isError && msg ? localizeLengths(msg, getDisplayUnits()) : (msg || '');   // GH.3-A: a refusal's limits in the display unit
     ui.status.classList.toggle('is-error', !!isError);
+    if (isError && msg) window.ccAboutLog?.note(msg, 'error');   // MW.1278: Help > Activity log
     // 2026-11-26 (owner): the "no WebGL" line carries a link to the help topic that explains it (help/3d-view-will-not-start.md). The link opens the
     // help panel; if that is not there it is an ordinary link to the same topic on the site.
     if (isError && msg && String(msg).includes(t('view3d.nowebgl'))) {   // MW.1058: also inside "The sample file could not be loaded: …"
@@ -518,8 +534,8 @@ function init(root) {
   //   wheel2d   mouse wheel in 2D views: auto (a trackpad swipe pans) / zoom (always zoom at the pointer; m-2739)   default auto
   //   planDrag  with Select, a left drag on empty plan: pan / select (window or crossing pick; m-1711, owner 2026-11-29)   default pan
   //   idsEmbed  Check against IDS: also keep the IDS text inside the IFC (0.7.1 71.25; a client's IDS may be confidential)   default off
-  //   skipPixels  while the 3D view moves, leave out repeated parts smaller than this on screen (MW.963): 0 (off) / 4 / 8   default 4
-  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', wheel2d: 'auto', exportReview: true, saveRoomCheck: true, offerAdopt: true, skipPixels: 4 };   // exportReview (MW.329): a model export shows its review before it is downloaded · saveRoomCheck (MW.1008): Save as IFC lists rooms and areas not enclosed first
+  //   skipPixels  while the 3D view moves, leave out repeated parts smaller than this on screen (MW.963): 0 (off) / 4 / 8   default 0
+  const SET_DEFAULTS = { spaces: false, edges: 'on', view: 'iso', turned: 'square', snap: false, corner: 'cube', boxMargin: 300, geoCrs: '4326', dwgStart: '3d', idsEmbed: false, ifcx: false, panelFocus: false, planDrag: 'pan', wheel2d: 'auto', exportReview: true, saveRoomCheck: true, offerAdopt: true, stepJournal: true, skipPixels: 0 };   // exportReview (MW.329): a model export shows its review before it is downloaded · saveRoomCheck (MW.1008): Save as IFC lists rooms and areas not enclosed first
   const { picks, classOfId, currentClip, whyNot, syncEdit, act, redo, copyText, commitPaste, rememberItem } = mountEditMenu({
     ST, libItems, status, guard, clearProps, showMany,
     get clsMemo() { return clsMemo; },
@@ -643,7 +659,7 @@ function init(root) {
     ST, ui,
     get index() { return index; },
   });
-  const { exportMesh, renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint } = mountRenderExport({
+  const { exportGbxml, exportMesh, renderHooks, openRender, openLive, exportGlb, makeUsd, exportUsd, openCloud, openRegister, hasSavedMaps, ensureMaps, cloudPressed, locateCloudPoint } = mountRenderExport({
     ST, ui, status, frame, guard, renderChanges, cur, entryOf, nameOfKey, showStage, syncScanProg, root,
     get models() { return models; },
     get settings() { return settings; },
@@ -663,6 +679,9 @@ function init(root) {
     get openDwg() { return openDwg; },
     get openRevit() { return openRevit; },
     get openIfc() { return openIfc; },
+    get keysOfGuids() { return keysOfGuids; },
+    get showMany() { return showMany; },
+    get afterPick() { return afterPick; },
   });
   const { okMargin, okGeoCrs, readAssist, syncSettingsForm, addCorner, applyCorner, applyPanelFocus, saveSettings, openSampleHouse } = mountSettingsFiles({
     status, open, root,
@@ -700,6 +719,7 @@ function init(root) {
         if (typeof v.exportReview === 'boolean') settings.exportReview = v.exportReview;
         if (typeof v.saveRoomCheck === 'boolean') settings.saveRoomCheck = v.saveRoomCheck;
         if (typeof v.offerAdopt === 'boolean') settings.offerAdopt = v.offerAdopt;   // MW.1097
+        if (typeof v.stepJournal === 'boolean') settings.stepJournal = v.stepJournal;
         if ([0, 4, 8].includes(v.skipPixels)) { settings.skipPixels = v.skipPixels; setSkipPixels(v.skipPixels); }   // MW.963
         if (typeof v.ifcx === 'boolean') settings.ifcx = v.ifcx;
         if (typeof v.panelFocus === 'boolean') settings.panelFocus = v.panelFocus;
@@ -731,17 +751,14 @@ function init(root) {
       else if (t.name === 'bcWheel2d') { if (t.value !== 'auto' && t.value !== 'zoom') return; settings.wheel2d = t.value; setWheelAlwaysZoom(t.value === 'zoom'); }   // m-2739
       else if (t.name === 'bcPanelFocus') { settings.panelFocus = t.checked; applyPanelFocus(); }   // 0.9 FX.55: panel sections close each other (panel-focus.js)
       else if (t.name === 'bcSelbar') setSelbar(t.checked);   // MW.1077: selbar.js keeps it on this computer; the bar hears the change
+      else if (t.name === 'bcDictionary') { setDictionaryOn(t.checked); if (ST.viewer?.selection.size > 1) showMany(); else if (ST.selected !== undefined && ST.selected !== null) showProps(ST.selected); }   // MW.1463
       else if (t.name === 'bcSpelling') setSpelling(t.checked);   // MW.404: spelling.js keeps it on this computer and updates open boxes
       else if (t.name === 'bcIfcx') { settings.ifcx = t.checked; applyIfcxOption(); }   // 0.9 SU.882: the IFC5 alpha lab option
       else if (t.name === 'bcExportReview') settings.exportReview = t.checked;   // MW.329
       else if (t.name === 'bcSaveRoomCheck') settings.saveRoomCheck = t.checked;   // MW.1008
+      else if (t.name === 'bcStepJournal') settings.stepJournal = t.checked;
       else if (t.name === 'bcOfferAdopt') settings.offerAdopt = t.checked;   // MW.1097: the line offered when a file from another program opens
       else if (t.name === 'bcSkipTiny') { const px = Number(t.value); if (![0, 4, 8].includes(px)) return; settings.skipPixels = px; setSkipPixels(px); }   // MW.963
-      else if (t.name === 'bcSafeGraphics') {   // MW.1058: kept on this computer; counts when the page is loaded again
-        setSafeStored(t.checked);
-        const hint = settingsDlg.querySelector('[data-safe-reload]'); if (hint) hint.hidden = false;
-        return;
-      }
       else if (t.name === 'bcIdsEmbed') settings.idsEmbed = t.checked;   // 0.7.1 71.25: applies the next time an IDS is loaded
       else if (t.name === 'bcAssist' || t.name === 'bcAssistRead' || t.name === 'bcAssistSuggest' || t.name === 'bcAssistEdit' || t.name === 'bcAssistSave' || t.name === 'bcAssistExport' || t.name === 'bcAssistInterface') {
         const as = settings.assistants, on = (n) => settingsDlg.querySelector('[name="' + n + '"]')?.checked;
@@ -753,7 +770,7 @@ function init(root) {
       else return;
       saveSettings();
     });
-    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); setWheelAlwaysZoom(false); setSkipPixels(4); setSpelling(true); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
+    settingsDlg.addEventListener('cc-settings-reset', () => { Object.assign(settings, SET_DEFAULTS, { assistants: { enabled: false, groups: ['read'] } }); setDragSelect(false); setWheelAlwaysZoom(false); setSkipPixels(SET_DEFAULTS.skipPixels); setSpelling(true); saveSettings(); syncSettingsForm(); applyIfcxOption(); applyCorner(); applyAssist(); });
   }
   // ---- Corner indicator (Settings › BimCraft): the view cube or an X/Y/Z axis icon in each 3D view (m3d/viewcube.js,
   // byte-identical copies of ModelCraft's). Never on the 2D drawing: the hosts are the 3D views' own wrappers. ----
@@ -788,6 +805,7 @@ function init(root) {
     const closers = [...root.querySelectorAll('[data-close-model], [data-tbfile="close"]')];
     const closeModel = async () => {
       if (ui.empty && !ui.empty.hidden) return;   // nothing open
+      if (ST.tabs?.size > 1) { await ST.tabs.close(ST.tabs.frontId); return; }   // MW.1683: with tabs open, Close closes the front one
       if (await keepEdits()) return;
       for (const m of models) { try { m.asDoc?.close(); } catch (e) { /* already gone */ } }
       ST.leaving = true;
@@ -797,6 +815,7 @@ function init(root) {
       u.hash = '';
       setTimeout(() => location.replace(u.href), anyDirty() ? 0 : 800);   // after "Save": let the download start first (as leaving by a link)
     };
+    ST.closeModel = closeModel;
     closers.forEach((b) => b.addEventListener('click', () => guard(closeModel)));
     if (ui.empty) { const sync = () => { for (const b of closers) b.disabled = !ui.empty.hidden; }; new MutationObserver(sync).observe(ui.empty, { attributes: true, attributeFilter: ['hidden'] }); sync(); }
   }
@@ -829,11 +848,15 @@ function init(root) {
     window.bimcraftResponsibilities = rs;   // test hook: open(), read(), printHtml(), setPrintHook()
     root.querySelectorAll('[data-rs-open]').forEach((b) => b.addEventListener('click', () => guard(() => rs.open())));
   }
+  window.bimcraftPartyCopy = mountPartyCopy({ ST, root, status, download });   // MW.1639: File › Save a copy for a party… (party-ui.js)
+  window.bimcraftShareLink = mountShareLink({ ST, root, el, t, status });   // MW.1680: File › Copy a link with the model (share-ui.js)
   {   // 0.14 MW.339: Deliverables, beside Responsibilities (deliverables-ui.js)
     const dl = mountDeliverables({ ST, el, t, status, afterEdit, renderChanges, download, schedules: () => ST.modelUi?.schedules?.() || {} });
     window.bimcraftDeliverables = dl;   // test hook: open(), read(), csvPreview(text), setView(v)
     root.querySelectorAll('[data-dl-open]').forEach((b) => b.addEventListener('click', () => guard(() => dl.open())));
   }
+  // MW.1638: File › Project overview (project-overview-ui.js); models and renderClash are made further down and only read when the window is used
+  ST.overviewUi = window.bimcraftOverview = mountProjectOverview({ ST, root, status, download, showTab, revealRightPanel, revealPaletteOf, get models() { return models; }, renderClash: () => renderClash() });
   root.querySelectorAll('[data-tpl-save]').forEach((b) => b.addEventListener('click', () => guard(() => templates.saveDialog())));
   // Files through the host adapter (host.js, W2.19): on the desktop the picker is the native dialog (the file keeps its
   // path), a double-clicked file opens at launch or while running; in the browser the same input as before.
@@ -855,7 +878,7 @@ function init(root) {
   }
   // Autosave (0.4 1.2; app-autosave.js): each IFC model with unsaved edits is a document; its copy is the edited IFC
   // (editor.save()), so "Recover your work?" reopens it with the edits in it — then Save as IFC keeps it.
-  const autosave = new Autosave({ app: 'bimcraft' });
+  const autosave = new Autosave({ app: 'bimcraft', start: !isFrame() });   // MW.1214, MW.1673: a frame keeps nothing for recovery
   mountFilesWire2({
     ST, ui, status, guard, rebuild, startPlacing, renderChanges, afterEdit, openFolder, showFolder, open, openHost, renderRecent, fileHost, autosave,
     get openIfc() { return openIfc; },
@@ -901,12 +924,13 @@ function init(root) {
     get syncMeasureBar() { return syncMeasureBar; },
     get redrawMeasure() { return redrawMeasure; },
   });
-  const { eyeShow, eyeBad, walkOpts, walkOn, walkOff, measurementText, measureOn, measureOff, syncMeasureBar, shiftNow, redrawMeasure, placeMeasureLabels } = mountWalkMeasure({
+  const { eyeShow, eyeBad, walkOpts, walkOn, walkOff, measurementText, measurementLines, measureOn, measureOff, syncMeasureBar, shiftNow, redrawMeasure, placeMeasureLabels, runEndLines } = mountWalkMeasure({
     ST, ui, status, guard, locatePoint, locateCloudPoint, stopPlacing, root,
     get uw() { return uw; },
     get setPressed() { return setPressed; },
     get um() { return um; },
     get models() { return models; },
+    get entryOf() { return entryOf; },   // MW.1733: the element's name for Volume
     get toWorld() { return toWorld; },   // MW.302: run ends in the viewer's space
     get coordMatrix() { return coordMatrix; },
   });
@@ -980,6 +1004,7 @@ function init(root) {
   }
 
   function fillStoreys(model) {
+    if (ST.multiTree?.on()) { ST.multiTree.fillLevels(); return; }
     ui.storeyList.replaceChildren();
     const counts = new Map();
     for (const b of model.batches) counts.set(b.storey, (counts.get(b.storey) || 0) + (b.triCount ?? b.indices.length / 3));
@@ -1017,9 +1042,9 @@ function init(root) {
   ST.tree = null;
   const treeView = new TreeView(ui.tree, {
     label: (what, n) => {
-      const name = n.kind === 'group' ? (n.loose ? t('tree.loose') : short(n.cls)) : lineName(n.id, n.kind === 'spatial');
+      const name = n.kind === 'model' ? n.ent.name : n.kind === 'group' ? (n.loose ? t('tree.loose') : short(n.cls)) : lineName(n.id, n.kind === 'spatial', n.ent);
       if (what === 'name') return name;
-      if (what === 'sub') return n.kind === 'group' ? num(n.kids.length) : n.kind === 'spatial' ? short(n.cls) : (n.parent?.loose ? short(n.cls) : '');
+      if (what === 'sub') return n.kind === 'model' ? (n.active ? t('multi.active', { n: num(n.size) }) : num(n.size)) : n.kind === 'group' ? num(n.kids.length) : n.kind === 'spatial' ? short(n.cls) : (n.parent?.loose ? short(n.cls) : '');
       if (what === 'check') return t('tree.check', { name });
       if (what === 'info') return t('tree.info', { name });
       if (what === 'more') return t('tree.more', { n: n.n, total: n.total });
@@ -1058,8 +1083,8 @@ function init(root) {
         out.push({ id: n.key ?? name + depth + out.length, node: n, label: n.kind === 'group' ? t('access.group', { cls: name, n: sub }) : t('access.node', { name, kind: sub, n: n.size || 0, depth }) });
         for (const k of n.kids || []) visit(k, depth + 1);
       };
-      visit(ST.tree?.root, 0);
-      if (ST.tree?.loose) visit(ST.tree.loose, 0);
+      if (ST.tree?.tops) for (const n of ST.tree.tops) visit(n, 0);   // several models: a branch each
+      else { visit(ST.tree?.root, 0); if (ST.tree?.loose) visit(ST.tree.loose, 0); }
       return out;
     };
     const goAccess = () => window.ccAccess.mount({
@@ -1200,7 +1225,7 @@ function init(root) {
         saveAccepted: saveAcceptedInIfc,
         select: (p) => { if (!ST.viewer || ST.mode !== 'ifc') return; const keys = [...new Set(p.about.flatMap((r) => keysOfGuid(r.id)))]; if (keys.length) pickKeys(keys); },
         // MW.196: a finding about a place on a floor (two rooms' shared part, floor no room claims) zooms to the place, after its elements are picked
-        focus: (p) => { if (ST.viewer && ST.mode === 'ifc' && String(p.code).startsWith('audit.floor.') && p.where?.at) ST.viewer.frameAt(p.where.at, 2.5); },
+        focus: (p) => { if (ST.viewer && ST.mode === 'ifc' && /^(audit\.floor|people\.exit)\./.test(String(p.code)) && p.where?.at) ST.viewer.frameAt(p.where.at, 2.5); },
       };
       P.adapter(problemsAdapter);
       // 0.9 GH.3-A: a unit change re-words BimCraft's own lists and re-draws the panel (setting the adapter again repaints it) for every other source
@@ -1210,7 +1235,15 @@ function init(root) {
     if (document.getElementById('cc-problems')) { if (window.ccProblems) go(); else document.addEventListener('cc-problems-ready', go, { once: true }); }
   }
   mountIdsWire({
-    ST, ui, status, afterEdit, settings, projectOf,
+    ST, ui, status, afterEdit, settings, projectOf, fileHost,
+    // MW.1608: an object of the IDS results list, picked in the model and zoomed to
+    pick: (keys) => {
+      if (!ST.viewer || ST.mode !== 'ifc' || !keys.length) return;
+      ST.modelUi?.need3d?.();
+      ST.viewer.select(keys); afterPick();
+      if (ST.viewer.selection.size > 1) showMany(); else if (ST.viewer.selection.size) showProps(ST.viewer.selected); else showProps(keys[0]);
+      ST.viewer.frameKeys(keys);
+    },
   });
 
   mountClashWire({
@@ -1235,14 +1268,18 @@ function init(root) {
     plan: () => window.bimcraftPlan?.view || null,
     edit: (op, label) => { ST.editor.modelChange(op, { label, verb: '' }); ST.propIx = null; afterEdit(); },   // Beam bearing's project figures
     zoomAt: (p) => { if (ST.viewer) ST.viewer.frameAt(toViewer(coordMatrix(), p), 1.5); },
+    level: (id) => ST.modelUi?.ensurePlan?.(id),   // MW.1259: a level's plan, from a fixture finding
     openClash: () => openLeft(ui.clashDetails, () => renderClash()),
     openModelChecks: () => openLeft(ui.checksDetails, () => renderChecks()),
     openHelp: () => window.cadcraftHelp?.open('design-checks'),
+    saveBcf: (items, what) => ST.issuesApi?.saveBcf(items, what) || null,   // 0.16 MW.1586
     status: (m, bad) => status(m, bad),
     rulesOn: () => !!designRules(),
     coverage: () => { try { return designRules()?.coverage?.() || null; } catch (e) { return null; } },   // 0.12 DOME.31
     openPlaces: () => { try { return !!designRules()?.openPlaces?.(); } catch (e) { return false; } },
+    drawingShown: (u) => { try { return ST.traceUi?.shown ? ST.traceUi.shown(u) : true; } catch (e) { return true; } },   // Against the drawing: a hidden drawing does not count
   });
+  ST.shellMark = mountShellMark({ editor: () => (ST.mode === 'ifc' && ST.model && ST.editor?.mid != null ? ST.editor : null), edit: (op, label) => { ST.editor.modelChange(op, { label, verb: '' }); ST.propIx = null; afterEdit(); if (ST.selected !== null && ST.selected !== undefined) showProps(ST.selected); }, status: (m, bad) => status(m, bad) });   // 0.16 MW.1586
   window.bimcraftDesignUi = ST.designUi;   // test hook (0.13 MW.100)
   // 0.12 DOME.23: the Design checks tab may be hidden (the findings are in the Problems flag either way); kept in this browser
   ST.designTab = (() => {
@@ -1259,6 +1296,7 @@ function init(root) {
     get models() { return models; },
     get mepStruct() { return mepStruct; },
     get mepRoute() { return mepRoute; },
+    get clearance() { return svcClear; },
     get renderIssues() { return renderIssues; },
   });
   // 0.7 LC.9 (mep-07, mep/structure-ui.js): ready-made MEP × structure sets, soft clearances and the openings list
@@ -1266,12 +1304,22 @@ function init(root) {
     t, el, viewer: () => ST.viewer, models: () => models, host: () => (ST.mode === 'ifc' ? cur() : null), editor: () => (ST.mode === 'ifc' ? ST.editor : null),
     entryOf, nameOfKey, status: (m, bad) => status(m, bad), download, fileName: () => ST.ifcName,
     author: authorOf, rerender: renderClash,
+    apply: async (run, label) => { const r = ST.editor.modelChange(run, { label, verb: '' }); renderChanges(); await rebuild(); afterEdit(); ST.modelUi?.rebuilt?.(); return r; },   // MW.1279: sleeves
     show: (keys) => { ST.viewer.vis.isolate(keys, { ghost: true }); ST.viewer.applyVisibility(); ST.viewer.select(keys); afterPick(); showMany(); ST.viewer.frameKeys(keys); treeView.sync(); },
+  });
+  // s-3357 (mep/clearance-ui.js): service clearances round a component; drawn and checked only when asked for
+  const svcClear = mountClearance({
+    t, el, viewer: () => ST.viewer, models: () => models, host: () => (ST.mode === 'ifc' ? cur() : null), editor: () => (ST.mode === 'ifc' ? ST.editor : null),
+    entryOf, nameOfKey, status: (m, bad) => status(m, bad), download,
+    apply: (run, label) => { ST.editor.modelChange(run, { label, verb: '' }); renderChanges(); afterEdit(); },
+    show: (keys) => { ST.viewer.select(keys); afterPick(); showMany(); ST.viewer.frameKeys(keys); treeView.sync(); },
   });
   // 0.10 MEP.1 (#1556, mep/autoroute-ui.js): a duct network found round the open model and drawn as runs (one undo step)
   const mepRoute = mountAutoroute({
     viewer: () => ST.viewer, t, el, host: () => (ST.mode === 'ifc' ? cur() : null), editor: () => (ST.mode === 'ifc' ? ST.editor : null), status: (m, bad) => status(m, bad), rerender: renderClash,
     apply: async (run, label) => { ST.editor.modelChange(run, { label, verb: '' }); await rebuild(); afterEdit(); },
+    applyData: (run, label) => { ST.editor.modelChange(run, { label, verb: '' }); afterEdit(); },   // MW.1561: a property only, nothing to redraw
+    show: (idList) => { const e = cur(); if (!e) return; const keys = idList.map((id) => id + e.model.keyBase); ST.viewer.select(keys); afterPick(); if (keys.length > 1) showMany(); else showProps(keys[0]); ST.viewer.frameKeys(keys); treeView.sync(); },   // MW.1561: a finding selects and shows the part
   });
   // 0.10 UI.17: declared here, ahead of the Part links card, which reads it while it mounts (it was declared further down: "Cannot access 'models' before initialization" on every page load)
   const models = [];   // { mi, ifc, model, editor, name, tag, offset [x, y, z] metres (IFC axes), visible }
@@ -1281,12 +1329,15 @@ function init(root) {
     select: (keys) => { ST.viewer.select(keys); afterPick(); if (keys.length > 1) showMany(); else if (keys.length) showProps(keys[0]); else clearProps(); },
   });
   root.querySelectorAll('[data-receipt-open]').forEach((b) => b.addEventListener('click', () => guard(() => ST.receiptUi.open())));
-  ST.fixupsUi = mountFixups({ root, ui, status: (m, bad) => status(m, bad), download: (name, bytes, type) => download(name, bytes, type) });   // 0.14 MW.432
+  ST.fixupsUi = mountFixups({ root, ui, status: (m, bad) => status(m, bad), download: (name, bytes, type) => download(name, bytes, type), places: () => ST.placesUi?.mergeRecords() || [] });   // 0.14 MW.432
   mountClashWire2({
     ST, status, rebuild, afterEdit, cur, afterPick, showProps, models, root,
     get undoHook() { return undoHook; },
   });
-  function nameOfKey(k) { const e = entryOf(k); if (!e) return '#' + k; const id = k - e.model.keyBase; const n = e.ifc.api.GetLine(e.model.modelID, id).Name?.value; let num = ''; try { if (e === cur()) num = index().value('p:CadCraft_ElementNumber.Number', id) || ''; } catch (err) { /* no index yet */ } return (n || '#' + id) + (num ? ' #' + num : '') + (models.length > 1 ? ' (' + e.name + ')' : ''); }
+  function nameOfKey(k) { const e = entryOf(k); if (!e) return '#' + k; const id = k - e.model.keyBase; const n = e.ifc.api.GetLine(e.model.modelID, id)?.Name?.value; let num = ''; try { if (e === cur()) num = index().value('p:CadCraft_ElementNumber.Number', id) || ''; } catch (err) { /* no index yet */ } return (n || '#' + id) + (num ? ' #' + num : '') + (models.length > 1 ? ' (' + e.name + ')' : ''); }
+
+  // what an element is, for the add-ons that list elements (Point clouds, Compare with model): { name, guid, type: 'IfcWall' }
+  window.bimcraftKeyInfo = (k) => { const e = entryOf(k); if (!e) return null; try { const l = e.ifc.api.GetLine(e.model.modelID, k - e.model.keyBase); return { name: nameOfKey(k), guid: l.GlobalId?.value || '', type: l.constructor?.name || '' }; } catch (err) { return null; } };
 
   // ---- Issues: BCF (0.4 B9) ----
   ST.issues = [];
@@ -1307,7 +1358,7 @@ function init(root) {
     get renderIssues() { return renderIssues; },
   });
   const { guidIndex, guidOf, frameC, renderIssues } = mountBcfIssues({
-    ST, ui, status, guard, afterPick, showProps, models, accountName, authorOf, keepAuthor, clearProps, showMany, entryOf, applySection, sectionOff, download,
+    ST, ui, status, guard, afterPick, showProps, models, accountName, authorOf, keepAuthor, clearProps, showMany, entryOf, applySection, sectionOff, download, root, afterEdit,
   });
   ui.canvas.frameC = frameC;   // 0.14 MW.353: sheets draw a saved 3D view in the saved view's own axes (sheet-3d.js)
   ST.selectedGuids = () => { const sel = ST.viewer?.selection; if (!sel || !sel.size) return []; const out = []; for (const [g, k] of guidIndex()) if (sel.has(k)) out.push(g); return out; };   // 0.14 MW.589: change notices
@@ -1372,6 +1423,7 @@ function init(root) {
     if (ST.editor) ST.purchaseUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.12 SU.1813
     if (ST.editor) ST.lodUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.10 bim-lod-10
     if (ST.editor) ST.ownUi?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.14 MW.497
+    if (ST.editor) ST.shellMark?.decorate(ui.props, keys.filter((k) => entryOf(k) === cur()).map((k) => k - ST.model.keyBase));   // 0.16 MW.1586
     syncEdit();
     addonSections(addonSelection(), ST.pickToken);   // 0.5 AO.7
   }
@@ -1383,7 +1435,8 @@ function init(root) {
       el('p', { className: 'bc-prop-name' }, p.name || t('prop.unnamed')),
       el('div', { className: 'bc-card-alert', 'data-foreign': '' },
         el('p', {}, t('fed.foreign', { file: ent.name })),
-        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => { const k = ST.selected; setActive(ent); ST.viewer.select([k]); afterPick(); showProps(k); } }, t('fed.make.active'))),
+        el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => { const k = ST.selected; setActive(ent); ST.viewer.select([k]); afterPick(); showProps(k); } }, t('fed.make.active')),
+        ent.link ? window.bimcraftLinks?.api?.hideAction(ent.link.id, p.guid) || null : null),   // MW.1269
       copyAllBar(p, ent.name),
       el('dl', { className: 'bc-dl' }, copyRow(t('prop.type'), p.typeName), copyRow(t('prop.tag'), p.tag), copyRow(t('prop.guid'), p.guid), copyRow(t('prop.line'), '#' + p.id)),
       ...p.sets.map((s, i) => el('details', { className: 'bc-set', open: i < 3 }, el('summary', {}, s.name),
@@ -1416,6 +1469,8 @@ function init(root) {
   mountCompareWire({
     ST, ui, guard, addModel, cur, setActive, removeModel, applyOffset, renderModels, models,
   });
+  ST.placesUi = mountPlaces({ ST, root, status, cur, models, applyOffset, renderModels, renderChanges: () => renderChanges() });
+  ST.multiTree = mountMultiTree({ ST, ui, models, cur, syncVis: () => syncVis(), treeView, placeZ: (m) => ST.placesUi.placeOf(m).z, singleTree: () => fillTree(false), singleLevels: (m) => fillStoreys(m) });
 
 
 
@@ -1423,6 +1478,11 @@ function init(root) {
 
 
   const undoHook = mountUndoHook({ changes: () => (ST.editor ? ST.editor.changes : []), undoOne: undo });   // 0.8 EG.77
+  // MW.1683: a project open as several tabs, each a model of its own with its own undo (model-tabs-ui.js)
+  ST.tabs = mountModelTabs({ ST, ui, root, status, guard, frame, setActive, renderModels, renderChanges, syncVis, setPressed, applyColor: (f, k) => applyColor(f, k), applySection: () => applySection(),
+    stopPlacing, measureOff: () => measureOff(), walkOff: () => walkOff(), afterPick: () => afterPick(), showMany: () => showMany(), showProps: (k) => showProps(k),
+    openIfc: (...a) => openIfc(...a), open: (f, p) => open(f, p), askNewBuilding: () => askNewBuilding(), keepEdits: () => keepEdits(), unsavedIn: (ed) => unsavedIn(ed), syncAutosave: () => syncAutosave(),
+    closeApp: () => ST.closeModel(), undoHook: () => undoHook, get models() { return models; } });
 
   // through the workspace's commands when they are there (one enablement for every caller), else as before
   ui.undo.addEventListener('click', () => { if (ST.coreCommands) ST.coreCommands.execute('undo'); else undo(); });
@@ -1499,6 +1559,7 @@ function init(root) {
   });
   // ---- Exploded view (0.14 MW.346; explode.js, explode-ui.js, viewer3d.js setExplode) ----
   mountExplode({ ST, root, status, stopPlacing, resection: () => applySection() });
+  mountServicesView({ ST, ui, root, status, cur, models: () => models, syncVis: () => syncVis(), treeView });   // MW.1704
   // ---- Section box (0.4 B4; viewer3d.js setSectionBox): from / to per IFC axis, metres from the model's minimum corner ----
   // Free-form volumes (0.5 WL.1; section-volume.js): `cut.cells` = boxes kept as a union, each with tilted faces and extra
   // planes; `cut.cell` = the one the sliders edit; `cut.box` is that cell's box (setting it to another object or null —
@@ -1555,6 +1616,7 @@ function init(root) {
     get pc() { return ST.pc; },   // 0.14: saved views read and set the point cloud's crop box
     get phasesUi() { return ST.phasesUi; },   // 0.14 MW.548: saved views read and set the phase view
     get explodeUi() { return ST.explodeUi; },   // 0.14 MW.346: saved views read and set the exploded view
+    get servicesView() { return ST.servicesView; },   // MW.1704: saved views read and set the Services view
     get designOptionsUi() { return ST.designOptionsUi; },   // 0.14 MW.286: saved views read and set the design options shown
     get walking() { return ST.walking; },
   });
@@ -1570,6 +1632,10 @@ function init(root) {
     xrBtn?.setAttribute('aria-disabled', String(!yes));
     if (xrBtn) xrBtn.title = yes ? t('ui.vr.title') : t('xr.why.' + ST.xrWhy);
   });
+  settingsSwitch(document.querySelector('[data-app-settings]'), safeSg, '[name="bcPanelFocus"]');   // MW.1618: Drawn with
+  logOn(safeSg, 'antialias off, default power, pixel ratio 1, no shadows');
+  safeSg.holds = () => !!ST.viewer && !ST.viewer.box.isEmpty();   // MW.1785: a reload would close the open model
+  if (safeSg.light()) logLine('Light graphics is on: antialias off, pixel ratio 1, no shadows', 'info');   // MW.1785
   if (safeGfx().on) {   // MW.1058: the render and the headset view are refused where their buttons are
     for (const b of [xrBtn, root.querySelector('[data-render-open]')]) if (b) { b.setAttribute('aria-disabled', 'true'); b.title = t('safegfx.off'); }
     const xr0 = xrBtn;
@@ -1589,6 +1655,8 @@ function init(root) {
   // "Show registered cloud" hands the registered LAS to openCloud, so it joins the 3D view like any cloud.
   ST.registerUi = null;
   root.querySelectorAll('[data-cloud-register]').forEach((b) => b.addEventListener('click', () => { b.closest('details')?.removeAttribute('open'); guard(openRegister); }));   // the start panel's button and the Show menu's
+  // MW.1702 (measure-list-ui.js): the measurements kept after the tool ends, saved with the project
+  ST.mlist = mountMeasureList({ ST, ui, status, models, entryOf, cur, um, copyText, renderChanges, redrawMeasure, runEndLines, measurementText, measurementLines, locatePoint, root });
   mountMapsWire({
     ST, status, guard, copyText, renderChanges, cur, entryOf, saveSettings, syncSettingsForm, settings, settingsDlg, syncMeasureBar, redrawMeasure, measureOff, measureOn, um,
   });
@@ -1606,7 +1674,7 @@ function init(root) {
 
 
   mountShortStagesWire({
-    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, exportMesh, visMenu, root, download,
+    ST, ui, status, guard, act, toggleIfcEquipment, checkUpdates, showCredits, revealRightPanel, revealPaletteOf, showTab, stopPlacing, syncPlacebar, moveGhost, toggleSnap, toggleSection, setPressed, toolButton, syncDisplayButtons, exportIfcx, ensureMaps, cloudPressed, openRender, openLive, exportGlb, exportUsd, visAct, measureOff, measureOn, walkOff, walkOn, redrawMeasure, togglePrint, toggle3d, pick3d, openVr, exportDae, openPaint, openViews, exportFbx, exportGbxml, exportMesh, visMenu, root, download,
     get rPanel() { return rPanel; },
     get libraryOn() { return libraryOn; },
   });
@@ -1707,7 +1775,7 @@ function init(root) {
   });
 
   mountDrawWire({
-    ST, ui, emitViewMode, status, rebuild, download, coordMatrix, renderChanges, saveIfc, afterEdit, applySection, toWorld, toLocal, cur, entryOf, addModel, removeModel, placementOf, renderModels, scanProgElementKeys, makeUsd, renderHooks, fileHost, afterPick, index, colorOff, treeView, showProps, spacesIndex, fdView, runClash, models, nameOfKey, authorOf, renderIssues, guidOf, clearProps, showMany, readDrawingModel, root, redo, unsavedIn, keysOfGuids,
+    ST, ui, emitViewMode, status, rebuild, download, coordMatrix, renderChanges, saveIfc, afterEdit, applySection, toWorld, toLocal, cur, entryOf, addModel, removeModel, placementOf, renderModels, scanProgElementKeys, makeUsd, renderHooks, fileHost, afterPick, index, colorOff, treeView, showProps, spacesIndex, fdView, runClash, models, nameOfKey, authorOf, renderIssues, guidOf, clearProps, showMany, readDrawingModel, root, redo, unsavedIn, keysOfGuids, syncVis,
   });
 
   // ---- Menus, keys and mouse (0.5 track IP): the shell's input engine (assets/js/app-input-ui.js, manifest "input":
@@ -1723,10 +1791,17 @@ function init(root) {
   mountAddonsWire({
     ST, ui, status, guard, redo, act, classOfId, showTab, afterEdit, addonSelection, tagLast, renderAddonExports, saveIfc, undo, entryOf, cur, open, unsavedIn, openHost, fileHost, IFC_TYPES, afterPick, showProps, keysOfGuid, clearProps, showMany, library, root,
     get libraryOn() { return libraryOn; },
+    get coordMatrix() { return coordMatrix; }, get toWorld() { return toWorld; }, get toLocal() { return toLocal; },   // FX.1355: api.model.zoneCells; MW.1500: pickPoint
   });
 
 
 
+  // MW.1214, MW.1673: in a frame with ?embed=view or edit the page around it speaks to the app (embed-mode.js); nothing happens anywhere else.
+  ST.embed = mountEmbed({
+    root, ui, ST, t, open, cur, guidOf, keysOfGuids, frameC, toIfcPoint, toIfcDir, fromIfcPoint, fromIfcDir, readViews, IfcEditor,
+    ensureViews: () => ST.ensureViews(), afterPick, showProps, showMany, clearProps, syncVis, treeSync: () => { if (ST.tree) treeView.sync(); }, control: fileHost.control, fileHost, status: (m, bad) => status(m, bad),
+    endTools: () => { if (ST.placing) stopPlacing(); ST.workspace?.cancelWall?.(false); ST.workspace?.selectTool?.(); },
+  });
 }
 
 function hasFiles(e) { return !!e.dataTransfer && [...e.dataTransfer.types].includes('Files'); }

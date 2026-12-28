@@ -23,6 +23,7 @@
  *   flange(nps, cls = 150) → { O, C, Y, bolts, boltIn, boltCircle? } | null
  *   offer({ mat, nps, joint, kind, ... }) → [{ kind, id, ... }]   only valid combinations
  *   validate(item) → { ok, why? }                                  one choice checked against the rules
+ *   checkBearings(points, { runs, wye? }) → [{ leg, angle, why: 'bearing' }] legs off the directions their system allows
  *   minStraight({ od, joint }) → mm       checkSegments(points, od, joint, fittingRadius?) → [{ leg, len, min }] legs shorter than the minimum between two fittings
  *   fittingsOfRun(points, { mat, nps, od, radius }) → [{ at, kind, angle, A }]   the elbows a run's corners need, with takeoff
  */
@@ -140,6 +141,22 @@ export function fittingsOfRun(points, { mat = 'steel', nps: size, radius = 'long
     if (!angle) { out.push({ at: points[i], kind: 'odd' }); continue; }
     const e = elbow(size, { angle, radius: mat === 'steel' ? radius : 'long' });
     out.push({ at: points[i], kind: 'elbow', angle, A: e ? e.A : null, takeoff: e ? e.A : null });
+  }
+  return out;
+}
+/** Legs of a hand-drawn (or routed) run whose direction in plan is more than 1 degree off what its system allows: `runs` 'grid' = along X and Y,
+ *  'grid45' = also at 45 degrees. A rising or sloped leg is judged in plan; a vertical one is not judged. `wye`: the run's end legs may lean 45
+ *  degrees into its drain wye. Listed, never refused. → [{ leg, angle (degrees in plan), why: 'bearing' }] */
+export function checkBearings(points, { runs = 'grid', wye = false } = {}) {
+  const out = [], step = runs === 'grid45' ? 45 : 90;
+  const off = (a, s) => Math.abs(a - Math.round(a / s) * s);
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i][0] - points[i - 1][0], dy = points[i][1] - points[i - 1][1];
+    if (Math.hypot(dx, dy) < 1) continue;
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (off(angle, step) <= 1) continue;
+    if (wye && (i === 1 || i === points.length - 1) && off(angle, 45) <= 1) continue;
+    out.push({ leg: i - 1, angle: Math.round(angle * 10) / 10, why: 'bearing' });
   }
   return out;
 }

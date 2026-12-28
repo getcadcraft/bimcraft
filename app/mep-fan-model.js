@@ -94,7 +94,10 @@ export function terminalLabels(w, guids) {
 export function fanResults(r, settings, labels = null) {
   const s = cleanSettings(settings);
   const res = labels ? { ...r.res, terminals: r.res.terminals.map((t) => ({ ...t, label: labels.get(t.label) || t.label })) } : r.res;
-  const design = { qLps: res.terminals.filter((t) => t.reached !== false).reduce((a, t) => a + (t.lps || 0), 0), pPa: (res.fanPa || 0) + (s.fan.termDpPa || 0) };
+  const reached = res.terminals.filter((t) => t.reached !== false);
+  // MW.1247: with a terminal's own pressure the index path is found again with the fold's value for the others
+  const pPa = reached.some((t) => Number.isFinite(t.termPa)) ? Math.max(...reached.map((t) => (t.dp || 0) + (Number.isFinite(t.termPa) ? t.termPa : s.fan.termDpPa || 0))) + (Number(res.opts?.equipDp) || 0) : (res.fanPa || 0) + (s.fan.termDpPa || 0);
+  const design = { qLps: reached.reduce((a, t) => a + (t.lps || 0), 0), pPa };
   const typed = s.fan.points.length > 0 || s.fan.shutoffPa > 0;
   const fan = typed ? workingPoint(s.fan, design) : { ok: false, key: 'fan.none' };
   const bal = balance(res, { fan: typed && !cleanFan(s.fan).error ? cleanFan(s.fan) : null, termDpPa: s.fan.termDpPa });

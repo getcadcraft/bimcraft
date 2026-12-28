@@ -57,6 +57,16 @@ export async function quantitiesMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   const T = 114.3;   // int-2x4: 12.7 gypsum + 88.9 studs + 12.7 gypsum
 
   // ================================================================================================ BK.84
+  console.log('== an assembly with no core: finishes by the half they lie in, ticked masonry leaves');
+  {
+    const Q = await import(path.join(APP, 'quantities/rules.js')), M = await import(path.join(APP, 'quantities/masonry.js'));
+    const b = (t, fn = 'finish') => ({ mat: 'board', t, function: fn, core: false });
+    const sides = (l) => Q.finishFaces(l).map((f) => f.side).join();
+    ok(sides([b(12.5), b(12.5)]) === 'exterior,interior', 'two boards: the outer one outside, the inner one inside', sides([b(12.5), b(12.5)]));
+    ok(sides([b(100)]) === 'exterior', 'one layer across the middle: its centre is on the middle, outside takes it');
+    ok(sides([b(10), b(100, 'structure'), b(30)]) === 'exterior,interior' && sides([b(80), b(20)]) === 'exterior,interior', 'unequal layers: by the side the centre is on');
+    ok(M.masonryLeaves([{ mat: 'brick', t: 100, function: 'finish', core: false, masonry: true }, b(10)]).length === 1 && M.masonryLeaves([b(10), b(10)]).length === 0, 'ticked masonry layers count with no core; with none ticked there is nothing to assume');
+  }
   console.log('== BK.84 a 5000 x 4000 room, walls 2700 high, one door 900 x 2100 in the south wall');
   let ed = await fresh('Quantities', 1, 3000);
   const L1 = OPS.snapshotModel(ed).levels[0];

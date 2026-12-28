@@ -35,7 +35,7 @@ import { COMMANDS } from './input-bimcraft.js';   // ORS4 menu: the File, Edit a
 // FX.750: every registry command the curated ribbon / toolbox has no tool of its own for sits under the arrow (ribbon) or More button
 // (toolbox, tool rows, tool palettes) of its own family. The ids are the input registry's; the adapter runs them through ccInput.
 const WALL_DRAW = ['wall.rect', 'wall.rectrot', 'wall.polygon', 'wall.arccentre', 'wall.arctangent', 'wall.pick', 'wall.trace', 'wall.circle', 'wall.ellipse', 'wall.curve'];
-const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant'];
+const WALL_EDIT = ['wall.split', 'wall.delsegment', 'wall.connect', 'wall.boxstretch', 'wall.alignlock', 'wall.joinstyle', 'wall.disallow', 'wall.layerpriority', 'join.join', 'join.unjoin', 'join.switch', 'wall.swaptype', 'wall.attach', 'wall.profile', 'wall.slant'];
 // 2026-12-12 (owner: "there should be a rotate icon tool"): registry commands shown as buttons in a group, beside the catalog's own (stacks of up to three)
 const RIBBON_ADD = {
   'architecture/select': [['modify.move', 'modify.rotate', 'modify.mirror']],
@@ -44,14 +44,14 @@ const RIBBON_ADD = {
 };
 const RIBBON_MORE = {
   'architecture/select': ['model.select', 'model.draw'],
-  'architecture/build': [...WALL_DRAW, 'model.niche', 'model.cutter', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'build.roofplane', 'build.countertop'],
+  'architecture/build': [...WALL_DRAW, 'model.niche', 'model.cutter', 'model.solid', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'build.roofplane', 'build.countertop'],
   'architecture/circulation': ['build.stairsketch', 'build.railing'],
   'architecture/datum': ['model.levels'],
   'architecture/work-plane': ['workplane.show', 'workplane.viewer'],
   'structure/structure': ['model.beam', 'model.footing'],
   'systems/electrical': ['build.electrical'],
   'systems/plumbing-and-piping': ['mep.valve', 'mep.weld'],
-  'systems/hvac': ['mep.equipment'],
+  'systems/hvac': ['mep.equipment', 'mep.catalog'],
   'insert/import': ['model.picture', 'model.traceref'],
   'insert/load-from-library': ['build.symbols', 'build.symbollink', 'library.equipment', 'library.updates', 'library.credits'],
   'insert/project-libraries': ['build.panels'],
@@ -73,8 +73,8 @@ const RIBBON_MORE = {
   'modify-walls/geometry': WALL_EDIT,
 };
 const TOOLBOX_MORE = {
-  design: ['model.select', 'model.draw', ...WALL_DRAW, ...WALL_EDIT, 'model.niche', 'model.cutter', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'model.beam', 'model.footing', 'build.roofplane', 'build.countertop', 'build.stairsketch', 'build.railing'],
-  systems: ['build.electrical', 'mep.valve', 'mep.weld', 'mep.equipment'],
+  design: ['model.select', 'model.draw', ...WALL_DRAW, ...WALL_EDIT, 'model.niche', 'model.cutter', 'model.solid', 'model.family', 'model.floorbyoutline', 'model.ceilingbyoutline', 'model.beam', 'model.footing', 'build.roofplane', 'build.countertop', 'build.stairsketch', 'build.railing'],
+  systems: ['build.electrical', 'mep.valve', 'mep.weld', 'mep.equipment', 'mep.catalog'],
   site: ['build.pad', 'build.paving', 'site.outline', 'site.buildingline', 'site.servitude'],
   document: ['build.section', 'draft.line', 'draft.arc', 'draft.circle', 'draft.polyline', 'draft.guide', 'draft.rectangle', 'draft.hatch', 'draft.mask', 'draft.copytoview', 'draft.newview', 'draft.insertviews', 'model.hatch', 'wall.refdimension', 'model.pens', 'model.traceref', 'model.picture', 'model.levels', 'model.classification', 'model.typepacks', 'build.symbols', 'build.symbollink', 'build.panels', 'workplane.show', 'workplane.viewer'],
   modify: ['modify.trim', 'modify.corner', 'modify.distribute', 'modify.unpin', 'modify.unpinall'],
@@ -508,6 +508,17 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     if (id && id !== lastView) setTimeout(() => { if (viewOf(id)) ctx?.open(id); }, 0);
   });
 
+  /** Open the settings dialog of the plan, ceiling plan, elevation or section in front; false in the 3D view. */
+  function viewSettings() {
+    const v = engine?.view();
+    if (v?.kind === 'plan' || v?.kind === 'rcp') {
+      const own = A.S.callout && views.copies().find((c) => c.id === A.S.callout && c.mode === 'own');
+      views.openRange(v.guid, v.kind, own ? own.id : null);
+      return true;
+    }
+    if (v?.kind === 'elevation' || v?.kind === 'section') { views.openProjected(v.key); return true; }
+    return false;
+  }
   const api = {
     get active() { return docked(); },
     get tabs() { return tracks(); },   // this layout shows views as tabs (with or without a ribbon)
@@ -529,8 +540,25 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       setTimeout(tryIt, 0);
     },
     activate3d: () => ctx?.open('3d:default'),
+    // MW.1683: the view a tab shows, and going back to it
+    currentView: () => (ctx ? lastView : null),
+    openView: (id) => { if (viewOf(id)) ctx?.open(id); },
     openRange: () => { const v = engine?.view(); if (v?.kind === 'plan') views.openRange(v.guid); else if (v?.kind === 'rcp') views.openRange(v.guid, 'rcp'); },
     setSettings: (patch) => { const why = views.setWorkspaceSettings(patch); if (why) status(why, true); soon(); },
+    // the 3D view has no list of categories of its own: its filters on the Color tab color or hide elements
+    visibility() {
+      if (viewSettings()) return;
+      root.querySelector('[data-rtab="color"]')?.click();
+      requestAnimationFrame(() => root.querySelector('[data-view-filters-host]')?.scrollIntoView({ block: 'nearest' }));
+      status(T('ws.vg.3d'));
+    },
+    templates() {
+      if (viewSettings()) { document.querySelector('dialog[open] :is([data-pv-template], [data-kt-template])')?.focus(); return; }
+      if (ctx?.has('palettes') && ctx.block('palettes')?.lower?.includes('browser')) ctx.palette('browser');
+      const group = browserEl()?.querySelector('[data-pb-group="tpl"]');
+      if (group) { group.open = true; group.scrollIntoView({ block: 'nearest' }); group.querySelector('[data-pb-newtpl]')?.focus({ preventScroll: true }); }
+      status(T('ws.vt.3d'));
+    },
     fit: () => { const k = engine?.view()?.kind; if (k === 'plan' || k === 'rcp') A.fitPlan(); else if (k === '3d' || !k) current().viewer?.view('iso'); },
     startWall: () => walls.start(), editType: () => walls.editType(), editStructure: () => walls.editStructure(),
     cancelWall: (finish) => { A.workspaceCancel(finish); soon(); },

@@ -20,7 +20,8 @@ import { fmtLen, fmtArea, unitMark, isMetric } from './model-units.js';
 import { schedules } from './model-schedule.js';
 import { stretchTakeoff } from './stretch-read.js';   // MW.55
 import { furnitureSchedule, withModelColumns } from './schedule-model-cells.js';   // MW.860: materials, sizes and the furniture schedule
-import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
+import { shapeWords } from './shape-words.js';   // MW.1655
+import { quantitySchedules, floorInputs, ceilingInputs, beamblockInputs, floorFallsInputs, regionInputs, grossSideReader, measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { readMaterials } from './project-materials.js';
 import { readProjectClassification, effectiveCodes } from './classify-model.js';
@@ -100,7 +101,8 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
   const all = schedules(snap, roomLoops, opts);
   for (const k of ['doors', 'windows', 'walls', 'rooms']) all[k].title = t('model.sch.' + k);
   const shown = (list, guidOf = (x) => x.guid) => (gone.size ? list.filter((x) => !gone.has(guidOf(x))) : list);   // MW.286: the floor, ceiling and framing quantities leave out what a not-primary option holds, too
-  Object.assign(all, quantitySchedules(snap, { ...opts, floors: shown(floorInputs(w, snap, loopsFor)), ceilings: shown(ceilingInputs(w, snap, loopsFor)), stretch: shown(stretchTakeoff(w, snap, loopsFor), (x) => x.c?.guid), beamblock: shown(beamblockInputs(w, snap, loopsFor)), floorfalls: shown(floorFallsInputs(w)), matName: (l) => byId.get(l?.materialId) || null }));
+  shapeWords();
+  Object.assign(all, quantitySchedules(snap, { ...opts, floors: shown(floorInputs(w, snap, loopsFor)), ceilings: shown(ceilingInputs(w, snap, loopsFor)), stretch: shown(stretchTakeoff(w, snap, loopsFor), (x) => x.c?.guid), beamblock: shown(beamblockInputs(w, snap, loopsFor)), floorfalls: shown(floorFallsInputs(w)), groundregions: shown(regionInputs(w)), matName: (l) => byId.get(l?.materialId) || null }));
   Object.assign(all, finishSet(w, snap, loopsFor, { units, t, measure }));
   // 0.10 BK.130 (bim-finishes-10, landed by bim-core-10): the wall-face finishes (zones, totals by finish, by room), only when the file has wall finishes.
   // Under their own keys: wallfinishes / finishtotals are the room-finish schedules above.
@@ -135,7 +137,7 @@ export function withTables(all, snap) {
 }
 /** FX.643 (2026-12-05): the language key of a schedule's name when the schedule carries no title of its own. The structural and framing schedules
  *  have their names under their own groups, so `'model.sch.' + kind` put the raw key on screen (Project Browser, sheets, the CSV file name). */
-const SCHED_NAME_KEYS = { envelope: 'env.title', lintels: 'wshape.sch.lintels', lumber: 'res.fr.sch.lumber', columns: 'struct.sch.columns', beams: 'struct.sch.beams', footings: 'struct.sch.footings' };
+const SCHED_NAME_KEYS = { envelope: 'env.title', roomloads: 'rl.title', roomloadsdetail: 'rl.detail.title', lintels: 'wshape.sch.lintels', lumber: 'res.fr.sch.lumber', columns: 'struct.sch.columns', beams: 'struct.sch.beams', footings: 'struct.sch.footings' };
 export const schedNameKey = (kind) => SCHED_NAME_KEYS[kind] || 'model.sch.' + kind;
 export const projectName = (w) => { try { const id = idsOf(w.api, w.mid, 'IFCPROJECT')[0]; const l = id ? w.api.GetLine(w.mid, id, false) : null; return String(val(l?.LongName) || val(l?.Name) || ''); } catch (e) { return ''; } };
 /** One saved set-up filled from the model: the laid-out lines, what the office standard set, and the property columns that found nothing. */

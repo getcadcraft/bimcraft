@@ -3,7 +3,7 @@ title: Issues, revisions and the drawing changelog
 summary: Record each set of sheets you give out, see what changed since on every sheet and element, and keep site instructions, shop drawings and linked models against the issue they belong to.
 section: tasks
 order: 79
-keywords: issue package, zip, send an issue, element list, issue, issued set, submitted set, submission, revision, revisions, what changed, since issue, changelog, drawing changelog, drawing register, transmittal, site instruction, shop drawing, linked model, tender, construction, snapshot, compare
+keywords: issue package, zip, send an issue, parquet, element list, issue, issued set, submitted set, submission, revision, revisions, what changed, since issue, changelog, drawing changelog, drawing register, transmittal, site instruction, shop drawing, linked model, tender, construction, snapshot, compare
 ---
 
 ## What you'll do
@@ -21,6 +21,8 @@ Record an issue: which sheets went out, on what date, for what purpose, each at 
 7. **Drawing changelog** shows one row for each sheet and one column for each issue. **Download the changelog (CSV)** saves it with the issues and records.
 8. **Save the issue history** writes a `.issues.json` file. MarkupCraft, TakeoffCraft and DetailCraft read it with **Read an issue history**.
 
+Change orders made in [Project stages](topic:project-stages#change-orders) are listed with the records, with their number and status, and **Show** can filter to them. They are added, approved and rejected only there.
+
 ## The issue package
 
 In the lab. One zip a recipient can file.
@@ -34,6 +36,8 @@ In the lab. One zip a recipient can file.
 | `01-model.ifc` | the model as issued |
 | `02-sheets.pdf` | the sheets of the issue, in order, a page each |
 | `03-elements.csv` | one row an element: GlobalId, IFC class, name, type, level and the values of its quantity sets |
+| `03-elements.parquet` | the same rows and columns as `03-elements.csv`, as a Parquet file for data tools that read columns: quantity values are 64-bit numbers, the rest is text, an empty cell is a null |
+| `04-quantities.parquet` | the quantity totals as a Parquet file |
 | `04-quantities.csv` | the quantity totals, grouped and added up as the [Quantity totals](topic:quantity-totals) panel is set when you record the issue, always over the whole model |
 | `05-changes.csv`, `05-changes.txt` | what was added, removed, moved or changed since the issue before. A first issue says there is none before |
 
@@ -43,6 +47,8 @@ In the lab. One zip a recipient can file.
 - An issue can be recorded without sheets when the tick is on: the package then has no `02-sheets.pdf` and the cover says so.
 - Linked models are not in the package; the cover names them.
 - The CSV files are UTF-8 with a byte order mark and separate columns with commas. Quantity headers carry the unit of the file.
+
+**For party** under "Build the issue package" makes the package's model and sheets, and the model snapshot saved with it, without what is private to other parties; the copy kept inside your own file stays whole. See [Private notes and a copy for another party](topic:private-notes-and-party-copies).
 
 ## Good to know
 

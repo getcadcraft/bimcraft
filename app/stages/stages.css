@@ -17,5 +17,16 @@
 .bc-stages .st-x { border: 0; background: transparent; cursor: pointer; font-size: .9rem; line-height: 1; padding: 0 .25rem; color: #78909c; }
 .bc-stages .st-x:hover { color: #a12b1f; }
 .bc-stages .st-link { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+.bc-stages .st-click { cursor: pointer; }
+/* change orders: the panel is narrow, so each order is a small block (number and title, then cost, days, status, who decided, buttons) */
+.bc-stages [data-st-co-table] thead { display: none; }
+.bc-stages [data-st-co-table] tr[data-st-co] { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6rem; padding: .35rem 0; border-bottom: 1px solid rgba(128, 128, 128, .35); }
+.bc-stages [data-st-co-table] tr[data-st-co] > td { border: 0; padding: .1rem 0; text-align: left; }
+.bc-stages [data-st-co-table] tr[data-st-co] > td:nth-child(1) { font-weight: 600; white-space: nowrap; }
+.bc-stages [data-st-co-table] tr[data-st-co] > td:nth-child(2) { flex: 1 1 8rem; }
+.bc-stages [data-st-co-table] tr[data-st-co] > td:nth-child(3) { flex-basis: auto; margin-right: auto; }
+.bc-stages [data-st-co-table] tr[data-st-co] > td:nth-child(6), .bc-stages [data-st-co-table] tr[data-st-co] > td:nth-child(7) { flex-basis: 100%; }
+.bc-stages [data-st-co-table] td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted, #546e7a); }
+.bc-stages [data-st-co-table] tr[data-st-co-ask], .bc-stages [data-st-co-table] tr[data-st-co-ask] > td { display: block; }
 .bc-stages .st-figure { overflow-x: auto; margin: .3rem 0; } .bc-stages .st-figure svg { max-width: 100%; height: auto; }
 .bc-stages .st-msg { margin-top: .5rem; } .bc-stages .st-err { color: #a12b1f; }

@@ -415,12 +415,29 @@ export async function regsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const input = { checked: [{ profile: p24, rows, routes }], packs: [{ id: p24.id }], storeyOf };
     const a = AG.checkResult(input);
     const f = a.findings.find((x) => x.rule === 'door.egress.width.min' && x.where !== undefined && x.elements.length === 1);
-    ok(f && f.name === 'Egress door clear width' && f.clause === p24.rule('door.egress.width.min').clause && f.source.pack === p24.rule('door.egress.width.min').from && f.pack.id === p24.id, 'a finding names the rule, its clause, the pack it comes from', JSON.stringify(f));
+    ok(f && f.ruleName === 'Egress door clear width' && f.name !== f.ruleName && f.clause === p24.rule('door.egress.width.min').clause && f.source.pack === p24.rule('door.egress.width.min').from && f.pack.id === p24.id, 'a finding names the rule, its clause, the pack it comes from', JSON.stringify(f));
     ok(f && Math.abs(f.found.value - 549.2) < 0.001 && f.found.unit === 'mm' && f.limit.op === '>=' && Math.abs(f.limit.value - 812.8) < 0.001 && f.elements[0] === narrow.guid, 'with the width found (549.2 mm), the limit (812.8 mm) and the door\'s GlobalId', JSON.stringify(f));
     ok(a.findings.some((x) => x.where.startsWith('Way out of') && x.elements.includes(narrow.guid)), 'the way out of the room through that door fails too, naming room and door');
     ok(AG.checkResult({ ...input, elements: [narrow.guid] }).findings.length >= 1 && AG.checkResult({ ...input, elements: ['nothing'] }).findings.length === 0, 'elements narrows the answer');
     const lv1 = vv.snap.levels[0].id, lv2 = vv.snap.levels[1].id;
     ok(AG.checkResult({ ...input, storey: lv1 }).findings.length >= 1 && AG.checkResult({ ...input, storey: lv2 }).findings.length === 0, 'storey narrows the answer');
+    // MW.1491: door and ramp findings say which one, on which level and where on the plan
+    const { wallMap } = await import(path.join(APP, 'model-arcs.js'));
+    const wallOfN = vv.snap.walls.find((x) => x.id === narrow.wall), mid = wallMap(wallOfN).toW([narrow.offset + narrow.width / 2, 0]);
+    const dr = C.doorRows(vv.snap, vv.loops, p24), level = vv.snap.levels.find((l) => l.id === wallOfN.storey);
+    ok(dr.every((r) => r.name && r.level === level.name && r.levelId === level.guid && Math.hypot(r.at[0] - mid[0], r.at[1] - mid[1]) < 1 && / m, .* m$/.test(r.atText)), 'egress door rows name the door, its level and the middle of the opening', JSON.stringify(dr[0]));
+    const acc = { rule: (id) => (id === 'access.door.width.min' ? { id, label: 'Door clear width', op: '>=', value: 800, unit: 'mm', clause: 'x' } : id === 'access.ramp.gradient.max' ? { id, label: 'Ramp gradient', op: '<=', value: 5, unit: 'pct', clause: 'y' } : null) };
+    const before = C.accessRows(vv.snap, [{ guid: 'r1', storey: wallOfN.storey, start: [1234, 567], slope: 12, name: 'East ramp' }], acc);
+    const ra = before.find((r) => r.kind === 'ramp'), da = before.find((r) => r.ref === narrow.guid);
+    ok(ra.name === 'East ramp' && ra.levelId === level.guid && ra.at[0] === 1234 && ra.at[1] === 567, 'a ramp row has the ramp, its level and the point of its foot');
+    ok(da.ok === false && da.name && Math.hypot(da.at[0] - mid[0], da.at[1] - mid[1]) < 1, 'an accessible door row has the point on the door');
+    const moved = C.accessRows({ ...vv.snap, openings: vv.snap.openings.map((o) => (o.guid === narrow.guid ? { ...o, offset: o.offset + 1000 } : o)) }, [], acc).find((r) => r.ref === narrow.guid);
+    ok(Math.abs(Math.hypot(moved.at[0] - da.at[0], moved.at[1] - da.at[1]) - 1000) < 1, 'a door moved 1 m gives a point moved 1 m');
+    ok(!('at' in C.accessRows({ ...vv.snap, walls: [] }, [], acc)[0]), 'a door without a wall has no point');
+    const places = new Map([[narrow.guid, C.doorPlace(vv.snap, narrow, wallOfN)]]);
+    const b = AG.checkResult({ ...input, checked: [{ profile: p24, rows: dr, routes }], places });
+    ok(b.findings.length && b.findings.every((x) => x.ruleName) && b.findings.filter((x) => x.elements.includes(narrow.guid)).every((x) => x.name === places.get(narrow.guid).name && x.level === level.name && x.at.length === 2 && x.atText), 'the tool findings about the door carry name, level and point, the rule as ruleName', JSON.stringify(b.findings[0]));
+    ok(C.regsSchedule(before, [p24], { fmtLen: String, t: (k) => k }).rowInfo.filter((i) => i.place).length === before.filter((r) => r.at).length, 'the schedule rows about a door or ramp know where to go');
     const none = AG.checkResult({ checked: [], packs: [] });
     ok(none.failed === 0 && /No regulation pack is ticked/.test(none.note), 'no pack ticked: it says nothing was checked');
   }

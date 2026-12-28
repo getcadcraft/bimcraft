@@ -14,7 +14,7 @@
 import { modalOfFrame } from './frame-fem.js';
 import { beamEnds, expandFull } from './model.js';
 import { G_MM, NOTE, spectrumFn, ccqc, directional, influence, reduceVec, mulCsr, dot, parseGroundMotion, resample, syntheticMotion, modalHistory, newmark, rayleighCoeffs, modalDamping } from './dyn-core.js';
-import { storiesOf, floorMotion, driftVector, probeCount, driftRows, massesFromCases } from './stories.js';
+import { storiesOf, floorMotion, floorLift, driftVector, probeCount, driftRows, massesFromCases } from './stories.js';
 import { pushoverOfFrame, nlTimeHistoryOfFrame, plasticOf, PUSH_NOTE } from './frame-push.js';
 
 export { NOTE };
@@ -126,8 +126,8 @@ export function timeHistory(out, frame, opts) {
   const axis = ai === 1 ? 1 : 0;
   const probeAt = []; let at = 0; S.stories.forEach((st, s) => { st.probes.forEach(() => { probeAt.push({ s, k: at }); at += 2; }); });
   const onStep = (i, drift2, floorsU, ends, vb) => {
-    if (NS) roof[i] = floorsU[top][axis];
-    for (let s = 0; s < NS; s++) floors[s][i] = floorsU[s][axis];
+    if (NS) roof[i] = floorsU[top][ai];                             // Z: the vertical movement of the node that moves most
+    for (let s = 0; s < NS; s++) floors[s][i] = floorsU[s][ai];
     base[i] = vb;
     let wr = new Float64Array(NS);
     for (let k = 0; k < probeAt.length; k++) { const v = Math.abs(drift2[probeAt[k].k + axis]); if (v > wr[probeAt[k].s]) { wr[probeAt[k].s] = v; driftSeries[probeAt[k].s][i] = drift2[probeAt[k].k + axis]; } }
@@ -139,6 +139,7 @@ export function timeHistory(out, frame, opts) {
     if (xis.some((x) => !(x > 0 && x < 1))) return { ok: false, error: { code: 'bad-damping' }, warnings };
     const hist = modalHistory(w.map((om, k) => ({ w: om, gamma: gamma[k][ai], xi: xis[k] })), a, h);
     const d2 = new Float64Array(2 * np), fU = Array.from({ length: NS }, () => [0, 0, 0]), en = new Float64Array(12 * nb);
+    const lift = ai === 2 ? S.stories.map((st) => st.nodes.map((q) => S.phiFull.map((f) => f[6 * q + 2]))) : null;      // [floor][node][mode] → Uz
     for (let i = 0; i < nsteps; i++) {
       d2.fill(0); en.fill(0); for (const f of fU) f.fill(0);
       let vb = 0;
@@ -150,6 +151,7 @@ export function timeHistory(out, frame, opts) {
         for (let s = 0; s < NS; s++) { const mm = mot[k][s]; fU[s][0] += q * mm[0]; fU[s][1] += q * mm[1]; }
         vb += gamma[k][ai] * w[k] * w[k] * q;
       }
+      if (lift) for (let s = 0; s < NS; s++) for (const uz of lift[s]) { let v = 0; for (let k = 0; k < nm; k++) v += uz[k] * hist[k].q[i]; if (Math.abs(v) > Math.abs(fU[s][2])) fU[s][2] = v; }
       onStep(i, d2, fU, en, vb);
     }
   } else {
@@ -158,7 +160,7 @@ export function timeHistory(out, frame, opts) {
     const res = newmark(S.sys, r, a, h, { a0: dmp.a0, a1: dmp.a1, each: (i, u) => {
       const full = expandFull(S.sys, u), en = new Float64Array(12 * nb);
       for (let m = 0; m < nb; m++) en.set(beamEnds(S.sys, full, m), 12 * m);
-      const fU = S.stories.map((st) => floorMotion(fem, st, full));
+      const fU = S.stories.map((st) => { const m = floorMotion(fem, st, full); return [m[0], m[1], ai === 2 ? floorLift(st, full) : m[2]]; });
       let vb = 0; const ku = mulCsr(Kr, u); for (let q = 0; q < r.length; q++) vb += r[q] * ku[q];
       onStep(i, driftVector(fem, S.stories, full), fU, en, vb);
     } });

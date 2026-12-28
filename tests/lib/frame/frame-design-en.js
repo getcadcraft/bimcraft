@@ -198,7 +198,7 @@ export function kc(x, M, hasPointLoad) {
  * Annex B, method 2, for one station and one segment. All forces absolute, N compression.
  *   n = { NEd, My, Mz }, R = { NRk, MyRk, MzRk }, b = buckling(), l = ltb(), cm = { y, z, LT }
  *   cls 1–2: Table B.1 plastic; cls 3: elastic. kzy is taken from Table B.2 (members susceptible to torsional deformation)
- *   unless `braced` says the member cannot twist (then Table B.1's 0.6 kyy).
+ *   unless `braced` says the member cannot twist (then Table B.1: 0.6 kyy in class 1-2, 0.8 kyy in class 3).
  * Returns { r1, r2 } = the left sides of (6.61) and (6.62).
  */
 export function interaction(f, R, b, l, cm, cls, na, braced = false) {
@@ -214,7 +214,7 @@ export function interaction(f, R, b, l, cm, cls, na, braced = false) {
     kzz = Math.min(cm.z * (1 + 0.6 * lZ * nz), cm.z * (1 + 0.6 * nz));
     kyz = kzz;
   }
-  if (braced) kzy = 0.6 * kyy;
+  if (braced) kzy = (cls <= 2 ? 0.6 : 0.8) * kyy;      // EN 1993-1-1 Table B.1
   else if (cls <= 2) kzy = Math.max(1 - 0.1 * lZ / (cm.LT - 0.25) * nz, 1 - 0.1 / (cm.LT - 0.25) * nz);
   else kzy = Math.max(1 - 0.05 * lZ / (cm.LT - 0.25) * nz, 1 - 0.05 / (cm.LT - 0.25) * nz);
   const My = f.My / (l.chiLT * R.MyRk / na.gammaM1), Mz = f.Mz / (R.MzRk / na.gammaM1);

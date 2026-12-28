@@ -29,6 +29,7 @@ import { siteOf } from './daylight-bim-sky.js';   // 0.13 MW.113: the project's 
 import { readStyles, writeStyles, cleanStyle, cleanName, freeName } from './opening-styles.js';   // 0.14 MW.563
 import { readPStyles, writePStyles, cleanPStyle, applyPStyle, updatePStyle, freePName, newPStyleId } from './projecting-styles.js';   // 0.16 MW.1140: named styles for projecting windows
 import { addOpening, updateOpening, deleteOpenings, readOpenings, regenOpenings, adoptLibraryOpenings, addNiche, updateNiche, deleteNiches, readNiches } from './model-openings.js';
+import { readCurtainOpenings, syncCurtainCorners, curtainLevelSnapshot, syncCurtainLevels } from './model-curtain.js';   // MW.1475, MW.1634
 import { syncDerived, readDerived, storeyLoops, addFloor, addCeiling, addRoof, updateDerived, deleteDerived, holdSurface } from './model-slabs.js';
 import { wallPath } from './model-tools.js';
 import { val } from './ifc-util.js';
@@ -42,8 +43,12 @@ import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: the Hold block
 import { syncSpaces } from './spaces-sync.js';
 import { syncPlacedRooms } from './room-lookup.js';   // 0.10 BK.22 (bk-r3-types-10): devices, plan symbols and linked assets know the room they stand in after every change   // 0.10 (bk-tools-a-10): model groups, area boundaries, areas, tags, shafts and vertical openings follow every change
 import { ensureNumbers } from './element-numbers.js';   // MW.492: every element has its own short number
+import { addJoins, removeJoins, switchJoins, touchingPairs, unsyncJoins, syncJoins } from './joins-model.js';   // MW.1531
 import { syncBeamCuts } from './model-beams.js';   // MW.271: beams stop at column faces after any change
+import { syncBeamSystems } from './beam-system.js';   // MW.1794: beam systems follow their floor
+import { syncFamilyCuts } from './family-cuts.js';   // MW.1647
 import { syncFamilyHosts } from './family-host.js';   // DC.123: a family hosted on a floor, roof, wall or reference plane follows it when it moves
+import { hostSnapshot, keepHosted, carryHosts } from './wall-host.js';   // MW.1653
 import { stackSnapshot, keepStacks, stackHost, stackMoveOpening, carryStacks } from './wall-stack-model.js';   // MW.823: stacked walls stay one through every change
 
 /** MW.286: what a run made while a design option is edited belongs to it. Called inside every op after it wrote, and by the writers
@@ -62,21 +67,30 @@ export function op(fn) {
     return w.run(writer => {
       assertAssembliesEditable(writer); readMaterials(writer);
       const stacks = stackSnapshot(writer);   // MW.823
+      const hosts = hostSnapshot(writer);   // MW.1653: walls hosted on walls
+      const curtains = curtainLevelSnapshot(writer);   // MW.1675: a moved level carries its curtain systems
       const result = fn(writer);
       keepStacks(writer, stacks, { afterWallMove: (...a) => afterWallMove(...a), settle: (...a) => settle(...a) });
+      keepHosted(writer, hosts, { afterWallMove: (...x) => afterWallMove(...x), settle: (...x) => settle(...x) });   // MW.1653
       runCommitHooks(writer, made.slice());
       // 2026-11-02: a Library door / window standing where a wall now runs goes into it (placed first, the wall drawn after)
       const took = adoptLibraryOpenings(writer);
       if (took.length) afterOpenings(writer, took);
       keepDimHolds(writer);   // MW.542: locked dimensions to grid lines, columns and openings: the follower moves
+      syncCurtainLevels(writer, curtains);   // MW.1675: a top that follows a level (before the corners: heights)
+      syncCurtainCorners(writer);   // MW.1634: one post where two curtain systems meet
       syncWallDimensions(writer);
       syncPlanAnnos(writer);
       syncClassDefaults(writer);
+      unsyncJoins(writer);   // MW.1531: walls, floors and cutting solids work on their own numbers
       syncSpaces(writer);
       syncWallFinishCoverings(writer);   // 0.10 bim-finishes-10: the finish coverings follow a wall that moved, changed type or went (nothing when the file has none)
       syncPlacedRooms(writer);
       syncFamilyHosts(writer);   // DC.123
+      syncFamilyCuts(writer);   // MW.1647: a family's void cuts the floor, roof or wall face it is on
+      syncBeamSystems(writer);   // MW.1794: before the column cuts, which then work on the beams as laid
       syncBeamCuts(writer);   // MW.271
+      syncJoins(writer);   // MW.1531: joined elements give way to each other as they now stand
       try { ensureNumbers(writer); } catch (e) { /* MW.492: numbering never stops a change */ }
       return result;
     });
@@ -224,6 +238,7 @@ export function copyLevel({ from, to, newLevel: spec = null }) {
       made.set(r.guid, r.id); map.set(x.guid, r.guid);
     }
     carryStacks(w, walls, map);   // MW.823
+    carryHosts(w, walls, map);   // MW.1653
     let openings = 0;
     for (const o of readOpenings(w, src, walls)) {
       const [g, og] = fresh(w, o.guid, 2);
@@ -579,8 +594,10 @@ export function snapshotModel(ed) {
   let reported = null;
   try { reported = readReportAs(ed.api, ed.mid); } catch (e) { reported = null; }   // 0.9 D8.12-C: elements reported as another class
   for (const h of wallShapeHooks()?.openings?.(w, walls) || []) { const x = walls.find((q) => q.id === h.wall); if (x) (x.holes ||= []).push(h); }   // MW.266: the holes with no door or window, on their wall
-  return { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), roofWindows: readRoofWindows(w), niches: readNiches(w, null, walls), site: siteOf(ed.api, ed.mid), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
+  return { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), roofWindows: readRoofWindows(w), curtainOpenings: curtainOpeningsOf(w), niches: readNiches(w, null, walls), site: siteOf(ed.api, ed.mid), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
 }
+/** MW.1475: the doors and windows standing in curtain panes, for the schedules (they are in no wall). */
+function curtainOpeningsOf(w) { try { return readCurtainOpenings(w); } catch (e) { console.error(e); return []; } }
 /** The rooms and building outlines of a level, from its walls now (the plan's labels and the tools' hover). */
 /** A level's room loops (storeyLoops), kept while the model's lines are unchanged (#1995: a set of sheets read every level's loops twice,
  *  for the plans and again for the schedules: 6 s at 3,400 walls). Keyed by the IfcFile and its version; nobody changes a result. */
@@ -745,3 +762,15 @@ export function deleteProjectingStyle(styleId) {
     return { id: ids[0] ?? null, ids };
   });
 }
+
+/** MW.1531: join, unjoin and switch the join order. pairs: [[GlobalId, GlobalId]]; each is one undo step. */
+export const joinElementsOp = (pairs, out = null) => op((w) => { const r = addJoins(w, pairs); if (out) Object.assign(out, r); return { id: null, ids: [] }; });
+/** Everything that meets any of these, joined to it. */
+export const joinTouchingOp = (guids, out = null) => op((w) => {
+  const pairs = touchingPairs(w, guids);
+  if (!pairs.length) throw Object.assign(new Error('joins.err.none'), { key: 'joins.err.none' });
+  const r = addJoins(w, pairs); if (out) Object.assign(out, r);
+  return { id: null, ids: [] };
+});
+export const unjoinOp = (pairs) => op((w) => { removeJoins(w, pairs); return { id: null, ids: [] }; });
+export const switchJoinOp = (pairs) => op((w) => { switchJoins(w, pairs); return { id: null, ids: [] }; });

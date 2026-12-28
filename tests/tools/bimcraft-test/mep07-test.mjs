@@ -558,6 +558,147 @@ export async function mep07Mode({ APP, ROOT, WebIFC, IfcModel, quiet, args = [] 
     }
   } else if (!PY) console.log('  --   no venv with ifcopenshell: IfcOpenShell checks skipped');
 
+  // ============================================================================================ MW.1240: material changes and design fall
+  if (want('drainchecks')) for (const schema of ['IFC4', 'IFC2X3']) {
+    console.log('MW.1240 drain checks (' + schema + ')');
+    const C = await import(path.join(APP, 'mep/connections.js'));
+    const SM = await import(path.join(APP, 'mep/pipe-specs-model.js'));
+    const SD = await import(path.join(APP, 'mep/standard.js'));
+    let b = await building(schema);
+    const L1 = b.levels[0].guid;
+    const go = (opr) => b.ed.modelChange(opr, { label: 'x' });
+    const run = (o) => [...go(M.placeRun({ storey: L1, kind: 'pipe', system: 'san', ...o })).made.keys()][0];
+    const get = (g) => M.readRuns(b.w()).find((r) => r.guid === g);
+    const lines = (code) => C.checkConnections(b.w()).issues.filter((i) => i.code === code);
+    go(SM.saveSpecs([{ name: 'Cast iron', material: 'Cast iron', sizes: [{ name: '4', od: 114.3, wall: 5 }] }]));
+    const spec = 'spec:cast-iron';
+    const ci = run({ mat: spec, cls: '', size: '4', points: [[0, 0, 600], [3000, 0, 600]] });
+    const pvc = run({ mat: 'pvc', cls: '40', size: '4', points: [[3000, 0, 600], [6000, 0, 600]] });
+    let c = C.checkConnections(b.w()), mc = c.issues.filter((i) => i.code === 'mat-change');
+    ok(mc.length === 1 && mc[0].fill.a === spec && mc[0].fill.b === 'pvc' && mc[0].level === 'warn' && c.matChanges === 0, 'two materials meet, nothing declared: one warning, upstream first', JSON.stringify(c.issues.map((i) => [i.code, i.fill])));
+    go(M.changeRun(ci, { matChange: 'second', coupling: '  Shielded\u0007 coupling ' + 'x'.repeat(100) }));
+    c = C.checkConnections(b.w());
+    ok(!c.issues.some((i) => /^mat-change/.test(i.code)) && c.matChanges === 1, 'the joint end declared: no line, 1 declared change', JSON.stringify(c.issues.map((i) => i.code)));
+    ok(get(ci).matChange === 'second' && get(ci).coupling.length === 80 && get(ci).coupling.startsWith('Shielded coupling'), 'read back: the end and a cleaned coupling note of 80 characters', JSON.stringify(get(ci).coupling));
+    go(M.changeRun(ci, { matChange: 'first' }));
+    ok(lines('mat-change').length === 1 && lines('mat-change-none').length === 1, 'the wrong end declared: the joint is still listed and the open end says no change there');
+    go(M.changeRun(ci, { matChange: '' })); go(M.changeRun(pvc, { matChange: 'first' }));
+    ok(!lines('mat-change').length && C.checkConnections(b.w()).matChanges === 1, 'declared on the other run’s joined end: counts too');
+    go(M.changeRun(ci, { matChange: 'both' })); go(M.changeRun(pvc, { matChange: '' }));
+    ok(!lines('mat-change').length && lines('mat-change-none').length === 1, 'both ends: the joint is declared, the free end warns');
+    go(M.changeRun(ci, { matChange: 'second', coupling: 'Shielded coupling' }));
+    go(M.changeRun(pvc, { mat: spec, cls: '', size: '4' }));
+    ok(!lines('mat-change').length && lines('mat-change-none').length === 1 && C.checkConnections(b.w()).matChanges === 0, 'the material made the same: a declared change warns');
+    go(M.changeRun(pvc, { mat: 'pvc', cls: '80', size: '4' })); go(M.changeRun(ci, { matChange: '' }));
+    const pvc2 = run({ mat: 'pvc', cls: '40', size: '4', points: [[6000, 0, 600], [9000, 0, 600]] });
+    ok(lines('mat-change').length === 1, 'a class change within one material is not a change');
+    go(M.changeRun(ci, { matChange: 'second' }));
+    // supply pipes: no line, a mark is ignored
+    const w1 = run({ system: 'cw', mat: 'copper', cls: 'L', size: '1', points: [[0, 5000, 2000], [2000, 5000, 2000]] });
+    const w2 = run({ system: 'cw', mat: 'steel', cls: '40', size: '1', points: [[2000, 5000, 2000], [4000, 5000, 2000]] });
+    go(M.changeRun(w1, { matChange: 'first' }));
+    ok(lines('mat-change').length === 0 && lines('mat-change-none').length === 0 && !C.canChangeMaterial(get(w1)) && !C.canChangeMaterial(get(w2)), 'supply pipes: neither the check line nor the mark');
+    // saved and opened again
+    const saved = b.ed.save();
+    const txt = dec(saved);
+    ok(txt.includes("'MaterialChange'") && txt.includes("'Coupling'") && !danglingRefs(txt).length, 'saved: two labels, no dangling references');
+    b = await reopen(saved);
+    ok(get(ci).matChange === 'second' && get(ci).coupling === 'Shielded coupling' && C.checkConnections(b.w()).matChanges === 1 && get(pvc2).matChange === '', 'opened again: the mark and note are kept', JSON.stringify(get(ci)?.coupling));
+    ok(M.okMatChange('end') === '' && M.okMatChange(null) === '' && M.okCoupling(undefined) === '', 'bad values read as none');
+    // split: the mark stays with its end
+    const LE = await import(path.join(APP, 'line-elements.js'));
+    go(M.changeRun(pvc2, { matChange: 'both', coupling: 'Band' }));
+    const before = new Set(M.readRuns(b.w()).map((r) => r.guid));
+    go(LE.splitLine({ guid: pvc2, kind: 'pipe', storey: L1 }, 1500));
+    const piece = M.readRuns(b.w()).find((r) => !before.has(r.guid));
+    ok(get(pvc2).matChange === 'first' && piece?.matChange === 'second' && get(pvc2).coupling === 'Band' && piece.coupling === 'Band', 'split: each mark stays with its end, none at the cut', JSON.stringify([get(pvc2)?.matChange, piece?.matChange]));
+    go(M.changeRun(pvc2, { matChange: '', coupling: '' })); go(M.changeRun(piece.guid, { matChange: '', coupling: '' }));
+    // design fall
+    ok(SD.readDesignFall(b.w()) === null && !lines('design-fall').length, 'no design fall set: no line');
+    const flat = run({ mat: 'pvc', cls: '40', size: '4', slope: 0.015, points: [[0, 9000, 600], [3000, 9000, 600]] });
+    const under = run({ mat: 'pvc', cls: '40', size: '4', slope: 0.005, points: [[0, 11000, 600], [3000, 11000, 600]] });
+    const level = run({ mat: 'pvc', cls: '40', size: '4', slope: 0, points: [[0, 13000, 600], [3000, 13000, 600]] });
+    const vent = run({ system: 'vent', mat: 'pvc', cls: '40', size: '4', slope: 0.015, points: [[0, 15000, 2600], [3000, 15000, 2600]] });
+    const steep = run({ system: 'storm', mat: 'pvc', cls: '40', size: '4', slope: 0.02, points: [[0, 17000, 600], [3000, 17000, 600]] });
+    const own = run({ mat: spec, cls: '', size: '4', slope: 0.015, points: [[0, 19000, 600], [3000, 19000, 600]] });
+    void under; void level; void vent; void steep;
+    go(SD.saveDesignFall(2));
+    const df = lines('design-fall');
+    ok(SD.readDesignFall(b.w()) === 2 && df.length === 2 && df.every((i) => i.level === 'warn'), '2 %: only the drains under it and not under the minimum, nor level, nor vents', JSON.stringify(df.map((i) => [i.fill.guid, i.fill.slope])));
+    const fl = df.find((i) => i.fill.guid === flat), ow = df.find((i) => i.fill.guid === own);
+    ok(fl && fl.key === 'mep.chk.design-fall' && near(fl.fill.slope, 0.015, 1e-9) && near(fl.fill.design, 0.02, 1e-9) && near(fl.fill.min, 1 / 96, 1e-6), 'the line carries fall 1.5 %, design 2 % and the smallest allowed', JSON.stringify(fl?.fill));
+    ok(ow && ow.key === 'mep.chk.design-fall.nomin', 'a pipe spec has no smallest fall: the line without it');
+    go(SD.saveDesignFall(1.504));
+    ok(!lines('design-fall').length, 'within 0.005 percentage points of the design: not listed');
+    go(SD.saveDesignFall(2));
+    const b2 = await reopen(b.ed.save());
+    ok(SD.readDesignFall(b2.w()) === 2, 'opened again: the design fall is kept');
+    go(SD.saveModelStandard('us'));
+    ok(SD.readDesignFall(b.w()) === 2 && SD.readModelStandard(b.w()) === 'us', 'choosing the plumbing standard keeps the design fall');
+    go(SD.saveDesignFall(null));
+    ok(SD.readDesignFall(b.w()) === null && !lines('design-fall').length && SD.readModelStandard(b.w()) === 'us', 'emptied: the lines are gone, the standard stays');
+    ok([0, -1, 21, 'x', '', NaN].every((v) => SD.okDesignFall(v) === null) && SD.okDesignFall('1,5 %') === 1.5 && SD.okDesignFall(0.1) === 0.1 && SD.okDesignFall(20) === 20, 'bad design falls read as none');
+  }
+
+  // ============================================================================================ MW.1239: indirect discharge ends
+  if (want('indirect')) for (const schema of ['IFC4', 'IFC2X3']) {
+    console.log('MW.1239 indirect discharge ends (' + schema + ')');
+    const C = await import(path.join(APP, 'mep/connections.js'));
+    const LE = await import(path.join(APP, 'line-elements.js'));
+    const b = await building(schema);
+    const L1 = b.levels[0].guid;
+    const go = (opr) => b.ed.modelChange(opr, { label: 'x' });
+    const run = (o) => [...go(M.placeRun({ storey: L1, kind: 'pipe', mat: 'pvc', cls: '40', size: '2', system: 'cond', ...o })).made.keys()][0];
+    const get = (g, w = b.w()) => M.readRuns(w).find((r) => r.guid === g);
+    const check = (w = b.w()) => C.checkConnections(w);
+    const open = (g, c = check()) => c.issues.filter((i) => i.code === 'open-end' && i.fill.guid === g).length;
+    const joined = (c = check()) => c.issues.filter((i) => i.code === 'indirect-joined');
+    const a = run({ points: [[0, 0, 600], [2000, 0, 600]] });
+    ok(open(a) === 2 && check().indirect === 0, 'unmarked: both open ends listed as before');
+    go(M.changeRun(a, { indirect: 'second' }));
+    ok(open(a) === 1 && check().indirect === 1 && !joined().length, 'the second end marked: not listed, counted; the first end still listed');
+    ok(get(a).indirect === 'second', 'read back');
+    const b2 = await reopen(b.ed.save());
+    ok(get(a, b2.w()).indirect === 'second' && check(b2.w()).indirect === 1, 'saved and opened again: the mark is kept');
+    go(M.changeRun(a, { indirect: 'first' }));
+    ok(open(a) === 1 && check().indirect === 1, 'the first end marked instead');
+    go(M.changeRun(a, { indirect: 'both' }));
+    ok(open(a) === 0 && check().indirect === 2, 'both ends');
+    go(M.changeRun(a, { indirect: 'second' }));
+    b.ed.undo();
+    ok(get(a).indirect === 'both', 'one undo step for each change');
+    b.ed.redo();
+    go(M.changeRun(a, { indirect: 'top' }));
+    ok(get(a).indirect === '' && open(a) === 2 && check().indirect === 0, 'a bad value reads as none');
+    go(M.changeRun(a, { indirect: 'second' }));
+    const onto = run({ points: [[2000, 0, 600], [2000, 1500, 600]] });
+    const j = joined();
+    ok(j.length === 1 && j[0].level === 'warn' && j[0].fill.guid === a && get(a).parts.includes(j[0].ids[0]) && check().indirect === 0, 'a pipe drawn onto the marked end: warned, with the marked pipe to select', JSON.stringify(check().issues.map((i) => i.code)));
+    go(M.removeRuns([onto]));
+    ok(!joined().length && check().indirect === 1, 'that pipe removed: meant to be open again');
+    const straight = run({ points: [[2000, 0, 600], [3500, 0, 600]] });
+    ok(joined().length === 1 && check().indirect === 0, 'a pipe carried straight on from the marked end: warned');
+    go(M.removeRuns([straight]));
+    const through = run({ size: '3', points: [[2000, -1500, 600], [2000, 1500, 600]] });
+    ok(joined().length === 1, 'a pipe laid across the marked end (a tee): warned', JSON.stringify(check().issues.map((i) => i.code)));
+    go(M.removeRuns([through]));
+    const cw = run({ system: 'cw', mat: 'copper', cls: 'L', size: '1', points: [[0, 5000, 2000], [2000, 5000, 2000]] });
+    go(M.changeRun(cw, { indirect: 'both' }));
+    ok(open(cw) === 2 && check().indirect === 1 && !C.canBeIndirect(get(cw)) && C.canBeIndirect(get(a)) && !C.canBeIndirect({ kind: 'pipe', system: 'vent' }) && !C.canBeIndirect({ kind: 'duct', system: 'supply' }) && ['san', 'storm', 'cond'].every((system) => C.canBeIndirect({ kind: 'pipe', system })), 'cold water, vents and ducts: a mark is ignored');
+    // split: each mark stays with its end, none at the cut
+    go(M.changeRun(a, { indirect: 'both' }));
+    const el = () => LE.readLineElements(b.w(), b.levels[0].id).find((e) => e.guid === a);
+    go(LE.splitLine(el(), 1000));
+    const two = M.readRuns(b.w()).filter((r) => r.system === 'cond').sort((p, q) => p.points[0][0] - q.points[0][0]);
+    ok(two.length === 2 && two[0].indirect === 'first' && two[1].indirect === 'second' && check().indirect === 2 && !joined().length, 'split in two: each mark stays with its end, none at the cut', JSON.stringify(two.map((r) => r.indirect)));
+    b.ed.undo();
+    go(M.changeRun(a, { indirect: 'second' }));
+    go(LE.splitLine(el(), 1000));
+    const after = M.readRuns(b.w()).filter((r) => r.system === 'cond').sort((p, q) => p.points[0][0] - q.points[0][0]);
+    ok(after[0].indirect === '' && after[1].indirect === 'second' && !joined().length, 'split with one end marked: the mark is on the far piece only', JSON.stringify(after.map((r) => r.indirect)));
+    ok(!danglingRefs(dec(b.ed.save())).length, 'saved: no reference to a missing line');
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`\n${good} passed, ${bad} failed`);
   return bad ? 1 : 0;

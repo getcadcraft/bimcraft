@@ -6,17 +6,21 @@
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
+import { stampIfc } from './checksum/checksum.js';
 
 export function mountDocumentsPanel(ctx) {
   const { ST, ui, status, guard, renderChanges, open, fileHost, root } = ctx;
 
   async function openVault() {
     if (!ST.vaultUi) {
-      const { installVaultPanel } = await import('./vault/vault-app.js');
-      ST.vaultUi = installVaultPanel({
+      const { installBimDocuments } = await import('./documents-revnew.js');   // MW.1715: the vault panel, with New project from this revision
+      const { vaultFacts } = await import('./vault-facts.js');   // 0.16 MW.1310: the sheets of a file, for the file list
+      ST.vaultUi = installBimDocuments({
+        tabs: ST.tabs, guard,
         stage: root.querySelector('.bc-stage'), el, t, print: (m) => status(m), focusCommandLine: () => {}, fileHost, kinds: ['ifc'],
+        facts: vaultFacts,
         openFile: (f) => guard(() => open(f)),
-        currentFile: () => (ST.editor ? { bytes: ST.editor.save() } : { wrong: true }),
+        currentFile: () => (ST.editor ? { bytes: stampIfc(ST.editor.save()) } : { wrong: true }),   // MW.1726: the vault keeps the stamped bytes
         getRef: () => ST.vaultRef, setRef: (r) => { ST.vaultRef = r && { ...r, tag: ST.modelTag }; },   // 0.15: which open model it is (revisions-ui.js)
         afterCheckin: () => { ST.editor.markSaved(); renderChanges(); },   // MW.531: checked in = saved; undo is kept
         saveBlob: (name, text, mime) => fileHost.download(new Blob([text], { type: mime }), name, mime),

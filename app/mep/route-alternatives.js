@@ -12,7 +12,7 @@
  *   reach        stays inside the reach band (floor + 300 .. floor + 2500 mm, a person on a step ladder) and keeps a service gap from the structure
  *
  *   alternatives({ from: { p, out }, to: { p, out }, obstacles, services?, od, nps?, flow? (L/s), idMm?, floor?, ceiling?, rough? (mm),
- *                  clearance?, maint? (mm, 150), reachBand? [lo, hi] }) → { ok: true, alternatives: [alt…], best: { shortest, fewest, … → index } }
+ *                  clearance?, maint? (mm, 150), reachBand? [lo, hi], runs?, turns? (bearings.js) }) → { ok: true, alternatives: [alt…], best: { shortest, fewest, … → index } }
  *                                                                       | { ok: false, error }
  *   alt = { id, labels: [criterion…], points, length, bends, climbs, dp (Pa), rise (mm), clashes, reachPct, valid }
  *   evaluate(points, ctx) → the same figures for any polyline (used for a route a person drew or dragged)
@@ -98,7 +98,7 @@ export function alternatives(opt) {
   const lo = Math.min(...zs), hi = Math.max(...zs);
   const span = { min: [Math.min(opt.from.p[0], opt.to.p[0]), Math.min(opt.from.p[1], opt.to.p[1])], max: [Math.max(opt.from.p[0], opt.to.p[0]), Math.max(opt.from.p[1], opt.to.p[1])] };
   const reachBand = opt.reachBand || [floor + 300, floor + 2500];
-  const base = { from: opt.from, to: opt.to, od, levels: zs.concat(opt.levels || []), lead: opt.lead, minLeg: opt.minLeg };
+  const base = { from: opt.from, to: opt.to, od, levels: zs.concat(opt.levels || []), lead: opt.lead, minLeg: opt.minLeg, runs: opt.runs, turns: opt.turns };
   const svcBoxes = services.map((s) => ({ min: s.min.slice(), max: s.max.slice() }));
   const variants = [
     { id: 'shortest', args: { bendCost: 10, climbCost: 0, obstacles: hard, clearance } },

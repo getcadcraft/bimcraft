@@ -6,10 +6,12 @@
  * chunk and record layouts are the ones read.js / objects.js read, written the other way round. Every number is 64-bit
  * except a mesh's vertex list (32-bit, as the format's plain mesh record holds it).
  *
- *   write3dm({ application, tolerance, layers: [{ name, color [r,g,b] }], objects: [object] }) → Uint8Array   (millimeters)
- *     object = { name?, layer? (index), color? [r,g,b] } and one of
+ *   write3dm({ application, tolerance, layers: [{ name, color? [r,g,b], parent? (index), hidden? }], objects: [object],
+ *              userText: [{ key, value }] (the document's) }) → Uint8Array   (millimeters)
+ *     (a layer's id has the second group 0004; one with no color is written black with 0003, so reading it back gives none)
+ *     object = { name?, layer? (index), color? [r,g,b], hidden?, userText? [{ key, value, on?: 'attributes' | 'geometry' }] } and one of
  *       { type: 'brep', brep }   { type: 'curve', curve }   { type: 'surface', surface }
- *       { type: 'mesh', positions (x y z …), indices (triangles) }
+ *       { type: 'mesh', positions (x y z …), indices (triangles), normals? (one per vertex) }
  *   curve   = { kind: 'line', a, b, t: [t0, t1] }
  *           | { kind: 'arc', o, x, y, r, t: [a0, a1] }              (angles in radians, the parameter is the angle)
  *           | { kind: 'nurbs', deg, knots (full, clamped), cvs, w | null }
@@ -31,7 +33,9 @@ const TC = {
   SHORT: 0x80000000, CRC: 0x8000, COMMENT: 0x00000001, END: 0x00007fff, ANON: 0x40008000,
   PROPERTIES: 0x10000014, SETTINGS: 0x10000015, BITMAP: 0x10000016, MAPPING: 0x10000025, MATERIAL: 0x10000010, LINETYPE: 0x10000023,
   LAYER: 0x10000011, GROUP: 0x10000018, FONT: 0x10000019, DIMSTYLE: 0x10000020, LIGHT: 0x10000012, HATCH: 0x10000022, IDEF: 0x10000021,
-  OBJECT: 0x10000013, HISTORY: 0x10000026, ENDOFTABLE: 0xffffffff,
+  OBJECT: 0x10000013, HISTORY: 0x10000026, ENDOFTABLE: 0xffffffff, USER_TABLE: 0x10000017,
+  USER_TABLE_UUID: 0x20008080, USER_TABLE_HEADER: 0x20008082, USER_RECORD: 0x20000081,
+  USERDATA: 0x00027ffd, USERDATA_HEADER: 0x0002fff9, ATTRIBUTES_USERDATA: 0x02000073,
   LAYER_RECORD: 0x20008050, OBJECT_RECORD: 0x20008070, UNITS: 0x20008031, APPLICATION: 0x20008024, ONVERSION: 0xa0000026,
   RECORD_TYPE: 0x82000071, ATTRIBUTES: 0x02008072, RECORD_END: 0x8200007f,
   CLASS: 0x00027ffa, CLASS_UUID: 0x0002fffb, CLASS_DATA: 0x0002fffc, CLASS_END: 0x80027fff,
@@ -113,11 +117,37 @@ class Out {
   done() { return this.buf.slice(0, this.n); }
 }
 
-/** One class record: its id, its data, the closing mark. */
-function record(o, cls, data) {
+const USER_STRINGS = 'CE28DE29-F4C5-4FAA-A50A-C3A6849B6329';
+const DOCUMENT_STRINGS = '06F3218E-F5EC-4F6C-B74C-14583F0ED7BC';
+/** The application id the format's own user string list is saved under. */
+const USER_STRINGS_APP = '17B3ECDA-17BA-4E45-9E67-A2B8D9BE520D';
+
+/** Key and value pairs that can be written: a key is needed, the value may be empty. */
+const pairs = (list) => (list || []).filter((t) => t && String(t.key ?? '') !== '');
+
+/** A user data item holding key and value strings: its header (ids, copy count, transform, versions), then the list. */
+function userStrings(o, list) {
+  o.chunk(TC.USERDATA, () => {
+    o.u8(0x22);
+    o.chunk(TC.USERDATA_HEADER, () => {
+      o.uuid(USER_STRINGS); o.uuid(USER_STRINGS); o.i32(1);
+      o.f64s([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      o.uuid(USER_STRINGS_APP); o.bool(false); o.i32(VERSION); o.i32(LAYOUT);
+    });
+    o.chunk(TC.ANON, () => o.chunk(TC.ANON, () => {
+      o.i32(1); o.i32(0); o.i32(list.length);
+      for (const t of list) o.chunk(TC.ANON, () => { o.i32(1); o.i32(0); o.wstring(t.key); o.wstring(t.value); });
+    }));
+  });
+}
+
+/** One class record: its id, its data, the closing mark; `userText` is the record's own user strings. */
+function record(o, cls, data, userText) {
   o.chunk(TC.CLASS, () => {
-    o.chunk(TC.CLASS_UUID, () => o.uuid(CLASS[cls]));
+    o.chunk(TC.CLASS_UUID, () => o.uuid(CLASS[cls] || cls));
     o.chunk(TC.CLASS_DATA, data);
+    const list = pairs(userText);
+    if (list.length) userStrings(o, list);
     o.short(TC.CLASS_END, 0);
   });
 }
@@ -126,9 +156,9 @@ function record(o, cls, data) {
 
 const knotsOut = (o, knots) => { o.i32(knots.length - 2); for (let i = 1; i < knots.length - 1; i++) o.f64(knots[i]); };   // the format drops the two end knots
 
-function curve(o, c) {
+function curve(o, c, userText) {
   if (c.kind === 'line') {
-    record(o, 'lineCurve', () => { o.u8(0x10); o.point(c.a); o.point(c.b); o.interval(c.t); o.i32(c.dim === 2 ? 2 : 3); });
+    record(o, 'lineCurve', () => { o.u8(0x10); o.point(c.a); o.point(c.b); o.interval(c.t); o.i32(c.dim === 2 ? 2 : 3); }, userText);
   } else if (c.kind === 'arc') {
     record(o, 'arcCurve', () => {
       const x = c.x, y = c.y, z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
@@ -138,7 +168,7 @@ function curve(o, c) {
       o.f64(c.r);
       o.point(at(0)); o.point(at(Math.PI / 2)); o.point(at(Math.PI));
       o.interval(c.t); o.interval(c.t); o.i32(3);
-    });
+    }, userText);
   } else {
     record(o, 'nurbsCurve', () => {
       const n = c.cvs.length, dim = c.cvs[0].length, rat = !!c.w;
@@ -146,7 +176,7 @@ function curve(o, c) {
       knotsOut(o, c.knots);
       o.i32(n);
       for (let i = 0; i < n; i++) { const w = rat ? c.w[i] : 1; for (let k = 0; k < dim; k++) o.f64(c.cvs[i][k] * w); if (rat) o.f64(w); }
-    });
+    }, userText);
   }
 }
 
@@ -157,20 +187,20 @@ function plane(o, origin, x, y, z) {
   o.f64(z[0]); o.f64(z[1]); o.f64(z[2]); o.f64(-(z[0] * origin[0] + z[1] * origin[1] + z[2] * origin[2]));
 }
 
-function surface(o, s) {
+function surface(o, s, userText) {
   if (s.kind === 'plane') {
     record(o, 'planeSurface', () => {
       const x = s.x, y = s.y, z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
       o.u8(0x11); plane(o, s.o, x, y, z);
       o.interval(s.u); o.interval(s.v); o.interval(s.u); o.interval(s.v);
-    });
+    }, userText);
   } else if (s.kind === 'rev') {
     record(o, 'revSurface', () => {
       o.u8(0x20);
       o.point(s.o); o.point([s.o[0] + s.z[0], s.o[1] + s.z[1], s.o[2] + s.z[2]]);
       o.interval(s.angle); o.interval(s.angle); o.emptyBox(); o.i32(0); o.u8(1);
       curve(o, s.profile);
-    });
+    }, userText);
   } else {
     record(o, 'nurbsSurface', () => {
       const nu = s.cvs.length, nv = s.cvs[0].length, rat = !!s.w;
@@ -178,7 +208,7 @@ function surface(o, s) {
       knotsOut(o, s.knotsU); knotsOut(o, s.knotsV);
       o.i32(nu * nv);
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const w = rat ? s.w[i][j] : 1; for (let k = 0; k < 3; k++) o.f64(s.cvs[i][j][k] * w); if (rat) o.f64(w); }
-    });
+    }, userText);
   }
 }
 
@@ -239,9 +269,18 @@ function brep(o, b) {
 
 // ------------------------------------------------------------------------------------------------------------ mesh
 
+/** The caller's vertex normals as the file's plain mesh record holds them (32-bit), or null: none are made up here. */
+function normalsOf(m, nv) {
+  const N = m.normals;
+  if (!nv || !N || N.length !== nv * 3) return null;
+  const out = new Uint8Array(nv * 12), dv = new DataView(out.buffer);
+  for (let i = 0; i < nv * 3; i++) dv.setFloat32(i * 4, N[i] || 0, true);
+  return out;
+}
+
 function crc32(bytes) { let x = 0xffffffff; for (let i = 0; i < bytes.length; i++) x = CRC_TABLE[(x ^ bytes[i]) & 0xff] ^ (x >>> 8); return (x ^ 0xffffffff) >>> 0; }
 
-function mesh(o, m) {
+function mesh(o, m, userText) {
   const P = m.positions, I = m.indices, nv = P.length / 3, nf = I.length / 3;
   const size = nv < 256 ? 1 : nv < 65536 ? 2 : 4;
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -264,8 +303,9 @@ function mesh(o, m) {
     const put = size === 1 ? (v) => o.u8(v) : size === 2 ? (v) => o.num(2, 'setUint16', v) : (v) => o.i32(v);
     for (let i = 0; i < nf; i++) { put(I[i * 3]); put(I[i * 3 + 1]); put(I[i * 3 + 2]); put(I[i * 3 + 2]); }   // a triangle repeats its third corner
     stored(nv ? V : null);
-    for (let i = 0; i < 4; i++) stored(null);   // normals, texture points, curvatures, colors
-  });
+    stored(normalsOf(m, nv));
+    for (let i = 0; i < 3; i++) stored(null);   // texture points, curvatures, colors
+  }, userText);
 }
 
 // ------------------------------------------------------------------------------------------------------- the file
@@ -273,7 +313,25 @@ function mesh(o, m) {
 /** A repeatable object id from its place in the file. */
 const idOf = (kind, i) => '4D573934-' + kind.toString(16).padStart(4, '0') + '-4CC0-9D00-' + (i + 1).toString(16).padStart(12, '0');
 
-export function write3dm({ application = 'CadCraft', tolerance = 0.001, layers = [], objects = [] } = {}) {
+/** Layers named as paths ("Parent::Child", as the reader gives them) back as a tree: every flat layer with "::" in its name
+ *  becomes a chain of layers. → { layers, map } where map[i] is where the given layer i ended up. */
+export function nestedLayers(flat) {
+  const layers = [], at = new Map();
+  const map = (flat || []).map((l) => {
+    const names = String(l.name || 'Default').split('::').filter(Boolean);
+    let parent, path = '', i = 0;
+    names.forEach((name, n) => {
+      path += '::' + name;
+      i = at.get(path);
+      if (i === undefined) { i = layers.push({ name, ...(parent !== undefined ? { parent } : {}), ...(n === names.length - 1 && l.color ? { color: l.color } : {}) }) - 1; at.set(path, i); }
+      parent = i;
+    });
+    return i;
+  });
+  return { layers, map };
+}
+
+export function write3dm({ application = 'CadCraft', tolerance = 0.001, layers = [], objects = [], userText = [] } = {}) {
   const o = new Out();
   const text = (s) => Uint8Array.from(s, (ch) => ch.charCodeAt(0) & 0x7f);
   o.bytes(text('3D Geometry File Format ' + String(VERSION).padStart(8, ' ')));
@@ -292,13 +350,15 @@ export function write3dm({ application = 'CadCraft', tolerance = 0.001, layers =
   });
   for (const tc of [TC.BITMAP, TC.MAPPING, TC.MATERIAL, TC.LINETYPE]) table(tc);
   const lays = layers.length ? layers : [{ name: 'Default' }];
+  const layerId = (i) => idOf(lays[i].color ? 4 : 3, i);
   table(TC.LAYER, () => {
     lays.forEach((l, i) => o.chunk(TC.LAYER_RECORD, () => record(o, 'layer', () => {
-      const c = l.color || [0, 0, 0];
-      o.u8(0x16); o.i32(0); o.i32(i); o.i32(-1); o.i32(-1); o.i32(0);
+      const c = l.color || [0, 0, 0], off = !!l.hidden;
+      o.u8(0x16); o.i32(off ? 1 : 0); o.i32(i); o.i32(-1); o.i32(-1); o.i32(0);   // mode: 1 = switched off
       o.u8(c[0]); o.u8(c[1]); o.u8(c[2]); o.u8(0); o.i16(0); o.i16(0); o.f64(0); o.f64(1);
-      o.wstring(l.name || 'Default'); o.bool(true); o.i32(-1); o.u32(0); o.f64(0); o.bool(false);
-      o.uuid(idOf(1, i)); o.uuid('00000000-0000-0000-0000-000000000000'); o.bool(true);
+      o.wstring(l.name || 'Default'); o.bool(!off); o.i32(-1); o.u32(0xffffffff); o.f64(0); o.bool(false);   // print color: not set
+      const under = l.parent !== i && lays[l.parent] ? layerId(l.parent) : '00000000-0000-0000-0000-000000000000';
+      o.uuid(layerId(i)); o.uuid(under); o.bool(true);
     })));
   });
   for (const tc of [TC.GROUP, TC.FONT, TC.DIMSTYLE, TC.LIGHT, TC.HATCH, TC.IDEF]) table(tc);
@@ -306,21 +366,35 @@ export function write3dm({ application = 'CadCraft', tolerance = 0.001, layers =
     objects.forEach((x, i) => o.chunk(TC.OBJECT_RECORD, () => {
       if (!TYPE[x.type]) throw new Error('3dm.type');
       o.short(TC.RECORD_TYPE, TYPE[x.type]);
-      if (x.type === 'brep') record(o, 'brep', () => brep(o, x.brep));
-      else if (x.type === 'curve') curve(o, x.curve);
-      else if (x.type === 'surface') surface(o, x.surface);
-      else mesh(o, x);
+      const own = pairs(x.userText).filter((t) => t.on === 'geometry');
+      if (x.type === 'brep') record(o, 'brep', () => brep(o, x.brep), own);
+      else if (x.type === 'curve') curve(o, x.curve, own);
+      else if (x.type === 'surface') surface(o, x.surface, own);
+      else mesh(o, x, own);
       o.chunk(TC.ATTRIBUTES, () => {
-        o.u8(0x20); o.uuid(idOf(2, i)); o.i32(x.layer || 0);
+        o.u8(0x20); o.uuid(idOf(2, i)); o.i32(x.layer >= 0 && x.layer < lays.length ? x.layer : 0);
         // items in rising order, only those that differ from the default
         if (x.name) { o.u8(1); o.wstring(x.name); }
-        if (x.color) { o.u8(6); o.u8(x.color[0]); o.u8(x.color[1]); o.u8(x.color[2]); o.u8(0); o.u8(13); o.u8(1); }
+        if (x.color) { o.u8(6); o.u8(x.color[0]); o.u8(x.color[1]); o.u8(x.color[2]); o.u8(0); }
+        if (x.hidden) { o.u8(11); o.bool(false); o.u8(12); o.u8(1); }   // not visible; object mode 1 = hidden
+        if (x.color) { o.u8(13); o.u8(1); }   // the color is the object's own
         o.u8(0);
       });
+      const said = pairs(x.userText).filter((t) => t.on !== 'geometry');
+      if (said.length) o.chunk(TC.ATTRIBUTES_USERDATA, () => { userStrings(o, said); o.short(TC.CLASS_END, 0); });
       o.short(TC.RECORD_END, 0);
     }));
   });
   table(TC.HISTORY);
+  // the document's user strings: a user table of their own (a list object carrying the strings as its user data)
+  const doc = pairs(userText);
+  if (doc.length) table(TC.USER_TABLE, () => {
+    o.chunk(TC.USER_TABLE_UUID, () => {
+      o.uuid(DOCUMENT_STRINGS);
+      o.chunk(TC.USER_TABLE_HEADER, () => { o.i32(1); o.i32(0); o.bool(false); o.i32(VERSION); o.i32(LAYOUT); });
+    });
+    o.chunk(TC.USER_RECORD, () => record(o, DOCUMENT_STRINGS, () => o.u8(1), doc));
+  });
   o.chunk(TC.END, () => o.u64(o.n + 8));   // the file's own length
   return o.done();
 }

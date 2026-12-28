@@ -13,6 +13,7 @@
  *   hatchLines(e, doc) → prims | null   the pattern's lines clipped to the loops (L primitives); null = solid, unknown
  *                                       pattern, or too dense to draw (then it shows as a tone, as before)
  *   boundaryAt(entities, point, blocks, { within }) → { loops } | { error: 'none' | 'open' | 'large' }
+ *   planarGraph(entities, blocks, { within, noBridges }) → { faces, used } | { error }   (the graph boundaryAt searches)
  *                                       the smallest closed area round a point, made by the given objects, and the
  *                                       islands inside it (other closed shapes, so even-odd leaves them empty)
  *   loopsOf(e) → [flat loop] | null  a closed object (closed polyline, circle, ellipse) as a boundary
@@ -311,13 +312,52 @@ const MAX_BOUNDARY_SEGS = 80000;
 
 /**
  * The closed area round `pt` made by the objects, with its islands. Arcs and curves become short straight pieces.
- * `within` (bounds) limits the search to what is on screen, as AutoCAD does.
+ * `within` (bounds: the view) only makes the usual case quick: the answer is the same whatever is on screen.
  */
 export function boundaryAt(entities, pt, blocks = null, { within = null } = {}) {
+  if (!within) return boundaryIn(entities, pt, blocks, null);
+  // s-3341: the view must not change the result. What is on screen is searched first (quick in a big drawing); it stands only
+  // when the area found lies wholly on screen, since nothing outside the view can then cross it. Else the whole drawing.
+  const seen = boundaryIn(entities, pt, blocks, within);
+  if (seen.loops && ringInside(seen.loops[0], within)) return seen;
+  const all = boundaryIn(entities, pt, blocks, null);
+  return all.error === 'large' ? seen : all;
+}
+
+function ringInside(flat, b) {
+  for (let i = 0; i + 1 < flat.length; i += 2) if (!(flat[i] > b.minX && flat[i] < b.maxX && flat[i + 1] > b.minY && flat[i + 1] < b.maxY)) return false;
+  return true;
+}
+
+function boundaryIn(entities, pt, blocks, within) {
+  const g = planarGraph(entities, blocks, { within });
+  if (g.error) return { error: g.error };
+  const { faces } = g;
+  // the smallest bounded face round the point
+  let outer = null;
+  for (const f of faces) if (f.area > 0 && (!outer || f.area < outer.area) && inRing(pt, f.ring)) outer = f;
+  if (!outer) return { error: 'open' };
+  // islands: the outline of every other piece of the graph that lies inside it (its outside face, clockwise)
+  const loops = [flatOf(outer.ring)];
+  for (const f of faces) {
+    if (f.area >= 0 || f.comp === outer.comp) continue;
+    if (inRing(f.ring[0], outer.ring) && !inRing(pt, f.ring)) loops.push(flatOf(f.ring));
+  }
+  return { loops };
+}
+
+/**
+ * The planar graph the objects make: every face with its ring of vertices, signed area (negative: the outside outline of one connected
+ * group), group number and the objects (indexes into `entities`) its ring is made of. `used` = the objects with a piece in the graph.
+ * `noBridges` also drops pieces that only join two groups (the same face on both sides of them).
+ */
+export function planarGraph(entities, blocks = null, { within = null, noBridges = false } = {}) {
   // 1. every boundary-making object as straight pieces
   const segs = [];
-  const add = (x1, y1, x2, y2) => { if (Math.abs(x1 - x2) > EPS || Math.abs(y1 - y2) > EPS) segs.push([x1, y1, x2, y2]); };
+  let owner = -1;
+  const add = (x1, y1, x2, y2) => { if (Math.abs(x1 - x2) > EPS || Math.abs(y1 - y2) > EPS) segs.push([x1, y1, x2, y2, owner]); };
   for (const e of entities) {
+    owner++;
     if (e.type === 'text' || e.type === 'point' || e.type === 'hatch' || e.type === 'dim' || e.type === 'mleader' || e.type === 'viewport') continue;
     if (within) { const b = entityBounds(e, blocks); if (!validBounds(b) || b.maxX < within.minX || b.minX > within.maxX || b.maxY < within.minY || b.minY > within.maxY) continue; }
     for (const p of prims(e, blocks)) {
@@ -363,50 +403,64 @@ export function boundaryAt(entities, pt, blocks = null, { within = null } = {}) 
     const a = vid.get(k); if (a) a.push(v); else vid.set(k, [v]);
     return v;
   };
-  const edgeSet = new Set(), edges = [];
+  const edgeSet = new Map(), edges = [], owners = [];
   segs.forEach((s, i) => {
     const ts = [...new Set(splits[i])].sort((p, q) => p - q);
     let prev = vertex(s[0] + (s[2] - s[0]) * ts[0], s[1] + (s[3] - s[1]) * ts[0]);
     for (let k = 1; k < ts.length; k++) {
       const v = vertex(s[0] + (s[2] - s[0]) * ts[k], s[1] + (s[3] - s[1]) * ts[k]);
-      if (v !== prev) { const ek = prev < v ? prev + ':' + v : v + ':' + prev; if (!edgeSet.has(ek)) { edgeSet.add(ek); edges.push([prev, v]); } }
+      if (v !== prev) {
+        const ek = prev < v ? prev + ':' + v : v + ':' + prev, at = edgeSet.get(ek);
+        if (at === undefined) { edgeSet.set(ek, edges.length); edges.push([prev, v]); owners.push([s[4]]); } else if (!owners[at].includes(s[4])) owners[at].push(s[4]);
+      }
       prev = v;
     }
   });
   // drop dangling pieces: they bound nothing
   const deg = new Array(verts.length).fill(0);
   for (const [a, b] of edges) { deg[a]++; deg[b]++; }
-  let alive = edges.map(() => true), changed = true;
-  while (changed) {
-    changed = false;
-    edges.forEach(([a, b], i) => { if (alive[i] && (deg[a] < 2 || deg[b] < 2)) { alive[i] = false; deg[a]--; deg[b]--; changed = true; } });
-  }
-  const half = [];   // half-edges: { from, to, ang, twin, used }
-  edges.forEach(([a, b], i) => {
-    if (!alive[i]) return;
-    const A = verts[a], B = verts[b];
-    const h1 = { from: a, to: b, ang: Math.atan2(B.y - A.y, B.x - A.x) }, h2 = { from: b, to: a, ang: Math.atan2(A.y - B.y, A.x - B.x) };
-    h1.twin = h2; h2.twin = h1;
-    A.out.push(h1); B.out.push(h2); half.push(h1, h2);
-  });
-  if (!half.length) return { error: 'open' };
-  for (const v of verts) v.out.sort((p, q) => p.ang - q.ang);
+  const alive = edges.map(() => true);
+  let faces;
+  for (;;) {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      edges.forEach(([a, b], i) => { if (alive[i] && (deg[a] < 2 || deg[b] < 2)) { alive[i] = false; deg[a]--; deg[b]--; changed = true; } });
+    }
+    const half = [];   // half-edges: { from, to, ang, twin, used, edge, face }
+    for (const v of verts) v.out = [];
+    edges.forEach(([a, b], i) => {
+      if (!alive[i]) return;
+      const A = verts[a], B = verts[b];
+      const h1 = { from: a, to: b, ang: Math.atan2(B.y - A.y, B.x - A.x), edge: i }, h2 = { from: b, to: a, ang: Math.atan2(A.y - B.y, A.x - B.x), edge: i };
+      h1.twin = h2; h2.twin = h1;
+      A.out.push(h1); B.out.push(h2); half.push(h1, h2);
+    });
+    if (!half.length) return { error: 'open' };
+    for (const v of verts) v.out.sort((p, q) => p.ang - q.ang);
 
-  // 4. every face: from a half-edge u→v, turn to the edge leaving v just clockwise of v→u (face on the left)
-  const next = (h) => {
-    const out = verts[h.to].out, i = out.indexOf(h.twin);
-    return out[(i - 1 + out.length) % out.length];
-  };
-  const faces = [];
-  for (const h0 of half) {
-    if (h0.used) continue;
-    const ring = [];
-    let h = h0, guard = 0;
-    do { h.used = true; ring.push(verts[h.from]); h = next(h); } while (h !== h0 && ++guard < half.length + 2);
-    let area = 0;
-    for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p.x * q.y - q.x * p.y; }
-    faces.push({ ring, area: area / 2, comp: null });
+    // 4. every face: from a half-edge u→v, turn to the edge leaving v just clockwise of v→u (face on the left)
+    const next = (h) => {
+      const out = verts[h.to].out, i = out.indexOf(h.twin);
+      return out[(i - 1 + out.length) % out.length];
+    };
+    faces = [];
+    for (const h0 of half) {
+      if (h0.used) continue;
+      const ring = [], made = new Set();
+      let h = h0, guard = 0;
+      do { h.used = true; h.face = faces.length; ring.push(verts[h.from]); for (const o of owners[h.edge]) made.add(o); h = next(h); } while (h !== h0 && ++guard < half.length + 2);
+      let area = 0;
+      for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p.x * q.y - q.x * p.y; }
+      faces.push({ ring, area: area / 2, comp: null, owners: made });
+    }
+    if (!noBridges) break;
+    const bridges = half.filter((h) => h.from < h.to && h.face === h.twin.face);
+    if (!bridges.length) break;
+    for (const h of bridges) { alive[h.edge] = false; deg[h.from]--; deg[h.to]--; }
   }
+  const used = new Set();
+  edges.forEach((ed, i) => { if (alive[i]) for (const o of owners[i]) used.add(o); });
   // components (connected pieces of the graph), for islands
   const comp = new Array(verts.length).fill(-1);
   let nComp = 0;
@@ -418,17 +472,7 @@ export function boundaryAt(entities, pt, blocks = null, { within = null } = {}) 
   });
   for (const f of faces) f.comp = comp[f.ring[0].i];
 
-  // 5. the smallest bounded face round the point
-  let outer = null;
-  for (const f of faces) if (f.area > 0 && (!outer || f.area < outer.area) && inRing(pt, f.ring)) outer = f;
-  if (!outer) return { error: 'open' };
-  // islands: the outline of every other piece of the graph that lies inside it (its outside face, clockwise)
-  const loops = [flatOf(outer.ring)];
-  for (const f of faces) {
-    if (f.area >= 0 || f.comp === outer.comp) continue;
-    if (inRing(f.ring[0], outer.ring) && !inRing(pt, f.ring)) loops.push(flatOf(f.ring));
-  }
-  return { loops };
+  return { faces, used };
 }
 
 function crossSplit(s, t, ss, ts, tol) {

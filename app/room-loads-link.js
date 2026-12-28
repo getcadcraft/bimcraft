@@ -3,7 +3,7 @@
  * room-loads-link.js — rooms of the loaded linked models for the Room loads schedule (0.15 MW.617), read only: a linked model is never changed, so its rooms are
  * listed with the inputs the linked file holds (CadCraft_RoomLoads, else Pset_SpaceThermalRequirements) and the loads are left to that model.
  *
- *   linkRoomInputs(host) → [{ name, level, areaMm2, own: { ti?, … }, linkName, guid }]   one per IfcSpace of every loaded link (link-source.js linkRooms)
+ *   linkRoomInputs(host) → [{ name, level, areaMm2, own: { ti?, … }, linkName, linkId, guid }]   one per IfcSpace of every loaded link (link-source.js linkRooms)
  */
 import { linkRooms, pickLinks } from './link-source.js';
 import { readRoomInputs } from './energy-bim.js';
@@ -25,5 +25,5 @@ export function linkRoomInputs(host) {
     const own = readRoomInputs(link.w, [...spaces.values()]);
     byLink.set(link.id, new Map([...spaces].map(([g, id]) => [g, own.get(id) || {}])));
   }
-  return linkRooms(hostW, 'links').map((r) => ({ name: r.name, level: r.level, areaMm2: area(r.poly), own: byLink.get(r.link)?.get(r.guid) || {}, linkName: r.linkName, guid: r.guid }));
+  return linkRooms(hostW, 'links').map((r) => ({ name: r.name, level: r.level, areaMm2: area(r.poly), own: byLink.get(r.link)?.get(r.guid) || {}, linkName: r.linkName, linkId: r.link, guid: r.guid }));
 }

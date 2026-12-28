@@ -15,21 +15,28 @@ import { fromInput } from './folder-pick.js';
 export function mountFilesWire2(ctx) {
   const { ST, ui, status, guard, rebuild, startPlacing, renderChanges, afterEdit, openFolder, showFolder, open, openHost, renderRecent, fileHost, autosave } = ctx;
 
-  offerRecovery({ autosave, status, t, statusText: () => ui.status.textContent, onRecover: async (rec) => {
+  const look = document.body.classList.contains('embed-frame');   // MW.1214, MW.1673: a frame offers nothing, takes no file from elsewhere
+  if (!look) offerRecovery({ autosave, status, t, statusText: () => ui.status.textContent, onRecover: async (rec) => {
     const kept = String(rec.meta?.name || 'model.ifc');
     // owner 2026-12-14: a document read from another file (a .rvt) is recovered as IFC data under ITS name; it becomes .ifc only through Save as IFC
     const other = !/\.ifc$/i.test(kept), base = other ? kept.replace(/\.[^.]+$/, '') : kept.replace(/\.ifc$/i, ''), shown = other ? kept : base + '.ifc';
     const journaled = rec.data && (rec.data.kind === IFC_BASE || rec.data.kind === IFC_WHOLE);   // a journal copy: the opened bytes + the changes → the IFC (history/ifc-journal.js)
+    const tab = rec.meta?.tab;   // MW.1683: the copy was one tab of several
     if (journaled) for (const [loc, bytes] of recoverPictures(rec)) putBytes(loc, bytes);   // the pictures the copy carried, back in the store before the model reads its references
     const data = journaled ? new Blob([recoverIfc(rec, IfcFile)], { type: 'application/x-step' }) : rec.data instanceof Blob ? rec.data : new Blob([rec.data], { type: 'application/x-step' });
-    await guard(() => open(new File([data], base + '.ifc', { type: 'application/x-step' }), null, other ? { shownAs: kept } : {}));
-    if (ST.mode !== 'ifc' || !ST.editor) throw new Error(t('recover.failed'));
-    ST.editor.recovered = true;
+    const fill = async () => {
+      await open(new File([data], base + '.ifc', { type: 'application/x-step' }), null, other ? { shownAs: kept } : {});
+      if (ST.mode !== 'ifc' || !ST.editor) throw new Error(t('recover.failed'));
+      ST.editor.recovered = true;
+    };
+    let failed = null;
+    await guard(async () => { try { await (tab?.main && ST.tabs ? ST.tabs.recovered(tab, fill) : fill()); } catch (e) { failed = e; throw e; } });
+    if (failed || ST.mode !== 'ifc' || !ST.editor) throw new Error(t('recover.failed'));
     renderChanges();
     status(t('recover.done', { file: shown, n: rec.meta?.changes || 0 }));
   } });
-  fileHost.onOpenFiles((files) => guard(() => openHost(files[0])));
-  fileHost.launchFiles().then((files) => { if (files[0]) guard(() => openHost(files[0])); });
+  if (!look) fileHost.onOpenFiles((files) => guard(() => openHost(files[0])));
+  if (!look) fileHost.launchFiles().then((files) => { if (files[0]) guard(() => openHost(files[0])); });
   // Studio Live (0.5 LV.21, live.js): the open model for the adapter; `live` = the session's adapter while one runs
   window.bimcraftLive = {
     live: null,
@@ -40,10 +47,10 @@ export function mountFilesWire2(ctx) {
     status: (m) => status(m),
   };
   // …and from a link (#live=<code> on a host's LAN page, ?live=<ROOM>#<secret> from an invite): join; the model comes from the host
-  if (/[#&]live=|[?&]live=/.test(location.hash + location.search)) import('./live.js').then((m) => m.joinFromPage(window.bimcraftLive, fileHost), (err) => status(err.message, true));
+  if (!look && /[#&]live=|[?&]live=/.test(location.hash + location.search)) import('./live.js').then((m) => m.joinFromPage(window.bimcraftLive, fileHost), (err) => status(err.message, true));
   // 0.7 LC.1 (massing): a model handed over from another app (?handoff=<id>, CivilCraft's "Develop in BimCraft"): opened as if it had been dropped
   ST.siteLinkP = import('./sitelink-bim-ui.js').then((m) => (ST.siteLinkUi = m.mountSiteLink(ctx))).catch((err) => status(err.message, true));   // 0.13 FX.720: the site link from CivilCraft (hand-off, file, live)
-  if (/[?&]handoff=/.test(location.search)) import('./handoff-in.js').then((m) => m.receiveHandoff({ search: location.search, open: async (f) => { if (ST.siteCtxUi && await ST.siteCtxUi.receive(f)) return; if (await ST.siteLinkP && ST.siteLinkUi && await ST.siteLinkUi.receive(f)) return; return guard(() => open(f, null)); }, status })).catch((err) => status(err.message, true));
+  if (!look && /[?&]handoff=/.test(location.search)) import('./handoff-in.js').then((m) => m.receiveHandoff({ search: location.search, open: async (f) => { if (ST.siteCtxUi && await ST.siteCtxUi.receive(f)) return; if (await ST.siteLinkP && ST.siteLinkUi && await ST.siteLinkUi.receive(f)) return; return guard(() => open(f, null)); }, status })).catch((err) => status(err.message, true));
   // 0.8 EG.78 (studio_PART_2): a library item dragged here from another app (PartCraft's part) through Studio's drag module — drop-item.js
   if (window.cadcraftStudio?.drag) Promise.all([import('./drop-item.js'), import('./libitem.js')]).then(([m, L]) => window.cadcraftStudio.drag.accept(m.dropHandlers({ L, startPlacing, get viewer() { return ST.viewer; }, status, t, ready: () => (ST.mode !== 'ifc' || !ST.editor ? t('place.need.ifc') : null) }))).catch((err) => status(err.message, true));
   ui.folderInput.addEventListener('change', () => {

@@ -6,7 +6,7 @@
  * nothing else: no STEP library's source read, OpenCascade only a black-box oracle in the tests. DOM-free; untrusted input
  * (sizes capped, every reference and count checked, a cut-off file reads what it can or says why).
  *
- *   readStep(bytes, { tol }) → {
+ *   readStep(bytes, { tol, onProgress(done, total) }) → {
  *     schema: 'AP203' | 'AP214' | 'AP242' | 'other', schemaName, unitMm (length unit in mm), angle (plane-angle unit in radians),
  *     solids: [{ name, kind: 'brep' | 'faceted' | 'tessellated' | 'surface', positions: Float64Array (mm), indices: Uint32Array,
  *               triFace: Uint32Array (each triangle's face, 0-based in the solid), faceIds (each face's instance number: pmi.js), faces,
@@ -18,6 +18,11 @@
  *     material: only when the file has one: { name, density? (g/cm³; absent when the file gives no usable unit) } — the first
  *               solid's (notes step.note.materials says how many differ, step.note.material_no_unit why no density),
  *     wires: only with { wires: true }: [{ points: Float64Array (mm, x y z …) }], one polyline per edge of an edge-based wireframe model }
+ *   { curves: true } (MW.1163) reads no faces at all and returns { …, solids: [], counts: { entities, solids, curves }, curves }: the curves
+ *   that stand alone (geometric curve sets, geometrically bounded wireframes, edge-based wireframes) as exact 3D curves in mm, as stored
+ *   (not placed by an assembly). Each has `start` (where the file's curve begins) and is one of:
+ *     { type: 'line', a, b } | { type: 'circle', c, n, x, r } | { type: 'arc', c, n, x, r, t0, t1 } (radians counter-clockwise about n from x)
+ *     | { type: 'ellipse', c, n, x, a, b, t0, t1 } | { type: 'spline', deg, poles, knots (in full), w | null, t0, t1 }
  *   Colours (0.14): each solid may carry colour [r,g,b] 0…1 (+ alpha, kept as a number, not shown) and faceColours (per face index, null where the
  *   face has the solid's own colour); counts.coloured = placed solids with any. A mapped item's colour is handed down to the solids in it.
  *   Every solid placed where the file's assembly structure puts it (representation relationships with transformation, mapped
@@ -218,7 +223,7 @@ export function schemaOf(name) {
   return 'other';
 }
 
-export function readStep(input, { tol = null, wires: wantWires = false, treesOnly = false } = {}) {
+export function readStep(input, { tol = null, wires: wantWires = false, curves: wantCurves = false, treesOnly = false, placementsOnly = false, onProgress = null } = {}) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   if (bytes.length > MAX_BYTES) fail('step.err.too_big', { mb: Math.round(MAX_BYTES / 1048576) });
   let ix;
@@ -419,6 +424,159 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     try { return G.bsplineSurface(pu, pv, P, Uu, Uv, W, cu && cu.enum === 'T', cv && cv.enum === 'T'); } catch { return null; }
   }
 
+  // ---- { curves: true } (MW.1163): the curves that stand alone, exact, for a sketch. No face is built.
+  if (wantCurves) {
+    const TAU = 2 * Math.PI, out = [], finite = (p) => p.every(Number.isFinite);
+    const nameOf = (e) => e?.type || e?.parts?.find((p) => /CURVE/.test(p.type))?.type || '?';
+    const unknown = (e) => note('step.note.loose_curve', { type: nameOf(e) });
+    const push = (c) => { out.push(c); if (out.length > MAX_FACES) fail('step.err.too_many', { max: MAX_FACES }); };
+    const WRAPPED = new Set(['SURFACE_CURVE', 'SEAM_CURVE', 'INTERSECTION_CURVE', 'BOUNDED_SURFACE_CURVE']);
+    const unwrap = (id) => { for (let d = 0; d < 8; d++) { const e = get(id); if (!e || !WRAPPED.has(e.type)) break; id = ref(e.params[1]); } return id; };
+    /** The piece of a basic curve from parameter t0 up to t1 (t1 > t0; null, null = all of it). `back`: the file runs it downwards. */
+    const piece = (c, t0, t1, back) => {
+      const whole = t0 === null;
+      if (c.kind === 'line') {
+        if (whole) return false;   // an endless line with no trim has no ends
+        const a = c.at(back ? t1 : t0), b = c.at(back ? t0 : t1);
+        if (finite(a) && finite(b) && len(sub(a, b)) > 0) push({ type: 'line', a, b, start: a });
+        return true;
+      }
+      if (c.kind === 'circle' || c.kind === 'ellipse') {
+        const F = c.F, full = whole || t1 - t0 >= TAU - 1e-9;
+        const a0 = whole ? 0 : t0, a1 = full ? a0 + TAU : t1;
+        const start = c.at(back ? a1 : a0);
+        const base = { c: [...F.o], n: [...F.z], x: [...F.x] };
+        if (c.kind === 'circle') push(full ? { type: 'circle', ...base, r: c.r, start } : { type: 'arc', ...base, r: c.r, t0: a0, t1: a1, start });
+        else push({ type: 'ellipse', ...base, a: c.a, b: c.b, t0: a0, t1: a1, start });
+        return true;
+      }
+      if (c.kind === 'polyline') {
+        const lo = whole ? 0 : Math.max(0, t0), hi = whole ? c.pts.length - 1 : Math.min(c.pts.length - 1, t1);
+        if (!(hi > lo)) return false;
+        const pts = [c.at(lo)];
+        for (let i = Math.floor(lo) + 1; i < hi; i++) pts.push(c.pts[i]);
+        pts.push(c.at(hi));
+        if (back) pts.reverse();
+        for (let i = 0; i + 1 < pts.length; i++) if (len(sub(pts[i], pts[i + 1])) > 0) push({ type: 'line', a: pts[i], b: pts[i + 1], start: pts[i] });
+        return true;
+      }
+      if (c.kind === 'bspline') {
+        const [lo, hi] = c.range, eps = 1e-9 * (hi - lo);
+        const one = (a, b) => { a = Math.max(lo, a); b = Math.min(hi, b); if (b - a > eps) push({ type: 'spline', deg: c.p, poles: c.P.map((q) => [...q]), knots: [...c.U], w: c.W ? [...c.W] : null, t0: a, t1: b, start: c.at(back ? b : a) }); };
+        if (whole) one(lo, hi);
+        else if (t1 > hi + eps && c.period) { one(t0, hi); one(lo, t1 - c.period); }   // a closed curve trimmed across its seam: two pieces
+        else one(t0, t1);
+        return true;
+      }
+      return false;
+    };
+    /** A parameter of the file for basis curve `id`, in the reader's own units (mm along a line, radians round a conic). */
+    const paramOf = (id, c, v) => {
+      if (c.kind === 'circle' || c.kind === 'ellipse') return v * angle;
+      if (c.kind === 'line') { const vec = get(ref(get(id)?.params?.[2])); const m = vec ? num(vec.params[2]) : NaN; return v * (m > 0 ? m : 1) * unitMm; }
+      return v;
+    };
+    /** A trimmed or edge piece: between two parameters, in the direction `up` says. Equal ends on a closed curve = all of it. */
+    const between = (c, p1, p2, up, back) => {
+      let t0 = up ? p1 : p2, t1 = up ? p2 : p1;
+      const period = c.kind === 'circle' || c.kind === 'ellipse' ? TAU : c.kind === 'bspline' ? c.period : 0;
+      if (period) {
+        const tiny = 1e-9 * period;
+        if (c.kind === 'bspline') { const lo = c.range[0]; t0 = lo + ((((t0 - lo) % period) + period) % period); if (t0 > c.range[1] - tiny) t0 = lo; }
+        while (t1 <= t0 + tiny) t1 += period;
+        while (t1 > t0 + period + tiny) t1 -= period;
+      } else if (t1 < t0) { const t = t0; t0 = t1; t1 = t; back = !back; }
+      return piece(c, t0, t1, back);
+    };
+    const emit = (id, depth, flip) => {
+      id = unwrap(id);
+      const e = get(id);
+      if (!e || depth > 8) return unknown(e);
+      // a geometric set may hold points and surfaces beside its curves: those are not sketch geometry
+      if (e.type === 'CARTESIAN_POINT' || /SURFACE$|^PLANE$/.test(e.type) || e.parts?.some((p) => /SURFACE$/.test(p.type))) return;
+      if (e.type === 'COMPOSITE_CURVE' || e.type === 'COMPOSITE_CURVE_ON_SURFACE' || e.type === 'BOUNDARY_CURVE' || e.type === 'OUTER_BOUNDARY_CURVE') {
+        let segs = Array.isArray(e.params[1]) ? e.params[1].slice(0, MAX_FACES) : [];
+        if (flip) segs = segs.reverse();
+        for (const s of segs) {
+          const seg = get(ref(s));
+          const bs = seg && (seg.type === 'COMPOSITE_CURVE_SEGMENT' ? seg.params : part(seg, 'COMPOSITE_CURVE_SEGMENT')?.params);
+          if (!bs) { unknown(seg); continue; }
+          emit(ref(bs[2]), depth + 1, flip !== (bs[1]?.enum === 'F'));
+        }
+        return;
+      }
+      try {
+        if (e.type === 'TRIMMED_CURVE') {
+          const bid = unwrap(ref(e.params[1])), c = curve(bid);
+          if (!c) return unknown(get(bid));
+          const master = e.params[5]?.enum;
+          const trim = (list) => {
+            let pt = null, t = null;
+            for (const x of Array.isArray(list) ? list : []) {
+              if (ref(x) !== null) pt = point(ref(x));
+              else { const v = num(x); if (Number.isFinite(v)) t = paramOf(bid, c, v); }
+            }
+            if (pt && (master === 'CARTESIAN' || t === null)) return c.project(pt);
+            return t;
+          };
+          const p1 = trim(e.params[2]), p2 = trim(e.params[3]);
+          if (p1 === null || p2 === null || !Number.isFinite(p1) || !Number.isFinite(p2)) return unknown(e);
+          const up = e.params[4]?.enum !== 'F';
+          if (!between(c, p1, p2, up, up === flip)) unknown(e);
+          return;
+        }
+        const c = curve(id);
+        if (!c || !piece(c, null, null, flip)) unknown(e);
+      } catch (err) { if (err instanceof StepReadError) throw err; unknown(e); }
+    };
+    // an edge of a wireframe: its real curve between its two vertices
+    const emitEdge = (eid, flip) => {
+      const e = get(eid);
+      if (!e || e.type !== 'EDGE_CURVE') return unknown(e);
+      const at = (v) => { const x = get(ref(v)); return x && x.type === 'VERTEX_POINT' ? point(ref(x.params[1])) : null; };
+      const a = at(e.params[1]), b = at(e.params[2]), cid = unwrap(ref(e.params[3])), ce = get(cid);
+      const up = e.params[4]?.enum !== 'F';
+      try {
+        if (ce && (ce.type === 'TRIMMED_CURVE' || /COMPOSITE|BOUNDARY/.test(ce.type))) return emit(cid, 0, flip === up);
+        const c = curve(cid);
+        if (!c || !a || !b) return unknown(ce);
+        if (c.kind === 'line') { push({ type: 'line', a: flip ? b : a, b: flip ? a : b, start: flip ? b : a }); return; }
+        const same = len(sub(a, b)) <= 1e-7 * Math.max(1, len(a));
+        if (same && (c.kind !== 'polyline')) {
+          const t = c.project(a);
+          if (c.kind === 'circle' || c.kind === 'ellipse') piece(c, t, t + TAU, up === flip);
+          else piece(c, null, null, up === flip);
+          return;
+        }
+        if (!between(c, c.project(a), c.project(b), up, up === flip)) unknown(ce);
+      } catch (err) { if (err instanceof StepReadError) throw err; unknown(ce); }
+    };
+    // curve sets that only draw annotation (PMI) are not geometry
+    const drawn = new Set();
+    for (const id of byType(new Set(['ANNOTATION_CURVE_OCCURRENCE', 'ANNOTATION_OCCURRENCE', 'LEADER_CURVE', 'PROJECTION_CURVE', 'DIMENSION_CURVE']))) { const x = ref(get(id)?.params?.[2]); if (x !== null) drawn.add(x); }
+    const seen = new Set();
+    const take = (x) => {
+      const id = ref(x);
+      if (id === null || seen.has(id) || drawn.has(id)) return;
+      seen.add(id);
+      const e = get(id);
+      if (!e) return;
+      if (e.type === 'GEOMETRIC_CURVE_SET' || e.type === 'GEOMETRIC_SET') { for (const y of Array.isArray(e.params[1]) ? e.params[1] : []) take(y); }
+      else if (e.type === 'EDGE_BASED_WIREFRAME_MODEL') {
+        for (const set of e.params[1] || []) for (const y of get(ref(set))?.params?.[1] || []) {
+          let eid = ref(y), flip = false;
+          const o = get(eid);
+          if (o && o.type === 'ORIENTED_EDGE') { eid = ref(o.params[3]); flip = o.params[4]?.enum === 'F'; }
+          emitEdge(eid, flip);
+        }
+      } else if (!/^(AXIS2_PLACEMENT_[23]D|CARTESIAN_POINT|MAPPED_ITEM)$/.test(e.type)) emit(id, 0, false);
+    };
+    for (const id of byType(new Set(['GEOMETRIC_CURVE_SET', 'GEOMETRIC_SET', 'EDGE_BASED_WIREFRAME_MODEL']))) take({ ref: id });
+    for (const id of byType(new Set(['GEOMETRICALLY_BOUNDED_WIREFRAME_SHAPE_REPRESENTATION', 'GEOMETRICALLY_BOUNDED_2D_WIREFRAME_REPRESENTATION']))) for (const x of get(id)?.params?.[1] || []) take(x);
+    const solidCount = byType(new Set(['MANIFOLD_SOLID_BREP', 'BREP_WITH_VOIDS', 'FACETED_BREP', 'SHELL_BASED_SURFACE_MODEL', 'TESSELLATED_SOLID', 'TESSELLATED_SHELL'])).length + trees.length;
+    return { schema, schemaName, unitMm, angle, solids: [], curves: out, notes, counts: { entities: ix.count, solids: solidCount, curves: out.length } };
+  }
+
   // ---- presentation: the colour of a solid, shell, face or mapped item (ISO 10303-46 styled items), indexed once
   // styled item → presentation style assignment → surface style usage → side style → fill area (or rendering) → colour. A record of a
   // kind not read is skipped; a colour that does not resolve leaves the item uncoloured. The index is built in one pass over the file.
@@ -439,7 +597,16 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     switch (s.type) {
       case 'PRESENTATION_STYLE_ASSIGNMENT': case 'PRESENTATION_STYLE_BY_CONTEXT': { for (const x of list(s.params[0])) { const r = styleColour(ref(x), depth + 1); if (r) return r; } return null; }
       case 'SURFACE_STYLE_USAGE': return styleColour(ref(s.params[1]), depth + 1);
-      case 'SURFACE_SIDE_STYLE': { for (const x of list(s.params[1])) { const r = styleColour(ref(x), depth + 1); if (r) return r; } return null; }
+      case 'SURFACE_SIDE_STYLE': {   // MW.1549: the fill and the rendering style in either order: the fill's color, the transparency of whichever gives one
+        let rgb = null, alpha = 1;
+        for (const x of list(s.params[1])) {
+          const r = styleColour(ref(x), depth + 1);
+          if (!r) continue;
+          if (!rgb || get(ref(x))?.type === 'SURFACE_STYLE_FILL_AREA') rgb = r.rgb;
+          alpha = Math.min(alpha, r.alpha);
+        }
+        return rgb ? { rgb, alpha } : null;
+      }
       case 'SURFACE_STYLE_FILL_AREA': return styleColour(ref(s.params[0]), depth + 1);
       case 'FILL_AREA_STYLE': { for (const x of list(s.params[1])) { const r = styleColour(ref(x), depth + 1); if (r) return r; } return null; }
       case 'FILL_AREA_STYLE_COLOUR': { const rgb = colourOf(ref(s.params[1])); return rgb ? { rgb, alpha: 1 } : null; }
@@ -456,10 +623,23 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
   };
   const styleOf = new Map();   // item id (solid, shell, face, mapped item) → { rgb, alpha }
   const designations = [], propertyReps = [];   // the material records, indexed in the same pass
+  const ctxStyles = new Map();   // MW.1484: representation relationship (one occurrence) → Map(item id → style): a color that copy alone has
+  const occDefs = [];   // MW.1484: CONTEXT_DEPENDENT_SHAPE_REPRESENTATION ids (each names one occurrence)
   for (let i = 0; i < ix.count; i++) {
     const t = ix.names[ix.types[i]];
     if (t === 'MATERIAL_DESIGNATION') { designations.push(ix.ids[i]); continue; }
     if (t === 'PROPERTY_DEFINITION_REPRESENTATION') { propertyReps.push(ix.ids[i]); continue; }
+    if (t === 'CONTEXT_DEPENDENT_SHAPE_REPRESENTATION') { occDefs.push(ix.ids[i]); continue; }
+    if (t === 'CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM') {
+      const e = get(ix.ids[i]);
+      if (!e) continue;
+      let r = null;
+      for (const x of Array.isArray(e.params[1]) ? e.params[1] : []) { r = styleColour(ref(x)); if (r) break; }
+      const item = ref(e.params[2]);
+      if (!r || item === null) continue;
+      for (const x of Array.isArray(e.params[4]) ? e.params[4] : []) { const c = ref(x); if (c === null) continue; if (!ctxStyles.has(c)) ctxStyles.set(c, new Map()); ctxStyles.get(c).set(item, r); }
+      continue;
+    }
     if (t !== 'STYLED_ITEM' && t !== 'OVER_RIDING_STYLED_ITEM') continue;
     const e = get(ix.ids[i]);
     if (!e) continue;
@@ -554,11 +734,15 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
   const counts = { entities: ix.count, solids: 0, instances: 0, faces: 0, failedFaces: 0, triangles: 0 };
   /** Triangles of one face → appended to (pos, idx). */
   let lastSurf = null;   // the surface of the face addFace built last (solidMesh keeps it per face)
+  // MW.1626: onProgress(faces done, faces in the file), now and then while the faces are turned into triangles
+  let faceTotal = 0;
+  if (onProgress) for (let i = 0; i < ix.count; i++) { const t = ix.names[ix.types[i]]; if (t === 'ADVANCED_FACE' || t === 'FACE_SURFACE' || t === 'FACE' || t === 'TRIANGULATED_FACE' || t === 'COMPLEX_TRIANGULATED_FACE') faceTotal++; }
   const addFace = (fid, pos, idx) => {
     lastSurf = null;
     const f = get(fid);
     if (!f) return false;
     counts.faces++;
+    if (onProgress && (counts.faces % 16 === 0 || counts.faces === faceTotal)) onProgress(Math.min(counts.faces, faceTotal), faceTotal);
     if (counts.faces > MAX_FACES) fail('step.err.too_many_faces', { max: MAX_FACES });
     const isSurf = f.type === 'ADVANCED_FACE' || f.type === 'FACE_SURFACE';
     if (f.type === 'TRIANGULATED_FACE' || f.type === 'COMPLEX_TRIANGULATED_FACE') return addTessFace(f, pos, idx);
@@ -640,8 +824,12 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     const e = get(id);
     if (!e) return null;
     let shells = [], kind = 'brep';
+    const turnedShells = new Set();
     if (e.type === 'MANIFOLD_SOLID_BREP') shells = [ref(e.params[1])];
-    else if (e.type === 'BREP_WITH_VOIDS') shells = [ref(e.params[1]), ...(e.params[2] || []).map((v) => { const o = get(ref(v)); return o && o.type === 'ORIENTED_CLOSED_SHELL' ? ref(o.params[2]) : ref(v); })];
+    // 0.17: ORIENTED_CLOSED_SHELL(.F.) is its shell turned inside out (ISO 10303-42): OpenCascade writes a void as the cavity's
+    // shell looking out of the cavity, turned by this flag. The flag was not read: the void's faces looked the wrong way and the
+    // cavity's volume was ADDED (a 30 mm box with a 10 mm cavity came in two thirds too large).
+    else if (e.type === 'BREP_WITH_VOIDS') shells = [ref(e.params[1]), ...(e.params[2] || []).map((v) => { const o = get(ref(v)); if (o && o.type === 'ORIENTED_CLOSED_SHELL') { if (o.params[3] && o.params[3].enum === 'F') turnedShells.add(ref(o.params[2])); return ref(o.params[2]); } return ref(v); })];
     else if (e.type === 'FACETED_BREP') { shells = [ref(e.params[1])]; kind = 'faceted'; }
     else if (e.type === 'SHELL_BASED_SURFACE_MODEL') { shells = (e.params[1] || []).map(ref); kind = 'surface'; }
     else if (e.type === 'TESSELLATED_SOLID' || e.type === 'TESSELLATED_SHELL') { kind = 'tessellated'; }
@@ -658,6 +846,7 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
       const t0 = idx.length;
       try { okF = addFace(fid, pos, idx); } catch (err) { if (err instanceof StepReadError) throw err; okF = false; }
       if (!okF) failed++;
+      if (okF && turnedShells.has(faceShell[faces - 1])) for (let k = t0; k + 2 < idx.length; k += 3) { const x = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = x; }
       fsurf.push(okF ? exactSurf(lastSurf) : null);
       for (let k = t0 / 3; k < idx.length / 3; k++) tf.push(faces - 1);
     }
@@ -665,7 +854,8 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     if (failed) note('step.note.faces_failed', { n: failed });
     // colours: a face's own style, else its shell's (faces of a tessellated solid: their own only)
     const fstyle = faceIds.map((fid, i) => styleOf.get(fid) || (faceShell[i] !== undefined ? styleOf.get(faceShell[i]) : null) || null);
-    return { kind, name: typeof e.params[0] === 'string' ? e.params[0] : '', pos, idx, tf, fsurf, faceIds, faces, failed, style: styleOf.get(id) || null, fstyle };
+    const faceNames = faceIds.map((fid) => { const f = get(fid); return f && (f.type === 'ADVANCED_FACE' || f.type === 'FACE_SURFACE') && typeof f.params[0] === 'string' ? f.params[0] : ''; });   // MW.1378: the faces' own names, where the file gives them
+    return { kind, name: typeof e.params[0] === 'string' ? e.params[0] : '', pos, idx, tf, fsurf, faceIds, faceNames, faces, failed, style: styleOf.get(id) || null, fstyle };
   });
 
   // ---- where the solids are: representations, their links and placements (ISO 10303-43)
@@ -689,7 +879,8 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
   const find = (x) => { while (grp.get(x) !== x) { grp.set(x, grp.get(grp.get(x))); x = grp.get(x); } return x; };
   const children = new Map();   // group → [{ child group, T (child → parent) }]
   const isChild = new Set();
-  const link = (p, c, T) => { const l = children.get(p); if (l) l.push({ c, T }); else children.set(p, [{ c, T }]); isChild.add(c); };
+  let linkNo = 0;   // MW.1170: each link is one occurrence of the child in its parent
+  const link = (p, c, T, more = null) => { const l = children.get(p), e = { c, T, k: 'l' + linkNo++, ...more }; if (l) l.push(e); else children.set(p, [e]); isChild.add(c); };
   const plainLinks = [], transLinks = [];
   for (let i = 0; i < ix.count; i++) {
     const t = ix.names[ix.types[i]], id = ix.ids[i];
@@ -697,12 +888,18 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     else if (t === '') {
       const e = get(id);
       const rr = part(e, 'REPRESENTATION_RELATIONSHIP'), rt = part(e, 'REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION');
-      if (rr && rt) transLinks.push({ r1: ref(rr.params[2]), r2: ref(rr.params[3]), op: ref(rt.params[0]) });
+      if (rr && rt) transLinks.push({ r1: ref(rr.params[2]), r2: ref(rr.params[3]), op: ref(rt.params[0]), rel: id });
       else if (rr) plainLinks.push([ref(rr.params[2]), ref(rr.params[3])]);
     }
   }
   for (const [a, b] of plainLinks) if (reps.has(a) && reps.has(b)) grp.set(find(a), find(b));
-  for (const { r1, r2, op } of transLinks) {
+  // MW.1484: the name of the occurrence each placed link stands for (NEXT_ASSEMBLY_USAGE_OCCURRENCE)
+  const occName = new Map();
+  for (const id of occDefs) {
+    const e = get(id), pds = e && get(ref(e.params[1])), nauo = pds && pds.type === 'PRODUCT_DEFINITION_SHAPE' && get(ref(pds.params[2]));
+    if (nauo && nauo.type === 'NEXT_ASSEMBLY_USAGE_OCCURRENCE' && typeof nauo.params[1] === 'string') occName.set(ref(e.params[0]), { n: nauo.params[1], ...(nauo.params[2] === 'full' ? { full: true } : {}) });
+  }
+  for (const { r1, r2, op, rel } of transLinks) {
     if (!reps.has(r1) || !reps.has(r2)) continue;
     const idt = get(op);
     let T = I4;
@@ -710,28 +907,29 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
       const A1 = place3(ref(idt.params[2])), A2 = place3(ref(idt.params[3]));
       if (A1 && A2) T = mm(M4(A2), inv(M4(A1)));   // rep_1's contents (the component) into rep_2 (the assembly)
     } else note('step.note.transform');
-    link(find(r2), find(r1), T);
+    link(find(r2), find(r1), T, { rel, occ: occName.get(rel) || null });
   }
-  const instances = [];   // { solid id, T }
-  const visit = (g, T, depth, over = null) => {   // over: a style given to a mapped item, handed down to the solids placed inside it (the outermost wins)
+  const instances = [];   // { solid id, T, path }
+  const visit = (g, T, depth, over = null, path = [], own = null) => {   // own (MW.1484): item → color, for this occurrence alone; path (MW.1170): the occurrences from the top to here, [{ k: which occurrence, rep: the child's representation group }]
+      // over: a style given to a mapped item, handed down to the solids placed inside it (the outermost wins)
     if (depth > 32) { note('step.note.deep'); return; }
     for (const [rid, items] of reps) {
       if (find(rid) !== g) continue;
       for (const it of items) {
         const e = get(it);
         if (!e) continue;
-        if (SOLID_TYPES.has(e.type)) instances.push({ id: it, T, over });
+        if (SOLID_TYPES.has(e.type)) instances.push({ id: it, T, over: own?.get(it) || over, path });
         else if (e.type === 'MAPPED_ITEM') {
           const map = get(ref(e.params[1])), tgt = place3(ref(e.params[2]));
           if (!map || map.type !== 'REPRESENTATION_MAP') continue;
           const org = place3(ref(map.params[0])), sub2 = ref(map.params[1]);
           if (!reps.has(sub2)) continue;
           const Tm = org && tgt ? mm(M4(tgt), inv(M4(org))) : I4;
-          visit(find(sub2), mm(T, Tm), depth + 1, over || styleOf.get(it) || null);
+          visit(find(sub2), mm(T, Tm), depth + 1, over || styleOf.get(it) || null, path.concat({ k: 'm' + it, rep: find(sub2) }), own);
         }
       }
     }
-    for (const { c, T: Tc } of children.get(g) || []) visit(c, mm(T, Tc), depth + 1, over);
+    for (const { c, T: Tc, k, rel, occ } of children.get(g) || []) visit(c, mm(T, Tc), depth + 1, over, path.concat({ k, rep: c, ...occ }), ctxStyles.has(rel) ? new Map([...(own || []), ...ctxStyles.get(rel)]) : own);
     if (instances.length > 100000) fail('step.err.too_many_instances');
   };
   const groups = new Set([...reps.keys()].map(find));
@@ -742,6 +940,8 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     // only top-level solids (not one that is part of another, which none of these is)
     instances.push({ id, T: I4, over: null });
   }
+  // 2026-12-22 (s-3233): { placementsOnly: true } — where each solid stands (entity id + the 16 numbers, column-major, mm), no faces read
+  if (placementsOnly) { const seen = new Set(); return { instances: instances.filter(({ id, T }) => { const k = id + ':' + T.map((v) => v.toFixed(6)).join(','); return !seen.has(k) && !!seen.add(k); }).map(({ id, T, path }) => ({ solid: id, T, ...(path ? { path } : {}) })) }; }
   // a solid placed twice by the same path once (duplicate links) is kept once
   const seenKey = new Set();
   let coloured = 0;
@@ -754,10 +954,10 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
     const anyFace = fc.some(Boolean);
     if (!own && !anyFace) return {};
     coloured++;
-    return { ...(own ? { colour: own.rgb, alpha: own.alpha } : {}), ...(anyFace ? { faceColours: fc } : {}) };
+    return { ...(own ? { colour: own.rgb, alpha: own.alpha } : {}), ...(anyFace ? { faceColours: fc } : {}), ...(over && s.style ? { ownColour: s.style.rgb } : {}) };
   };
   const solids = [];
-  for (const { id, T, over } of instances) {
+  for (const { id, T, over, path } of instances) {
     const k = id + ':' + T.map((v) => v.toFixed(6)).join(',') + ':' + unitKey(over);
     if (seenKey.has(k)) continue;
     seenKey.add(k);
@@ -768,7 +968,7 @@ export function readStep(input, { tol = null, wires: wantWires = false, treesOnl
       const x = s.pos[i], y = s.pos[i + 1], z = s.pos[i + 2];
       pos[i] = T[0] * x + T[4] * y + T[8] * z + T[12]; pos[i + 1] = T[1] * x + T[5] * y + T[9] * z + T[13]; pos[i + 2] = T[2] * x + T[6] * y + T[10] * z + T[14];
     }
-    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, faceIds: s.faceIds, failedFaces: s.failed, solid: id, T, ...coloursOf(s, over) });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
+    solids.push({ name: s.name, kind: s.kind, positions: pos, indices: Uint32Array.from(s.idx), triFace: Uint32Array.from(s.tf), surfs: (s.fsurf || []).map((x) => placeSurf(x, T)), faces: s.faces, faceIds: s.faceIds, ...(s.faceNames?.some(Boolean) ? { faceNames: s.faceNames } : {}), failedFaces: s.failed, solid: id, T, ...(path?.length ? { path } : {}), ...coloursOf(s, over) });   // SU.615: T = where the file placed this copy (16 numbers, column-major, mm); step-batch.js shares one part between copies
   }
   counts.solids = new Set(solids.map((s) => s.solid)).size;
   counts.instances = solids.length;

@@ -27,7 +27,7 @@
  */
 import * as THREE from 'three';
 import { Camera, VIEWS } from './m3d/camera.js';
-import { safe as safeGfx, contextParams, PIXEL_RATIO } from './gfx-safe.js';
+import { safe as safeGfx, renderer as gfxRenderer, light as gfxLight, PIXEL_RATIO } from './gfx-safe.js';
 import { action3d, wheelFactor } from './input-mouse.js';   // 0.5 IP.1: buttons and wheel from the input profile
 
 export { VIEWS };
@@ -40,8 +40,8 @@ export class DrawingView3D {
     this.canvas = canvas;
     this.cam = new Camera();
     // MW.1058 safe graphics (gfx-safe.js): the plainest context and pixel ratio 1; as before when it is off
-    this.renderer = new THREE.WebGLRenderer(contextParams({ canvas, antialias: true, preserveDrawingBuffer: true }));
-    this.renderer.setPixelRatio(safeGfx().on ? PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = gfxRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }, (p) => new THREE.WebGLRenderer(p));   // MW.1618
+    this.renderer.setPixelRatio(safeGfx().on || gfxLight() ? PIXEL_RATIO : Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
     this.tcam = new THREE.Camera();
     this.tcam.matrixAutoUpdate = false;

@@ -29,6 +29,9 @@ import { ids, val, deleteLine } from './ifc-util.js';
 
 export const INDEX_PSET = 'CadCraft_ProjectInfo';
 export const INDEX_FORMAT = 'cadcraft-projectinfo 1';
+/** MW.1259 the code editions the project has adopted: rows of { name, edition, adopted: 'YYYY-MM-DD' | '', note }, in a set of their own. */
+export const CODES_PSET = 'CadCraft_CodesAdopted';
+export const CODE_LIMITS = { rows: 100, name: 120, edition: 40, note: 300 };
 export const KINDS = ['text', 'longtext', 'date', 'number', 'yesno', 'link'];
 export const LIMITS = { groups: 40, fields: 500, name: 60, text: 300, longtext: 4000, link: 500, csv: 400000 };
 const IFC_TYPE = { text: 'IFCLABEL', longtext: 'IFCTEXT', date: 'IFCLABEL', number: 'IFCREAL', yesno: 'IFCBOOLEAN', link: 'IFCLABEL' };
@@ -78,6 +81,20 @@ export function checkInfoValue(kind, value) {
   if (kind === 'link' && /^\s*(javascript|data|vbscript):/i.test(s)) return { ok: false, error: err('pi.err.link', { value: s.slice(0, 40) }) };
   return { ok: true, value: s };
 }
+
+/** Untrusted code rows → clean rows; a row with nothing in it is dropped, a date that is not one is emptied and said. */
+export function cleanCodes(raw, errors = []) {
+  const out = [];
+  for (const r of (Array.isArray(raw) ? raw : []).slice(0, CODE_LIMITS.rows)) {
+    if (!r || typeof r !== 'object') continue;
+    const row = { name: oneLine(r.name, CODE_LIMITS.name), edition: oneLine(r.edition, CODE_LIMITS.edition), adopted: oneLine(r.adopted, 40), note: oneLine(r.note, CODE_LIMITS.note) };
+    if (row.adopted && !isDate(row.adopted)) { errors.push(err('pi.err.date', { value: row.adopted, name: row.name })); row.adopted = ''; }
+    if (row.name || row.edition || row.adopted || row.note) out.push(row);
+  }
+  return out;
+}
+/** The codes as one text ("name edition; name edition"): what a title block or a heading prints. */
+export const codesText = (codes) => (codes || []).map((c) => [c.name, c.edition].filter(Boolean).join(' ')).filter(Boolean).join('; ');
 
 /** A group id and a field key not yet used. */
 export function newGroupId(info, name) {
@@ -149,7 +166,8 @@ export function cleanInfo(raw, { t } = {}) {
     if (at >= 0) { f = pg.fields.splice(at, 1)[0]; f.kind = 'text'; } else f = { key, name: (t || ((k, e) => e))('pi.f.' + key, en), kind: 'text', value: null };
     pg.fields.splice(i, 0, f);
   }
-  return { info: { groups }, errors };
+  // codes only when the caller gave a list: info without one leaves the file's rows as they are
+  return { info: { groups, ...(Array.isArray(obj.codes) ? { codes: cleanCodes(obj.codes, errors) } : {}) }, errors };
 }
 
 // ------------------------------------------------------------------------------------------------ the open model
@@ -220,7 +238,14 @@ export function readProjectInfo(w, { t } = {}) {
     }
     cleaned.groups.push({ id, name: oneLine(name, LIMITS.name), foreign: true, set: name, fields });
   }
+  cleaned.codes = readCodes(w, pid);
   return cleaned;
+}
+function readCodes(w, pid) {
+  try {
+    const v = w.readPset(pid, CODES_PSET)?.Codes;
+    return v ? cleanCodes(JSON.parse(String(v))) : [];
+  } catch (e) { return []; }
 }
 function storedValue(kind, v) {
   if (v === null || v === undefined || v === '') return null;
@@ -296,6 +321,10 @@ export function saveInfoOp(raw) {
       index.push({ id: g.id, name: g.name, set: names.get(g.id), fields: g.fields.map((f) => ({ key: f.key, name: f.name, kind: f.kind })) });
     }
     w.upsertPset(pid, INDEX_PSET, [['Definitions', 'IFCTEXT', JSON.stringify({ format: 'cadcraft-projectinfo', version: 1, groups: index })], ['Format', 'IFCLABEL', INDEX_FORMAT]]);
+    if (info.codes) {
+      if (info.codes.length) w.upsertPset(pid, CODES_PSET, [['Codes', 'IFCTEXT', JSON.stringify(info.codes)]]);
+      else dropSet(w, pid, CODES_PSET);
+    }
     const pj = own.find((g) => g.id === 'project');
     if (pj) {
       const l = w.touch(pid);
@@ -319,6 +348,7 @@ export function clearValuesOp() {
     const idx = readIndex(w, pid);
     if (!idx) return { id: pid, ids: [] };   // nothing of ours: nothing to empty
     for (const x of idx) if (x.set) dropSet(w, pid, x.set);
+    dropSet(w, pid, CODES_PSET);   // MW.1259: values too
     const l = w.touch(pid); l.LongName = null; l.Phase = null; w.write(l);
     return { id: pid, ids: [pid] };
   });
@@ -340,6 +370,8 @@ export function infoText(info, key, words = { yes: 'Yes', no: 'No' }) {
 export function infoMap(info, words) {
   const out = {};
   for (const g of info?.groups || []) for (const f of g.fields) { const s = infoText(info, f.key, words); if (s) out[f.key] = s; }
+  const codes = codesText(info?.codes);
+  if (codes) out.codes = codes;   // MW.1259: {{@codes}}
   return out;
 }
 

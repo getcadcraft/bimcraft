@@ -13,6 +13,10 @@
  *   sampleEnv(map, T, u, v, up, rotation, out) → pdf (solid angle) and out = direction;  envPdf(map, T, dir, up, rotation)
  *   horizonBand(map, img, {up, turn, top, level}) → a NEW map with a picture laid over the sky from the horizon up to `top` degrees
  *   lookupEnv(map, dir, up, rotation, out) → AP1 rgb of the pixel the direction falls in (the same pixel the CDFs describe)
+ *   cloudCover(dir, up, {cover, size, seed, rotation}) → 0 … 1 fair-weather cloud on a flat layer above the viewer (MW.1303)
+ *   withClouds(map, {cover, size, seed, up, rotation, sunDir}) → a NEW map with the clouds in the sky; the map itself at cover 0
+ *   bluer(map, {amount, up}) → a NEW map, bluer with height (luminance kept, the lowest tenth of the sky untouched); itself at 0
+ *   sunThroughClouds(sunDir, {cover, size, seed, up, rotation}) → the share of the direct sun that passes, 0.05 … 1
  *
  * Map convention: θ from `up` (0 = zenith), φ around it from basis(up).e1 toward e2, plus `rotation` (radians); pixel (i, j) =
  * φ ∈ [2πi/w, 2π(i+1)/w), θ ∈ [πj/h, π(j+1)/h) — row 0 is the zenith, as an HDRI picture's top row.
@@ -204,6 +208,156 @@ export function horizonBand(map, img, { up = [0, 0, 1], turn = 0, top = 10, leve
 }
 
 const lumA = (r, g, b) => 0.2722 * r + 0.6741 * g + 0.0537 * b;
+
+// ---- MW.1303: fair-weather clouds and a bluer zenith ----
+// The clouds are layered value noise read on a flat layer above the viewer, so they bunch and flatten toward the horizon. cover is
+// the share of the sky they take (0 … 1), size 0 (small) … 1 (large), seed a whole number, rotation (radians) turns them about up.
+const clamp01 = (v) => Math.min(1, Math.max(0, Number(v) || 0));
+const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** Our own small integer hash of a lattice point → [0, 1). */
+function hash2(x, y, seed) {
+  let h = (Math.imul(x, 0x2c1b3c6d) ^ Math.imul(y, 0x297a2d39) ^ Math.imul(seed + 0x3f, 0x5bd1e995)) | 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2545f491);
+  h = Math.imul(h ^ (h >>> 13), 0x6a09e667 | 1);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function valueNoise(x, y, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+/** Five layers, each half as strong and twice as fine, turned a little so the lattice does not show. */
+function layers(x, y, seed) {
+  let sum = 0, amp = 0.5, norm = 0;
+  for (let k = 0; k < 5; k++) {
+    sum += amp * valueNoise(x, y, seed + k * 101); norm += amp; amp *= 0.55;
+    const nx = 1.6 * x - 1.2 * y + 7.3, ny = 1.2 * x + 1.6 * y + 3.1; x = nx; y = ny;
+  }
+  return sum / norm;
+}
+const LAYER_EDGE = 0.055;   // half the width of a cloud's soft edge, in noise units
+/** The noise at a direction given as (along e1, along e2, height), the height above the horizon. */
+const layerAt = (a, b, c, freq, seed) => { const k = freq / (Math.max(0, c) + 0.12); return layers(a * k + 11.7, b * k + 5.3, seed); };
+// the noise level that `cover` of the upper hemisphere is above: read from evenly spread directions, kept by (size, seed)
+const LEVELS = new Map();
+function levels(freq, seed) {
+  const key = freq + '|' + seed;
+  let v = LEVELS.get(key);
+  if (v) return v;
+  const N = 6000;
+  v = new Float64Array(N);
+  for (let n = 0; n < N; n++) {
+    const z = (n + 0.5) / N, r = Math.sqrt(1 - z * z), phi = n * 2.399963229728653;   // the golden angle
+    v[n] = layerAt(r * Math.cos(phi), r * Math.sin(phi), z, freq, seed);
+  }
+  v.sort();
+  if (LEVELS.size > 32) LEVELS.clear();
+  LEVELS.set(key, v);
+  return v;
+}
+function cloudField({ cover, size = 0.5, seed = 1, up, rotation = 0 }) {
+  const c = clamp01(cover), sz = clamp01(size ?? 0.5), sd = Math.floor(Number(seed) || 0) | 0;
+  const freq = 2.6 * Math.pow(0.26, sz), F = frame(up, rotation);
+  let level = 2;
+  if (c >= 1) level = -1;
+  else if (c > 0) { const v = levels(freq, sd); level = v[Math.min(v.length - 1, Math.floor((1 - c) * v.length))]; }
+  const field = (d) => {   // → how much cloud; field.depth then says how far inside it the direction is (0 edge … 1 middle)
+    field.depth = 0;
+    if (!(c > 0)) return 0;
+    const z = dot(d, F.u);
+    if (z <= 0) return 0;
+    const n = layerAt(dot(d, F.e1), dot(d, F.e2), z, freq, sd);
+    field.depth = smooth(level + 0.03, level + 0.3, n);
+    return smooth(level - LAYER_EDGE, level + LAYER_EDGE, n);
+  };
+  return field;
+}
+export function cloudCover(dir, up, opts = {}) { return cloudField({ ...opts, up })(vnorm(dir)); }
+
+export function withClouds(map, { cover = 0, size = 0.5, seed = 1, up = [0, 0, 1], rotation = 0, sunDir = null } = {}) {
+  const c = clamp01(cover);
+  if (!(c > 0)) return map;
+  const { w, h } = map, src = map.rgb, rgb = new Float32Array(src), u = vnorm(up), s = sunDir ? vnorm(sunDir) : u;
+  // the clear sky's middle luminance (half the sky is brighter, by solid angle) sets how bright a cloud is, so dusk and noon
+  // need no special case and the bright ring around the sun does not turn every cloud into a lamp
+  const lums = [];
+  for (let j = 0; j < h / 2; j++) {
+    const st = Math.sin((Math.PI * (j + 0.5)) / h), n = Math.max(1, Math.round(32 * st));
+    for (let k = 0; k < n; k++) { const o = (j * w + Math.floor(((k + 0.5) * w) / n)) * 4; if (j % Math.max(1, h >> 7) === 0) lums.push(lumA(src[o], src[o + 1], src[o + 2])); }
+  }
+  lums.sort((a, b) => a - b);
+  let sum = 0, wt = 0;
+  for (let j = 0; j < h / 2; j++) {
+    const st = Math.sin((Math.PI * (j + 0.5)) / h);
+    for (let i = 0; i < w; i += 8) { const o = (j * w + i) * 4; sum += lumA(src[o], src[o + 1], src[o + 2]) * st; wt += st; }
+  }
+  // (never above about three quarters of the mean: a high sun makes the whole sky even, and clouds must not add light)
+  const middle = lums.length ? Math.min(lums[lums.length >> 1], (0.75 * sum) / wt) : 0;
+  const field = cloudField({ cover: c, size, seed, up, rotation }), d = [0, 0, 0];
+  const F = frame(up, 0), cph = new Float64Array(w), sph = new Float64Array(w);
+  for (let i = 0; i < w; i++) { const phi = (2 * Math.PI * (i + 0.5)) / w; cph[i] = Math.cos(phi); sph[i] = Math.sin(phi); }
+  for (let j = 0; j < h; j++) {
+    const theta = (Math.PI * (j + 0.5)) / h, st = Math.sin(theta), ct = Math.cos(theta);
+    if (ct <= 0) break;
+    const near = smooth(0, 0.3, ct);   // 0 at the horizon: thinner and paler there
+    for (let i = 0; i < w; i++) {
+      for (let k = 0; k < 3; k++) d[k] = F.e1[k] * cph[i] * st + F.e2[k] * sph[i] * st + F.u[k] * ct;
+      const thick = field(d);
+      if (thick <= 0) continue;
+      const o = (j * w + i) * 4, toward = Math.max(0, dot(d, s));
+      // white at the edges and facing the sun, grayer in the middle (the underside) and under a full sky
+      const lit = middle * (2.1 + 0.4 * toward ** 4) * (1 - 0.45 * field.depth * (0.4 + 0.6 * c)) * (1 - 0.3 * c);
+      const under = lumA(src[o], src[o + 1], src[o + 2]);
+      const alpha = thick * (0.35 + 0.6 * near);
+      for (let k = 0; k < 3; k++) {
+        const sky = under > 0 ? src[o + k] * (lit / under) : lit;   // the sky's own tint at the cloud's brightness
+        const col = lit + (sky - lit) * (0.5 * (1 - near));
+        rgb[o + k] = src[o + k] + (col - src[o + k]) * alpha;
+      }
+    }
+  }
+  // clouds take light away, whatever the sun's height: hold the whole sky to less than the clear sky's, more so with more cover
+  let before = 0, after = 0;
+  for (let j = 0; j < h / 2; j++) {
+    const st = Math.sin((Math.PI * (j + 0.5)) / h);
+    for (let i = 0; i < w; i++) { const o = (j * w + i) * 4; before += lumA(src[o], src[o + 1], src[o + 2]) * st; after += lumA(rgb[o], rgb[o + 1], rgb[o + 2]) * st; }
+  }
+  const hold = after > 0 ? Math.min(1, ((1 - 0.2 * c) * before) / after) : 1;
+  if (hold < 1) for (let o = 0; o < (w * h * 4) / 2; o += 4) { rgb[o] *= hold; rgb[o + 1] *= hold; rgb[o + 2] *= hold; }
+  return { w, h, rgb };
+}
+
+/** amount 0 … 1: red and green drop with height above the horizon (from a tenth of the way up), then the luminance is put back. */
+export function bluer(map, { amount = 0, up = [0, 0, 1] } = {}) {
+  const a = clamp01(amount);
+  if (!(a > 0)) return map;
+  const { w, h } = map, rgb = new Float32Array(map.rgb);
+  void up;   // the map's rows are already heights above the horizon (row 0 = up)
+  for (let j = 0; j < h; j++) {
+    const elev = 90 - (180 * (j + 0.5)) / h, s = smooth(9, 50, elev) * a;
+    if (!(s > 0)) continue;
+    for (let i = 0; i < w; i++) {
+      const o = (j * w + i) * 4, r = rgb[o] * (1 - 0.6 * s), g = rgb[o + 1] * (1 - 0.28 * s), b = rgb[o + 2];
+      const before = lumA(rgb[o], rgb[o + 1], rgb[o + 2]), after = lumA(r, g, b), k = after > 0 ? before / after : 1;
+      rgb[o] = r * k; rgb[o + 1] = g * k; rgb[o + 2] = b * k;
+    }
+  }
+  return { w, h, rgb };
+}
+
+/** The direct sun behind clouds: less for more cover, less again when a cloud stands before it (read over a few degrees). */
+export function sunThroughClouds(sunDir, { cover = 0, size = 0.5, seed = 1, up = [0, 0, 1], rotation = 0 } = {}) {
+  const c = clamp01(cover);
+  if (!(c > 0)) return 1;
+  const s = vnorm(sunDir), F = frame(s, 0), field = cloudField({ cover: c, size, seed, up, rotation });
+  let here = field(s), n = 1;
+  for (const r of [0.025, 0.05]) for (let k = 0; k < 8; k++, n++) {
+    const p = (2 * Math.PI * k) / 8;
+    here += field(vnorm([0, 1, 2].map((x) => F.u[x] + (F.e1[x] * Math.cos(p) + F.e2[x] * Math.sin(p)) * r)));
+  }
+  return Math.max(0.05, (1 - 0.88 * c * c) * (1 - 0.4 * (here / n)));
+}
 /** CDFs for importance sampling: a pixel's weight = luminance × sin θ (its solid angle); rows by the marginal, then a column. */
 export function envTables(map) {
   const { w, h, rgb } = map, marginal = new Float32Array(h + 1), conditional = new Float32Array(h * (w + 1));

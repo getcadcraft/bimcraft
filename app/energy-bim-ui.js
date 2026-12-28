@@ -14,19 +14,30 @@ import { el } from './ui-util.js';
 import { getDisplayUnits, localizeQuantities, fmtM2, areaMark, isMetric } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
+import { UT } from './energy-units-strings.js';   // MW.1616
 import { INPUTS, gatherEnergy, uValues, loads, uOp, uOps, readRoomInputs, roomInputsOp, uFromR, R_IP, R_LIMITS, elementsCsv, degreeDaysCsv } from './energy-bim.js';
 import { siteOf } from './daylight-bim-sky.js';
 import { gatherRooms } from './daylight-bim.js';
 import { val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
-import { SKY, autoSun } from './daylight-bim-sky-ui.js';
+import { SKY, autoSun, sunSetup } from './daylight-bim-sky-ui.js';
+import { shellContext, shellRoom } from './energy-shell.js';   // 0.16: the drawn energy shell
+import { shellSwitch, setShellSource, pickShellRoom, onShellPick, SHELL } from './energy-shell-ui.js';
+import { linkShell, linkEnergy } from './energy-link.js';
 import { scaleBy } from './scale-color.js';
 import { hvacFlowSection } from './hvac-flow-ui.js';   // FX.1354
+import { linkedNow, linkSection } from './energy-link-ui.js';
+import { linkWorked } from './energy-link.js';   // 0.16: the loads of linked models' rooms
+import { pickLinks } from './link-source.js';
+import { roomCheck, roomCheckBlock } from './room-check-ui.js';   // MW.1473
+import { ids } from './ifc-util.js';
+import { readEquipment } from './mep/equipment.js';   // MW.1562
+import { outdoorAirHeat, statesOutdoorAir, UNIT_KINDS } from './mep/unit-air.js';
 
 const KEY = 'bimcraft.energy';
-const LIM = { ti: [5, 35], te: [-50, 25], tg: [-10, 25], ach: [0, 20], dd: [0, 15000], teSummer: [10, 55], tiCool: [15, 35], perPerson: [0, 500], wPerson: [0, 300], wLights: [0, 50], wEquip: [0, 200] };
-const WORD = { ti: 'ti', te: 'te', tg: 'tg', ach: 'ach', dd: 'dd', teSummer: 'te-summer', tiCool: 'ti-cool', perPerson: 'per-person', wPerson: 'w-person', wLights: 'w-lights', wEquip: 'w-equip' };
-export const ENERGY = { own: null, inputs: null, lambdas: {}, e: null, u: null, rooms: null, room: null, open: false, from: null, how: new Set() };
+const LIM = { ti: [5, 35], te: [-50, 25], tg: [-10, 25], ach: [0, 20], dd: [0, 15000], teSummer: [10, 55], tiCool: [15, 35], perPerson: [0, 500], wPerson: [0, 300], wLights: [0, 50], wEquip: [0, 200], lightsToCeiling: [0, 0.5] };
+const WORD = { ti: 'ti', te: 'te', tg: 'tg', ach: 'ach', dd: 'dd', teSummer: 'te-summer', tiCool: 'ti-cool', perPerson: 'per-person', wPerson: 'w-person', wLights: 'w-lights', wEquip: 'w-equip', lightsToCeiling: 'lights-ceiling' };
+export const ENERGY = { includeLinked: true, own: null, inputs: null, lambdas: {}, e: null, u: null, rooms: null, room: null, open: false, from: null, how: new Set() };
 function load() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { o = null; }
@@ -34,24 +45,136 @@ function load() {
   for (const k of Object.keys(LIM)) { const x = Number(o?.inputs?.[k]); I[k] = Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1] ? x : INPUTS[k]; }
   const lam = {};
   for (const [k, v] of Object.entries(o?.lambdas || {})) if (Number(v) > 0 && Number(v) < 500 && k.length < 120) lam[k] = Number(v);
-  return { I, lam, from: typeof o?.from === 'string' ? o.from.slice(0, 300) : '' };
+  return { I, lam, from: typeof o?.from === 'string' ? o.from.slice(0, 300) : '', linked: o?.linked !== false };
 }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ inputs: ENERGY.inputs, lambdas: ENERGY.lambdas, from: ENERGY.inputsFrom || '' })); } catch { /* private window */ } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ inputs: ENERGY.inputs, lambdas: ENERGY.lambdas, from: ENERGY.inputsFrom || '', linked: ENERGY.includeLinked })); } catch { /* private window */ } };
 const W0 = (x) => Math.round(x).toLocaleString('en-US').replace(/,/g, ' ');   // whole watts, thin grouping (i18n-ignore: a number format)
 
+const ensureInputs = () => { if (!ENERGY.inputs) { const l = load(); ENERGY.inputs = l.I; ENERGY.lambdas = l.lam; ENERGY.inputsFrom = l.from; ENERGY.includeLinked = l.linked; } };
+/** MW.1562: the units' outdoor air in the open model, at the design temperatures the loads use (mep/unit-air.js outdoorAirHeat), or null when no unit states any. */
+export function outdoorAirNow(host) {
+  const e = host.editor();
+  if (!e) return null;
+  try {
+    ensureInputs();
+    const w = new ModelWriter(host.W, e.api, e.mid);
+    const units = readEquipment(w).filter((x) => UNIT_KINDS.includes(x.kind) && statesOutdoorAir(x.values)).map((x) => ({ key: x.id, storey: x.storey, ...x.values }));
+    if (!units.length) return null;
+    const P = { ...INPUTS, ...ENERGY.inputs }, spaces = ids(e.api, e.mid, 'IFCSPACE');
+    const own = spaces.length ? readRoomInputs(w, spaces) : new Map(), level = w.storeyOf();   // contained …
+    for (const rid of ids(e.api, e.mid, 'IFCRELAGGREGATES')) { const r = e.api.GetLine(e.mid, rid, false); for (const h of r.RelatedObjects || []) if (!level.has(h.value)) level.set(h.value, r.RelatingObject?.value ?? null); }   // … and, for spaces, aggregated
+    const rooms = spaces.map((id) => ({ storey: level.get(id) ?? null, ti: own.get(id)?.ti ?? P.ti, ach: own.get(id)?.ach ?? P.ach }));
+    return outdoorAirHeat({ units, rooms, ti: P.ti, te: P.te });
+  } catch (x) { console.error(x); return null; }
+}
+/** MW.1562: the building's heating with the outdoor air at units: the line, the plant total, the double counting note and the sentence on values. */
+function outdoorAirBlock(host, roomHeat) {
+  const oa = outdoorAirNow(host);
+  if (!oa) return [];
+  return [el('p', { 'data-energy-oa': '' }, t('energy.oa.line', { w: W0(oa.total), kw: (oa.total / 1000).toFixed(1) })),
+    el('p', { 'data-energy-plant': '' }, t('energy.oa.plant', { w: W0(roomHeat + oa.total), kw: ((roomHeat + oa.total) / 1000).toFixed(1) })),
+    ...(oa.doubleCount ? [el('p', { className: 'bc-input-err', 'data-energy-oa-twice': '' }, '⚠ ' + t('energy.oa.twice'))] : []),
+    el('p', { className: 'bc-muted', 'data-energy-oa-designer': '' }, t('energy.oa.designer'))];
+}
+/** 0.16: the linked models' rooms with their loads, from the project inputs and this model's own overrides (energy-link-ui.js). */
+export function linkedLoadsNow(host) { ensureInputs(); return linkedNow(host, { inputs: ENERGY.inputs, lambdas: ENERGY.lambdas, include: ENERGY.includeLinked, sun: sunSetup(host, ENERGY.glazed) }); }
+/** 0.16: what "Show the shell" draws: the open model's rooms as last worked out, and the linked rooms read so far. */
+function shellSource(host) {
+  const north = () => { const e = host.editor(); try { const site = e && siteOf(e.api, e.mid); return site?.north ? Math.atan2(-site.north[0], site.north[1]) * 180 / Math.PI : 0; } catch { return 0; } };
+  const ownNow = () => { const e = host.editor(); if (e) dropStale(e); return !!(e && ENERGY.e && ENERGY.rooms && ENERGY.prods); };
+  const sign = () => {
+    const e = host.editor();
+    if (!e) return '';
+    const own = ownNow(), links = ENERGY.includeLinked ? pickLinks('links') : [];
+    if (!own && !links.length) return '';
+    return JSON.stringify([e.mid, own ? e.changes.length + ':' + ENERGY.rooms.length + ':' + ENERGY.shellRun : '', links.map((l) => [l.id, l.w.mid, l.m, linkWorked(l)])]);
+  };
+  const groups = () => {
+    const e = host.editor(), out = [];
+    if (!e) return out;
+    const northDeg = north();
+    if (ownNow()) {
+      let c = ENERGY.shell;
+      if (!c || c.e !== ENERGY.e) c = ENERGY.shell = { e: ENERGY.e, ctx: shellContext(host.W, e.api, e.mid, ENERGY.prods), rooms: new Map() };
+      out.push({ key: '', name: '', m: null, api: e.api, mid: e.mid, northDeg, rooms: ENERGY.rooms, uOf: (id) => ENERGY.u?.get(id)?.u ?? null,
+        shell: (id) => { if (!c.rooms.has(id)) { const er = c.e.rooms.find((r) => r.id === id); c.rooms.set(id, er ? shellRoom(c.ctx, er) : null); } return c.rooms.get(id); } });
+    }
+    if (ENERGY.includeLinked) for (const link of pickLinks('links')) {
+      if (!linkWorked(link)) continue;
+      try {
+        const L = linkEnergy(link, { lambdas: ENERGY.lambdas });
+        out.push({ key: link.id, name: link.name, m: link.m, api: link.w.api, mid: link.w.mid, northDeg, rooms: L.e.rooms, uOf: (id) => L.uMap.get(id)?.u ?? null, shell: (id) => linkShell(link, id) });
+      } catch (err) { console.error(err); }
+    }
+    return out;
+  };
+  setShellSource(host, sign, groups);
+  // a surface clicked: its room's row is selected, and only its surfaces are drawn
+  onShellPick((key, id) => {
+    if (!(SHELL.pick && SHELL.pick.key === key && SHELL.pick.id === id)) pickShellRoom(key, id);
+    if (!key) { ENERGY.room = id; host.shellRender?.(); }
+    markRows();
+  });
+}
+/** The linked rows of the picked room are marked (the open model's by ENERGY.room). */
+function markRows() {
+  for (const tr of document.querySelectorAll('[data-energy-link-row]')) tr.classList.toggle('is-on', !!SHELL.pick && tr.dataset.shellRow === SHELL.pick.key + ':' + SHELL.pick.id);
+}
+/** Loads worked out for a model that is no longer the open one are dropped. */
+function dropStale(e) {
+  if (!ENERGY.rooms?.length || ENERGY.rooms.every((r) => { try { return val(e.api.GetLine(e.mid, r.id, false)?.GlobalId) === r.guid; } catch { return false; } })) return false;
+  ENERGY.own = null; ENERGY.from = null; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null;
+  return true;
+}
 /**
  * Inputs handed in by something that knows the place (0.11 WX.5: the Weather files add-on): any of te, teSummer, dd, tg, each kept only when it is
  * inside the same limits the boxes have. `from` = the words the section shows under the boxes (the station and where its figures come from);
  * typing in a box afterwards keeps the typed value and the line stays, since the other figures are still the station's. → the keys taken.
  */
 export function setEnergyInputs(values, from = '') {
-  if (!ENERGY.inputs) { const l = load(); ENERGY.inputs = l.I; ENERGY.lambdas = l.lam; ENERGY.inputsFrom = l.from; }
+  ensureInputs();
   const took = [];
-  for (const k of Object.keys(LIM)) { const x = Number(values?.[k]); if (values?.[k] !== undefined && values[k] !== null && Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1]) { ENERGY.inputs[k] = Math.round(x * 10) / 10; took.push(k); } }
+  for (const k of Object.keys(LIM)) { const x = Number(values?.[k]); if (values?.[k] !== undefined && values[k] !== null && Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1]) { ENERGY.inputs[k] = k === 'lightsToCeiling' ? Math.round(x * 100) / 100 : Math.round(x * 10) / 10; took.push(k); } }
   if (took.length) { ENERGY.inputsFrom = String(from || '').slice(0, 300); save(); if (ENERGY.e && ENERGY.u) ENERGY.rooms = loads(ENERGY.e, ENERGY.u, ENERGY.inputs, { solar: SKY.sun, roomInputs: ENERGY.roomIn }); globalThis.dispatchEvent?.(new Event('cc-bimcraft-energy-inputs')); }
   return took;
 }
 
+/**
+ * MW.1587: the rooms' design loads (heating and cooling, W) for sizing the water pipes, each with `has(pointMm)`: the loads last calculated here
+ * when they are of this model (with solar gain), else worked out now from the model with the project's inputs and no solar gain.
+ */
+export function designLoads(w) {
+  ensureInputs();
+  const { W, api, mid } = w;
+  const gg = gatherRooms(W, api, mid, { keep: true });
+  if (!gg.rooms.length) return [];
+  let rooms = ENERGY.rooms;
+  if (!rooms || !rooms.length || !gg.rooms.every((r) => rooms.some((x) => x.guid === r.guid))) {
+    const e = gatherEnergy(W, api, mid, gg), u = uValues(W, api, mid, [...e.ids], { lambdas: ENERGY.lambdas });
+    let own = null;
+    try { own = readRoomInputs(w, e.rooms.map((r) => r.id)); } catch { own = null; }
+    rooms = loads(e, u, ENERGY.inputs, { roomInputs: own });
+  }
+  return rooms.map((r) => {
+    const sp = gg.prods.get(r.id);
+    const over = (p, up) => {
+      if (!sp) return false;
+      const x = p[0] / 1000, y = p[1] / 1000, z = p[2] / 1000, tr = sp.tr;
+      if (z < sp.box.lo[2] - 0.3 || z > sp.box.hi[2] + up) return false;
+      for (let i = 0; i + 8 < tr.length; i += 9) {   // over a floor or ceiling triangle of the space (seen from above)
+        const ax = tr[i], ay = tr[i + 1], bx = tr[i + 3], by = tr[i + 4], cx = tr[i + 6], cy = tr[i + 7];
+        const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(d) < 1e-9) continue;
+        const a = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, b = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+        if (a >= -1e-6 && b >= -1e-6 && a + b <= 1 + 1e-6) return true;
+      }
+      return false;
+    };
+    // `above`: a unit in the ceiling void over the room (a fan coil); used only when no room holds the point itself
+    return { guid: r.guid, name: [r.name, r.longName].filter(Boolean).join(' '), heatW: r.heat.total, coolW: r.cool.total, has: (p) => over(p, 0.3), above: (p) => over(p, 1.2) };
+  });
+}
+globalThis.bimcraftDesignLoads = designLoads;   // MW.1587: the assistant's pipe sizing reads the same loads
 /** 0.14 MW.326: the loads again from the model as it is now (after a typed U-value, an undo, or the Schedules panel asking). */
 export function recomputeEnergy(host) {
   const e = host.editor();
@@ -113,9 +236,14 @@ export function setRoomInputs(host, edits) {
 }
 /** 0.15 MW.617: what the Room loads schedule reads: { rooms (loads()'s own), levelName } or null before the loads were worked out. */
 export function roomLoadsInput(host) {
-  if (!ENERGY.e || !ENERGY.rooms) return null;   // the loads as last worked out (a typed input or an undo works them out again)
   const e = host.editor();
   if (!e) return null;
+  ensureInputs(); dropStale(e);
+  if (!ENERGY.e || !ENERGY.rooms) {   // the loads as last worked out (a typed input or an undo works them out again)
+    // 0.16: a model with no room of its own has nothing to work out here: its linked rooms are listed as they are read
+    if (!(pickLinks('links').length && !ids(e.api, e.mid, 'IFCSPACE').length)) return null;
+    return { rooms: [], levelName: () => '', project: ENERGY.inputs };
+  }
   const levelName = (id) => { try { return id == null ? '' : String(val(e.api.GetLine(e.mid, id, false)?.Name) ?? ''); } catch { return ''; } };
   return { rooms: ENERGY.rooms, levelName, project: ENERGY.inputs };
 }
@@ -261,9 +389,13 @@ export function loadsGoButton() {
 }
 
 export function energySection(host, ctx) {
-  if (!ENERGY.inputs) { const l = load(); ENERGY.inputs = l.I; ENERGY.lambdas = l.lam; ENERGY.inputsFrom = l.from; }
+  ensureInputs();
   const I = ENERGY.inputs, e = host.editor();
   if (!e) return null;
+  dropStale(e);
+  ENERGY.glazed = ctx.inputs?.().glazedShare;
+  host.shellRender = () => ctx.render();
+  shellSource(host);
   // FX.1184: the fold shows before Daylight has been run: Calculate gathers the rooms itself (ENERGY.own) when the tab has none
   const g = ctx.gathered() || ENERGY.own;
   if (ENERGY.from !== g && !(g === null && ENERGY.from === null)) { ENERGY.from = g; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null; }   // a new Calculate: the old loads go
@@ -279,7 +411,7 @@ export function energySection(host, ctx) {
         gg = ENERGY.own = gatherRooms(host.W, e.api, e.mid, { keep: true });
         ENERGY.from = gg; ENERGY.e = null; ENERGY.rooms = null; ENERGY.room = null;
       }
-      if (!gg.rooms.length) { host.status(t('day.no-rooms'), true); ctx.busy(false); ctx.render(); return; }
+      if (!gg.rooms.length && !(ENERGY.includeLinked && pickLinks('links').length)) { host.status(t('day.no-rooms'), true); ctx.busy(false); ctx.render(); return; }
       const rooms = [], ids2 = new Set();
       for (let i = 0; i < gg.rooms.length; i++) {
         host.status(t('energy.working', { n: i + 1, of: gg.rooms.length }));
@@ -288,16 +420,17 @@ export function energySection(host, ctx) {
         rooms.push(...one.rooms); for (const id of one.ids) ids2.add(id);
       }
       ENERGY.e = { rooms, ids: ids2 };
-      if (!SKY.sun) { host.status(t('energy.sun.working')); await new Promise((r) => setTimeout(r, 0)); try { autoSun(host, ctx); } catch { /* no sun: the line under the cooling inputs says so */ } }   // T24.6
+      ENERGY.prods = gg.prods; ENERGY.shell = null; ENERGY.shellRun = (ENERGY.shellRun || 0) + 1;
+      if (!SKY.sun && rooms.length) { host.status(t('energy.sun.working')); await new Promise((r) => setTimeout(r, 0)); try { autoSun(host, ctx); } catch { /* no sun: the line under the cooling inputs says so */ } }   // T24.6
       recompute();
       host.status(t('energy.done', { n: rooms.length }));
     } catch (err) { host.status(t('day.failed', { why: String(err.message || err) }), true); }
     ctx.busy(false); ctx.render();
   };
-  const box = (k, step) => el('label', { className: 'fa-field' }, el('span', {}, t('energy.in.' + WORD[k])),
+  const box = (k, step) => el('label', { className: 'fa-field' }, el('span', {}, k === 'lightsToCeiling' ? UT('epu.in.lightsceiling') : t('energy.in.' + WORD[k])),
     el('input', { type: 'number', step, className: 'bc-input fa-input', value: String(I[k]), 'data-energy-in': k,
       onchange: (ev) => { const x = Number(ev.target.value); if (ev.target.value.trim() !== '' && Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1]) { I[k] = x; save(); recompute(); ctx.render(); } else ev.target.value = String(I[k]); } }));
-  const out = el('details', { className: 'as-cobie', 'data-energy': '', open: ENERGY.open || !!ENERGY.rooms, ontoggle: (ev) => { ENERGY.open = ev.target.open; } },
+  const out = el('details', { className: 'as-cobie', 'data-energy': '', open: ENERGY.open || !!ENERGY.rooms, ontoggle: (ev) => { const was = ENERGY.open; ENERGY.open = ev.target.open; if (!was && ENERGY.open && !ENERGY.rooms && pickLinks('links').length) ctx.render(); } },
     el('summary', {}, t('energy.h')),
     el('p', { className: 'bc-muted' }, t('energy.intro')),
     el('p', { className: 'bc-muted day-not', 'data-energy-not': '' }, t('energy.not')),
@@ -314,16 +447,32 @@ export function energySection(host, ctx) {
     ENERGY.inputsFrom ? el('p', { 'data-energy-from': '' }, t('energy.from', { from: ENERGY.inputsFrom })) : el('p', { className: 'bc-muted', 'data-energy-nofrom': '' }, t('energy.from.none')),
     el('p', { className: 'bc-muted' }, t('energy.dd.note')),
     el('h4', { className: 'bc-h fa-h3' }, t('energy.h.cool')),
-    el('div', { className: 'as-form' }, box('teSummer', '0.5'), box('tiCool', '0.5'), box('perPerson', '1'), box('wPerson', '5'), box('wLights', '1'), box('wEquip', '1')),
+    el('div', { className: 'as-form' }, box('teSummer', '0.5'), box('tiCool', '0.5'), box('perPerson', '1'), box('wPerson', '5'), box('wLights', '1'), box('wEquip', '1'), box('lightsToCeiling', '0.05')),
     el('p', { className: 'bc-muted', 'data-energy-sun': '' }, SKY.sun ? (SKY.sun.auto ? t('energy.sun.auto', { date: SKY.sun.date || '', g: SKY.sun.g }) : t('energy.sun.from', { date: SKY.sun.date || '' })) : ENERGY.rooms ? t('energy.sun.none') : t('energy.sun.later')),
     el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-energy-run': '', onclick: run }, t('energy.btn.run'))));
-  if (ENERGY.rooms) {
+  // 0.16: the linked models' rooms, read once the section is looked at
+  const now = ENERGY.open || ENERGY.rooms ? linkedLoadsNow(host) : null;
+  const linkedRooms = now ? now.groups.flatMap((g) => g.rooms) : [];
+  const own = ENERGY.rooms || [];
+  if (own.length) {
     out.append(el('div', { className: 'fa-wrap' }, el('table', { className: 'bc-qto-table fa-table', 'data-energy-table': '' },
       el('thead', {}, el('tr', {}, el('th', {}, t('day.col.room')), el('th', {}, t('energy.col.heat')), el('th', {}, t('energy.col.year')), el('th', {}, t('energy.col.cool')))),
-      el('tbody', {}, ...ENERGY.rooms.map((r) => el('tr', { className: r.id === ENERGY.room ? 'is-on' : '', 'data-energy-row': r.guid, tabindex: '0', onclick: () => { ENERGY.room = r.id; ctx.render(); } },
+      el('tbody', {}, ...ENERGY.rooms.map((r) => el('tr', { className: r.id === ENERGY.room ? 'is-on' : '', 'data-energy-row': r.guid, tabindex: '0', onclick: () => { if (SHELL.on) { const on = pickShellRoom('', r.id); ENERGY.room = on ? r.id : null; } else ENERGY.room = r.id; ctx.render(); } },
         el('td', {}, [r.name, r.longName].filter(Boolean).join(' ')), el('td', {}, W0(r.heat.total) + ' W'), el('td', {}, W0(r.annual)), el('td', {}, W0(r.cool.total) + ' W')))))));
-    const tot = ENERGY.rooms.reduce((a, r) => ({ heat: a.heat + r.heat.total, year: a.year + r.annual, cool: a.cool + r.cool.total }), { heat: 0, year: 0, cool: 0 });
-    out.append(el('p', { 'data-energy-total': '' }, t('energy.total', { heat: W0(tot.heat), year: W0(tot.year), cool: W0(tot.cool) })));
+  }
+  if (own.length) out.append(shellSwitch());
+  if (now) out.append(...linkSection(host, ctx, now, { include: ENERGY.includeLinked, onInclude: (on) => { ENERGY.includeLinked = on; save(); ctx.render(); globalThis.dispatchEvent?.(new Event('cc-bimcraft-links')); } }));
+  if (own.length || linkedRooms.length) {
+    const sum = (rows) => rows.reduce((a, r) => ({ heat: a.heat + r.heat.total, year: a.year + r.annual, cool: a.cool + r.cool.total }), { heat: 0, year: 0, cool: 0 });
+    const tot = sum([...own, ...linkedRooms]), lk = sum(linkedRooms);
+    out.append(el('p', { 'data-energy-total': '' }, t('energy.total', { heat: W0(tot.heat), year: W0(tot.year), cool: W0(tot.cool) }),
+      linkedRooms.length ? ' ' + t('energy.total.linked', { heat: W0(lk.heat), year: W0(lk.year), cool: W0(lk.cool) }) : ''));
+    out.append(...outdoorAirBlock(host, tot.heat));   // MW.1562
+  }
+  if (!own.length && linkedRooms.length) out.append(el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-roomloads': '', onclick: () => showRoomLoads() }, t('rl.btn.open'))));
+  // MW.1473: the checked mark of the loads (the same line as under the Room loads schedule)
+  if (own.length || roomCheck(host).view(null).marked) out.append(roomCheckBlock(host, own.length ? ENERGY.rooms : null, () => ctx.render()));
+  if (own.length) {
     out.append(el('div', { className: 'fa-head' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-csv': '', onclick: () => downloadCsv(host) }, t('energy.btn.csv')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-envelope': '', onclick: () => showEnvelope('') }, t('env.btn.open')),
       el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-energy-roomloads': '', onclick: () => showRoomLoads() }, t('rl.btn.open'))));   // MW.326; MW.617
@@ -333,6 +482,8 @@ export function energySection(host, ctx) {
     if (r) out.append(roomDetail(r, host, ctx, recompute));
     out.append(lambdaBlock(ctx, recompute));
   }
+  markRows();
+  setTimeout(markRows, 0);
   return out;
 }
 

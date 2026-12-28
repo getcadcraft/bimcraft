@@ -3,7 +3,7 @@ title: Move, copy, rotate, mirror, array, align, distribute and pin building ele
 summary: Move, copy, turn, scale, mirror and repeat walls, floors, columns, stairs and placed items, line them up or space them evenly, and pin what must not move, on the plan or from a pick in 3D.
 section: tasks
 order: 157
-keywords: move, copy, rotate, turn, scale, resize, scale a floor plan, scale curtain wall, scale ducts and pipes, scale cable tray, scale traced drawing, SCALE, mirror, flip, array, repeat, pin, unpin, lock, align, distribute, spacing, offset, base point, displacement, walls, columns, floors, MOVE, COPY, ROTATE, MIRROR, ARRAY, PIN, UNPIN, ALIGN, DISTRIBUTE, Shift+M, Shift+R, Shift+S, Shift+I
+keywords: move, copy, rotate, turn, scale, resize, scale a floor plan, scale curtain wall, scale ducts and pipes, scale cable tray, scale traced drawing, SCALE, mirror, flip, array, repeat, pin, unpin, lock, align, distribute, line up tags, straighten leaders, spacing, offset, base point, displacement, walls, columns, floors, MOVE, COPY, ROTATE, MIRROR, ARRAY, PIN, UNPIN, ALIGN, DISTRIBUTE, Shift+M, Shift+R, Shift+S, Shift+I
 ---
 
 ## What you'll do
@@ -128,5 +128,9 @@ Pick two or more elements, choose {{ui:Align}}, then a side (left, center, right
 ## Distribute
 
 Pick three or more elements, choose {{ui:Distribute}}, then a direction (across or down) and the spacing: equal gaps between them or equal centers. The two at the ends stay where they are.
+
+### Tags too
+
+{{ui:Align}} and {{ui:Distribute}} work on room tags, area tags, door, window and wall marks and text notes as well. Pick them with {{key:Ctrl}} or {{key:Shift}} click (click again to let one go), then use the same commands. The edges and middles are those of the tags as drawn at the view's scale, and left, right, top and bottom are those of the screen, on a turned plan too. Tags and elements picked together move in one step. See [Line up tags and straighten leaders](topic:room-and-area-tags#line-up-tags-and-straighten-leaders).
 
 Walls that Align or Distribute moves keep their joins, as with Move: a wall joined to a moved wall slides its end along its own line to stay joined, partitions butting into it come with it, and two joined walls that are both moved keep their corner where their new lines meet. Rooms stay closed. It is one step in **Changes**.

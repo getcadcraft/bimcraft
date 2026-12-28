@@ -40,7 +40,7 @@ export function lineText(l) {
   return s === key ? code + ' ' + JSON.stringify(p) : s;
 }
 
-export function mountFixups({ root, ui, status, download }) {
+export function mountFixups({ root, ui, status, download, places = () => [] }) {   // places: where the open model's added models sit (places-ui.js)
   const S = { dlg: null, files: [], worker: null, results: [], steps: [], busy: false };
 
   const readFile = async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
@@ -82,6 +82,7 @@ export function mountFixups({ root, ui, status, download }) {
   function inputs() {
     const o = {};
     for (const i of fixup().inputs) { const c = q('[data-fx-in="' + i.name + '"]'); if (c && c.value !== '') o[i.name] = c.value; }
+    if (q('[data-fx-places]')?.checked) o.records = places();
     return o;
   }
   function drawInputs() {
@@ -90,6 +91,7 @@ export function mountFixups({ root, ui, status, download }) {
       i.kind === 'choice'
         ? el('select', { className: 'select-cc', 'data-fx-in': i.name }, ...i.choices.map((c) => el('option', { value: c, selected: c === i.def }, t('ifcfix.opt.' + c) === 'ifcfix.opt.' + c ? c : t('ifcfix.opt.' + c))))
         : el('input', { type: 'text', className: 'input-cc', 'data-fx-in': i.name, placeholder: t('ifcfix.ph.' + f.id + '.' + i.name) === 'ifcfix.ph.' + f.id + '.' + i.name ? '' : t('ifcfix.ph.' + f.id + '.' + i.name) }))));
+    if (f.id === 'merge' && places().length) box.append(el('label', { className: 'bc-fx-field' }, el('input', { type: 'checkbox', checked: true, 'data-fx-places': '' }), ' ', el('span', {}, t('ifcfix.in.merge.places'))));
     q('[data-fx-desc]').textContent = t('ifcfix.desc.' + f.id);
     S.results = []; drawResults(); q('[data-fx-out]').replaceChildren();   // what was shown belonged to the other fix-up
   }
@@ -215,7 +217,7 @@ export function mountFixups({ root, ui, status, download }) {
           el('p', { className: 'bc-note' }, t('ifcfix.set.note')),
           el('ol', { className: 'bc-sub', 'data-fx-set-steps': '' }),
           el('p', { className: 'bc-lib-actions' },
-            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fx-set-add': '', onClick: () => { S.steps.push({ id: fixup().id, inputs: inputs() }); drawSet(); } }, t('ifcfix.set.add'))),
+            el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fx-set-add': '', onClick: () => { const { records, ...kept } = inputs(); S.steps.push({ id: fixup().id, inputs: kept }); drawSet(); /* places belong to the open model, not to a saved set */ } }, t('ifcfix.set.add'))),
           el('label', { className: 'bc-fx-field' }, el('span', {}, t('ifcfix.set.name')), el('input', { type: 'text', className: 'input-cc', 'data-fx-set-name': '' })),
           el('p', { className: 'bc-lib-actions' },
             el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fx-set-save': '', onClick: saveSet }, t('ifcfix.set.save')), ' ',

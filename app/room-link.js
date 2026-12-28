@@ -22,7 +22,8 @@ import { round } from './model-write.js';
 import { val } from './ifc-util.js';
 
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
-const KINDS = { floor: ['floors', 'floorLink', 'FloorLink', FLOOR_PSET], ceiling: ['ceilings', 'ceilingLink', 'CeilingLink', CEILING_PSET] };
+// the property set names are read on use: model-slabs.js is in an import circle with this file, so they are not set yet at load
+const KINDS = { floor: ['floors', 'floorLink', 'FloorLink', () => FLOOR_PSET], ceiling: ['ceilings', 'ceilingLink', 'CeilingLink', () => CEILING_PSET] };
 
 export function surfacesOf(D, L, room, drawn = []) {
   const loop = loopAt(L.rooms, room.seed), out = {};
@@ -75,7 +76,7 @@ export function makeSurfaces({ guid, floor = null, ceiling = null }) {
 export function keepLinked({ guid, kind, on }) {
   return op((w) => {
     const { room, loop, has } = facts(w, guid);
-    const [, , prop, pset] = KINDS[kind], { state, el } = has[kind];
+    const [, , prop, psetName] = KINDS[kind], pset = psetName(), { state, el } = has[kind];
     if (state !== (on ? 'held' : 'linked')) refuse('model.err.gone');
     if (on) {
       const sd = labelPoint(loop.poly);

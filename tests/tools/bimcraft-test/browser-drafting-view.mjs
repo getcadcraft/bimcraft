@@ -478,8 +478,11 @@ try {
 
   step('4 save, a new building, Insert views from a file');
   const saved = await download(() => click('[data-save]'));
-  await page.reload({ waitUntil: 'load' }); await wait(2500);
-  await L.newBuilding({ name: 'Second house', levels: 1, height: '3000 mm' });
+  // the shared lab limits requests: a reload can leave the page not yet ready when New is pressed, so it is tried again
+  for (let n = 1; ; n++) {
+    await page.reload({ waitUntil: 'load' }); await wait(5000 * n);
+    try { await L.newBuilding({ name: 'Second house', levels: 1, height: '3000 mm' }); break; } catch (e) { if (n === 3) throw e; }
+  }
   await openGroups();
   ok(await inPage(() => !document.querySelector('[data-pb-drafting]')), 'the new building has no drafting view');
   await page.setInputFiles('[data-dv-file]', saved.path);

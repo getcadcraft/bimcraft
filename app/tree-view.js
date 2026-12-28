@@ -32,6 +32,7 @@ export class TreeView {
   setTree(tree, vis, { keep = false } = {}) {
     this.tree = tree; this.vis = vis;
     if (keep) { this.render(); return; }
+    if (tree.tops) { this.open = new Set(); this.pages.clear(); this.picked.clear(); this.render(); return; }
     this.open = new Set(tree.root ? [tree.root.key] : []);
     // open the single chain project → site → building, so the storeys show (closed); stop where it forks
     for (let n = tree.root; n; ) { const sp = n.kids.filter((k) => k.kind === 'spatial'); if (sp.length !== 1) break; n = sp[0]; this.open.add(n.key); }
@@ -42,7 +43,7 @@ export class TreeView {
 
   render() {
     this.rows.clear();
-    const top = [this.tree.root, this.tree.loose].filter(Boolean);
+    const top = this.tree.tops || [this.tree.root, this.tree.loose].filter(Boolean);   // tops: a branch per model (multi-tree.js)
     this.ul.replaceChildren(...top.map((n) => this.item(n, 1)));
     const first = this.ul.querySelector('.bc-tree-name');
     if (first) first.tabIndex = 0;
@@ -50,7 +51,8 @@ export class TreeView {
   }
 
   item(n, level) {
-    const has = n.kids.length > 0, isOpen = has && this.open.has(n.key);
+    if (n.lazy && this.open.has(n.key)) n.lazy();
+    const has = n.kids.length > 0 || !!n.lazy, isOpen = n.kids.length > 0 && this.open.has(n.key);
     const twisty = el('button', { type: 'button', className: 'bc-tree-twisty', tabIndex: -1, 'aria-hidden': 'true', onClick: () => this.toggleOpen(n) },
       has ? el('i', { className: 'bi ' + (isOpen ? 'bi-chevron-down' : 'bi-chevron-right') }) : null);
     const box = el('input', { type: 'checkbox', tabIndex: -1, 'aria-label': this.o.label('check', n) });
@@ -94,8 +96,16 @@ export class TreeView {
     if (focused) this.focus(this.rows.get(n.key).name);
   }
 
+  /** Open a node (and the single chain of spatial nodes under it, so the levels show). */
+  openNode(n) {
+    n.lazy?.();
+    this.open.add(n.key);
+    for (let x = n; x; ) { const sp = x.kids.filter((k) => k.kind === 'spatial'); if (sp.length !== 1) break; x = sp[0]; this.open.add(x.key); }
+    this.render();
+  }
+
   toggleOpen(n, want = null) {
-    if (!n.kids.length) return;
+    if (!n.kids.length && !n.lazy) return;
     const on = want === null ? !this.open.has(n.key) : want;
     if (on) this.open.add(n.key); else this.open.delete(n.key);
     this.rerow(n);
@@ -117,6 +127,7 @@ export class TreeView {
     this.picked = new Set(keys);
     const first = keys[0];
     if (first !== undefined) {
+      this.tree.ensure?.(first);
       const path = pathTo(this.tree, first);
       let changed = false;
       for (const n of path.slice(0, -1)) if (!this.open.has(n.key)) { this.open.add(n.key); changed = true; }
@@ -147,7 +158,7 @@ export class TreeView {
     else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); this.focus(all[i - 1]); }
     else if (e.key === 'ArrowRight' && row) {
       e.preventDefault();
-      if (row.node.kids.length && !this.open.has(row.node.key)) this.toggleOpen(row.node, true);
+      if ((row.node.kids.length || row.node.lazy) && !this.open.has(row.node.key)) this.toggleOpen(row.node, true);
       else if (all[i + 1]) this.focus(all[i + 1]);
     } else if (e.key === 'ArrowLeft' && row) {
       e.preventDefault();

@@ -6,11 +6,11 @@
  */
 import { isDraftingId } from './drafting-views.js';   // MW.236
 /** MW.236: what works on a page with no model: selecting, drafting, drawn dimensions and text, measuring. */
-export const DRAFTING_TOOLS = ['select', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dalign', 'dpsave', 'dpiece', 'dinsul', 'drepeat', 'dspline', 'trim', 'wsplit', 'dimPts', 'dimChain', 'dimAngle', 'noteText', 'noteLeader', 'pmeasure', 'pens'];
+export const DRAFTING_TOOLS = ['select', 'dline', 'darc', 'dcircle', 'dpoly', 'drect', 'dhatch', 'dmask', 'dmove', 'dalign', 'dpsave', 'dpiece', 'dinsul', 'drepeat', 'dspline', 'trim', 'wsplit', 'dimPts', 'dimChain', 'dimAngle', 'dimAddPt', 'dimRemPt', 'noteText', 'noteLeader', 'pmeasure', 'pens'];
 import { t } from './i18n.js';
 import { topLevelChoices, wallTypes, typeName, typeThickness, wallType } from './model-walls.js';
 import { el } from './ui-util.js';
-import { fmtLen, parseLen, parsePitch, fmtPitch, fmtArea } from './model-units.js';
+import { fmtLen, parseLen, parsePitch, fmtPitch, fmtArea, lenWhy } from './model-units.js';
 import { handKind, openingType, libraryBase, openingTypeName, ROOF_WINDOW } from './model-openings.js';
 import { previewModel } from './opening-preview.js';   // MW.86: the picture in the Door and Window options
 import { openingPicture } from './opening-preview-ui.js';
@@ -19,6 +19,7 @@ import { favouritesFirst, recordFor, recordSizes } from './favourite-families-ui
 import { resolve as resolveFavourite } from './favourite-families.js';   // MW.750
 import { familyFor, sizeValues, sizeKey } from './family-model.js';
 import { ModelWriter } from './model-write.js';
+import { elementType } from './element-types.js';   // 0.16 MW.1708: the Roof tool takes the chosen type's eaves
 import { CONSTRUCTIONS, startFloor } from './floor-frame.js';   // 0.12 DOME.30
 import { isMetric } from './display-units.js';
 import { snapshotModel, changeDerived, placeFloor, placeCeiling, placeRoof } from './model-ops.js';
@@ -98,13 +99,12 @@ export function mountMuiTools(ctx) {
     ui.wallType.dataset.bound = '1';
     ui.wallType.addEventListener('change', () => { endChain(); S.wall.typeKey = ui.wallType.value; drawOverlay(); });
     for (const [input, key] of [[ui.wallRef, 'reference'], [ui.wallSide, 'side'], [ui.wallShape, 'shape']]) input?.addEventListener('change', () => {
-      if ((key === 'shape' && input.value === 'arc' && S.wall.reference.startsWith('core')) || (key === 'reference' && input.value.startsWith('core') && S.wall.shape === 'arc')) { input.value = S.wall[key]; host.status(t('wall.err.core_arc'), true); return; }
       // 0.9 WT.2: the other shapes are recipes (wall-tools-ui.js), each its own tool behind this one list
       if (key === 'shape' && !['straight', 'arc'].includes(input.value)) { const xs = exts.find((x) => x.shapeTool?.(input.value)); if (xs) { endChain(); setTool(xs.shapeTool(input.value)); } return; }
       if (key === 'shape' && S.tool !== 'wall') { S.wall.shape = input.value; setTool('wall'); return; }
       endChain(); S.wall[key] = input.value; if (ui.hint && S.tool === 'wall') ui.hint.textContent = t(S.wall.shape === 'arc' ? 'comforts.hint.arcwall' : 'model.hint.wall'); drawOverlay(); });
     ui.wallTop.addEventListener('change', () => { S.wall.top = ui.wallTop.value; ui.wallH.hidden = S.wall.top !== 'fixed'; });   // 'level' | 'level:<guid>' | 'fixed'
-    ui.wallH.addEventListener('change', () => { const mm = parseLen(ui.wallH.value, S.units); if (mm > 100) { S.wall.height = mm; host.status(t('model.wall.height') + ': ' + fmtLen(mm, S.units)); } else host.status(t('model.err.length'), true); ui.wallH.value = fmtLen(S.wall.height, S.units); });
+    ui.wallH.addEventListener('change', () => { const mm = parseLen(ui.wallH.value, S.units); if (mm > 100) { S.wall.height = mm; host.status(t('model.wall.height') + ': ' + fmtLen(mm, S.units)); } else host.status(lenWhy(t), true); ui.wallH.value = fmtLen(S.wall.height, S.units); });
     ui.wallH.hidden = S.wall.top !== 'fixed';
     ui.wallH.value = fmtLen(S.wall.height, S.units);
   }
@@ -233,7 +233,7 @@ export function mountMuiTools(ctx) {
         });
         const len = (input, key, min) => input.addEventListener('change', () => {
           if (o.lib && key !== 'sill' && !o.lib.stretch.includes(key === 'width' ? 'x' : 'z')) { host.status(t('model.lib.fixed', { name: o.lib.item.name }), true); show(); return; }   // a Library door / window is the size it was made, unless the Library lets that size be stretched
-          const mm = parseLen(input.value, S.units); if (mm >= min) o[key] = mm; else host.status(t('model.err.length'), true); show(); drawOverlay();
+          const mm = parseLen(input.value, S.units); if (mm >= min) o[key] = mm; else host.status(lenWhy(t), true); show(); drawOverlay();
         });
         len(wIn, 'width', 100); len(hIn, 'height', 100); if (sill) len(sill, 'sill', 0);
       }
@@ -271,7 +271,7 @@ export function mountMuiTools(ctx) {
       commit(changeDerived([r.guid], changes), { label: t('model.roof'), verb: t('model.verb.changed'), reselect: again });
     };
     const bind = (sel, fn) => { const e = root.querySelector(sel); if (e && !e.dataset.bound) { e.dataset.bound = '1'; e.addEventListener('change', () => { fn(e); drawOverlay(); }); } return e; };
-    const len = (e, key, obj, min) => { const mm = parseLen(e.value, S.units); if (mm >= min) obj[key] = mm; else host.status(t('model.err.length'), true); e.value = fmtLen(obj[key], S.units); };
+    const len = (e, key, obj, min) => { const mm = parseLen(e.value, S.units); if (mm >= min) obj[key] = mm; else host.status(lenWhy(t), true); e.value = fmtLen(obj[key], S.units); };
     bind('[data-model-flmode="floor"]', (e) => { fl.mode = e.value; });
     bind('[data-model-flmode="ceiling"]', (e) => { ce.mode = e.value; });
     const consList = root.querySelector('[data-model-flcons]');   // 0.13 MW.108: the choices come from floor-frame.js, as in Properties
@@ -288,7 +288,7 @@ export function mountMuiTools(ctx) {
     const th = bind('[data-model-flthick]', (e) => len(e, 'thickness', fl, 10));
     const ch = bind('[data-model-ceheight]', (e) => len(e, 'height', ce, 500));
     const pi = bind('[data-model-rfpitch]', (e) => { const d = parsePitch(e.value); if (d > 1 && d < 80) { rf.pitch = d; editSelectedRoof({ pitch: d, edges: formatEdges(new Map([...parseEdges(selectedRoof()?.edges)].map(([k, v]) => [k, v.kind === 'pitch' ? { kind: 'pitch', overhang: v.overhang } : v]))) || ' ' }); } else host.status(t('model.err.pitch'), true); e.value = fmtPitch(rf.pitch, S.units); });
-    const ov = bind('[data-model-rfover]', (e) => { const mm = parseLen(e.value, S.units); if (mm >= 0) rf.overhang = mm; else host.status(t('model.err.length'), true); e.value = fmtLen(rf.overhang, S.units); });
+    const ov = bind('[data-model-rfover]', (e) => { const mm = parseLen(e.value, S.units); if (mm >= 0) rf.overhang = mm; else host.status(lenWhy(t), true); e.value = fmtLen(rf.overhang, S.units); });
     bind('[data-model-rfends]', (e) => { rf.ends = e.value; });
     // MW.367: barrel and mansard roofs from the Roof tool: the shape, and the numbers it needs
     const shp = bind('[data-model-rfshape]', (e) => { rf.shape = e.value; fillSlabOpts(); });
@@ -306,8 +306,16 @@ export function mountMuiTools(ctx) {
       const note = root.querySelector('[data-model-rfprofnote]'); if (note) note.textContent = prList.length ? '' : t('res.rf.profile.none');
     }
     const rfl = bind('[data-model-rfflip]', (e) => { rf.flip = e.checked; }); if (rfl) rfl.checked = !!rf.flip;
-    const fa = bind('[data-model-rffascia]', (e) => { rf.fascia = e.checked; editSelectedRoof({ fascia: e.checked ? ROOF_DEFAULTS.fascia : 0, soffit: e.checked }); });
+    const fa = bind('[data-model-rffascia]', (e) => { rf.fascia = e.checked; rf.soffit = e.checked; const so = root.querySelector('[data-model-rfsoffit]'); if (so) so.checked = e.checked; editSelectedRoof({ fascia: e.checked ? ROOF_DEFAULTS.fascia : 0, soffit: e.checked }); });
     if (fa) fa.checked = rf.fascia;
+    // MW.1708: gable overhang (empty = as the overhang), fascia height, soffit; a roof type's eaves fill them
+    takeTypeEaves(rf);
+    if (fa) fa.checked = rf.fascia;
+    const rk = bind('[data-model-rfrake]', (e) => { const v = e.value.trim(), mm = v === '' ? null : parseLen(v, S.units); if (mm === null || mm >= 0) rf.rake = mm; else host.status(lenWhy(t), true); e.value = rf.rake == null ? '' : fmtLen(rf.rake, S.units); });
+    if (rk && document.activeElement !== rk) rk.value = rf.rake == null ? '' : fmtLen(rf.rake, S.units);
+    const fh = bind('[data-model-rffasciah]', (e) => { const mm = parseLen(e.value, S.units); if (mm >= 0) { rf.fascia = mm > 0; rf.fasciaH = mm > 0 ? mm : null; const c = root.querySelector('[data-model-rffascia]'); if (c) c.checked = rf.fascia; } else host.status(lenWhy(t), true); e.value = fmtLen(rf.fascia ? rf.fasciaH ?? ROOF_DEFAULTS.fascia : 0, S.units); });
+    if (fh && document.activeElement !== fh) fh.value = fmtLen(rf.fascia ? rf.fasciaH ?? ROOF_DEFAULTS.fascia : 0, S.units);
+    const so = bind('[data-model-rfsoffit]', (e) => { rf.soffit = e.checked; }); if (so) so.checked = !!rf.soffit;
     if (ce.height === null && ctx.level()) ce.height = Math.max(2000, (ctx.levelAbove() ? ctx.levelAbove().elevation - ctx.level().elevation : ctx.level().height) - 304.8);
     // MW.108: a beam-and-block floor is as thick as its beams, blocks and topping make it, so the box shows that and is not typed in
     if (fl.cons === 'beamblock') fl.thickness = startFloor('beamblock', isMetric(S.units)).thickness;
@@ -319,8 +327,8 @@ export function mountMuiTools(ctx) {
   }
   /** The Roof tool's per-wall settings for its choice (RC.1 presets: hip, gables on the short / long sides — four-sided
    *  outlines only —, shed with its low side nearest `at`), as stored text, or null when it can't. */
-  function roofEdges(poly, ends, at, storey = S.level) {
-    const m = presetEdges(poly, ctx.wallsOn(storey), ends, at);
+  function roofEdges(poly, ends, at, storey = S.level, walls = ctx.wallsOn(storey)) {
+    const m = presetEdges(poly, walls, ends, at);
     return m ? formatEdges(m) : null;
   }
   const profileShape = (rf) => {   // MW.1054: the line of the chosen profile (null = none: the roof tool then refuses with a message)
@@ -329,7 +337,25 @@ export function mountMuiTools(ctx) {
     return { kind: 'profile', profile: rf.profile || '', flip: !!rf.flip, ...(r.error ? {} : { section: r.section, width: r.width }) };
   };
   const shapeOf = (rf) => (rf.shape === 'profile' ? profileShape(rf) : rf.shape === 'barrel' ? { kind: 'barrel', rise: rf.rise } : rf.shape === 'mansard' ? { kind: 'mansard', lower: rf.lower, upper: rf.upper, brk: rf.brk } : null);
-  const roofOpts = (rf) => ({ thickness: ROOF_DEFAULTS.thickness, fascia: rf.fascia && !rf.shape ? ROOF_DEFAULTS.fascia : 0, soffit: !!rf.fascia && !rf.shape });
+  const roofOpts = (rf) => ({ thickness: ROOF_DEFAULTS.thickness, fascia: rf.fascia ? (rf.fasciaH ?? ROOF_DEFAULTS.fascia) : 0, soffit: !!rf.soffit, ...(rf.rake != null ? { rake: rf.rake } : {}) });
+  // MW.1708: the chosen roof type's eaves fill the tool's boxes when it is chosen (and again when the type's own eaves change), not on
+  // every refresh: what the person types over them stays. A type with no eaves leaves the boxes alone.
+  const toolType = () => {
+    const key = ctx.api.ask('newElementType', 'roof') || '';
+    try { return key && ed() && ed().mid != null ? elementType('roof', key, new ModelWriter(ed().W, ed().api, ed().mid)) : null; } catch (e) { return null; }
+  };
+  function takeTypeEaves(rf) {
+    const ty = toolType(), e = ty?.eaves || null, sig = e ? ty.key + JSON.stringify(e) : '';
+    if (sig === rf.eavesSig) return false;
+    rf.eavesSig = sig;
+    if (!e) return false;
+    if (e.overhang != null) rf.overhang = e.overhang;
+    if (e.rake != null) rf.rake = e.rake;
+    if (e.fasciaHeight != null) { rf.fascia = e.fasciaHeight > 0; rf.fasciaH = e.fasciaHeight > 0 ? e.fasciaHeight : null; }
+    if (e.soffit != null) rf.soffit = e.soffit;
+    return true;
+  }
+  root.addEventListener('change', (ev) => { if (ev.target.matches?.('[data-eltype-new="roof"]')) fillSlabOpts(); });
   /** What the Floor, Ceiling or Roof tool would cover at p: the room or the building outline round it. */
   function hoverSlab(p, tool) {
     if (!S.loops) return null;
@@ -338,6 +364,7 @@ export function mountMuiTools(ctx) {
     return loop ? { loop, mode, seed: p } : null;
   }
   function slabPreview(h, tool, o) {
+    if (tool === 'roof' && takeTypeEaves(S.slab.roof)) fillSlabOpts();
     o.walls.push(h.loop.poly);
     let text = fmtArea(Math.abs(h.loop.area), S.units);
     if (tool === 'roof') {
@@ -356,13 +383,15 @@ export function mountMuiTools(ctx) {
     if (tool === 'floor') { const f = S.slab.floor, start = startFloor(f.cons, isMetric(S.units), h.loop.poly); commit(placeFloor({ storey: st, seed: h.seed, mode: f.mode, kind: f.kind, thickness: f.cons === 'beamblock' ? start.thickness : f.thickness, frame: start.frame, typeKey: ctx.api.ask('newElementType', 'floor') || '' }), { label: t('model.floor.' + f.kind), verb: t('model.verb.placed') }); }
     else if (tool === 'ceiling') { const c = S.slab.ceiling; commit(placeCeiling({ storey: st, seed: h.seed, mode: c.mode, height: c.height, thickness: c.thickness, typeKey: ctx.api.ask('newElementType', 'ceiling') || '' }), { label: t('model.ceiling'), verb: t('model.verb.placed') }); }
     else {
+      if (takeTypeEaves(S.slab.roof)) fillSlabOpts();
       const rf = S.slab.roof, g = roofEdges(h.loop.poly, rf.ends, h.seed);
       if (g === null) { host.status(t('model.err.gable4'), true); return; }
       // These walls already carry a roof: change that one to the new settings instead of putting a second roof over it
       // (2026-10-24: a hip roof and a gable roof on the same walls cut through each other — fascia, gables, stray lines).
       const had = S.data?.derived?.roofs.find((r) => r.walls === st && r.seed && inPoly(r.seed[0], r.seed[1], h.loop.poly));
-      if (had) { commit(changeDerived(had.guid, { pitch: rf.pitch, overhang: rf.overhang, edges: g, gables: [], shape: shapeOf(rf), ...roofOpts(rf) }), { label: t('model.roof'), verb: t('model.verb.changed') }); return; }
-      commit(placeRoof({ storey: st, seed: h.seed, pitch: rf.pitch, overhang: rf.overhang, edges: g, shape: shapeOf(rf), ...roofOpts(rf), typeKey: ctx.api.ask('newElementType', 'roof') || '' }), { label: t('model.roof'), verb: t('model.verb.placed') });
+      const gHad = had?.points ? roofEdges(had.points, rf.ends, h.seed, st, []) ?? '' : g;   // MW.1654: its own outline: the ends go on its edges
+      if (had) { commit(changeDerived(had.guid, { pitch: rf.pitch, overhang: rf.overhang, edges: gHad, gables: [], shape: shapeOf(rf), ...roofOpts(rf) }), { label: t('model.roof'), verb: t('model.verb.changed') }); return; }
+      commit(placeRoof({ storey: st, seed: h.seed, pitch: rf.pitch, overhang: rf.overhang, edges: g, shape: shapeOf(rf), ...roofOpts(rf), ...(rf.rake == null && toolType()?.eaves?.rake != null ? { rake: rf.overhang } : {}), typeKey: ctx.api.ask('newElementType', 'roof') || '' }), { label: t('model.roof'), verb: t('model.verb.placed') });
     }
   }
   /**

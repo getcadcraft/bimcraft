@@ -25,15 +25,23 @@ import { setClassification, setProjectClassification, acceptProposals, declinePr
 import { openProposals, proposalKey } from './classify-propose.js';
 import { anyByGuid } from './classify-model.js';
 import { addClassificationColumns, offerClassGroups } from './classify-schedule.js';
+import { createDictionaryClient, dictionaryOn, cleanUri } from './classify/dictionary-client.js';
+import { dictionaryNames, dictionaryCodes } from './classify-model.js';
+import { setDictionaryClass, addDictionaryProperties } from './classify-dictionary.js';
+import { drawDictionary, newDictionaryState } from './dictionary-ui.js';
 
 const STORE = 'bimcraft.classify.packs';
 const DATA = new URL('./classify/data/', import.meta.url);
 
-export function mountClassify({ modelUi, t, status, focus = null }) {
+export function mountClassify({ modelUi, t, status, focus = null, picked = () => [] }) {
   let A = null;
   const T = (k, v) => t('classify.' + k, v);
   const W = () => (A.ed() ? new ModelWriter(A.ed().W, A.ed().api, A.ed().mid) : null);
   const sysName = (id) => systemById(id)?.name || id;
+  // MW.1463: the data dictionary. One client for the page; it asks nothing while the switch is off (dictionaryOn).
+  const client = createDictionaryClient({ fetch: (u, o) => window.fetch(u, o), enabled: dictionaryOn });
+  const lookup = newDictionaryState();
+  const pickedGuids = () => { const w = W(); return w ? picked().map((id) => val(w.api.GetLine(w.mid, id, false)?.GlobalId)).filter(Boolean) : []; };
 
   // ---------------------------------------------------------------------------------------------- the code lists (data, loaded when needed)
   const P = { bundled: [], own: [], defaults: {}, index: packIndex([]), loading: null, loaded: false, catalogue: null };
@@ -111,18 +119,21 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
       rows.push(el('dt', {}, sysName(sys)), el('dd', {}, input, ' ', clear, el('div', {}, title, title.textContent && from.textContent ? ' · ' : '', from), hits, hint));
     }
     const others = [...new Map(all.flatMap((x) => x.c.others).map((o) => [o.systemName + '|' + o.code, o])).values()];
+    const linked = [...new Map(all.flatMap((x) => x.c.linked || []).map((o) => [o.systemName + '|' + o.code + '|' + o.location, o])).values()];
     const tableNote = systems.map((sys) => {
       const s = systemById(sys), n = P.index.count(sys);
       return el('li', { 'data-cls-list': sys, 'data-rows': String(n) }, sysName(sys) + ': ' + (n ? T('list.loaded', { n }) : s.bundled && !P.loaded ? T('list.loading') : T('list.none')));
     });
     const nProposed = countProposed();
     badge();
-    const box = el('details', { className: 'bc-set', 'data-cls': '', 'data-count': String(all.length), open: userOpen ?? (systems.some((s) => all.some((x) => x.c.effective[s])) || rec.systems.length > 0) },
+    const box = el('details', { className: 'bc-set', 'data-cls': '', 'data-count': String(all.length), open: userOpen ?? (linked.length > 0 || systems.some((s) => all.some((x) => x.c.effective[s])) || rec.systems.length > 0) },
       el('summary', {}, T('title')),
       el('p', { className: 'bc-muted' }, rec.systems.length ? T('intro.project', { systems: rec.systems.map(sysName).join(', ') }) : T('intro.none')),
       el('label', { className: 'bc-dlg-field' }, T('target'), target),
       el('dl', { className: 'bc-dl' }, ...rows),
       others.length ? el('p', { className: 'bc-muted', 'data-cls-others': '' }, T('others') + ' ' + others.map((o) => (o.systemName || '?') + ' ' + o.code).join(', ')) : null,
+      linked.length ? el('ul', { 'data-cls-linked': '' }, ...linked.map((o) => { const url = cleanUri(o.location), words = (o.systemName || '?') + (o.edition ? ' ' + o.edition : '') + ': ' + o.code + (o.title ? ' ' + o.title : ''); return el('li', { 'data-cls-entry': o.code }, url ? el('a', { href: url, target: '_blank', rel: 'noopener', title: url }, words) : words); })) : null,
+      dictionaryOn() ? el('p', { className: 'bc-lib-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-dict-open': '', onClick: () => openProject('dictionary') }, T('dict.open'))) : null,
       el('ul', { className: 'bc-muted', 'data-cls-lists': '' }, ...tableNote),
       el('p', { className: 'bc-lib-actions' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-project-open': '', onClick: () => openProject() }, T('project.open')),
         nProposed ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-proposed-open': '', onClick: () => openProject('proposed') }, T('tab.proposed', { n: nProposed })) : null));
@@ -181,11 +192,11 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-accept-all': '', onClick: () => accept(rows) }, T('proposed.accept.all', { n: rows.length })), ' ',
         el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-decline-all': '', onClick: () => decline(rows) }, T('proposed.decline.all'))));
       const groups = new Map();
-      for (const r of rows) { const k = r.system + '|' + r.code; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+      for (const r of rows) { const k = r.system + '|' + r.code + '|' + (r.uri || ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
       for (const [gk, list] of groups) {
         const head = list[0], box = el('div', {});
         wrap.push(el('section', { className: 'bc-set', 'data-cls-group': head.code, 'data-system': head.system, 'data-count': String(list.length) },
-          el('p', {}, el('strong', {}, head.code), ' ' + (head.title ? head.title + ' ' : ''), el('span', { className: 'bc-muted' }, '(' + sysName(head.system) + ', ' + T('proposed.n', { n: list.length }) + ')')),
+          el('p', {}, el('strong', {}, head.code), ' ' + (head.title ? head.title + ' ' : ''), el('span', { className: 'bc-muted' }, '(' + (head.dict ? head.dict.name + ' ' + head.dict.version : sysName(head.system)) + ', ' + T('proposed.n', { n: list.length }) + ')')),
           el('p', { className: 'bc-lib-actions' },
             el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-group-show': head.code, onClick: () => { const n = focus ? focus(list.map((r) => r.guid)) : 0; status(T('proposed.shown', { n })); } }, T('proposed.show')), ' ',
             el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-group-accept': head.code, onClick: () => accept(list) }, T('proposed.accept')), ' ',
@@ -196,7 +207,7 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
               el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-show': r.guid, title: T('proposed.show.title'), onClick: () => { const n = focus ? focus([r.guid]) : 0; status(T('proposed.shown', { n })); } }, (r.name || r.guid) + (r.cls ? ' · ' + r.cls : '')),
               el('span', { className: 'bc-muted' }, (r.reason ? ' ' + r.reason : '') + ' · ' + T('proposed.by', { by: r.by })), ' ',
               el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-accept': r.guid, onClick: () => accept([r]) }, T('proposed.accept')), ' ',
-              el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-change': r.guid, onClick: () => picker(r, slot) }, T('proposed.change')), ' ',
+              r.dict ? null : el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-change': r.guid, onClick: () => picker(r, slot) }, T('proposed.change')), r.dict ? null : ' ',
               el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cls-row-decline': r.guid, onClick: () => decline([r]) }, T('proposed.decline')), slot);
           }))));
       }
@@ -270,16 +281,32 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
     const paneProposed = el('div', { 'data-cls-pane': 'proposed', hidden: true });
     const tabSystems = el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-cls-tab': 'systems', onClick: () => show('systems') }, T('tab.systems'));
     const tabProposed = el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-cls-tab': 'proposed', onClick: () => show('proposed') });
+    // MW.1463: the third tab, the data dictionary, only while its switch is on
+    const useDict = dictionaryOn();
+    const paneDict = useDict ? el('div', { 'data-cls-pane': 'dictionary', hidden: true }) : null;
+    const tabDict = useDict ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', role: 'tab', 'data-cls-tab': 'dictionary', onClick: () => show('dictionary') }, T('tab.dictionary')) : null;
+    const report = (opFn, label, done) => {
+      let why = null, added = null;
+      A.commit(opFn, { label, verb: t('model.verb.changed'), onError: (e, wtext) => { why = /^classify\./.test(e.key || '') ? t(e.key) : wtext || e.message; } });
+      const text = why || done;
+      status(text, !!why);
+      if (last.container?.isConnected) decorate(last.container, last.ids);
+      return text;
+    };
+    const showDict = () => drawDictionary({ pane: paneDict, T: (k, v) => T('dict.' + k, v), client, S: lookup, lang: document.documentElement.lang || 'en', picked: pickedGuids, status,
+      apply: (dictionary, entry, guids) => report(setDictionaryClass(guids, { dictionary, entry }), T('dict.label'), T('dict.done', { code: entry.code, n: guids.length })),
+      addProps: (dictionary, properties, guids) => report(addDictionaryProperties(guids, { dictionary, properties }), T('dict.label.props'), T('dict.done.props', { n: guids.length })) });
     const show = (which) => {
       paneSystems.hidden = which !== 'systems'; paneProposed.hidden = which !== 'proposed';
-      for (const b of [tabSystems, tabProposed]) { const on = b.dataset.clsTab === which; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.classList.toggle('is-on', on); }
+      if (paneDict) { const was = paneDict.hidden; paneDict.hidden = which !== 'dictionary'; if (which === 'dictionary' && was) showDict(); }
+      for (const b of [tabSystems, tabProposed, ...(tabDict ? [tabDict] : [])]) { const on = b.dataset.clsTab === which; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.classList.toggle('is-on', on); }
       if (which === 'proposed') drawProposed(paneProposed, tabProposed, dlg);
     };
     labelTab(tabProposed);
-    dlg.append(el('h2', { className: 'bc-h' }, T('project.title')), el('p', { className: 'bc-lib-actions', role: 'tablist' }, tabSystems, tabProposed), paneSystems, paneProposed);
+    dlg.append(el('h2', { className: 'bc-h' }, T('project.title')), el('p', { className: 'bc-lib-actions', role: 'tablist' }, ...[tabSystems, tabProposed, tabDict].filter(Boolean)), ...[paneSystems, paneProposed, paneDict].filter(Boolean));
     dlg.addEventListener('close', () => dlg.remove());
     dlg.addEventListener('keydown', (e) => e.stopPropagation());
-    draw(); A.root.append(dlg); dlg.showModal(); show(tab === 'proposed' ? 'proposed' : 'systems');
+    draw(); A.root.append(dlg); dlg.showModal(); show(tab === 'proposed' ? 'proposed' : tab === 'dictionary' && useDict ? 'dictionary' : 'systems');
   }
 
   A = modelUi.extend({
@@ -288,8 +315,12 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
       const w = W();
       if (!w) return;
       let rec; try { rec = readProjectClassification(w); } catch (e) { return; }
-      if (!rec.systems.length) return;
-      offerClassGroups(all, { systems: rec.systems.map((s) => ({ id: s, name: sysName(s) })), codes: (sys) => effectiveCodes(w, sys) });   // MW.1147: "group by classification system", whatever the project setting says
+      // MW.1463: a dictionary whose entries elements carry is a system to group by too
+      let dicts = []; try { dicts = dictionaryNames(w); } catch (e) { dicts = []; }
+      if (!rec.systems.length && !dicts.length) return;
+      const slug = (n) => 'dict-' + [...n].map((c) => (/[A-Za-z0-9]/.test(c) ? c.toLowerCase() : c.codePointAt(0).toString(36))).join('');
+      const byId = new Map(dicts.map((n) => [slug(n), n]));
+      offerClassGroups(all, { systems: [...rec.systems.map((s) => ({ id: s, name: sysName(s) })), ...dicts.map((n) => ({ id: slug(n), name: n }))], codes: (sys) => (byId.has(sys) ? dictionaryCodes(w, byId.get(sys)) : effectiveCodes(w, sys)) });   // MW.1147: "group by classification system", whatever the project setting says
       if (!rec.schedules) return;
       addClassificationColumns(all, { systems: rec.systems, codes: (sys) => effectiveCodes(w, sys), label: sysName, varies: T('varies') });
     },
@@ -298,5 +329,5 @@ export function mountClassify({ modelUi, t, status, focus = null }) {
     refresh() { badge(); },
   });
   A.root.querySelector('[data-cls-open]')?.addEventListener('click', () => openProject());
-  return { decorate, openProject, openProposed: () => openProject('proposed'), proposed: () => proposedRows(), tables: async (system) => { await loadBundled(); return { table: P.index, defaults: P.defaults[system] || null }; }, badge, packs: () => ({ bundled: P.bundled.map((p) => p.id), own: P.own.map((p) => p.id), loaded: P.loaded }), load: loadBundled };
+  return { decorate, openProject, openProposed: () => openProject('proposed'), proposed: () => proposedRows(), dictionary: () => (dictionaryOn() ? client : null), tables: async (system) => { await loadBundled(); return { table: P.index, defaults: P.defaults[system] || null }; }, badge, packs: () => ({ bundled: P.bundled.map((p) => p.id), own: P.own.map((p) => p.id), loaded: P.loaded }), load: loadBundled };
 }

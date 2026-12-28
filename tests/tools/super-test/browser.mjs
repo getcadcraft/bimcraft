@@ -152,8 +152,9 @@ await ws('layout'); await page.focus('.sc-center [data-panel-tab="plan"]'); awai
 ok(await page.$eval('.sc-center [role=tab][aria-selected="true"]', b => /Site|Sheet/.test(b.textContent)), 'arrow keys move between tabs');
 
 /* own workspace + Panels menu */
-await page.evaluate(() => { window.prompt = () => 'Estimating'; });
+// the name is asked in SuperCad's own dialog (super-ask.js), not the browser's prompt()
 await page.click('.sc-add');
+await page.fill('[data-sc-ask] .sc-ask-input', 'Estimating'); await page.press('[data-sc-ask] .sc-ask-input', 'Enter');
 ok((await page.$$eval('.sc-wstab', e => e.map(x => x.textContent))).includes('Estimating'), 'your own workspace appears in the bar');
 await page.click('[data-act="panels"]'); await page.click('.sc-menu label:has-text("Quantities (demo)") input');
 ok((await visible()).includes('table'), 'Panels menu adds any panel to any workspace');

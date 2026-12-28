@@ -233,6 +233,22 @@ export function compare(alts, { annualHeat = 0, prices = {} } = {}) {
   });
   return rows;
 }
+/**
+ * FX.1354: many supply temperatures at once, not just two. make(supplyT, returnT) → the system (buildSystem); every step keeps the first alternative's temperature spread.
+ * With a heat pump, cop = the COP at copAt (°C) and copPerK = how much it gains for each degree colder supply (both typed; without cop the source's own efficiency is used).
+ * → compare()'s rows, coldest first.
+ */
+export function sweepSupply(make, { from, to, step = 5, spread, base = null, cop = null, copAt = null, copPerK = 0, annualHeat = 0, prices = {} } = {}) {
+  if (!(step >= 1) || !(spread > 0) || !(to >= from)) return [];
+  const alts = [];
+  for (let s = from; s <= to + 1e-9 && alts.length < 30; s += step) {
+    const c = Number(cop) > 0 ? Number(cop) + (Number(copPerK) || 0) * ((Number(copAt) || s) - s) : undefined;
+    if (c !== undefined && !(c > 0)) continue;
+    alts.push({ name: s + '/' + (s - spread), system: make(s, s - spread), ...(c ? { cop: c } : {}) });
+  }
+  // radiator size stays relative to the first system (base), so the table's radiator cost means the same as in the two-way table
+  return base ? compare([{ name: '', system: base }, ...alts], { annualHeat, prices }).slice(1) : compare(alts, { annualHeat, prices });
+}
 /** The cheapest alternative by total cost, or null when no row has a cost. */
 export function best(rows) {
   const priced = rows.filter((r) => r.cost !== null);

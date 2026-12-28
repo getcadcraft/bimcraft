@@ -20,18 +20,30 @@
  */
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
-import { fmtLen, parseLen, fmtArea, unitMark } from './model-units.js';
+import { fmtLen, parseLen, fmtArea, unitMark, lenWhy } from './model-units.js';
 import { inv4, apply4 } from './ifc-util.js';
 import { drawWalls } from './model-ops.js';
 import { wallType, typeThickness } from './model-walls.js';
 import * as P from './workplane/plane.js';
 import { layoutCurtain, nearestLine } from './curtain/layout.js';
 import { curveOf } from './curtain-arc.js';   // FX.1112: a system along an arc
-import { CURTAIN_DEFAULTS, MULLION_PROFILES, wallCurtain, readCurtains, placeCurtain, changeCurtain, removeCurtains, gridChange, mullionChange, attachCurtainTop, curtainMaterials } from './model-curtain.js';
+import { CURTAIN_DEFAULTS, MULLION_PROFILES, wallCurtain, readCurtains, placeCurtain, changeCurtain, removeCurtains, gridChange, mullionChange, attachCurtainTop, curtainMaterials, curtainInfill, removeCurtainItems, setCurtainTopProfile, curtainPaneType, curtainPane, panesAtU, paneTypeAt, curtainCorners, curtainCorner, followNo, baseOffsetOf } from './model-curtain.js';
+import { allTypes, glazed, panelTypes } from './curtain-panes.js';   // MW.1634: a type for each pane
+import { PW } from './curtain-pane-words.js';
+import { CORNER_SECTIONS, CORNER_JOINT_MAX } from './curtain-corner.js';   // MW.1675: the corner's settings
+import { topLevelChoices } from './model-walls.js';
+import { mountCurtainGrips } from './curtain-grips-ui.js';   // MW.1675: a grip at each end
+import { topEligible, topProblem, sliceTop } from './curtain-top.js';   // MW.1408: a top profile of your own
+import { INFILL_DOORS, INFILL_WINDOWS, FRAME_MIN, FRAME_MAX, standing } from './curtain-infill.js';   // MW.1475: a door or a window in a pane
+import { openingType, openingTypeName, handKind } from './opening-types.js';
+import { openingSymbol } from './model-openings.js';
 import { readMaterials } from './project-materials.js';   // MW.1027: the project's materials for the three lists
 import { attachChoices } from './wall-shape.js';   // MW.494: the roofs a top can be attached to
 
 const TOOLS = ['curtain', 'curtaingrid', 'mullion', 'byface'];
+const PLACE = 'cwinfill';   // the next click on a pane sets a door or a window (from Properties: it has no button in the menu)
+// MW.1634: kind 'pane' of the same pending click gives panes a type, and stays on until Escape
+const CUT = 1200;   // a plan click takes, for a window, the pane this far above the system's base (where the plan is cut)
 const ICON = { curtain: ['curtainsystem', 'bi-grid-1x2'], curtaingrid: ['curtaingrid', 'bi-grid-3x3'], mullion: ['mullion', 'bi-distribute-vertical'], byface: ['byface', 'bi-box'] };
 
 export function mountCurtain(modelUi, wpUi) {
@@ -41,6 +53,7 @@ export function mountCurtain(modelUi, wpUi) {
     grid: { dir: 'u', act: 'add', at: null, every: 1500 },
     mull: { dir: 'u', at: null, on: true, profile: MULLION_PROFILES[0].key },
     face: { make: 'curtain' },
+    place: null, paneType: 'solid', kinds: { door: INFILL_DOORS[0], window: INFILL_WINDOWS[0] },
   };
   let A = null;
   const t = (k, f) => A.t('curtain.' + k, f);
@@ -48,7 +61,7 @@ export function mountCurtain(modelUi, wpUi) {
   const L = (mm) => fmtLen(mm, A.units());
   const say = (text, bad) => A.host.status(text, !!bad);
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
-  const mine = () => TOOLS.includes(A.S.tool);
+  const mine = () => TOOLS.includes(A.S.tool) || A.S.tool === PLACE;
   const Sm = (id = A.S.level) => A.storeyMatrix(id) || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const mmOfPlan = (p, z = 0) => apply4(Sm(), p[0], p[1], z);
   const planOfMm = (q) => apply4(inv4(Sm()), q[0], q[1], q[2]);
@@ -57,15 +70,25 @@ export function mountCurtain(modelUi, wpUi) {
 
   function read() {
     if (!A.ed()) { R.list = []; return; }
+    const before = new Map(R.list.filter((c) => c.topLevel).map((c) => [c.guid, c.topLevel]));
     try { R.list = readCurtains(W()); } catch (e) { console.error(e); R.list = []; }
+    // MW.1675: a level a top followed was deleted: the system keeps its height and says so
+    const levels = A.S.data?.levels || [];
+    if (levels.length && R.list.some((c) => before.has(c.guid) && !c.topLevel && !levels.some((l) => l.guid === before.get(c.guid)))) say(PW('curtain.top.gone'), true);
   }
+  /** MW.1675: keep the system picked after a change. It has no body of its own, so it is picked again by a part of it, which has a new id. */
+  const again = (c) => ({ reselect: () => { read(); const x = R.list.find((y) => y.guid === c.guid); return x?.parts.length ? [A.kb() + x.parts[0]] : null; } });
+  /** A change whose refusal is told in words (with what it names). */
+  const tried = (run, meta) => { A.commit(run, { ...meta, onError: (e, text) => say(text || e.message, true) }); };
   const heightNow = () => { const above = A.levelAbove(), me = A.level(); return R.opts.top === 'level' && above && me ? above.elevation - me.elevation - R.opts.base : R.opts.height; };
   function specFor(a, b) {
     const A0 = mmOfPlan(a, R.opts.base), B0 = mmOfPlan(b, R.opts.base), wc = wallCurtain({ a: A0, b: B0, z: A0[2], height: heightNow() });
     // FX.1112: an arc rise (how far the middle stands off the straight line; + to the right of the way it is drawn) makes it a curved system
     const chord = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]), bulge = R.opts.rise ? Math.max(-1, Math.min(1, 2 * R.opts.rise / chord)) : 0;
     const wcb = bulge ? wallCurtain({ a: A0, b: B0, z: A0[2], height: heightNow(), bulge }) : wc;
-    return wcb && { storey: A.level()?.guid, ...wcb, source: 'line', spacingU: R.opts.su, spacingV: R.opts.sv, mullions: R.opts.mullions, border: R.opts.mullions, mullion: { width: profile(R.opts.profile).width, depth: profile(R.opts.profile).depth }, panel: { thickness: R.opts.thickness } };
+    // MW.1675: "the level above" is followed, not only measured once
+    const above = R.opts.top === 'level' ? A.levelAbove() : null, follow = above?.guid ? { topLevel: above.guid } : {};
+    return wcb && { storey: A.level()?.guid, ...wcb, ...follow, ...(R.opts.base ? { baseOffset: R.opts.base } : {}), source: 'line', spacingU: R.opts.su, spacingV: R.opts.sv, mullions: R.opts.mullions, border: R.opts.mullions, mullion: { width: profile(R.opts.profile).width, depth: profile(R.opts.profile).depth }, panel: { thickness: R.opts.thickness } };
   }
   /** A system's footprint in the plan shown: its line (an upright one) or its outline (a sloping or level one). */
   function footprint(c) {
@@ -109,12 +132,37 @@ export function mountCurtain(modelUi, wpUi) {
       const f = footprint(c), Ly = layoutCurtain(c), lines = [], thin = [], solid = [];
       if (f.up) {
         const g = c.panel.thickness / 2, md = c.mullion.depth / 2, mw = c.mullion.width / 2, tt = c.totals;
-        const ln = (u0, u1, w) => { const a = f.pl(u0, tt.vMin, w), b = f.pl(u1, tt.vMin, w); return [a[0], a[1], b[0], b[1]]; };
+        // MW.1634: a corner post at an end (MW.1675: or a mitre { c, k }: each glass line runs to where it is cut)
+        const m0 = c.ends?.[0] && typeof c.ends[0] === 'object' ? c.ends[0] : null, m1 = c.ends?.[1] && typeof c.ends[1] === 'object' ? c.ends[1] : null;
+        const e0 = m0 ? m0.c : c.ends?.[0] ?? null, e1 = m1 ? m1.c : c.ends?.[1] ?? null;
+        const from = tt.uMin + (e0 ?? 0), to = tt.uMax - (e1 ?? 0);
+        const ln = (u0, u1, w) => { const a = f.pl(m0 && u0 === from ? u0 + m0.k * w : u0, tt.vMin, w), b = f.pl(m1 && u1 === to ? u1 - m1.k * w : u1, tt.vMin, w); return [a[0], a[1], b[0], b[1]]; };
         if (f.curved) for (const w of [-g, g]) f.us.slice(1).forEach((u, i) => { const a = f.pl(f.us[i], tt.vMin, w), b = f.pl(u, tt.vMin, w); lines.push([a[0], a[1], b[0], b[1]]); });
-        else lines.push(ln(tt.uMin, tt.uMax, -g), ln(tt.uMin, tt.uMax, g));
+        else {   // the glass, broken where a door or a window stands
+          // MW.1634: in each column the pane at the plan's cut (and the one below it): a solid panel is drawn filled, an empty pane is a gap
+          const gaps = c.placed.filter((x) => x.id !== null).map((r) => [r.rect.u0, r.rect.u1]);
+          if (c.panes?.length && !Ly.error) {
+            const kinds = panelTypes(c, Ly, Ly.panels), cut = tt.vMin + Math.min(CUT, (tt.vMax - tt.vMin) / 2), cols = new Map();
+            Ly.panels.forEach((q, i) => { const vs = q.cell.map((x) => x[1]), col = cols.get(q.i) || {}; if (Math.min(...vs) <= tt.vMin + 1) col.low = i; if (cut >= Math.min(...vs) && cut < Math.max(...vs)) col.cut = i; cols.set(q.i, col); });
+            for (const col of cols.values()) {
+              const i = col.cut ?? col.low;
+              if (i === undefined) continue;
+              const q = Ly.panels[i], us = q.glass.map((x) => x[0]), a = Math.min(...us), b = Math.max(...us), k = kinds[i];
+              if (k?.kind === 'empty') { gaps.push([a, b]); continue; }
+              const solidOne = [k, kinds[col.low]].find((x) => x && x.kind !== 'empty' && !glazed(x));
+              if (!solidOne || c.placed.some((r) => r.id !== null && r.rect.u0 < b - 1 && r.rect.u1 > a + 1)) continue;
+              const h = (solidOne.thickness || c.panel.thickness) / 2;
+              solid.push([f.pl(a, tt.vMin, -h), f.pl(b, tt.vMin, -h), f.pl(b, tt.vMin, h), f.pl(a, tt.vMin, h)]);
+            }
+          }
+          let u = from;
+          for (const [a, b] of gaps.sort((x, y) => x[0] - y[0])) { if (a > u) lines.push(ln(u, a, -g), ln(u, a, g)); u = Math.max(u, b); }
+          if (to > u) lines.push(ln(u, to, -g), ln(u, to, g));
+        }
         const box = (u) => solid.push([f.pl(u - mw, tt.vMin, -md), f.pl(u + mw, tt.vMin, -md), f.pl(u + mw, tt.vMin, md), f.pl(u - mw, tt.vMin, md)]);
-        for (const l of Ly.linesU) { if (l.m && c.mullion.width > 0) box(l.at); else { const a = f.pl(l.at, tt.vMin, -g * 2.5), b = f.pl(l.at, tt.vMin, g * 2.5); thin.push([a[0], a[1], b[0], b[1]]); } }
-        if (c.border && c.mullion.width > 0) { box(tt.uMin + mw); box(tt.uMax - mw); }
+        for (const l of Ly.linesU) { if ((e0 !== null && l.at < from) || (e1 !== null && l.at > to)) continue; if (l.m && c.mullion.width > 0) box(l.at); else { const a = f.pl(l.at, tt.vMin, -g * 2.5), b = f.pl(l.at, tt.vMin, g * 2.5); thin.push([a[0], a[1], b[0], b[1]]); } }
+        if (c.border && c.mullion.width > 0) { if (e0 === null) box(tt.uMin + mw); if (e1 === null) box(tt.uMax - mw); }
+        for (const post of c.corner?.p || []) solid.push(post.q.map((q) => { const r = planOfMm([q[0], q[1], post.z]); return [r[0], r[1]]; }));
       } else {
         f.poly.forEach((q, i) => { const n = f.poly[(i + 1) % f.poly.length]; lines.push([q[0], q[1], n[0], n[1]]); });
         for (const m of Ly.mullions) { const a = f.pl(m.a[0], m.a[1]), b = f.pl(m.b[0], m.b[1]); thin.push([a[0], a[1], b[0], b[1]]); }
@@ -122,6 +170,14 @@ export function mountCurtain(modelUi, wpUi) {
         for (const l of Ly.linesV.filter((x) => !x.m)) for (const [a, b] of P.clipSegment(Ly.outline, [c.totals.uMin - 1, l.at], [c.totals.uMax + 1, l.at])) { const p = f.pl(a[0], a[1]), q = f.pl(b[0], b[1]); thin.push([p[0], p[1], q[0], q[1]]); }
       }
       sc.symbols.push({ key: k + c.id, lines, thin, solid, poly: f.poly, color: '--layer-cyan', roof: !f.up });
+      if (!f.up || f.curved) continue;
+      // MW.1475: each door and window as a wall's is drawn, the system's line standing in for the wall
+      const stand = { a: f.a, b: f.b, t: Math.max(c.mullion.depth, c.panel.thickness, 50) };
+      for (const r of c.placed) {
+        if (r.id === null) continue;
+        const e = r.entry, sym = openingSymbol({ kind: e.kind, typeKey: e.typeKey, hand: e.hand, face: e.face, offset: r.rect.u0 - c.totals.uMin, width: r.rect.u1 - r.rect.u0, height: r.rect.v1 - r.rect.v0, sill: r.rect.v0 - c.totals.vMin }, stand);
+        sc.symbols.push({ key: k + r.id, guid: e.guid, opening: e.kind, ...sym });
+      }
     }
   }
 
@@ -132,6 +188,59 @@ export function mountCurtain(modelUi, wpUi) {
     else if (k === 'curtaingrid') hint(R.grab ? 'hint.grid.move2' : 'hint.grid.' + R.grid.act);
     else if (k === 'mullion') hint('hint.mullion');
     else if (k === 'byface') hint('hint.byface');
+    else if (k === PLACE) placeHint();
+  }
+  function placeHint() {
+    if (R.place?.kind !== 'pane') { hint('infill.hint'); return; }
+    const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = PW('curtain.pane.hint');
+  }
+  const typeName = (ty) => (ty.id === 'glass' ? PW('curtain.pane.glass') : ty.id === 'solid' ? PW('curtain.pane.solid') : ty.id === 'empty' ? PW('curtain.pane.empty') : ty.name);
+  /** MW.1634: the pending type into the pane that holds (u, v), one undo step; the tool stays for the next pane. */
+  function applyPane(c, u, v) {
+    const want = R.place;
+    if (paneTypeAt(c, [u, v]) === (want.type === 'glass' ? '' : want.type)) return;
+    A.commit(curtainPane(c.guid, { at: [u, v], type: want.type }), { label: PW('curtain.pane.undo'), verb: A.t('model.verb.changed') });
+  }
+  /** A plan click: panes above each other there ask which row. */
+  function planPane(c, u) {
+    const rows = panesAtU(c, u);
+    if (!rows.length) { say(A.t('model.err.cw.in.nopane'), true); return; }
+    if (rows.length === 1) { applyPane(c, rows[0].u, rows[0].v); return; }
+    A.root.querySelector('[data-cw-rows]')?.remove();
+    const dlg = el('dialog', { className: 'bc-dialog', 'aria-label': PW('curtain.pane.which'), 'data-cw-rows': '' }, el('h2', {}, PW('curtain.pane.which')));
+    const lo = Math.min(...c.outline.map((q) => q[1]));
+    rows.slice().reverse().forEach((r) => {
+      const n = rows.indexOf(r) + 1;
+      dlg.append(el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cw-row': String(n), onClick: () => { dlg.close(); applyPane(c, r.u, r.v); } }, PW('curtain.pane.row', { n, from: L(r.v0 - lo), to: L(r.v1 - lo) }))));
+    });
+    dlg.append(el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cw-rowcancel': '', onClick: () => dlg.close() }, A.t('dimension.close'))));
+    dlg.addEventListener('close', () => dlg.remove());
+    A.root.append(dlg); dlg.showModal();
+  }
+  /** MW.1475: a door or a window into the pane that holds (u, v) of the system Properties asked for, one undo step. */
+  function placeAtPane(c, u, v) {
+    const want = R.place;
+    if (!want) return;
+    A.commit(curtainInfill(c.guid, { at: [u, v], kind: want.kind, typeKey: want.typeKey }), { label: t(want.kind === 'door' ? 'infill.door' : 'infill.window'), verb: A.t('model.verb.placed') });
+    R.place = null; A.setTool('select');
+  }
+  function placeClick(p) {
+    const hit = systemAt(p);
+    if (!hit || hit.c.guid !== R.place?.guid) { say(A.t('model.err.cw.in.nopane'), true); return; }
+    const c = hit.c;
+    if (R.place.kind === 'pane') { if (hit.v !== null) applyPane(c, hit.u, hit.v); else planPane(c, hit.u); return; }
+    if (hit.v !== null) { placeAtPane(c, hit.u, hit.v); return; }
+    placeAtPane(c, hit.u, c.totals.vMin + (R.place.kind === 'door' ? 1 : Math.min(CUT, (c.totals.vMax - c.totals.vMin) / 2)));
+  }
+  function placeClick3d(x, y) {
+    const v = A.host.viewer?.();
+    if (!v || v.measuring || v.placing || v.walk || A.S.tool !== PLACE) return;
+    const f = wpUi?.planeFromFace(x, y), c = R.list.find((q) => q.guid === R.place?.guid);
+    if (!f || !c) { say(A.t('model.err.cw.in.nopane'), true); return; }
+    const uv = P.toPlane(c.frame, f.frame.o);
+    if (Math.abs(uv[2]) > Math.max(c.mullion.depth, c.panel.thickness, 100, ...c.paneTypes.map((p) => p.thickness))) { say(A.t('model.err.cw.in.nopane'), true); return; }
+    if (R.place.kind === 'pane') applyPane(c, uv[0], uv[1]);
+    else placeAtPane(c, uv[0], uv[1]);
   }
   function gridClick(p) {
     const hit = systemAt(p), G = R.grid;
@@ -197,7 +306,7 @@ export function mountCurtain(modelUi, wpUi) {
     wired.add(v.canvas);
     let down = null;
     v.canvas.addEventListener('pointerdown', (e) => { down = e.button === 0 ? [e.clientX, e.clientY] : null; });
-    v.canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) { down = null; return; } down = null; if (A.S.tool === 'byface') setTimeout(() => faceClick(e.clientX, e.clientY), 0); });
+    v.canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) { down = null; return; } down = null; if (A.S.tool === 'byface') setTimeout(() => faceClick(e.clientX, e.clientY), 0); else if (A.S.tool === PLACE) setTimeout(() => placeClick3d(e.clientX, e.clientY), 0); });
   }
 
   // ---- the buttons and their option rows (before extend()) ----
@@ -229,7 +338,7 @@ export function mountCurtain(modelUi, wpUi) {
       i.addEventListener('change', () => {
         if (!i.value.trim() && empty) { put(null); syncRows(); return; }
         const mm = parseLen(i.value, A.units());
-        if (Number.isFinite(mm) && (any || mm > 0)) put(mm); else say(A.t('model.err.length'), true);
+        if (Number.isFinite(mm) && (any || mm > 0)) put(mm); else say(lenWhy(A.t), true);
         syncRows();
       });
       return i;
@@ -259,20 +368,24 @@ export function mountCurtain(modelUi, wpUi) {
     const levelName = (id) => snap.levels.find((l) => l.id === id)?.name || '';
     const H = (s) => (unitMark(U) ? s + ' (' + unitMark(U) + ')' : s);
     const rows = [], nums = [], ids = [];
+    // MW.1634: a column per pane type in use (by name, across systems), appended last; none when no pane has a type
+    const kinds = new Map();
+    for (const c of R.list) for (const ty of [...allTypes(c.paneTypes), { id: 'empty' }]) if (c.totals.byType[ty.id]) { const name = typeName(ty); if (!kinds.has(name)) kinds.set(name, new Map()); kinds.get(name).set(c.id, (kinds.get(name).get(c.id) || 0) + c.totals.byType[ty.id]); }
+    const counts = (c) => [...kinds.values()].map((m) => m.get(c.id) || 0);
     R.list.forEach((c, i) => {
       const tt = c.totals;
-      rows.push([String(i + 1), levelName(c.storey), t(c.source === 'face' ? 'sch.face' : 'sch.line'), L(tt.uMax - tt.uMin), L(tt.vMax - tt.vMin), String(tt.panels), fmtArea(tt.area, U), fmtArea(tt.net, U), String(tt.mullions), L(tt.mullionLength)]);
-      nums.push([tt.uMax - tt.uMin, tt.vMax - tt.vMin, tt.panels, tt.area, tt.net, tt.mullions, tt.mullionLength]);
+      rows.push([String(i + 1), levelName(c.storey), t(c.source === 'face' ? 'sch.face' : 'sch.line'), L(tt.uMax - tt.uMin), L(tt.vMax - tt.vMin), String(tt.panels), fmtArea(tt.area, U), fmtArea(tt.glass, U), String(tt.mullions), L(tt.mullionLength), String(tt.doors), String(tt.windows), ...counts(c).map(String)]);
+      nums.push([tt.uMax - tt.uMin, tt.vMax - tt.vMin, tt.panels, tt.area, tt.glass, tt.mullions, tt.mullionLength, tt.doors, tt.windows, ...counts(c)]);
       ids.push(c.id);
     });
     const sum = (k) => R.list.reduce((s, c) => s + c.totals[k], 0);
-    return { title: t('sch.title'), head: [t('sch.no'), A.t('model.level'), t('sch.made'), H(t('sch.length')), H(t('sch.height')), t('sch.panes'), t('sch.gross'), t('sch.glass'), t('sch.pieces'), H(t('sch.mlen'))], rows, nums, ids,
-      total: [A.t('model.sch.count', { n: R.list.length }), '', '', '', '', String(sum('panels')), fmtArea(sum('area'), U), fmtArea(sum('net'), U), String(sum('mullions')), L(sum('mullionLength'))], note: t('sch.note') };
+    return { title: t('sch.title'), head: [t('sch.no'), A.t('model.level'), t('sch.made'), H(t('sch.length')), H(t('sch.height')), t('sch.panes'), t('sch.gross'), t('sch.glass'), t('sch.pieces'), H(t('sch.mlen')), t('sch.doors'), t('sch.windows'), ...[...kinds.keys()].map((name) => PW('curtain.pane.col', { name }))], rows, nums, ids,
+      total: [A.t('model.sch.count', { n: R.list.length }), '', '', '', '', String(sum('panels')), fmtArea(sum('area'), U), fmtArea(sum('glass'), U), String(sum('mullions')), L(sum('mullionLength')), String(sum('doors')), String(sum('windows')), ...[...kinds.values()].map((m) => String([...m.values()].reduce((a, b) => a + b, 0)))], note: t('sch.note') };
   }
 
   A = modelUi.extend({
-    tools: TOOLS,
-    hint: (name) => 'curtain.hint.' + ({ curtain: 'draw', curtaingrid: 'grid.add', mullion: 'mullion', byface: 'byface' })[name],
+    tools: [...TOOLS, PLACE],
+    hint: (name) => (name === PLACE ? 'curtain.infill.hint' : 'curtain.hint.' + ({ curtain: 'draw', curtaingrid: 'grid.add', mullion: 'mullion', byface: 'byface' })[name]),
     typed: () => false,
     classes: /^Ifc(CurtainWall|Plate|Member)$/,
     move(p, e) { if (mine()) R.hover = A.S.tool === 'curtain' ? at(p, e) : p; },
@@ -286,14 +399,20 @@ export function mountCurtain(modelUi, wpUi) {
         const spec = specFor(s, q);
         if (!spec || !(heightNow() > 0)) { say(A.t('model.err.cw.outline'), true); return; }
         A.commit(placeCurtain(spec), { label: t('system'), verb: A.t('model.verb.drew') });
-      } else if (k === 'curtaingrid') gridClick(p);
+      } else if (k === PLACE) placeClick(p);
+      else if (k === 'curtaingrid') gridClick(p);
       else if (k === 'mullion') mullionClick(p);
       else if (k === 'byface') { modelUi.ensure3d?.(); say(t('hint.byface')); }
     },
-    escape() { if (mine() && (R.start || R.grab)) { R.start = null; R.grab = null; hintNow(); return true; } return false; },
+    escape() {
+      if (A.S.tool === PLACE) { R.place = null; A.setTool('select'); return true; }
+      if (mine() && (R.start || R.grab)) { R.start = null; R.grab = null; hintNow(); return true; } return false;
+    },
     toolChanged(name) {
       R.start = null; R.hover = null; R.grab = null;
       wire3d();
+      if (name === PLACE) { hintNow(); if (R.place) say(R.place.kind === 'pane' ? PW('curtain.pane.hint') : t('infill.hint')); return; }
+      R.place = null;
       if (!TOOLS.includes(name)) return;
       const m = A.root.querySelector('[data-res-tools]'); if (m?.open) m.open = false;
       syncRows(); hintNow();
@@ -326,10 +445,21 @@ export function mountCurtain(modelUi, wpUi) {
       }
     },
     pick(key) {
-      const k = A.kb(), c = R.list.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
+      const k = A.kb();
+      for (const q of R.list) for (const r of q.placed) if (r.id !== null && k + r.id === key) return { kind: 'cwinfill', guid: r.entry.guid, cw: q.guid, label: openingTypeName(openingType(r.entry.typeKey)) };
+      const c = R.list.find((x) => k + x.id === key || x.parts.some((p) => k + p === key));
       return c ? { kind: 'curtain', guid: c.guid, label: t('system') } : null;
     },
     props(items, kit) {
+      if (items.length === 1 && items[0].kind === 'cwinfill') {
+        const c = R.list.find((x) => x.guid === items[0].cw), r = c?.placed.find((x) => x.entry.guid === items[0].guid);
+        if (!r || r.id === null) return null;
+        kit.rows.push(el('dt', {}, t('infill.in')), el('dd', { 'data-mp-cwin': '' }, t('infill.system', { n: R.list.indexOf(c) + 1 })));
+        kit.rows.push(el('dt', {}, t('prop.size')), el('dd', { 'data-mp-cwinsize': '' }, L(r.rect.u1 - r.rect.u0) + ' x ' + L(r.rect.v1 - r.rect.v0)));
+        kit.rows.push(el('dt', {}, 'GlobalId'), el('dd', { 'data-mp-cwinguid': '' }, r.entry.guid));
+        infillFields(kit, c, r.entry);
+        return { title: t('infill.' + r.entry.kind + '.title') };
+      }
       if (!items.length || !items.every((x) => x.kind === 'curtain')) return null;
       if (items.length > 1) {   // MW.1027: several systems picked: the three material lists change them together, one undo step
         const sel = items.map((x) => R.list.find((c) => c.guid === x.guid)).filter(Boolean);
@@ -342,7 +472,23 @@ export function mountCurtain(modelUi, wpUi) {
       const grid = (g) => A.commit(gridChange(c.guid, g), one), mull = (m) => A.commit(mullionChange(c.guid, m), one);
       const ro = (label, text, attr) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
       ro(t('prop.size'), L(tt.uMax - tt.uMin) + ' x ' + L(tt.vMax - tt.vMin) + (c.source === 'face' ? ' (' + t('sch.face') + ')' : ''), 'data-mp-cwsize');
-      if (c.source === 'line') kit.field(t('row.height'), kit.lenInput(tt.vMax - tt.vMin, 'data-mp-cwheight', (mm) => A.commit(changeCurtain(c.guid, { outline: [[0, 0], [tt.uMax, 0], [tt.uMax, mm], [0, mm]] }), one)));
+      if (c.source === 'line') {
+        // MW.1408: the typed Height (with a profile it is the level Reset returns to), over the system's own stretch along the line
+        const us = c.outline.map((q) => q[0]), vs = c.outline.map((q) => q[1]), u0 = Math.min(...us), u1 = Math.max(...us), h = c.topProfile ? Math.max(...vs) - Math.min(...vs) : tt.vMax - tt.vMin;
+        const set = (ch) => tried(changeCurtain(c.guid, ch), { ...one, ...again(c) });
+        if (!followNo(c)) {   // MW.1675: the top follows a level, or is a typed height
+          const above = topLevelChoices(A.S.data?.levels || [], c.storey);
+          const list = c.topLevel && !above.some((l) => l.guid === c.topLevel) ? [...above, ...(A.S.data?.levels || []).filter((l) => l.guid === c.topLevel)] : above;
+          kit.field(PW('curtain.top.follow'), kit.select([['', PW('curtain.top.height')], ...list.map((l) => [l.guid, l.name])], c.topLevel, 'data-mp-cwtoplevel', (v) => set({ topLevel: v })));
+        }
+        if (c.topLevel) {
+          ro(t('row.height'), L(h), 'data-mp-cwheight');
+          kit.field(PW('curtain.top.offset'), kit.lenInput(c.topOffset, 'data-mp-cwtopoffset', (mm) => set({ topOffset: mm, hadTopOffset: true }), { any: true }));
+        } else kit.field(t('row.height'), kit.lenInput(h, 'data-mp-cwheight', (mm) => A.commit(changeCurtain(c.guid, { outline: [[u0, 0], [u1, 0], [u1, mm], [u0, mm]] }), one)));
+        kit.field(PW('curtain.base.offset'), kit.lenInput(Math.round(baseOffsetOf(W(), c) * 1000) / 1000, 'data-mp-cwbaseoffset', (mm) => set({ baseOffset: mm }), { any: true }));
+        if (c.topProfile) kit.field('', el('span', { className: 'bc-muted', 'data-mp-cwheightnote': '' }, t('top.heightnote')));
+      }
+      topRow(kit, c, one);
       for (const dir of ['u', 'v']) {
         const lines = dir === 'u' ? c.linesU : c.linesV, lo = dir === 'u' ? tt.uMin : tt.vMin, sp = dir === 'u' ? c.spacingU : c.spacingV;
         kit.field(t('prop.every.' + dir), kit.lenInput(sp > 0 ? sp : NaN, 'data-mp-cwevery' + dir, (mm) => grid({ dir, spacing: mm }), { allowZero: true }));
@@ -363,6 +509,12 @@ export function mountCurtain(modelUi, wpUi) {
       const bd = el('input', { type: 'checkbox', checked: !!c.border, 'data-mp-cwborder': '' });
       bd.addEventListener('change', () => mull({ dir: 'border', on: bd.checked }));
       kit.field(t('prop.border'), bd);
+      if (c.source === 'line') {   // MW.1634: one post where two systems meet
+        const cp = el('input', { type: 'checkbox', checked: !!c.cornerPost, 'data-mp-cwcorner': '' });
+        cp.addEventListener('change', () => A.commit(changeCurtain(c.guid, { cornerPost: cp.checked, hadCorner: true }), one));
+        kit.field(PW('curtain.corner'), el('div', {}, cp, el('div', { className: 'bc-muted' }, PW('curtain.corner.note'))));
+        cornerFields(kit, c, one);
+      }
       const key = MULLION_PROFILES.find((p) => p.width === c.mullion.width && p.depth === c.mullion.depth)?.key || '';
       kit.field(t('row.profile'), kit.select([...(key ? [] : [['', t('profile.name', { w: Math.round(c.mullion.width), d: Math.round(c.mullion.depth) })]]), ...MULLION_PROFILES.map((p) => [p.key, t('profile.name', { w: p.width, d: p.depth })])], key, 'data-mp-cwprofile', (v) => { const p = profile(v); if (v) mull({ width: p.width, depth: p.depth }); }));
       kit.field(t('prop.mwidth'), kit.lenInput(c.mullion.width, 'data-mp-cwmw', (mm) => mull({ width: mm })));
@@ -371,20 +523,154 @@ export function mountCurtain(modelUi, wpUi) {
       if (c.source === 'line') {   // MW.494: Attach top / Detach top, the way a wall's Properties has it
         const roofs = (() => { try { return attachChoices(W(), null).filter((x) => x.kind === 'roof'); } catch (e) { return []; } })();
         kit.field(t('attachtop'), kit.select([['', t('attach.own')], ...roofs.map((x) => [x.guid, x.label])], c.attachTop, 'data-mp-cwattach', (v) => A.commit(attachCurtainTop([c.guid], v), kit.one(t(v ? 'attachtop' : 'detachtop')))));
-        if (c.cut) ro(t('attach.note'), t('attach.cut', { heads: c.cut.heads }), 'data-mp-cwcut');
+        if (c.cut && c.attachTop) ro(t('attach.note'), t('attach.cut', { heads: c.cut.heads }), 'data-mp-cwcut');
       }
       materialFields(kit, [c], one);
+      infillSection(kit, c);
+      paneSection(kit, c, one);
       ro(t('sch.panes'), String(tt.panels), 'data-mp-cwpanes');
-      ro(t('sch.glass'), fmtArea(tt.net, A.units()) + ' / ' + fmtArea(tt.area, A.units()), 'data-mp-cwglass');
+      ro(t('sch.glass'), fmtArea(tt.glass, A.units()) + ' / ' + fmtArea(tt.area, A.units()), 'data-mp-cwglass');
       ro(t('sch.mlen'), L(tt.mullionLength) + ' (' + tt.mullions + ')', 'data-mp-cwmlen');
       return { title: t('system') };
     },
-    remove(items) { return removeCurtains(items.filter((x) => x.kind === 'curtain').map((x) => x.guid)); },
+    remove(items) {
+      const sys = items.filter((x) => x.kind === 'curtain').map((x) => x.guid), inf = items.filter((x) => x.kind === 'cwinfill').map((x) => x.guid);
+      return inf.length ? removeCurtainItems(sys, inf) : removeCurtains(sys);
+    },
     schedules() { const s = schedule(); return s ? { curtain: s } : {}; },
     scheduleKeys(kind, i) { if (kind !== 'curtain') return []; const c = R.list[i], k = A.kb(); return c ? [k + c.id, ...c.parts.map((p) => k + p)] : []; },
     /** For Set Work Plane: the upright systems of this plan as lines a click can take a plane from. */
     curtainTraces() { return here().map((c) => ({ c, f: footprint(c) })).filter((x) => x.f.up && !x.f.curved).map((x) => ({ a: x.f.a, b: x.f.b, label: t('system'), ref: x.c.guid })); },
   });
+  /** MW.1675: the corner at each end where this system meets another: what stands there and its sizes. */
+  function cornerFields(kit, c, one) {
+    let ends = null;
+    try { ends = curtainCorners(W()).get(c.id); } catch (e) { console.error(e); }
+    if (!ends) return;
+    const depthOf = (id) => { const x = R.list.find((y) => y.id === id); return x ? Math.max(x.mullion.depth, x.panel.thickness, 1) : 0; };
+    ends.forEach((at, i) => {
+      if (!at) return;
+      const set = at.set, change = (patch) => tried(curtainCorner(c.guid, i, patch), { ...kit.one(PW('curtain.corner.undo')), ...again(c) });
+      const D1 = depthOf(at.owner), D2 = depthOf(at.other), post = R.list.find((x) => x.id === at.owner);
+      kit.rows.push(el('dt', { 'data-mp-cwcorner-head': String(i) }, el('strong', {}, PW(i ? 'curtain.corner.end' : 'curtain.corner.start'))), el('dd', {}));
+      kit.field(PW('curtain.corner.kind'), kit.select([['mullion', PW('curtain.corner.mullion')], ['none', PW('curtain.corner.none')]], set.kind, 'data-mp-cwckind' + i, (v) => change({ kind: v })));
+      if (set.kind === 'none') {
+        kit.field(PW('curtain.corner.joint'), kit.lenInput(set.joint, 'data-mp-cwcjoint' + i, (mm) => { if (mm > CORNER_JOINT_MAX) say(lenWhy(A.t), true); else change({ joint: mm }); }, { allowZero: true }));
+        return;
+      }
+      kit.field(PW('curtain.corner.section'), kit.select(CORNER_SECTIONS.map((k) => [k, PW('curtain.corner.' + k)]), set.section, 'data-mp-cwcsection' + i, (v) => change({ section: v, width: 0, depth: 0 })));
+      // the size it has when none is typed
+      const sp = post?.corner?.p?.[0];
+      let auto = Math.max(D1, D2);
+      if (set.section === 'block') auto = D2;
+      else if (set.section === 'angle' && sp?.q.length === 6) { const e = c.ends?.[i]; if (typeof e === 'number') auto = e; }
+      kit.field(PW('curtain.corner.width'), kit.lenInput(Math.round(set.width || auto), 'data-mp-cwcwidth' + i, (mm) => change({ width: mm })));
+      if (set.section === 'block') kit.field(PW('curtain.corner.depth'), kit.lenInput(Math.round(set.depth || D1), 'data-mp-cwcdepth' + i, (mm) => change({ depth: mm })));
+      const names = readMaterials(W()).map((m) => m.name);
+      if (set.material && !names.includes(set.material)) names.push(set.material);
+      kit.field(PW('curtain.corner.material'), kit.select([['', PW('curtain.corner.mat.frame')], ...names.map((n) => [n, n])], set.material, 'data-mp-cwcmat' + i, (v) => change({ material: v })));
+    });
+  }
+  mountCurtainGrips(modelUi, { list: () => R.list, footprint, tried });
+  /** MW.1408: the Top profile row: Edit and Reset; disabled, with the reason, on a system that takes none. */
+  function topRow(kit, c, one) {
+    const no = topEligible(c);
+    const edit = kit.button(t('top.edit'), 'data-mp-cwtopedit', () => topDialog(c, one));
+    const reset = kit.button(t('top.reset'), 'data-mp-cwtopreset', () => A.commit(setCurtainTopProfile(c.guid, null), one));
+    edit.disabled = !!no;
+    reset.disabled = !!no || !c.topProfile;
+    const state = no ? t('top.no.' + no) : c.topProfile ? t('top.set', { n: c.topProfile.length }) : '';
+    kit.field(t('top'), el('div', { 'data-mp-cwtop': no || (c.topProfile ? 'set' : 'level') }, edit, ' ', reset, state ? el('div', { className: 'bc-muted' }, state) : null));
+  }
+  /** The points of the top in a table: distance along the system and height above its base. OK is one undo step. */
+  function topDialog(c, one) {
+    const us = c.outline.map((q) => q[0]), vs = c.outline.map((q) => q[1]), len = Math.max(...us) - Math.min(...us), h = Math.max(...vs) - Math.min(...vs);
+    const body = el('tbody', {});
+    const cell = (attr, mm, label) => { const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 9, value: L(mm), [attr]: '', 'aria-label': label }); i.dataset.shown = i.value; i.dataset.mm = String(mm); return el('td', {}, i); };
+    const addRow = (s, z) => {
+      const tr = el('tr', { 'data-cw-trow': '' }, cell('data-cw-ts', s, t('top.along')), cell('data-cw-tz', z, t('top.height')));
+      tr.append(el('td', {}, el('button', { type: 'button', className: 'shell-x', title: t('top.rowremove'), 'aria-label': t('top.rowremove'), 'data-cw-tx': '', onClick: () => tr.remove() }, el('i', { className: 'bi bi-x', 'aria-hidden': 'true' }))));
+      body.append(tr);
+    };
+    for (const [s, z] of c.topProfile ? sliceTop(c.topProfile, 0, len) : [[0, h], [len, h]]) addRow(s, z);
+    const say = el('p', { role: 'status', 'data-cw-tsay': '' });
+    const dlg = el('dialog', { className: 'bc-dialog', 'aria-label': t('top'), 'data-cw-tdialog': '' }, el('h2', {}, t('top')), el('p', { 'data-cw-tlede': '' }, t('top.lede', { len: L(len) })),
+      el('table', { className: 'bc-ws-ptable' }, el('thead', {}, el('tr', {}, el('th', {}, t('top.along')), el('th', {}, t('top.height')), el('th', {}))), body),
+      el('p', {}, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cw-tadd': '', onClick: () => addRow(len, h) }, t('top.rowadd'))), say);
+    const ok = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-cw-tok': '' }, t('top.ok'));
+    ok.addEventListener('click', () => {
+      // a box left as shown keeps its exact value
+      const exact = (i) => (i.dataset.shown === i.value ? Number(i.dataset.mm) : parseLen(i.value, A.units()));
+      const line = [...body.querySelectorAll('[data-cw-trow]')].map((tr) => [exact(tr.querySelector('[data-cw-ts]')), exact(tr.querySelector('[data-cw-tz]'))]).sort((a, b) => a[0] - b[0]);
+      const bad = topProblem(line, len);
+      if (bad) { say.textContent = A.t(bad); return; }
+      dlg.close(); A.commit(setCurtainTopProfile(c.guid, line), one);
+    });
+    dlg.append(el('p', {}, ok, ' ', el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-cw-tcancel': '', onClick: () => dlg.close() }, A.t('dimension.close'))));
+    dlg.addEventListener('close', () => dlg.remove());
+    A.root.append(dlg); dlg.showModal();
+  }
+  /** MW.1475: one entry's settings (hinge side, swing side, kind, frame width) and Remove. */
+  function infillFields(kit, c, e) {
+    const door = e.kind === 'door', one = kit.one(t(door ? 'infill.door' : 'infill.window'));
+    const set = (ch) => A.commit(curtainInfill(c.guid, { set: e.guid, ...ch }), one);
+    kit.field(t(door ? 'infill.doorkind' : 'infill.windowkind'), kit.select((door ? INFILL_DOORS : INFILL_WINDOWS).map((k) => [k, openingTypeName(openingType(k))]), e.typeKey, 'data-mp-cwinkind', (v) => set({ typeKey: v })));
+    if (handKind(openingType(e.typeKey)) === 'hinges') kit.field(t('infill.hand'), kit.select([['a', t('infill.hand.a')], ['b', t('infill.hand.b')]], e.hand, 'data-mp-cwinhand', (v) => set({ hand: v })));
+    kit.field(t(door ? 'infill.face' : 'infill.face.win'), kit.select([['left', t('infill.face.left')], ['right', t('infill.face.right')]], e.face, 'data-mp-cwinface', (v) => set({ face: v })));
+    kit.field(t('infill.frame'), kit.lenInput(e.frame, 'data-mp-cwinframe', (mm) => set({ frame: Math.max(FRAME_MIN, Math.min(FRAME_MAX, mm)) })));
+    kit.field('', kit.button(t('infill.remove'), 'data-mp-cwinremove', () => A.commit(curtainInfill(c.guid, { remove: e.guid }), one)));
+  }
+  /** MW.1475: Doors and windows in the Properties of a picked system: the two Set buttons and the list. */
+  function infillSection(kit, c) {
+    kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('infill.title'))), el('dd', { className: 'bc-mp-wide' }, ''));
+    for (const [kind, list] of [['door', INFILL_DOORS], ['window', INFILL_WINDOWS]]) {
+      kit.field(t('infill.' + kind + 'kind'), kit.select(list.map((k) => [k, openingTypeName(openingType(k))]), R.kinds[kind], 'data-mp-cwinpick' + kind, (v) => { R.kinds[kind] = v; }));
+      kit.field('', kit.button(t('infill.' + kind), 'data-mp-cwin' + kind, () => {
+        const bad = standing(c);
+        if (bad) { say(A.t('model.err.cw.in.' + bad), true); return; }   // an arc or a sloping system: say why at once
+        A.setTool(PLACE); R.place = { guid: c.guid, kind, typeKey: R.kinds[kind] };
+        hintNow(); say(t('infill.hint'));
+      }));
+    }
+    if (!c.placed.length) kit.field('', el('span', { className: 'bc-muted', 'data-mp-cwinnone': '' }, t('infill.none')));
+    c.placed.forEach((r, i) => {
+      const e = r.entry, name = openingTypeName(openingType(e.typeKey));
+      const text = r.why ? t('infill.notplaced', { kind: name, why: A.t('model.err.cw.in.' + r.why) }) : t('infill.entry', { kind: name, w: L(r.rect.u1 - r.rect.u0), h: L(r.rect.v1 - r.rect.v0) });
+      kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide', 'data-mp-cwinentry': String(i), 'data-why': r.why }, el('strong', {}, text)));
+      infillFields(kit, c, e);
+    });
+  }
+  /** MW.1634: the pane types of a picked system: the one to apply, then the system's own types to edit, and a box for a new one. */
+  function paneSection(kit, c, one) {
+    let lib = [];
+    try { lib = readMaterials(W()).map((m) => m.name); } catch (e) { lib = []; }
+    kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, PW('curtain.pane.title'))), el('dd', { className: 'bc-mp-wide' }, ''));
+    const types = [...allTypes(c.paneTypes), { id: 'empty' }];
+    if (!types.some((x) => x.id === R.paneType)) R.paneType = 'solid';
+    kit.field(PW('curtain.pane.pick'), kit.select(types.map((x) => [x.id, typeName(x)]), R.paneType, 'data-mp-cwpanepick', (v) => { R.paneType = v; if (A.S.tool === PLACE && R.place?.kind === 'pane') R.place.type = v; }));
+    kit.field('', kit.button(PW('curtain.pane.apply'), 'data-mp-cwpaneapply', () => {
+      A.setTool(PLACE); R.place = { guid: c.guid, kind: 'pane', type: R.paneType };
+      hintNow(); say(PW('curtain.pane.hint'));
+    }));
+    const text = (value, attr, label, put) => { const i = el('input', { type: 'text', className: 'bc-input', size: 14, value, maxLength: 60, 'aria-label': label, [attr]: '' }); i.addEventListener('change', () => put(i.value.trim())); return i; };
+    const change = (ch) => A.commit(curtainPaneType(c.guid, ch), one);
+    for (const ty of c.paneTypes) {
+      const set = (x) => change({ set: ty.id, ...x });
+      kit.field(PW('curtain.pane.name'), text(ty.name, 'data-mp-cwtname', PW('curtain.pane.name'), (v) => { if (!v) { say(PW('curtain.pane.noname'), true); return; } set({ name: v }); }));
+      kit.field(PW('curtain.pane.kind'), kit.select([['solid', PW('curtain.pane.solid')], ['glass', PW('curtain.pane.glass')]], glazed(ty) ? 'glass' : 'solid', 'data-mp-cwtkind', (v) => set({ kind: v })));
+      kit.field(PW('curtain.pane.thickness'), kit.lenInput(ty.thickness > 0 ? ty.thickness : c.panel.thickness, 'data-mp-cwtthick', (mm) => set({ thickness: mm })));
+      const dflt = PW(glazed(ty) ? 'curtain.pane.mat.glass' : 'curtain.pane.mat.aluminium');
+      const opts = [['', dflt], ...lib.map((n) => [n, n]), ...(ty.material && !lib.includes(ty.material) ? [[ty.material, t('mat.missing', { name: ty.material })]] : [])];
+      kit.field(PW('curtain.pane.material'), kit.select(opts, ty.material, 'data-mp-cwtmat', (v) => set({ material: v })));
+      const used = c.totals.byType[ty.id] || 0;
+      const rm = kit.button(PW('curtain.pane.remove'), 'data-mp-cwtremove', () => change({ remove: ty.id }));
+      rm.disabled = used > 0;
+      kit.field('', el('div', {}, rm, used ? el('div', { className: 'bc-muted' }, PW('curtain.pane.used', { n: used })) : null));
+    }
+    const add = text('', 'data-mp-cwtadd', PW('curtain.pane.add'), (v) => { if (v) change({ add: { name: v, kind: 'solid' } }); });
+    add.placeholder = PW('curtain.pane.add.ph');
+    kit.field(PW('curtain.pane.add'), add);
+  }
   /** MW.1027: Mullion material, Frame material, Pane material: lists of the project's materials; a name the project lacks stays, marked. Text nodes only. */
   function materialFields(kit, sel, one) {
     let lib = [];

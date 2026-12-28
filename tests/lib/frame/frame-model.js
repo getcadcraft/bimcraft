@@ -17,7 +17,8 @@
  *                                                             when local z is the depth), Iz about local z, J torsion
  *     members:   [{ id, i, j, section, material, roll, rel: { i: [6], j: [6] }, from }]
  *                i, j node ids; roll (deg) turns the local axes about x; rel = released end actions, true = free, in the
- *                order [N, Vy, Vz, T, My, Mz]; from = { app, ref } (which drawn part it stands for; carried, never read)
+ *                order [N, Vy, Vz, T, My, Mz]; from = { app, ref, part? } (which drawn part it stands for; part = its id, shared by
+ *                the pieces of one drawn member: frame-design.js reads it)
  *     supports:  [{ node, fix: [6], k?: [6] }]                held global dofs [ux uy uz rx ry rz]; k = springs (N/mm,
  *                                                             N·mm/rad) on dofs that are not held
  *     cases:     [{ id, name, kind, selfWeight, loads: […] }] selfWeight = factor on ρ·g·A (0 = none, 1 = own weight)
@@ -128,7 +129,7 @@ export function cleanFrame(obj) {
     const roll = fin(m.roll ?? 0, -3600, 3600);
     const ri = bools(m.rel?.i) || [...RELEASES.rigid], rj = bools(m.rel?.j) || [...RELEASES.rigid];
     const out = { id: id(m.id), i, j: jj, section: id(m.section), material: id(m.material), roll: roll ?? 0, rel: { i: ri, j: rj } };
-    if (m.from && typeof m.from === 'object') out.from = { app: text(m.from.app, 20), ref: text(m.from.ref, 60) };
+    if (m.from && typeof m.from === 'object') out.from = { app: text(m.from.app, 20), ref: text(m.from.ref, 60), ...(text(m.from.part, 40) ? { part: text(m.from.part, 40) } : {}) };
     return out;
   }).filter(Boolean), 'member');
   const memIds = new Set(members.map((m) => m.id));

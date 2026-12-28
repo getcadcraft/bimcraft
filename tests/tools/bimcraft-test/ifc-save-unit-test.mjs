@@ -48,6 +48,8 @@ const ed = await open(building('Units'));
 const L = OPS.snapshotModel(ed).levels;
 ed.modelChange(OPS.drawWalls({ storey: L[0].guid, segs: [{ a: [0, 0], b: [6000, 0] }], height: 3000 }));
 const mm = ed.save();
+{ const C = await imp('checksum/checksum.js'), s = C.stampIfc(mm), m = U.inUnit(s, 'm', 'a.ifc');   // MW.1726
+  ok(C.check(s).state === 'match', 'the saved bytes verify'); ok(!m.error && C.check(C.stampIfc(m.bytes)).state === 'match', 'and verify after a unit change'); }
 ok(U.unitOfBytes(mm) === 'mm', 'a new building states millimeters', U.unitOfBytes(mm));
 ok(U.inUnit(mm, '').bytes === mm && U.inUnit(mm, '').changed === false, 'As the file: the very same bytes');
 ok(U.inUnit(mm, 'mm').bytes === mm && U.inUnit(mm, 'mm').changed === false, 'the file\'s own unit: the same bytes');

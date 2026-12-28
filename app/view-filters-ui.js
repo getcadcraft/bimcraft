@@ -201,7 +201,7 @@ export function mountViewFilters(modelUi) {
     refresh() { R.seen = A.S.data; read(); syncThree(); tell(); },
   });
   // the 3D view takes its filters again after a model opens or the viewer is rebuilt
-  setInterval(() => { try { const ix = window.bimcraftColor?.index?.(); if (ix) syncThree(); } catch (e) { /* no model yet */ } }, 1500);
+  setInterval(() => { try { syncThree(); } catch (e) { /* no model yet */ } }, 1500);   // the property index is built only when a rule needs it (MW.962)
   window.bimcraftViewFilters = { rules, resolved, overlay, hiddenGuids, hiddenKeys, set, panel, saveInTemplate, follow3d, syncThree, host, state: R, tplKey };
   return A;
 }
