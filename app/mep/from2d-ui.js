@@ -86,7 +86,8 @@ export function mountFrom2d(modelUi) {
       err.textContent = '';
       const f = file.files?.[0];
       if (!f) return;
-      try { const r = await readFile(f); S.entities = r.entities; S.unitsMm = r.unitsMm; S.name = f.name; S.update = null; } catch (e) { S.entities = null; err.textContent = t(e.key || 'mep.f2d.err.read', { file: f.name }); draw(); return; }
+      S.entities = S.plan = null; say.textContent = t('mep.f2d.pick'); draw();   // the drawing before is dropped first: it is never built for this file
+      try { const r = await readFile(f); S.entities = r.entities; S.unitsMm = r.unitsMm; S.name = f.name; S.update = null; } catch (e) { err.textContent = t(e.key || 'mep.f2d.err.read', { file: f.name }); return; }
       say.textContent = S.entities.length ? t('mep.f2d.read', { n: S.entities.length, file: f.name }) : t('mep.f2d.none');
       replan();
     });
