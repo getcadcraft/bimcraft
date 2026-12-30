@@ -98,8 +98,9 @@ export function mountFrom2d(modelUi) {
       const n = S.matched.summary, c = S.matched.changes, again = S.again && (S.update ?? c.known), plan = S.matched, name = S.name;
       dlg.close();
       await new Promise((r) => setTimeout(r, 120));   // closing the dialog gives focus back to the page a moment later; other panels refresh on focus and must not meet the model mid-reload
-      A.commit(buildFrom2d(plan, g, name), { label: t('mep.f2d.label'), verb: t('model.verb.placed') });
-      A.host.status(again ? t('mep.f2d.done.upd', { place: c.place, update: c.update, skipped: n.skipped }) : t('mep.f2d.done', { eq: n.equipment, runs: n.runs, skipped: n.skipped }));
+      let refused = false;   // a build the model refuses changes nothing: its reason stays, no "done" is said over it
+      A.commit(buildFrom2d(plan, g, name), { label: t('mep.f2d.label'), verb: t('model.verb.placed'), onError: (e, why) => { refused = true; A.host.status(why, true); } });
+      if (!refused) A.host.status(again ? t('mep.f2d.done.upd', { place: c.place, update: c.update, skipped: n.skipped }) : t('mep.f2d.done', { eq: n.equipment, runs: n.runs, skipped: n.skipped }));
     });
     const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-f2d-h', 'data-f2d-dialog': '' },
       el('form', { method: 'dialog' },
