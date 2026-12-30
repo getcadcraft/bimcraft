@@ -66,6 +66,8 @@ function noteTypeName(api, mid, name) { let m = LIB_TYPE_NAMES.get(api); if (!m)
 export const PSETS = { placement: 'CadCraft_Placement', library: 'CadCraft_LibraryItem', equipment: 'CadCraft_Equipment', source: 'CadCraft_SourceAttributes' };
 /** The property sets a relation gives, by id: one set, or (IFC4) a named set of them, IFCPROPERTYSETDEFINITIONSET((…)). */
 export const setIds = (def) => [].concat(def?.value ?? []).map((x) => x?.ref ?? x?.value ?? x).filter((x) => typeof x === 'number');
+/** A set BimCraft writes for one element, where it is (its own records, the standard sets, quantities): a copy never shares one. */
+export const isElementSet = (set) => !!set && (!!set.Quantities || /^(CadCraft_|Pset_)/.test(String(val(set.Name) ?? '')));
 
 /**
  * 2026-11-02: how a Library door / window's body sits in its own axes → { turn (0 | 90), dx, dy, dz, width, depth, height } in mm.
@@ -695,6 +697,23 @@ export class IfcPlacer {
       }
     }
     return this.make('IFCRELDEFINESBYTYPE', this.guid(), this.ownerHistory(), null, null, [this.H(id)], this.H(typeId));
+  }
+  /** A property or quantity set again, as new lines: its properties or quantities are copied with it (some tools write such a
+   *  line where it is when one set holds it). `done` (old id → new id) makes one copy of a set asked for twice. */
+  copyOfSet(ps, done = new Map()) {
+    const copy = (at) => {
+      const l = this.api.GetLine(this.mid, at, false);
+      if (!l) return at;
+      const line = retypeLine(this.api, this.mid, Object.assign(Object.create(Object.getPrototypeOf(l)), l));
+      for (const k of ['HasProperties', 'Quantities', 'HasQuantities']) if (line[k]) line[k] = line[k].map((h) => this.H(copy(h.value)));
+      line.expressID = -1;
+      if (line.GlobalId) line.GlobalId = this.guid();
+      this.write(line);
+      this.journal.created.push(line.expressID);
+      return line.expressID;
+    };
+    if (!done.has(ps)) done.set(ps, copy(ps));
+    return done.get(ps);
   }
   contain(id, storey) {
     for (const rid of ids(this.api, this.mid, 'IFCRELCONTAINEDINSPATIALSTRUCTURE')) {

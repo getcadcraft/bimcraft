@@ -122,7 +122,7 @@ export function duplicateOption(set, source, name) {
       for (const e of snap.elements) e.psets = e.psets.filter((p) => ![MEMBER_PSET, NUMBER_PSET].includes(psetName(p)));   // the copy gets its own
       const r = ie.paste(snap, { storey: snap.storey });
       mergeJournal(w.journal, r.journal);
-      w._defs = null; w._guids = null; w._anyGuids = null;
+      w._defs = null; w._guids = null; w._anyGuids = null; w._shapeUsers = null;
       snap.elements.forEach((e, i) => {
         const guid = val(e.line.GlobalId), copy = w.guidOf(r.all[i]);
         if (guid && copy) map.set(guid, copy);
