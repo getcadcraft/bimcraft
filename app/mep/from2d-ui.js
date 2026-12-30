@@ -6,7 +6,8 @@
  *   and the dialog says what will be placed and what is skipped and why. Build puts the equipment and runs on the CURRENT level in
  *   ONE undo step. When the level holds parts built from a drawing of this name before, they are updated instead of doubled (a tick
  *   box; unticked places everything again). The box starts unticked, with a warning, when the drawing does not look like the one they
- *   came from. The reading, the matching and the plan are mep/from2d.js. Test hook: window.bimcraftFrom2d = { open(), state() }.
+ *   came from. Runs that an update would leave, or has left, unconnected are counted. The reading, the matching and the plan are
+ *   mep/from2d.js. Test hook: window.bimcraftFrom2d = { open(), state() }.
  */
 import { planFrom2d, buildFrom2d, readBuilt, matchBuilt, entitiesFromModel, entitiesFromJson, unitsMmOf } from './from2d.js';
 import { ModelWriter } from '../model-write.js';
@@ -64,6 +65,8 @@ export function mountFrom2d(modelUi) {
         sum.append(el('p', { 'data-f2d-changes': c.place + '/' + c.update + '/' + c.same }, t('mep.f2d.upd.counts', { eq: s.equipment, runs: s.runs, place: c.place, update: c.update, same: c.same })));
         if (c.gone) sum.append(el('p', { 'data-f2d-gone': String(c.gone) }, t('mep.f2d.upd.gone', { n: c.gone })));
         if (c.held) sum.append(el('p', { 'data-f2d-held': String(c.held) }, t('mep.f2d.upd.held', { n: c.held })));
+        if (c.loose) sum.append(el('p', { 'data-f2d-loose': String(c.loose) }, t('mep.f2d.upd.loose', { n: c.loose })));
+        sum.append(el('p', { className: 'bc-muted', 'data-f2d-heights': '' }, t('mep.f2d.upd.heights')));
       } else {
         sum.append(el('p', { 'data-f2d-count': '' }, t('mep.f2d.summary', { eq: s.equipment, runs: s.runs, pipes: s.pipes, ducts: s.ducts, flex: s.flex, joined: s.joined })));
         if (S.again) sum.append(el('p', { 'data-f2d-copies': '' }, t('mep.f2d.upd.copies')));
@@ -98,9 +101,11 @@ export function mountFrom2d(modelUi) {
       const n = S.matched.summary, c = S.matched.changes, again = S.again && (S.update ?? c.known), plan = S.matched, name = S.name;
       dlg.close();
       await new Promise((r) => setTimeout(r, 120));   // closing the dialog gives focus back to the page a moment later; other panels refresh on focus and must not meet the model mid-reload
-      let refused = false;   // a build the model refuses changes nothing: its reason stays, no "done" is said over it
-      A.commit(buildFrom2d(plan, g, name), { label: t('mep.f2d.label'), verb: t('model.verb.placed'), onError: (e, why) => { refused = true; A.host.status(why, true); } });
-      if (!refused) A.host.status(again ? t('mep.f2d.done.upd', { place: c.place, update: c.update, skipped: n.skipped }) : t('mep.f2d.done', { eq: n.equipment, runs: n.runs, skipped: n.skipped }));
+      let refused = false, left = 0;   // a build the model refuses changes nothing: its reason stays, no "done" is said over it
+      const run = buildFrom2d(plan, g, name);
+      A.commit((ed) => { const r = run(ed); left = r.left; return r; }, { label: t('mep.f2d.label'), verb: t('model.verb.placed'), onError: (e, why) => { refused = true; A.host.status(why, true); } });
+      const done = again ? t('mep.f2d.done.upd', { place: c.place, update: c.update, skipped: n.skipped }) : t('mep.f2d.done', { eq: n.equipment, runs: n.runs, skipped: n.skipped });
+      if (!refused) A.host.status(left ? done + ' ' + t('mep.f2d.done.loose', { n: left }) : done, left > 0);
     });
     const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-f2d-h', 'data-f2d-dialog': '' },
       el('form', { method: 'dialog' },
