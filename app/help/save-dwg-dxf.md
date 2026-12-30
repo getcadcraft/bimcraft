@@ -82,6 +82,8 @@ Every plan, the four elevations and every section go into one drawing, each with
 - **Dimensions are dimensions.** Each one keeps its two points, where its line sits and its whole text (a second unit is written even where the plan leaves it out). The drawing's Standard dimension style is set for the same scale, with ticks. A dimension with a [second unit in brackets](topic:plan-dimensions) takes a copy of that style with alternate units on (Standard-alt-cm for centimeters).
 - The scale used for the text is the one the plan prints at ({{ui:Print}} on the plan's bar). The status bar says which, for example *Saved the plan as DWG (AutoCAD 2018), with text and dimensions sized for 1:100.*
 
+Dimension ends and line types follow the project's [drawing standard](topic:drawing-standard): arrows and dots are written as the dimension style's end block.
+
 ## Sheets as laid out
 
 At true size the views lie side by side and the sheets' frames and title blocks stay in the PDF. To get a sheet as it is on paper, click {{ui:Sheets}}, open the set's save window (or {{ui:Sets and publish}} with {{ui:Write as}} set to {{ui:CAD files, one per sheet, in a zip}}) and set {{ui:Drawn as}} to {{ui:Sheet as laid out (paper size)}}. Each file is one sheet, as wide and high as its paper, in millimeters (inches in a feet-and-inches project). The border, title block lines, field names and values, sheet number and revision rows are on the layer `A-ANNO-TTLB`. The views lie where the sheet has them, each at its scale: a 5 m wall in a plan at 1:100 measures 50 mm. A view turned on its sheet is turned in the file, and text is as high as it prints. The set remembers the choice; a set made before reads as true size.

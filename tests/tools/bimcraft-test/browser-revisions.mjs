@@ -6,6 +6,7 @@
  * handed to the app by its own pickers.
  *
  *   tools/gpu-remote/run.sh --session mw825 --lab -- tools/bimcraft-test/browser-revisions.mjs [--shots tmp/shots]
+ *   … browser-revisions.mjs --revnew   (MW.1715 only: New project from this revision)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,6 +101,157 @@ const tree = () => page.evaluate(async () => {
   await walk(window.__dir, '');
   return out;
 });
+
+// MW.1715: --revnew runs only New project from this revision (a file with three saved revisions, a wall more in each)
+if (process.argv.includes('--revnew')) {
+  try { await revNewPart(); } catch (e) { ok(false, 'the run stopped', String(e.stack || e).split('\n').slice(0, 5).join(' | ')); await shot('revnew-stopped'); }
+  ok(!problems.length, 'no console errors', problems.slice(0, 5).join(' | '));
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  await browser.close();
+  process.exit(fail ? 1 : 0);
+}
+async function revNewPart() {
+  const E = '/assets/apps/bimcraft/dev/';
+  const settled = async () => { await page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return !s || (!s.busy && !s.reloading && !s.queue.length); }, null, { timeout: 90000 }); await T(900); };
+  const drawOn = async () => { if (!(await page.evaluate(() => !!window.bimcraftPlan?.state?.on))) await page.click('[data-model-toggle]'); await settled(); };
+  const tabs = () => page.evaluate(() => window.bimcraftTabs.state());
+  const counts = () => page.evaluate(() => { const ed = window.bimcraftLive.editor; const n = (t) => ed.api.GetLineIDsWithType(ed.mid, t).size(); return { walls: n(ed.W.IFCWALL) + n(ed.W.IFCWALLSTANDARDCASE || -1), columns: n(ed.W.IFCCOLUMN), changes: ed.changes.length, isNew: !!ed.isNew }; });
+  const add = (what, i) => page.evaluate(async ([E, what, i]) => {
+    const OPS = await import(E + 'model-ops.js'), L = await import(E + 'model-levels.js'), MW = await import(E + 'model-walls.js'), C = await import(E + 'model-columns.js'), { ModelWriter } = await import(E + 'model-write.js');
+    const A = window.bimcraftPicture.ext, ed = window.bimcraftLive.editor, w = new ModelWriter(ed.W, ed.api, ed.mid);
+    A.prepareWorkspace();
+    const storey = L.readLevels(w)[0].guid;
+    if (what === 'wall') A.commit(OPS.drawWalls({ storey, segs: [{ a: [0, i * 2000], b: [3000, i * 2000] }], typeKey: MW.typeAt('int-2x4', 200), height: 2700 }), { label: 'Wall', verb: 'Drew' });
+    else A.commit(C.placeColumns({ storey, points: [[5000, 5000]] }), { label: 'Column', verb: 'Placed' });
+  }, [E, what, i]).then(settled);
+  const record = () => page.evaluate(async (E) => {
+    const { browserFs } = await import(E + 'vault/vault-fs.js'), { openVault } = await import(E + 'vault/vault.js');
+    const fsx = browserFs(window.__dir);
+    const v = await openVault(fsx, { user: 'Ana', machine: 'WS1' });
+    const rec = (await v.files()).find((f) => f.path === 'House.ifc');
+    const text = new TextDecoder().decode(await fsx.read('House.ifc'));
+    return { revs: rec.revs.map((r) => ({ rev: r.rev, sha: r.sha })), id: rec.id, lock: !!rec.lock, sha: rec.sha, walls: (text.match(/=IFCWALL(STANDARDCASE)?\(/g) || []).length, columns: (text.match(/=IFCCOLUMN\(/g) || []).length };
+  }, E);
+  const details = async (file = 'House.ifc') => {
+    await openPanel();
+    const name = row(file).locator('.cc-vault-name');
+    if ((await name.getAttribute('aria-expanded')) !== 'true') await name.click();
+    await row(file).locator('input[value="revisions"]').check();
+    await T(500);
+  };
+  const fromRev = async (rev) => { await details(); await page.locator(P + ` [data-vault-rev-new="${rev}"]`).click(); };
+
+  await page.goto(BASE + '/lab/bimcraft?space=paper&workspace=standard', { waitUntil: 'load', timeout: 120000 });
+  await page.waitForSelector('[data-empty] [data-new]', { timeout: 60000 });
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; const s = JSON.parse(localStorage.getItem('bimcraft.settings') || '{}'); s.exportReview = false; s.saveRoomCheck = false; localStorage.setItem('bimcraft.settings', JSON.stringify(s)); });
+  const blank = await page.evaluate(async (E) => (await import(E + 'new-model.js')).newBuilding({ name: 'House', siteName: 'Site', levels: [{ name: 'Level 1', elevation: 0, height: 3000 }] }), E);
+  const blankText = typeof blank === 'string' ? blank : blank.text || new TextDecoder().decode(blank.bytes || blank);
+
+  console.log('== 0. a file with three revisions, a wall more in each');
+  await page.setInputFiles('[data-file]', { name: 'House.ifc', mimeType: 'application/x-step', buffer: Buffer.from(blankText) });
+  await waitStatus(/^Opened /); await drawOn(); await add('wall', 0);
+  await page.evaluate(async (E) => {
+    const { browserFs } = await import(E + 'vault/vault-fs.js'), { initVault } = await import(E + 'vault/vault.js');
+    const root = await navigator.storage.getDirectory();
+    await root.removeEntry('Job1715', { recursive: true }).catch(() => {});
+    const dir = await root.getDirectoryHandle('Job1715', { create: true });
+    window.__dir = dir; window.showDirectoryPicker = async () => dir;
+    const fsx = browserFs(dir);
+    await fsx.write('House.ifc', window.bimcraftLive.editor.save());
+    await fsx.write('notes.dxf', new TextEncoder().encode('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n'));
+    const v = (await initVault(fsx, { name: 'Job' }, { user: 'Ana', machine: 'WS1' })).vault;
+    await v.add('House.ifc'); await v.add('notes.dxf');
+  }, E);
+  await page.evaluate(() => { window.bimcraftLive.editor.markSaved(); window.bimcraftLive.editor.isNew = false; });
+  await openPanel(); await page.locator(P + ' [data-vault-pick]').click(); await row('House.ifc').waitFor(); await closePanel();
+  for (const i of [1, 2]) {
+    await openFromVault('House.ifc'); await drawOn();
+    await openPanel(); await act('House.ifc', 'checkout'); await closePanel();
+    await add('wall', i);
+    await openPanel(); await act('House.ifc', 'checkin', 'wall ' + (i + 1)); await closePanel();
+  }
+  const rec0 = await record();
+  ok(rec0.revs.length === 3 && rec0.walls === 3 && rec0.columns === 0, 'three revisions, the newest with three walls', JSON.stringify(rec0));
+  const [r1, , r3] = rec0.revs.map((r) => r.rev);
+
+  console.log('== 1. revision 1 into a new tab (the file itself is open)');
+  await details();
+  ok((await page.locator(P + ' [data-vault-rev-new]').count()) === 3, 'each of the three revisions has the button');
+  ok(/New project from this revision/.test(await page.locator(P + ' [data-vault-rev-new]').first().textContent()), 'the button is worded');
+  await shot('revnew-01-buttons');
+  await page.locator(P + ` [data-vault-rev-new="${r1}"]`).click();
+  await page.waitForFunction(() => window.bimcraftTabs.size === 2, null, { timeout: 90000 }); await waitStatus(/project of its own/); await settled(); await drawOn();
+  let t = await tabs(), c = await counts();
+  ok(t.tabs[1].name === `House (revision ${r1})` && t.front === t.tabs[1].id, 'a second tab in front, named with file and revision', JSON.stringify(t));
+  ok(c.walls === 1 && c.isNew && c.changes === 0, 'it has one wall, is new and has no undo steps', JSON.stringify(c));
+  ok(t.tabs[1].unsaved && !t.tabs[0].unsaved, 'only the new tab is marked unsaved', JSON.stringify(t));
+  ok((await page.locator('[data-ptab].is-front [data-tab-unsaved]').count()) === 1, 'the dot is on the new tab');
+  ok((await page.locator(P).isHidden()), 'the panel is closed');
+  await shot('revnew-02-tab');
+  await add('column');
+  c = await counts();
+  ok(c.columns === 1, 'a column was added', JSON.stringify(c));
+  const dl = page.waitForEvent('download', { timeout: 60000 });
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Control+s');
+  await page.waitForSelector('[data-tab-filename]');
+  ok(true, 'Save asks for a name');
+  await page.fill('[data-tab-filename]', 'House alternative'); await page.click('dialog[open] button[value="ok"]');
+  ok((await dl).suggestedFilename() === 'House alternative.ifc', 'it is saved under that name');
+  await settled();
+  const rec1 = await record();
+  ok(JSON.stringify(rec1) === JSON.stringify(rec0), 'the Documents record and file are as they were (three revisions, three walls, no column)', JSON.stringify(rec1));
+
+  console.log('== 2. undo stays in its tab');
+  await add('column');
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Control+z'); await settled();
+  await page.click(`[data-ptab="${t.tabs[0].id}"] [role="tab"]`); await page.waitForFunction((id) => window.bimcraftTabs.frontId === id && !!window.bimcraftLive.editor, t.tabs[0].id); await settled();
+  c = await counts();
+  ok(c.walls === 3 && c.columns === 0, 'the first tab still has three walls and no column', JSON.stringify(c));
+
+  console.log('== 3. the newest revision while the file is open');
+  await fromRev(r3);
+  await page.waitForFunction(() => window.bimcraftTabs.size === 3, null, { timeout: 90000 }); await settled(); await drawOn();
+  t = await tabs(); c = await counts();
+  ok(t.tabs.length === 3 && t.front === t.tabs[2].id && c.walls === 3 && c.isNew, 'a separate third tab opens, no jump to the open file', JSON.stringify({ t, c }));
+  await fromRev(r3);
+  await page.waitForFunction(() => window.bimcraftTabs.size === 4, null, { timeout: 90000 }); await settled();
+  ok(true, 'the same revision again is one more tab');
+
+  console.log('== 4. refusals');
+  await details('notes.dxf');
+  await page.locator(P + ' [data-vault-rev-new]').first().click(); await T(1500);
+  ok(/not a model BimCraft opens/.test(await page.locator(P).innerText()) && (await tabs()).tabs.length === 4, 'a drawing revision is refused in words, nothing opens', await status());
+  await closePanel();
+  await page.evaluate(async ([E, id, sha]) => { const { browserFs } = await import(E + 'vault/vault-fs.js'); await browserFs(window.__dir).write('.ccvault/revs/' + id + '/' + sha, new TextEncoder().encode('damaged')); }, [E, rec0.id, rec0.revs[1].sha]);
+  await details();
+  await page.locator(P + ` [data-vault-rev-new="${rec0.revs[1].rev}"]`).click(); await T(1500);
+  ok(/could not be read/.test(await page.locator(P).innerText()) && (await tabs()).tabs.length === 4, 'a damaged revision is refused in words', await status());
+  await page.evaluate(() => { window.bimcraftLive_ = window.ccTeamwork; window.ccTeamwork = { tw: { drawing: true } }; });
+  await page.locator(P + ` [data-vault-rev-new="${r1}"]`).click(); await T(800);
+  ok(/shared session/.test(await page.locator(P).innerText()) && (await tabs()).tabs.length === 4, 'in a shared session it is refused in words', await status());
+  await page.evaluate(() => { window.ccTeamwork = window.bimcraftLive_; });
+  await closePanel();
+  for (const n of [5, 6]) { await fromRev(r1); await page.waitForFunction((n) => window.bimcraftTabs.size === n, n, { timeout: 90000 }); await settled(); }
+  await fromRev(r1); await T(1500);
+  ok(/6 tabs are open/.test(await page.locator(P).innerText()) && (await tabs()).tabs.length === 6, 'with six tabs it is refused in words', await status());
+  await shot('revnew-03-limit');
+  await closePanel();
+
+  console.log('== 5. the file not open at all');
+  await page.reload({ waitUntil: 'load', timeout: 120000 });
+  await page.waitForSelector('[data-empty] [data-new]', { timeout: 60000 }).catch(() => {});
+  await page.evaluate(() => document.querySelector('dialog[open]')?.close());
+  await page.evaluate(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Job1715'); window.__dir = dir; window.showDirectoryPicker = async () => dir; });
+  await openPanel(); await page.locator(P + ' [data-vault-pick]').click(); await row('House.ifc').waitFor();
+  await details();
+  await page.locator(P + ` [data-vault-rev-new="${r1}"]`).click();
+  await waitStatus(/project of its own/); await settled(); await drawOn();
+  c = await counts();
+  ok(c.walls === 1 && c.isNew, 'with nothing open it opens, one wall, unsaved', JSON.stringify(c));
+  const rec2 = await record();
+  ok(rec2.revs.length === 3 && !!rec2.sha && rec2.sha === rec0.sha, 'the record is still as it was', JSON.stringify(rec2));
+}
 
 // MW.888: --package runs only the issue package part
 if (process.argv.includes('--package')) {

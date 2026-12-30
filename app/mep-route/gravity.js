@@ -31,6 +31,7 @@
  *       failed: [{ id, error, short? }], notes: [string], clash }
  *     errors: route.js's, 'no-fall' (short = mm), 'too-big' (no size carries it), 'no-place', 'no-stack'
  *     notes: 'junction-wye' (the run model draws a tee where a branch meets a drain; a drain needs a wye or a combination fitting there)
+ *     bearings { runs: 'grid'|'grid45', turns: 'one90'|'two45', radius?(sec) }  (bearings.js); the fall follows the real length
  *   arcOf(points, q) → distance along the polyline to q · slopeRise(pieces, s) → the rise over the first s mm (tested)
  */
 import { routeNetwork } from './network.js';
@@ -83,6 +84,8 @@ export function gravityTree(opt) {
     pairs: true,
     terminals: terms.map((t) => ({ id: t.id, p: [t.p[0], t.p[1], zRef], out: horizontal(t.dir) ? t.dir.slice(0, 2).concat(0) : dirOut(t.p, opt.outlet.p), flow: Math.max(t.units, 1e-6), section: sec(t.size) })),
     obstacles: opt.obstacles || [], sizeFor, zones: opt.zones && opt.zones.length ? opt.zones : undefined,
+    // runs at 45 degrees / two 45 elbows; a tee keeps the room its wye takes towards the outlet
+    runs: opt.bearings?.runs, turns: opt.bearings?.turns, elbowRadius: opt.bearings?.radius, teeRoom: (br) => ({ before: Math.max(150, 2 * (br.w || 50)) + 160 }),
   });
   if (!net.ok) return { ok: false, runs: [], vents: [], failed: [...failed, ...net.failed], notes, zOut: null, drops: {}, net };
   for (const f of net.failed) failed.push(f);
@@ -230,7 +233,7 @@ export function planDrainage(opt) {
   const fixtures = (opt.fixtures || []).filter((f) => f && f.p && f.units >= 0);
   const stacks = opt.stacks || [];
   if (!fixtures.length) return { ok: false, runs: [], vents: [], stacks: [], failed: [{ id: null, error: 'no-fixtures' }], notes: [], drops: {}, zOut: null };
-  const base = { rules: R, minTail, clearance: opt.clearance, obstacles: opt.obstacles || [], ventLength: opt.ventLength, wye: opt.wye, zones: opt.zones };
+  const base = { rules: R, minTail, clearance: opt.clearance, obstacles: opt.obstacles || [], ventLength: opt.ventLength, wye: opt.wye, zones: opt.zones, bearings: opt.bearings };
   if (!stacks.length) {
     const r = gravityTree({ ...base, outlet: opt.outlet, terminals: fixtures });
     const vc = ventChecks(opt, fixtures, r.vents, r.toOutlet, r.runs, r.failed);

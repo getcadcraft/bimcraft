@@ -11,7 +11,7 @@
  *                                    the building they stand on). A batch with none of these is returned as it was.
  *   explodeOffset(step, part, topStep, spec) → [dx, dy, dz] metres in viewer axes (Y up); spec = {pct, gap, walls, wallOut}.
  *                                    pct 0 gives exactly [0, 0, 0].
- *   normSpec(x)                    → a checked spec {pct 0..100, gap, walls, services, wallOut} (untrusted: a saved view)
+ *   normSpec(x)                    → a checked spec {pct 0..100, gap, walls, services, wallOut, by, dir, off} (untrusted: a saved view)
  *   encodeSpec(s) / decodeSpec(str) the text kept with a saved 3D view ("Explode: <name>" row, views-bim.js)
  *
  * What moves with what: every element goes with its storey (stairs, shafts, columns over several levels and curtain walls
@@ -21,6 +21,7 @@
  * windows in that edge, away from the centre. A building turned in its site is judged on the model's axes (untested).
  */
 import { instancedBatch, instRunBox } from './ifc-instances.js';
+import { TRADES } from './explode-trade.js';   // 0.16 MW.1563: pulled apart by trade
 export const MAX_PCT = 100;
 const FLAT = 0.6, EDGE = 0.3;   // m: an outer wall is thinner than FLAT, and its outer face is within EDGE of the footprint
 const WALLS = new Set(['IfcWall', 'IfcWallStandardCase', 'IfcCurtainWall']);
@@ -95,7 +96,19 @@ export function normSpec(x) {
     walls: o.walls === true,
     services: o.services === true,
     wallOut: clamp(out, 0, 100),
+    // 0.16 MW.1563: by trade instead of by storey
+    by: o.by === 'trade' ? 'trade' : 'storey',
+    dir: o.dir === 'side' ? 'side' : 'up',
+    off: TRADES.filter((t) => Array.isArray(o.off) && o.off.includes(t)),
   };
+}
+/** A view pulled apart by trade keeps this beside the five numbers (which an older version reads as before): "trade up -". */
+export const encodeBy = (s) => { const n = normSpec(s); return n.by === 'trade' ? ['trade', n.dir, n.off.join(',') || '-'].join(' ') : ''; };
+export function decodeBy(str) {
+  const a = String(str ?? '').trim().split(/\s+/);
+  if (a.length !== 3 || a[0] !== 'trade' || (a[1] !== 'up' && a[1] !== 'side')) return null;
+  const n = normSpec({ by: 'trade', dir: a[1], off: a[2].split(',') });
+  return { by: n.by, dir: n.dir, off: n.off };
 }
 
 export const encodeSpec = (s) => { const n = normSpec(s); return [Math.round(n.pct * 100) / 100, Math.round(n.gap * 1000) / 1000, n.walls ? 1 : 0, n.services ? 1 : 0, Math.round(n.wallOut * 1000) / 1000].join(' '); };
@@ -129,7 +142,7 @@ function sideOf(lo, hi, B) {
   return '';
 }
 
-function runBox(b, i) {
+export function runBox(b, i) {
   if (b.inst) return instRunBox(b, i);
   const P = b.positions, e = b.elems, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let v = e.v0[i], n = e.v0[i] + e.vn[i]; v < n; v++) for (let k = 0; k < 3; k++) { const x = P[v * 3 + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
@@ -137,7 +150,7 @@ function runBox(b, i) {
 }
 
 /** Cut a finished batch into one batch per part (runs of the same label together); one label = the batch itself, tagged. */
-function cut(b, labels) {
+export function cut(b, labels) {
   const e = b.elems, groups = new Map();
   labels.forEach((l, i) => { if (!groups.has(l)) groups.set(l, []); groups.get(l).push(i); });
   // MW.962: a batch of copies is divided by its placements (spreading it would make its arrays)

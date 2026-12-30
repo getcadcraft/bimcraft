@@ -9,7 +9,8 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { propertyIndex } from './ifc-props.js';
 import * as WebIFC from './ifc/api.js';
-import { spaceSchedule, elementRows, totals, quantityFields, MAX_GROUP, tableCsv, totalsCsv } from './ifc-qto.js';
+import { spaceSchedule, elementRows, totals, quantityFields, MAX_GROUP, tableCsv, totalsTable } from './ifc-qto.js';
+import { parquetTable } from './parquet-write.js';
 import { summary as summary43, read43, quantitiesFile as quantities43 } from './ifc/ifc43.js';
 import { readAlignments, stationText } from './alignments-bim.js';   // 0.11 IFC43.3: IFC 4.3 alignments listed (carried as they are)
 import { cleanRules } from './ifc-checks.js';
@@ -148,7 +149,8 @@ export function mountSidePanels(ctx) {
     const viewSel = el('select', { className: 'select-cc', 'data-qto-view': '' }, ['totals', 'rows', 'spaces', 'infra'].map((v) => el('option', { value: v }, t('qto.view.' + v))));
     viewSel.value = ctx.qtoView;
     viewSel.addEventListener('change', () => { ctx.qtoView = viewSel.value; renderQto(); });
-    const csvBtn = el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-qto-csv': '', onClick: () => qtoCsv() }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', t('qto.csv')));
+    const csvBtn = el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-qto-csv': '', onClick: () => qtoSave('csv') }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', t('qto.csv')),
+      el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-qto-parquet': '', title: t('qto.parquet.title'), onClick: () => qtoSave('parquet') }, el('i', { className: 'bi bi-download', 'aria-hidden': 'true' }), ' ', t('qto.parquet')));
     if (ctx.qtoView === 'infra') {   // 0.8 SU.882: IFC 4.3 roads, rails, bridges and the rest, totalled per class
       let rows = [], why = '', aligns = [];
       try { const f = ctx.ifc.api.file(ctx.model.modelID), r = read43(f); rows = summary43(r); aligns = readAlignments(f, r); } catch (e) { why = String(e.message || e); }
@@ -251,30 +253,38 @@ export function mountSidePanels(ctx) {
       status(t('qto.downloaded', { name }));
     } catch (e) { status(t('qto.infra.failed', { why: String(e.message || e) }), true); }
   }
-  function qtoCsv() {
+  /** The panel's result as a CSV file or, with the same rows and columns, a Parquet file (MW.1325). */
+  function qtoSave(kind) {
     const ix = ctx.index();
     const label = (id) => { const f = ix.fields.find((x) => x.id === id); return f ? (f.group ? f.group + '.' + f.label : ctx.fieldLabel(f)) : id; };
     const base = ctx.ifcName.replace(/\.ifc$/i, '');
-    let name, text;
+    let name, head, rows, textColumns;
     if (ctx.qtoView === 'spaces') {
       const sp = spaceRes();
       if (!sp.rows.length) { status(t('qto.spaces.none'), true); return; }
       const from = (f) => (f === 'shape' ? t('qto.sp.shape') : f === 'file' ? t('qto.sp.file') : '');
-      text = tableCsv(['number', 'name', 'storey', 'area', 'areafrom', 'volume', 'volumefrom'].map((h) => t('qto.sp.' + h)),
-        [...sp.rows.map((r) => [r.number, r.name, r.storey, r.area, from(r.areaFrom), r.volume, from(r.volumeFrom)]), [t('qto.total'), '', '', sp.total.area, '', sp.total.volume, '']]);
+      head = ['number', 'name', 'storey', 'area', 'areafrom', 'volume', 'volumefrom'].map((h) => t('qto.sp.' + h));
+      rows = [...sp.rows.map((r) => [r.number, r.name, r.storey, r.area, from(r.areaFrom), r.volume, from(r.volumeFrom)]), [t('qto.total'), '', '', sp.total.area, '', sp.total.volume, '']];
+      textColumns = [0, 1, 2, 4, 6];
       name = base + ' spaces.csv';   // i18n-ignore: a file name
     } else if (ctx.qtoView === 'rows') {
       const rr = rowsRes();
       if (!rr.rows.length) { status(t('qto.nothing'), true); return; }
-      text = tableCsv(['GlobalId', ...rr.columns.map(label)], rr.rows.map((r) => [ix.value('guid', r.key - ix.keyBase) ?? '', ...r.values]));   // i18n-ignore: an IFC attribute name
+      head = ['GlobalId', ...rr.columns.map(label)];   // i18n-ignore: an IFC attribute name
+      rows = rr.rows.map((r) => [ix.value('guid', r.key - ix.keyBase) ?? '', ...r.values]);
+      textColumns = [0];
       name = base + ' elements.csv';   // i18n-ignore: a file name
     } else {
       const res = qtoResult();
       if (!res.total.count) { status(t('qto.nothing'), true); return; }
-      text = totalsCsv(res, { label, countLabel: t('qto.count'), totalLabel: t('qto.total'), leftOut: (h) => t('qto.leftout', { name: h }) });
+      ({ head, rows } = totalsTable(res, { label, countLabel: t('qto.count'), totalLabel: t('qto.total'), leftOut: (h) => t('qto.leftout', { name: h }) }));
+      textColumns = res.groupBy.map((g, i) => i);
       name = base + ' quantities.csv';   // i18n-ignore: a file name
     }
-    ctx.download(name, '\ufeff' + text, 'text/csv;charset=utf-8');
+    if (kind === 'parquet') {
+      name = name.replace(/\.csv$/, '.parquet');
+      ctx.download(name, parquetTable(head, rows, { textColumns }), 'application/vnd.apache.parquet');
+    } else ctx.download(name, '\ufeff' + tableCsv(head, rows), 'text/csv;charset=utf-8');
     status(t('qto.downloaded', { name }));
   }
 

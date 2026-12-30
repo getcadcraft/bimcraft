@@ -20,37 +20,14 @@ import { ELEMENTS, MAX_GROUPS, GUIDE_COUNT } from './pt-spec.js';
 import { deflateZlib } from '../exr/zlib.js';
 import { writeExr } from '../exr/exr.js';
 import { zipStored, crc32 } from './webm.js';
+import { pngBytes } from './png-bytes.js';
+export { pngBytes };
 
 export const RENDER_FORMAT = 'cadcraft-render', RENDER_VERSION = 1;
 export const MAX_RENDER_PIXELS = 8192 * 8192;
 const ACESCG = { red: [0.713, 0.293], green: [0.165, 0.83], blue: [0.128, 0.044], white: [0.32168, 0.33767] };
 
-// ---- PNG (own: signature, IHDR, one IDAT, IEND; filter 0 rows) ----
-function chunk(type, data) {
-  const out = new Uint8Array(12 + data.length), v = new DataView(out.buffer);
-  v.setUint32(0, data.length);
-  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-  out.set(data, 8);
-  v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
-}
-export function pngBytes(w, h, rgb, bits = 8) {
-  const bpp = bits === 16 ? 6 : 3, row = w * bpp + 1, raw = new Uint8Array(row * h);
-  for (let y = 0; y < h; y++) {
-    raw[y * row] = 0;
-    for (let x = 0; x < w * 3; x++) {
-      const v = rgb[y * w * 3 + x], o = y * row + 1 + (bits === 16 ? x * 2 : x);
-      if (bits === 16) { raw[o] = v >>> 8; raw[o + 1] = v & 255; } else raw[o] = v;
-    }
-  }
-  const ihdr = new Uint8Array(13), hv = new DataView(ihdr.buffer);
-  hv.setUint32(0, w); hv.setUint32(4, h); ihdr[8] = bits; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  const parts = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', ihdr), chunk('IDAT', deflateZlib(raw, { level: 6 })), chunk('IEND', new Uint8Array(0))];
-  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
+// ---- PNG: png-bytes.js (PERF.51: a module of its own, so the photo materials need not read the EXR writer at start) ----
 export function png16(f, w, h) {
   const v = new Uint16Array(w * h * 3);
   for (let i = 0; i < v.length; i++) v[i] = Math.round(Math.min(1, Math.max(0, f[i])) * 65535);

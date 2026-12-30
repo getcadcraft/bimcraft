@@ -10,7 +10,7 @@
  */
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { fitNiche, nicheSymbol, clampDepth, NICHE_DEFAULT, NICHE_MIN_DEPTH, NICHE_MIN_BACK } from './model-openings.js';
 import { placeNiche, changeNiche, removeOpenings } from './model-ops.js';
 
@@ -60,7 +60,7 @@ export function mountNiche(modelUi) {
       const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, [attr]: '' });
       i.addEventListener('change', () => {
         const mm = parseLen(i.value, A.units());
-        if (Number.isFinite(mm) && (key === 'sill' ? mm >= 0 : mm > 0)) N[key] = mm; else say(t('model.err.length'), true);
+        if (Number.isFinite(mm) && (key === 'sill' ? mm >= 0 : mm > 0)) N[key] = mm; else say(lenWhy(t), true);
         syncRow();
       });
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);

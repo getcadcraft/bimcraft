@@ -18,9 +18,9 @@ export function mountMeasureWire(ctx) {
     for (const m of models) ui.modelList?.querySelectorAll(`[data-model-offset="${m.mi}"] input[data-axis]`).forEach((inp, i) => { inp.value = lenMark(m.offset[i] * 1000, getDisplayUnits()); });   // GH.3: the Offset boxes are re-worded in the new unit (they were written once)
     if (ST.mode === 'ifc' && ST.selected !== null && ST.selected !== undefined && ST.selInfo) showProps(ST.selected);   // GH.3-A: Properties in the new unit
     syncPlaceUnits?.();
-    if (!ST.meas) return;
-    for (const it of ST.meas.items) it.text = measurementText(it);
-    syncMeasureBar(); redrawMeasure();
+    ST.mlist?.reword();   // MW.1702: rows, labels and run-end lines are worded again from the kept numbers
+    if (ST.meas) syncMeasureBar();
+    redrawMeasure();
   });
   window.addEventListener('keydown', (e) => { if (e.key === 'Shift') shiftNow(true); });
   window.addEventListener('keyup', (e) => { if (e.key === 'Shift') shiftNow(false); });

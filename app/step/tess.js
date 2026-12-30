@@ -118,18 +118,25 @@ function bridged(P, outer, holes, strict) {
     for (let k = 1; k < h.length; k++) if (P[h[k]][0] > P[h[hi]][0]) hi = k;
     const m = P[h[hi]];
     // the ring point nearest m that m can see (no ring or hole edge crossing the bridge)
-    let best = -1, bd = Infinity;
-    for (let k = 0; k < ring.length; k++) {
-      const q = P[ring[k]];
-      const d = (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2;
-      if (d >= bd) continue;
+    // 0.17: the ring's points are tried nearest first and the first one seen is taken (the same point as before: the nearest
+    // seen, the earlier of two equally near), and an edge is tested only where its box meets the bridge's. Every point was
+    // tested against every edge in ring order: a plate with 200 holes spent a third of its 36 s here.
+    let best = -1;
+    const nR = ring.length, dist = new Float64Array(nR), order = new Uint32Array(nR);
+    for (let k = 0; k < nR; k++) { const q = P[ring[k]]; dist[k] = (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2; order[k] = k; }
+    order.sort((a, b) => dist[a] - dist[b] || a - b);
+    const waiting = strict ? hs.filter((o) => o !== h && !ring.includes(o[0])) : [];
+    for (let t = 0; t < nR && best < 0; t++) {
+      const k = order[t], q = P[ring[k]];
       if (strict && !entersAt(P, ring, k, m)) continue;
+      const x0 = Math.min(m[0], q[0]), x1 = Math.max(m[0], q[0]), y0 = Math.min(m[1], q[1]), y1 = Math.max(m[1], q[1]);
+      const apart = (a, b) => (a[0] < x0 && b[0] < x0) || (a[0] > x1 && b[0] > x1) || (a[1] < y0 && b[1] < y0) || (a[1] > y1 && b[1] > y1);
       let blocked = false;
       // strict: the holes still waiting for their bridge block it too
-      if (strict) for (const o of hs) { if (o === h || ring.includes(o[0])) continue; for (let e = 0; e < o.length && !blocked; e++) if (segCross(m, q, P[o[e]], P[o[(e + 1) % o.length]])) blocked = true; }
-      for (let e = 0; e < ring.length && !blocked; e++) { const a = ring[e], b = ring[(e + 1) % ring.length]; if (a === ring[k] || b === ring[k]) continue; if (segCross(m, q, P[a], P[b])) blocked = true; }
-      for (let e = 0; e < h.length && !blocked; e++) { const a = h[e], b = h[(e + 1) % h.length]; if (a === h[hi] || b === h[hi]) continue; if (segCross(m, q, P[a], P[b])) blocked = true; }
-      if (!blocked) { bd = d; best = k; }
+      for (const o of waiting) { for (let e = 0; e < o.length && !blocked; e++) { const a = P[o[e]], b = P[o[(e + 1) % o.length]]; if (!apart(a, b) && segCross(m, q, a, b)) blocked = true; } if (blocked) break; }
+      for (let e = 0; e < nR && !blocked; e++) { const a = ring[e], b = ring[(e + 1) % nR]; if (a === ring[k] || b === ring[k]) continue; if (!apart(P[a], P[b]) && segCross(m, q, P[a], P[b])) blocked = true; }
+      for (let e = 0; e < h.length && !blocked; e++) { const a = h[e], b = h[(e + 1) % h.length]; if (a === h[hi] || b === h[hi]) continue; if (!apart(P[a], P[b]) && segCross(m, q, P[a], P[b])) blocked = true; }
+      if (!blocked) best = k;
     }
     if (best < 0) best = 0;
     const hole = [...h.slice(hi), ...h.slice(0, hi), h[hi]];
@@ -152,10 +159,14 @@ function clip(P, ring) {
       // blocked by a ring point strictly inside, or by a reflex one on its edge; points in a straight run along the edge (a
       // circle laid out as a row, a seam) do not block: they stay on the boundary, and dropping them would crack the neighbours
       let inside = false;
+      // (0.17: only a point in the corner's own box, a hair wider, can lie in it or on its sides: the others are passed by)
+      const pad = 1e-6 * (Math.abs(a[0] - b[0]) + Math.abs(b[0] - c[0]) + Math.abs(a[1] - b[1]) + Math.abs(b[1] - c[1]));
+      const bx0 = Math.min(a[0], b[0], c[0]) - pad, bx1 = Math.max(a[0], b[0], c[0]) + pad, by0 = Math.min(a[1], b[1], c[1]) - pad, by1 = Math.max(a[1], b[1], c[1]) + pad;
       for (let k = 0; k < n && !inside; k++) {
         const j = live[k];
-        if (j === ia || j === ib || j === ic) continue;
         const p = P[j];
+        if (p[0] < bx0 || p[0] > bx1 || p[1] < by0 || p[1] > by1) continue;
+        if (j === ia || j === ib || j === ic) continue;
         if ((p[0] === a[0] && p[1] === a[1]) || (p[0] === b[0] && p[1] === b[1]) || (p[0] === c[0] && p[1] === c[1])) continue;   // bridge duplicates
         const o1 = turnAt(a, b, p), o2 = turnAt(b, c, p), o3 = turnAt(c, a, p);
         if (o1 < 0 || o2 < 0 || o3 < 0) continue;
@@ -195,16 +206,38 @@ function loopUV(S, pts, seam2 = -1) {
     hint = s ? null : q;   // past a pole the next point may be on any side of it: a fresh guess, not the last point's
   }
   // unwrap: each coordinate nearest the previous non-pole point
-  for (let i = 1; i < n; i++) {
-    let j = i - 1; while (j >= 0 && sing[j]) j--;
-    if (j < 0) continue;
+  // (0.17: a loop through a pole is unwrapped from the first point after a pole, round to the points before it. Started at the
+  // list's first point instead, a loop that begins mid-edge had its opening points a whole turn from the points that close on
+  // them: a cone to its apex revolved through 270 degrees seemed to run round its axis, and came in a third too large, open.)
+  let s0 = 0;
+  { const k = sing.indexOf(true); if (k > 0) { let q = k; while (q < k + n && sing[q % n]) q++; if (q < k + n) s0 = q % n; } }
+  for (let t = 1; t < n; t++) {
+    const i = (s0 + t) % n;
+    let back = 1; while (back <= t && sing[(i - back + n) % n]) back++;
+    if (back > t) continue;
+    const j = (i - back + n) % n;
     if (S.periodU && !sing[i]) uv[i][0] = wrapNear(uv[i][0], uv[j][0], S.periodU);
     if (S.periodV) uv[i][1] = wrapNear(uv[i][1], uv[j][1], S.periodV);
   }
   // a seam's second pass is on the other side of the seam: when the loop seems to run round a period, move that pass (and
   // what follows it) back by the turn
+  // (0.17: only when the two passes do lie on the same side. A cone written to its apex by OpenCascade runs seam, base circle,
+  // seam, and the two passes meet at the apex: that loop does go once round, its second pass already a turn from its first, and
+  // it closes along the pole's line. Moved back, the face lost the wedge between the seam and the circle's first chord and the
+  // solid stayed open: a 20 mm cone came in a fifth small.)
   if (seam2 >= 0) for (const [k, P] of [[0, S.periodU], [1, S.periodV]]) {
     if (!P) continue;
+    if (sing.some(Boolean)) {
+      let apart = false;
+      const twin = (a, b) => !sing[a] && !sing[b] && Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1], pts[a][2] - pts[b][2]) < 1e-9 && Math.abs(Math.abs(uv[a][k] - uv[b][k]) - P) < 1e-6 * P;
+      if (!sing[seam2]) for (let j = 0; j < seam2 && !apart; j++) if (twin(j, seam2)) apart = true;
+      // (FX.648, a contributor's fix joined with the 0.17 unwrap above: a loop listed from an edge that is not at its pole is
+      // unwrapped from the pole on, so its two passes along the seam are a turn apart already, wherever the second pass starts
+      // and however many edges the seam is in, and nothing is moved. Half a ball as one B-spline face, its loop listed from its
+      // circle or from the seam's second half, came in open, and so did a cone listed from its seam's second pass.)
+      if (!apart && k === 0 && s0 > 0) for (let a = 0; a < n && !apart; a++) for (let b = a + 1; b < n && !apart; b++) if (twin(a, b)) apart = true;
+      if (apart) continue;
+    }
     let tot = 0;
     for (let i = 0; i < n; i++) { const a = uv[i][k], b = uv[(i + 1) % n][k]; tot += wrapNear(b, a, P) - a; }
     const turn = Math.round(tot / P);
@@ -335,6 +368,22 @@ export function faceTriangles(S, loops, { sameSense: fileSense = true, tol = 0.0
     if (B && plain.some((l) => l.outer)) notes.push('step.face_outer_and_wraps');
   }
   if (!rings.length) return { pos: [], tris: [], notes };
+  // 0.17: a sphere or torus whose every bound runs clockwise as the face sees it (the face is to the LEFT of each bound, ISO
+  // 10303-42): the face is the whole surface less what the bounds enclose (a ball with a hole drilled beside its axis: two bounds,
+  // neither goes round the axis). The largest bound was taken as the outer one and its inside meshed: the ball came in as two
+  // small caps, inside out.
+  // (Not where a bound runs along the surface's seam: such a bound is the face's outline, whatever its flag says. OpenCascade
+  // writes a fillet's torus so, with a flag that is wrong for a surface it keeps left-handed.)
+  if ((S.kind === 'sphere' || S.kind === 'torus') && !wrapping.length && !swap && rings.every((r) => !r.synthetic) && L.every((l) => !(l.seam2 >= 0) && !spansTurn(S, l.uv))) {
+    const sgn = sameSense ? 1 : -1, raw = (r) => { let a = 0; for (let i = 0; i < r.idx.length; i++) { const p = uvs[r.idx[i]], q = uvs[r.idx[(i + 1) % r.idx.length]]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+    if (rings.every((r) => raw(r) * sgn < 0)) {
+      const dom = fullDomain(S), dense = [];
+      for (let i = 0; i < 4; i++) { const a = dom[i], b = dom[(i + 1) % 4]; dense.push(a, ...seamPts(S, a, b, tol, (q) => q, Math.abs(a[1] - b[1]) < 1e-12)); }
+      for (const r of rings) r.outer = false;
+      rings.push({ idx: dense.map((q) => addPt(q, null, false)), outer: true, joined: true, synthetic: true });
+      // (each bound inside the domain: a bound unwrapped across the seam is moved back by whole turns below, by its middle)
+    }
+  }
   // scale (u, v) to lengths so the triangles have sensible shapes
   const [su, sv] = swap ? [S.scale[1], S.scale[0]] : S.scale;
   const M = uvs.map((q) => [q[0] * su, q[1] * sv]);
@@ -671,3 +720,13 @@ function densify(S, uvs, M, p3s, isB, tris, rings, { tol, su, sv, SW, swap, maxP
   return T;
 }
 
+/** Does the loop reach a whole turn of a periodic direction (it runs along the surface's seam, both sides of it)? */
+function spansTurn(S, uv) {
+  for (const [k, P] of [[0, S.periodU], [1, S.periodV]]) {
+    if (!P) continue;
+    let lo = Infinity, hi = -Infinity;
+    for (const q of uv) { if (q[k] < lo) lo = q[k]; if (q[k] > hi) hi = q[k]; }
+    if (hi - lo >= P * (1 - 1e-6)) return true;
+  }
+  return false;
+}

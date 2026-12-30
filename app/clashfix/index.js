@@ -10,6 +10,7 @@ export * from './geom.js';
 export * from './disciplines.js';
 export * from './sandbox.js';
 export * from './proposers.js';
+export * from './services.js';
 export * from './coordinator.js';
 export * from './assistant.js';
 export { WORDS, wordsOf } from './words.js';

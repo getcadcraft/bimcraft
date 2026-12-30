@@ -15,7 +15,7 @@ import { ModelWriter } from './model-write.js';
 import { wallPieces } from './model-plan.js';
 import { openingFields } from './wall-opening-ui.js';   // MW.266: head, reveal, lintel, change
 import { wallPlanEdges } from './wall-plan-graphics.js';
-import { fmtLen, parseLen } from './model-units.js';
+import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
 
 export function mountWallShape(modelUi) {
@@ -119,9 +119,11 @@ export function mountWallShape(modelUi) {
   }
   const extraCtx = () => ({ t, units: () => A.units(), run, say: (m, bad = false) => A.host.status(m, bad), change: (guid, kind) => window.bimcraftOpeningChange?.run(kind, guid) });
   function openingRow(wall, o) {
+    // MW.1653: repeated from the host wall: shown, not edited here
+    if (o.from) return el('li', { 'data-ws-opening': o.guid, 'data-ws-derived': '' }, t('opening.offset') + ' ' + L(o.offset) + ', ' + t('opening.width') + ' ' + L(o.width) + ', ' + t('opening.sill') + ' ' + L(o.sill) + ', ' + t('opening.height') + ' ' + L(o.height), el('div', { className: 'bc-muted' }, A.t('hostwall.opening')));
     const inp = (attr, v, key) => {
       const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: L(v), [attr]: '', 'aria-label': t('opening.' + key) });
-      i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm)) { A.host.status(A.t('model.err.length'), true); i.value = i.defaultValue; return; } run(changeWallOpening(o.guid, { [key]: mm })); });
+      i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm)) { A.host.status(lenWhy(A.t), true); i.value = i.defaultValue; return; } run(changeWallOpening(o.guid, { [key]: mm })); });
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
       return el('label', { className: 'bc-mb-field' }, t('opening.' + key) + ' ', i);
     };

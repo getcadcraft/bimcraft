@@ -13,6 +13,7 @@
  *   measure(solid, floorHeight) -> { footprint_m2, gross_m2, volume_m3, floors, envelope_m2 }
  *   bodyFaces(prism) -> [[[x,y,z]..]..]          outward polygons, for a faceted BREP
  */
+import { measureCage } from './mass-cage.js';   // MW.1366: a freeform mass
 const E = 1e-6;
 const area2 = (P) => P.reduce((s, a, i) => { const b = P[(i + 1) % P.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -97,6 +98,7 @@ export function pullBlock(prism, side, { u0, u1, v0 = 0, v1 }, d) {
 }
 export const bodiesOf = (s) => (s.bodies ? s.bodies : [norm(s)]);
 export function measure(solid, floorHeight = 3200) {
+  if (solid.cage) return measureCage(solid.cage, floorHeight);
   const bs = bodiesOf(solid);
   const main = bs[0];
   let fp = 0, vol = 0, env = 0;

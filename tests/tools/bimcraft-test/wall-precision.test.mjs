@@ -19,7 +19,13 @@ async function model(bytes){const api=new W.IfcAPI();await api.Init({manifold:fa
 const near=(a,b)=>assert.ok(Math.abs(a-b)<0.005,`${a} ≈ ${b}`);
 test('assembly validation requires a finite thickness and contiguous explicit core',()=>{
   assert.equal(validateAssembly(recipe).layers[2].core,true);
-  for(const layers of [[],recipe.layers.map(l=>({...l,core:false})),recipe.layers.map((l,i)=>({...l,core:i%2===0})),recipe.layers.map(l=>({...l,t:NaN}))])assert.throws(()=>validateAssembly({...recipe,layers}));
+  // no layer marked: accepted, and written as version 2; a marked core must still be whole and have thickness
+  const bare=validateAssembly({...recipe,layers:recipe.layers.map(l=>({...l,core:false}))});
+  assert.equal(bare.version,2);assert.equal(validateAssembly(recipe).version,1);assert.equal(validateAssembly(bare).version,2);
+  assert.equal(validateAssembly({...recipe,layers:[{mat:'gypsum',t:100,function:'finish',core:false}]}).layers.length,1);
+  assert.throws(()=>validateAssembly({...recipe,layers:[{mat:'membrane',t:0,function:'membrane',core:true},{mat:'gypsum',t:12.5,function:'finish',core:false}]}),/core needs physical thickness/i);
+  assert.throws(()=>validateAssembly({...bare,version:3}));
+  for(const layers of [[],recipe.layers.map((l,i)=>({...l,core:i%2===0})),recipe.layers.map(l=>({...l,t:NaN}))])assert.throws(()=>validateAssembly({...recipe,layers}));
 });
 test('custom types, core anchors, hosted openings, persistent dimensions, undo and IFC round trip',async()=>{
   const m=await model(),level=readLevels(m.w())[0];

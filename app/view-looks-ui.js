@@ -100,7 +100,17 @@ export function mountViewLooks(modelUi) {
   const modelNow = () => window.bimcraftColor?.model?.() || null;
   setInterval(() => {
     const m = modelNow();
-    if (m === R.model) { if (R.pending && ++R.tries > 20) R.pending = false; else if (R.pending) { read(); if (restore3d() || !R.map.has('3d')) R.pending = false; } return; }
+    if (m === R.model) {
+      if (R.pending && ++R.tries > 20) R.pending = false;
+      else if (R.pending) {
+        read();
+        // FX.1315: a saved look waits for a large model's index (read in slices); waiting does not use up a try
+        const s = R.map.get('3d');
+        if (s && s.look !== 'off' && !window.bimcraftColor?.legend() && window.bimcraftColor?.warm && !window.bimcraftColor.warm()) R.tries--;
+        else if (restore3d() || !R.map.has('3d')) R.pending = false;
+      }
+      return;
+    }
     R.model = m; R.pending = !!m; R.tries = 0; R.seen = null;
   }, 1500);
   window.bimcraftViewLooks = { get, set, legendFor, openKey, openName, save3d, restore3d, control, state: R };

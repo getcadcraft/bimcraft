@@ -24,6 +24,10 @@ Use a plan you (or someone else) drew in the drafting app as the start of the mo
    - **Keep the drawing under the plan of this level**: leave it ticked to see the drawing as thin lines under what you make.
 4. The line under the choices says how many walls, doors and windows it will make. Click {{ui:Make them}}.
 
+## Check the walls against the drawing
+
+With the drawing kept under the plan, open the {{ui:Design checks}} tab: the group {{ui:Against the drawing}} lists walls and columns that sit off it, with the distance each is off. See [Against the drawing](topic:design-checks#against-the-drawing).
+
 ## Explode a drawing into drafting lines
 
 A drawing kept under the plan is a reference: you can snap to it, but not edit it. To turn it into drafting of your own, open the plan of that level, choose {{ui:Build}} › {{ui:From a drawing…}} and click {{ui:Explode drawing}} beside the drawing.

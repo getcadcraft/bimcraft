@@ -25,7 +25,11 @@ Choose one in the first box of the row; you can change between them part way, an
 - **Rectangle**: click one corner and then the opposite one. The floor is made at the second click, and {{ui:Undo}} takes it away in one step.
 - **Pick walls**: choose the face (**Inner face**, **Outer face** or **Centre line**) and click the walls one after the other. Each wall gives an edge on that face; neighbours are joined where their lines cross, so walls that do not quite meet still make a clean corner. The inner face is the one toward the middle of the walls you picked. Press {{key:Enter}} or **Finish**. {{key:Backspace}} takes the last wall back. A curved wall is refused with a reason; click its corners instead.
 
-The same three ways draw the outline of an opening in a floor.
+The same three ways draw the outline of an opening in a floor. **Ceiling by outline**, **Roof plane**, **Shaft** and **Vertical Opening** have them too, each in its own row.
+
+### An arc edge
+
+With **Corners**, the next edge can be an arc. After at least one corner, press **Arc** in the row, click where the arc ends, then click a point it passes through; the preview shows the arc before the third click. The arc is kept as short straight pieces (one every 7.5 degrees or closer, none farther than 5 mm from the true arc, at most 96), so afterwards they are ordinary corners; it is not stored as a true curve. {{key:Backspace}} takes the whole arc back in one go and {{key:Esc}} drops an arc you have not finished. Three points in a straight line are refused. To close the outline with an arc, click the first corner as its end.
 
 ### The check on Finish
 
@@ -33,7 +37,30 @@ When you finish, the outline is checked. If it is not good, no floor is made, th
 
 A floor made from picked walls is an ordinary floor by outline: it does not follow the walls afterwards, so move or change the walls and the floor stays where it was.
 
-Not built: arcs in the outline, a floor that follows its walls, and ceilings, roofs and shafts drawn by outline. The three ways are checked in the lab; a check in the Studio window waits for the release build.
+Not built: a true curved edge and a floor that follows its walls. The three ways and the arc are checked in the lab; a check in the Studio window waits for the release build.
+
+## Draw the outline again
+
+To change the whole shape of a floor you drew, pick it with {{ui:Select}} (where a room takes the click, click the floor's edge or pick it in the model tree) and press {{ui:Draw the outline again}} in **Properties**. The Floor by outline tool starts on the floor's level. The old outline stays on the plan as a faint line, and its corners and edges catch the pointer, so you can trace the parts that stay. Draw the whole new outline with **Corners**, **Rectangle**, **Pick walls** and **Arc**, then finish.
+
+The floor keeps its use, type, level and offset; its openings stay and its falls are carried over. One {{ui:Undo}} brings the old outline back. An outline that would leave an opening outside the floor, or crosses itself, is refused in words and your sketch stays for you to correct. {{key:Esc}}, or choosing another tool, keeps the old outline. A pinned floor is not redrawn.
+
+A floor made in a room follows the walls, so it has no such button: draw a floor by outline in its place. Arcs are kept as short straight pieces, as above.
+
+## A floor on the ground
+
+A terrace, a patio slab or a garage floor can take its height from the site's ground. Pick the floor and in **Properties** set {{ui:Top}} to {{ui:On the ground}}.
+
+- {{ui:Measured at}}: {{ui:Highest point}}, {{ui:Lowest point}} or {{ui:Middle of the outline}}. The ground is read at the corners, the middle of each edge and about every 500 mm inside the outline (at most 400 places).
+- {{ui:Above the ground}}: a length added to that height (0 at the start).
+- The typed top gives way to {{ui:Top now above the level}}, the height the ground gave.
+- {{ui:Ground under the lowest corner}} says how far the ground lies below the underside where the ground is lowest, or how deep the floor is in the ground there.
+- When the ground or a pad changes, the top follows in the same undo step, with its openings, finish and falls. Changing the outline or moving the floor reads the ground again.
+- Where part of the outline is outside the ground, the places that found ground are used. With none, the floor stays where it is and Problems says so.
+- A ramp or a stair landing on such a floor does not move with it.
+- A floor standing high above the ground is not listed in Problems: read the gap under its lowest corner in Properties.
+- A raised or sunk area has no {{ui:Top}} choice.
+- Back to {{ui:At the level}} gives the typed height it had before.
 
 ## Raise or sink part of a floor
 
@@ -71,6 +98,19 @@ The schedule **Floor falls** lists every floor with falls. In the IFC file the f
 
 Not built: falls on floors made with {{ui:Floor}} that follow rooms (draw a floor by its outline over the room), a fall to a gutter outside the floor, a sloped structural slab, pipes joined to the drains, shaping the surface by hand, and measuring round a corner or an opening.
 
+## Shape the slab
+A floor drawn by outline, or a flat roof (use {{ui:Flat roof}}), can be warped: pick it and press {{ui:Shape the slab}} in Properties. Unlike [Falls to drains](topic:floors-by-outline-and-ramps#falls-to-drains), which shapes a finish on top, this changes the slab itself, in 3D, sections, elevations, schedules and the IFC file.
+
+- {{ui:Add a point}}: type the {{ui:Height of the next point}} (from the top of the slab, down is negative) and click the floor. Each corner of the outline has its own height too. {{ui:Fold line}}: click two points or corners.
+- In the plan, drag a point's grip to move it, click the grip to type its height in the box beside it, and press Delete to remove it. Each edit is one Undo step.
+- {{ui:Underside}}: {{ui:Follows the top (same thickness)}} keeps the thickness everywhere. {{ui:Stays flat (thickness varies)}} keeps the underside level; a point that would leave the slab thinner than {{ui:Least thickness}} is refused. Properties shows the thinnest place and the volume.
+- Openings and shafts still cut the slab. A finish with falls on the same floor lies on the shaped top. A typed floor's layers are not drawn one by one on a shaped slab. In the material quantities every layer keeps its thickness; with a flat underside the extra or missing volume is counted in the bottom layer.
+- Walls, rooms, stairs and ceilings stay on the flat top you typed. A redrawn outline keeps the points that are still on the floor.
+- A floor with joists takes a shape only with the underside following the top, and is then drawn as one solid. A beam and block floor and a raised or sunk area keep a flat slab. Sloped roof planes take no shape points.
+- A floor takes 60 points and 80 lines at most; a height is from 2000 mm below to 2000 mm above the top.
+
+**Copy and paste the points.** {{ui:Copy the shape points}}, pick another floor or flat roof, press {{ui:Paste shape points}} and click where the lower left corner of what you copied goes. Points that fall outside the outline are left out and counted. The same works with [the ground](topic:terrain#copy-and-paste-shape-points).
+
 ## Reshape a floor
 
 Click a floor on the plan (with {{ui:Select}} on). A square grip shows at every corner and a round grip in the middle of each long edge.
@@ -92,6 +132,8 @@ A drawn floor's outline is made of straight edges, so there are no curved edges 
 3. Click the foot of the ramp (the middle of its bottom edge), then click the way up. The preview shows its length, its flights and its slope.
 
 Beside the Shape box, **Ramp kind** chooses what you are drawing (see the next section), and **Rule set** the rules it is checked against. A rise of more than 30 inches (760 mm) is split into flights with a 5-foot (1525 mm) landing between them. These are common planning values, not your code: check the rules where you build. A ramp steeper than 1:12 is flagged in its {{ui:Properties}}.
+
+In the lab build (0.17), a straight ramp takes the {{ui:Modify}} tools: {{ui:Trim / extend}} and {{ui:Corner}} set its length (the rise stays), {{ui:Split}} makes two ramps that meet at one height, {{ui:Offset}} makes a copy beside it and {{ui:Align}} moves it onto a line. A curved ramp can be trimmed to but is not changed. See [Trim, extend and join](topic:trim-extend-walls#what-can-be-trimmed).
 
 ## Wheelchair and driveway ramps, and the rule set
 

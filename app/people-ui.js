@@ -6,13 +6,17 @@
  * the model.
  *
  *   mountPeople(host) → { render(), run(), last() } | null
- *   host = { root, editor(), status(text, isError), download(name, data, type), problems?: window.ccProblems }
+ *   host = { root, editor(), status(text, isError), download(name, data, type), problems?: window.ccProblems, planAt?(level id, [x, y] mm, half mm) }
  */
 import { el } from './ui-util.js';
 import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { t } from './i18n.js';
-import { runPeople, roomCounts } from './people-model.js';
+import { runPeople, roomCounts, exitWidthCheck, occupancyFor } from './people-model.js';
+import { rules } from './rules-hook.js';   // MW.1491: the ticked packs' occupancy figure
+import { readScenarios, writeScenarios, cleanScenarios, resolveLoads, MAX_SCENARIOS } from './exit-widths.js';   // MW.1296
+import { ModelWriter } from './model-write.js';
+import { op } from './model-ops.js';
 import { mountPeople3d } from './people-3d.js';   // 0.8 EG.48 (bim-sim_PART_3): the walkers in the 3D view
 import { STATES } from './people-sim.js';
 
@@ -27,8 +31,8 @@ export function mountPeople(host) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch (e) { saved = {}; }
   const S = { scenario: saved.scenario || 'evacuate', m2: saved.m2 || '10', pre0: saved.pre0 || '10', pre1: saved.pre1 || '60', win: saved.win || '600', limit: saved.limit || '', avail: saved.avail || '', seed: saved.seed || '1',
-    shut: new Set(), loads: saved.loads || {}, in3d: !!saved.in3d, run: null, level: '', frame: 0, playing: false, speed: 8 };
-  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ scenario: S.scenario, m2: S.m2, pre0: S.pre0, pre1: S.pre1, win: S.win, limit: S.limit, avail: S.avail, seed: S.seed, loads: S.loads, in3d: S.in3d })); } catch (e) { /* private window */ } };
+    shut: new Set(), loads: saved.loads || {}, in3d: !!saved.in3d, wmm: saved.wmm || '', wsel: '', wopen: false, wcountsOpen: false, wresult: null, run: null, level: '', frame: 0, playing: false, speed: 8 };
+  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify({ scenario: S.scenario, m2: S.m2, pre0: S.pre0, pre1: S.pre1, win: S.win, limit: S.limit, avail: S.avail, seed: S.seed, loads: S.loads, in3d: S.in3d, wmm: S.wmm })); } catch (e) { /* private window */ } };
   let src = null, timer = 0, canvas = null;
   // PERF.75: playback paced by requestAnimationFrame (one draw per painted frame, nothing while the tab is hidden);
   // `everyMs` keeps the old setInterval's pace: `step(n)` gets the whole number of intervals that went by.
@@ -190,6 +194,170 @@ export function mountPeople(host) {
     host.download('people-' + S.scenario + '.csv', rows.map((a) => a.map(q).join(',')).join('\n'), 'text/csv');
   }
 
+  // ---- MW.1296: Exit widths by scenario (the core is exit-widths.js). The scenarios are kept in the project file; the width per person in this browser.
+  const writer = () => { const e = host.editor(); return new ModelWriter(e.W, e.api, e.mid); };
+  let wsrc = null;
+  const wpost = (list) => { try { wsrc ||= (host.problems || window.ccProblems)?.source?.({ id: 'bimcraft.exitwidths', kind: 'engine', label: t('eg48.w.title') }); wsrc?.set(list); } catch { /* the shell's Problems are not loaded */ } };
+  const roomList = () => roomCounts(host.editor(), { m2PerPerson: num(S.m2) > 0 ? num(S.m2) : 10 });
+  /** The file's scenarios, else one made from the values in this browser (nothing is written until the person adds or changes one). */
+  function scenarios(rooms = roomList()) {
+    const stored = readScenarios(writer());
+    if (stored.length) return stored;
+    const names = new Map(rooms.map((r) => [r.id, r.name])), loads = {};
+    for (const [id, n] of Object.entries(loadsMap())) if (names.has(id)) loads[id] = { room: names.get(id), n };
+    const m2 = num(S.m2);
+    return cleanScenarios([{ name: t('eg48.w.day'), m2PerPerson: m2 >= 0.5 && m2 <= 200 ? m2 : 10, loads }]);
+  }
+  /** One change to the scenarios = one undo step. */
+  function store(list) {
+    try {
+      const clean = cleanScenarios(list);
+      host.editor().modelChange(op((w) => { writeScenarios(w, clean); return { id: null, ids: [] }; }), { label: t('eg48.w.change'), verb: t('model.verb.changed') });
+    } catch (err) { host.status(err?.key ? t(err.key) : String(err?.message || err), true); render(); return false; }
+    S.wresult = null; wpost([]);
+    host.afterEdit?.();
+    render();
+    return true;
+  }
+  const doorName = (res, id, levelName) => { const n = res.names.get(id); return n ? t(n.exit ? 'eg48.exit' : 'eg48.door', { n: n.n, level: levelName }) : id; };
+  const pt = (at) => Q(fmt(at[0] / 1000, 2) + ' m') + ', ' + Q(fmt(at[1] / 1000, 2) + ' m');
+  const findingText = (res, sc, f) => Q(f.kind === 'short'
+    ? t('eg48.w.p.short', { scenario: sc.name, door: doorName(res, f.id, f.levelName), n: f.people, mm: f.short_mm, at: pt(f.at) })
+    : t('eg48.w.p.noway', { scenario: sc.name, room: f.name, level: f.levelName, n: f.people, at: pt(f.at) }));
+  function check() {
+    if (!host.editor()) { host.status(t('eg48.nomodel'), true); return null; }
+    const per = num(S.wmm);
+    if (!(String(S.wmm).trim() !== '' && per > 0)) { S.wresult = null; wpost([]); render(); host.status(t('eg48.w.nowidth'), true); return null; }
+    let res;
+    try {
+      const list = scenarios();
+      res = exitWidthCheck(host.editor(), { mmPerPerson: per, scenarios: list });
+      res.occupancy = occupancyFor(host.editor(), { scenarios: list, mmPerPerson: per, packLimit: rules()?.occupantLimit?.() || null });   // MW.1491
+    } catch (err) { host.status(err?.key ? t(err.key) : String(err?.message || err), true); return null; }
+    if (!res.scene.rooms.length || !res.scene.openings.length) { S.wresult = null; wpost([]); render(); host.status(t('eg48.empty'), true); return null; }
+    res.mmPerPerson = per; S.wresult = res;
+    const problems = [];
+    for (const sc of res.results) for (const f of sc.findings) {
+      let at = null;
+      try { at = host.place?.([f.at[0], f.at[1], f.z + 1000]); } catch (e) { at = null; }
+      problems.push({ code: 'people.exit.' + f.kind, severity: f.kind === 'noway' ? 'error' : 'warning', part: sc.name + '|' + (f.id || f.room), text: findingText(res, sc, f),
+        about: f.id ? [{ kind: 'element', id: f.id }] : [], source: { kind: 'check', name: 'bimcraft.exitwidths' }, where: at ? { space: '3d', at: [at.x ?? at[0], at.y ?? at[1], at.z ?? at[2]] } : undefined });
+    }
+    wpost(problems);
+    render();
+    host.status(t(problems.length ? 'eg48.w.done' : 'eg48.w.done.ok', { n: problems.length }));
+    return res;
+  }
+  function widthCsv() {
+    const res = S.wresult;
+    if (!res) return;
+    // i18n-ignore-start — the CSV's column headings are text written into a file
+    const q = (v) => '"' + String(v).replace(/"/g, '""') + '"', rows = [['scenario', 'kind', 'name', 'level', 'people', 'needed mm', 'clear mm', 'result']];
+    for (const sc of res.results) {
+      for (const r of sc.rooms) rows.push([sc.name, 'room', r.name, r.levelName, r.people, '', '', r.people && !r.reachable ? 'no way out' : '']);
+      for (const r of sc.rows) rows.push([sc.name, r.exit ? 'exit' : 'door', doorName(res, r.id, r.levelName), r.levelName, r.people, r.needed_mm, r.clear_mm, r.ok ? 'OK' : 'short by ' + r.short_mm + ' mm']);
+    }
+    rows.push([], ['scenario', 'room', 'level', 'area m2', 'people', 'm2 per person', 'limit m2 per person', 'limit from', 'doors let out', 'result']);   // MW.1491
+    for (const sc of res.occupancy?.results || []) for (const r of sc.rows) rows.push([sc.name, r.name, r.levelName, Math.round(r.area_m2 * 100) / 100, r.people, r.m2_each === null ? '' : Math.round(r.m2_each * 100) / 100, r.limit_m2 ?? '', r.limit_from ? (r.limit_from.kind === 'scenario' ? 'scenario' : r.limit_from.pack + ' ' + r.limit_from.clause).trim() : '', r.lets_out ?? '', r.findings.join(' ') || 'OK']);
+    rows.push([], [t('eg48.w.warning')]);
+    // i18n-ignore-end
+    host.download('exit-widths.csv', rows.map((a) => a.map(q).join(',')).join('\n'), 'text/csv');
+  }
+  function widths() {
+    const sum = el('summary', {}, t('eg48.w.title'));
+    const det = el('details', { 'data-eg48-w': '', open: S.wopen ? '' : null }, sum);
+    det.addEventListener('toggle', () => { S.wopen = det.open; });
+    let rooms, list;
+    try { rooms = roomList(); list = scenarios(rooms); } catch (err) { det.append(el('p', { className: 'bc-note' }, String(err?.message || err))); return det; }
+    let at = list.findIndex((s) => s.name === S.wsel);
+    if (at < 0) { at = 0; S.wsel = list[0].name; }
+    const cur = list[at], { loads, dropped } = resolveLoads(cur.loads, rooms);
+    const change = (fn) => {   // on the file as it is now, so an Undo made since the panel was drawn is kept
+      const now = scenarios(), i = now.findIndex((s) => s.name === cur.name);
+      if (i < 0) { render(); return false; }
+      fn(now, i);
+      return store(now);
+    };
+    const sel = el('select', { className: 'select-cc', 'data-eg48-w-sel': '' }, list.map((s) => el('option', { value: s.name }, s.name)));
+    sel.value = cur.name;
+    sel.addEventListener('change', () => { S.wsel = sel.value; render(); });
+    const m2 = el('input', { className: 'bc-input', style: 'width:5rem', value: String(cur.m2PerPerson), inputmode: 'decimal', 'data-eg48-w-m2': '', 'aria-label': t('eg48.w.m2') });
+    m2.addEventListener('change', () => change((now, i) => { now[i] = { ...now[i], m2PerPerson: num(m2.value) }; }));
+    const minm2 = el('input', { className: 'bc-input', style: 'width:5rem', value: cur.minM2PerPerson ? String(cur.minM2PerPerson) : '', inputmode: 'decimal', 'data-eg48-w-minm2': '', 'aria-label': t('eg48.w.minm2') });   // MW.1491
+    minm2.addEventListener('change', () => change((now, i) => { now[i] = { ...now[i], minM2PerPerson: minm2.value.trim() === '' ? '' : num(minm2.value) }; }));
+    const name = el('input', { className: 'bc-input', maxlength: '60', 'data-eg48-w-name': '', 'aria-label': t('eg48.w.newname') });
+    const add = () => {
+      const n = name.value.trim();
+      if (!n) { host.status(t('eg48.w.err.name'), true); return; }
+      let now;
+      try { now = scenarios(); } catch (err) { host.status(String(err?.message || err), true); return; }
+      const before = S.wsel; S.wsel = n;
+      if (!store([...now, { name: n, m2PerPerson: cur.m2PerPerson, minM2PerPerson: cur.minM2PerPerson, loads: {} }])) S.wsel = before;
+    };
+    name.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); });
+    const counts = el('details', { 'data-eg48-w-counts-box': '', open: S.wcountsOpen ? '' : null }, el('summary', {}, t('eg48.counts', { n: rooms.length })),
+      el('p', { className: 'bc-muted' }, t('eg48.w.counts.hint')),
+      table([t('eg48.col.room'), t('eg48.col.level'), t('eg48.col.count')], rooms.map((r) => {
+        const auto = r.occupied ? Math.floor(r.area_m2 / cur.m2PerPerson) : 0;
+        const i = el('input', { className: 'bc-input', style: 'width:4.5rem', type: 'number', min: '0', step: '1', value: loads[r.id] ?? '', placeholder: String(auto), 'data-eg48-w-count': r.id, 'data-room': r.name, 'aria-label': t('eg48.count.for', { room: r.name }) });
+        i.addEventListener('change', () => change((now, k) => {
+          const kept = Object.fromEntries(Object.entries(resolveLoads(now[k].loads, rooms).loads).map(([id, n]) => [id, { room: rooms.find((x) => x.id === id).name, n }]));
+          if (i.value === '') delete kept[r.id]; else kept[r.id] = { room: r.name, n: num(i.value) };
+          now[k] = { ...now[k], loads: kept };
+        }));
+        return [r.name, r.levelName, i];
+      }), { 'data-eg48-w-counts': '' }));
+    counts.addEventListener('toggle', () => { S.wcountsOpen = counts.open; });
+    const mm = el('input', { className: 'bc-input', value: S.wmm, inputmode: 'decimal', 'data-eg48-w-mm': '', 'aria-label': t('eg48.w.mm') });
+    mm.addEventListener('input', () => { S.wmm = mm.value; keep(); });
+    mm.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') check(); });
+    det.append(...[el('p', { className: 'bc-muted' }, t('eg48.w.intro')), label(t('eg48.w.scenario'), sel), label(t('eg48.w.m2'), m2), label(t('eg48.w.minm2'), minm2),
+      dropped.length ? el('p', { className: 'bc-note', 'data-eg48-w-dropped': '' }, t('eg48.w.dropped', { rooms: dropped.join(', ') })) : null,
+      counts, label(t('eg48.w.newname'), name),
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg48-w-add': '', disabled: list.length >= MAX_SCENARIOS ? '' : null, onClick: add }, t('eg48.w.add')),
+        list.length > 1 ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg48-w-remove': '', onClick: () => change((now, i) => { now.splice(i, 1); }) }, t('eg48.w.remove')) : null),
+      label(t('eg48.w.mm'), mm),
+      el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg48-w-check': '', onClick: () => check() }, t('eg48.w.check')),
+        S.wresult ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg48-w-save': '', onClick: widthCsv }, t('eg48.save')) : null),
+      !(num(S.wmm) > 0) ? el('p', { className: 'bc-muted', 'data-eg48-w-nowidth': '' }, t('eg48.w.nowidth')) : null].filter(Boolean));
+    if (S.wresult) det.append(...widthResult(S.wresult));
+    return det;
+  }
+  /** MW.1491: the rooms' occupancy under the exits table; a click on a row brings the plan to that room. */
+  function occupancy(all, sc) {
+    const area = (m2) => fmt(m2) + ' m²';
+    const limit = (r) => (r.limit_m2 ? area(r.limit_m2) + ' · ' + (r.limit_from.kind === 'scenario' ? t('eg48.o.from.scenario') : [r.limit_from.pack, r.limit_from.clause].filter(Boolean).join(' ')) : '–');
+    const result = (r) => el('span', { 'data-eg48-o-result': r.findings.join(' ') || 'ok' }, r.findings.length ? '⚠ ' + r.findings.map((k) => t('eg48.o.r.' + k)).join(', ') : t('eg48.w.ok'));
+    const tbl = table([t('eg48.col.room'), t('eg48.col.level'), t('eg48.col.area'), t('eg48.col.people'), t('eg48.o.col.each'), t('eg48.o.col.limit'), t('eg48.o.col.lets'), t('eg48.w.col.result')],
+      sc.rows.map((r) => [r.name, r.levelName, area(r.area_m2), String(r.people), r.m2_each === null ? '–' : area(r.m2_each), limit(r), r.lets_out === null ? '–' : String(r.lets_out), result(r)]), { 'data-eg48-o': '' });
+    const trs = (tbl.matches?.('table') ? tbl : tbl.querySelector('table')).querySelectorAll('tbody tr');
+    trs.forEach((tr, i) => {
+      const r = sc.rows[i], go = () => host.planAt?.(all.levels.find((l) => l.id === r.level)?.eid, r.at, Math.max(2000, Math.sqrt(r.area_m2 * 1e6)));
+      tr.style.cursor = 'pointer'; tr.tabIndex = 0; tr.dataset.eg48ORoom = r.name;
+      tr.addEventListener('click', go);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.stopPropagation(); go(); } });
+    });
+    const out = [el('p', {}, el('strong', {}, t('eg48.o.title'))), el('p', { className: 'bc-muted' }, t('eg48.o.hint')), tbl];
+    for (const f of sc.findings) out.push(el('p', { className: 'bc-note', 'data-eg48-o-finding': f.kind }, Q(t('eg48.o.p.' + f.kind, { room: f.name, level: f.levelName, n: f.people, max: f.kind === 'limit' ? f.allowed : f.lets }))));
+    return out;
+  }
+  function widthResult(res) {
+    const out = [el('p', { className: 'bc-muted' }, Q(t('eg48.w.used', { mm: res.mmPerPerson })))];
+    for (const sc of res.results) {
+      const block = el('div', { 'data-eg48-w-block': sc.name }, el('p', {}, el('strong', {}, t('eg48.w.block', { name: sc.name, n: sc.people }))),
+        table([t('eg48.col.room'), t('eg48.col.level'), t('eg48.col.people')], sc.rooms.map((r) => [r.name, r.levelName, r.people && !r.reachable ? r.people + ' · ' + t('eg48.noroute') : String(r.people)]), { 'data-eg48-w-rooms': '' }),
+        table([t('eg48.w.col.door'), t('eg48.col.people'), t('eg48.w.col.needed'), t('eg48.w.col.clear'), t('eg48.w.col.result')],
+          sc.rows.map((r) => [doorName(res, r.id, r.levelName), String(r.people), Q(r.needed_mm + ' mm'), Q(r.clear_mm + ' mm'),
+            el('span', { 'data-eg48-w-result': r.ok ? 'ok' : 'short' }, r.ok ? t('eg48.w.ok') : '⚠ ' + Q(t('eg48.w.short', { mm: r.short_mm })))]), { 'data-eg48-w-doors': '' }));
+      for (const f of sc.findings) block.append(el('p', { className: 'bc-note', 'data-eg48-w-finding': f.kind }, findingText(res, sc, f)));
+      const occ = res.occupancy?.results.find((x) => x.name === sc.name);
+      if (occ) block.append(...occupancy(res.occupancy, occ));
+      out.push(block);
+    }
+    out.push(el('p', { className: 'bc-muted', 'data-eg48-w-warning': '' }, t('eg48.w.warning')));
+    return out;
+  }
+
   function render() {
     stopTimer();
     const ed = host.editor();
@@ -219,8 +387,9 @@ export function mountPeople(host) {
       el('div', { className: 'bc-find-row' }, el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-eg48-run': '', onClick: () => run() }, t('eg48.run')),
         S.run ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-eg48-save': '', onClick: () => csv() }, t('eg48.save')) : null)];
     if (S.run) rows.push(...summary(S.run), playback(S.run));
+    rows.push(widths());
     box.replaceChildren(...rows.filter(Boolean));
   }
   window.addEventListener('bimcraft-units', () => { try { render(); } catch (e) { /* GH.3-A: the tab has nothing to show yet */ } });   // results follow the display unit
-  return { render, run, last: () => S.run, shown3d: () => !!p3?.shown(), hide3d: () => p3?.hide(), set3d: (on) => { S.in3d = !!on; draw3d(); }, setShut: (ids) => { S.shut = new Set(ids); } };
+  return { render, run, check, lastCheck: () => S.wresult, last: () => S.run, shown3d: () => !!p3?.shown(), hide3d: () => p3?.hide(), set3d: (on) => { S.in3d = !!on; draw3d(); }, setShut: (ids) => { S.shut = new Set(ids); } };
 }

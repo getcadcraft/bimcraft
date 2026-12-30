@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+import { activeEnds, endShape, dashFor, hasDash } from './dim-ends.js';
 import { handStrokes, handSegStrokes, handArcStrokes, passLook } from './hand-lines.js';
 import { layerPrimitives } from './wall-plan-graphics.js';
 import { FILL_ALPHA, fillLegendLayout } from './area-schemes.js';   // MW.1024
 import { dimensionFootprint } from './dimension-geometry.js';
 import { pickScene, FADE_GREY } from './anno-only.js';   // MW.77
 import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
+import { placeGridHeads } from './grid-head-jog.js';   // MW.1248
+import { annoK } from './anno-scale-bim.js';
 import { annoItems } from './plan-annos-items.js';   // 0.12.2 FX.717: angular dimensions, spot levels, plan text and leaders
 import { paleMix } from './link-look.js';   // MW.322: a linked model's pale look
 /**
@@ -74,7 +77,7 @@ export class PlanView {
     // px / scale), zoom = zoomAt (note: point first, factor last), fit = fit()
     (window.ccViews ||= []).push({
       el: canvas, kind: '2d',
-      pan: (dx, dy) => { this.userMoved = true; this.cx -= dx / this.scale; this.cy += dy / this.scale; this.render(); },
+      pan: (dx, dy) => { if (this.frame) return; this.userMoved = true; this.cx -= dx / this.scale; this.cy += dy / this.scale; this.render(); },
       zoom: (f, x = this.w / 2, y = this.h2 / 2) => { if (f > 0) this.zoomAt(x, y, f); },
       fit: () => this.fit(),
     });
@@ -85,7 +88,7 @@ export class PlanView {
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     this.dpr = dpr; this.w = r.width; this.h2 = r.height;
-    if (!this.fitted && r.width > 0) this.fit();
+    if (this.frame) this.applyFrame(); else if (!this.fitted && r.width > 0) this.fit();
     this.render();
   }
 
@@ -103,7 +106,7 @@ export class PlanView {
   annoPx(kind, own) { const a = this.scene?.anno; const em = a?.em?.[kind]; return em > 0 ? Math.max(2, Math.round(em * this.scale * 100) / 100) : own; }
   setScene(s) {
     this.scene = { walls: [], through: [], symbols: [], cut: [], below: [], above: [], rooms: [], dims: [], grids: [], ...s };
-    this.setTurn(s?.turn || 0);
+    this.setTurn(this.frame ? this.frame.turn : s?.turn || 0);
     this.render();
   }
   /** MW.246: turn the page; the place of the building in the middle of the screen stays there. */
@@ -131,12 +134,24 @@ export class PlanView {
     return Number.isFinite(bb.x0) ? bb : this.scene.emptyBounds || null;   // MW.236: an empty drafting view shows a page at its scale
   }
   /** Fit the drawing (or a 12 m square round the origin when there is nothing yet). Room is left for the bars on top. */
+  /** MW.1529: held in a frame: the view worked on through a placed view on a sheet. f: { turn (deg, the view's and the placement's
+   *  together), page: [x, y] (the middle, in the page axes of that turn), span (mm across the canvas) } | null. No pan, zoom or
+   *  fit while held: the canvas must stay laid over the drawing on the sheet. */
+  setFrame(f) {
+    this.frame = f || null;
+    if (f) { this.setTurn(f.turn); this.resize(); } else { this.setTurn(this.scene?.turn || 0); this.render(); }
+  }
+  applyFrame() {
+    if (!this.w) return;
+    this.scale = this.w / this.frame.span; [this.cx, this.cy] = this.frame.page; this.fitted = true; this.userMoved = true;
+  }
   fit(box) {   // box: in plan axes
     if (!box || !this.turn) { this.fitPage(box || this.bounds()); return; }
     const q = [[box.x0, box.y0], [box.x1, box.y0], [box.x1, box.y1], [box.x0, box.y1]].map((p) => turnPt(p, this.turn)), xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
     this.fitPage({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
   }
   fitPage(bb) {   // bb: in page axes (a view's crop, bounds())
+    if (this.frame) { this.applyFrame(); this.render(); return; }   // MW.1529
     if (!this.w) return;
     const b = bb || { x0: -2000, y0: -2000, x1: 10000, y1: 10000 };
     const top = this.padTop ?? 0, bottom = this.padBottom ?? 0, left = this.padLeft ?? 0;   // padLeft: a narrow bar over the plan's left (0.7 SU.751)
@@ -159,6 +174,7 @@ export class PlanView {
     return x0 < margin || y0 < margin + (this.padTop || 0) - 12 || x1 > this.w - margin || y1 > this.h2 - margin || !!under;
   }
   zoomAt(px, py, k) {
+    if (this.frame) return;   // MW.1529
     this.userMoved = true;
     const before = this.pageFromCanvas(px, py);
     this.scale = Math.min(20, Math.max(0.0005, this.scale * k));
@@ -173,6 +189,7 @@ export class PlanView {
     const pad = new PadDetector();
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (this.frame) return;   // MW.1529
       if (!wheelAlwaysZoom() && pad.isSwipe(e)) { this.userMoved = true; this.cx += e.deltaX / this.scale; this.cy -= e.deltaY / this.scale; this.render(); return; }   // D7.56: two fingers pan, a pinch and a mouse wheel zoom
       const r = c.getBoundingClientRect();
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015) * (e.ctrlKey ? 1 : wheelFactor())));
@@ -193,7 +210,7 @@ export class PlanView {
       // a handler that returns true takes the press (dragging a door), so a left drag does not pan
       const claimed = e.button === 0 && !this.space && this.h.down?.(this.toPlan(e.clientX, e.clientY), e) === true;
       // which buttons pan: the input profile's (input-mouse.js; middle and right unless changed); Space or Drag pan: left too
-      const pan = (e.button !== 0 && panButton(e.button)) || (e.button === 0 && !claimed && (this.space || this.dragPan || panButton(0)));
+      const pan = !this.frame && ((e.button !== 0 && panButton(e.button)) || (e.button === 0 && !claimed && (this.space || this.dragPan || panButton(0))));
       this._press = { x: e.clientX, y: e.clientY, button: e.button, pan, panning: false, cx: this.cx, cy: this.cy, touch: e.pointerType === 'touch', claimed };
       this._panned = false;
     });
@@ -203,7 +220,7 @@ export class PlanView {
       const p = this._press;
       if (p) {
         const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
-        if ((p.pan || (p.touch && this.dragPan && !p.claimed)) && moved > 3) {   // 2026-11-29 (DOME.36): a touch press a grip took (claimed) drags the grip; it did not pan after 3 px and strand the drag
+        if ((p.pan || (p.touch && this.dragPan && !p.claimed && !this.frame)) && moved > 3) {   // 2026-11-29 (DOME.36): a touch press a grip took (claimed) drags the grip; it did not pan after 3 px and strand the drag
           p.panning = true; this._panned = true; this.userMoved = true;
           this.cx = p.cx - (e.clientX - p.x) / this.scale; this.cy = p.cy + (e.clientY - p.y) / this.scale;
           this.render();
@@ -235,6 +252,7 @@ export class PlanView {
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, scale: this.scale, cx: this.cx, cy: this.cy };
   }
   pinchMove() {
+    if (this.frame) return;   // MW.1529
     const [a, b] = [...this._pointers.values()], s = this._pinch;
     const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const r = this.canvas.getBoundingClientRect();
@@ -285,6 +303,7 @@ export class PlanView {
     }
     // FX.611: a grid line of ours (it carries a key) is picked by its line, before the room and floor it runs over
     for (const gl of SC.grids || []) if (gl.key !== undefined && gl.key !== null && segD(x, y, gl.a[0], gl.a[1], gl.b[0], gl.b[1]) <= tol) return gl.key;
+    const moved = this.gridHeadAt(x, y); if (moved && moved.key !== undefined && moved.key !== null) return moved.key;   // MW.1248: a head that was moved aside picks its line
     // m-1711: the default elevation marks stand on the building's centre lines, where grid lines run: a grid line under the cursor wins, the mark takes the rest of its box
     for (const s of SC.symbols) if (s.mark && s.poly && (inPoly(x, y, s.poly) || near(x, y, s.poly, tol))) return s.key;
     for (const s of SC.symbols) if (s.pickLines && s.lines.some((l) => segD(x, y, l[0], l[1], l[2], l[3]) <= tol)) return s.key;   // FX.889: a thin pipe on the floor is picked by its line, after walls and before the room it lies in
@@ -388,7 +407,7 @@ export class PlanView {
       g.stroke();
     }
     // 0.6 DF.19: what lies above the cut and under the view range's top (a high cabinet, a beam): dashed
-    g.setLineDash([6, 4]);
+    g.setLineDash(this.ownDash('above') || [6, 4]);
     for (const b of this.scene.above || []) { if (b.weld) continue; g.strokeStyle = sel(b.key) ? action : ink2; segs(b.segs); }
     g.setLineDash([]);
     g.globalAlpha = 1;
@@ -450,6 +469,7 @@ export class PlanView {
         g.setLineDash([]);
       };
       if (w.layers && !wl) layers();
+      for (const p of w.joinFill || []) { path(p); g.fillStyle = wl || (sel(w.key) ? action : (w.layers?.find((l) => l.fill !== 'none' && l.polys.length)?.color || poche)); g.globalAlpha = sel(w.key) && !wl ? 0.45 : 1; g.fill(); g.strokeStyle = g.fillStyle; g.lineWidth = 1.5; g.setLineDash([]); g.stroke(); g.globalAlpha = 1; }   // MW.1531: the hairline where two fills meet is covered
       for (const p of w.pieces || [w.poly]) {
         path(p); if (!w.layers || wl) { g.fillStyle = wl || (sel(w.key) ? action : poche); g.globalAlpha = sel(w.key) && !wl ? 0.45 : 1; g.fill(); g.globalAlpha = 1; }
         if (!joint) { g.strokeStyle = sel(w.key) || hov(w.key) ? action : ink; g.lineWidth = sel(w.key) ? 2.5 : 1.75; if (HD) this.strokeHand(g, S, [p], true); else g.stroke(); }
@@ -468,7 +488,7 @@ export class PlanView {
       for (const p of w.pieces || [w.poly]) {
         path(p);
         if (ph.gap) { g.strokeStyle = C['--sheet'] || '#fff'; g.lineWidth = 3.5; g.setLineDash([]); g.stroke(); }
-        g.strokeStyle = C[ph.token] || ink; g.lineWidth = ph.w; g.setLineDash(ph.dash || []); g.stroke();
+        g.strokeStyle = C[ph.token] || ink; g.lineWidth = ph.w; g.setLineDash((ph.dash && this.ownDash('demolish')) || ph.dash || []); g.stroke();
       }
       g.setLineDash([]);
     }
@@ -480,7 +500,7 @@ export class PlanView {
       g.setLineDash([]);
     }
     // doors and windows
-    for (const s of this.scene.symbols) { if (s.seeAlpha != null) g.globalAlpha = s.seeAlpha; this.drawSymbol(g, s.pale ? { ...s, solid: null, fill: null, lw: 0.75 } : s.demo ? { ...s, dashed: [...(s.dashed || []), ...(s.lines || []), ...(s.thin || [])], lines: [], thin: [] } : s, sel(s.key) || hov(s.key) ? action : s.pale ? FADE_GREY : s.demo ? C['--layer-red'] || ink : s.faded || s.ht ? FADE_GREY : (s.color && (s.color[0] === '#' ? s.color : C[s.color])) || (s.mark || s.callout ? inkA : ink), S); g.globalAlpha = 1; }   // s.color: a token name (0.6 DF.29); MW.486: see-through
+    for (const s of this.scene.symbols) { if (s.seeAlpha != null) g.globalAlpha = s.seeAlpha; this.drawSymbol(g, lg?.look === 'ids' && look(s.key) ? { ...s, lw: 2.5 } : s.pale ? { ...s, solid: null, fill: null, lw: 0.75 } : s.demo ? { ...s, dashed: [...(s.dashed || []), ...(s.lines || []), ...(s.thin || [])], lines: [], thin: [] } : s, sel(s.key) || hov(s.key) ? action : lg?.look === 'ids' && look(s.key) ? look(s.key) : s.pale ? FADE_GREY : s.demo ? C['--layer-red'] || ink : s.faded || s.ht ? FADE_GREY : (s.color && (s.color[0] === '#' ? s.color : C[s.color])) || (s.mark || s.callout ? inkA : ink), S); g.globalAlpha = 1; }   // s.color: a token name (0.6 DF.29); MW.486: see-through
     this.drawDrafting(g, C, S, sel, hov);   // 0.6 DC.117 (d)
     // dimensions
     g.font = '600 11px system-ui, sans-serif';
@@ -567,22 +587,48 @@ export class PlanView {
   /** Grid lines: thin, dash-dot (a centre line), the picked one in the action colour. scene.grids [{ tag, a, b, bubbles, sel }]. */
   drawGridLines(g, C, S) {
     const list = this.scene.grids || [];
+    this.placeHeads(list);
     if (!list.length) return;
-    g.save(); g.lineWidth = 1; g.setLineDash([14, 4, 2, 4]);
-    for (const x of list) {
-      const [p, q] = this.gridEnds(x, S);
+    g.save(); g.lineWidth = 1; g.setLineDash(this.ownDash('grid') || [14, 4, 2, 4]);
+    for (const [i, x] of list.entries()) {
+      const at = this.gridPlaces.list[i], [p, q] = this.gridEnds(at, S);
       const on = x.sel || (x.key !== undefined && this.selection.has(x.key));   // FX.611: a picked line shows in the action colour
       g.strokeStyle = on ? (C['--action'] || '#2563eb') : (C['--ink-2'] || '#666'); g.globalAlpha = on ? 1 : 0.85; g.lineWidth = on ? 2 : 1;
       const st = x.style;
       if (st) {   // MW.698: the grid type's color, pattern and middle gap (the picked line keeps the action color)
         if (st.color && !on) { g.strokeStyle = st.color; g.globalAlpha = 1; }
         g.setLineDash((PATTERNS[st.pattern] || []).map((v) => v * this.paperPx()));
-      } else g.setLineDash([14, 4, 2, 4]);
+      } else g.setLineDash(this.ownDash('grid') || [14, 4, 2, 4]);
       for (const [s0, s1] of gapSegments([p.x, p.y], [q.x, q.y], (st?.gap || 0) * this.paperPx())) { g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke(); }
+      for (const [from, to] of [[p, at.start], [q, at.end]]) if (to) { const h = S(to); g.beginPath(); g.moveTo(from.x, from.y); g.lineTo(h.x, h.y); g.stroke(); }   // MW.1248: the angled piece
     }
     g.restore();
   }
+  /** MW.1248: where each grid line now ends and its moved heads stand, at this view's scale (the same function the PDF, sheets and DXF use). */
+  placeHeads(list) {
+    const k = this.paperPx(), radius = this.annoPx('grid', 11) / k;
+    // placed for the printed bubble (3.5 mm), as the PDF, sheets and DXF place them, so all four move a head by the same distance
+    this.gridPlaces = { grids: list, radius, perPaper: k / this.scale, list: placeGridHeads(list, k / this.scale, { radius: 3.5 * annoK('grid'), crop: this.scene.crop || null }) };
+  }
+  /** MW.1248: the grid line whose moved head (or its angled piece) is at plan point x, y; null for a head that was not moved. */
+  gridHeadAt(x, y) {
+    const G = this.gridPlaces;
+    if (!G) return null;
+    const r = G.radius * G.perPaper, tol = this.pxToMm(6);
+    for (let i = G.list.length - 1; i >= 0; i--) {
+      const at = G.list[i], gl = G.grids[i], L = Math.hypot(gl.b[0] - gl.a[0], gl.b[1] - gl.a[1]) || 1;
+      for (const [from, to, s] of [[at.a, at.start, -1], [at.b, at.end, 1]]) {
+        if (!to) continue;
+        const cx = to[0] + (gl.b[0] - gl.a[0]) / L * s * r, cy = to[1] + (gl.b[1] - gl.a[1]) / L * s * r;
+        const dx = to[0] - from[0], dy = to[1] - from[1], l2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((x - from[0]) * dx + (y - from[1]) * dy) / l2));
+        if (Math.hypot(x - cx, y - cy) <= r || Math.hypot(x - from[0] - dx * k, y - from[1] - dy * k) <= tol) return gl;
+      }
+    }
+    return null;
+  }
   /** MW.698: screen pixels per paper mm: at the view's scale when annotation is sized for one, else the built-in bubble's size. */
+  /** MW.1687: the project's dash of a line kind in screen px (paper mm at this view's scale), or null. */
+  ownDash(kind) { return hasDash(kind) ? dashFor(kind).map((v) => v * this.paperPx()) : null; }
   paperPx() { const r = this.scene?.anno?.ratio; return r > 0 ? r * this.scale : 11 / 3.5; }
   /** MW.698: a head at a line end. `s` = the end on screen, `dir` = the way out, y up. */
   drawHead(g, C, S, head, s, dir, fields, { centered = false, color = '', on = false } = {}) {
@@ -605,10 +651,10 @@ export class PlanView {
   /** Bubbles: a circle beyond each end the grid shows them at (both / start / end / none), the label inside. */
   drawGridBubbles(g, C, S) {
     const R = this.annoPx('grid', 11);   // 0.10 BK.10
-    for (const x of this.scene.grids || []) {
-      const [p, q, u] = this.gridEnds(x, S);
+    for (const [i, x] of (this.scene.grids || []).entries()) {
+      const [p, q, u] = this.gridEnds(x, S), moved = this.gridPlaces.list[i];
       const at = [], ends = gridEnds(x), picked = x.sel || (x.key !== undefined && this.selection.has(x.key));
-      for (const [head, end, s] of [[ends.start, p, -1], [ends.end, q, 1]]) {
+      for (const [head, end, s] of [[ends.start, moved.start ? S(moved.start) : p, -1], [ends.end, moved.end ? S(moved.end) : q, 1]]) {
         if (head === 'builtin') at.push({ x: end.x + u.x * s * R, y: end.y + u.y * s * R });
         else if (head) this.drawHead(g, C, S, head, end, [u.x * s, -u.y * s], { Label: x.tag }, { color: x.style?.color, on: picked });
       }
@@ -676,7 +722,7 @@ export class PlanView {
     for (const l of s.thin || []) { const p = S([l[0], l[1]]), q = S([l[2], l[3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
     g.stroke();
     if (s.dashed?.length) {
-      g.setLineDash([4, 3]); g.beginPath();
+      g.setLineDash(this.ownDash('hidden') || [4, 3]); g.beginPath();
       for (const l of s.dashed) { const p = S([l[0], l[1]]), q = S([l[2], l[3]]); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
       g.stroke(); g.setLineDash([]);
     }
@@ -721,8 +767,15 @@ export class PlanView {
     const ext = (e, p) => { const dx = p.x - e.x, dy = p.y - e.y, l = Math.hypot(dx, dy); if (l < 1) return; g.moveTo(e.x + dx / l * 3, e.y + dy / l * 3); g.lineTo(p.x + dx / l * 4, p.y + dy / l * 4); };
     ext(ea, a); ext(eb, b);
     const sx = (b.x - a.x) / Math.hypot(b.x - a.x, b.y - a.y), sy = (b.y - a.y) / Math.hypot(b.x - a.x, b.y - a.y);
-    for (const p of [a, b]) { g.moveTo(p.x - (sx - sy) * 4, p.y - (sy + sx) * 4); g.lineTo(p.x + (sx - sy) * 4, p.y + (sy + sx) * 4); }
+    // MW.1687: the project's dimension end (tick, arrow, open arrow, dot); 4 screen px stand for 1 mm of paper
+    const ends = activeEnds(), solid = [];
+    for (const [i, p] of [a, b].entries()) {
+      const sh = endShape(ends.kind, ends.size, [p.x, p.y], [sx, sy], [sy, -sx], i ? -1 : 1, 4);
+      for (const [q0, q1] of sh.lines) { g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); }
+      solid.push(...sh.fills);
+    }
     g.stroke();
+    for (const poly of solid) { g.beginPath(); poly.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill(); }
     let ang = Math.atan2(b.y - a.y, b.x - a.x);
     // MW.246: on a turned view a dimension reads from the bottom or the right, as it prints (screen y runs down: -90° reads upward)
     if (this.turn ? ang >= Math.PI / 2 - 1e-6 || ang < -Math.PI / 2 - 1e-6 : ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
@@ -772,6 +825,7 @@ export class PlanView {
         const c = mk([ld.x, ld.y]); g.globalAlpha = 0.15; g.beginPath(); g.arc(c.x, c.y, ld.r * this.scale, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(c.x, c.y, ld.r * this.scale, 0, Math.PI * 2); g.stroke();
       } else if (ld.kind === 'area' && ld.points?.length >= 3) {   // 0.16 MW.1041: the swing or landing of a door
         g.globalAlpha = 0.22; g.beginPath(); ld.points.forEach((q, i) => { const s = mk(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.fill(); g.globalAlpha = 1; g.lineWidth = 1.2; g.stroke();
+        if (ld.panel?.length) { g.setLineDash([6, 4]); g.beginPath(); ld.panel.forEach((q, i) => { const s = mk(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); g.stroke(); g.setLineDash([]); }   // 0.16 MW.1471: the ceiling panel a terminal sits in
       } else if (ld.kind === 'point') {
         const c = mk([ld.x, ld.y]); g.beginPath(); g.arc(c.x, c.y, 9, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(c.x, c.y, 3, 0, Math.PI * 2); g.fill();
       }
@@ -800,6 +854,7 @@ export class PlanView {
       const s = S(o.snap.p); g.strokeStyle = C.action; g.lineWidth = 1.5; g.beginPath();
       if (o.snap.kind === 'end') g.rect(s.x - 5, s.y - 5, 10, 10);
       else if (o.snap.kind === 'cloud') { g.moveTo(s.x, s.y - 6); g.lineTo(s.x + 6, s.y); g.lineTo(s.x, s.y + 6); g.lineTo(s.x - 6, s.y); g.closePath(); }
+      else if (o.snap.kind === 'scanface') { g.moveTo(s.x, s.y - 6); g.lineTo(s.x + 6, s.y); g.lineTo(s.x, s.y + 6); g.lineTo(s.x - 6, s.y); g.closePath(); g.moveTo(s.x - 12, s.y); g.lineTo(s.x + 12, s.y); }   // a scan's wall face: the scan point's diamond, on a line
       else if (o.snap.kind === 'grid') { g.arc(s.x, s.y, 6, 0, Math.PI * 2); g.moveTo(s.x - 9, s.y); g.lineTo(s.x + 9, s.y); g.moveTo(s.x, s.y - 9); g.lineTo(s.x, s.y + 9); }
       else if (o.snap.kind === 'mid') { g.moveTo(s.x, s.y - 6); g.lineTo(s.x + 6, s.y + 5); g.lineTo(s.x - 6, s.y + 5); g.closePath(); }
       else if (o.snap.kind === 'on') { g.moveTo(s.x - 5, s.y - 5); g.lineTo(s.x + 5, s.y + 5); g.moveTo(s.x + 5, s.y - 5); g.lineTo(s.x - 5, s.y + 5); }
@@ -811,7 +866,7 @@ export class PlanView {
       else if (o.snap.kind === 'edge') { g.moveTo(s.x - 6, s.y - 6); g.lineTo(s.x - 6, s.y + 6); g.moveTo(s.x + 6, s.y - 6); g.lineTo(s.x + 6, s.y + 6); g.moveTo(s.x - 6, s.y); g.lineTo(s.x + 6, s.y); }   // an opening's edge: two jambs and a line
       else { g.moveTo(s.x - 7, s.y); g.lineTo(s.x + 7, s.y); g.moveTo(s.x, s.y - 7); g.lineTo(s.x, s.y + 7); }
       g.stroke();
-      const sl = this.snapLabels && this.snapLabels[o.snap.kind];   // the kind's name beside the marker (Settings › Snapping › Show the kind's name)
+      const sl = this.snapLabels && (this.snapLabels['what:' + o.snap.what] || this.snapLabels[o.snap.kind]);   // MW.1711: the line caught, where the Wall tool names it   // the kind's name beside the marker (Settings › Snapping › Show the kind's name)
       if (sl) { g.font = '600 10px system-ui, sans-serif'; g.fillStyle = C.action; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(sl, Math.min(this.w - g.measureText(sl).width - 2, s.x + 9), Math.max(12, s.y - 7)); }
     }
     if (o.hud?.text) {

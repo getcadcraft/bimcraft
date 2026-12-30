@@ -281,6 +281,16 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(DC.entryChecks({ ...two, doorPoints: [{ guid: 'X', storey: 2, points: [[0, 0]] }] }).length === 0, 'a door that is not on a BimCraft wall (its level has one) counts as a way in');
     ok(DC.entryChecks({ walls: [wl('A')], rooms: [], openings: [] }).length === 0 && DC.entryChecks({ walls: [], rooms: [], openings: [] }).length === 0, 'no outside wall found, or no walls: not judged (we cannot tell)');
   }
+  { // FX.1380: a wall of an exterior type with a room on both sides is not an outside wall; an open-air space is not such a room
+    const wl = (guid, a, b) => ({ guid, storey: 1, a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]), t: 200, base: 0, height: 2700, external: true });
+    const walls = [wl('S', [0, 0], [8000, 0]), wl('E', [8000, 0], [8000, 4000]), wl('N', [8000, 4000], [0, 4000]), wl('W', [0, 4000], [0, 0]), wl('M', [4000, 0], [4000, 4000]), wl('T', [4000, 2000], [8000, 2000])];
+    const rm = (name, x0, y0, x1, y1) => ({ storey: 1, name, poly: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+    const rooms = [rm('Room 1', 100, 100, 3900, 3900), rm('Room 2', 4100, 100, 7900, 1900), rm('Room 3', 4100, 2100, 7900, 3900)];
+    const o = DC.outsideWalls({ walls, rooms });
+    ok(o.size === 4 && !o.has('M') && !o.has('T'), 'interior walls of an exterior type are not outside walls (also with a T joint in the middle)', [...o]);
+    const yard = DC.outsideWalls({ walls: walls.slice(0, 5), rooms: [rooms[0], rm('Courtyard', 4100, 100, 7900, 3900)] });
+    ok(yard.has('M'), 'a wall beside a courtyard keeps the file\'s word', [...yard]);
+  }
   { // the words
     for (const k of ['dc.f.nodoorin.title', 'dc.f.nodoorin.why', 'dc.f.bedwindow.title', 'dc.f.bedwindow.why', 'dc.fig.outside_walls']) ok(typeof LANG[k] === 'string' && LANG[k].length > 10, 'words for ' + k);
     ok(/Many building codes ask for a window a person can get out through in each bedroom; check yours\./.test(LANG['dc.f.bedwindow.why']) && !/complies|meets the code|compliant/i.test(LANG['dc.f.bedwindow.why'] + LANG['dc.f.nodoorin.why']), 'the bedroom words are the brief\'s plain line, with no code claim');
@@ -591,6 +601,89 @@ export async function designMode({ APP, WebIFC, IfcModel, quiet }) {
     ok(bs.kind === 'ours' && !bs.yours && by.kind === 'ours' && by.yours, 'basis: our start figure, then yours once typed');
     ok(DC.roomAreaText(6.5) === '6.5 m²' && DC.roomAreaText(8) === '8 m²' && DC.roomAreaText(6.5, true) === '69.965 ft²', 'the limit in words: m2, or ft2 for an imperial model', [DC.roomAreaText(6.5), DC.roomAreaText(6.5, true)]);
     ok(['dc.f.roomsmall.title', 'dc.f.roomsmall.why', 'dc.f.roomsmall.noname', 'dc.limit.room_live'].every((k) => typeof LANG[k] === 'string') && /\{min\}/.test(LANG['dc.f.roomsmall.title']) && !/complies|meets the code|compliant|regulation/i.test(LANG['dc.f.roomsmall.why']), 'words exist and name no code'); }
+
+  console.log('== MW.1471 ceiling air terminals');
+  { const CT = await mod('ceiling-terminals.js'), GF = await mod('room-grid-fill.js'), CG = await mod('ceiling-grid.js'), EQ = await mod('mep/equipment.js');
+    const spec = CG.gridSpecOf({ pattern: '600x600', gridX: null, gridY: null, gridAngle: 0 });
+    const ceil = { guid: 'C', storey: 1, z: 2700, poly: rect(0, 0, 6000, 4000), holes: [], spec };   // grid from (2700, 1700): lines x = 300 + 600k, y = 500 + 600k
+    const sq = (guid, x, y, side = 600, z = 2700) => ({ guid, name: guid, storey: 1, z, poly: rect(x - side / 2, y - side / 2, x + side / 2, y + side / 2) });
+    const go = (terminals, c = ceil, lim = {}) => CT.ceilingTerminalFindings({ terminals, ceilings: [c] }, lim);
+    const got = (r) => r.findings.map((f) => f.kind).join();
+    let x = go([sq('a', 3000, 2000)]);
+    ok(x.findings.length === 0 && x.counted.terminals === 1 && x.counted.ceilings === 1, 'a 600 diffuser in the middle of a panel: nothing, 1 terminal', x);
+    x = go([sq('a', 3150, 2000)]);
+    ok(got(x) === 'ct.across' && near(fig(x.findings[0], 'reaches_over'), 150, 0.6), '150 sideways: across a grid line by 150', x.findings);
+    ok(go([sq('a', 3004, 2000)]).findings.length === 0 && got(go([sq('a', 3008, 2000)])) === 'ct.across' && go([sq('a', 3008, 2000)], ceil, { ceilTouch: 10 }).findings.length === 0, 'a 4 mm reach is a touch; 8 mm is not unless the tolerance is 10');
+    ok(got(go([sq('a', 150, 2000, 200)])) === 'ct.cut', 'a 200 grille in the panel at the wall: cut panel', go([sq('a', 150, 2000, 200)]).findings);
+    ok(got(go([sq('a', 250, 2000, 600)])) === 'ct.across,ct.edge', 'a 600 one hanging over the wall: across a line and past the edge', go([sq('a', 250, 2000, 600)]).findings);
+    x = go([sq('a', 2850, 1850, 200), sq('b', 3100, 2100, 200)]);
+    ok(got(x) === 'ct.shared' && x.findings[0].guids.join() === 'a,b' && x.findings[0].vars.n === 2, 'two in one panel: one finding naming both', x.findings);
+    x = go([sq('a', 3000, 2000, 600, 2500)]);
+    ok(got(x) === 'ct.height' && fig(x.findings[0], 'off_height') === 200 && x.findings[0].vars.side === 'below', '200 below: the height finding', x.findings);
+    ok(go([sq('a', 3000, 2000, 600, 2500)], ceil, { ceilHeight: 300 }).findings.length === 0 && go([sq('a', 3000, 2000, 600, 2500)], ceil, { ceilHeight: 0 }).findings.length === 0, 'a 300 height tolerance, or 0, clears it');
+    x = go([sq('a', 3150, 2000), sq('b', 8000, 2000)], { ...ceil, spec: null });
+    ok(x.findings.length === 0 && x.counted.noGrid === 1 && x.counted.noCeiling === 1 && x.counted.terminals === 0, 'no grid: counted, no finding; one outside every ceiling: counted as no ceiling', x.counted);
+    const hole = { ...ceil, holes: [rect(3200, 1700, 3900, 2300)] };
+    ok(got(go([sq('a', 3000, 2000)], hole)) === 'ct.edge', 'over a hole: past the edge', go([sq('a', 3000, 2000)], hole).findings);
+    // a 30 degree grid from (3000, 2000): a panel's middle is (300, 300) in the grid's axes; the terminal's own corners are turned with it
+    { const c30 = { ...ceil, spec: { ...spec, ox: 3000, oy: 2000, angle: 30 } }, k = Math.cos(Math.PI / 6), q = 0.5;
+      const at = (gx, gy) => [3000 + gx * k - gy * q, 2000 + gx * q + gy * k];
+      const turned = (gx, gy) => ({ guid: 't', name: 't', storey: 1, z: 2700, poly: [[-300, -300], [300, -300], [300, 300], [-300, 300]].map(([a2, b2]) => at(gx + a2, gy + b2)) });
+      ok(go([turned(300, 300)], c30).findings.length === 0, 'a 30 degree grid: a turned diffuser in the middle of a panel is clean', go([turned(300, 300)], c30).findings);
+      x = go([turned(450, 300)], c30);
+      ok(got(x) === 'ct.across' && near(fig(x.findings[0], 'reaches_over'), 150, 0.6), 'and 150 along the grid it is 150 over', x.findings);
+      const [rx, ry] = at(500, 300);
+      x = go([{ guid: 'r', name: 'r', storey: 1, z: 2700, round: { x: rx, y: ry, r: 150 } }], c30);
+      ok(got(x) === 'ct.across' && near(fig(x.findings[0], 'reaches_over'), 50, 0.6), 'a round one 100 from a line, 150 radius: 50 over', x.findings); }
+    // the room fill's points in tile middles
+    { const pts = GF.fillGrid([ceil.poly], { spacing: 1800, wallGap: 400, itemGap: 100, tileSpec: { u: 600, v: 600, ox: 2700, oy: 1700, angle: 0 }, cap: 50 }, []).points;
+      x = go(pts.map(([px, py], i) => sq('p' + i, px, py)));
+      ok(pts.length >= 3 && x.findings.length === 0, 'an even grid from Fill a room: ' + pts.length + ' diffusers, no finding', x.findings); }
+    // the model reading: a ceiling with a grid and a diffuser, made by the app's own operations
+    const m = await fresh(1); room(m, 0, 0, 0, 6000, 4000);
+    doOp(m, OPS.placeCeiling({ storey: lvGuid(m, 0), mode: 'outline', points: rect(60, 60, 5940, 3940), height: 2700, thickness: 12 }));
+    const cg = MS.readDerived(W(m)).ceilings[0].guid;
+    doOp(m, OPS.changeDerived(cg, { pattern: '600x600', gridX: 0, gridY: 0 }));
+    doOp(m, EQ.placeEquipment({ storey: lvGuid(m, 0), kind: 'diffuser', x: 2100, y: 2100, z: 2700 }));   // the panel x 1800..2400, y 1800..2400
+    let inp = input(m);
+    ok(inp.terminals.length === 1 && inp.ceilings.length === 1 && near(inp.ceilings[0].z, 2700, 0.6) && inp.ceilings[0].spec.u === 600, 'read from the model: one terminal, one ceiling at 2700 with a 600 grid', [inp.terminals, inp.ceilings]);
+    ok(kinds(checks(m), 'ct.across').length === 0 && checks(m).counted.ceilingTerminals.terminals === 1, 'no finding, 1 terminal', checks(m).findings.filter((f) => f.group === 'ceilingterminals'));
+    doOp(m, EQ.changeEquipment(inp.terminals[0].guid, { x: 2250 }));
+    ok(near(fig(kinds(checks(m), 'ct.across')[0] || { figures: [] }, 'reaches_over'), 150, 1), 'moved 150: across by 150', checks(m).findings.filter((f) => f.group === 'ceilingterminals'));
+    doOp(m, OPS.changeDerived(cg, { pattern: '' }));
+    ok(checks(m).findings.every((f) => f.group !== 'ceilingterminals') && checks(m).counted.ceilingTerminals.noGrid === 1, 'grid removed: counted under a ceiling with no grid');
+    // a terminal that is not our equipment (another program's): read from its shape
+    doOp(m, OPS.changeDerived(cg, { pattern: '600x600', gridX: 0, gridY: 0 }));
+    { const id = m.api.GetLineIDsWithType(m.mid, m.api.GetTypeCodeFromName('IFCAIRTERMINAL')).get(0);
+      edit(m, (w) => w.upsertPset(id, EQ.EQ_PSET, [['Kind', 'IFCLABEL', 'other']]));
+      const t = input(m).terminals[0], xs = (t?.poly || []).map((q) => q[0]), ys = (t?.poly || []).map((q) => q[1]);
+      ok(t && near(Math.min(...xs), 1950, 1) && near(Math.max(...xs), 2550, 1) && near(Math.min(...ys), 1800, 1) && near(Math.max(...ys), 2400, 1) && near(t.z, 2700, 1), 'a terminal that is not our equipment: its own outline and height from its shape', t);
+      ok(near(fig(kinds(checks(m), 'ct.across')[0] || { figures: [] }, 'reaches_over'), 150, 1), 'and it is checked the same (150 across)', checks(m).findings.filter((f) => f.group === 'ceilingterminals')); }
+    ok(['dc.group.ceilingterminals', 'dc.n.ceilingterminals', 'dc.limit.ceil_touch', 'dc.limit.ceil_height', 'dc.f.ct.across.title', 'dc.f.ct.cut.why', 'dc.f.ct.shared.title', 'dc.f.ct.edge.title', 'dc.f.ct.height.title'].every((k) => typeof LANG[k] === 'string'), 'the words exist');
+  }
+
+  console.log('== MW.1259 fixtures against a table');
+  {
+    const t1 = DC.fixtureTable('kind, level, wanted\ntoilet, Level 1, 2\nbasins;All;3\n\nDrinking fountain\tLevel 2\t1\nbidet, All, 1\nsink, All, two\nshower, All');
+    ok(t1.rows.map((r) => [r.kind, r.level, r.wanted].join(':')).join() === 'toilet:Level 1:2,basin::3,fountain:Level 2:1', 'comma, semicolon and tab lines; header skipped; All = every level; a plural', t1.rows);
+    ok(t1.errors.map((e) => e.line + e.code).join() === '6kind,7wanted,8parts', 'unknown kind, bad number and short line are reported by line', t1.errors);
+    ok(DC.fixtureTable('urinal, Level 1, East, 1').rows[0].level === 'Level 1, East' && DC.fixtureTable('gadget, All, 1').errors.length === 1, 'a level name with a comma; a first line with a number is not a header');
+    const k = (p, m) => DC.fixtureKindOf(p, m);
+    ok(k({ family: 'fam-wc' }) === 'toilet' && k({ family: 'fam-lavatory' }) === 'basin' && k({ name: 'Urinal wall hung' }) === 'urinal' && k({ name: 'Drinking fountain' }) === 'fountain' && k({ name: 'Garden fountain' }) === null && k({ name: 'Hob' }) === null && k({ sanitary: 'TOILETPAN' }) === 'toilet' && k({ guid: 'a', family: 'fam-wc' }, { a: 'none' }) === null && k({ guid: 'a', name: 'thing' }, { a: 'shower' }) === 'shower', 'kinds: family, words, class type, your mark first');
+    const ed = await fresh(2), FO = await mod('family-ops.js');
+    for (const [i, family, x] of [[0, 'fam-wc', 1000], [0, 'fam-wc', 2000], [0, 'fam-lavatory', 3000], [1, 'fam-wc', 1000], [1, 'fam-shower', 4000]]) doOp(ed, FO.placeFamily({ storey: lvGuid(ed, i), family, x, y: 1000 }));
+    let inp = input(ed);
+    const found = DC.fixtureCount(inp.fixtures);
+    ok(found.map((f) => f.kind + '@' + f.level).sort().join() === 'basin@Level 1,shower@Level 2,toilet@Level 1,toilet@Level 1,toilet@Level 2', 'counted from the model by kind and level', found);
+    const c = DC.fixtureCompare(DC.fixtureTable('toilet, level 1, 3\nbasin, All, 1\nurinal, Level 9, 1\ntoilet, All, 2').rows, found, inp.levels);
+    ok(c.lines.map((l) => l.found + '/' + l.diff).join() === '2/-1,1/0,0/-1,3/1' && c.lines[0].storey === lvId(ed, 0) && c.lines[2].noLevel && c.lines[0].guids.length === 2, 'wanted, found and difference per line; a level name matches without regard to case', c.lines);
+    ok(c.unnamed.length === 1 && c.unnamed[0].kind === 'shower' && c.unnamed[0].level === 'Level 2', 'fixtures the table does not name', c.unnamed);
+    ok(inp.fixtureText === '', 'no table yet');
+    const text = 'toilet, Level 1, 3\nbasin; All; 1\n';
+    doOp(ed, DR.setFixtureText(text));
+    const back = await boot(new Uint8Array(ed.save()));
+    ok(input(back).fixtureText === text, 'the table is kept in the model and reads back after saving', input(back).fixtureText);
+  }
 
   console.log('\ndesign checks: ' + good + ' passed, ' + bad + ' failed');
   return bad ? 1 : 0;

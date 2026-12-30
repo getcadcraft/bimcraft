@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * mep/spools.js — steel pipe spools (0.7 LC.9 item 5, session `mep-07`). No DOM: bin/test-bimcraft.mjs --mep07 runs it.
+ * mep/spools.js — pipe spools (0.7 LC.9 item 5, session `mep-07`; FX.1357: copper and PVC too, their joints soldered or solvent). No DOM: bin/test-bimcraft.mjs --mep07 runs it.
  *
- * Only steel butt-weld pipe is cut into spools (ASME B36.10M pipe; elbows at the ASME B16.9 long radius as DF.29 draws them).
- * Tees and reducers keep DF.29's generic lengths (not B16.9's centre-to-end or end-to-end figures: the sheet says so). Copper,
- * PVC and PEX are refused (`mep.sp.err.steel`): their joints are not butt welds.
+ * Steel (ASME B36.10M pipe, butt welds; elbows at the ASME B16.9 long radius as DF.29 draws them), copper (soldered) and PVC
+ * (solvent cement) are cut into spools. Tees and reducers keep DF.29's generic lengths unless the run is marked to draw them at
+ * the catalogue's (B16.9, steel). PEX is refused (`mep.sp.err.steel`): it is bent from the coil, not spooled.
  *
  * A run is spooled when its CadCraft_MepRun has SpoolMaxMm > 0. Its rules: SpoolMaxMm (the longest spool, centre-line length),
  * FieldWelds (JSON: mm along the run's drawn line from its first point, placed by the person) and Line (its line number, part of
@@ -23,13 +23,17 @@
  *   ductCutList(runs, layouts, pieceMm) → rows · ductCutListOf(w, pieceMm) · csvOf(rows)
  */
 import { steelWeightKgM, pipeSize } from './tables.js';
-import { readRuns, planLayout, sectionOf, runVertices, doubleKey } from '../mep-model.js';
+import { readRuns, planLayout, sectionOf, runVertices, doubleKey, runEnds, runLen } from '../mep-model.js';
 
 export const SPOOL_PSET = 'CadCraft_Spool';
 export const SPOOL_DEFAULT_MAX = 6000;
 export const DUCT_PIECE_DEFAULT = 1500;
 export const SYS_CODE = { cw: 'CW', hw: 'HW', hwr: 'HWR', san: 'SAN', vent: 'V', storm: 'ST', chw: 'CHW', hhw: 'HHW', cdw: 'CDW', gas: 'G', fire: 'FP' };
-export const spooled = (r) => r.kind === 'pipe' && r.mat === 'steel' && Number(r.spoolMax) > 0;
+/** Pipe made of rigid lengths and separate fittings (FX.1357: copper and PVC as well as steel; PEX is bent from the coil). */
+export const SPOOL_MATS = ['steel', 'copper', 'pvc'];
+export const spoolable = (r) => r.kind === 'pipe' && SPOOL_MATS.includes(r.mat);
+export const spooled = (r) => spoolable(r) && Number(r.spoolMax) > 0;
+const DENSITY = { copper: 8940, pvc: 1400 };   // kg/m3, for the straight pipe's weight (steel has its own figure in tables.js)
 export const spoolPrefix = (r) => (SYS_CODE[r.system] || 'P') + '-' + (String(r.line || '').trim() || '0');
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -52,10 +56,10 @@ function sOf(verts, p) {
 /** A part's two ends along the run and its own centre-line length. parts in run order (mepLayout). */
 export function partSpans(r, parts) {
   return parts.map((p) => {
-    const [a, b] = p.kind === 'bend' ? [p.p0, p.p1] : p.kind === 'tee' ? [sub(p.at, p.d.map((x) => x * p.m)), [p.at[0] + p.d[0] * p.m, p.at[1] + p.d[1] * p.m, p.at[2] + p.d[2] * p.m]] : [p.a, p.b];
+    const [a, b] = p.kind === 'bend' ? [p.p0, p.p1] : p.kind === 'tee' ? runEnds(p) : [p.a, p.b];
     let s0 = sOf(r.verts, a), s1 = sOf(r.verts, b);
     if (s1 < s0) [s0, s1] = [s1, s0];
-    const own = p.kind === 'bend' ? p.R * p.th : p.kind === 'tee' ? 2 * p.m : dist(p.a, p.b);
+    const own = p.kind === 'bend' ? p.R * p.th : p.kind === 'tee' ? runLen(p) : dist(p.a, p.b);
     return { s0, s1, len: own, kind: p.kind };
   });
 }
@@ -151,11 +155,11 @@ export function spoolSheet(r, sec, parts, spools, id) {
   const mine = sp.parts.map((i) => ({ i, part: parts[i] }));
   const cuts = [], fittings = new Map(), welds = [], lines = [];
   let n = 0;
-  const endOf = (part, e) => (part.kind === 'bend' ? (e ? part.p1 : part.p0) : part.kind === 'tee' ? (e ? [part.at[0] + part.d[0] * part.m, part.at[1] + part.d[1] * part.m, part.at[2] + part.d[2] * part.m] : sub(part.at, part.d.map((x) => x * part.m))) : (e ? part.b : part.a));
+  const endOf = (part, e) => (part.kind === 'bend' ? (e ? part.p1 : part.p0) : part.kind === 'tee' ? runEnds(part)[e ? 1 : 0] : (e ? part.b : part.a));
   for (const { part } of mine) {
     if (part.kind === 'segment') { cuts.push({ n: ++n, length: dist(part.a, part.b), a: part.a, b: part.b }); lines.push({ kind: 'pipe', pts: [part.a, part.b], n }); continue; }
     const key = part.kind === 'bend' ? 'bend:' + Math.round(part.th * 180 / Math.PI) : part.double ? 'tee2:' + part.branchSec.label + ':' + part.branchSec2.label + ':' + (part.form || '') : part.kind === 'tee' ? 'tee:' + part.branchSec?.label : part.kind === 'reducer' ? 'reducer:' + part.from.label + '×' + part.to.label : 'valve:' + part.valve.kind;   // i18n-ignore: keys
-    const f = fittings.get(key) || { kind: part.kind, angle: part.kind === 'bend' ? Math.round(part.th * 180 / Math.PI) : null, size: part.double ? sec.label + ' × ' + part.branchSec.label + ' × ' + part.branchSec2.label : part.kind === 'tee' ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label, valve: part.valve?.kind || null, ...(part.double ? { word: doubleKey(part.form, r.system) } : {}), qty: 0, generic: part.kind !== 'bend' };
+    const f = fittings.get(key) || { kind: part.kind, angle: part.kind === 'bend' ? Math.round(part.th * 180 / Math.PI) : null, size: part.double ? sec.label + ' × ' + part.branchSec.label + ' × ' + part.branchSec2.label : part.kind === 'tee' ? sec.label + ' × ' + part.branchSec.label : part.kind === 'reducer' ? part.from.label + ' × ' + part.to.label : sec.label, valve: part.valve?.kind || null, ...(part.double ? { word: doubleKey(part.form, r.system) } : {}), qty: 0, generic: part.kind !== 'bend' && part.fit?.by !== 'catalogue' };
     f.qty++; fittings.set(key, f);
     if (part.kind === 'bend') { const pts = []; for (let k = 0; k <= 8; k++) { const a = part.th * k / 8, c = Math.cos(a), s = Math.sin(a); pts.push([0, 1, 2].map((j) => part.center[j] + (-part.n[j] * c + part.d1[j] * s) * part.R)); } lines.push({ kind: 'bend', pts }); }
     else if (part.kind === 'tee') { const a = endOf(part, 0), b = endOf(part, 1); lines.push({ kind: 'tee', pts: [a, b] }, { kind: 'branch', pts: [part.at, [part.at[0] + part.bd[0] * part.mb, part.at[1] + part.bd[1] * part.mb, part.at[2] + part.bd[2] * part.mb]] }); if (part.double) lines.push({ kind: 'branch', pts: [part.at2, [0, 1, 2].map((j) => part.at2[j] + part.bd2[j] * part.mb2)] }); }
@@ -172,10 +176,10 @@ export function spoolSheet(r, sec, parts, spools, id) {
   for (const at of fieldEnds) welds.push({ n: 'FW' + (welds.filter((x) => x.kind === 'field').length + 1), kind: 'field', at, size: sec.label });
   // the bill of materials: pipe by size and schedule (cut lengths summed, steel weight), fittings by kind and size
   const pipeLen = cuts.reduce((s, c) => s + c.length, 0);
-  const kgm = p ? steelWeightKgM(p.od * 25.4, p.wall * 25.4) : null;
+  const kgm = !p ? null : r.mat === 'steel' ? steelWeightKgM(p.od * 25.4, p.wall * 25.4) : DENSITY[r.mat] * Math.PI / 4 * ((p.od * 25.4) ** 2 - (p.od * 25.4 - 2 * p.wall * 25.4) ** 2) / 1e6;
   const bom = [{ item: 'pipe', size: sec.label, sch: r.cls, qty: pipeLen, unit: 'mm', kg: kgm ? kgm * pipeLen / 1000 : null }];
   for (const f of fittings.values()) bom.push({ item: f.kind, ...(f.word ? { word: f.word } : {}), size: f.size, angle: f.angle, valve: f.valve, qty: f.qty, unit: 'ea', kg: null, generic: f.generic });
-  return { id, run: r.guid, system: r.system, size: r.size, sizeLabel: sec.label, sch: r.cls, od: sec.od, wall: sec.wall, index: sp.index, length: sp.length, s0: sp.s0, s1: sp.s1, cuts, fittings: [...fittings.values()], welds, bom, lines };
+  return { id, run: r.guid, system: r.system, ...(r.mat !== 'steel' ? { mat: r.mat } : {}), size: r.size, sizeLabel: sec.label, sch: r.cls, od: sec.od, wall: sec.wall, index: sp.index, length: sp.length, s0: sp.s0, s1: sp.s1, cuts, fittings: [...fittings.values()], welds, bom, lines };
 }
 
 const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

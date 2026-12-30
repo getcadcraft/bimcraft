@@ -49,7 +49,11 @@ export function transferablesOf(value, out = [], depth = 0) {
 
 function defaultMakeWorker(url) {
   if (typeof Worker !== 'function') throw poolError('no_workers', 'Workers are not available here');
-  return new Worker(url, { type: 'module' });
+  // MW.1159: a cross-origin isolated page (COEP require-corp) refuses a worker whose script has no COEP header of its own; a blob:
+  // stub that imports the script takes the page's isolation instead
+  if (!globalThis.crossOriginIsolated) return new Worker(url, { type: 'module' });
+  const stub = URL.createObjectURL(new Blob(['import ' + JSON.stringify(new URL(url, globalThis.location?.href).href) + ';\n'], { type: 'text/javascript' }));
+  try { return new Worker(stub, { type: 'module' }); } finally { setTimeout(() => URL.revokeObjectURL(stub), 60000); }
 }
 
 export function createPool({ workerUrl, size = 1, shared = false, makeWorker = defaultMakeWorker, graceMs = 250 } = {}) {

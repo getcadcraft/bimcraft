@@ -13,7 +13,8 @@
  * Nothing upstream is ever smaller than what follows it. The main is routed at its biggest size, so every piece keeps the
  * clearance that size had.
  *
- *   routeNetwork({ source, terminals, obstacles, sizeFor, clearance?, bendRadius?, levels?, bendCost?, climbCost?, maxNodes?, tries? })
+ *   routeNetwork({ source, terminals, obstacles, sizeFor, clearance?, bendRadius?, levels?, bendCost?, climbCost?, maxNodes?, tries?,
+ *                   runs?: 'grid'|'grid45', turns?: 'one90'|'two45', elbowRadius?(sec), straight?(sec), teeRoom?(branchSec, mainSec) → {before, after} })
  *     source    { p: [x, y, z] mm, out: unit axis vector, section? }        section = { shape: 'rect'|'round'|'oval', w, h } mm
  *     terminals [{ id, p, out, flow, section? }]   flow in the host's unit (only sums and the sizing rule use it)
  *     obstacles [{ min, max, id? }]                 boxes in the same frame (mm)
@@ -31,7 +32,8 @@
  * straight leg of the main has room for the tee).
  * Notes: 'reducer-skipped' (a smaller size had no room past its tee; the bigger size carries on, which is safe).
  */
-import { zoneLengths, route, legsOf, lengthOf, hitsObstacle } from './route.js';
+import { zoneLengths, route, legsOf, lengthOf, hitsObstacle, zoneCostFn } from './route.js';
+import { shaped, shapeLine, isDiagonal, segDistance } from './bearings.js';
 
 export const sectionMax = (s) => Math.max(Number(s.w) || 0, Number(s.h) || Number(s.w) || 0);
 export const bendRadiusOf = (s) => (s.shape === 'round' ? 1.5 * s.w : sectionMax(s));
@@ -68,6 +70,8 @@ export function selfOverlaps(points, tol = 1) {
   const L = legsOf(points);
   for (let i = 0; i < L.length; i++) for (let j = i + 2; j < L.length; j++) {
     const a = L[i], b = L[j];
+    // a 45 degree leg is judged along its real line, not by its box
+    if (a.axis === 'd' || b.axis === 'd') { if (segDistance(a.a, a.b, b.a, b.b) <= tol) return true; continue; }
     // the two legs' boxes overlap by more than tol on the axes they run along, and meet on the others
     const lo = (l, k) => Math.min(l.a[k], l.b[k]), hi = (l, k) => Math.max(l.a[k], l.b[k]);
     if ([0, 1, 2].every((k) => Math.min(hi(a, k), hi(b, k)) - Math.max(lo(a, k), lo(b, k)) >= -tol)) return true;
@@ -110,7 +114,7 @@ export function routeNetwork(opt) {
   const main = { role: 'main', points: rMain.points, terminal: first.id, routeSection: mainSec, leads: [R(mainSec) + 50, R(mainSec) + 50] };
   const paths = [main];
   const tees = [];   // { branch (path index), s (along the main), leg, at, sec (branch), m }
-  const mainLegs = legsOf(main.points);
+  let mainLegs = legsOf(main.points);
   const legStart = []; { let acc = 0; for (const l of mainLegs) { legStart.push(acc); acc += l.len; } }
 
   // ---- 2. every other terminal onto the main ----
@@ -191,6 +195,36 @@ export function routeNetwork(opt) {
     tees.push({ branch: paths.length - 1, s: best.c.s, leg: best.c.li, at: best.c.P, sec: bs, m, flow: Number(t.flow), ...(best.c.pair ? { paired: true } : {}) });
   }
 
+  // ---- 2b. the allowed directions and the way turns are made (bearings.js): the tees stay where they are ----
+  const unsplit = [];
+  if (shaped(opt)) {
+    const radius = typeof opt.elbowRadius === 'function' ? opt.elbowRadius : R;
+    const straight = typeof opt.straight === 'function' ? opt.straight : (s) => Math.max(50, sectionMax(s));
+    const sorted = tees.slice().sort((a, b) => a.s - b.s);
+    let left = terms.reduce((n, t) => n + Number(t.flow), 0);
+    const holds = sorted.map((x) => {
+      left -= x.flow;
+      const smaller = opt.sizeFor(left), Lr = !sameSec(smaller, mainSec) && fits(smaller, mainSec) ? reducerLen(mainSec, smaller, pipe) : 0;
+      const extra = opt.teeRoom ? opt.teeRoom(x.sec, mainSec) : null;
+      return { p: x.at, before: Math.max(x.m + 50, extra?.before || 0), after: Math.max(x.m + (Lr ? Lr + 100 + R(mainSec) : 50), extra?.after || 0) };
+    });
+    const zoneCost = zoneCostFn(opt.zones);
+    paths.forEach((p, pi) => {
+      const sec = p.routeSection, self = sectionMax(sec) / 2;
+      const others = paths.flatMap((q, qi) => (qi === pi ? [] : legsOf(q.points).map((l) => ({ a: l.a, b: l.b, r: sectionMax(q.routeSection) / 2 }))));
+      const r = shapeLine(p.points, { runs: opt.runs, turns: opt.turns, radius: radius(sec), straight: straight(sec), half: clearOf(sec), self, gap: clear, obstacles, others, leads: p.leads, holds: pi ? [] : holds, zoneCost });
+      p.points = r.points;
+      unsplit.push(...r.unsplit);
+    });
+    mainLegs = legsOf(main.points);
+    legStart.length = 0; { let acc = 0; for (const l of mainLegs) { legStart.push(acc); acc += l.len; } }
+    for (const x of tees) {
+      const li = mainLegs.findIndex((l) => segDistance(x.at, x.at, l.a, l.b) < 0.5);
+      if (li < 0) continue;
+      x.leg = li; x.s = legStart[li] + Math.hypot(...x.at.map((v, k) => v - mainLegs[li].a[k]));
+    }
+  }
+
   // ---- 3. the main in pieces, sized by what it still carries ----
   tees.sort((a, b) => a.s - b.s);
   const reached = paths.map((p) => terms.find((t) => t.id === p.terminal));
@@ -244,7 +278,7 @@ export function routeNetwork(opt) {
     return hitsObstacle(p.points, obstacles.filter((o) => !ends.some((q) => inBox(q, grown(o)))), c);
   });
   const all = paths.map((p) => legsOf(p.points));
-  return { ok: true, runs, paths, tees: tees.map((x) => ({ branch: x.branch, at: x.at, leg: x.leg })), length: all.flat().reduce((n, l) => n + l.len, 0),
+  return { ok: true, ...(shaped(opt) ? { unsplit } : {}), runs, paths, tees: tees.map((x) => ({ branch: x.branch, at: x.at, leg: x.leg })), length: all.flat().reduce((n, l) => n + l.len, 0),
     bends: all.reduce((n, l) => n + Math.max(0, l.length - 1), 0), failed, notes: [...new Set(notes)], clash,
     // 0.14 MW.352: with zones, the level meters below the ceiling / below head height / outside, over every path (mm)
     ...(Array.isArray(opt.zones) && opt.zones.length ? { lengths: paths.reduce((a, p) => { const z = zoneLengths(p.points, opt.zones, p.leads); for (const k in a) a[k] += z[k]; return a; }, { total: 0, belowCeiling: 0, belowHead: 0, outside: 0 }) } : {}) };

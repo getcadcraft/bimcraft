@@ -12,7 +12,7 @@
  *   distance(a, b) / ifcDelta(a, b)          metres; the difference in IFC axes [ΔX, ΔY, ΔZ] (viewer is Y up: IFC Y = −z)
  *   fmtLength(m) / fmtArea(m2)               "3.25 m", "1.20 m²"
  */
-import { runEdges } from './ifc-vis.js';
+import { runEdges, weldIds } from './ifc-vis.js';
 import { fmtLen, fmtArea as fmtModelArea, getDisplayUnits } from './model-units.js';
 import { cross3 as cross, dot3 as dot, len3 as len, sub3 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -27,42 +27,30 @@ export function runOf(batch, key) {
 
 // PERF.81: faceRegion used to rebuild a string-keyed edge Map of the WHOLE element on every call, and Measure calls it on every
 // pointer move (2.2 s a move at the 95th percentile on a 23 MB IFC). The edge table now depends only on the batch and the
-// element, so it is built once per element (numeric keys over quantised vertex ids) and the answer is kept per seed triangle.
+// element, so it is built once per element and the answer is kept per seed triangle. The table is typed arrays (no strings,
+// no array per edge): the first visit to a large element was one long task (2.6 s on that file).
 // Same triangles, same order, same area as before (faceRegionSlow below is the old code, kept for the test).
-const ADJ = new WeakMap();   // batch -> { P, I, runs: Map(run -> { id, byEdge, K, out: Map(seed|tol -> result) }) }
+const ADJ = new WeakMap();   // batch -> { P, I, runs: Map(run -> { tv, t0, start, other, tris, out: Map(seed|tol -> result) }) }
 function adjacency(batch, r) {
   const P = batch.positions, I = batch.indices, E = batch.elems;
   let b = ADJ.get(batch);
   if (!b || b.P !== P || b.I !== I) { b = { P, I, runs: new Map() }; ADJ.set(batch, b); }
   let a = b.runs.get(r);
   if (a) return a;
-  const t0 = E.t0[r], tEnd = t0 + E.tn[r];
-  // one id per distinct quantised position (the old code made a string per triangle corner: 3 per triangle)
-  const ids = new Map(), idOf = new Map();
-  const vid = (i) => {
-    let v = idOf.get(i);
-    if (v === undefined) {
-      const k = Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4);
-      v = ids.get(k);
-      if (v === undefined) { v = ids.size; ids.set(k, v); }
-      idOf.set(i, v);
-    }
-    return v;
-  };
-  const tv = new Int32Array((tEnd - t0) * 3);
-  for (let t = t0; t < tEnd; t++) for (let j = 0; j < 3; j++) tv[(t - t0) * 3 + j] = vid(I[t * 3 + j]);
-  const K = ids.size + 1;
-  const byEdge = new Map();
-  for (let t = t0; t < tEnd; t++) {
-    for (let j = 0; j < 3; j++) {
-      const x = tv[(t - t0) * 3 + j], y = tv[(t - t0) * 3 + (j + 1) % 3];
-      if (x === y) continue;
-      const key = x < y ? x * K + y : y * K + x;
-      const l = byEdge.get(key);
-      if (l) l.push(t); else byEdge.set(key, [t]);
-    }
+  const t0 = E.t0[r], tn = E.tn[r];
+  const { ids: tv, count } = weldIds(P, I, t0, tn);
+  // the triangles on each edge, filed under its lower vertex: start[v] … start[v + 1] hold (higher vertex, triangle), triangles ascending
+  const start = new Int32Array(count + 1);
+  for (let c = 0; c < tn * 3; c++) { const x = tv[c], y = tv[c - (c % 3) + (c + 1) % 3]; if (x !== y) start[(x < y ? x : y) + 1]++; }
+  for (let v = 0; v < count; v++) start[v + 1] += start[v];
+  const next = start.slice(0, count), other = new Int32Array(start[count]), tris = new Int32Array(start[count]);
+  for (let c = 0; c < tn * 3; c++) {
+    const x = tv[c], y = tv[c - (c % 3) + (c + 1) % 3];
+    if (x === y) continue;
+    const at = next[x < y ? x : y]++;
+    other[at] = x < y ? y : x; tris[at] = t0 + ((c / 3) | 0);
   }
-  a = { tv, t0, K, byEdge, out: new Map() };
+  a = { tv, t0, start, other, tris, out: new Map() };
   b.runs.set(r, a);
   return a;
 }
@@ -76,27 +64,46 @@ export function faceRegion(batch, r, seedTri, tolDeg = 1) {
   if (hit) return { area: hit.area, tris: hit.tris.slice(), normal: hit.normal.slice() };
   const P = batch.positions, I = batch.indices;
   const v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
-  const tri = (t) => [v(I[t * 3]), v(I[t * 3 + 1]), v(I[t * 3 + 2])];
-  const nrm = (t) => { const [a, b, c] = tri(t); const n = cross(sub(b, a), sub(c, a)); const l = len(n); return { n: l ? [n[0] / l, n[1] / l, n[2] / l] : [0, 0, 0], area: l / 2 }; };
-  const seed = nrm(seedTri);
-  if (!seed.area) return { area: 0, tris: [], normal: seed.n };
-  const cos = Math.cos(tolDeg * Math.PI / 180), d0 = dot(seed.n, tri(seedTri)[0]);
-  const span = len(sub(v(I[t0 * 3]), v(I[(tEnd - 1) * 3]))) + 1;
-  const flat = (t) => { const x = nrm(t); return x.area > 0 && dot(x.n, seed.n) >= cos && tri(t).every((p) => Math.abs(dot(seed.n, p) - d0) <= 1e-4 * span + 1e-6); };
-  const out = new Set([seedTri]), todo = [seedTri], { tv, K, byEdge } = A;
+  const s0 = v(I[seedTri * 3]), sn = cross(sub(v(I[seedTri * 3 + 1]), s0), sub(v(I[seedTri * 3 + 2]), s0)), sl = len(sn);
+  const [nx, ny, nz] = sl ? [sn[0] / sl, sn[1] / sl, sn[2] / sl] : [0, 0, 0];
+  if (!(sl / 2)) return { area: 0, tris: [], normal: [nx, ny, nz] };
+  const cos = Math.cos(tolDeg * Math.PI / 180), d0 = nx * s0[0] + ny * s0[1] + nz * s0[2];
+  const span = len(sub(v(I[t0 * 3]), v(I[(tEnd - 1) * 3]))) + 1, eps = 1e-4 * span + 1e-6;
+  // no array is made per triangle: a large flat face is hundreds of thousands of them
+  let l = 0, ux = 0, uy = 0, uz = 0;
+  const normal = (t) => {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const ax = P[b] - P[a], ay = P[b + 1] - P[a + 1], az = P[b + 2] - P[a + 2], bx = P[c] - P[a], by = P[c + 1] - P[a + 1], bz = P[c + 2] - P[a + 2];
+    ux = ay * bz - az * by; uy = az * bx - ax * bz; uz = ax * by - ay * bx; l = Math.hypot(ux, uy, uz);
+  };
+  const flat = (t) => {
+    normal(t);
+    if (!(l / 2 > 0) || !((ux / l) * nx + (uy / l) * ny + (uz / l) * nz >= cos)) return false;
+    for (let k = 0; k < 3; k++) { const i = I[t * 3 + k] * 3; if (!(Math.abs(nx * P[i] + ny * P[i + 1] + nz * P[i + 2] - d0) <= eps)) return false; }
+    return true;
+  };
+  const { tv, start, other, tris } = A;
+  const seen = new Uint8Array(tEnd - t0), out = [seedTri], todo = [seedTri];
+  seen[seedTri - t0] = 1;
   let area = 0;
   while (todo.length) {
     const t = todo.pop();
-    area += nrm(t).area;
+    normal(t);
+    area += l / 2;
     for (let j = 0; j < 3; j++) {
       const x = tv[(t - t0) * 3 + j], y = tv[(t - t0) * 3 + (j + 1) % 3];
-      for (const u of byEdge.get(x < y ? x * K + y : y * K + x) || []) if (!out.has(u) && flat(u)) { out.add(u); todo.push(u); }
+      if (x === y) continue;
+      const lo = x < y ? x : y, hi = x < y ? y : x;
+      for (let i = start[lo], end = start[lo + 1]; i < end; i++) {
+        const u = tris[i];
+        if (other[i] === hi && !seen[u - t0] && flat(u)) { seen[u - t0] = 1; out.push(u); todo.push(u); }
+      }
     }
   }
-  const res = { area, tris: [...out], normal: seed.n };
+  const res = { area, tris: out, normal: [nx, ny, nz] };
   if (A.out.size > 256) A.out.clear();
   A.out.set(ck, res);
-  return { area, tris: res.tris.slice(), normal: seed.n.slice() };
+  return { area, tris: out.slice(), normal: [nx, ny, nz] };
 }
 
 /** The code before PERF.81, kept as the reference the test compares against. */
@@ -193,4 +200,6 @@ export const ifcDelta = (a, b) => [b[0] - a[0], -(b[2] - a[2]), b[1] - a[1]];
 const trim = (v, d) => v.toFixed(d).replace(/\.?0+$/, '') || '0';
 export const fmtLength = (m) => fmtLen(m * 1000, getDisplayUnits(), { unit: true });
 export const fmtArea = (m2) => fmtModelArea(m2 * 1e6, getDisplayUnits());
+/** MW.1733: a volume in m³, or ft³ when the display unit is feet or inches. */
+export const fmtVolume = (m3) => (['mm', 'cm', 'm'].includes(getDisplayUnits()) ? trim(m3, 3) + ' m³' : trim(m3 / 0.3048 ** 3, 2) + ' ft³');   // i18n-ignore: unit symbols
 export { trim };

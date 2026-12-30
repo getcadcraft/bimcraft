@@ -32,10 +32,11 @@ export function mountMapsWire(ctx) {
     if (b.hasAttribute('data-measure-crs')) { guard(openModelCrs); return; }
     if (b.hasAttribute('data-measure-georef')) { guard(openMapOrigin); return; }
     if (b.hasAttribute('data-measure-ortho')) { ST.measOrtho = !ST.measOrtho; syncMeasureBar(); status(t(ST.measOrtho ? 'measure.ortho.on' : 'measure.ortho.off')); }
-    else if (b.dataset.measureMode) { ST.meas.mode = b.dataset.measureMode; ST.meas.a = null; syncMeasureBar(); redrawMeasure(); if (ST.meas.mode === 'point') status(t('geo.start')); }
-    else if (b.hasAttribute('data-measure-clear')) { ST.meas.items = []; ST.meas.a = null; syncMeasureBar(); redrawMeasure(); status(t('measure.cleared')); }
+    else if (b.dataset.measureMode) { ST.meas.mode = b.dataset.measureMode; ST.meas.a = null; syncMeasureBar(); redrawMeasure(); if (ST.meas.mode === 'point') status(t('geo.start')); else if (['faces', 'volume', 'radius'].includes(ST.meas.mode)) status(t('measure.start.' + ST.meas.mode)); }
+    else if (b.hasAttribute('data-measure-clear')) { if (ST.mlist?.clearAll()) { ST.meas.a = null; syncMeasureBar(); redrawMeasure(); status(t('measure.cleared')); } }   // MW.1702: the list is what is cleared (it asks first when it is long)
+    else if (b.hasAttribute('data-measure-list')) ST.mlist?.toggle();
     else if (b.hasAttribute('data-measure-done')) { measureOff(); status(t('measure.ended')); }
   });
-  window.bimcraftMeasure = { on: measureOn, off: measureOff, state: () => ST.meas && { mode: ST.meas.mode, a: ST.meas.a, items: ST.meas.items.map((i) => ({ kind: i.kind, value: i.value, delta: i.delta, text: i.text, a: i.a, lonlat: i.geo?.lonlat || null })) },
+  window.bimcraftMeasure = { on: measureOn, off: measureOff, state: () => ST.meas && { mode: ST.meas.mode, a: ST.meas.a, items: ST.meas.items.map((i) => ({ id: i.id, kind: i.kind, value: i.value, delta: i.delta, text: i.text, a: i.a, lonlat: i.geo?.lonlat || null })) },
     fileOf: (pt, key) => { const ent = entryOf(key) || cur(); return viewerToFile(pt, ST.viewer.modelMatrix(ent.mi), [...ent.ifc.api.GetCoordinationMatrix(ent.model.modelID)], readGeoref(ent.ifc.api, ent.model.modelID)?.fileUnitM ?? 0.001); } };   // for tests
 }

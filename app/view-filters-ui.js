@@ -92,6 +92,8 @@ export function mountViewFilters(modelUi) {
     try {
       const v = A.host.viewer?.();
       if (!v || !v.setFilters) return;
+      // FX.1315: with a rule on and a large model not read yet, the timer below applies them once it is
+      if (window.bimcraftColor?.warm && rules('3d').rules.some((x) => x.on !== false) && !window.bimcraftColor.warm()) return;
       const r = resolved('3d');
       const sig = r ? [...r.colorOf].join(';') + '|' + [...r.hidden].join(',') : '';
       if (sig === R.threeSig && v === R.threeViewer) return;
@@ -200,8 +202,8 @@ export function mountViewFilters(modelUi) {
   A = modelUi.extend({
     refresh() { R.seen = A.S.data; read(); syncThree(); tell(); },
   });
-  // the 3D view takes its filters again after a model opens or the viewer is rebuilt
-  setInterval(() => { try { const ix = window.bimcraftColor?.index?.(); if (ix) syncThree(); } catch (e) { /* no model yet */ } }, 1500);
+  // the 3D view takes its filters again after a model opens or the viewer is rebuilt (a large model's index is read in slices: syncThree)
+  setInterval(() => { try { syncThree(); } catch (e) { /* no model yet */ } }, 1500);   // the property index is built only when a rule needs it (MW.962)
   window.bimcraftViewFilters = { rules, resolved, overlay, hiddenGuids, hiddenKeys, set, panel, saveInTemplate, follow3d, syncThree, host, state: R, tplKey };
   return A;
 }

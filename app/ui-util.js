@@ -23,6 +23,21 @@ export function bytes(n) {
   return (n / 1073741824).toFixed(2) + ' GB';
 }
 
+/** Rounds of follow-up jobs. `round(apart)` → follow(job): with `apart` each job gets a task of its own (the page breathes
+ *  between them), else it runs at once. A new round drops what is left of the one before: it asks for the same work again. */
+export function followRounds() {
+  let current = null;
+  return (apart) => {
+    const jobs = current = [];
+    const next = () => setTimeout(() => {
+      if (current !== jobs) return;
+      try { jobs.shift()(); } catch (e) { console.error(e); }
+      if (jobs.length) next();
+    }, 0);
+    return (job) => { if (!apart) job(); else if (jobs.push(job) === 1) next(); };
+  };
+}
+
 export function num(n) { return Number(n).toLocaleString('en-US'); }
 
 export function day(ms) {

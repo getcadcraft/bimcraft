@@ -61,4 +61,18 @@ ok(sum(r[1]) === 10000, 'concave stronger loop not used');
 // speed: 400 faces
 const many = Array.from({ length: 400 }, (_, i) => ({ element: i, category: i % 2 ? 'wall' : 'floor', loops: [rect(i * 1000, 0, i * 1000 + 500, 500)] }));
 const t0 = Date.now(); resolveCuts(many); ok(Date.now() - t0 < 1500, '400 separate faces fast');
+// MW.1531: a join's order overrides the numbers for that pair; one material, no line between
+{
+  const cuts = [{ key: 1, cls: 'IfcWall', loops: [rect(0, 0, 300, 3000)] }, { key: 2, cls: 'IfcSlab', loops: [rect(-1000, 1000, 1300, 1200)] }];
+  const area = (c) => c.loops.reduce((a, l) => a + Math.abs(l.reduce((q, p, i) => { const n = l[(i + 1) % l.length]; return q + p[0] * n[1] - n[0] * p[1]; }, 0) / 2), 0);
+  let v = resolveViewCuts(cuts, { joins: [{ win: 1, lose: 2, same: false }] });
+  ok(Math.abs(area(v[0]) - 900000) < 1e-3 && Math.abs(area(v[1]) - 2000 * 200) < 1e-3, 'join: the weaker wall is whole and the slab stops at it');
+  v = resolveViewCuts(cuts, { use: false, joins: [{ win: 2, lose: 1, same: false }] });
+  ok(Math.abs(area(v[0]) - 300 * 2800) < 1e-3 && v[0].loops.length === 2, 'join with priorities off: the wall stops under and over the slab');
+  v = resolveViewCuts(cuts, { joins: [{ win: 2, lose: 1, same: true }] });
+  ok(v[0].loops.length === 0 && v[1].loops.length === 1 && Math.abs(area(v[1]) - (900000 + 2000 * 200)) < 1e-3, 'join of one material: one outline', v[1].loops);
+  const L = [[0, 0], [100, 0], [100, 100], [50, 100], [50, 50], [0, 50]];
+  v = resolveViewCuts([{ key: 'a', cls: 'IfcWall', loops: [rect(0, 0, 100, 100)] }, { key: 'b', cls: 'IfcColumn', loops: [L] }], { joins: [{ win: 'b', lose: 'a', same: false }] });
+  ok(Math.abs(area(v[0]) - 2500) < 1e-3 && v[0].loops.length === 1, 'join: a winner that is not convex cuts');
+}
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

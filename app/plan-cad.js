@@ -26,14 +26,16 @@
  * Not written: pictures, the white masks under door and window symbols (a CAD file has no "white"), a crop region's clip (the
  * whole view is written), the sheets' title blocks and schedules (the set PDF has them).
  */
-import { turnScene, northArrow, normDeg, turnedSize } from './plan-turn.js';   // MW.246, MW.669
+import { turnScene, northArrow, normDeg, turnedSize, turnPt } from './plan-turn.js';   // MW.246, MW.669
 import { headItems, gridEnds, gapSegments, PATTERNS } from './anno-heads.js';   // MW.698
+import { placeGridHeads } from './grid-head-jog.js';   // MW.1248
 import { writeDwg } from './dwg/write.js';
 import { modelDxf } from './plan-dxf.js';
 import { layerPrimitives, colorRgb } from './wall-plan-graphics.js';
 import { linkLayerName } from './link-look.js';   // MW.622
 import { cutFaceItems } from './wall-section-graphics.js';
 import { noteItems } from './comforts-views.js';
+import { calloutItems } from './res-sheets.js';   // MW.1486
 import { penDash, penHex } from './pen-colors.js';
 import { PHASE_PLAN } from './phase-pens.js';
 import { phaseSceneOf } from './phase-scene.js';   // 0.15 MW.548: DWG of a phase view, the other phases pale
@@ -46,6 +48,7 @@ import { outsideMasks } from './drafting.js';   // MW.236
 import { clipCadEntities } from './cad-clip.js';   // MW.656
 import { applySetup, moveEntity } from './export-setups.js';   // MW.658, MW.707
 import { patScale } from './hatch-patterns.js';
+import { activeEnds, endShape, dashFor, hasDash } from './dim-ends.js';   // MW.1687
 
 /** The formats offered: key → { version (DWG), label, ext }. 'dwg' is the default. */
 export const CAD_FORMATS = {
@@ -101,6 +104,18 @@ const rgbInt = ([r, g, b]) => (Math.round(r * 255) << 16) | (Math.round(g * 255)
 const hexInt = (s) => (/^#[0-9a-f]{6}$/i.test(String(s)) ? parseInt(String(s).slice(1), 16) : null);
 const lwOf = (mm) => Math.max(0, Math.round(mm * 100));
 const TITLE_GAP = 12;   // paper mm under a view for its title in a set
+
+/** MW.1687: the dimension style's end: a tick is DIMTSZ; an arrow or dot is its size (DIMASZ) and the end block (DIMBLK). */
+const END_BLOCK = { arrow: '_CLOSEDFILLED', open: '_OPEN', dot: '_DOT' };
+const endVars = (e) => (e.kind === 'tick' ? { DIMASZ: e.size, DIMTSZ: e.size } : { DIMASZ: e.size, DIMTSZ: 0, DIMBLK: END_BLOCK[e.kind] });
+/** The end block, one unit long with its tip (or centre) at the origin and its body toward -x, as a dimension style's arrow is. */
+function endBlocks(e) {
+  if (e.kind === 'tick') return [];
+  const own = { layer: '0', color: { index: 0 }, lineweight: -2 }, v = (x, y) => ({ x, y, z: 0 });
+  const solid = (pts) => ({ ...own, type: 'HATCH', solid: true, pattern: 'SOLID', style: 0, patternType: 1, loops: [{ flags: 1, polyline: { vertices: pts.map(([x, y]) => ({ x, y })), closed: true } }] });
+  const sh = endShape(e.kind, 1, [0, 0], [-1, 0], [0, 1], 1, 1);
+  return [{ name: END_BLOCK[e.kind], base: v(0, 0), entities: [...sh.lines.map(([p, q]) => ({ ...own, type: 'LINE', start: v(...p), end: v(...q) })), ...sh.fills.map(solid)] }];
+}
 
 /** The model being built: entities in drawing units (mm, or inches when `units` is feet and inches), layers, linetypes, *D blocks. */
 class CadOut {
@@ -235,8 +250,12 @@ class CadOut {
       const dir = [(q[0] - src[0]) / d, (q[1] - src[1]) / d], gap = Math.min(mm(0.8), d / 2);
       L2([src[0] + dir[0] * gap, src[1] + dir[1] * gap], [q[0] + dir[0] * mm(1.5), q[1] + dir[1] * mm(1.5)]);
     }
-    const tk = [(u[0] - n[0]) * mm(1), (u[1] - n[1]) * mm(1)];
-    for (const q of [A, B]) L2([q[0] - tk[0], q[1] - tk[1]], [q[0] + tk[0], q[1] + tk[1]]);
+    const ends = activeEnds();   // MW.1687: the project's dimension end; filled ones are solid hatches in the *D block
+    for (const [i, q] of [A, B].entries()) {
+      const sh = endShape(ends.kind, ends.size, q, u, n, i ? -1 : 1, this.view);
+      for (const l of sh.lines) L2(l[0], l[1]);
+      for (const poly of sh.fills) be.push(this.solid([poly], own));
+    }
     let rot = Math.atan2(u[1], u[0]);
     if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2) rot += Math.PI;
     const up = [-Math.sin(rot), Math.cos(rot)], mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
@@ -247,6 +266,11 @@ class CadOut {
     if (alt) this.altUnits.add(alt);
     this.push({ ...this.base(layer, o), type: 'DIMENSION', dimType: 1, flags: 1 | 32 | 128, block: name, style: alt ? 'Standard-alt-' + alt : 'Standard', attach: 5,
       defPoint: this.pt(B), textMid: this.pt(middle), xline1: this.pt(a), xline2: this.pt(b), measurement: L * this.u, text: label, textRotation: rot });
+  }
+  /** A solid hatch as a block entity (MW.1687). */
+  solid(loops, own) {
+    return { ...own, type: 'HATCH', solid: true, pattern: 'SOLID', style: 0, patternType: 1,
+      loops: loops.map((l) => ({ flags: 1, polyline: { vertices: l.map((q) => { const v = this.pt(q); return { x: v.x, y: v.y }; }), closed: true } })) };
   }
   /** a sheet item (res-sheets.js: line / fill / text in paper mm, P = p → p / ratio) → entities on `layer` (text on `textLayer`) */
   item(it, layer, textLayer = layer) {
@@ -278,7 +302,7 @@ class CadOut {
     })];
     const R = this.ratio * this.u;
     const ok = Number.isFinite(this.bb.x0);
-    const dimVars = { DIMSCALE: R, DIMTXT: annoMm('dimension'), DIMASZ: 1, DIMTSZ: 1, DIMEXO: 0.8, DIMEXE: 1.5, DIMGAP: 0.8, DIMTAD: 1, DIMTIH: 0, DIMTOH: 0, DIMLUNIT: this.metric ? 2 : 4, DIMDEC: this.metric ? 0 : 4, DIMZIN: this.metric ? 8 : 3 };
+    const dimVars = { DIMSCALE: R, DIMTXT: annoMm('dimension'), ...endVars(activeEnds()), DIMEXO: 0.8, DIMEXE: 1.5, DIMGAP: 0.8, DIMTAD: 1, DIMTIH: 0, DIMTOH: 0, DIMLUNIT: this.metric ? 2 : 4, DIMDEC: this.metric ? 0 : 4, DIMZIN: this.metric ? 8 : 3 };
     return {
       version: 'AC1032', codepage: 'ANSI_1252',
       header: {
@@ -291,7 +315,7 @@ class CadOut {
         styles: [{ name: 'Standard', font: 'arial.ttf', height: 0, widthFactor: 1 }, { name: 'Bold', font: 'arialbd.ttf', height: 0, widthFactor: 1 }],
         dimstyles: [{ name: 'Standard', vars: dimVars }, ...[...this.altUnits].sort().map((alt) => ({ name: 'Standard-alt-' + alt, vars: { ...dimVars, ...altStyleVars(alt, 1 / this.u) } }))],
       },
-      blocks: [{ name: '*Model_Space', entities: this.ents }, { name: '*Paper_Space', entities: [] }, ...this.blocks],
+      blocks: [{ name: '*Model_Space', entities: this.ents }, { name: '*Paper_Space', entities: [] }, ...this.blocks, ...endBlocks(activeEnds())],
       layouts: [], objects: [],
       report: { counts: this.counts },
     };
@@ -300,7 +324,7 @@ class CadOut {
 
 /** MW.698: a grid line on A-GRID; a grid type gives it its own pattern, color and middle gap. */
 function gridLine(out, a, b, style) {
-  if (!style) return out.line(a, b, 'A-GRID');
+  if (!style) return out.line(a, b, 'A-GRID', hasDash('grid') ? { dash: dashFor('grid') } : undefined);   // MW.1687
   const dash = PATTERNS[style.pattern], color = hexInt(style.color);
   for (const [p, q] of gapSegments(a, b, style.gap * out.view)) {
     out.line(p, q, 'A-GRID', { dash, rgb: color });
@@ -355,13 +379,18 @@ function drawPlan(out, scene, { kindOf = null } = {}) {
 function drawPlanAll(out, sc, kindOf) {
   const pen = (p, w0) => (p ? { lw: p.w ? penMm(p.w) : w0, rgb: p.color ? rgbInt(penRgb(p.color)) : null, dash: penDash(p.dash) } : { lw: w0 });
   if (sc.underlay?.segs?.length) out.segs(sc.underlay.segs, 'A-UNDR', { lw: 0.13 });
-  for (const x of sc.grids || []) gridLine(out, x.a, x.b, x.style);
+  const gridAt = placeGridHeads(sc.grids, out.view, { radius: 3.5 * annoK('grid'), crop: sc.crop || null });   // MW.1248: out.view = plan mm per paper mm
+  for (const [i, x] of (sc.grids || []).entries()) {
+    const at = gridAt[i];
+    gridLine(out, at.a, at.b, x.style);
+    for (const [p, q] of [[at.a, at.start], [at.b, at.end]]) if (q) gridLine(out, p, q, x.style && { ...x.style, gap: 0 });
+  }
   if (sc.sunShadow?.pieces?.length) { const g = Math.round(255 * (1 - sc.sunShadow.tone / 100)); for (const loops of sc.sunShadow.merged ? [sc.sunShadow.pieces] : sc.sunShadow.pieces.map((pc) => [pc])) out.hatch(loops, 'A-SUNS', { rgb: (g << 16) | (g << 8) | g }); }   // MW.320: the shadow as a solid hatch on its own layer (its outlines with their holes), under the walls
   for (const b of sc.below || []) {   // MW.622: a linked model is on layers of its own, with its look's weights and colors
     if (b.link) out.segs(b.segs, linkLayerName(b.link.name, b.link.kind), { lw: b.ll?.mm ?? 0.13, rgb: b.ll?.pale ? 0xbfbfbf : /^#[0-9a-f]{6}$/i.test(b.ll?.color || '') ? parseInt(b.ll.color.slice(1), 16) : null });
     else out.segs(b.segs, 'A-BELOW');
   }
-  for (const b of sc.above || []) out.segs(b.segs, 'A-ABOVE');
+  for (const b of sc.above || []) out.segs(b.segs, 'A-ABOVE', hasDash('above') ? { dash: dashFor('above') } : undefined);
   for (const c of sc.cut || []) {
     if (c.loops?.length) out.hatch(c.loops.map((l) => { const p = []; for (let i = 0; i + 1 < l.length; i += 2) p.push([l[i], l[i + 1]]); return p; }), 'A-CUT-PATT', { rgb: grayRgb(0.75) });
     out.segs(c.segs, 'A-CUT', c.pen ? pen(c.pen, 0.25) : {});
@@ -379,23 +408,24 @@ function drawPlanAll(out, sc, kindOf) {
       if (!w.layers) out.hatch([p], 'A-WALL-PATT', { rgb: grayRgb(0.55) });
       if (!sc.wallEdges) out.poly(p, true, 'A-WALL');
     }
+    for (const p of w.joinFill || []) if (!w.layers) out.hatch([p], 'A-WALL-PATT', { rgb: grayRgb(0.55) });   // MW.1531: a joined element of the wall's material
   }
   for (const p of sc.wallEdges || []) out.poly(p, p.length > 2, 'A-WALL');
   for (const w of sc.walls || []) {
     const ph = w.phase && PHASE_PLAN[w.phase];
-    if (ph) for (const p of w.pieces || [w.poly]) if (p?.length) out.poly(p, true, 'A-WALL-PHAS', { lw: ph.mm, dash: ph.mmDash, rgb: rgbInt(ph.rgb) });
+    if (ph) for (const p of w.pieces || [w.poly]) if (p?.length) out.poly(p, true, 'A-WALL-PHAS', { lw: ph.mm, dash: ph.mmDash && dashFor('demolish', ph.mmDash), rgb: rgbInt(ph.rgb) });
     if (w.pen) for (const p of w.pieces || [w.poly]) if (p?.length) out.poly(p, true, 'A-WALL', pen(w.pen, 0.5));
   }
   for (const s of sc.symbols || []) {
     if (s.pale) { for (const l of [...(s.lines || []), ...(s.thin || [])]) out.segs(l, 'A-PALE', PALE); continue; }   // 0.15 MW.548
     const k = s.guid && kindOf ? kindOf(s.guid) : null;
     const layer = s.matchline ? 'A-ANNO-SYMB' : s.tagFrame ? 'A-AREA-IDEN' : k === 'door' ? 'A-DOOR' : k === 'window' ? 'A-GLAZ' : s.guid ? 'A-DOOR' : 'A-ROOF';   // MW.656: match lines
-    const o = { lw: s.lw ? penMm(s.lw) : undefined, rgb: s.color ? rgbInt(penRgb(s.color)) : null, ...(s.demo ? { dash: PHASE_PLAN.demolish.mmDash } : {}) };   // 0.15 MW.548: comes out, dashed
+    const o = { lw: s.lw ? penMm(s.lw) : undefined, rgb: s.color ? rgbInt(penRgb(s.color)) : null, ...(s.demo ? { dash: dashFor('demolish', PHASE_PLAN.demolish.mmDash) } : {}) };   // 0.15 MW.548: comes out, dashed
     if (s.fill?.length) out.count('white', s.fill.length);
     for (const l of s.lines || []) out.segs(l, layer, o);
     for (const a of s.arcs || []) out.arc(a.c, a.r, a.a0, a.a1, layer, { lw: 0.18 });
     for (const l of s.thin || []) out.segs(l, layer, { lw: 0.18 });
-    for (const l of s.dashed || []) out.segs(l, layer, { lw: 0.18, dash: [1.5, 1] });
+    for (const l of s.dashed || []) out.segs(l, layer, { lw: 0.18, dash: dashFor('hidden', [1.5, 1]) });
     if (s.printText) for (const tx of s.texts || []) out.text(tx.text, tx.p, tx.h / out.view, 'A-AREA-IDEN', { rot: (tx.rot || 0) * Math.PI / 180, va: 'middle' });   // MW.564: a room or area tag's words
   }
   let solidUnder = false;
@@ -420,16 +450,17 @@ function drawPlanAll(out, sc, kindOf) {
     const off = d.offMm !== undefined ? d.offMm * out.view : d.offPx !== undefined ? d.offPx * 0.3 * out.view : d.off || 0;
     out.dim({ a: d.a, b: d.b, off, witnesses: d.witnesses, text: d.text, alt: d.alt }, 'A-ANNO-DIMS', annoMm('dimension'), d.pen?.color ? { rgb: rgbInt(penRgb(d.pen.color)) } : {});
   }
-  for (const a of sc.annos || []) { const k = 1 / out.view; for (const it of annoItems(a.prims, (p) => [p[0] * k, p[1] * k], k)) out.item(it, 'A-ANNO-DIMS', 'A-ANNO-TEXT'); }   // 0.12.2 FX.717: angular dimensions, spot levels, text, leaders
+  for (const a of (sc.annos || []).filter((x) => !x.noprint)) { const k = 1 / out.view; for (const it of annoItems(a.prims, (p) => [p[0] * k, p[1] * k], k)) out.item(it, 'A-ANNO-DIMS', 'A-ANNO-TEXT'); }   // 0.12.2 FX.717: angular dimensions, spot levels, text, leaders
   for (const r of sc.rooms || []) {
     if (!r.at || !r.label) continue;
     r.label.forEach((s, i) => out.text(s, [r.at[0], r.at[1] - out.view * (i - (r.label.length - 1) / 2) * 3.4 * annoK('room')], i ? annoMm('tag') : annoMm('room'), 'A-AREA-IDEN', { bold: !i }));
   }
-  for (const x of sc.grids || []) {
+  for (const [i, x] of (sc.grids || []).entries()) {
+    const moved = gridAt[i];
     if (!x.tag) continue;
     const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) || 1, u = [(x.b[0] - x.a[0]) / L, (x.b[1] - x.a[1]) / L], R = out.view * 3.5 * annoK('grid');
     const ends = gridEnds(x);
-    for (const [head, at, s] of [[ends.start, x.a, -1], [ends.end, x.b, 1]]) {
+    for (const [head, at, s] of [[ends.start, moved.start || x.a, -1], [ends.end, moved.end || x.b, 1]]) {
       const d = [u[0] * s, u[1] * s];
       if (head === 'builtin') out.bubble([at[0] + d[0] * R, at[1] + d[1] * R], x.tag);
       else if (head) cadHead(out, head, at, d, { Label: x.tag }, { color: x.style?.color });
@@ -453,8 +484,8 @@ function drawView(out, view) {
   for (const l of view.fadedLines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-PALE', PALE);
   const loopsOf = (lp) => (Array.isArray(lp[0]) ? lp : Array.from({ length: lp.length >> 1 }, (_, i) => [lp[2 * i], lp[2 * i + 1]]));
   for (const c of view.fadedCuts || []) for (const lp of c.loops || []) { const q = loopsOf(lp); if (q.length > 2) out.poly(q, true, 'A-PALE', PALE); }
-  for (const l of view.demoLines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-WALL-PHAS', { lw: PHASE_PLAN.demolish.mm, dash: PHASE_PLAN.demolish.mmDash, rgb: rgbInt(PHASE_PLAN.demolish.rgb) });
-  for (const c of view.demoCuts || []) for (const lp of c.loops || []) { const q = loopsOf(lp); if (q.length > 2) out.poly(q, true, 'A-WALL-PHAS', { lw: PHASE_PLAN.demolish.mm, dash: PHASE_PLAN.demolish.mmDash, rgb: rgbInt(PHASE_PLAN.demolish.rgb) }); }
+  for (const l of view.demoLines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-WALL-PHAS', { lw: PHASE_PLAN.demolish.mm, dash: dashFor('demolish', PHASE_PLAN.demolish.mmDash), rgb: rgbInt(PHASE_PLAN.demolish.rgb) });
+  for (const c of view.demoCuts || []) for (const lp of c.loops || []) { const q = loopsOf(lp); if (q.length > 2) out.poly(q, true, 'A-WALL-PHAS', { lw: PHASE_PLAN.demolish.mm, dash: dashFor('demolish', PHASE_PLAN.demolish.mmDash), rgb: rgbInt(PHASE_PLAN.demolish.rgb) }); }
   for (const l of view.lines || []) out.line([l[0], l[1]], [l[2], l[3]], 'A-ELEV', l[5] === undefined ? {} : { rgb: grayRgb(1 - l[5]) });   // MW.685: a cued line has its grey as its own color
   // MW.706: surface patterns: a face square to the view is a real pattern HATCH with its base point and angle, any other face its strokes
   for (const sp of view.surfaces || []) {
@@ -496,6 +527,7 @@ function drawView(out, view) {
   const notes = view.notes || [];
   for (const n of notes) if (n.t === 'dim') out.dim({ a: n.a, b: n.b, off: (n.off || 0) * out.view, text: n.text }, 'A-ANNO-DIMS', annoMm('dimension'));
   for (const it of noteItems(notes.filter((n) => n.t !== 'dim'), P, k)) out.item(it, 'A-ANNO-SYMB', 'A-ANNO-TEXT');
+  if (view.callouts?.length) for (const it of calloutItems(view.callouts, P, k)) out.item(it, 'A-ANNO-SYMB', 'A-ANNO-TEXT');   // MW.1486
   if (view.images?.length) out.count('pictures', view.images.length);
 }
 
@@ -503,8 +535,17 @@ function drawView(out, view) {
 export function planCad(scene, { units = 'mm', ratio = null, kindOf = null, paper = null, setup = null, frame = null } = {}) {
   const r = ratio || sheetFor(scene, { paper: paper || (isMetric(units) ? 'a4' : 'letter'), units }).sc[0];
   const out = new CadOut({ units, ratio: r }).named(setup);
-  out.framed(unturned(frame, scene), () => drawPlan(out, scene, { kindOf }));
+  out.framed(unturned(frame, scene), () => { drawPlan(out, scene, { kindOf }); drawMarkups(out, scene); });
   return out.model();
+}
+/** MW.1659: the issues' markups of a plan, on a layer of their own. */
+function drawMarkups(out, scene) {
+  for (const it of scene.markups || []) {
+    const P = (p) => turnPt(p, scene.turn || 0);
+    if (it.t === 'line') out.poly(it.pts.map(P), false, 'MARKUPS');
+    else if (it.t === 'fill') { if (it.color !== '#ffffff') out.hatch(it.polys.map((q) => q.map(P)), 'MARKUPS'); }
+    else out.text(it.s, P([it.x, it.y]), it.h / out.view, 'MARKUPS', { align: it.align || 'center' });
+  }
 }
 /** A turned view is drawn in page axes: shared coordinates take the turn back out. */
 const unturned = (frame, scene) => (frame && scene?.turn ? { ...frame, angle: frame.angle - (scene.turn * Math.PI) / 180, moved: true } : frame);
@@ -541,8 +582,9 @@ export function setCad(input, { units = 'mm', planRatio = null, viewRatio = null
       low = Math.min(low, bb.y0);
     } else out.framed(frame, () => { drawPlan(out, p.scene, { kindOf }); title(); });
   });
-  const views = [...(input.elevations || []), ...(input.sections || [])].filter((v) => v.view?.bounds);
-  out.count('views-skipped', [...(input.elevations || []), ...(input.sections || [])].length - views.length);
+  const listed = [...(input.elevations || []), ...(input.sections || []).filter((v) => !v.placeOnly)];   // MW.1649: views of chosen elements stay on their own sheet
+  const views = listed.filter((v) => v.view?.bounds);
+  out.count('views-skipped', listed.length - views.length);
   let x = X0, top = low - gap - (plans.length ? R * TITLE_GAP * 2 : 0);
   if (shared && Number.isFinite(out.bb.x0)) { x = out.bb.x0 / out.u; top = out.bb.y0 / out.u - gap; }   // under the plans where they now are
   for (const v of views) {
@@ -621,6 +663,7 @@ export function sheetAsCad(sheet, { units = 'mm', setup = null } = {}) {
       continue;
     }
     if (it.t === 'fill' && it.polys?.length === 1 && it.polys[0].length === 4 && it.polys[0].every(([x, y]) => (x === 0 || x === PW) && (y === 0 || y === PH))) continue;   // the palette's paper colour
+    if (it.markup) { if (!(it.t === 'fill' && it.color === '#ffffff')) out.item(it, 'MARKUPS', 'MARKUPS'); continue; }   // MW.1659: on a layer of their own
     if (it.t === 'fill') { out.item(it, it.tb ? T : 'A-SHEET-PATT'); continue; }
     out.item(it, it.tb ? T : 'A-SHEET-LINE', it.tb ? T : 'A-SHEET-TEXT');
   }

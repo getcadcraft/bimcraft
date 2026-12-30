@@ -8,9 +8,11 @@
  *     app = { w() → ModelWriter (read), apply(label, op) → Promise (one undo step), problems?: window.ccProblems, save?(name, text), storey?() → the level GlobalId to place on }
  * bimcraft.js mounts it as a right-panel tab (the mount line is in docs/0.8-sessions/energy_PART_2.md). Test: bin/test-bimcraft.mjs --pv (a stand-in DOM).
  */
+import { t } from './i18n.js';
+import { lenBox } from './render/len-box.js';
 import { fetchClimate, PROVIDERS, readPack, parseClimateAnswer } from './data-packs.js';
 import { tr } from './pv-text.js';
-import { getDisplayUnits, localizeQuantities } from './model-units.js';   // GH.3-A: results in the picked unit
+import { getDisplayUnits, localizeQuantities, boxReader } from './model-units.js';   // GH.3-A: results in the picked unit
 const Q = (s) => localizeQuantities(s, getDisplayUnits());
 import { STARTER_MODULE, STARTER_INVERTER, modulesCsv, parseModulesCsv } from './pv.js';
 import { DEFAULT_LOSSES } from './pv-yield.js';
@@ -56,6 +58,7 @@ export function mountPv(pane, app) {
 
   const field = (label, key, group, type = 'number') => {
     const i = el('input', { type, step: 'any', value: S[group][key], class: 'form-control form-control-sm', 'data-pv-field': group + '.' + key });
+    if (key === 'setback' || key === 'gap') lenBox(i, { read: boxReader(t), unit: 'mm', refuse: (why) => { say(why); draw(); } });   // MW.1780
     i.addEventListener('change', () => { S[group][key] = type === 'number' ? Number(i.value) : i.value; });
     return el('label', { style: 'display:grid;gap:0.1rem;margin:0.25rem 0' }, el('span', {}, label), i);
   };

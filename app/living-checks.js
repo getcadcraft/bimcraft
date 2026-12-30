@@ -29,6 +29,8 @@ export const ROLE_WORDS = {
   sink: ['sink'], hob: ['hob', 'cooktop', 'hotplate', 'stove', 'cooker'], fridge: ['fridge', 'refrigerator', 'freezer'],
   bed: ['bed', 'bunk'], wc: ['wc', 'toilet'], bath: ['bath', 'bathtub', 'tub'], shower: ['shower'], basin: ['basin', 'washbasin', 'lavatory'],
 };
+/** MW.1259: plumbing fixtures no role of the Living checks names (read only by the fixture count; phrases are matched whole). */
+export const FIXTURE_WORDS = { urinal: ['urinal', 'urinals'], fountain: ['drinking fountain', 'drinking fountains', 'bubbler'] };
 /** Words of a room's name, per kind of room. */
 export const ROOM_WORDS = {
   kitchen: ['kitchen', 'kitchenette', 'galley'],
@@ -36,7 +38,7 @@ export const ROOM_WORDS = {
   toilet: ['wc', 'toilet', 'toilets', 'lavatory', 'cloakroom'],
   entrance: ['entrance', 'entry', 'foyer', 'vestibule', 'lobby', 'hall', 'hallway'],
 };
-const wordsOf = (...texts) => { const ws = texts.filter(Boolean).join(' ').toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean); return [...ws, ...ws.flatMap((w) => (w.includes('-') ? w.split('-').filter(Boolean) : []))]; };   // 'en-suite' is one word and two
+export const wordsOf = (...texts) => { const ws = texts.filter(Boolean).join(' ').toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean); return [...ws, ...ws.flatMap((w) => (w.includes('-') ? w.split('-').filter(Boolean) : []))]; };   // 'en-suite' is one word and two
 export const roomIs = (kind, ...texts) => { const ws = wordsOf(...texts); return ROOM_WORDS[kind].some((w) => ws.includes(w)); };
 const roomText = (r) => (r.labels && r.labels.length ? r.labels : [r.name]);
 export const wantsTurning = (r) => ['kitchen', 'bath', 'toilet', 'entrance'].some((k) => roomIs(k, ...roomText(r)));

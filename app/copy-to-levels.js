@@ -28,12 +28,13 @@ import { readColumns } from './model-columns.js';
 import { readBeams } from './model-beams.js';
 import { readRuns, addRunIn, regenMep, planLayout } from './mep-model.js';
 import { val } from './ifc-util.js';
+import { readPointElements } from './family-ops.js';   // MW.1657
 import { makeElements, levelsUp } from './element-specs.js';   // MW.813: the elements are made from their specs there
 
 export { wallAtSamePlace } from './element-specs.js';
 
 export function copyToLevels(spec) {
-  const s = { walls: [], openings: [], columns: [], beams: [], floors: [], ceilings: [], runs: [], levels: [], ...spec };
+  const s = { walls: [], openings: [], columns: [], beams: [], floors: [], ceilings: [], runs: [], placed: [], levels: [], ...spec };
   return op((w) => {
     const levels = readLevels(w);
     const targets = levels.filter((l) => s.levels.includes(l.guid));
@@ -54,7 +55,8 @@ export function copyToLevels(spec) {
     const up = (list) => list.map((x) => ({ ...x, up: levelsUp(levels, x) }));
     const hooks = wallShapeHooks();
     const specs = { walls: up(walls), hosted, niches, columns: up(columns), beams: up(beams), floors, ceilings, loose,
-      wallOpenings: hooks?.openings && walls.length ? hooks.openings(w, walls) : [] };
+      wallOpenings: hooks?.openings && walls.length ? hooks.openings(w, walls) : [],
+      placed: s.placed.length ? readPointElements(w).filter((x) => s.placed.includes(x.guid)) : [] };   // MW.1657
 
     for (const lv of targets) {
       const n = makeElements(w, specs, lv, { levels, allWalls, out, skip: (x) => x.storey === lv.id });

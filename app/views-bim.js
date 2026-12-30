@@ -9,13 +9,19 @@
  *   'Pale: <name>'  IfcText  0.14 MW.548: "pale" = the other phases of that Phase: row are drawn pale; no row or anything else = hidden
  *   'Explode: <name>' IfcText 0.14 MW.346: the view's exploded view "percent gap walls services wallOut" (explode.js; metres; no row = in place). An older reader ignores the row
  *   'Look: <name>' IfcText  0.14 MW.353: the view's look and time of day "hidden 17.5" (looks3d.js; no row = Shaded at noon, as before). An older reader ignores the row
+ *   'Soft shading: <name>' IfcText MW.1805: "on" = the view shows Soft shading (no row = off). Its own row: the Look row takes exactly two words. An older reader ignores the row
  *   'Section: <name>' IfcText MW.911: the view's section cut, JSON {axis, offset, flip, turn, cells, cell} (no row = no cut). An older reader ignores the row
+ *   'Services: <name>' IfcText MW.1704: the view shows the Services view, "<storey GlobalId or all>|<hidden system names>" (services-row.js; no row = a plain view). An older build drops the row when it rewrites the set
+ *   'Render: <name>' IfcText MW.1621: the view's render settings, JSON (view-render.js; no row = none kept). An older build drops the row when it rewrites the set
+ *   'WalkView: <walk name>' IfcText  MW.1789: the saved view whose render settings this walkthrough's video uses
  *   'Walk: <name>'  IfcText "t x y z dx dy dz; t x y z dx dy dz; …"  a walkthrough: seconds from its start, eye, direction
+ *   'Presentation'  IfcText  MW.1333: the presentation video's shot list, JSON (presentation.js). An older reader ignores the row
  * Order in the set = the order the views play in. Coordinates are the first model's (bcf.js toIfcPoint / fromIfcPoint).
  *
  *   PSET, MAX_VIEWS 200, MAX_WALK 4800 samples (20 minutes at 4 a second)
  *   readViews(api, mid) → {views: [{name, pos, dir, fov}], walks: [{name, pts: [{t, pos, dir}]}]}   (untrusted: checked)
- *   writeViewsOp({views, walks}) → op for IfcEditor.modelChange: the set replaced by this list (one undo step)
+ *   writeViewsOp({views, walks, presentation?}) → op for IfcEditor.modelChange: the set replaced by this list (one undo step);
+ *     without `presentation` the one in the file is kept, `null` removes it. readViews gives `presentation` only when there is one
  *   encodeView(v) / decodeView(s) · encodeWalk(pts) / decodeWalk(s) · cleanName(s)
  *   viewAt(walk, t) → {pos, dir}   a walkthrough's camera at time t (linear between samples; direction normalised)
  *   ease(f)                        the transition curve between two views
@@ -24,10 +30,13 @@ import { ModelWriter } from './model-write.js';
 import { ids, val, deleteLine } from './ifc-util.js';
 import { encode as encodeNarr, decode as decodeNarr } from './narration.js';   // 0.8 EG.50
 import { cleanChoice } from './design-options.js';   // 0.14 MW.286: the design options a view shows
-import { encodeSpec, decodeSpec } from './explode.js';   // 0.14 MW.346: the exploded view kept with a view
+import { encodeSpec, decodeSpec, encodeBy, decodeBy } from './explode.js';   // 0.14 MW.346: the exploded view kept with a view
+import { encodeServices, decodeServices } from './services-row.js';   // MW.1704: the Services view kept with a view
 import { encodeLook, decodeLook } from './looks3d.js';   // 0.14 MW.353: the look and time of day kept with a view
 import { encodeCrop, decodeCrop } from './cloud-crop.js';   // 0.14: a point cloud's crop box kept with a view
 import { cleanVolume, MAX_CELLS } from './section-volume.js';   // MW.911: the section cut kept with a view
+import { encodeViewRender, decodeViewRender } from './view-render.js';   // MW.1621: render settings kept with a view
+import { encodePresentation, decodePresentation } from './presentation.js';   // MW.1333: the presentation video's shot list
 
 export const PSET = 'CadCraft_Views';
 export const MAX_VIEWS = 200;
@@ -109,7 +118,8 @@ export function decodeSection(s) {
 function projectId(api, mid) { return ids(api, mid, 'IFCPROJECT')[0] ?? null; }
 
 export function readViews(api, mid) {
-  const views = [], walks = [], narr = new Map(), crops = new Map(), phases = new Map(), explodes = new Map(), looks = new Map(), pales = new Set(), designs = new Map(), tpls = new Map(), sections = new Map();
+  const views = [], walks = [], narr = new Map(), crops = new Map(), phases = new Map(), explodes = new Map(), exBy = new Map(), looks = new Map(), pales = new Set(), designs = new Map(), tpls = new Map(), sections = new Map(), renders = new Map(), services = new Map(), walkViews = new Map(), softs = new Set();
+  let presentation = null;
   const pid = projectId(api, mid);
   if (pid === null) return { views, walks };
   for (const rid of ids(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
@@ -119,52 +129,85 @@ export function readViews(api, mid) {
     if (!d || val(d.Name) !== PSET) continue;
     for (const h of d.HasProperties || []) {
       const p = api.GetLine(mid, h.value, false), n = String(val(p?.Name) || ''), v = val(p?.NominalValue);
-      if (n.startsWith('View: ') && views.length < MAX_VIEWS) { const c = decodeView(v), name = cleanName(n.slice(6)); if (c && name) views.push({ name, ...c }); }
+      if (n === 'Presentation') presentation = decodePresentation(v);   // MW.1333
+      else if (n.startsWith('View: ') && views.length < MAX_VIEWS) { const c = decodeView(v), name = cleanName(n.slice(6)); if (c && name) views.push({ name, ...c }); }
       else if (n.startsWith('Crop: ')) { const cc = decodeCrop(v), name = cleanName(n.slice(6)); if (cc && name) crops.set(name, cc); }   // 0.14
       else if (n.startsWith('Phase: ')) { const name = cleanName(n.slice(7)), m = cleanPhase(String(v ?? '').trim()); if (name && m !== 'all') phases.set(name, m); }   // 0.14 MW.548
       else if (n.startsWith('Pale: ')) { const name = cleanName(n.slice(6)); if (name && String(v ?? '').trim() === 'pale') pales.add(name); }   // 0.14 MW.548
-      else if (n.startsWith('Explode: ')) { const ex = decodeSpec(v), name = cleanName(n.slice(9)); if (ex && name && ex.pct > 0) explodes.set(name, ex); }   // 0.14 MW.346
+      else if (n.startsWith('Explode: ')) { const ex = decodeSpec(v), name = cleanName(n.slice(9)); if (ex && name) explodes.set(name, ex); }   // 0.14 MW.346
+      else if (n.startsWith('ExplodeBy: ')) { const by = decodeBy(v), name = cleanName(n.slice(11)); if (by && name) exBy.set(name, by); }   // 0.16 MW.1563
       else if (n.startsWith('Options: ')) { let j = null; try { j = JSON.parse(String(v)); } catch (e) { /* no choice */ } const dc = cleanChoice(j), name = cleanName(n.slice(9)); if (dc && name) designs.set(name, dc); }   // 0.14 MW.286
       else if (n.startsWith('Tpl: ')) { const name = cleanName(n.slice(5)), tp = cleanName(v); if (name && tp) tpls.set(name, tp); }   // MW.289: the view template it follows
       else if (n.startsWith('Section: ')) { const sc = decodeSection(v), name = cleanName(n.slice(9)); if (sc && name) sections.set(name, sc); }   // MW.911
+      else if (n.startsWith('Services: ')) { const sv = decodeServices(v), name = cleanName(n.slice(10)); if (sv && name) services.set(name, sv); }   // MW.1704
+      else if (n.startsWith('Render: ')) { const rs = decodeViewRender(v), name = cleanName(n.slice(8)); if (rs && name) renders.set(name, rs); }   // MW.1621
       else if (n.startsWith('Look: ')) { const lk = decodeLook(v), name = cleanName(n.slice(6)); if (lk && name) looks.set(name, lk); }   // 0.14 MW.353
+      else if (n.startsWith('Soft shading: ')) { const name = cleanName(n.slice(14)); if (name && String(v ?? '').trim() === 'on') softs.add(name); }   // MW.1805
+      else if (n.startsWith('WalkView: ')) { const vn = cleanName(v), name = cleanName(n.slice(10)); if (vn && name) walkViews.set(name, vn); }   // MW.1789
       else if (n.startsWith('Narr: ')) { const nn = decodeNarr(v), name = cleanName(n.slice(6)); if (nn && name) narr.set(name, nn); }   // 0.8 EG.50: a walk's narration
       else if (n.startsWith('Walk: ') && walks.length < MAX_VIEWS) { const pts = decodeWalk(v), name = cleanName(n.slice(6)); if (pts && name) walks.push({ name, pts }); }
     }
     break;
   }
   for (const w of walks) if (narr.has(w.name)) w.narration = narr.get(w.name);
+  for (const w of walks) if (walkViews.has(w.name)) w.view = walkViews.get(w.name);   // MW.1789: the saved view whose render settings its video uses
   for (const v of views) if (crops.has(v.name)) v.crop = crops.get(v.name);
   for (const v of views) if (phases.has(v.name)) { v.phase = phases.get(v.name); if (pales.has(v.name)) v.pale = true; }
-  for (const v of views) if (explodes.has(v.name)) v.explode = explodes.get(v.name);
+  for (const v of views) {   // a view by trade may sit at 0 % with a trade switched off (MW.1563)
+    const ex = explodes.get(v.name), by = exBy.get(v.name);
+    if (ex && (ex.pct > 0 || by?.off.length)) v.explode = by ? { ...ex, ...by } : ex;
+  }
   for (const v of views) if (designs.has(v.name)) v.designChoice = designs.get(v.name);
   for (const v of views) if (looks.has(v.name)) { v.look = looks.get(v.name).look; v.time = looks.get(v.name).time; }
+  for (const v of views) if (softs.has(v.name)) v.soft = true;
   for (const v of views) if (tpls.has(v.name)) v.template = tpls.get(v.name);
   for (const v of views) if (sections.has(v.name)) v.section = sections.get(v.name);
-  return { views, walks };
+  for (const v of views) if (renders.has(v.name)) v.render = renders.get(v.name);
+  for (const v of views) if (services.has(v.name)) v.services = services.get(v.name);
+  return presentation ? { views, walks, presentation } : { views, walks };
 }
 
+/** MW.289: saving a following view again moves its camera; what the template sets stays as the view had it. */
+export function keepTied(old, cam) {
+  if (!old?.template) return cam;
+  const { pos, dir, fov } = cam, out = { ...old, name: cam.name, pos, dir, fov };
+  delete out.section;   // MW.911: a template sets no cut, so the view keeps the one on screen (or none)
+  if (cam.section) out.section = cam.section;
+  if (cam.render) out.render = cam.render;   // MW.1621: a template sets no render settings: the ones being saved, else the view's own
+  return out;
+}
 export function writeViewsOp(list) {
   return (ed) => { const w = new ModelWriter(ed.W, ed.api, ed.mid); return w.run(() => writeViewsIn(w, list)); };
 }
 /** MW.289: the same inside another op. */
-export function writeViewsIn(w, { views = [], walks = [] }) {
+export function writeViewsIn(w, { views = [], walks = [], presentation }) {
   const rows = [
     ...views.slice(0, MAX_VIEWS).map((v) => ['View: ' + cleanName(v.name), 'IFCTEXT', encodeView(v)]),
     ...views.slice(0, MAX_VIEWS).filter((v) => v.crop && decodeCrop(encodeCrop(v.crop))).map((v) => ['Crop: ' + cleanName(v.name), 'IFCTEXT', encodeCrop(v.crop)]),   // 0.14
     ...views.slice(0, MAX_VIEWS).filter((v) => cleanPhase(v.phase) !== 'all').map((v) => ['Phase: ' + cleanName(v.name), 'IFCTEXT', cleanPhase(v.phase)]),   // 0.14 MW.548
     ...views.slice(0, MAX_VIEWS).filter((v) => v.pale === true && cleanPhase(v.phase) !== 'all').map((v) => ['Pale: ' + cleanName(v.name), 'IFCTEXT', 'pale']),   // 0.14 MW.548
-    ...views.slice(0, MAX_VIEWS).filter((v) => v.explode && decodeSpec(encodeSpec(v.explode))?.pct > 0).map((v) => ['Explode: ' + cleanName(v.name), 'IFCTEXT', encodeSpec(v.explode)]),   // 0.14 MW.346
+    ...views.slice(0, MAX_VIEWS).filter((v) => v.explode && (decodeSpec(encodeSpec(v.explode))?.pct > 0 || decodeBy(encodeBy(v.explode))?.off.length)).map((v) => ['Explode: ' + cleanName(v.name), 'IFCTEXT', encodeSpec(v.explode)]),   // 0.14 MW.346
+    ...views.slice(0, MAX_VIEWS).filter((v) => v.explode && encodeBy(v.explode)).map((v) => ['ExplodeBy: ' + cleanName(v.name), 'IFCTEXT', encodeBy(v.explode)]),   // 0.16 MW.1563
     ...views.slice(0, MAX_VIEWS).filter((v) => cleanChoice(v.designChoice)).map((v) => ['Options: ' + cleanName(v.name), 'IFCTEXT', JSON.stringify(cleanChoice(v.designChoice))]),   // 0.14 MW.286
     ...views.slice(0, MAX_VIEWS).filter((v) => v.look && encodeLook(v)).map((v) => ['Look: ' + cleanName(v.name), 'IFCTEXT', encodeLook(v)]),   // 0.14 MW.353
+    ...views.slice(0, MAX_VIEWS).filter((v) => v.soft === true).map((v) => ['Soft shading: ' + cleanName(v.name), 'IFCTEXT', 'on']),   // MW.1805
     ...views.slice(0, MAX_VIEWS).filter((v) => cleanName(v.template)).map((v) => ['Tpl: ' + cleanName(v.name), 'IFCTEXT', cleanName(v.template)]),   // MW.289
     ...views.slice(0, MAX_VIEWS).filter((v) => v.section && encodeSection(v.section)).map((v) => ['Section: ' + cleanName(v.name), 'IFCTEXT', encodeSection(v.section)]),   // MW.911
+    ...views.slice(0, MAX_VIEWS).filter((v) => v.render && encodeViewRender(v.render)).map((v) => ['Render: ' + cleanName(v.name), 'IFCTEXT', encodeViewRender(v.render)]),   // MW.1621
+    ...views.slice(0, MAX_VIEWS).filter((v) => v.services && encodeServices(v.services)).map((v) => ['Services: ' + cleanName(v.name), 'IFCTEXT', encodeServices(v.services)]),   // MW.1704
     ...walks.slice(0, MAX_VIEWS).map((x) => ['Walk: ' + cleanName(x.name), 'IFCTEXT', encodeWalk(x.pts)]),
+    ...walks.slice(0, MAX_VIEWS).filter((x) => cleanName(x.view)).map((x) => ['WalkView: ' + cleanName(x.name), 'IFCTEXT', cleanName(x.view)]),   // MW.1789
     ...walks.slice(0, MAX_VIEWS).filter((x) => x.narration && encodeNarr(x.narration)).map((x) => ['Narr: ' + cleanName(x.name), 'IFCTEXT', encodeNarr(x.narration)]),   // 0.8 EG.50
   ];
   const pid = projectId(w.api, w.mid);
   if (pid === null) throw new Error('no IfcProject');   // i18n-ignore: a file with no project cannot be opened here
   const d = w.defNamed(pid, PSET);
+  // MW.1333: a caller that does not speak of the presentation keeps the one in the file
+  let pres = presentation === undefined ? '' : encodePresentation(presentation);
+  if (presentation === undefined && d) {
+    for (const h of w.api.GetLine(w.mid, d.def, false)?.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); if (val(p?.Name) === 'Presentation') pres = String(val(p.NominalValue) ?? ''); }
+  }
+  if (pres) rows.push(['Presentation', 'IFCTEXT', pres]);
   if (!d) { if (rows.length) w.relateDef(pid, w.pset(PSET, rows)); return { id: pid }; }
   const ps = w.touch(d.def);
   for (const h of ps.HasProperties || []) { if (w.api.GetLine(w.mid, h.value, false)) { w.touch(h.value); deleteLine(w.api, w.mid, h.value); } }

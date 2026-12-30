@@ -11,6 +11,7 @@
  *   circuits_list          read  every circuit: panel, number, breaker, cable, its devices, load, current, cable length, voltage drop, status
  *   circuits_check         read  the same with Problems and the wire sizes that would pass; says which checks ran (capacity needs the person's table)
  *   panel_schedule_get     read  one panel's schedule from its circuits, as rows and as CSV text, with the load on each phase
+ *   electrical_outage      read  MW.1299: the devices, dark rooms and emergency loads when breakers or a panel are off
  *   circuit_add            edit  a circuit on a panel with a breaker and a cable, feeding devices
  *   circuit_change         edit  name, number, poles, phase, volts, breaker, conductor material and size, typed cable length
  *   circuit_devices_set    edit  put devices on a circuit (they leave any other), or take them off every circuit
@@ -23,6 +24,9 @@ import { ModelWriter } from './model-write.js';
 import { readDevices, isBoard } from './res-elec.js';
 import { readCircuits, readElecSettings, setElecSettings, addCircuit, changeCircuit, removeCircuits, assignDevices, circuitsFromLabels, checkCircuits, panelSchedule, scheduleCsv } from './elec-circuits.js';
 import { checkPanelSpaces, spaceProblems } from './elec-panel-space.js';
+import { readOutage, roomName } from './elec-outage.js';   // MW.1299: what goes dark
+import { roomsFor } from './link-source.js';
+import { t } from './i18n.js';
 
 const obj = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, required, additionalProperties: false });
 const GUID = (d) => ({ type: 'string', description: d, minLength: 1, maxLength: 64 });
@@ -95,6 +99,21 @@ export function circuitTools(env) {
         const en = (k) => ({ 'model.sch.total': 'Total', 'elc.status.ok': 'ok', 'elc.status.warn': 'check', 'elc.status.fail': 'fails' }[k] || k.replace(/^elc\.sch\./, ''));
         const s = panelSchedule(W(), a.panel, { units: a.units || 'mm', t: en });
         return { panel: { guid: p.guid, tag: p.tag }, head: s.head, rows: s.rows.slice(0, 500), total: s.total, phase_load_w: s.phases, csv: scheduleCsv(s).slice(0, 60000) };
+      },
+    },
+    {
+      name: 'electrical_outage', group: 'read', untrusted: true, title: 'What goes dark with a breaker off',
+      description: 'For circuits whose breakers are off (circuits), or a whole panel (panel): every device cut, with its room, level, watts, whether the person ticked it as an emergency load and whether a standby supply feeds it; the rooms left with no lighting; the total watts; and the emergency loads with no standby supply. Changes nothing. Panels fed from another panel are not followed. It is an aid: it says nothing about whether an installation complies with a rule.',
+      inputSchema: obj({ circuits: { type: 'array', minItems: 1, maxItems: 500, description: 'GlobalIds of the circuits whose breakers are off (from circuits_list).', items: GUID('A circuit\'s GlobalId.') }, panel: GUID('A panel\'s GlobalId: the whole panel is off.') }),
+      run: (a) => {
+        if (!!a.circuits === !!a.panel) throw new ToolError('invalid_argument', 'Give circuits or panel, one of the two.', { next: ['Call circuits_list to get the ids.'] });
+        const w = W();
+        if (a.circuits) { const have = new Set(readCircuits(w).map((c) => c.guid)), miss = a.circuits.find((g) => !have.has(g)); if (miss) throw new ToolError('not_found', 'No circuit with GlobalId ' + miss + '.', { next: ['Call circuits_list to get the circuits\' ids.'] }); }
+        else if (!readDevices(w).some((d) => d.guid === a.panel && isBoard(d.kind))) throw new ToolError('not_found', 'No panel with GlobalId ' + a.panel + '.', { next: ['Call circuits_list to get the panels.'] });
+        const o = readOutage(w, roomsFor(w, 'auto').rooms, a.circuits ? { off: a.circuits } : { panel: a.panel }), res = o.result;
+        const rm = (i) => roomName(o.rooms, i);
+        const out = (r) => ({ guid: r.guid, name: r.tag + ' ' + t('res.el.kind.' + r.kind), room: rm(r.room), level: r.level, watts: r1(r.watts), emergency: r.emergency, standby: r.standby });
+        return { devices: res.devices.slice(0, 1000).map(out), rooms_dark: res.rooms_dark.map(rm), watts: r1(res.watts), emergency_without_standby: res.emergency_without_standby.slice(0, 500).map(out), not_on_a_circuit: res.unassigned.length, panels_fed_from_this_one_followed: false };
       },
     },
     {

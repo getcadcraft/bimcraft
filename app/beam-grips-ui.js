@@ -41,7 +41,7 @@ export function mountBeamGrips(modelUi, R) {
     const keys = A.selectedKeys();
     if (keys.length !== 1) return null;
     const k = A.kb();
-    return R.beams.find((b) => b.storey === A.S.level && k + b.id === keys[0]) || null;
+    return R.beams.find((b) => !b.systemPart && b.storey === A.S.level && k + b.id === keys[0]) || null;   // MW.1794: a system's beam has no grips of its own
   }
   const gripsOf = (b) => [{ p: b.a, kind: 'a' }, { p: b.b, kind: 'b' }, { p: b.bulge ? arcMid(b.a, b.b, b.bulge) : [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2], kind: 'mid' }];
 

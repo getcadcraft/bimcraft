@@ -15,13 +15,13 @@
  * Waste is a percent in a list ('10', '10 %' and '10%' are all 0.10); a price row keeps it as a fraction.
  */
 import { cleanPriceRow, UNITS } from './cost5d.js';
+import { fold } from './family-recipe.js';
 export { chapterParts } from './cost5d.js';
 import { HEADINGS, UNIT_WORDS } from './price-list-words.js';
 
 export const ROLES = Object.freeze(['article', 'text', 'unit', 'price', 'chapter', 'waste', 'keywords']);
 export const LIMIT = Object.freeze({ rows: 5000, cols: 200 });
-/** Lower case, accents off, anything but letters and digits is a space. */
-export const fold = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export { fold };   // lower case, accents off, anything but letters and digits is a space (family-recipe.js, shared with the cost recipes, MW.1178)
 
 export function parseDelimited(src, delim) {
   const s = String(src).replace(/^\uFEFF/, ''), d = delim || sniffDelimiter(s);

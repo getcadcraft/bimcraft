@@ -3,7 +3,7 @@ title: Pipes and ducts
 summary: Draw pipe and duct runs on the plan by their center lines; the elbows, tees, reducers and transitions are made for you, the runs belong to systems with connected ports in the IFC file, and they show in plans, schedules and the takeoff.
 section: tasks
 order: 36
-keywords: double tee, double wye, sanitary cross, cross, back to back, double sanitary tee, double fixture fitting, flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
+keywords: cable tray, cable trays, tray, 45 degrees, diagonal pipe, straight runs, turns, two 45 elbows, double tee, double wye, sanitary cross, cross, back to back, double sanitary tee, double fixture fitting, flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
 ---
 
 ## What you'll do
@@ -21,9 +21,13 @@ The pipe snaps like walls do, and to other runs: start on a pipe's end to carry 
 
 A run started or ended on a piece of equipment's port takes its size and system and stays fixed to it: see [MEP equipment with ports](topic:mep-equipment) and [Connect pipes and ducts to equipment](topic:mep-connections).
 
+**Flow and return.** A heating or chilled water pipe is the flow or the return pipe: set it in the run's {{ui:Properties}}, or leave it for the calculation to work out. A pipe set as the return is drawn dashed on the plan. See [Size heating and chilled water pipes](topic:mep-calculations#size-heating-and-chilled-water-pipes).
+
 ## Set the project's plumbing standard
 
 The first list in the pipe bar is the model's **plumbing standard**: **US (IPC, inches)** or **Brazil (ABNT, DN)**. It is saved in the model, so everyone who opens the file starts runs the same way. Under **US**, a new run starts in copper (water) or PVC Schedule 40 (drains), in inches, with the International Plumbing Code slope. Under **Brazil**, cold water starts as PVC soldável DN 25, sanitary and storm drains and vents as PVC esgoto DN 100 with the slope of NBR 8160, and hot water in copper. It also applies to a run started on a fixture's connector or an equipment port. Pipes already drawn keep their material and their own tables; the material list stays open, so you can still draw one Brazilian run in a US model on purpose. A file with no choice behaves as before: a new run follows the material in use.
+
+Beside it, {{ui:Design fall for drains (%)}} takes the slope you want your drains to have; {{ui:Check connections}} lists flatter ones. See [Connect equipment, pipes and ducts](topic:mep-connections).
 
 ## Draw a duct
 
@@ -58,8 +62,8 @@ The run is connected to the element in the IFC file, so other programs see the f
 | Where | What BimCraft makes |
 |---|---|
 | A run turns | An elbow. Steel pipe at the long radius of ASME B16.9 (1.5 × the size), other pipe at one outside diameter, round duct at 1.5 diameters, rectangular duct at the side that lies in the turn: its width for a turn in plan, its height for a turn up or down, its width again when a riser turns across its wide side |
-| A run ends on another run's line, or inside it | A tee; the other run is split there. A drain branch that the automatic routing marked as a **wye** and that comes in leaning with the flow, at 60 degrees or less to the drain, gets a longer wye body instead. An end that only comes near a run (beside or under it) is not joined to it |
-| Two pipe branches end on a third pipe at one point, from opposite sides | One fitting with two arms: a **Double sanitary tee** (drain, waste and vent), a **Double tee** (other pipes) or a **Double wye** |
+| A run ends on another run's line, or inside it | A tee; the other run is split there ({{ui:Join}} in the branch's Properties: Tee, Wye or Fixture fitting). A drain branch set to {{ui:Wye}} (by you or by the automatic routing) that comes in leaning with the flow, at 60 degrees or less to the drain, gets a longer wye body instead. An end that only comes near a run (beside or under it) is not joined to it |
+| Two pipe branches end on a third pipe at one point, from opposite sides | One fitting with two arms: a **Double sanitary tee** (drain, waste and vent), a **Double tee** (other pipes), a **Double wye**, or a **Double fixture fitting** when you ask for it |
 | A duct branch ends on a rectangular or oval duct from above or below | A **tap** on that face: the stub starts at the face and is sized from the duct's height, and the branch may end anywhere from the center line to the face. The Fittings and valves schedule lists "Tap, top" or "Tap, bottom" on its own line, and the plan draws the branch's outline on the duct with a thin cross for a branch below and a dot for one above (in the lab build, 0.16) |
 | Two runs meet end to end at different sizes | A reducer (pipes) or a transition (ducts); the straight piece is shortened by its length. At a corner: an elbow of the first size, then the reducer on the run it turns into |
 | Two runs of one size meet end to end at an angle | An elbow |
@@ -68,7 +72,19 @@ When you change, move or delete a run, every fitting on that level is made again
 
 To get one, draw the through pipe (a drain stack, for example), then draw a branch from each side that ends on it at the same height; the fitting appears by itself and {{ui:Fittings and valves}} in the {{ui:Schedules}} panel counts it on its own line.
 
-A double fitting is made when two pipe branches meet the pipe within 5 mm of one point along it, from opposite sides: two sinks back to back on a wall, for example. It is one element in the model, the schedules, the spool sheet, the IFC file and the piping file (a CROSS), and the size reads pipe × branch × branch. It is a **Double wye** only when both branches are marked as wyes by the drain routing and both lean with the flow; with one square branch it is a square double tee. There is no size table for double fittings: each arm takes the single tee's size for its branch. A double fixture fitting (square inlets with a swept turn) is not a separate shape; the double sanitary tee stands for it, and you name it in the schedule by hand if your code asks for it. Whether a double fitting is allowed where you put it is not checked. For two separate tees instead, move one branch further along the pipe by more than the fitting's length. Two branches on the same side, or three at one point, do not make a double fitting. Ducts have none.
+A double fitting is made when two pipe branches meet the pipe within 5 mm of one point along it, from opposite sides: two sinks back to back on a wall, for example. It is one element in the model, the schedules, the spool sheet, the IFC file and the piping file (a CROSS), and the size reads pipe × branch × branch. It is a **Double wye** only when both branches are set to {{ui:Wye}} (by you or by the drain routing) and both lean with the flow; with one square branch it is a square double tee. There is no size table for double fittings: each arm takes the single tee's size for its branch. Whether a double fitting is allowed where you put it is not checked. For two separate tees instead, move one branch further along the pipe by more than the fitting's length. Two branches on the same side, or three at one point, do not make a double fitting. Ducts have none.
+
+### Double fixture fitting
+
+A **Double fixture fitting** is a part of its own for two fixtures back to back on one stack: each inlet leaves the branch square and turns down into the barrel on a sweep, and the barrel is longer below the inlets than above (in the lab build, 0.17).
+
+1. Draw the stack, then a branch from each side that ends on it at the same height. You get a double sanitary tee.
+2. Select a pipe of the first branch. In {{ui:Properties}}, set {{ui:Join}} to {{ui:Fixture fitting}}. The list is shown on a pipe run that ends on another pipe.
+3. Do the same on the second branch. The double sanitary tee becomes a **Double fixture fitting** in 3D, on the plan, in Properties, in the {{ui:Fittings and valves}} schedule and the takeoff, and in the spool list.
+
+It is made only when **both** branches ask for it, on a drain, waste or vent system, on a pipe within 20 degrees of vertical. Otherwise the fitting stays a double sanitary tee (or double tee) and Properties says why. To go back, set {{ui:Join}} on either branch to {{ui:Tee}}. The automatic drain routing never chooses it for you.
+
+Its sizes are our rule, not a maker's table: the inlet sweep radius is 1 × the branch diameter (never more than the arm's own length), the length above the inlets and along the arms is the double tee's (from your pipe spec's fittings table when it has the row), and below the inlets the barrel is longer by the sweep radius. So the pipe below is cut shorter by that much. The choice is the designer's: BimCraft does not check what your plumbing code asks for. It is kept in the IFC file and the piping file. A piping file does not record the system, so when you read one back, the pipes joined by a fixture fitting come in as sanitary drain.
 
 :::note
 The fittings and valves are generic: drawn from the pipe or duct size, not from a maker's catalog. Socket, press and grooved fittings, valve bodies and equipment have makers' own sizes; check them with your supplier before you order.
@@ -127,6 +143,10 @@ The tables are those of horizontal drains. Stacks, vents and storm drains are no
 
 Properties of the run lists its valves, each with {{ui:Remove}}.
 
+**Slide a valve along its pipe** (in the lab build). Pick the run, then type {{ui:Distance from first end}} in Properties, or in the 3D view drag the small square under the valve (beside it on a riser). The pipe on one side gets shorter and on the other longer, and both stay connected; one {{ui:Undo}} puts it back. A place with no room for it (an elbow, a tee, another part) is refused. Dampers and other parts on a run move the same way. Assistants and scripts do it with `mep_inline_list`, `mep_inline_add` and `mep_inline_change`.
+
+A pump, a fan or another unit with two connections in line also cuts a run: see [MEP equipment with ports](topic:mep-equipment).
+
 A gas pipe can carry a **gas pressure regulator** (kind {{ui:Gas pressure regulator}}); its outlet pressure is typed in the Gas tab of the Calculations pane. Equipment with a gas connection (a boiler, a range, a heater, or the {{ui:Gas meter}}) takes its gas input, least inlet pressure or delivery pressure there too. See [Size pipes and ducts, check cable fill and lighting](topic:mep-calculations).
 
 More valve kinds, a strainer, dampers on ducts, your own pipe specs and manufacturers' families: see [Pipe specs, valves, dampers and manufacturers' families](topic:pipe-specs).
@@ -156,28 +176,60 @@ The fittings are made again as you let go, and a whole drag is one {{ui:Undo}}. 
 
 **Connect two ports**
 
-Press {{key:C}} (or {{ui:Connect ports}}), click a free port, then the port to join it to. BimCraft proposes a square route between them: out along each port's direction, around the equipment and the walls, with vertical legs where it has to climb. It is drawn dashed: {{key:Enter}} draws it, {{key:Esc}} refuses it. Once drawn, edit it with the grips. If no route is found the status line says why.
+Press {{key:C}} (or {{ui:Connect ports}}), click a free port, then the port to join it to. BimCraft proposes a square route between them: out along each port's direction, around the equipment and the walls, with vertical legs where it has to climb. It is drawn dashed: {{key:Enter}} draws it, {{key:Esc}} refuses it. Once drawn, edit it with the grips. If no route is found the status line says why. A pipe system set to run [also at 45 degrees](topic:pipes-and-ducts#straight-runs-and-turns-of-a-pipe-system) gets diagonal corners where there is room (in the lab build, 0.16).
 
 When more than one valid route exists, BimCraft draws every one as a faint transparent tube, the one {{key:Enter}} will draw in green, and lists them in a small panel: the shortest, the one with the fewest elbows, the lowest pressure loss, the one that keeps clear of the other pipes and ducts, and the one easiest to reach (inside 300 to 2,500 mm above the floor). Each row says its length, elbows, pressure loss (water at 1 L/s, friction and elbows), clashes with other runs and the share inside reach. Click a row, or press {{key:1}} to {{key:5}} or {{key:Tab}}, to switch; {{key:Enter}} draws the green one in one undo step, {{key:Esc}} refuses all of them. The pressure loss is a drafting aid for comparing routes, not a pump selection.
 
 ### Fittings and parallel runs
 
-{{ui:Fittings}} (pipe tool) opens a panel with the fittings that fit the pipe in the tool bar and the joint you choose: long and short radius 90 degree elbows, 45 degree elbows, tees, reducers and flanges, only the combinations that exist (a short radius elbow is for butt-welded steel from 1-1/2 in; threaded and socket-welded steel stop at 2 in; a branch is never larger than its run), each with its center-to-end length, and the least straight piece between two fittings. The dimensions are typed from ASME B16.9 and B16.5 class 150 and are marked not yet checked against a copy of the standard.
+{{ui:Fittings}} (pipe tool) opens a panel with the fittings that fit the pipe in the tool bar and the joint you choose: long and short radius 90 degree elbows, 45 degree elbows, tees, reducers and flanges, only the combinations that exist (a short radius elbow is for butt-welded steel from 1-1/2 in; threaded and socket-welded steel stop at 2 in; a branch is never larger than its run), each with its center-to-end length, and the least straight piece between two fittings. The dimensions are typed from ASME B16.9 and B16.5 class 150 and are marked not yet checked against a copy of the standard. With a steel run picked, **Draw the picked run's elbows, tees and reducers at these lengths** redraws that run's tees at the B16.9 center to end and its reducers at the B16.9 length (elbows are long radius already); {{ui:Fittings and valves}} then says they are catalogue lengths. A run whose pipe spec has its own fittings table keeps the table's lengths, and where a leg is too short for the catalogue's the run is sized from the pipe again.
+
+With a wall or beam picked, **Follow a wall or beam** draws a run along it at a clear gap, on the side and height you choose.
+
+Under **Drag onto a pipe**, drag a valve onto a pipe in 3D or on the plan: it goes in there and the pipe is split. Drag **Branch (tee)** onto a pipe to start a run from that point; click where it ends and press Enter, and the tee is made.
 
 With a pipe run picked, the same panel draws a parallel run beside it: type the center-to-center spacing (the default is half of both outside sizes, the insulation and 50 mm), choose the side and, if you like, a height difference. One undo step takes it away.
 
+## Cable trays
+
+A cable tray is the open support that carries electrical cables. Draw it with {{ui:Cable tray}}, next to {{ui:Duct}} under {{ui:Build}} (typed: `TRAY`). It is the Duct tool set to the system **Cable tray** with a tray's size, so everything a run does here works for a tray: corners with their fittings, risers, slopes, grips and schedules.
+
+**Draw in the plan.** Turn on {{ui:Draw}}, choose {{ui:Cable tray}}, click the corners of the center line, then double-click or press {{key:Enter}}.
+
+**Draw in the 3D view.** Choose {{ui:Cable tray}} and click on the model itself. Each click is a corner at the run's height; press {{key:V}} to make the next leg go up or down. Pick a finished tray in the 3D view to drag its grips, as in [Draw and edit in the 3D view](topic:pipes-and-ducts#draw-and-edit-in-the-3d-view).
+
+**Size.** A tray starts 300 mm wide and 60 mm high. Change **Width** and **Height** in the tool options; {{ui:Cable tray}} keeps your size until you reload the page. The height above the level is the same setting as for ducts. Press {{ui:Duct}} to go back to the air system and size you had.
+
+**Slopes.** A new tray is level. In Properties, type a **Slope** or the heights of the two ends (see [Slopes](topic:pipes-and-ducts#slopes)).
+
+**In the IFC file** a straight piece is a cable carrier segment of type cable tray (`IfcCableCarrierSegment`, CABLETRAYSEGMENT) and a corner is a cable carrier fitting. An IFC2X3 file has no such classes, so the pieces are flow segments and flow fittings.
+
+A tray is drawn as a closed rectangular section; an open-top or ladder shape is not drawn. To see how full each tray is, use the **Cables** tab of [the calculations](topic:mep-calculations). The cable trays of structured cabling (the Systems cabling add-on) are another kind: they belong to that add-on and are not drawn with this button.
+
 ## Change a run
 
-Pick any part of a run, in the plan or the 3D view. In Properties:
+Pick any part of a run, in the plan or the 3D view (a drain pipe whose end stops above a floor drain can be marked there with {{ui:Indirect discharge}}: see [Check the connections](topic:mep-connections)). In Properties:
 
 - **System**, **Material**, **Class** and **Size** (pipes), or **Shape**, **Width**, **Height** (ducts).
 - **Height above the level** moves the whole run up or down.
 - **Insulation**: its thickness, kept for the clearance check and the openings list (nothing is drawn for it): see [Check pipes and ducts against the structure](topic:mep-against-structure).
-- Steel pipe: **Cut into spools**: see [Steel pipe spools and spool sheets](topic:pipe-spools).
+- Steel, copper and PVC pipe: **Cut into spools**: see [Pipe spools and spool sheets](topic:pipe-spools).
 - **Slope** (pipes).
+- **Material change** and **Coupling** (drain, vent and storm pipes): where a change to another pipe material is meant.
 - **Flow** with {{ui:Size it}}: for water, the smallest size that keeps the water at 8 ft/s (2.4 m/s), or 5 ft/s (1.5 m/s) for hot water; at 3 m/s for the Brazilian PVC water pipe (NBR 5626). For ducts, the velocity and friction rate of the duct as drawn. Sanitary drains are sized by their fixture units instead: see **Size the drains by fixture units** below.
 
 Each change is one step of {{ui:Undo}}. {{key:Delete}} removes the whole run.
+
+## Straight runs and turns of a pipe system
+
+In the lab build, 0.16. Open the Systems browser ({{ui:Systems}}). A pipe system's row has two lists:
+
+- **Straight runs:** Along the grid only, or Also at 45 degrees.
+- **Turns:** One 90 degree elbow, or Two 45 degree elbows.
+
+A change moves no pipe by itself. The next [automatic route](topic:route-systems-automatically#runs-at-45-degrees-and-how-turns-are-made), {{ui:Connect ports}} or route alternative uses it. The choices are saved in the model, each change is one {{ui:Undo}} step, and an IFC file carries them on the system (properties AllowedDirections and Turn). Ducts have no such choices.
+
+A pipe you draw by hand may run at any angle. When a level leg is more than 1 degree off its system's directions, the **Fittings** panel of the pipe tool lists it under **Fittings check** as "direction not allowed for this system". Nothing is refused. A rising or sloped leg is judged as seen in plan, and the leaning arm of a drain wye is not listed.
 
 ## Plans
 

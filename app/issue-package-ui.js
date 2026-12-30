@@ -8,6 +8,8 @@
  *   host = issue-ui.js's host, plus ifc() → the IFC engine, frame() → the scene's coordinate matrix, sheetsPdf(ids) →
  *          Promise<{ bytes, sheets } | null>, grouping() → { groupBy, sum | null }, linked() → [name]
  */
+import { copyFor } from './party-copy.js';   // MW.1639
+import { printingFor } from './party-private.js';
 import * as WebIFC from './ifc/api.js';
 import { IfcModel, keyOf } from './ifc-model.js';
 import { propertyIndex } from './ifc-props.js';
@@ -22,6 +24,7 @@ import { busy, painted } from './app-busy.js';
 import { t } from './i18n.js';
 import { ISSUES_PSET, readIssues } from './issue-set.js';
 import { buildIssuePackage, packKept, unpackKept, stripKept, quantityKinds, defaultGrouping, KEEP_LIMIT } from './issue-package.js';
+import { stampedIfc } from './checksum/notice.js';
 
 const json = (v) => { try { return JSON.parse(String(v || '')); } catch (e) { return null; } };
 const mb = (n) => (n / 1048576 < 0.1 ? '0.1' : (n / 1048576).toFixed(1));
@@ -32,7 +35,7 @@ export function issuePackage(host) {
   const stem = () => (host.fileName() || 'model').replace(/\.ifc$/i, '');
 
   /** The open model's bytes as the file would be saved, without any kept copy. */
-  async function modelNow() {
+  async function modelNow() {   // the whole model: what is kept with the issue
     const e = host.editor(), out = await (window.bimcraftSchema?.out(e.save()) ?? e.save());
     return stripKept(typeof out === 'string' ? new TextEncoder().encode(out) : out);
   }
@@ -51,17 +54,20 @@ export function issuePackage(host) {
   const words = () => ({
     cls: t('color.field.cls'), name: t('color.field.name'), type: t('color.field.type'), level: t('color.field.storey'),
     count: t('qto.count'), total: t('qto.total'), leftOut: (h) => t('qto.leftout', { name: h }),
-    elements: t('pkg.cover.elements'), changes: t('pkg.cover.changes'), counts: (c) => t('pkg.cover.counts', c),
+    elements: t('pkg.cover.elements'), parquet: t('pkg.cover.parquet'), changes: t('pkg.cover.changes'), counts: (c) => t('pkg.cover.counts', c),
     first: t('pkg.first'), notKept: (code) => t('pkg.notkept.prev', { code }), head: (a, b, c) => t('cmp.say.head', { old: a, new: b, ...c }),
     say: { added: (v) => t('cmp.say.added', v), removed: (v) => t('cmp.say.removed', v), moved: (v) => t('cmp.say.moved.u', v), reshaped: (v) => t('cmp.say.reshaped', v), prop: (v) => t('cmp.say.prop', v) },
     csv: { ...Object.fromEntries(['change', 'element', 'what', 'before', 'after', 'added', 'removed', 'changed', 'reshaped'].map((k) => [k, t('cmp.' + k)])), moved: t('cmp.moved.word') },
   });
 
   /** Build the zip for an issue from its kept model and sheets, and download it. → { elements, counts, files } */
-  async function make(issue, { bytes, pdf, meta }, job) {
+  /** MW.1639: the model as another party may see it (the whole one with no party). */
+  const forParty = (bytes, party) => { const e = host.editor(); return party && bytes ? copyFor({ WebIFC: e.W, api: e.api }, bytes, party).bytes : bytes; };
+  async function make(issue, { bytes: full, pdf, meta }, job) {
+    const bytes = forParty(full, meta.party);
     const history = readIssues(writer()), at = history.issues.findIndex((i) => i.id === issue.id);
     const before = at > 0 ? history.issues[at - 1] : null;
-    const kept = before ? await unpackKept(pset(writer())['Model_' + before.id]) : null;
+    const kept = before ? forParty(await unpackKept(pset(writer())['Model_' + before.id]), meta.party) : null;
     let side = null, prev = null;
     try {
       job.progress(0.35); await painted();
@@ -77,7 +83,7 @@ export function issuePackage(host) {
         notes: [pdf ? '' : t(issue.sheets.length ? 'pkg.cover.sheetsmissing' : 'pkg.cover.nosheets'), meta.linked?.length ? t('pkg.cover.linked', { files: meta.linked.join(', ') }) : ''],
       };
       const built = await buildIssuePackage({
-        ifc: bytes, pdf, side, prev, prevCode: before?.code || '', code: issue.code, grouping: meta.grouping, cover, words: words(),
+        ifc: await stampedIfc(bytes), pdf, side, prev, prevCode: before?.code || '', code: issue.code, grouping: meta.grouping, cover, words: words(),
         label: (f) => t('color.field.' + f.id), kinds: quantityKinds(side.api, side.model.modelID), units: { ...projectUnits(side.api, side.model.modelID), mass: 'kg' }, fmtLen: fmtLength,
         step: async (i, n) => { job.progress(0.6 + 0.35 * (i / n)); await painted(); },
       });
@@ -90,11 +96,11 @@ export function issuePackage(host) {
   const card = (issue, work) => busy({ title: t('pkg.busy', { code: issue.code }), delayMs: 0, stop: false }, async (job) => { await painted(); return work(job); });
 
   /** After recordIssueOp: keep the model and the sheets with the issue, then build the package. */
-  async function record(issue) {
+  async function record(issue, party = '') {
     return card(issue, async (job) => {
       const bytes = await modelNow();
       job.progress(0.1); await painted();
-      const drawn = issue.sheets.length ? await host.sheetsPdf(issue.sheets.map((s) => s.id)) : null;
+      const drawn = issue.sheets.length ? await printingFor(party, () => host.sheetsPdf(issue.sheets.map((s) => s.id))) : null;
       const pdf = drawn?.bytes || null;
       const w = writer(), g = host.grouping();
       const linked = host.linked?.() || [];
@@ -102,7 +108,7 @@ export function issuePackage(host) {
       const probe = await loadSide(bytes, 62);
       const grouping = g.sum === null || g.sum === undefined ? { groupBy: g.groupBy, sum: defaultGrouping(probe.ix).sum } : { groupBy: [...g.groupBy], sum: [...g.sum] };
       probe.close();
-      const meta = { project: projectName(w) || stem(), grouping, linked };
+      const meta = { project: projectName(w) || stem(), grouping, linked, ...(party ? { party } : {}) };
       const model = await packKept(bytes), sheets = pdf ? await packKept(pdf) : '';
       const size = model.length + sheets.length, keep = size <= KEEP_LIMIT;
       if (keep) {

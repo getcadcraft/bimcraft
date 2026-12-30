@@ -19,7 +19,7 @@
  *   applyStructure(scene, mode, set) → a NEW plan scene (the one given is not changed)
  */
 import { op } from './model-ops.js';
-import { ids, val } from './ifc-util.js';
+import { ids, val, runNow } from './ifc-util.js';
 import { WALL_PSET } from './model-walls.js';
 import { ModelWriter } from './model-write.js';
 import { indexExtras, indexFlags } from './ifc-props.js';
@@ -227,9 +227,11 @@ export function loadBearingWord(w, id, defaults = typeDefaults(w)) {
 }
 
 /** Every element with a Load-bearing: id → 'Yes' | 'No' (the Color by property field "Load-bearing"). */
-export function loadBearingValues(w) {
+export function loadBearingValues(w) { return runNow(valueSteps(w)); }
+function* valueSteps(w) {
+  yield* w.defsSteps();
   const defaults = typeDefaults(w), out = new Map();
-  for (const cls of Object.keys(CLASSES)) for (const id of ids(w.api, w.mid, cls)) { const v = loadBearingWord(w, id, defaults); if (v) out.set(id, v); }
+  for (const cls of Object.keys(CLASSES)) for (const id of ids(w.api, w.mid, cls)) { yield; const v = loadBearingWord(w, id, defaults); if (v) out.set(id, v); }
   return out;
 }
 
@@ -237,9 +239,12 @@ export function loadBearingValues(w) {
  * The model check "load-bearing differs from its type": elements of a type that has a default, whose own tick is the other way.
  * → [{ id, guid, kind, typeKey, value, typeValue }]
  */
-export function loadBearingDiffers(w) {
+export function loadBearingDiffers(w) { return runNow(differSteps(w)); }
+function* differSteps(w) {
+  yield* w.defsSteps();
   const defaults = typeDefaults(w), out = [];
   for (const cls of Object.keys(CLASSES)) for (const id of ids(w.api, w.mid, cls)) {
+    yield;
     const r = readOne(w, id, defaults);
     if (!r || r.source !== 'own' || !r.typeKey) continue;
     const def = defaults.get(typeProp(r.kind, r.typeKey));
@@ -249,5 +254,8 @@ export function loadBearingDiffers(w) {
 }
 
 // Color by property, Find and the model checks read the index: it gets the built-in field "Load-bearing" (Yes / No; none for a model with no tick)
-indexExtras.set('lb', ({ W, api, mid, spaces }) => (spaces ? null : loadBearingValues(new ModelWriter(W, api, mid))));
-indexFlags.set('lbtype', ({ W, api, mid, spaces }) => (spaces ? [] : loadBearingDiffers(new ModelWriter(W, api, mid))));
+// each also as steps, so an index read in slices stays in slices; one writer per index build (`cache`), so the element → sets map is made once
+const writerFor = ({ W, api, mid, cache = {} }) => (cache.writer ??= new ModelWriter(W, api, mid));
+const inSteps = (steps) => Object.assign((at) => runNow(steps(at)), { steps });
+indexExtras.set('lb', inSteps(function* (at) { return at.spaces ? null : yield* valueSteps(writerFor(at)); }));
+indexFlags.set('lbtype', inSteps(function* (at) { return at.spaces ? [] : yield* differSteps(writerFor(at)); }));

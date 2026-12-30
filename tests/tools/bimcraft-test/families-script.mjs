@@ -156,5 +156,15 @@ export async function scriptSection({ APP, ROOT, ok, building, editorFor }) {
     const b = await R.ensureBuilt(q, {});
     ok(a.ok && b.ok && a.built.solids[0].x1 === b.built.solids[0].x1 && !String(a.built.solids[0].x1).includes('.'), 'sealed Python: random and time repeat; time.time() is the fixed instant', JSON.stringify(a.built?.solids?.[0]) + JSON.stringify(b.built?.solids?.[0]));
   }
+  // MW.1722: the check uses a script's declared ranges and choices
+  {
+    R.setRunner(lua);
+    const C = await import(path.join(APP, 'family-check.js'));
+    const sc = FM.readFamily(recipe('-- input width = 900 in 250..1500\n-- input style = "plain" of plain, louvre\nlocal g = width - 100\nif style == "louvre" then g = g - 300 end\nbox(0, 0, 0, 50, 100, 100)\nif g > 0 then box(50, 0, 0, 50 + g, 100, 100) else box(50, 0, 0, 50, 100, 100) end\n'));
+    ok(sc.ok && C.switchesOf(sc.family).used.map((u) => u.key).join() === 'style' && C.rangesOf(sc.family).map((x) => [x.min, x.max]).join() === '250,1500', 'check: the script\'s choice is a switch and its in a..b the range', JSON.stringify(sc.errors));
+    const rep = await C.checkFamily(sc.family, {}, {});
+    const l = rep.failures.find((f) => f.param === 'width');
+    ok(rep.budget === 600 && l && l.lo === 250 && Math.abs(l.hi - 400) <= 1 && l.switches.style === 'louvre', 'check: the louvre choice fails from 250 to about 400 of width', JSON.stringify(rep.failures));
+  }
   R.setRunner(null);
 }

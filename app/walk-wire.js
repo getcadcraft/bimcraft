@@ -6,11 +6,21 @@
  */
 import { t } from './i18n.js';
 import { wheelMode, setWheelMode } from './walk-wheel.js';
+import { tw } from './walk-figures-words.js';
 
 export function mountWalkWire(ctx) {
   const { ST, status, walkOpts, eyeShow, eyeBad, walkOff, walkOn, uw } = ctx;
 
   ST.walking = false;
+  // MW.1599: "Show my hand at doors", beside the doors' tick (on by default)
+  if (uw.doors && !uw.hand) {
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.checked = true; box.dataset.walkHand = '';
+    label.title = tw('walk.hand.title');
+    label.append(box, ' ' + tw('walk.hand'));
+    uw.doors.closest('label').after(label);
+    uw.hand = box;
+  }
   uw.height.addEventListener('change', () => { walkOpts(); });   // a typed height is kept (in metres) when the unit changes
   eyeShow();
   window.addEventListener('bimcraft-units', eyeShow);
@@ -37,6 +47,10 @@ export function mountWalkWire(ctx) {
     status(t(wheelMode() === 'zoom' ? 'walk.wheel.zoom.said' : 'walk.wheel.move.said'));
   });
   uw.bar.querySelector('[data-walk-done]').addEventListener('click', () => { walkOff(); status(t('walk.off')); });
+  // MW.1767: flashlight (also L) and Reset lights
+  const flashBtn = uw.bar.querySelector('[data-walk-flash]'), resetBtn = uw.bar.querySelector('[data-walk-lights-reset]');
+  flashBtn?.addEventListener('click', () => { const v = ST.viewer; if (v?.walk) v.setFlashlight(!v.flashOn); flashBtn.blur(); });
+  resetBtn?.addEventListener('click', () => { ST.viewer?.resetLights(); resetBtn.blur(); });
   // the on-screen walk pad (touch screens): held = the key held
   for (const b of uw.bar.querySelectorAll('[data-walk-key]')) {
     const k = b.dataset.walkKey;

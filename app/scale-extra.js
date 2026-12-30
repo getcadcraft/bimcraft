@@ -32,6 +32,7 @@ import { readLinks } from './model-links.js';
 import { readUnderlays, scaleUnderlayIn } from './model-trace.js';
 import { readCurtains, setCurtainIn, copyCurtainIn } from './model-curtain.js';
 import { linesAtSpacing } from './curtain/layout.js';
+import { scaleTop } from './curtain-top.js';   // MW.1408
 import { wallGeom } from './model-arcs.js';
 import { pinGuard } from './pin-core.js';
 import { val, ids as idsOf } from './ifc-util.js';
@@ -175,13 +176,17 @@ export function seedPlan(w, wallGuids, bounds = []) {
     const S = ofStorey(x.storey);
     if (!x.seed?.every(Number.isFinite)) return;
     const loop = loopAt(loops(S), x.seed);
-    if (whole ? S.all : S.all || (loop && bounded(loop, S.lines))) moves.push({ id: x.id, pset, seed: x.seed });
+    if (whole ? S.all : S.all || (loop && bounded(loop, S.lines))) moves.push({ id: x.id, pset, seed: x.seed, points: pset === ROOF_PSET ? x.points : null });
     else if (loop && loop.poly.some((p, i) => { const q = loop.poly[(i + 1) % loop.poly.length], mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; return S.lines.some((l) => l.pts.some((a, k) => k && nearSeg(mid, l.pts[k - 1], a) <= l.t * 0.75 + 30)); })) touched.add(x.id);
   };
   for (const [list, pset] of [[D.spaces, ROOM_PSET], [D.floors, FLOOR_PSET], [D.ceilings, CEILING_PSET], [D.roofs, ROOF_PSET]]) for (const x of list) add(x, pset, (S) => (x.mode === 'building' || pset === ROOF_PSET ? S.loops.outlines : S.loops.rooms), false);
   for (const a of areas) add(a, AREA_PSET, () => safe(() => areaLoops(w, a.storey, a.scheme, sep)), false);
   return (f) => {
-    for (const m of moves) { const q = f.pt(m.seed); w.upsertPset(m.id, m.pset, [['SeedX', 'IFCLENGTHMEASURE', round(w.u(q[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(q[1]))]]); }
+    for (const m of moves) {
+      const q = f.pt(m.seed);
+      w.upsertPset(m.id, m.pset, [['SeedX', 'IFCLENGTHMEASURE', round(w.u(q[0]))], ['SeedY', 'IFCLENGTHMEASURE', round(w.u(q[1]))],
+        ...(m.points ? [['Points', 'IFCTEXT', m.points.map((p) => f.pt(p)).map((p) => `${round(w.u(p[0]), 4)},${round(w.u(p[1]), 4)}`).join(';')]] : [])]);   // MW.1654
+    }
     return { moved: new Set(moves.map((m) => m.id)), touched };
   };
 }
@@ -213,6 +218,7 @@ function annoAfter(w, a, f, ctx, ctxOf) {
     return spec;
   }
   if (spec.refs) { spec.refs = spec.refs.map(ref); if (spec.refs.some((r) => !r)) return null; }
+  if (spec.along) { spec.along = spec.along.map(ref); if (spec.along.some((r) => !r)) delete spec.along; }   // MW.1698
   if (spec.ref) { spec.ref = ref(spec.ref); if (!spec.ref) return null; }
   if (a.kind === 'angle') spec.r = a.r * k;
   if (a.kind === 'dim' || a.kind === 'chain') spec.offset = a.offset * k;
@@ -234,7 +240,7 @@ export function scaledCurtain(w, c, f, sizes = false) {
     ? linesAtSpacing(Math.min(...us), Math.max(...us), spacingU).map((l, i) => ({ at: l.at, m: (c.linesU[i] ?? c.linesU[c.linesU.length - 1])?.m ?? true }))
     : c.linesU.map((l) => ({ at: l.at * k, m: l.m }));
   const grown = (v) => Math.round(v * k * 10) / 10;
-  return { ...c, frame: { ...c.frame, o }, outline, linesU, spacingU,
+  return { ...c, frame: { ...c.frame, o }, outline, linesU, spacingU, topProfile: scaleTop(c.topProfile, k),
     ...(sizes ? { mullion: { width: grown(c.mullion.width), depth: grown(c.mullion.depth) }, panel: { thickness: grown(c.panel.thickness) } } : {}) };
 }
 
@@ -383,6 +389,6 @@ export function scaleSizesIn(w, targets, k, report = {}) {
   for (const b of readBeams(w)) {
     if (!set.has(b.guid)) continue;
     if (own(b)) report.kept = (report.kept || 0) + 1;
-    else remakeBeam(w, { ...b, width: t1(b.width * k), depth: t1(b.depth * k), endRise: t1((b.endRise || 0) * k) });   // MW.1083: the rise scales with the model
+    else remakeBeam(w, { ...b, width: t1(b.width * k), depth: t1(b.depth * k), endRise: t1((b.endRise || 0) * k), blockouts: (b.blockouts || []).map((o) => Object.fromEntries(Object.entries(o).map(([key, v]) => [key, t1(v * k)]))) });   // MW.1083: the rise scales with the model; MW.1227: so do the blockouts
   }
 }

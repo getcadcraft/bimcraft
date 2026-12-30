@@ -162,6 +162,55 @@ export async function explodeMode({ APP, WebIFC, IfcModel, quiet }) {
       ok(ui.spec.gap === 4, 'and it starts with its own storey height as the gap', String(ui.spec.gap));
     } finally { globalThis.window = win; globalThis.document = doc; }
   }
+  console.log('== MW.1563: every element has one trade');
+  {
+    const T = await import(path.join(APP, 'explode-trade.js'));
+    const D = await import(path.join(APP, 'clashfix/disciplines.js'));
+    const want = { Wall: 'arch', Door: 'arch', Window: 'arch', Covering: 'arch', Roof: 'arch', Stair: 'arch', StairFlight: 'arch', Railing: 'arch', Furniture: 'arch', FurnishingElement: 'arch', CurtainWall: 'arch', Ramp: 'arch', Slab: 'arch', Beam: 'struct', Column: 'struct', Member: 'struct', Footing: 'struct', Pile: 'struct', ReinforcingBar: 'struct', ElementAssembly: 'struct', PipeSegment: 'plumb', PipeFitting: 'plumb', SanitaryTerminal: 'plumb', FireSuppressionTerminal: 'plumb', DuctSegment: 'hvac', DuctFitting: 'hvac', AirTerminal: 'hvac', AirTerminalBox: 'hvac', Damper: 'hvac', Boiler: 'hvac', Fan: 'hvac', SpaceHeater: 'hvac', UnitaryEquipment: 'hvac', CableCarrierSegment: 'elec', CableCarrierFitting: 'elec', CableSegment: 'elec', LightFixture: 'elec', Outlet: 'elec', ElectricDistributionBoard: 'elec', SwitchingDevice: 'elec', ElectricAppliance: 'elec', Sensor: 'elec', Pump: 'other', Tank: 'other', Valve: 'plumb', BuildingElementProxy: 'other' };
+    const off = Object.entries(want).filter(([c, t]) => T.tradeOf({ cls: 'Ifc' + c }) !== t).map(([c]) => c + ':' + T.tradeOf({ cls: 'Ifc' + c }));
+    ok(!off.length, 'each class has the trade expected with no system', off.join(' '));
+    // every class the app's sources write gets one of the six
+    const fsm0 = await import('node:fs');
+    const written = new Set();
+    for (const f of fsm0.readdirSync(APP)) if (f.endsWith('.js')) for (const x of fsm0.readFileSync(path.join(APP, f), 'utf8').matchAll(/'IFC([A-Z]+)'|WebIFC\.IFC([A-Z]+)\b/g)) written.add(x[1] || x[2]);
+    const all = [...Object.values(D.IFC_CLASSES).flat(), ...[...written].map((c) => 'Ifc' + c)];
+    ok(all.length > 100 && all.every((c) => T.TRADES.includes(T.tradeOf({ cls: c }))), 'no class is left without a trade (' + all.length + ' names)');
+    const S = T.systemTrade;
+    ok(['HEATING', 'CHILLEDWATER', 'CONDENSERWATER', 'REFRIGERATION', 'AIRCONDITIONING', 'VENTILATION', 'EXHAUST', 'Hydronic Supply', 'Supply Air 1'].every((x) => S(x) === 'hvac'), 'heating, chilled water, refrigerant and air systems are Heating and air');
+    ok(['DOMESTICCOLDWATER', 'DOMESTICHOTWATER', 'SEWAGE', 'STORMWATER', 'VENT', 'GAS', 'FIREPROTECTION', 'DRAINAGE', 'Sanitary', 'Domestic Cold Water'].every((x) => S(x) === 'plumb'), 'water, drain, gas and sprinkler systems are Plumbing');
+    ok(['ELECTRICAL', 'LIGHTING', 'Power'].every((x) => S(x) === 'elec') && S('') === null && S('Mep group 3') === null, 'electrical systems; an unreadable name says nothing');
+    ok(T.tradeOf({ cls: 'IfcPipeSegment', system: 'hvac' }) === 'hvac' && T.tradeOf({ cls: 'IfcPump', system: 'plumb' }) === 'plumb' && T.tradeOf({ cls: 'IfcPump', connected: 'hvac' }) === 'hvac', 'a pipe or pump takes its system, else what it is connected to');
+    ok(T.tradeOf({ cls: 'IfcSlab', loadBearing: true }) === 'struct' && T.tradeOf({ cls: 'IfcSlab', predefined: 'BASESLAB' }) === 'struct' && T.tradeOf({ cls: 'IfcSlab', loadBearing: true, roof: true }) === 'arch', 'a load-bearing or foundation slab is Structure, a roof is Architecture');
+    ok(T.tradeOf({ cls: 'IfcFlowSegment', typeCls: 'IfcDuctSegmentType' }) === 'hvac' && T.tradeOf({ cls: 'IfcFlowSegment' }) === 'other' && T.tradeOf({ cls: 'IfcMember', parent: 'arch' }) === 'arch', 'an IFC2X3 general class is read from its type; a curtain wall part is Architecture');
+    ok(D.disciplineOfIfc('IfcSlab') === 'structure' && D.disciplineOfIfc('IfcRoof') === null, 'the clash check still counts as before');
+
+    console.log('== MW.1563: the offsets by trade');
+    const boxes = new Map([['arch', { min: [0, 0, 0], max: [20, 9, 8] }], ['struct', { min: [0, -1, 0], max: [20, 8, 8] }], ['plumb', { min: [1, 0, 1], max: [5, 3, 2] }], ['hvac', { min: [2, 5, 2], max: [9, 6, 3] }]]);
+    const gaps = (dir, offList, axis) => {
+      const o = T.tradeOffsets(boxes, { dir, gap: 2, off: offList }), shown = [...o.keys()], out = [];
+      for (let i = 1; i < shown.length; i++) out.push(boxes.get(shown[i]).min[axis] + o.get(shown[i])[axis] - boxes.get(shown[i - 1]).max[axis] - o.get(shown[i - 1])[axis]);
+      return { shown, gaps: out, o };
+    };
+    const up = gaps('up', [], 1);
+    ok(up.shown.join() === 'arch,struct,plumb,hvac' && up.gaps.every((g) => Math.abs(g - 2) < 1e-9) && up.o.get('arch').join() === '0,0,0', 'up: fixed order, the first stays, the next ones one gap apart', JSON.stringify(up.gaps));
+    const side = gaps('side', [], 0);
+    ok(side.gaps.every((g) => Math.abs(g - 2) < 1e-9) && side.o.get('struct')[1] === 0, 'sideways goes along the longer side (x here)');
+    const less = gaps('up', ['struct'], 1);
+    ok(less.shown.join() === 'arch,plumb,hvac' && less.o.get('plumb')[1] === 11 && up.o.get('plumb')[1] > 11, 'a trade switched off takes no room: the ones after move down');
+
+    console.log('== MW.1563: the spec and the saved text');
+    const s = E.normSpec({ pct: 100, by: 'trade', dir: 'side', off: ['elec', 'plumb', 'nonsense'] });
+    ok(s.off.join() === 'plumb,elec' && E.encodeSpec(s) === '100 3 0 0 1.5', 'the five numbers are as before');
+    ok(E.encodeBy(s) === 'trade side plumb,elec' && JSON.stringify(E.decodeBy(E.encodeBy(s))) === JSON.stringify({ by: 'trade', dir: 'side', off: ['plumb', 'elec'] }), 'mode, direction and switches round trip');
+    const old = E.decodeSpec('100 3 1 0 1.5');
+    ok(old.by === 'storey' && !old.off.length && E.encodeBy(old) === '' && E.decodeBy('x') === null, 'an old saved view is a storey view');
+    const eb = new IfcEditor(WebIFC, eng2);
+    eb.modelChange(V.writeViewsOp({ views: [{ name: 'T', pos: [1, 2, 3], dir: [0, 1, 0], fov: 50, explode: s }, { name: 'Z', pos: [1, 2, 3], dir: [0, 1, 0], fov: 50, explode: { ...s, pct: 0 } }, { name: 'O', pos: [1, 2, 3], dir: [0, 1, 0], fov: 50, explode: old }], walks: [] }), { label: 'v', keepLock: true });
+    const eng3 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => eng3.load(b))(eb.save());
+    const ed3 = new IfcEditor(WebIFC, eng3), v3 = V.readViews(ed3.api, ed3.mid).views;
+    ok(v3[0].explode?.by === 'trade' && v3[0].explode.dir === 'side' && v3[0].explode.off.join() === 'plumb,elec' && v3[1].explode?.pct === 0 && v3[1].explode.off.length === 2 && v3[2].explode?.pct === 100 && v3[2].explode.by === 'storey', 'saved, reopened: mode, direction and switches are there; an old view is unchanged', JSON.stringify(v3.map((x) => x.explode)));
+  }
   console.log('== A real file');
   const fsm = await import('node:fs');
   const file = '/var/www/CADCRAFT/testfiles/samples/Ifc2x3_Duplex_Architecture.ifc';
@@ -170,6 +219,59 @@ export async function explodeMode({ APP, WebIFC, IfcModel, quiet }) {
     const m3 = await quiet((b) => e3.load(b))(new Uint8Array(fsm.readFileSync(file)));
     const roof = m3.batches.filter((b) => b.part === 'roof');
     ok(roof.length > 0 && roof.some((b) => [...b.elems.ids].some((k) => m3.classOf.get(k - (m3.keyBase || 0)) === 'IfcSlab')), 'the sample house has its roof slab split off as the roof');
+  }
+  const mep = path.join(APP, '../../../../..', 'tools/bimcraft-test/_mw346-files/Duplex_MEP_20110907.ifc');   // MW.1563: an IFC2X3 services file from another program
+  if (fsm.existsSync(mep)) {
+    const e4 = await quiet(IfcModel.create)(WebIFC, null);
+    const m4 = await quiet((b) => e4.load(b))(new Uint8Array(fsm.readFileSync(mep)));
+    const map = m4.readTrades(), n = {};
+    for (const t of map.values()) n[t] = (n[t] || 0) + 1;
+    console.log('   services file trades: ' + JSON.stringify(n));
+    ok(map.size === [...m4.classOf.values()].filter((c) => c !== 'IfcSpace').length && n.plumb > 0 && n.hvac > 0 && (n.other || 0) < map.size / 10, 'every element of a real services file has a trade, few of them Other', JSON.stringify(n));
+  }
+  {
+    const F = await import('./trade-fixture.mjs');
+    const e5 = await quiet(IfcModel.create)(WebIFC, null);
+    const m5 = await quiet((b) => e5.load(b))(new TextEncoder().encode(F.tradeBuilding()));
+    const n = {};
+    for (const t of m5.readTrades().values()) n[t] = (n[t] || 0) + 1;
+    ok(Object.keys(F.TRADE_COUNTS).every((t) => n[t] === F.TRADE_COUNTS[t]), 'the test building: every element in its trade (heating by system and through ports, a load-bearing floor in Structure)', JSON.stringify(n));
+  }
+  console.log('== MW.1704: the Services view reader and the saved row');
+  {
+    const S = await import(path.join(APP, 'services-view.js'));
+    const F = await import('./services-fixture.mjs');
+    const { IfcEditor } = await import(path.join(APP, 'ifc-edit.js'));
+    const made = F.servicesModel(), e6 = await quiet(IfcModel.create)(WebIFC, null);
+    const m6 = await quiet((b) => e6.load(b))(new TextEncoder().encode(made.text));
+    const read = () => S.readServices(e6.api, WebIFC, m6.modelID, m6.classOf, m6.keyBase, m6.readTrades());
+    const r = read(), key = (k) => m6.keyBase + made.ids[k], sys = (k) => r.items.get(key(k))?.name ?? null;
+    const want = ['flow0', 'flow1', 'flow2', 'ret0', 'ret1', 'ret2', 'cw0', 'cw1', 'cw2', 'duct', 'tray', 'pump', 'radiator', 'basin', 'light', 'outlet', 'damper', 'lone'];
+    ok(r.items.size === want.length && want.every((k) => r.items.has(key(k))), 'the services are the pipes, duct, tray, equipment, terminals and devices; walls and slabs are not', String(r.items.size));
+    ok(sys('pump') === 'Heating flow', 'the pump takes the system of its connected port', String(sys('pump')));
+    ok(sys('radiator') === 'Heating return' && sys('basin') === 'Cold water' && sys('damper') === 'Supply air' && sys('light') === 'Power' && sys('outlet') === 'Power' && sys('lone') === null, 'devices take their system; the lone pipe has none');
+    ok(r.items.get(key('flow0')).color === S.standardColor('pipe:hhw') && !r.items.get(key('flow0')).custom, 'the standard color of the system');
+    ok(S.standardColor(null, 'CHILLEDWATER') === S.standardColor('pipe:chw') && S.standardColor(null, 'VENTILATION', 'Exhaust air') === S.standardColor('duct:exhaust') && S.standardColor(null, 'NOTDEFINED', 'Zone 4') === null, 'another program\'s system: by its type, else its name');
+    const ed = new IfcEditor(WebIFC, e6);
+    const { ModelWriter } = await import(path.join(APP, 'model-write.js'));
+    ed.modelChange((x) => { const w = new ModelWriter(x.W, x.api, x.mid); return w.run(() => { w.upsertPset(made.systems['pipe:hhw'], 'CadCraft_MepSystem', [['Color', 'IFCLABEL', '#800080']]); return { id: made.systems['pipe:hhw'] }; }); }, { label: 'c' });
+    const p = read();
+    ok(p.items.get(key('flow0')).color === '#800080' && p.items.get(key('pump')).color === '#800080' && p.items.get(key('ret0')).color !== '#800080', 'the person\'s own color reaches the pipes and the pump');
+    const spec = { storey: '2Ab_$x|;', hidden: ['Cold water', 'a|b;c%', '-', ''] };
+    ok(JSON.stringify(S.decodeServices(S.encodeServices(spec))) === JSON.stringify(spec), 'the saved text round trips', S.encodeServices(spec));
+    ok(S.decodeServices(S.encodeServices({ storey: null, hidden: [] })).storey === null && S.decodeServices('junk') === null && S.decodeServices('%|x') === null, 'all storeys; text that is not a row is refused');
+    ed.modelChange(V.writeViewsOp({ views: [{ name: 'Services', pos: [1, 2, 3], dir: [0, 1, 0], fov: 50, services: { storey: 'abc', hidden: ['Cold water'] } }, { name: 'Plain', pos: [0, 0, 5], dir: [0, 1, 0], fov: 50 }], walks: [] }), { label: 'v' });
+    const out = ed.save(), e7 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => e7.load(b))(out);
+    const ed7 = new IfcEditor(WebIFC, e7), views = V.readViews(ed7.api, ed7.mid).views;
+    ok(views[0].services?.storey === 'abc' && views[0].services.hidden.join() === 'Cold water' && views[1].services === undefined, 'saved, reopened: the view keeps storey and hidden systems; a view without the row is plain', JSON.stringify(views.map((x) => x.services)));
+    const bare = new TextDecoder().decode(out).replace(/IFCPROPERTYSINGLEVALUE\('Services: Services'/, "IFCPROPERTYSINGLEVALUE('Ignored: Services'");
+    const e8 = await quiet(IfcModel.create)(WebIFC, null);
+    await quiet((b) => e8.load(b))(new TextEncoder().encode(bare));
+    const ed8 = new IfcEditor(WebIFC, e8), v8 = V.readViews(ed8.api, ed8.mid).views;
+    ok(v8.length === 2 && v8[0].services === undefined && v8[0].pos.join() === '1,2,3', 'the same file with the row not read: a plain view');
+    const K = await import(path.join(APP, 'kind-template-store.js'));
+    ok(K.cleanSettings('3d', { services: { storey: null, hidden: ['x'] } }).services.hidden[0] === 'x' && !('services' in K.cleanSettings('3d', {})), 'a 3D view template carries it only when it was on');
   }
   console.log(`explode: ${good} ok, ${bad} failed`);
   return { good, bad };

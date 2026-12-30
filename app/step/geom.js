@@ -44,7 +44,7 @@ export const wrapNear = (a, near, period) => (period ? a + Math.round((near - a)
 
 export function line(p, dir) {
   const d = norm(dir);
-  return { kind: 'line', range: null, period: 0, at: (t) => add(p, mul(d, t)), project: (q) => dot(sub(q, p), d) };
+  return { kind: 'line', p, d, range: null, period: 0, at: (t) => add(p, mul(d, t)), project: (q) => dot(sub(q, p), d) };
 }
 export function circle(F, r) {
   return { kind: 'circle', range: [0, TAU], period: TAU, r, F,
@@ -52,7 +52,7 @@ export function circle(F, r) {
     project: (q) => { const l = local(F, q); let a = Math.atan2(l[1], l[0]); if (a < 0) a += TAU; return a; } };
 }
 export function ellipse(F, a, b) {
-  return { kind: 'ellipse', range: [0, TAU], period: TAU,
+  return { kind: 'ellipse', range: [0, TAU], period: TAU, F, a, b,
     at: (t) => world(F, a * Math.cos(t), b * Math.sin(t), 0),
     project: (q) => {
       const l = local(F, q);
@@ -116,7 +116,7 @@ export function bsplineCurve(p, P, U, W = null, closed = false) {
     for (let r = 0; r <= p; r++) { const k = i - p + r, b = N[r] * (W ? W[k] : 1); x += b * P[k][0]; y += b * P[k][1]; z += b * P[k][2]; w += b; }
     return W ? [x / w, y / w, z / w] : [x, y, z];
   };
-  const c = { kind: 'bspline', range, period: per, at, p, P, U,
+  const c = { kind: 'bspline', range, period: per, at, p, P, U, W,
     project: (q) => {
       // a coarse search over the spans, then a shrinking three-point search around the best (never loses the closest point:
       // Newton with numerical second derivatives wandered on some curves)

@@ -13,7 +13,7 @@
  *       that starts at the tee's centre. PIPE with no neighbours still becomes a run of its own.
  *   dnOfNps(label) · npsOfDn(dn)
  */
-import { planLayout, runVertices, sectionOf } from '../mep-model.js';
+import { planLayout, runVertices, sectionOf, runEnds } from '../mep-model.js';
 import { spoolPrefix } from './spools.js';
 import { DEFAULT_CLASS } from './pipes.js';
 import { connect, writePcf } from '../interop/pcf.js';
@@ -59,7 +59,7 @@ export function exportPcf(runs, { header = true } = {}) {
         comps.push({ type: Math.abs(deg - 90) < 1 ? 'ELBOW' : 'BEND', ends: [end(part.p0, b), end(part.p1, b)], centre: corner, branch: null, at: null, skey: 'ELBW', angle: +deg.toFixed(2), attrs: [], line: 0 });
       } else if (part.kind === 'tee') {
         const m = part.m, mb = part.mb;
-        comps.push({ type: part.double ? 'CROSS' : 'TEE', ...(part.double ? { branch2: { ...P3(add(part.at2, mul(part.bd2, part.mb2))), bore: bore(part.branchSec2), end: '' } } : {}), ends: [end(sub(part.at, mul(part.d, m)), b), end(add(part.at, mul(part.d, m)), b)], centre: part.at.slice(), branch: { ...P3(add(part.at, mul(part.bd, mb))), bore: bore(part.branchSec || sec), end: '' }, at: null, skey: part.double ? 'CRBW' : 'TEBW', angle: null, attrs: [], line: 0 });
+        comps.push({ type: part.double ? 'CROSS' : 'TEE', ...(part.double ? { branch2: { ...P3(add(part.at2, mul(part.bd2, part.mb2))), bore: bore(part.branchSec2), end: '' } } : {}), ends: runEnds(part).map((q) => end(q, b)), centre: part.at.slice(), branch: { ...P3(add(part.at, mul(part.bd, mb))), bore: bore(part.branchSec || sec), end: '' }, at: null, skey: part.double ? 'CRBW' : 'TEBW', angle: null, attrs: part.form === 'fixture' ? [['FORM', 'FIXTURE']] : [], line: 0 });
       } else if (part.kind === 'reducer') {
         comps.push({ type: 'REDUCER-CONCENTRIC', ends: [end(part.a, bore(part.from)), end(part.b, bore(part.to))], centre: null, branch: null, at: null, skey: 'RCBW', angle: null, attrs: [], line: 0 });
       } else if (part.kind === 'valve') {
@@ -153,7 +153,7 @@ export function importPcf(model) {
       if (c.type !== 'TEE' && c.type !== 'CROSS' && c.type !== 'OLET') return;
       tees++;
       if (!c.branch || !c.centre) return;
-      if (c.type === 'CROSS' && c.branch2) { for (const [k, b] of [[2, c.branch], [3, c.branch2]]) crossArms.push({ centre: c.centre, b, pl, piped: adj[i].some((x) => x.k === k) }); return; }
+      if (c.type === 'CROSS' && c.branch2) { for (const [k, b] of [[2, c.branch], [3, c.branch2]]) crossArms.push({ centre: c.centre, b, pl, piped: adj[i].some((x) => x.k === k), fixture: (c.attrs || []).some(([n, v]) => n === 'FORM' && String(v).toUpperCase() === 'FIXTURE') }); return; }
       const b = c.branch;
       // follow the straight piece(s) that start at the branch point
       const nb = adj[i].find((a) => a.k === 2);
@@ -169,17 +169,21 @@ export function importPcf(model) {
     coarse += comps.filter((c) => c.type === 'BEND' && c.angle !== null && Math.abs(c.angle - 90) > 5 && c.angle < 175).length;
   }
   // MW.1002: our own file keeps each branch in a line of its own: the run that ends at a branch point goes on to the cross's centre
-  for (const { centre, b, pl, piped } of crossArms) {
+  for (const { centre, b, pl, piped, fixture } of crossArms) {
     const at = [b.x, b.y, b.z];
     let found = false;
     // the branch point stays a corner only where the pipe turns there (else the fitting would find a leg too short for it)
     const straight = (p, q, r) => { const u = sub(q, p), v = sub(r, q); return len(u) > 0 && len(v) > 0 && (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (len(u) * len(v)) > 0.9999; };
     for (const r of runs) {
       const q = r.points;
-      if (len(sub(q[0], at)) < 0.6) { if (q.length > 1 && straight(centre, q[0], q[1])) q.shift(); q.unshift(centre.slice()); found = true; }
-      else if (len(sub(q[q.length - 1], at)) < 0.6) { if (q.length > 1 && straight(q[q.length - 2], q[q.length - 1], centre)) q.pop(); q.push(centre.slice()); found = true; }
+      if (len(sub(q[0], at)) < 0.6) { if (q.length > 1 && straight(centre, q[0], q[1])) q.shift(); q.unshift(centre.slice()); found = true; if (fixture) r.junction = 'fixture'; }
+      else if (len(sub(q[q.length - 1], at)) < 0.6) { if (q.length > 1 && straight(q[q.length - 2], q[q.length - 1], centre)) q.pop(); q.push(centre.slice()); found = true; if (fixture) r.junction = 'fixture'; }
     }
-    if (!found && !piped) runs.push({ kind: 'pipe', mat: 'steel', cls: DEFAULT_CLASS.steel, size: npsOfDn(b.bore) || '2', points: [centre.slice(), at], valves: [], line: pl.ref, system: 'chw', pipeline: pl.ref, bore: b.bore });
+    if (!found && !piped) runs.push({ kind: 'pipe', mat: 'steel', cls: DEFAULT_CLASS.steel, size: npsOfDn(b.bore) || '2', points: [centre.slice(), at], valves: [], line: pl.ref, system: 'chw', pipeline: pl.ref, bore: b.bore, ...(fixture ? { junction: 'fixture' } : {}) });
+    // MW.1162: a fixture fitting is a drain fitting: its pipes come back as drains, and the branch at this arm asks for it again
+    if (fixture) for (const r of runs) {
+      if (r.junction === 'fixture' || r.points.some((p, i) => i && onSegment(r.points[i - 1], p, centre))) r.system = 'san';
+    }
   }
   const P = (code, severity, n, text) => n && problems.push({ code, severity, vars: { n }, text: n + ' ' + text });
   P('pcf.import.reducer', 'note', reduced, 'reducer(s) are not carried: a size change starts a new run and the model lays its own reducer where two runs of different sizes meet.');
@@ -190,6 +194,11 @@ export function importPcf(model) {
   return { runs, problems };
 }
 
+/** Is point p on the piece a to b (within 0.6 mm)? */
+function onSegment(a, b, p) {
+  const u = sub(b, a), L2 = dot(u, u), t = L2 > 0 ? Math.max(0, Math.min(1, dot(sub(p, a), u) / L2)) : 0;
+  return len(sub(p, add(a, mul(u, t)))) < 0.6;
+}
 function lineMeet(p, d, q, e) {
   // the point where line (p, d) passes nearest to line (q, e) — their meeting point for legs that lie in one plane
   const w = sub(p, q), a = dot(d, d), b = dot(d, e), c = dot(e, e), dd = dot(d, w), ee = dot(e, w), den = a * c - b * b;

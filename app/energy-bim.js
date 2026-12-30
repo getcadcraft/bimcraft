@@ -39,11 +39,12 @@
  */
 import { ModelWriter } from './model-write.js';
 import { ids, val, lengthUnitMm } from './ifc-util.js';
+import { glassPlates } from './curtain-panes.js';   // MW.1634: a curtain system's glass panes count as windows, its solid panels as wall
 
 export const RHO_C = 1.2 * 1005 / 3600;   // 0.335 Wh/m³K
 /** How far a ray from a room's surface looks for what bounds it (m): sideways and down, and up (a roof over an attic). */
 export const REACH = 1.5, REACH_UP = 8;
-export const INPUTS = Object.freeze({ ti: 21, te: -3, tg: 10, ach: 0.5, dd: 2000, teSummer: 30, tiCool: 24, perPerson: 10, wPerson: 75, wLights: 8, wEquip: 10 });
+export const INPUTS = Object.freeze({ ti: 21, te: -3, tg: 10, ach: 0.5, dd: 2000, teSummer: 30, tiCool: 24, perPerson: 10, wPerson: 75, wLights: 8, wEquip: 10, lightsToCeiling: 0 });   // MW.1616: lightsToCeiling = share of lighting heat that goes to the ceiling space (energy file only)
 export const DEFAULT_U = Object.freeze({ wall: 0.3, roof: 0.2, floor: 0.25, window: 1.4, door: 1.6, other: 0.5 });
 /** Thermal conductivity by a keyword in the material's name (W/mK): typical published values; type the maker's to replace.
  *  The first keyword found wins, so the more specific come first ("plasterboard" before "plaster" before "gypsum"). */
@@ -75,7 +76,7 @@ function rayBox(o, d, b, tMax) {
   return true;
 }
 /** Every t (0 < t ≤ tMax) where the ray crosses a triangle of tr (Möller–Trumbore). */
-function rayTris(o, d, tr, tMax, out) {
+export function rayTris(o, d, tr, tMax, out) {
   for (let i = 0; i + 8 < tr.length; i += 9) {
     const e1x = tr[i + 3] - tr[i], e1y = tr[i + 4] - tr[i + 1], e1z = tr[i + 5] - tr[i + 2], e2x = tr[i + 6] - tr[i], e2y = tr[i + 7] - tr[i + 1], e2z = tr[i + 8] - tr[i + 2];
     const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
@@ -105,6 +106,31 @@ function meshVolume(tr) {
   return Math.abs(v);
 }
 
+/** The elements of a list close enough to a room's shell to bound it. */
+export const boundNear = (bound, sp) => bound.filter(([, p]) => p.box.hi[0] >= sp.box.lo[0] - 1.6 && p.box.lo[0] <= sp.box.hi[0] + 1.6 && p.box.hi[1] >= sp.box.lo[1] - 1.6 && p.box.lo[1] <= sp.box.hi[1] + 1.6 && p.box.hi[2] >= sp.box.lo[2] - 1.6 && p.box.lo[2] <= sp.box.hi[2] + REACH_UP + 0.1);
+export const isBound = (cls) => BOUND.test(cls);
+/**
+ * What bounds a room at point p of its shell, looking out along n (0.16, shared with energy-shell.js): the first element met (upward up to
+ * REACH_UP: a pitched roof over a room with no ceiling of its own) → { id, cls, exposure, adj }; none → { id: null, adj: the room it goes into | null }.
+ */
+export function boundAt(p, n, near, others, lowest) {
+  let first = null, tF = Infinity;
+  const reach = n[2] > 0.7 ? REACH_UP : REACH;
+  for (const [id, q] of near) {
+    if (!rayBox(p, n, q.box, reach)) continue;
+    const ts = rayTris(p, n, q.tr, reach, []);
+    if (ts.length) { const m = Math.min(...ts); if (m < tF) { tF = m; first = [id, q]; } }
+  }
+  if (!first) {
+    const into = [0.15, 0.4, 0.8, 1.4].map((tt) => [p[0] + n[0] * tt, p[1] + n[1] * tt, p[2] + n[2] * tt]).map((q) => others.find(([, sq]) => inside(q, sq))).find(Boolean);
+    return { id: null, adj: into ? into[0] : null };
+  }
+  const exitT = Math.max(...rayTris(p, n, first[1].tr, tF + 1.2, []));
+  const probe = [p[0] + n[0] * (exitT + 0.25), p[1] + n[1] * (exitT + 0.25), p[2] + n[2] * (exitT + 0.25)];
+  const adj = others.find(([, q]) => inside(probe, q));
+  return { id: first[0], cls: first[1].cls, exposure: adj ? 'adjacent' : n[2] < -0.7 && lowest ? 'ground' : 'outside', adj: adj ? adj[0] : null };
+}
+
 export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null } = {}) {
   const prods = g.prods, spaces = [...prods].filter(([, p]) => p.cls === 'IFCSPACE');
   const bound = [...prods].filter(([, p]) => BOUND.test(p.cls));
@@ -114,7 +140,7 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
     const sp = prods.get(r.id);
     const c = [(sp.box.lo[0] + sp.box.hi[0]) / 2, (sp.box.lo[1] + sp.box.hi[1]) / 2, (sp.box.lo[2] + sp.box.hi[2]) / 2];
     const lowest = sp.box.lo[2] <= lowestZ + 0.3;
-    const near = bound.filter(([, p]) => p.box.hi[0] >= sp.box.lo[0] - 1.6 && p.box.lo[0] <= sp.box.hi[0] + 1.6 && p.box.hi[1] >= sp.box.lo[1] - 1.6 && p.box.lo[1] <= sp.box.hi[1] + 1.6 && p.box.hi[2] >= sp.box.lo[2] - 1.6 && p.box.lo[2] <= sp.box.hi[2] + REACH_UP + 0.1);
+    const near = boundNear(bound, sp);
     const others = spaces.filter(([id]) => id !== r.id);
     const parts = new Map();
     let open = 0, floorArea = 0;
@@ -141,26 +167,13 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
         for (const [u, v] of cells) {
           const s = u / k, t2 = v / k;
           const p = [A[0] + ab[0] * s + ac[0] * t2 + n[0] * 1e-4, A[1] + ab[1] * s + ac[1] * t2 + n[1] * 1e-4, A[2] + ab[2] * s + ac[2] * t2 + n[2] * 1e-4];
-          // the first element out along n (upward up to REACH_UP: a pitched roof over a room with no ceiling of its own)
-          let first = null, tF = Infinity;
-          const reach = n[2] > 0.7 ? REACH_UP : REACH;
-          for (const [id, q] of near) {
-            if (!rayBox(p, n, q.box, reach)) continue;
-            const ts = rayTris(p, n, q.tr, reach, []);
-            if (ts.length) { const m = Math.min(...ts); if (m < tF) { tF = m; first = [id, q]; } }
-          }
-          if (!first) {
+          const hit = boundAt(p, n, near, others, lowest);
+          if (!hit.id && hit.id !== 0) {
             // no element: an open doorway or a gap — into another room (a connection, no loss at the same temperature) or nowhere
-            const into = [0.15, 0.4, 0.8, 1.4].map((tt) => [p[0] + n[0] * tt, p[1] + n[1] * tt, p[2] + n[2] * tt]).map((q) => others.find(([, sq]) => inside(q, sq))).find(Boolean);
-            if (into) add(null, 'OPENING', 'adjacent', into[0], sub); else { open += sub; if (openAt.length < 200) openAt.push({ p: p.map((x) => Math.round(x * 1000) / 1000), n: n.map((x) => Math.round(x * 1000) / 1000) }); }
+            if (hit.adj !== null) add(null, 'OPENING', 'adjacent', hit.adj, sub); else { open += sub; if (openAt.length < 200) openAt.push({ p: p.map((x) => Math.round(x * 1000) / 1000), n: n.map((x) => Math.round(x * 1000) / 1000) }); }
             continue;
           }
-          const ts = rayTris(p, n, first[1].tr, tF + 1.2, []);
-          const exitT = Math.max(...ts);
-          const probe = [p[0] + n[0] * (exitT + 0.25), p[1] + n[1] * (exitT + 0.25), p[2] + n[2] * (exitT + 0.25)];
-          const adj = others.find(([, q]) => inside(probe, q));
-          const exposure = adj ? 'adjacent' : n[2] < -0.7 && lowest ? 'ground' : 'outside';
-          add(first[0], first[1].cls, exposure, adj ? adj[0] : null, sub, n);
+          add(hit.id, hit.cls, hit.exposure, hit.adj, sub, n);
         }
       }
     }
@@ -185,7 +198,7 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
 }
 
 // ---------------------------------------------------------------- U-values
-const lambdaOf = (name, typed) => {
+export const lambdaOf = (name, typed) => {
   const k = String(name || '').trim().toLowerCase();
   if (typed && Number(typed[k]) > 0) return { lambda: Number(typed[k]), known: true, typed: true };
   const hit = LAMBDA.find(([w]) => k.includes(w));
@@ -199,12 +212,12 @@ export function uValues(W, api, mid, idList, { lambdas = {} } = {}) {
   for (const rid of tryIds(api, mid, 'IFCRELASSOCIATESMATERIAL')) { const r = api.GetLine(mid, rid, false); for (const h of r?.RelatedObjects || []) mats.set(h.value, r.RelatingMaterial?.value); }
   const setUse = new Map();   // pset id → how many elements share it
   for (const rid of tryIds(api, mid, 'IFCRELDEFINESBYPROPERTIES')) { const r = api.GetLine(mid, rid, false); const d = r?.RelatingPropertyDefinition?.value; if (d) setUse.set(d, (setUse.get(d) || 0) + (r.RelatedObjects || []).length); }
-  const out = new Map();
+  const out = new Map(), glass = glassPlates(api, mid);
   for (const id of idList) {
     const l = api.GetLine(mid, id, false);
     if (!l) continue;
     const cls = String(l.constructor?.name || '').toUpperCase(), pset = PSET(cls);
-    const kind = kindOf(cls, String(val(l.PredefinedType) ?? ''));
+    const kind = glass.has(id) ? 'window' : kindOf(cls, String(val(l.PredefinedType) ?? ''));
     let u = null, source = 'default', shared = 1, layers = null, work = null;
     if (pset) {
       const d = w.defNamed(id, pset);
@@ -289,7 +302,7 @@ export function loads(e, uMap, inputs = {}, { solar = null, roomInputs = null } 
     // 0.15 MW.617: a room's own inputs (CadCraft_RoomLoads on the space) win over the project's; `own` lists which ones it has
     const mine = roomInputs?.get?.(r.id) || null, own = new Set(mine ? Object.keys(mine) : []), I = mine ? { ...P, ...mine } : P;
     const dT = I.ti - I.te, dTg = I.ti - I.tg, dTs = I.teSummer - I.tiCool;
-    const rows = r.parts.map((p) => { const u = uMap.get(p.id); return { ...p, u: u?.u ?? DEFAULT_U.other, source: u?.source ?? 'default', ua: (u?.u ?? DEFAULT_U.other) * p.area, work: u?.work ?? { rTotal: 1 / DEFAULT_U.other } }; });
+    const rows = r.parts.map((p) => { const u = uMap.get(p.id); return { ...p, ...(u?.kind ? { kind: u.kind } : {}), u: u?.u ?? DEFAULT_U.other, source: u?.source ?? 'default', ua: (u?.u ?? DEFAULT_U.other) * p.area, work: u?.work ?? { rTotal: 1 / DEFAULT_U.other } }; });
     const sum = (exp) => rows.filter((x) => x.exposure === exp).reduce((s, x) => s + x.ua, 0);
     const H = { out: sum('outside'), ground: sum('ground'), vent: RHO_C * I.ach * r.volume };
     const heat = { fabric: H.out * dT, ground: H.ground * dTg, vent: H.vent * dT };
@@ -406,7 +419,7 @@ export function envelopeRows(rooms, { northDeg = 0 } = {}) {
   const rows = [];
   for (const r of rooms) for (const p of r.rows) {
     if (p.exposure === 'adjacent') continue;
-    const kind = kindOf(p.cls, '');
+    const kind = p.kind || kindOf(p.cls, '');
     const tilt = p.n ? Math.round(Math.acos(Math.max(-1, Math.min(1, p.n[2]))) * 180 / Math.PI) : null;
     const up = !!p.n && p.n[2] > 0.7, kk = kind === 'floor' && p.exposure === 'ground' ? 'ground' : kind === 'floor' && up ? 'roof' : kind === 'floor' ? 'floor' : kind;   // a slab seen from below the sky is a roof; one over the open air or an unheated space beneath is an exposed floor
     rows.push({ room: [r.name, r.longName].filter(Boolean).join(' '), roomId: r.id, storey: r.storey ?? null, id: p.id, name: p.name, kind: kk, exposure: p.exposure,

@@ -30,6 +30,34 @@ export async function annoSymbolsMode({ APP: dir, WebIFC, IfcModel, quiet }) {
   const turned = S.turnGeometry(look('fam-north'), 90).find((i) => i.fill === 'solid').pts[0];
   ok(Math.abs(turned[0] + 5) < 1e-9 && Math.abs(turned[1]) < 1e-9, 'a quarter turn puts the arrow tip to the left', turned.join());
 
+  console.log('== the ready structural symbols');
+  const RD = await imp('anno-symbols-ready.js');
+  const words = JSON.parse((await import('node:fs')).readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
+  const t = (k) => words.strings?.[k] ?? words[k] ?? k;
+  const set = RD.READY_SETS[0].symbols;
+  ok(set.length === 7 && set.every((s) => t(s.nameKey) !== s.nameKey && (!s.textKey || t(s.textKey) !== s.textKey)), 'seven, each with its words');
+  for (const s of set) {
+    const r = FM.readFamily(RD.readyRecipe(s, t));
+    const parts = r.family?.symbol?.parts || [];
+    const geo = r.ok ? S.symbolLookup({ ...W(), _famIndex: { groups: new Map([[s.key, { fam: r.family }]]), sizes: new Map() } })(s.key) : null;
+    const xy = (geo || []).flatMap((i) => i.pts || [i.at]);
+    ok(r.ok && new Set(parts.map((p) => p.id)).size === parts.length && xy.length && xy.every(([x, y]) => Math.abs(x) <= 20 && Math.abs(y) <= 20), s.key + ': read, unique part ids, inside 40 × 40 mm', JSON.stringify(r.errors));
+  }
+  const two = ['ready-str-one-way', 'ready-str-deck-tag'];
+  run(RD.addReady(two, t));
+  const count = () => S.symbolFamilies(W()).filter((f) => f.key.startsWith('ready-str-')).length;
+  ok(count() === 2 && two.every((k) => RD.readyPresent(W()).has(k)), 'two added', count());
+  run(RD.addReady(two, t));
+  ok(count() === 2 && S.symbolFamilies(W()).length === 3, 'adding again makes no second one', S.symbolFamilies(W()).length);
+  ok(S.symbolTextOf(W(), 'ready-str-deck-tag') === t('annos.ready.text.deck') && S.symbolTextOf(W(), 'ready-str-one-way') === null, 'the deck tag has a text of its own to type');
+  const said = (words1) => S.symbolLookup(W())('ready-str-deck-tag', words1).find((i) => i.kind === 'text').text;
+  ok(said() === t('annos.ready.text.deck') && said('75 deck') === '75 deck', 'a placed symbol says its own words', said('75 deck'));
+  ok([0, 90, 180, 270].every((d) => { const a = S.turnGeometry(S.symbolLookup(W())('ready-str-deck-tag'), d).find((i) => i.kind === 'text').rot || 0; return a > -90 && a <= 90; }), 'its words are never upside down');
+  run(PA.savePlanAnno({ kind: 'symbol', view: 'plan:' + storey.guid, level: storey.guid, p: [500, 500], rot: 90, family: 'ready-str-deck-tag', text: '75 deck' }));
+  ok(PA.readPlanAnnos(W())[0].text === '75 deck' && PA.annoGeometry(PA.readPlanAnnos(W())[0], PA.planContext(W(), storey.id), { ratio: 50, units: 'mm' }).prims[0].geom.some((i) => i.text === '75 deck'), 'kept with the placed symbol and drawn');
+  run(PA.removePlanAnnos(PA.readPlanAnnos(W()).map((a) => a.guid)));
+  for (const k of two) run(FO.removeFamily(k));
+
   console.log('== the tag style');
   ok(TS.cleanTagStyle({ door: { head: 'fam-tag' } }).door.head === 'fam-tag' && !('head' in TS.cleanTagStyle(null).door) && !('head' in TS.cleanTagStyle({ door: { head: '<x>' } }).door), 'head key kept, absent by default, a bad one dropped');
   run(TSS.saveTagStyle({ door: { shape: 'box', second: 'size', head: 'fam-tag' }, window: { shape: 'hex', second: '' } }));

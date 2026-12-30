@@ -10,6 +10,8 @@ import { readGrids } from './model-grids.js';
 import { readSectionLines, sectionTitle } from './res-sheets.js';
 import { ModelWriter } from './model-write.js';
 import { el } from './ui-util.js';
+import { lenBox } from './render/len-box.js';
+import { boxReader } from './model-units.js';
 
 export const useOptions = (t, book, kind) => [['', t('heads.type.builtin')], ...book.types.filter((x) => x.kind === kind).map((x) => [x.id, x.name])];
 export const writerOf = (A) => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
@@ -63,6 +65,7 @@ export function openHeadTypes(A, { kind = 'grid' } = {}) {
       own.checked = !!draft.color;
       own.addEventListener('change', () => { draft.color = own.checked ? color.value : ''; });
       const gap = el('input', { type: 'number', className: 'bc-input', min: '0', max: '10000', step: 'any', 'data-head-gap': '', value: String(draft.gap || 0) });
+      lenBox(gap, { read: boxReader(t), unit: 'mm', refuse: (why) => { gap.title = why; } });   // MW.1780
       gap.addEventListener('input', () => { draft.gap = Number(gap.value) || 0; });
       form.append(field(t('heads.pattern'), select({ 'data-head-pattern': '' }, Object.keys(PATTERNS).map((k) => [k, t('heads.pattern.' + k)]), draft.pattern, (v) => { draft.pattern = v; })),
         el('label', { className: 'bc-fam-yn' }, own, t('heads.color')), field(t('heads.color.pick'), color), field(t('heads.gap'), gap));

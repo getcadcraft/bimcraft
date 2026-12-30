@@ -35,6 +35,7 @@
  *   diagram(prep, R, m, n = 20) → { x: [], N, Vy, Vz, T, My, Mz, dx, dy, dz (local displacement), rel (transverse
  *     deflection off the chord: √(v_rel² + w_rel²)) } — prep = result.prep
  *   memberExtremes(prep, R, m) → { N, Vy, Vz, T, My, Mz: { max, min, xMax, xMin }, defl: { value, x, ratio (L / defl) } }
+ *     (diagram adds a station on each side of a point load to the even ones, so its peak moment and shear jump are read)
  *   combine(prep, results, factors, meta) → R of a linear combination of computed sets
  */
 import { nodeIndex, axesOf, G_ACC } from './frame-model.js';
@@ -649,11 +650,17 @@ export function diagram(prep, R, m, n = 20) {
   const fit = (d, a, b) => (k) => { const x = xs[k]; return a + (b - a - d[nf]) * x / L + d[k]; };
   const vF = fit(dv, ui[1], uj[1]), wF = fit(dw, ui[2], uj[2]), uF = fit(du, ui[0], uj[0]);
   const out = { x: [], N: [], Vy: [], Vz: [], T: [], My: [], Mz: [], dx: [], dy: [], dz: [], rel: [] };
-  for (let k = 0; k <= nf; k += nf / n) {
-    const a = acts[k], x = xs[k];
+  // the stations: n even ones, and both sides of every point load (the moment peaks and the shear jumps there)
+  const stations = [];
+  for (let k = 0; k <= nf; k += nf / n) stations.push({ x: xs[k], k });
+  for (const pz of loads) if (pz.kind === 'point') for (const x of [pz.a, pz.a + 2e-6]) if (x > 0 && x < L && !stations.some((s) => Math.abs(s.x - x) < 1e-9)) stations.push({ x, k: x / L * nf });
+  stations.sort((p, q) => p.x - q.x);
+  const on = (f, k) => { const i = Math.min(nf, Math.floor(k)); return k === i ? f(i) : f(i) + (k - i) * (f(i + 1) - f(i)); };
+  for (const { x, k } of stations) {
+    const a = Number.isInteger(k) ? acts[k] : at(x);
     out.x.push(x); out.N.push(a.N); out.Vy.push(a.Vy); out.Vz.push(a.Vz); out.T.push(a.T); out.My.push(a.My); out.Mz.push(a.Mz);
-    out.dx.push(uF(k)); out.dy.push(vF(k)); out.dz.push(wF(k));
-    const rv = dv[k] - dv[nf] * x / L, rw = dw[k] - dw[nf] * x / L;
+    out.dx.push(on(uF, k)); out.dy.push(on(vF, k)); out.dz.push(on(wF, k));
+    const rv = on((i) => dv[i], k) - dv[nf] * x / L, rw = on((i) => dw[i], k) - dw[nf] * x / L;
     out.rel.push(Math.hypot(rv, rw));
   }
   return out;

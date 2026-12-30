@@ -5,7 +5,7 @@
  * keeps a small record on each object, `e.mep`; this reads those records and places 3D equipment and runs on a level.
  *
  * Input: a list of NORMALISED 2D objects, each with its record:
- *   { type: 'insert', x, y, rot (radians), mep: { role: 'equip', eq, p: { a, b }, svc, size, [z], [uid] } }          equipment
+ *   { type: 'insert', x, y, rot (radians), mep: { role: 'equip', eq, p: { a, b }, svc, size, [z], [uid], [ref] } }   equipment (ref: product reference)
  *   { type: 'poly', pts: [{ x, y, b? }] | [[x, y, b?]…], mep: { role: 'cl', r, k, mode, svc, size, [kind], [z], [ends] } }  a run drawn single-line or flexible
  *   { type: 'line', x1, y1, x2, y2, mep: { role: 'edge', o: ±1, w, r, k, mode: 'double', svc, size, … } }                  a double-line run's edges
  *   { type: 'insert', x, y, mep: { role: 'sym', sym, r (its run), gap, svc, size } }                                  an in-line symbol on a run
@@ -236,7 +236,7 @@ export function planFrom2d(entities, o = {}) {
       const rot = num(e.rot), c = Math.cos(rot), s = Math.sin(rot);
       const at = map.at ? map.at(a, b) : [0, 0];
       const x = num(e.x) * k + (at[0] * c - at[1] * s), y = num(e.y) * k + (at[0] * s + at[1] * c);
-      const spec = { kind: map.kind, values: { ...equipmentDefaults(map.kind), ...values }, x, y, rot: rot * R2D + (map.turn || 0), z: Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : (zEquip[m.eq] ?? EQUIPMENT[map.kind].z ?? MOUNT[m.eq] ?? 0), tag: String(m.tag || '').slice(0, 40), guid: ifcGuid(), eq2d: m.eq, map, c2d: [num(e.x) * k, num(e.y) * k], rot2d: rot, ab: [a, b] };
+      const spec = { kind: map.kind, values: { ...equipmentDefaults(map.kind), ...values }, x, y, rot: rot * R2D + (map.turn || 0), z: Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : (zEquip[m.eq] ?? EQUIPMENT[map.kind].z ?? MOUNT[m.eq] ?? 0), tag: String(m.tag || '').slice(0, 40), ...(String(m.ref ?? '').trim() ? { ref: String(m.ref).trim() } : {}), guid: ifcGuid(), eq2d: m.eq, map, c2d: [num(e.x) * k, num(e.y) * k], rot2d: rot, ab: [a, b] };
       if (!(spec.kind in EQUIPMENT)) { skip(m.eq, 'mep.f2d.why.nokind'); continue; }
       try { spec.ports = portsAt(spec); } catch (x) { skip(m.eq, 'mep.f2d.why.size'); continue; }
       equipment.push(spec);
@@ -278,6 +278,8 @@ export function planFrom2d(entities, o = {}) {
     if (!system || (isDuct ? !DUCT_SYSTEMS[system] : !PIPE_SYSTEMS[system])) { skip(label + ' ' + (m.svc || '?'), 'mep.f2d.why.service'); continue; }
     const z = Number.isFinite(Number(m.z)) && m.z !== '' && m.z !== null ? Number(m.z) : isDuct ? zDuct : zPipe;
     const spec = { kind: isDuct ? 'duct' : 'pipe', system, points: p2.map((q) => [q[0], q[1], z]), ends: [null, null], joined: [false, false], r2d: id, syms };
+    // MW.1587: HF / CHF is the flow pipe, HR / CHR the return (the systems stay hhw and chw)
+    if (!isDuct && (system === 'hhw' || system === 'chw')) { const svc = String(m.svc || '').toUpperCase(); spec.leg = svc === 'HR' || svc === 'CHR' ? 'return' : 'flow'; }
     if (isDuct) {
       const ds = ductSizeFor(m);
       if (!ds || ds.w < 50 || ds.h < 50) { skip('duct ' + (m.size || ''), 'mep.f2d.why.size'); continue; }
@@ -376,7 +378,7 @@ export function planFrom2d(entities, o = {}) {
 /** The plan as ONE undo step: the equipment first (their GlobalIds fixed in the plan), then the runs fixed to their ports. */
 export function buildFrom2d(plan, storey) {
   const ops = [
-    ...plan.equipment.map((e) => placeEquipment({ storey, kind: e.kind, values: e.values, x: e.x, y: e.y, z: e.z, rot: e.rot, tag: e.tag, guid: e.guid })),
+    ...plan.equipment.map((e) => placeEquipment({ storey, kind: e.kind, values: e.values, x: e.x, y: e.y, z: e.z, rot: e.rot, tag: e.tag, ref: e.ref, guid: e.guid })),
     ...plan.runs.map((r) => { const { joined, ...spec } = r; return placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: spec.valves || [] }); }),
   ];
   return (ed) => {

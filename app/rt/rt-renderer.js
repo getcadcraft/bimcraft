@@ -83,7 +83,14 @@ export async function createRealtime({ canvas, facts = null, tier = null, qualit
     setSun(dir) { built?.setSun(dir); },
     async setScatter(list, library) { if (built) await built.setScatter(list, library); },
     setMatrices(list) { built?.setMatrices(list); },
-    setDisplay(s) { settings = { ...settings, ...s }; post?.setDisplay(displayParams(settings)); },
+    setDisplay(s) {
+      const was = displayParams(settings).view;
+      settings = { ...settings, ...s };
+      const d = displayParams(settings);
+      if (d.view !== was && post) return rebuildPost();   // MW.1789: another tone curve is another pipeline (rt-post.js)
+      post?.setDisplay(d);
+      return null;
+    },
     resize(w, h, dpr = globalThis.devicePixelRatio || 1) {
       size = { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)), dpr: Math.min(dpr, preset.pixelRatio) };
       renderer.setPixelRatio(size.dpr);
@@ -138,6 +145,7 @@ export async function createRealtime({ canvas, facts = null, tier = null, qualit
   };
   async function rebuildPost() {
     post?.dispose();
+    post = null;   // nothing is drawn while the new one compiles
     post = await createPipeline(THREE, TSL, renderer, built.scene, built.camera, preset, displayParams(settings));
   }
   function startBake() {

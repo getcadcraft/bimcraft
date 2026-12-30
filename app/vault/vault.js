@@ -88,6 +88,14 @@ export async function sha256Hex(bytes) {
 }
 
 /** The kind of a file from its name (what the panel shows and the link indexer reads). */
+/** MW.1558: the n-th name for a duplicate (the shell's recent list has the same rule, host.js duplicateName). */
+export function duplicateName(name, n = 1) {
+  const full = String(name || '');
+  const m = /^(.*?)((?:\.[a-z]+craft(?:-asm)?\.json)|(?:\.[^.]*))?$/i.exec(full) || [];
+  let stem = m[1] || full || 'Untitled', ext = m[1] ? m[2] || '' : '';
+  stem = stem.replace(/ copy(?: \d{1,6})?$/i, '') || stem;
+  return stem + ' copy' + (n > 1 ? ' ' + n : '') + ext;
+}
 export function kindOf(path) {
   const n = String(path).toLowerCase();
   if (n.endsWith('.partcraft-asm.json')) return 'assembly';
@@ -901,6 +909,41 @@ export class Vault {
       if (recorded && id && wrote) return { ok: true, id };
       throw e;
     }
+  }
+
+  /**
+   * MW.1558: a copy of one file as "name copy.ext" (then "name copy 2.ext" …) in the same folder. Nothing is replaced. A file
+   * in the vault gives a new file there (its own id, the first revision; history and the check-out stay with the original), with
+   * the bytes copyTo would take. A file that is not in the vault is just copied. Not in a cloud folder yet.
+   * item = { id } | { path } → { ok, path, id?, source: 'checkin'|'working'|'file', lockedBy?, changed? } | { ok: false, code }
+   */
+  async duplicate(item) {
+    if (this.fs.kind === 'cloud') return fail('no_cloud');
+    const st = await this.state();
+    const f = item?.id ? st.files[item.id] : Object.values(st.files).find((x) => same(x.path, item?.path));
+    if (item?.id && !f) return fail('not_found');
+    if (f && !this.ctx.user) return fail('no_user');
+    const from = f ? f.path : String(item?.path || '');
+    try { cleanRel(from); } catch { return fail('outside'); }
+    let src;
+    if (f) src = await this.copySource(f);
+    else { const b = await this.fs.read(from); src = b ? { bytes: b, source: 'file' } : null; }
+    if (!src) return fail(f ? 'no_rev' : 'missing_file');
+    const { bytes, ...how } = src;
+    const cut = from.lastIndexOf('/') + 1, dir = from.slice(0, cut), name = from.slice(cut);
+    for (let n = 1; n <= 999; n++) {
+      const to = dir + duplicateName(name, n);
+      if (Object.values(st.files).some((x) => same(x.path, to)) || (await this.at(to))) continue;
+      if (!f) {
+        if (await this.copyChecked(to, bytes)) return { ok: true, path: to, ...how };
+        if (await this.at(to)) continue;   // taken in the meantime
+        return fail('copy_failed');
+      }
+      const r = await this.addCopy(to, bytes, await this.copyRecord({ f, path: from }, src, to, st, new Map()), '');
+      if (r.ok) return { ok: true, path: to, id: r.id, ...how };
+      if (r.code !== 'exists') return r;
+    }
+    return fail('exists');
   }
 
   breakLock(id, { reason = '' } = {}) {

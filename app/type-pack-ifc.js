@@ -58,12 +58,12 @@ function foreignType(w, id, n) {
     if (!mat) layers.push({ mat: 'air', kind: 'cavity', t, function: 'finish', core: false, ventilation: l.IsVentilated == null ? 'unspecified' : val(l.IsVentilated) === true ? 'ventilated' : 'unventilated' });
     else layers.push({ mat, t, function: t === 0 ? 'membrane' : guessFunction(category, val(l.Name) ? val(l.Name) + ' ' + mat : mat), core: false });
   }
-  // the core: the structure layers when they sit together, else the thickest layer
+  // the core: the structure layers when they sit together, else the thickest layer; no structure layer: no core
   const st = layers.map((l, i) => (l.function === 'structure' && l.kind !== 'cavity' && l.t > 0 ? i : -1)).filter((i) => i >= 0);
   if (st.length && st.at(-1) - st[0] + 1 === st.length) for (const i of st) layers[i].core = true;
-  else { const solid = layers.filter((l) => l.kind !== 'cavity'); const thick = solid.reduce((a, b) => (b.t > a.t ? b : a), solid[0]); if (thick) thick.core = true; }
+  else if (st.length) { const solid = layers.filter((l) => l.kind !== 'cavity'); const thick = solid.reduce((a, b) => (b.t > a.t ? b : a), solid[0]); if (thick) thick.core = true; }
   const key = 'wall-ifc-' + String(val(line.GlobalId) || n).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 60);
-  try { return { recipe: validateAssembly({ version: 1, key, name, exterior: /ext|outer|facade|façade/i.test(name), layers }), id }; }
+  try { return { recipe: validateAssembly({ version: 1, key, name, exterior: /ext|outer|facade|façade/i.test(name), layers }), id, noCore: !st.length }; }
   catch (e) { return { skip: { key: 'typepack.note.refused', fill: { name, why: e.message } } }; }
 }
 
@@ -84,6 +84,7 @@ export function typePackFromModel(w, { name = '' } = {}) {
     const r = foreignType(w, id, ++n);
     if (r.skip) { notes.push(r.skip); continue; }
     let recipe = r.recipe;
+    if (r.noCore) notes.push({ key: 'typepack.note.nocore', fill: { name: recipe.name } });
     if ([...pack.types, ...extra].some((t) => t.recipe.name.toLowerCase() === recipe.name.toLowerCase())) recipe = { ...recipe, name: (recipe.name.slice(0, 90) + ' (' + n + ')') };
     const own = codesOf(w, id, ix).own, classification = {};
     for (const s of SYSTEM_IDS) if (own[s]?.code) classification[s] = { code: own[s].code, title: own[s].title || '' };

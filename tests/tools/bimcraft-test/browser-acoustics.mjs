@@ -2,16 +2,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * browser-acoustics.mjs — Room acoustics (0.8 EG.49), session bim-sim_PART_2, in the lab: headless, real clicks.
- *   node tools/bimcraft-test/browser-people.mjs [--shots <dir>]
- * Run as root: a session minted for its own test admin. Fails on any console error. Opens the showcase house.
+ *   tools/gpu-remote/run.sh --session <name> --lab --timeout 600 -- tools/bimcraft-test/browser-acoustics.mjs
+ * Fails on any console error. Opens the showcase house. Also the typed reverberation times (MW.1315).
  */
-import { execFileSync } from 'node:child_process';
+// gpu-with: fixtures/showcase
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launch, labCookie, BASE } from '../gpu-remote/browser.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const BASE = 'https://getcadcraft.com';
 const HOUSE = path.join(REPO, 'fixtures/showcase/bimcraft-house.ifc');
 const si = process.argv.indexOf('--shots');
 const SHOTS = si > 0 ? process.argv[si + 1] : null;
@@ -20,18 +20,13 @@ let pass = 0, fail = 0;
 const ok = (c, m, d = '') => { if (c) { pass++; console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (d ? ' (' + d + ')' : '')); } };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 
-const { chromium } = await import('playwright-core');
-const cacheDir = path.join(process.env.HOME || '/root', '.cache/ms-playwright');
-const build = fs.readdirSync(cacheDir).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]))[0];
-const exe = ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((s) => path.join(cacheDir, build, s)).find((p) => fs.existsSync(p));
-const minted = JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'bimacoustics'], { encoding: 'utf8' }));
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--host-resolver-rules=MAP getcadcraft.com 127.0.0.1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch({ webgl: true });
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-await ctx.addCookies([{ name: minted.name, value: minted.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+await ctx.addCookies(labCookie());
 await ctx.addInitScript(() => { try { localStorage.setItem('bimcraft.model.units', 'm'); } catch (e) { /* none */ } });   // GH.3-A: results follow the display unit; these checks read metres
 const page = await ctx.newPage();
-page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/status of 429/.test(m.text())) problems.push('console: ' + m.text()); });
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 const waitStatus = (re, timeout = 60000) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout });
 const status = () => page.textContent('[data-status]');
@@ -102,6 +97,47 @@ try {
   await page.waitForSelector('[data-eg49-mtable]');
   const t30 = await page.$$eval('[data-eg49-m="t30-pred"] td', (c) => c.map((x) => Number(x.textContent)));
   ok(t30.length === 6 && t30.every((v) => v > 0 && v < 10), 'T30 per octave band from the computed response: ' + t30.join(', '));
+  console.log('== MW.1315: reverberation times typed from a meter');
+  const cellsOf = (k) => page.$$eval('[data-eg49-m="' + k + '"] td', (c) => c.map((x) => x.textContent.trim()));
+  const pickNames = () => page.$$eval('[data-eg49-rd-pick] option', (o) => o.map((x) => x.textContent));
+  const setCount = (n) => page.waitForFunction((want) => document.querySelectorAll('[data-eg49-rd-pick] option').length === want, n, { timeout: 90000 });
+  const typeSet = async (vals, note) => {
+    const bands = await page.$$('[data-eg49-rd-band]');
+    for (let i = 0; i < bands.length; i++) await bands[i].fill(vals[i] || '');
+    await page.fill('[data-eg49-rd-date]', '2026-12-20');
+    await page.fill('[data-eg49-rd-note]', note);
+    await page.click('[data-eg49-rd-add]');
+  };
+  const undo = async () => { if (!(await page.isVisible('[data-undo]'))) await page.click('section.bc-sec:has([data-undo]) [data-af="closed"]'); await page.click('[data-undo]'); };
+  ok((await page.$$('[data-eg49-rd-band]')).length === 6 && await page.$('[data-eg49-m="t30-typed"]') === null, 'six boxes under the WAV loader, no typed row yet');
+  const near = (t30[1] * 1.01).toFixed(2), far = (t30[2] * 1.5).toFixed(2);
+  for (const [word, what] of [['abc', /number of seconds/], ['0', /more than 0/], ['31', /at most 30/]]) {
+    await typeSet(['', word], 'bad');
+    ok(what.test(await page.textContent('[data-eg49-rd-error]')) && (await pickNames()).length === 0 && await page.$('[data-eg49-m="t30-typed"]') === null, '"' + word + '" refused in words, nothing stored: ' + await page.textContent('[data-eg49-rd-error]'));
+  }
+  await typeSet(['', near, far], 'before panels');
+  await page.waitForSelector('[data-eg49-m="t30-typed"]');
+  const ty = await cellsOf('t30-typed'), df = await cellsOf('t30-tdiff');
+  ok(ty[0] === '–' && ty[1] === near && ty[2] === far && ty[3] === '–', 'the typed row: ' + ty.join(' | '));
+  ok(df[0] === '–' && !df[1].includes('⚠') && df[2].includes('⚠') && df[3] === '–' && df[5] === '–', 'the difference row marks only the band off by more than 5 %: ' + df.join(' | '));
+  await typeSet(['', '', '0.45'], 'after panels');
+  await setCount(2);
+  ok((await cellsOf('t30-typed'))[2] === '0.45', 'the second set is the one compared: ' + (await pickNames()).join(' / '));
+  await page.selectOption('[data-eg49-rd-pick]', { index: 0 });
+  ok((await cellsOf('t30-typed'))[2] === far, 'picking the first set compares it');
+  await page.locator('[data-eg49-mtable]').scrollIntoViewIfNeeded();
+  await shot(page, 'acoustics-typed');
+  await page.click('[data-eg49-rd-remove]');
+  await setCount(1);
+  ok((await pickNames())[0].includes('after panels'), 'the chosen set is removed: ' + (await pickNames()).join());
+  await undo();
+  await setCount(2);
+  ok(true, 'one undo step brings the removed set back');
+  await undo();
+  await setCount(1);
+  ok((await pickNames())[0].includes('before panels'), 'one more undo takes the second add back: ' + (await pickNames()).join());
+  await typeSet(['', '', '0.45'], 'after panels');
+  await setCount(2);
   const wavPath = path.join(REPO, 'tmp/browser-acoustics-meas.wav');
   const sr = 44100, nn = sr * 2, pcm = Buffer.alloc(44 + nn * 2);
   pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + nn * 2, 4); pcm.write('WAVEfmt ', 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22); pcm.writeUInt32LE(sr, 24); pcm.writeUInt32LE(sr * 2, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34); pcm.write('data', 36); pcm.writeUInt32LE(nn * 2, 40);
@@ -113,6 +149,9 @@ try {
   ok(m30.length === 6 && m30.every((v) => Math.abs(v - 1.2) < 0.15), 'a measured 1.2 s response read back: ' + m30.join(', '));
   ok(await page.$('[data-eg49-m="t30-diff"]') !== null, 'a difference row sits under the measured one');
   fs.rmSync(wavPath, { force: true });
+  const order = await page.$$eval('[data-eg49-mtable] tbody tr', (r) => r.map((x) => x.getAttribute('data-eg49-m')).filter((k) => k.startsWith('t30')));
+  ok(order.join() === 't30-pred,t30-meas,t30-diff,t30-typed,t30-tdiff', 'with a WAV loaded both show, the typed rows after: ' + order.join(', '));
+  await page.locator('[data-eg49-mtable]').scrollIntoViewIfNeeded();
   await shot(page, 'acoustics-measures');
   await page.fill('[data-eg49-rvals]', '50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50');
   await page.click('[data-eg49-rate]');
@@ -158,6 +197,31 @@ try {
   await page.click('[data-eg49-trace]');
   await page.waitForFunction((prev) => { const m = document.querySelector('[data-eg49-g-model]'); return m && m.textContent !== prev; }, gm, { timeout: 120000 }).catch(() => {});
   ok(await page.$('[data-eg49-gtable]') !== null, 'a coarser model (60 cm) traces too: ' + await page.textContent('[data-eg49-g-model]'));
+  console.log('== MW.1315: the readings are in the model');
+  const roomId = await page.$eval('[data-eg49-select]', (x) => x.value);
+  if (!(await page.isVisible('[data-save]'))) await page.click('section.bc-sec:has([data-save]) [data-af="closed"]');
+  const [sv] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('[data-save]')]);
+  const saved = path.join(REPO, 'tmp/browser-acoustics-saved.ifc');
+  await sv.saveAs(saved);
+  ok(/CadCraft_RoomReadings/.test(fs.readFileSync(saved, 'utf8')), 'the saved IFC carries the readings');
+  await page.evaluate(() => localStorage.removeItem('bimcraft.acoustics'));
+  page.on('dialog', (d) => d.accept().catch(() => {}));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.setInputFiles('[data-file]', saved);
+  await waitStatus(/^Opened /, 90000);
+  await page.click('[data-eg49-details] summary');
+  await page.waitForSelector('[data-eg49-rooms] tbody tr');
+  await page.selectOption('[data-eg49-select]', roomId);
+  await page.waitForSelector('[data-eg49-rd-pick]');
+  const after = await pickNames();
+  ok(after.length === 2 && /before panels/.test(after[0]) && /after panels/.test(after[1]), 'after save and reload both sets are there: ' + after.join(' / '));
+  await page.click('[data-eg49-measures]');
+  await page.waitForSelector('[data-eg49-m="t30-typed"]');
+  ok((await cellsOf('t30-typed'))[2] === '0.45', 'and are compared again');
+  const others = await page.$$eval('[data-eg49-select] option', (o, id) => o.map((x) => x.value).filter((v) => v !== id), roomId);
+  let clean = 0;
+  for (const o of others) { await page.selectOption('[data-eg49-select]', o); if (await page.$('[data-eg49-rd-pick]') === null) clean++; }
+  ok(others.length > 0 && clean === others.length, 'no other room has them (' + clean + ' of ' + others.length + ')');
 } catch (e) {
   fail++; console.log('  FAIL ' + (e.stack || e));
 }

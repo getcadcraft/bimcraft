@@ -12,7 +12,7 @@
  */
 import { readTerrain, readHardscape, shapeTerrain, shapedFaces, groundSurface0, TERRAIN_LIMITS, clampDetail } from './res-terrain.js';
 import { brushStroke, densify, strokeCutFill, dabsAlong, BRUSH_MODES } from './res-terrain-brush.js';
-import { parseLen } from './model-units.js';
+import { parseLen, lenWhy } from './model-units.js';
 import { createLive } from './res-terrain-live.js';
 import { createGroundPreview } from './res-terrain-live-view.js';
 
@@ -27,12 +27,12 @@ export function mountRsuTerrainBrush(ctx) {
     if (!row || row.dataset.bound) return;
     row.dataset.bound = '1';
     const q = (k) => row.querySelector('[data-res-br' + k + ']');
-    const len = (inp, key, min) => inp?.addEventListener('change', () => { const mm = parseLen(inp.value, ctx.A.units()); if (Number.isFinite(mm) && (min === undefined || mm >= min)) S[key] = mm; else ctx.A.host.status(t('model.err.length'), true); inp.value = L(S[key]); });
+    const len = (inp, key, min) => inp?.addEventListener('change', () => { const mm = parseLen(inp.value, ctx.A.units()); if (Number.isFinite(mm) && (min === undefined || mm >= min)) S[key] = mm; else ctx.A.host.status(lenWhy(t), true); inp.value = L(S[key]); });
     q('mode')?.addEventListener('change', (e) => { if (BRUSH_MODES.includes(e.target.value)) { S.mode = e.target.value; S.a = null; show(); ctx.A.drawOverlay(); } });
     len(q('size'), 'r', 50); len(q('amount'), 'amount', 1);
     const z = q('z'), z2 = q('z2');
-    z?.addEventListener('change', () => { const mm = parseLen(z.value, ctx.A.units()); if (Number.isFinite(mm)) S.z = mm; else ctx.A.host.status(t('model.err.length'), true); z.value = L(S.z); });
-    z2?.addEventListener('change', () => { const mm = parseLen(z2.value, ctx.A.units()); if (Number.isFinite(mm)) S.z2 = mm; else ctx.A.host.status(t('model.err.length'), true); z2.value = L(S.z2); });
+    z?.addEventListener('change', () => { const mm = parseLen(z.value, ctx.A.units()); if (Number.isFinite(mm)) S.z = mm; else ctx.A.host.status(lenWhy(t), true); z.value = L(S.z); });
+    z2?.addEventListener('change', () => { const mm = parseLen(z2.value, ctx.A.units()); if (Number.isFinite(mm)) S.z2 = mm; else ctx.A.host.status(lenWhy(t), true); z2.value = L(S.z2); });
     q('falloff')?.addEventListener('change', (e) => { S.falloff = FALLOFFS[e.target.value] ?? 1; });
     row.querySelector('[data-res-brdone]')?.addEventListener('click', () => ctx.A.setTool('select'));
     const b3 = row.querySelector('[data-res-br3d]');

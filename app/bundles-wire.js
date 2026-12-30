@@ -8,6 +8,7 @@ import { mountBundle } from './bundle-view.js';
 import { newHandoffId, putHandoff } from './handoff.js';
 import { mountAnalysisBim } from './analysis-bim-ui.js';
 import * as WebIFC from './ifc/api.js';
+import * as THREE from 'three';
 import { toViewer } from './ifc-place.js';
 import { mountFieldPoints } from './layout-bim-ui.js';
 import { mountAssets } from './assets-bim-ui.js';
@@ -31,6 +32,7 @@ import { mountCost5d } from './cost5d-ui.js';
 import { costPlan } from './cost5d-ifc.js';   // MW.258: time lines and a file's own cost lines count in the running total
 import { mountPv } from './pv-ui.js';
 import { carbonTotal, carbonTotalAsync } from './carbon-calc.js';
+import { fileVersion, SLICE_ELEMENTS } from './ifc-util.js';
 import { scheduleHours } from './shell-mount.js';
 import { mountFurnish, mountFitCheck, mountProgram } from './design-ui.js';
 import { mountMassOptions } from './mass-options-ui.js';
@@ -174,6 +176,7 @@ export function mountBundlesWire(ctx) {
     applyView: (v) => {
       ST.modelUi?.phaseChanged?.();   // 0.14 MW.548: the plan shows the same phase view
       if (!ST.viewer) return;
+      if (ST.servicesView?.on()) { ST.servicesView.phase(v); return; }   // MW.1704: the Services view keeps its pale building
       // MW.548: a phase view goes on top of what you have hidden or isolated, and taking it off gives that back
       const vis = ST.viewer.vis, had = ST.phaseVis, mine = had && vis.isolated && (vis.isolated === had.set || (vis.isolated.size === had.set.size && [...vis.isolated].every((k) => had.set.has(k))));
       if (mine) vis.load(had.before);
@@ -214,21 +217,62 @@ export function mountBundlesWire(ctx) {
     const stKeysOf = (guids) => { const r = ixGuid(); if (!r) return []; const want = new Set(guids), out = []; for (const [id, g] of r.g) if (want.has(g)) out.push(r.ix.keyBase + id); return out; };
     const stGuidsOf = (keys) => { const r = ixGuid(); if (!r) return []; return keys.map((k) => r.g.get(k - r.ix.keyBase)).filter(Boolean); };
     mountStages({ after: root.querySelector('[data-issues-details]'), editor: () => (ST.mode === 'ifc' ? ST.editor : null), status: (text, isError) => status(text, isError), afterEdit,
-      selection: () => stGuidsOf(ST.viewer ? [...ST.viewer.selection] : []), select: (g) => { if (!ST.viewer) return; ST.viewer.select(stKeysOf(g)); afterPick(); }, download, fileName: () => ST.ifcName, WebIFC, IfcModel,
+      selection: () => stGuidsOf(ST.viewer ? [...ST.viewer.selection] : []), select: (g) => { if (!ST.viewer) return; ST.viewer.select(stKeysOf(g)); afterPick(); if (ST.viewer.selection.size) showProps(ST.viewer.selected); }, download, fileName: () => ST.ifcName, WebIFC, IfcModel,
       openNew: (bytes, name) => openIfc(bytes, new File([bytes], name, { type: 'application/x-step' })), templates: async () => (await listTemplates()), template: (id) => getTemplate(id),
       priceRows: () => { try { return ST.mode === 'ifc' && ST.editor ? readCostSettings(new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid)).rows : []; } catch (e) { return []; } },
-      changes: (id) => issuesUi?.changes?.(id), issues: () => issuesUi?.history?.()?.issues || [] });
+      changes: (id) => issuesUi?.changes?.(id), issues: () => issuesUi?.history?.()?.issues || [],
+      modelUi: () => ST.modelUi, dialogRoot: root });   // MW.1750: the room layout window
   }
   window.bimcraftIssueLog = issuesUi;   // tests   // its own name: window.bimcraftIssues is the BCF issues list (0.4), which this assignment had replaced
   // 0.8 EG.1–EG.4 (mep_PART_2; mep-calc-ui.js): pipe, duct, cable and lighting calculations in a right-panel tab; the sizes that fix a problem apply as ONE undo step
   const calcPane = rPanel.querySelector('[data-mepcalc]');
+  // the path of one routed cable, drawn over the model until the panel closes (Calculations › Cables › Show path)
+  let cablePath = null;
+  const clearCablePath = () => {
+    const v = ST.viewer, g = cablePath;
+    cablePath = null;
+    if (typeof window !== 'undefined') window.bimcraftCablePathDrawn = null;
+    if (!g) return;
+    g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    g.parent?.remove(g);
+    v?.render();
+  };
+  const drawCablePath = (path) => {
+    clearCablePath();
+    const v = ST.viewer;
+    if (!v) return false;
+    const at = (p) => new THREE.Vector3(...toWorld(toViewer(coordMatrix(), p)));
+    const radius = at([0, 0, 0]).distanceTo(at([1000, 0, 0])) * 0.03;   // 30 mm in the model's scene units
+    const material = new THREE.MeshBasicMaterial({ color: 0xff00c8, depthTest: false, transparent: true, toneMapped: false });
+    const group = new THREE.Group(), add = (mesh) => { mesh.renderOrder = 40; group.add(mesh); };
+    const pts = path.points.map((q) => at(q.p));
+    for (let i = 1; i < pts.length; i++) {
+      const d = pts[i].clone().sub(pts[i - 1]), len = d.length();
+      if (!len) continue;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 8), material);
+      leg.position.copy(pts[i - 1]).addScaledVector(d, 0.5);
+      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      add(leg);
+    }
+    for (const p of [pts[0], pts[pts.length - 1], ...path.bends.map((b) => at(b.p))]) { const ball = new THREE.Mesh(new THREE.SphereGeometry(radius * 2, 12, 8), material); ball.position.copy(p); add(ball); }
+    v.scene.add(group);
+    v.render();
+    cablePath = group;
+    if (typeof window !== 'undefined') window.bimcraftCablePathDrawn = { points: pts.length, meshes: group.children.length };   // test hook
+    return true;
+  };
   if (calcPane) {
     ST.mepCalcUi = mountMepCalc(calcPane, {
       w: () => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('mepc.needs-ifc')); return new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid); },
       apply: async (label, op) => { if (!ST.editor || ST.mode !== 'ifc') throw new Error(t('mepc.needs-ifc')); const r = ST.editor.modelChange(op, { label, verb: t('mepc.verb') }); ST.propIx = null; afterEdit(); renderQto(); ST.modelUi?.edited?.(); return r; },
       get problems() { return window.ccProblems; },   // read when used: the Problems module may load after this pane is mounted
       save: (name, text) => download(name, text, 'text/csv'),
+      drawPath: drawCablePath,
+      clearPath: clearCablePath,
       show: (guids) => ST.designUi?.show(guids),   // a finding's click: pick those elements and frame them
+      highlight: (guids) => { ST.designUi?.show(guids); status(t('elc.out.shown', { n: guids.length })); },   // MW.1299: the devices an outage cuts
+      unshow: () => { if (!ST.viewer) return; ST.viewer.select(null); afterPick(); clearProps(); },   // MW.1299: the outage's highlight goes with its last tick
+      props: () => { if (ST.viewer?.selection?.size === 1) showProps(ST.viewer.selected); },   // MW.1241: a weight row's click also shows the piece's Properties
       stamp: () => (ST.editor ? [ST.editor, ST.editor.changes.length, ST.editor.changes[ST.editor.changes.length - 1]] : []),   // changes when the model does (edit, undo, another file)
       // MW.452: Color by pressure zone: express ids of parts → '#rrggbb' (null = the file's own colours); the plan takes the same colours
       paint: (m) => { if (!ST.viewer) return; if (!m) ST.viewer.setColors(null); else { if (ST.mode !== 'ifc' || !ST.model) return; ST.propIx = null; const ix = index(); ST.viewer.setColors(new Map([...m].map(([id, col]) => [ix.keyBase + id, col]))); } window.dispatchEvent(new Event('bimcraft-look')); },
@@ -266,12 +310,16 @@ export function mountBundlesWire(ctx) {
       feed.done = true;
       const wr = () => (ST.editor && ST.mode === 'ifc' && ST.model ? new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid) : null);
       // a big model's figure is worked out in slices after it shows (the total waits meanwhile); a small one's at once
-      let big = null;   // { model, r } of the big model on screen
+      let big = null;   // { model, version, r } of the big model on screen
       const carbonOf = (w) => {
-        if (!(ST.model.triangles > 1000000)) return carbonTotal(w);
-        if (big?.model !== ST.model) {
-          const job = big = { model: ST.model, r: null }, alive = () => big === job && ST.model === job.model && ST.mode === 'ifc';
-          carbonTotalAsync(w, { alive }).then((r) => { if (r && alive()) { job.r = r; carbon.invalidate(); } }, (e) => { if (alive()) { job.error = e; carbon.invalidate(); } });
+        if (!(ST.model.elements > SLICE_ELEMENTS || ST.model.triangles > 1000000)) return carbonTotal(w);
+        const version = fileVersion(w.api, w.mid);   // FX.1315: a write to the file drops a figure half read, and one already worked out
+        if (version < 0) return null;   // closed: the next model is on its way
+        if (big?.model !== ST.model || big.version !== version) {
+          const job = big = { model: ST.model, version, r: null }, alive = () => big === job && ST.model === job.model && ST.mode === 'ifc' && fileVersion(w.api, w.mid) === version;
+          carbonTotalAsync(w, { alive }).then(
+            (r) => { if (r) { job.r = r; carbon.invalidate(); } else if (big === job && ST.model === job.model && ST.mode === 'ifc') carbon.invalidate(); },   // dropped by a write: read again
+            (e) => { if (alive()) { job.error = e; carbon.invalidate(); } });
         }
         if (big.error) throw big.error;
         return big.r;
@@ -285,6 +333,7 @@ export function mountBundlesWire(ctx) {
   }
   // 0.8 EG.60 + EG.58 (bim_PART_2; design-ui.js): furnish a room by rules; a room program into massing options, built as levels, walls and slabs
   const designHost = { root, editor: () => (ST.mode === 'ifc' ? ST.editor : null), frameModel: () => ST.analysisUi?.frameModel?.() || null, viewer: () => ST.viewer, place: (p) => toWorld(toViewer(coordMatrix(), p)), status: (text, isError) => status(text, isError), download, fileName: () => ST.ifcName, afterEdit: () => { ST.propIx = null; afterEdit(); renderQto(); } };
+  ST.driveHost = { ...designHost, afterEdit: () => { ST.propIx = null; return guard(() => rebuild(null)); } };   // MW.1600: "Keep it here" after driving a vehicle (the moved shape is drawn again)
   const furnishUi = mountFurnish(designHost), programUi = mountProgram(designHost);
   window.bimcraftFitCheck = mountFitCheck({ ...designHost, plan: () => window.bimcraftPlan?.view || null, select: (ids) => { try { const kb = ST.model?.keyBase || 0; ST.viewer?.select([].concat(ids).map((i) => i + kb)); } catch (e) { /* nothing to pick */ } }, problems: window.ccProblems });   // 0.13 MW.64 (tests: window.bimcraftFitCheck)
   mountMassOptions({ ...designHost, programUi, keyBase: () => (ST.mode === 'ifc' && ST.model ? ST.model.keyBase || 0 : 0), afterEdit: () => { ST.propIx = null; return guard(() => rebuild(null)); } });   // 0.10 BK.44: the list under the program's options (mass-options-ui.js)
@@ -293,7 +342,7 @@ export function mountBundlesWire(ctx) {
   window.bimcraftFurnish = furnishUi;
   window.bimcraftProgram = programUi;   // tests
   // 0.8 EG.48 (bim-sim_PART_2; people-ui.js): evacuation and arrivals, queues at doors and stairs, a plan that plays the run
-  const peopleUi = mountPeople({ ...designHost, problems: window.ccProblems });
+  const peopleUi = mountPeople({ ...designHost, problems: window.ccProblems, planAt: (level, at, half) => ST.modelUi?.centerPlan?.(level, at, half, true) });   // MW.1491: an occupancy row goes to its room
   root.querySelector('[data-eg48-details]')?.addEventListener('toggle', (e) => { if (e.target.open) peopleUi?.render(); });
   window.bimcraftPeople = peopleUi;   // tests
   // 0.8 EG.49 (bim-sim_PART_2; acoustics-ui.js): reverberation by band for each room, a target, and listening through a computed impulse response
@@ -301,7 +350,8 @@ export function mountBundlesWire(ctx) {
   root.querySelector('[data-eg49-details]')?.addEventListener('toggle', (e) => { if (e.target.open) acousticsUi?.render(); });
   window.bimcraftAcoustics = acousticsUi;   // tests
   // 0.8 EG.47 (bim-sim_PART_2; hazard-ui.js): a flood through the rooms, wind on the storeys, an earthquake shaking them
-  const hazardUi = mountHazard({ ...designHost, problems: window.ccProblems });
+  const hazardUi = mountHazard({ ...designHost, problems: window.ccProblems, planAt: (level, at, half) => ST.modelUi?.centerPlan?.(level, at, half, true),
+    select: (ids) => { try { const kb = ST.model?.keyBase || 0, keys = ids.map((i) => i + kb); ST.viewer?.select(keys); ST.viewer?.frameKeys(keys); } catch (e) { /* nothing to pick */ } } });   // MW.1515: a row of the map screen picks its opening in 3D and in the plan
   root.querySelector('[data-eg47-details]')?.addEventListener('toggle', (e) => { if (e.target.open) hazardUi?.render(); });
   window.bimcraftHazard = hazardUi;   // tests
   // 0.8 EG.45 (bim-sim_PART_2; lifecycle-ui.js): what wears out over fifty years and when it is replaced

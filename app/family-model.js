@@ -15,7 +15,8 @@
  * The recipe ("cadcraft-family" version 1, read with readFamily as untrusted data):
  *   { format, version, key, name, kind: door | window | furniture | fixture | generic, host: wall | none, base (a starter door /
  *     window kind for hosted families: its plan symbol, hand and IFC operation), ifc: { class, predefined },
- *     params: [{ key, label?, kind: length | angle | number | yesno, value, formula? }],
+ *     params: [{ key, label?, kind: length | angle | number | yesno, value, formula?, lookup? }], tables?: [size tables]
+ *     (family-tables.js; a lookup { table, read, keys: [{ col, param }], match } drives a parameter from a row, never with a formula),
  *     solids: [{ id, name?, op: box | extrude | revolve | sweep, style, visible?, …fields }], booleans: [{ id, op: difference |
  *     union, a, b }], connectors?: [{ id, name?, domain: pipe | duct, system, x, y, z, dir, size, flow: in | out }],
  *     fixture?: wc | lav | sink | shower | laundry | bath (mep/fixtures.js: which plumbing fixture it is, for its fixture units),
@@ -46,7 +47,9 @@
  *   typePset(w, typeId, name) / setTypePset(w, typeId, name, rows)
  *   STYLES, FAMILY_PSET, SIZE_PSET, IFC_CLASSES, newFamilyKey(rand)
  */
-import { parse, evaluate, ExprError, NAME_RE, RESERVED } from './expr.js';
+import { cleanShared } from './own-psets.js';
+import { parse, evaluate, literal, lookupsIn, formatNumber, ExprError, NAME_RE, RESERVED } from './expr.js';
+import { checkWords } from './family-check-words.js';   // MW.1722
 import { starterRecipe } from './family-starters.js';
 import { openingType } from './opening-types.js';
 import { round } from './model-write.js';
@@ -54,8 +57,17 @@ import { readMaterials } from './project-materials.js';
 import { readSymbol, symbolExprs, evalSymbol, symbolCurves, FILL_KEYS, DETAIL_LEVELS, detailRank } from './family-symbol.js';
 export { DETAIL_LEVELS, detailRank };
 import { ids, val, deleteLine } from './ifc-util.js';
+import { readSketch, hasSketch, solve as solveSketch, conNames } from './family-sketch.js';   // MW.1536: relations and dimensions on a sketch
 import { t as tr } from './i18n.js';
+import { voidWords } from './family-void-words.js';   // MW.1647
+import { pointWords } from './family-point-words.js';   // MW.1657
+import * as PTS from './family-points.js';   // MW.1657: families placed by several points
+import * as LOFT from './family-loft.js';   // MW.1735: a solid through drawn sections along a guide
+import { loftWords } from './family-loft-words.js';
+import * as THIN from './family-thin.js';   // MW.1802: thin sheet forms, an open line given a thickness
+import { thinWords } from './family-thin-words.js';
 import { FIXTURE_KINDS, fixtureOf } from './mep/fixtures.js';
+import { cleanTables, findTable, findColumn, lookup, MATCHES, TABLE_LIMITS, formulaLookup, tableKeys } from './family-tables.js';   // size tables
 import { classesFor } from './ifc-place.js';   // DC.123
 import { categoryClasses, categoryOf, isCategory, HOSTINGS, GENERIC, isPaperCategory } from './family-categories.js';   // DC.123
 import { parseDeclared, clampInput, stampOf, cachedBuild, MAX_SCRIPT, MAX_BUILDS, SCRIPT_LANGS } from './family-script.js';   // MW.968: families from a script
@@ -74,7 +86,7 @@ export const TEXT_KINDS = ['text', 'material', 'fill'];
 export const isWordKind = (kind) => TEXT_KINDS.includes(kind);
 export { FILL_KEYS };   // drafting.js's patterns, and none (family-symbol.js)
 export const MATERIAL_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
-export const SOLID_OPS = ['box', 'extrude', 'revolve', 'sweep'];
+export const SOLID_OPS = ['box', 'extrude', 'revolve', 'sweep', 'loft', 'span', 'panel'];
 export const PLANES = ['xy', 'xz', 'yz'];
 /** Element classes a family may be (IFC4 names); hosted families are doors or windows. */
 export const IFC_CLASSES = [...new Set(['IfcDoor', 'IfcWindow', 'IfcFurniture', 'IfcFurnishingElement', 'IfcBuildingElementProxy', 'IfcSanitaryTerminal', 'IfcLightFixture', ...categoryClasses()])];   // DC.123: and every class the category list names
@@ -139,15 +151,31 @@ function exprField(v) {
   if (typeof v !== 'string') return null;
   const s = v.trim();
   if (!s || s.length > LIMITS.expr) return null;
-  return parse(s).ok ? s : null;
+  return parse(s, null, { lookup: true }).ok ? s : null;
+}
+/** The word parameters, and how parse() reads a field that may use lookup(). */
+const wordNames = (fam) => fam.params.filter((p) => isWordKind(p.kind)).map((p) => p.key);
+export const lookupSyntax = (fam) => ({ lookup: true, words: wordNames(fam) });
+/** Why a parsed formula's lookups cannot read their tables, in words; null when they can. */
+export function lookupProblem(fam, ast) {
+  const words = new Set(wordNames(fam));
+  for (const n of lookupsIn(ast)) {
+    const r = formulaLookup(fam, n, (name) => words.has(name));
+    if (!r.ok) return tr(r.error.key, r.error.fill);
+  }
+  return null;
 }
 
 export function readFamily(obj) {
+  voidWords();
+  pointWords();   // MW.1657
+  loftWords();   // MW.1735
+  thinWords();   // MW.1802
   const errors = [];
   const bad = (key, fill) => { errors.push(err(key, fill)); return null; };
   if (!isObj(obj)) return { ok: false, family: null, errors: [err('fam.err.notfamily')] };
   if (obj.format !== FAMILY_FORMAT) return { ok: false, family: null, errors: [err('fam.err.notfamily')] };
-  if (obj.version !== 1) return { ok: false, family: null, errors: [err('fam.err.version', { v: String(obj.version).slice(0, 12) })] };
+  if (obj.version !== 1 && obj.version !== 2 && obj.version !== 3 && obj.version !== 4 && obj.version !== 5 && obj.version !== 6 && obj.version !== 7 && obj.version !== 8) return { ok: false, family: null, errors: [err('fam.err.thin.newer', { v: String(obj.version).slice(0, 12) })] };
   // MW.968: a script family's parameters and hotspots are what its comment lines declare; its solids come from running it
   let script = null, declared = null;
   if (isObj(obj.script)) {
@@ -184,28 +212,68 @@ export function readFamily(obj) {
   if (obj.starter === true) f.starter = true;
   if (obj.fixture !== undefined && obj.fixture !== null && obj.fixture !== '') { if (f.host === 'wall' || !FIXTURE_KINDS.includes(obj.fixture)) bad('fam.err.fixture'); else f.fixture = obj.fixture; }
   if (script) f.script = script;
+  // MW.1657: the points a person clicks to place the family (kept out of the recipe when there are none)
+  const rawPts = Array.isArray(obj.points) ? obj.points : [];
+  if (rawPts.length) {
+    if (f.host === 'wall' || script) bad('fam.err.pts.host');
+    else if (rawPts.length < 2 || rawPts.length > PTS.MAX_POINTS) bad('fam.err.pts.count');
+    else {
+      f.points = rawPts.map((p, i) => {
+        const at = isObj(p) && Array.isArray(p.at) && p.at.length >= 3 ? p.at.slice(0, 3).map(Number) : null;
+        if (!at || at.some((v) => !Number.isFinite(v) || Math.abs(v) > LIMITS.value)) { bad('fam.err.pts.bad', { n: i + 1 }); return { name: '', at: [i * 1000, 0, 0] }; }
+        return { name: cleanText(p.name, 40), at };
+      });
+      const same = PTS.samePoints(f.points.map((p) => p.at));
+      if (same) bad('fam.err.pts.same', { a: same[0], b: same[1] });
+    }
+  }
   // parameters
   const params = Array.isArray(obj.params) ? obj.params.slice(0, LIMITS.params + 1) : [];
   if (params.length > LIMITS.params) bad('fam.err.toomany', { what: 'params', n: LIMITS.params });
   f.params = [];
-  const seen = new Set(CONTEXT_NAMES);
+  const seen = new Set([...CONTEXT_NAMES, ...PTS.pointNames(f.points?.length || 0)]);   // MW.1657
   for (const p of params.slice(0, LIMITS.params)) {
     if (!isObj(p) || typeof p.key !== 'string' || !NAME_RE.test(p.key) || RESERVED.has(p.key) || seen.has(p.key)) { bad('fam.err.param', { name: String(p?.key ?? '').slice(0, 40) }); continue; }
     seen.add(p.key);
     const q = { key: p.key, kind: PARAM_KINDS.includes(p.kind) ? p.kind : 'number' };
     q.value = cleanValue(q.kind, p.value);
-    if (p.instance === true && !(p.formula !== undefined && p.formula !== null && p.formula !== '')) q.instance = true;   // 0.7 BIM-FAM-MORE (7): set per placed element, not per size
+    const shared = cleanShared(p.shared);   // MW.1339: a parameter taken from a shared parameter file keeps its id and datatype word
+    if (shared) q.shared = shared;
+    const hasFormula = p.formula !== undefined && p.formula !== null && p.formula !== '';
+    if (p.instance === true && !hasFormula && !p.lookup) q.instance = true;   // 0.7 BIM-FAM-MORE (7): set per placed element, not per size
     if (p.label !== undefined) { const l = cleanText(p.label, LIMITS.name); if (l) q.label = l; }
     if (p.formula !== undefined && p.formula !== null && p.formula !== '' && !isWordKind(q.kind)) {   // words are never computed
       const fx = exprField(p.formula);
       if (fx === null) bad('fam.err.formula', { name: p.key }); else q.formula = fx;
+    }
+    if (p.lookup !== undefined && p.lookup !== null) {   // read from a size table (checked against the tables below)
+      if (hasFormula) bad('fam.err.lookup.both', { name: p.key }); else q.lookup = p.lookup;
+    }
+    if (!script && !q.formula && !q.lookup && RANGE_KINDS.includes(q.kind)) {   // MW.1722: a smallest and largest value (only when given, so other families are written as before)
+      for (const k of ['min', 'max']) {
+        if (p[k] === undefined || p[k] === null || p[k] === '') continue;
+        const v = Number(p[k]);
+        if (!Number.isFinite(v) || Math.abs(v) > LIMITS.value) bad('fam.err.value', { name: p.key }); else q[k] = cleanValue(q.kind, v);
+      }
+      if (q.min !== undefined && q.max !== undefined && q.min > q.max) bad('fam.err.range.order', { name: p.key });
+      else { const out = outOfRange(q, q.value); if (out) bad(out.key, out.fill); }
     }
     f.params.push(q);
   }
   if (script) for (const q of f.params) { const d = declared.inputs.find((p) => p.key === q.key); if (d && d.min !== undefined) { q.min = d.min; q.max = d.max; } if (d?.choices) q.choices = d.choices; }
   if (f.host === 'wall') for (const k of ['Width', 'Height']) {
     const p = f.params.find((x) => x.key === k);
-    if (!p || p.kind !== 'length' || p.formula || p.instance) bad('fam.err.needs', { name: k });   // a door's width and height are its size
+    if (!p || p.kind !== 'length' || p.formula || p.lookup || p.instance) bad('fam.err.needs', { name: k });   // a door's width and height are its size
+  }
+  // size tables, then the lookups that read them (kept out of the recipe when there are none)
+  if (obj.tables !== undefined && obj.tables !== null) {
+    if (Array.isArray(obj.tables) && obj.tables.length > TABLE_LIMITS.tables) bad('fam.err.toomany', { what: 'tables', n: TABLE_LIMITS.tables });
+    const tables = cleanTables(obj.tables);
+    if (tables.length) f.tables = tables;
+  }
+  for (const q of f.params) if (q.lookup !== undefined) {
+    const l = cleanLookup(f, q, q.lookup);
+    if (l) q.lookup = l; else { bad('fam.err.lookup.bad', { name: q.key }); delete q.lookup; }
   }
   // reference planes (kept out of the recipe when there are none, so families without them read and write as before)
   const planes = Array.isArray(obj.planes) ? obj.planes : [];
@@ -225,6 +293,7 @@ export function readFamily(obj) {
     if (!isObj(s) || typeof s.id !== 'string' || !ID_RE.test(s.id) || idSeen.has(s.id) || !SOLID_OPS.includes(s.op)) { bad('fam.err.solid', { id: String(s?.id ?? '').slice(0, 24) }); continue; }
     idSeen.add(s.id);
     const q = { id: s.id, op: s.op, style: STYLES[s.style] ? s.style : 'solid' };
+    if (s.void === true) q.void = true;   // MW.1647: not drawn: it cuts the host
     const nm = cleanText(s.name, 60); if (nm) q.name = nm;
     if (s.material !== undefined && s.material !== null && s.material !== '') { if (typeof s.material === 'string' && MATERIAL_RE.test(s.material)) q.material = s.material; else bad('fam.err.field', { id: s.id, field: 'material' }); }   // a material parameter's name or a project material's id
     if (DETAIL_LEVELS.includes(s.detail) && s.detail !== 'coarse') q.detail = s.detail;   // 0.7 BIM-FAM-MORE (5)
@@ -250,18 +319,66 @@ export function readFamily(obj) {
         return out;
       }).filter(Boolean);
     };
+    // MW.1802: the stored profile is an open line; the thickness, side and ends make the outline when it is evaluated
+    let thin = null;
+    if (s.thin !== undefined && s.thin !== null && (s.op === 'extrude' || s.op === 'revolve' || s.op === 'loft' || s.op === 'sweep')) {
+      const o = isObj(s.thin) ? s.thin : {}, v = exprField(o.t);
+      if (v === null) bad('fam.err.field', { id: s.id, field: 'thickness' });
+      thin = { t: v ?? '1', side: THIN.SIDES.includes(o.side) ? o.side : 'left', ends: THIN.ENDS.includes(o.ends) ? o.ends : 'square' };
+    }
     if (s.op === 'box') for (const k of ['x0', 'y0', 'z0', 'x1', 'y1', 'z1']) q[k] = need(k);
     else if (s.op === 'extrude' || s.op === 'revolve') {
       q.plane = PLANES.includes(s.plane) ? s.plane : 'xy';
       q.at = s.at === undefined ? '0' : need('at');
       q.profile = pts('profile', 2, 2);
-      if (q.profile.length < 3 && !(q.profile.length === 2 && q.profile.some((p) => p[2]))) bad('fam.err.points', { id: s.id });   // two points close only with an arc
+      Object.assign(q, readSketch(s));   // MW.1536: relations, dimensions and guide lines
+      if (thin) q.thin = thin;
+      else if (q.profile.length < 3 && !(q.profile.length === 2 && q.profile.some((p) => p[2]))) bad('fam.err.points', { id: s.id });   // two points close only with an arc
       if (s.op === 'extrude') q.depth = need('depth');
       else {
         const ax = Array.isArray(s.axis) && s.axis.length === 4 ? s.axis.map(exprField) : null;
         if (!ax || ax.some((x) => x === null)) bad('fam.err.field', { id: s.id, field: 'axis' }); else q.axis = ax;
         q.angle = need('angle');
       }
+    } else if (PTS.POINT_OPS.includes(s.op)) {   // MW.1657
+      const n = f.points?.length || 0, ref = (v) => (Number.isInteger(v) && v >= 1 && v <= n ? v : null);
+      const label = q.name || q.id, opt = (k) => (s[k] === undefined || s[k] === null || s[k] === '' ? '0' : need(k));
+      if (!n) bad('fam.err.pts.none', { name: label });
+      if (q.void) bad('fam.err.pts.void', { name: label });
+      if (s.op === 'span') {
+        q.from = ref(s.from); q.to = ref(s.to);
+        if (n && (q.from === null || q.to === null || q.from === q.to)) bad('fam.err.pts.ref', { name: label });
+        q.shape = PTS.SHAPES.includes(s.shape) ? s.shape : 'rect';
+        if (q.shape === 'rect') { q.width = need('width'); q.height = need('height'); }
+        else if (q.shape === 'round') q.radius = need('radius');
+        else q.profile = pts('profile', 2, 3).map((p) => p.slice(0, 2));
+        q.start = opt('start'); q.end = opt('end'); q.roll = opt('roll');
+        q.toward = s.toward === 'y' ? 'y' : 'x';
+      } else {
+        const list = Array.isArray(s.pts) ? s.pts : [];
+        q.pts = list.map(ref);
+        if (n && (list.length < 3 || list.length > 4 || q.pts.some((v) => v === null) || new Set(list).size !== list.length)) bad('fam.err.pts.ref', { name: label });
+        q.thickness = need('thickness');
+        q.side = PTS.SIDES.includes(s.side) ? s.side : 'front';
+      }
+    } else if (s.op === 'loft') {   // MW.1735
+      const list = Array.isArray(s.sections) ? s.sections : [];
+      if (list.length < LOFT.MIN_SECTIONS || list.length > LOFT.MAX_SECTIONS) bad('fam.err.loft.count', { name: q.name || q.id });
+      q.sections = list.slice(0, LOFT.MAX_SECTIONS).map((c, i) => {
+        const at = isObj(c) ? exprField(c.at) : null, raw = isObj(c) && Array.isArray(c.profile) ? c.profile : [];
+        if (at === null) bad('fam.err.field', { id: s.id, field: 'at' });
+        if (raw.length < (thin ? 2 : LOFT.MIN_OUTLINE) || raw.length > LOFT.MAX_OUTLINE) bad('fam.err.loft.outline', { name: q.name || q.id, n: i + 1 });
+        const profile = raw.slice(0, LOFT.MAX_OUTLINE).map((p) => (Array.isArray(p) && p.length >= 2 ? p.slice(0, 2).map(exprField) : [null]));
+        if (profile.some((p) => p.some((x) => x === null))) { bad('fam.err.points', { id: s.id }); return { at: at || '0', profile: [] }; }
+        return { at: at || '0', profile };
+      });
+      q.path = pts('path', 3, LOFT.MIN_PATH);
+      if (q.path.length > LOFT.MAX_PATH) bad('fam.err.loft.path', { name: q.name || q.id });
+      if (s.smooth === false) q.smooth = false;
+      if (thin) q.thin = thin;
+    } else if (thin) {   // MW.1802: a profile sweep, an open line carried along the path
+      q.path = pts('path', 3, 2); q.profile = pts('profile', 2, 2); q.thin = thin;
+      if (q.path.length > LOFT.MAX_PATH) bad('fam.err.thin.path', { name: q.name || q.id });
     } else { q.path = pts('path', 3, 2); q.radius = need('radius'); }
     f.solids.push(q);
   }
@@ -273,6 +390,7 @@ export function readFamily(obj) {
   for (const b of bools.slice(0, LIMITS.booleans)) {
     if (!isObj(b) || typeof b.id !== 'string' || !ID_RE.test(b.id) || idSeen.has(b.id) || !['difference', 'union'].includes(b.op)) { bad('fam.err.boolean', { id: String(b?.id ?? '').slice(0, 24) }); continue; }
     if (typeof b.a !== 'string' || typeof b.b !== 'string' || b.a === b.b || !idSeen.has(b.a) || !idSeen.has(b.b) || used.has(b.a) || used.has(b.b)) { bad('fam.err.boolean', { id: b.id }); continue; }
+    if (f.solids.some((s) => s.void && (s.id === b.a || s.id === b.b))) { bad('fam.err.void.operand', { id: b.id }); continue; }   // MW.1647
     idSeen.add(b.id); used.add(b.a); used.add(b.b);
     f.booleans.push({ id: b.id, op: b.op, a: b.a, b: b.b });
   }
@@ -301,6 +419,7 @@ export function readFamily(obj) {
     f.parts.push(q);
   }
   if (!script && !f.solids.length && !f.parts.length && !isPaperCategory(f.category)) bad('fam.err.nosolids');   // MW.698: a head is its 2D symbol
+  else if (!script && f.solids.length && f.solids.every((s) => s.void) && !f.parts.length) bad('fam.err.void.only');   // MW.1647
   // connectors (kept out of the recipe when there are none, so families without them read and write as before)
   const conns = Array.isArray(obj.connectors) ? obj.connectors : [];
   if (conns.length && f.host === 'wall') bad('fam.err.connhosted');
@@ -338,7 +457,7 @@ export function readFamily(obj) {
   }
   for (const h of f.hotspots) {   // what a hotspot drags must be a number the person can set: not a word, not driven, not a Yes / No
     const p = f.params.find((x) => x.key === h.drives);
-    if (!p || p.formula || isWordKind(p.kind) || p.kind === 'yesno' || p.instance) bad('fam.err.hotspot', { id: h.id });
+    if (!p || isDriven(p) || isWordKind(p.kind) || p.kind === 'yesno' || p.instance) bad('fam.err.hotspot', { id: h.id });
   }
   if (!f.hotspots.length) delete f.hotspots;
   const symbol = readSymbol(obj.symbol, { bad, hosted: f.host === 'wall' });   // 0.7 BIM-FAM-MORE (2): its own 2D symbol
@@ -359,7 +478,7 @@ export function readFamily(obj) {
     for (const z of obj.sizes.slice(0, LIMITS.sizes)) {
       if (!isObj(z) || !isObj(z.values)) continue;
       const values = {};
-      for (const p of f.params) if (!p.formula && Number.isFinite(Number(z.values[p.key])) && Math.abs(Number(z.values[p.key])) <= LIMITS.value) values[p.key] = Number(z.values[p.key]);
+      for (const p of f.params) if (!isDriven(p) && Number.isFinite(Number(z.values[p.key])) && Math.abs(Number(z.values[p.key])) <= LIMITS.value) values[p.key] = Number(z.values[p.key]);
       f.sizes.push({ name: cleanText(z.name, LIMITS.name) || defaultSizeName(f, values), values });
     }
   }
@@ -370,10 +489,24 @@ export function readFamily(obj) {
   }
   // every expression names only known parameters
   if (!errors.length) {
-    const names = [...f.params.filter((p) => !isWordKind(p.kind)).map((p) => p.key), ...(f.host === 'wall' ? CONTEXT_NAMES : [])];
-    const check = (src, where, more = []) => { const p = parse(src, more.length ? [...names, ...more] : names); if (!p.ok) errors.push(err('fam.err.unknown', { where, why: p.error })); };
+    const names = [...f.params.filter((p) => !isWordKind(p.kind)).map((p) => p.key), ...(f.host === 'wall' ? CONTEXT_NAMES : []), ...PTS.pointNames(f.points?.length || 0)];
+    // `tables`: a parameter's formula, a hotspot and a nested part may read a size table with lookup()
+    const check = (src, where, more = [], tables = false) => {
+      const p = parse(src, more.length ? [...names, ...more] : names, tables ? lookupSyntax(f) : {});
+      const why = !p.ok ? p.error : tables ? lookupProblem(f, p.ast) : null;
+      if (why) errors.push(err('fam.err.unknown', { where, why }));
+      else if (tables && lookupsIn(p.ast).length) f.version = Math.max(f.version, 2);   // an older BimCraft then says the family is newer
+    };
+    for (const s of f.solids) for (const c of s.cons || []) if (typeof c.val === 'string') check(c.val, (s.name || s.id) + ' ' + c.id, (f.planes || []).map((p) => p.name));   // MW.1536
+    if (f.solids.some(hasSketch)) f.version = 3;   // MW.1536: an older BimCraft then says the family is newer (its saved shape stays)
+    if (f.solids.some((s) => s.void)) f.version = 4;   // MW.1647: an older BimCraft must refuse the family, not show the void as a body
+    if (f.points) f.version = 5;   // MW.1657: an older BimCraft refuses a family placed by points in words
+    if (!f.script && f.params.some((p) => p.min !== undefined || p.max !== undefined)) f.version = 6;   // MW.1722: an older BimCraft would drop the ranges
+    if (f.solids.some((s) => s.op === 'loft')) f.version = 7;   // MW.1735: an older BimCraft refuses a family with a loft in words
+    // MW.1802: an older BimCraft would read an open line as a closed outline; the sizes a script built count too
+    if (f.solids.some((s) => s.thin) || Object.values(f.script?.builds || {}).some((b) => b.solids.some((s) => s.thin))) f.version = 8;
     for (const p of f.planes || []) check(p.offset, p.name);
-    for (const p of f.params) if (p.formula) check(p.formula, p.key);
+    for (const p of f.params) if (p.formula) check(p.formula, p.key, [], true);
     for (const s of f.solids) for (const [k, v] of fieldsOf(s)) {
       const here = planeNames(f, fieldAxis(s, k)), where = (s.name || s.id) + ' ' + k;
       const used = (f.planes || []).length ? parse(v).uses || [] : [];
@@ -382,8 +515,8 @@ export function readFamily(obj) {
       else check(v, where, here);
     }
     for (const [label, src] of symbolExprs(f.symbol)) check(src, label);
-    for (const p of f.parts || []) for (const [k, v] of partExprs(p)) check(v, 'part ' + p.id + ' ' + k);
-    for (const h of f.hotspots || []) for (const [k, v] of hotspotExprs(h)) check(v, 'hotspot ' + h.id + ' ' + k);
+    for (const p of f.parts || []) for (const [k, v] of partExprs(p)) check(v, 'part ' + p.id + ' ' + k, [], true);
+    for (const h of f.hotspots || []) for (const [k, v] of hotspotExprs(h)) check(v, 'hotspot ' + h.id + ' ' + k, [], true);
     for (const c of f.connectors || []) for (const k of CONNECTOR_FIELDS) check(c[k], (c.name || c.id) + ' ' + k);
   }
   return { ok: errors.length === 0, family: errors.length ? null : f, errors };
@@ -408,6 +541,7 @@ export const CONNECTOR_FIELDS = ['x', 'y', 'z', 'size'];
 /** Every expression of a solid as [field, text]. */
 function fieldsOf(s) {
   const out = [];
+  if (s.thin) out.push(['thickness', s.thin.t]);
   if (s.visible) out.push(['visible', s.visible]);
   if (s.array) for (const k of ['count', 'dx', 'dy', 'dz']) out.push(['array ' + k, s.array[k]]);
   if (s.op === 'box') for (const k of ['x0', 'y0', 'z0', 'x1', 'y1', 'z1']) out.push([k, s[k]]);
@@ -415,17 +549,49 @@ function fieldsOf(s) {
     out.push(['at', s.at]);
     s.profile.forEach((p, i) => { out.push(['profile ' + (i + 1) + ' u', p[0]], ['profile ' + (i + 1) + ' v', p[1]]); });
     if (s.op === 'extrude') out.push(['depth', s.depth]); else { s.axis.forEach((a, i) => out.push(['axis ' + (i + 1), a])); out.push(['angle', s.angle]); }
-  } else { s.path.forEach((p, i) => p.forEach((x, j) => out.push(['path ' + (i + 1) + ' ' + 'xyz'[j], x]))); out.push(['radius', s.radius]); }
+  } else if (s.op === 'span') {   // MW.1657
+    for (const k of ['width', 'height', 'radius', 'start', 'end', 'roll']) if (s[k] !== undefined) out.push([k, s[k]]);
+    (s.profile || []).forEach((p, i) => { out.push(['profile ' + (i + 1) + ' u', p[0]], ['profile ' + (i + 1) + ' v', p[1]]); });
+  } else if (s.op === 'panel') out.push(['thickness', s.thickness]);
+  else if (s.op === 'loft') {   // MW.1735
+    s.sections.forEach((c, k) => { out.push(['section ' + (k + 1) + ' at', c.at]); c.profile.forEach((p, i) => { out.push(['section ' + (k + 1) + ' point ' + (i + 1) + ' u', p[0]], ['section ' + (k + 1) + ' point ' + (i + 1) + ' v', p[1]]); }); });
+    s.path.forEach((p, i) => p.forEach((x, j) => out.push(['path ' + (i + 1) + ' ' + 'xyz'[j], x])));
+  }
+  else {
+    s.path.forEach((p, i) => p.forEach((x, j) => out.push(['path ' + (i + 1) + ' ' + 'xyz'[j], x])));
+    if (s.thin) s.profile.forEach((p, i) => { out.push(['profile ' + (i + 1) + ' u', p[0]], ['profile ' + (i + 1) + ' v', p[1]]); });
+    else out.push(['radius', s.radius]);
+  }
   return out;
 }
 
 // ======================================================================================================== evaluating
-export const inputParams = (fam) => fam.params.filter((p) => !p.formula);
+/** A parameter whose value is worked out: by a formula, or read from a size table. */
+export const isDriven = (p) => !!(p.formula || p.lookup);
+export const inputParams = (fam) => fam.params.filter((p) => !isDriven(p));
 
 /** Parameters set per placed element (a Yes / No that adds a transom, a label): they are not part of a size. */
-export const instanceParams = (fam) => fam.params.filter((p) => !p.formula && p.instance);
+export const instanceParams = (fam) => fam.params.filter((p) => !isDriven(p) && p.instance);
 /** The parameters a size is made of: every input parameter that is not an instance one. */
-export const sizeParams = (fam) => fam.params.filter((p) => !p.formula && !p.instance);
+export const sizeParams = (fam) => fam.params.filter((p) => !isDriven(p) && !p.instance);
+
+/** A lookup as it may be kept: a table and columns that exist, keys that are other parameters of the same nature. */
+function cleanLookup(fam, q, raw) {
+  if (!isObj(raw)) return null;
+  const table = findTable(fam.tables, raw.table);
+  const rc = findColumn(table, raw.read);
+  if (rc < 0 || !MATCHES.includes(raw.match)) return null;
+  const readsWords = table.columns[rc].kind === 'words';
+  if (q.kind === 'material' || q.kind === 'fill' || isWordKind(q.kind) !== readsWords) return null;
+  if (!Array.isArray(raw.keys) || !raw.keys.length || raw.keys.length > TABLE_LIMITS.keys) return null;
+  const keys = [];
+  for (const k of raw.keys) {
+    const col = findColumn(table, k?.col), p = fam.params.find((x) => x.key === k?.param);
+    if (col < 0 || !p || p === q || (table.columns[col].kind === 'words') !== isWordKind(p.kind)) return null;
+    keys.push({ col: table.columns[col].key, param: p.key });
+  }
+  return { table: table.name, read: table.columns[rc].key, keys, match: raw.match };
+}
 export const INSTANCE_PSET = 'CadCraft_FamilyInstance';
 /** The instance values: from `values`, else each default. */
 export function instanceValues(fam, values = {}) {
@@ -437,6 +603,29 @@ export function instanceValues(fam, values = {}) {
     out[p.key] = Number.isFinite(v) ? cleanValue(p.kind, v) : p.value;
   }
   return out;
+}
+export const RANGE_KINDS = ['length', 'angle', 'number', 'integer'];
+/** MW.1722: why a value is outside its parameter's range, in words that give the range; null when it is inside. */
+export function outOfRange(p, value) {
+  const v = Number(value), lo = p.min, hi = p.max;
+  if (!Number.isFinite(v) || !((lo !== undefined && v < lo - 1e-6) || (hi !== undefined && v > hi + 1e-6))) return null;
+  checkWords();
+  const n = (x) => formatNumber(x) + (p.kind === 'length' ? ' mm' : p.kind === 'angle' ? '°' : '');
+  const name = p.label || p.key;
+  if (lo === undefined) return err('fam.err.range.max', { name, max: n(hi) });
+  if (hi === undefined) return err('fam.err.range.min', { name, min: n(lo) });
+  return err('fam.err.range', { name, min: n(lo), max: n(hi) });
+}
+/** The first value given that is outside its range ({ key, fill }), else null. A script family holds its values inside instead (MW.968). */
+export function rangeProblem(fam, values = {}) {
+  if (!fam || fam.script) return null;
+  for (const p of fam.params) {
+    if (p.min === undefined && p.max === undefined) continue;
+    if (values?.[p.key] === undefined || values[p.key] === null || isDriven(p)) continue;
+    const out = outOfRange(p, values[p.key]);
+    if (out) return out;
+  }
+  return null;
 }
 /** Size values and instance values together: what a placed element is drawn from. */
 export const fullValues = (fam, values = {}) => ({ ...sizeValues(fam, values), ...instanceValues(fam, values) });
@@ -471,7 +660,7 @@ export function sizeValues(fam, values = {}) {
     if (isWordKind(p.kind)) { out[p.key] = given === undefined || given === null ? p.value : cleanValue(p.kind, given); if (p.choices) out[p.key] = clampInput(p, out[p.key]); continue; }
     const v = Number(given);
     out[p.key] = Number.isFinite(v) ? cleanValue(p.kind, v) : p.value;
-    if (p.min !== undefined) out[p.key] = clampInput(p, out[p.key]);   // MW.968: a script's declared range
+    if (fam.script && p.min !== undefined) out[p.key] = clampInput(p, out[p.key]);   // MW.968: a script's declared range (MW.1722: any other family refuses, rangeProblem)
   }
   return out;
 }
@@ -488,28 +677,75 @@ export function defaultSizeName(fam, values, fmt = (mm) => String(Math.round(mm)
   return keys.length ? keys.map((k) => fmt(v[k])).join(' × ') : fam.name;
 }
 
+/** A lookup parameter's value at these keys; no row leaves the parameter's default and says why. */
+function readRow(fam, p, env, texts) {
+  const l = p.lookup, table = findTable(fam.tables, l.table);
+  const keys = l.keys.map((k) => ({ col: k.col, value: k.param in env ? env[k.param] : texts[k.param] }));
+  const r = lookup(table, { read: l.read, keys, match: l.match });
+  if (r.ok) return { value: cleanValue(p.kind, r.value) };
+  return { value: p.value, note: { key: 'fam.err.lookup.' + r.why, param: p.key, fill: { table: l.table, name: p.key, ...r.vars }, keys: keys.map((k, i) => ({ col: k.col, value: k.value, kind: table?.columns[findColumn(table, k.col)]?.kind || 'words', param: l.keys[i].param })) } };
+}
+
+/** A formula's lookup that found no row: the note of a parameter lookup, carried out of the formula. */
+class LookupMiss extends ExprError {
+  constructor(note) { super(tr(note.key, { ...note.fill, what: note.keys.map((k) => k.col + ' ' + (k.kind === 'words' ? k.value : Math.round(k.value * 1000) / 1000)).join(', '), name: note.fill.name, column: note.fill.column || '' })); this.note = note; }
+}
+/** What evaluate() needs for lookup(): the same lookup() of family-tables.js the parameter kind uses. `name` names the field. */
+const reader = (fam, texts, name) => ({
+  lookup: (node, ev) => {
+    const r = formulaLookup(fam, node, (n) => n in texts);
+    if (!r.ok) throw new ExprError(tr(r.error.key, r.error.fill));
+    const keys = r.keys.map((k, i) => ({ col: r.cols[i].key, kind: r.cols[i].kind, value: k.k === 'str' ? k.v : k.k === 'var' && k.name in texts ? texts[k.name] : ev(k) }));
+    const hit = lookup(r.table, { read: r.read, keys, match: r.match });
+    if (hit.ok) return Number(hit.value);
+    throw new LookupMiss({ key: 'fam.err.lookup.' + hit.why, fill: { table: r.table.name, name, ...hit.vars }, keys });
+  },
+});
+
+export const lookupReader = (fam, texts) => reader(fam, texts || {}, '');
+
 export function evaluateFamily(fam, values = {}, ctx = {}) {
   if (fam.script) {   // MW.968: the solids the script built at these values, then evaluated like any family's
     const built = cachedBuild(fam, stampOf(fam.script.text, sizeValues(fam, values)));
     if (!built) return { ok: false, error: err('fam.err.script.notbuilt') };
+    if (built.solids.some((s) => s.void)) { voidWords(); return { ok: false, error: err('fam.err.void.script') }; }
+    values = { ...values, ...sizeValues(fam, values) };   // held inside the declared ranges, as built
     fam = { ...fam, script: null, solids: built.solids, booleans: built.booleans, parts: built.parts };
   }
   const rank = Number.isInteger(ctx.detail) ? Math.min(2, Math.max(0, ctx.detail)) : typeof ctx.detail === 'string' ? (ctx.detail === 'auto' ? 2 : detailRank(ctx.detail)) : 2;   // the detail level asked for: 0 coarse, 1 medium, 2 fine (default)
-  const env = {}, texts = {};   // numbers an expression may use; words (text, material, fill) beside them
+  let pointPos = null, panelArea = null;   // MW.1657
+  const env = {}, texts = {}, notes = [];   // numbers an expression may use; words (text, material, fill) beside them; lookups that found no row
   try {
     if (fam.host === 'wall') { env.WallThickness = Number.isFinite(ctx.wallThickness) && ctx.wallThickness > 0 ? ctx.wallThickness : NOMINAL_WALL; env.Face = ctx.face === -1 ? -1 : 1; }
     const sv = fullValues(fam, values);   // the size's values and the element's own (instance) ones
     for (const [k, v] of Object.entries(sv)) { if (typeof v === 'string') texts[k] = v; else env[k] = v; }
+    if (fam.points) {   // MW.1657: the element's own points (ctx.points), else where the editor's preview puts them
+      pointPos = PTS.cleanPoints(ctx.points, fam.points.length) || PTS.defaultPoints(fam);
+      const same = PTS.samePoints(pointPos);
+      if (same) return { ok: false, error: err('fam.err.pts.same', { a: same[0], b: same[1] }) };
+      Object.assign(env, PTS.pointEnv(pointPos));
+    }
     // driven parameters in the order their inputs become known
-    let pending = fam.params.filter((p) => p.formula);
+    let pending = fam.params.filter(isDriven);
     const names = [...fam.params.filter((p) => !isWordKind(p.kind)).map((p) => p.key), ...Object.keys(env)];
     while (pending.length) {
       const next = [];
       for (const p of pending) {
-        const ps = parse(p.formula, names);
+        if (p.lookup) {
+          if (p.lookup.keys.some((k) => !(k.param in env) && !(k.param in texts))) { next.push(p); continue; }
+          const { value, note } = readRow(fam, p, env, texts);
+          if (note) notes.push(note);
+          if (isWordKind(p.kind)) texts[p.key] = value; else env[p.key] = value;
+          continue;
+        }
+        const ps = parse(p.formula, names, lookupSyntax(fam));
         if (!ps.ok) return { ok: false, error: err('fam.err.expr', { where: p.key, why: ps.error }) };
-        if (ps.uses.some((u) => !(u in env))) { next.push(p); continue; }
-        env[p.key] = evaluate(ps.ast, env);
+        if (ps.uses.some((u) => !(u in env) && !Object.hasOwn(texts, u))) { next.push(p); continue; }
+        try { env[p.key] = evaluate(ps.ast, env, reader(fam, texts, p.key)); } catch (e) {
+          if (!(e instanceof LookupMiss)) throw e;
+          notes.push({ ...e.note, param: p.key });   // no row: the parameter keeps its default
+          env[p.key] = p.value;
+        }
       }
       if (next.length === pending.length) return { ok: false, error: err('fam.err.cycle', { name: next[0].key }) };
       pending = next;
@@ -518,10 +754,24 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
     if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: '', why: e.message }) };
     throw e;
   }
-  const num = (src, where, scope = env) => {
-    const p = parse(src);
+  const num = (src, where, scope = env, tables = false) => {
+    const p = parse(src, null, tables ? lookupSyntax(fam) : {});
     if (!p.ok) throw Object.assign(new ExprError(p.error), { where });
-    try { return evaluate(p.ast, scope); } catch (e) { if (e instanceof ExprError) e.where = where; throw e; }
+    try { return evaluate(p.ast, scope, tables ? reader(fam, texts, where) : {}); } catch (e) { if (e instanceof ExprError) e.where = where; throw e; }
+  };
+  // MW.1802: a thin form's outline from its open line at these values; `thickness` is read like any other length
+  const thinOf = (s, line, where) => {
+    const thin = { t: num(s.thin.t, where + ' thickness', planeEnv), side: s.thin.side, ends: s.thin.ends };
+    const made = THIN.thinRing(line, thin);
+    return made.ok ? { ...made, thin } : { ok: false, thin, error: err('fam.err.thin.' + made.why, { name: where, n: made.at, t: formatNumber(Math.round(thin.t * 100) / 100) }) };
+  };
+  const thinOutline = (s, line, where) => {   // for a loft or a sweep: arcs as chords, and the outline's point limit
+    const made = thinOf(s, line, where);
+    if (!made.ok) return made;
+    const outline = [];
+    made.ring.forEach((p, i) => { outline.push([p[0], p[1]]); if (p[2]) outline.push(...arcPoints(p, made.ring[(i + 1) % made.ring.length], p[2])); });
+    if (outline.length > LOFT.MAX_OUTLINE) return { ok: false, error: err('fam.err.thin.long', { name: where, n: outline.length, max: LOFT.MAX_OUTLINE }) };
+    return { ok: true, thin: made.thin, outline };
   };
   // reference planes: each one's offset from the parameters; a box face or a start may name one
   const planes = [], planeEnv = { ...env };
@@ -537,6 +787,7 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
       const where = s.name || s.id;
       const visible = (s.detail && detailRank(s.detail) > rank ? false : true) && (s.visible ? num(s.visible, where + ' visible') !== 0 : true);
       const e = { id: s.id, op: s.op, style: s.style, visible, name: s.name || '' };
+      if (s.void) e.void = true;
       if (s.material) { const mp = fam.params.find((x) => x.key === s.material && (x.kind === 'material' || x.kind === 'text')); e.material = mp ? texts[mp.key] || '' : s.material; }
       if (s.op === 'box') {
         const v = ['x0', 'y0', 'z0', 'x1', 'y1', 'z1'].map((k) => num(s[k], where + ' ' + k, planeEnv));
@@ -545,6 +796,23 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
       } else if (s.op === 'extrude' || s.op === 'revolve') {
         e.plane = s.plane; e.at = num(s.at, where + ' at', planeEnv);
         e.profile = s.profile.map((p, i) => [num(p[0], where + ' ' + (i + 1)), num(p[1], where + ' ' + (i + 1)), p[2] || 0]);
+        if (hasSketch(s)) {   // MW.1536: solved from the last solved points; one that cannot be keeps them and says which relation
+          const lit = s.profile.map((p) => [literal(p[0]) !== null, literal(p[1]) !== null]);
+          const r = solveSketch(s, { pts: e.profile, lit, planes, env: planeEnv });
+          if (r.ok) { e.profile = r.pts; if (r.guides.length) e.guides = r.guides; }
+          else {
+            if (s.guides) e.guides = s.guides;
+            e.failed = r.failed;
+            notes.push({ key: 'fam.sk.failed', fill: { solid: where, what: conNames(s.cons || [], r.failed, planeEnv) || tr('fam.sk.t.dist') }, sketch: s.id, failed: r.failed });
+          }
+        }
+        if (s.thin) {   // MW.1802: the solved line becomes its outline, before anything turns or mirrors it
+          const made = thinOf(s, e.profile, where);
+          if (made.ok) { e.line = e.profile; e.profile = made.ring; }
+          else if (visible) return { ok: false, error: made.error };
+          else e.line = e.profile;
+          e.thin = made.thin;
+        }
         if (visible && Math.abs(polyArea(e.profile)) < 1) return { ok: false, error: err('fam.err.flat', { name: where }) };
         if (s.op === 'extrude') {
           e.depth = num(s.depth, where + ' depth');
@@ -554,7 +822,52 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
           e.axis = s.axis.map((a, i) => num(a, where + ' axis ' + (i + 1)));
           e.angle = num(s.angle, where + ' angle');
           if (visible && !(e.angle > 0.01 && e.angle <= 360)) return { ok: false, error: err('fam.err.angle', { name: where }) };
-          if (visible && !oneSide(e.profile, e.axis)) return { ok: false, error: err('fam.err.axis', { name: where }) };
+          if (visible && !oneSide(s.thin ? e.profile.flatMap((q, i) => (q[2] ? [q, ...arcPoints(q, e.profile[(i + 1) % e.profile.length], q[2])] : [q])) : e.profile, e.axis)) return { ok: false, error: err('fam.err.axis', { name: where }) };
+        }
+      } else if (PTS.POINT_OPS.includes(s.op)) {   // MW.1657: a closed mesh through the points
+        const v = (k) => num(s[k], where + ' ' + k, planeEnv);
+        e.op = 'mesh'; e.from = s.op; e.mesh = { points: [], faces: [], tris: [] };
+        if (visible) {
+          const m = ctx.flip ? -1 : 1;   // a mirrored element: the profile mirrors and a panel thickens to the other side
+          const made = s.op === 'span'
+            ? PTS.spanMesh(pointPos[s.from - 1], pointPos[s.to - 1], { name: where, shape: s.shape, toward: s.toward, start: v('start'), end: v('end'), roll: m * v('roll'),
+              ...(s.shape === 'rect' ? { width: v('width'), height: v('height') } : s.shape === 'round' ? { radius: v('radius') } : { profile: s.profile.map((p, i) => [m * num(p[0], where + ' ' + (i + 1), planeEnv), num(p[1], where + ' ' + (i + 1), planeEnv)]) }) })
+            : PTS.panelMesh(s.pts.map((i) => pointPos[i - 1]), { name: where, thickness: v('thickness'), side: m < 0 && s.side !== 'middle' ? (s.side === 'front' ? 'back' : 'front') : s.side });
+          if (!made.ok) return { ok: false, error: made.error };
+          e.mesh = made.mesh;
+          if (s.op === 'panel' && panelArea === null) panelArea = made.area;
+        }
+      } else if (s.op === 'loft') {   // MW.1735: a closed mesh through the sections
+        const v = (src, at) => num(src, at, planeEnv);
+        const loft = { smooth: s.smooth !== false, path: s.path.map((p, i) => p.map((x) => v(x, where + ' ' + (i + 1)))),
+          sections: s.sections.map((c, k) => ({ at: v(c.at, where + ' at'), profile: c.profile.map((p, i) => [v(p[0], where + ' ' + (k + 1) + '.' + (i + 1)), v(p[1], where + ' ' + (k + 1) + '.' + (i + 1))]) })) };
+        e.op = 'mesh'; e.from = 'loft'; e.loft = loft; e.mesh = { points: [], faces: [], tris: [] };
+        if (visible) {
+          if (s.thin) {   // MW.1802: each section thickened, then matched point for point
+            for (let k = 0; k < loft.sections.length; k++) {
+              const made = thinOutline(s, loft.sections[k].profile, where + ', ' + tr('fam.ed.loft.section', { n: k + 1 }));
+              if (!made.ok) return { ok: false, error: made.error };
+              loft.sections[k] = { ...loft.sections[k], profile: made.outline };
+              e.thin = made.thin;
+            }
+          }
+          const made = LOFT.loftMesh({ ...loft, name: where, aligned: !!s.thin });
+          if (!made.ok) return { ok: false, error: made.error };
+          e.mesh = made.mesh; e.ends = made.ends;
+        }
+      } else if (s.thin) {   // MW.1802: a profile sweep
+        const v = (src, at) => num(src, at, planeEnv);
+        const path = s.path.map((p, i) => p.map((x) => v(x, where + ' ' + (i + 1))));
+        const line = s.profile.map((p, i) => [v(p[0], where + ' ' + (i + 1)), v(p[1], where + ' ' + (i + 1)), p[2] || 0]);
+        e.op = 'mesh'; e.from = 'sweep'; e.path = path; e.line = line; e.mesh = { points: [], faces: [], tris: [] };
+        if (visible) {
+          const made = thinOutline(s, line, where);
+          if (!made.ok) return { ok: false, error: made.error };
+          e.thin = made.thin;
+          const c = { at: 0, profile: made.outline };
+          const swept = LOFT.loftMesh({ sections: [c, { ...c, at: 1 }], path, smooth: false, name: where, aligned: true });
+          if (!swept.ok) return { ok: false, error: err(/\.(bend|cross)$/.test(swept.error.key) ? swept.error.key.replace('.loft.', '.thin.') : swept.error.key, swept.error.fill) };
+          e.mesh = swept.mesh; e.ends = swept.ends;
         }
       } else {
         e.path = s.path.map((p, i) => p.map((x) => num(x, where + ' ' + (i + 1))));
@@ -579,33 +892,41 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
   }
   // families inside this one (0.7 BIM-FAM-MORE 6): each evaluated at the values this one gives it, turned in quarter turns, moved
   const nestedRoots = [], nestedSolids = new Map();   // joined into the family's own after its Boolean tree is built
+  const nestedVoids = [];   // MW.1647: a void in a family inside this one cuts too
   for (const p of fam.parts || []) {
     const where = 'part ' + p.id;
     let go;
-    try { go = p.visible ? num(p.visible, where + ' visible') !== 0 : true; } catch (e) { if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: e.where || where, why: e.message }) }; throw e; }
+    try { go = p.visible ? num(p.visible, where + ' visible', env, true) !== 0 : true; } catch (e) { if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: e.where || where, why: e.message }) }; throw e; }
     if (!go) continue;
     const stack = ctx.stack || [];
     if (p.family === fam.key || stack.includes(p.family)) return { ok: false, error: err('fam.err.nestcycle', { name: where }) };
     if (stack.length >= LIMITS.nestDepth) return { ok: false, error: err('fam.err.nestdeep', { name: where, n: LIMITS.nestDepth }) };
     const child = ctx.resolve ? ctx.resolve(p.family) : null;
     if (!child) return { ok: false, error: err('fam.err.nestmissing', { name: where, family: p.family }) };
+    if (child.points) return { ok: false, error: err('fam.err.pts.nested', { name: where }) };   // MW.1657
     try {
       const cv = {};
       for (const [name, src] of Object.entries(p.values || {})) {
-        const cp = child.params.find((x) => x.key === name && !x.formula);
+        const cp = child.params.find((x) => x.key === name && !isDriven(x));
         if (!cp) return { ok: false, error: err('fam.err.nestparam', { name: where, param: name }) };
-        cv[name] = isWordKind(cp.kind) ? (src in texts ? texts[src] : src) : num(src, where + ' ' + name);
+        cv[name] = isWordKind(cp.kind) ? (src in texts ? texts[src] : src) : num(src, where + ' ' + name, env, true);
       }
-      const at = p.at.map((x, i) => num(x, where + ' at ' + 'xyz'[i])), turns = p.rot !== undefined ? num(p.rot, where + ' rot') / 90 : 0;
+      const at = p.at.map((x, i) => num(x, where + ' at ' + 'xyz'[i], env, true)), turns = p.rot !== undefined ? num(p.rot, where + ' rot', env, true) / 90 : 0;
       if (!Number.isInteger(Math.round(turns * 1e6) / 1e6)) return { ok: false, error: err('fam.err.nestrot', { name: where }) };
       const k = ((Math.round(turns) % 4) + 4) % 4;
       const cev = evaluateFamily(child, cv, { ...ctx, stack: [...stack, fam.key], detail: rank });
       if (!cev.ok) return { ok: false, error: { key: cev.error.key, fill: { ...cev.error.fill, where: (where + ' ' + (cev.error.fill?.where || '')).trim() } } };
+      for (const n of cev.notes || []) notes.push({ ...n, part: p.id });
       const prefix = p.id + '/';
       for (const [cid, ce] of cev.solids) {
         let t = { ...ce };
         for (let i = 0; i < k; i++) { t = rot90(t); if (!t) return { ok: false, error: err('fam.err.nestrot', { name: where }) }; }
         nestedSolids.set(prefix + cid, shifted(t, prefix + cid, at[0], at[1], at[2]));
+      }
+      for (const [cid, ce] of cev.voids) {   // MW.1647
+        let t = { ...ce };
+        for (let i = 0; i < k; i++) { t = rot90(t); if (!t) return { ok: false, error: err('fam.err.nestrot', { name: where }) }; }
+        nestedVoids.push([prefix + cid, shifted(t, prefix + cid, at[0], at[1], at[2])]);
       }
       const mapNode = (n) => (n.kind === 'solid' ? { ...n, id: prefix + n.id } : { ...n, id: prefix + n.id, a: mapNode(n.a), b: mapNode(n.b) });
       for (const n of cev.roots) nestedRoots.push(mapNode(n));
@@ -635,6 +956,9 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
   }
   // the Boolean tree: a hidden first operand hides the result; a hidden second one leaves the first as it is
   const nodes = new Map();
+  const voids = new Map(nestedVoids);   // MW.1647: kept apart, so bounds, symbols, quantities and the body never see them
+  for (const [id, s] of solids) if (s.void) { solids.delete(id); if (s.visible) voids.set(id, s); }
+  if (voids.size && fam.script) return { ok: false, error: err('fam.err.void.script') };
   for (const [id, s] of solids) nodes.set(id, s.visible ? { kind: 'solid', id, style: s.style, material: s.material || '' } : null);
   // an array used as a Boolean operand is all its solids joined; on its own each is a solid of its own
   const joined = (id) => {
@@ -655,19 +979,21 @@ export function evaluateFamily(fam, values = {}, ctx = {}) {
   let hotspots = [];
   try {
     hotspots = (fam.hotspots || []).map((h) => {
-      const at = (src, k) => num(src, 'hotspot ' + h.id + ' ' + k);
+      const at = (src, k) => num(src, 'hotspot ' + h.id + ' ' + k, env, true);
       return { id: h.id, name: h.name || '', kind: h.kind, axis: h.axis, drives: h.drives, p: h.at.map((x, i) => at(x, 'at ' + 'xyz'[i])), ...(h.to ? { q: h.to.map((x, i) => at(x, 'to ' + 'xyz'[i])) } : {}) };
     });
   } catch (e) {
     if (e instanceof ExprError) return { ok: false, error: err('fam.err.expr', { where: e.where || '', why: e.message }) };
     throw e;
   }
-  return { ok: true, values: env, texts, solids, roots, symbol, instances, hotspots, connectors, planes };
+  const measure = pointPos ? { ...(pointPos.length === 2 ? { length: Math.hypot(...pointPos[1]) } : {}), ...(panelArea !== null ? { area: panelArea } : {}) } : null;   // MW.1657
+  return { ok: true, values: env, texts, solids, voids, roots, symbol, instances, hotspots, connectors, planes, notes, ...(pointPos ? { points: pointPos, measure } : {}) };
 }
 
 /** An evaluated solid turned a quarter turn about z ((x, y) → (−y, x)); null for a revolve on a vertical plane (its direction would not carry over). */
 function rot90(e) {
   const c = { ...e };
+  if (e.op === 'mesh') { c.mesh = { ...e.mesh, points: e.mesh.points.map((p) => [-p[1], p[0], p[2]]) }; return c; }   // MW.1657
   if (e.op === 'box') { const b = e.box; c.box = [-b[4], b[0], b[2], -b[1], b[3], b[5]]; return c; }
   if (e.op === 'sweep') { c.path = e.path.map((p) => [-p[1], p[0], p[2]]); return c; }
   if (e.plane === 'xy') {
@@ -683,6 +1009,7 @@ function rot90(e) {
 /** An evaluated solid moved by (dx, dy, dz) in the family's axes (a copy, under a new id). */
 function shifted(e, id, dx, dy, dz) {
   const c = { ...e, id };
+  if (e.op === 'mesh') { c.mesh = { ...e.mesh, points: e.mesh.points.map((p) => [p[0] + dx, p[1] + dy, p[2] + dz]) }; return c; }   // MW.1657
   if (e.op === 'box') { const b = e.box; c.box = [b[0] + dx, b[1] + dy, b[2] + dz, b[3] + dx, b[4] + dy, b[5] + dz]; return c; }
   if (e.op === 'sweep') { c.path = e.path.map((p) => [p[0] + dx, p[1] + dy, p[2] + dz]); return c; }
   // extrusions and revolves: the plane's own axes (xy: u = x, v = y; xz: u = x, v = z; yz: u = y, v = z) and what is normal to it
@@ -718,7 +1045,7 @@ function planeFrame(w, plane, at) {
   return { frame: w.axisFrame([0, 0, at], [0, 0, 1], [1, 0, 0]), flipV: false };
 }
 /** A closed profile (mm; bulges = arcs): IFC4 IfcIndexedPolyCurve with IfcArcIndex segments, else an IfcPolyline. */
-function profileCurve(w, pts, flipV) {
+export function profileCurve(w, pts, flipV) {
   const P = pts.map((p) => [p[0], flipV ? -p[1] : p[1], flipV ? -(p[2] || 0) : (p[2] || 0)]);
   const arcs = P.some((p) => p[2]);
   if (arcs && w.v4) {
@@ -766,14 +1093,26 @@ export function arcPoints(a, b, bulge) {
 }
 
 /** Plane angles in the file's own unit (radians unless the project says degrees), as mep-model.js reads them. */
-function angleK(w) {
+export function angleK(w) {
   if (w._angleK !== undefined) return w._angleK;
   let k = 1;
   try { for (const id of ids(w.api, w.mid, 'IFCCONVERSIONBASEDUNIT')) { const u = w.api.GetLine(w.mid, id, false); if (String(val(u.UnitType)) === 'PLANEANGLEUNIT' && /deg/i.test(String(val(u.Name)))) k = 180 / Math.PI; } } catch (e) { /* radians */ }
   return (w._angleK = k);
 }
 
-function solidItem(w, s) {
+/** MW.1657: a closed mesh as triangles (IFC4, on its own) or a faceted brep (IFC2X3, and as a Boolean operand). */
+function meshItem(w, mesh, brep) {
+  const xyz = mesh.points.map((p) => p.map((v) => round(w.u(v), 6)));
+  if (w.v4 && !brep) {
+    const list = w.make('IFCCARTESIANPOINTLIST3D', xyz, ...(w.x3 ? [null] : []));
+    return w.make('IFCTRIANGULATEDFACESET', w.H(list), null, w.T('IFCBOOLEAN', true), mesh.tris.map((t) => t.map((i) => w.T('IFCPOSITIVEINTEGER', i + 1))), null);
+  }
+  const P = xyz.map((p) => w.point3(p[0], p[1], p[2]));
+  const faces = mesh.faces.map((f) => w.H(w.make('IFCFACE', [w.H(w.make('IFCFACEOUTERBOUND', w.H(w.make('IFCPOLYLOOP', f.map((i) => w.H(P[i])))), w.T('IFCBOOLEAN', true)))])));
+  return w.make('IFCFACETEDBREP', w.H(w.make('IFCCLOSEDSHELL', faces)));
+}
+export function solidItem(w, s, brep = true) {
+  if (s.op === 'mesh') return meshItem(w, s.mesh, brep);
   if (s.op === 'box') return w.box(...s.box);
   if (s.op === 'extrude') {
     const { frame, flipV } = planeFrame(w, s.plane, s.at);
@@ -792,7 +1131,7 @@ function solidItem(w, s) {
     : w.make('IFCSWEPTDISKSOLID', w.H(line), round(w.u(s.radius)), null, 0, s.path.length - 1);
 }
 function nodeItem(w, ev, n) {
-  if (n.kind === 'solid') return solidItem(w, ev.solids.get(n.id));
+  if (n.kind === 'solid') return solidItem(w, ev.solids.get(n.id));   // a Boolean operand: a mesh as a brep
   return w.make('IFCBOOLEANRESULT', n.op === 'union' ? 'UNION' : 'DIFFERENCE', w.H(nodeItem(w, ev, n.a)), w.H(nodeItem(w, ev, n.b)));
 }
 /** 0.7 BIM-FAM-MORE (5): the project's detail level for families: 'auto' (written fine; a sheet's view takes it from its scale), 'fine', 'medium' or 'coarse'
@@ -818,19 +1157,29 @@ export function projectMaterial(w, id) {
   }
   return w._famMats.get(id) || null;
 }
+/** MW.1647: the editor's preview sets this while it writes its scratch file, so voids are drawn see-through there (nowhere else). */
+export const PREVIEW = { voids: false };
 /** The evaluated family's top items, each styled; the representation type that fits them. */
 export function bodyItems(w, ev) {
   const items = [];
   const csg = ev.roots.some((n) => n.kind === 'bool');
   const disk = [...ev.solids.values()].some((s) => s.visible && s.op === 'sweep');
+  const meshRoot = (n) => n.kind === 'solid' && ev.solids.get(n.id).op === 'mesh';   // MW.1657
+  const allMesh = !!ev.roots.length && ev.roots.every(meshRoot);
   for (const n of ev.roots) {
-    let id = nodeItem(w, ev, n);
+    let id = allMesh ? solidItem(w, ev.solids.get(n.id), !w.v4) : nodeItem(w, ev, n);
     if (n.kind === 'bool') id = w.make('IFCCSGSOLID', w.H(id));
     const st = STYLES[n.style] || STYLES.solid, mat = n.material ? projectMaterial(w, n.material) : null;
     w.styleItem(id, mat ? w.surfaceStyle('Family: ' + mat.name + ' ' + mat.color, mat.rgb, 0) : w.surfaceStyle(tr(st.name), st.rgb, st.tr));
     items.push(id);
   }
-  return { items, type: csg ? 'SolidModel' : disk ? 'AdvancedSweptSolid' : 'SweptSolid' };
+  if (PREVIEW.voids) for (const s of ev.voids?.values() || []) {   // MW.1647
+    const id = solidItem(w, s);
+    w.styleItem(id, w.surfaceStyle(tr('fam.ed.void.item'), [0.9, 0.35, 0.2], 0.75));
+    items.push(id);
+  }
+  if (allMesh) return { items, type: w.v4 ? 'Tessellation' : 'Brep' };
+  return { items, type: csg || ev.roots.some(meshRoot) ? 'SolidModel' : disk || (PREVIEW.voids && [...(ev.voids?.values() || [])].some((s) => s.op === 'sweep')) ? 'AdvancedSweptSolid' : 'SweptSolid' };
 }
 
 // ======================================================================================================== families in a file
@@ -1055,6 +1404,7 @@ function footprint(w, ev, fam) {
   for (const s of ev.solids.values()) {
     if (!s.visible) continue;
     if (s.op === 'box') { const [x0, y0, , x1, y1] = s.box; loops.push([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); }
+    else if (s.op === 'mesh') { const h = PTS.hull2(s.mesh.points); if (h.length > 2) loops.push(h); }   // MW.1657
     else if (s.op === 'extrude' && s.plane === 'xy') {
       const flat = [];
       s.profile.forEach((a, i) => { flat.push([a[0], a[1]]); if (a[2]) flat.push(...arcPoints(a, s.profile[(i + 1) % s.profile.length], a[2])); });
@@ -1069,6 +1419,7 @@ function footprint(w, ev, fam) {
 }
 /** A solid's plan bounds [x0, y0, x1, y1] (conservative for revolves: the profile swept a whole turn). */
 export function planBounds(s) {
+  if (s.op === 'mesh') { const P = s.mesh.points; return P.length ? [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))] : null; }   // MW.1657
   if (s.op === 'box') return [s.box[0], s.box[1], s.box[3], s.box[4]];
   if (s.op === 'sweep') { const xs = s.path.map((p) => p[0]), ys = s.path.map((p) => p[1]); return [Math.min(...xs) - s.radius, Math.min(...ys) - s.radius, Math.max(...xs) + s.radius, Math.max(...ys) + s.radius]; }
   const P = s.profile.map((p) => planeTo3(s.plane, s.at, p[0], p[1]));

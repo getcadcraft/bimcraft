@@ -423,6 +423,41 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     find.sel.replaceChildren(...parts);
   }
 
+  // ---- MW.1558: Duplicate on a row, by its button or Ctrl+D (Cmd+D) with the focus on the row. Not in a cloud folder yet.
+  const noDup = () => st.fsx?.kind === 'cloud';
+  async function duplicate(item, path) {
+    if (st.busy || noDup()) return;
+    if (item.id && !st.who.user) { st.prompt = { kind: 'who' }; render(); return; }
+    let made = null;
+    await run(async () => {
+      const r = await st.vault.duplicate(item);
+      if (!r.ok) { say(r); return; }
+      made = r;
+      if (!r.id) st.unOpen = true;
+      st.error = '';
+      const how = r.source === 'working' ? t('sx.vault.copy.how.working') : r.lockedBy ? t('sx.vault.copy.how.locked', { who: r.lockedBy })
+        : r.changed ? t('sx.vault.copy.how.changed') : '';
+      st.notice = t('sx.vault.dup.done', { name: r.path }) + (how ? ' (' + how + ')' : '');
+      print(st.notice);
+    });
+    if (!made) return;
+    const row = made.id ? find.list.querySelector('[data-vault-id="' + CSS.escape(made.id) + '"] .cc-vault-name')
+      : find.list.querySelector('[data-vault-tick="' + CSS.escape(made.path) + '"]');
+    row?.focus();
+  }
+  const dupButton = (item, path) => {
+    const b = btn(t(noDup() ? 'sx.vault.dup.cloud' : 'sx.vault.dup.btn'), () => duplicate(item, path), 'btn-line', { vaultDup: path });
+    if (noDup()) b.setAttribute('aria-disabled', 'true');
+    return b;
+  };
+  const dupKey = (item, path) => (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.isComposing) return;
+    if (String(e.key).toLowerCase() !== 'd' && !(e.code === 'KeyD' && !/^[a-z]$/i.test(e.key))) return;
+    if (e.target?.matches?.('textarea, select, input:not([type="checkbox"])')) return;
+    e.preventDefault(); e.stopPropagation();   // the row's file, not the drawing's selection; not a bookmark
+    if (!e.repeat) duplicate(item, path);
+  };
+
   function fileRow(rec, grouped = false) {
     const acts = actionsFor(rec, { open: isOpen(rec), canOpen: canOpenRec(rec), extras: app.extras || [], canPropose: !!app.propose });
     const nOpen = openProposals(rec).length;
@@ -433,7 +468,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     const modified = st.scan?.modified.includes(rec.id), missing = st.scan?.missing.includes(rec.id);
     const sel = st.sel === rec.id;
     const searching = searchWords(st.query).length > 0;
-    return el('li', { className: 'cc-vault-row' + (sel ? ' is-sel' : '') + (arc ? ' is-archived' : ''), dataset: { vaultId: rec.id, vaultState: rec.state, ...(arc ? { vaultArchived: '' } : {}) } },
+    return el('li', { className: 'cc-vault-row' + (sel ? ' is-sel' : '') + (arc ? ' is-archived' : ''), onkeydown: dupKey({ id: rec.id }, rec.path), dataset: { dupRow: '', vaultId: rec.id, vaultState: rec.state, ...(arc ? { vaultArchived: '' } : {}) } },
       tickBox('i:' + rec.id, rec.path),
       el('button', { type: 'button', className: 'cc-vault-name', 'aria-expanded': String(sel), onclick: async () => { app.onSelect?.(); st.sel = sel ? null : rec.id; st.events = st.sel ? await st.vault.history(rec.id) : []; render(); } },
         app.kindIcon?.(rec.path) || null,
@@ -446,7 +481,7 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
       modified ? el('span', { className: 'cc-note cc-vault-mod' }, t(lock?.mine ? 'sx.vault.modified' : 'sx.vault.modified.unlocked')) : null,
       missing ? el('span', { className: 'cc-note cc-vault-mod' }, t('sx.vault.missing')) : null,
       arc ? el('span', { className: 'cc-note cc-vault-arc' }, t('sx.vault.archived.line', { who: arc.by, when: when(arc.at), reason: arc.reason })) : null,
-      el('div', { className: 'cc-vault-acts' }, ...acts.map((a) => btn(t('sx.vault.act.' + a), () => start(a, rec), a === 'checkin' || a === 'approve' ? 'btn-plot' : a === 'undo' ? 'btn-danger' : 'btn-line', { vaultAct: a }))),
+      el('div', { className: 'cc-vault-acts' }, ...acts.map((a) => btn(t('sx.vault.act.' + a), () => start(a, rec), a === 'checkin' || a === 'approve' ? 'btn-plot' : a === 'undo' ? 'btn-danger' : 'btn-line', { vaultAct: a })), dupButton({ id: rec.id }, rec.path)),
       sel ? detailView(rec) : null);
   }
 
@@ -510,9 +545,9 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
         el('summary', {}, t('sx.vault.untracked', { n: paths.length })),
         el('ul', {}, ...(searching ? un.map((p) => looseRow(p, false)) : byFolder(un, (p) => p, looseRow)))));
       function looseRow(p, grouped) {
-        return el('li', {}, tickBox('p:' + p, p), ' ', app.kindIcon?.(p) || null, el('span', {}, searching || grouped ? fileName(p) : p), ' ', searching ? folderNoteOf(p) : null, searching ? ' ' : null,
+        return el('li', { onkeydown: dupKey({ path: p }, p), dataset: { dupRow: '' } }, tickBox('p:' + p, p), ' ', app.kindIcon?.(p) || null, el('span', {}, searching || grouped ? fileName(p) : p), ' ', searching ? folderNoteOf(p) : null, searching ? ' ' : null,
           el('span', { className: 'cc-note' }, t('sx.vault.kind.' + kindOf(p))), ' ',
-          btn(t('sx.vault.act.add'), () => run(async () => say(await st.vault.add(p), 'sx.vault.done.add', { name: p })), 'btn-line', { vaultAdd: p }));
+          btn(t('sx.vault.act.add'), () => run(async () => say(await st.vault.add(p), 'sx.vault.done.add', { name: p })), 'btn-line', { vaultAdd: p }), ' ', dupButton({ path: p }, p));
       }
       parts.push(btn(t('sx.vault.refresh'), () => run(async () => {}), 'cc-linkbtn', { vaultRefresh: '' }));
     } else find.count.textContent = '';
@@ -600,6 +635,6 @@ export function createVaultPanel({ el: baseEl, t, print, focusCommandLine, fileH
     async useFolder(fsx, name) { st.fsx = fsx; st.folder = name; st.handle = null; st.query = ''; st.showArchived = false; forgetPicks(); st.vault = await openVault(fsx, ctx()); await refresh(); },
   };
   const H = { st, run, say, btn, render, refresh, print, t, el };
-  const backup = createBackupUi({ st, el, t, btn, run, render, print, pickFolder, reopen, saveBlob: (name, data, mime) => app.saveBlob?.(name, data, mime), facts: app.facts, kinds: app.factKinds });
+  const backup = createBackupUi({ st, el, t, btn, run, render, print, pickFolder, reopen, saveBlob: (name, data, mime) => app.saveBlob?.(name, data, mime), facts: app.facts, kinds: app.factKinds, fileHost, bridge });
   return api;
 }

@@ -21,7 +21,7 @@ For a recess, a notch, a tilted cut or a sleeve through a wall, use a cutting so
 
 1. Open the floor plan of the level the shaft starts on. Choose {{ui:Shaft}}.
 2. In the row choose the {{ui:Base level}} and the {{ui:Top level}}, and offsets if it starts or ends above or below them.
-3. Click the corners of the outline. Click the first corner again, double-click or press Enter to finish.
+3. Give the outline: click the corners, or choose **Rectangle** or **Pick walls** in the row, as for [a floor by outline](topic:floors-by-outline-and-ramps). **Arc** makes the next edge an arc. Click the first corner again, double-click or press Enter to finish. An outline that crosses itself or is not closed is marked and your points are kept.
 4. Every floor, ceiling and roof between the two heights is cut. The status line says how many.
 
 A shaft is one thing. Pick its outline on any level it passes: Properties has its name, levels and offsets, what it cuts and the area taken out. Change it and every opening follows. Delete it and every opening goes. Each is one undo step.
@@ -33,8 +33,16 @@ The floor the shaft stands on is not cut (its top is the base). Give the base a 
 ## A vertical opening
 
 1. Choose {{ui:Vertical Opening}}. In the row choose what to cut: the floor, the ceiling or the roof.
-2. Click the corners of the outline and finish as above.
+2. Give the outline and finish as above.
 3. The floor, ceiling or roof of this level under the outline is cut. It belongs to that one element: delete the floor and the opening goes with it.
+
+## Reshape the outline
+
+With {{ui:Select}}, pick a shaft (on any level it passes) or a vertical opening on the plan. Square grips stand at its corners and round grips in the middle of its edges. Drag a corner, or drag an edge to move it parallel. Hold {{key:Ctrl}} on an edge grip to add a corner; click a corner and press {{key:Delete}} to remove it (never below three). Everything the outline cuts is cut again in the same step, the status line says how many, and one {{ui:Undo}} takes it all back. A drag that would cross the outline or shrink it below 0.1 m² says why and changes nothing; a pinned shaft is not changed.
+
+## Draw the outline again
+
+Pick a shaft or a vertical opening and press {{ui:Draw the outline again}} in **Properties**. Its tool starts with the old outline as a faint line that catches the pointer. Draw the new outline with **Corners**, **Rectangle**, **Pick walls** and **Arc**, and finish. Only the outline changes: a shaft keeps its base and top (the values in the tool's row are not used), an opening still cuts the same floor, ceiling or roof. Everything is cut again in the same step, and one {{ui:Undo}} takes it back. {{key:Esc}} keeps the old outline. A pinned shaft or opening is not redrawn. Arcs are kept as short straight pieces.
 
 ## A wall opening
 
@@ -56,9 +64,8 @@ Each cut is an IfcOpeningElement with IfcRelVoidsElement to the element it cuts,
 
 ## Not built yet
 
-- Curved outlines.
+- A true curved edge (an arc is kept as short straight pieces).
 - A shaft's walls: draw them with the Wall tool.
-- Editing the outline by dragging its corners (change it in Properties, or delete and sketch again).
 - A drawn floor's own Properties show its area less its own openings only; the schedules and the IFC quantities include the shaft's.
 
 See also [Rooms and room separators](topic:rooms-and-separators).

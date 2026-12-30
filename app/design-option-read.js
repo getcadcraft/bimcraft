@@ -3,7 +3,7 @@
  * design-option-read.js: what reads design options (design-options.js, which re-exports all of it, writes them). Its own file so the room
  * finder (model-slabs.js) can ask without importing the writers. No DOM.
  */
-import { ids, val } from './ifc-util.js';
+import { ids, val, readOwnPset } from './ifc-util.js';
 
 export const SETS_PSET = 'CadCraft_DesignOptions', MEMBER_PSET = 'CadCraft_DesignOption';
 export const LIMITS = { sets: 50, options: 50, name: 60, copy: 5000 };   // copy: the most elements one Duplicate takes
@@ -12,9 +12,27 @@ export const isTypeLine = (w, id) => /(TYPE|STYLE)$/i.test(w.api.GetLine(w.mid, 
 export const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIMITS.name);
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 
+// ---- edit mode: the option being edited lives here (a leaf file), so the editor's change list can stamp a step with it (ifc-edit.js)
+let editing = null, present = null;   // present: the choice to go back to while a redo replays a step under its own
+export const editOption = () => editing;
+/** Start (set, option) or stop (no arguments) editing an option. Nothing is written; the choice lives in the browser. */
+export function setEditing(set, option) { editing = set && option ? { set, option } : null; return editing; }
+/** A rename or removal of (set, option) (option null: the whole set): the choice in force, and the one put back after a replay, follow it. */
+export function followEditing(set, option, to) {
+  const f = (e) => (e && e.set === set && (option === null || e.option === option) ? to : e);
+  editing = f(editing); present = f(present);
+}
+/** Run fn (a redo) with the option a step was made in, or the main model (no stamp); the choice in force comes back, also when fn throws. */
+export function replayEditing(stamp, fn) {
+  const outer = present;
+  present = editing;
+  editing = stamp ? { set: stamp.set, option: stamp.option } : null;
+  try { return fn(); } finally { editing = present; present = outer; }
+}
+
 export function rawSets(w) {
   const out = new Map(), pj = project(w);
-  const ps = pj ? w.readPset(pj, SETS_PSET) : null;
+  const ps = pj ? readOwnPset(w.api, w.mid, pj, SETS_PSET) : null;
   for (const [name, v] of Object.entries(ps || {})) {
     if (!v) continue;
     try {
@@ -46,7 +64,9 @@ export function membership(w) {
 }
 
 export function readSets(w) {
-  const raw = rawSets(w), mem = membership(w), n = new Map();
+  const raw = rawSets(w);
+  if (!raw.size) return [];   // no sets: no element's membership needs reading (FX.1315)
+  const mem = membership(w), n = new Map();
   for (const m of mem.values()) { const k = m.set + '\u0000' + m.option; n.set(k, (n.get(k) || 0) + 1); }
   return [...raw].map(([set, s]) => {
     const options = s.options.map((name) => ({ name, primary: name === s.primary, count: n.get(set + '\u0000' + name) || 0 }));

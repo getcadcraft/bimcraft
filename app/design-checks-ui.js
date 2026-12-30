@@ -5,25 +5,30 @@
  * shown, after an edit, an undo or a change of units. It writes nothing; a finding's own button (an add-on's) may.
  *
  *   mountDesignChecks({ box, editor(), show(guids) → count, selected() → [GlobalId] (0.13 MW.100 Mark as), plan() → PlanView | null (the Living drawing), openClash(), openModelChecks(), openHelp(), status(text, bad),
+ *     drawingShown(underlay) → false for a drawing hidden on the plan (Against the drawing leaves it out),
  *     edit(op, label) (writes to the model, one undo step), zoomAt([x, y, z] model mm) (the Beam bearing group's Show),
  *     rulesOn(), coverage() → { places, covers, review } | null (DOME.31: the picked places' packs, via the regulations add-on), openPlaces() → bool }) → { shown(), render(), result(), collect() → [finding] (for the Problems flag, design-problems.js), signature() }
  */
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
-import { LIMITS_KEY, roomAreaText, runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START } from './design-checks.js';
-import { readDesignInput } from './design-read.js';
+import { LIMITS_KEY, roomAreaText, runDesignChecks, basisOf, cleanLimits, DESIGN_FIELDS, DESIGN_UNITS, DESIGN_START, FIXTURE_KINDS, fixtureTable, fixtureCount, fixtureCompare } from './design-checks.js';
+import { readDesignInput, setFixtureText } from './design-read.js';
 import { cleanBearing, BEARING_FIELDS } from './beam-bearing.js';
 import { setBearingFigures } from './beam-bearing-read.js';
+import { cleanOffDrawing, sideOf, OFF_FIELDS, OFF_START } from './off-drawing.js';
+import { setOffDrawingFigures } from './off-drawing-read.js';
 import { runLivingChecks } from './living-checks.js';   // 0.13 MW.100
 import { designProviders, onDesignChange, designChanged, cleanBasis } from './design-hook.js';
 import { coverageFindings } from './design-coverage.js';   // 0.12 DOME.31
 import { groundWalls } from './ground-walls-ui.js';   // 0.15 MW.688
+import { say } from './outside-words.js';   // 0.16 MW.1586: Outside the shell
+import { setMeant } from './outside-shell-read.js';
 import { getDisplayUnits, lenMark, fmtAreaMm2, parseLen } from './model-units.js';
 
 export { LIMITS_KEY };
 export const MARKS_KEY = 'bimcraft.livingmarks';   // 0.13 MW.100: { GlobalId: 'sink' | 'hob' | 'fridge' | 'bed' | 'none' }, kept where the limits are (this browser)
 const MARK_ROLES = ['sink', 'hob', 'fridge', 'bed', 'none'];
-const GROUPS = ['openings', 'rooms', 'stairs', 'edges', 'bearing', 'doorclear'];
+const GROUPS = ['openings', 'rooms', 'stairs', 'edges', 'outsideshell', 'bearing', 'doorclear', 'ceilingterminals', 'offdrawing'];
 /** The stair figures a regulations add-on's problems may already report, by its rule ids. */
 const COVERED = { 'stair.riser.max': 'riser', 'stair.tread.min': 'tread', 'stair.width.min': 'width', 'stair.headroom.min': 'headroom' };
 
@@ -34,6 +39,12 @@ export function mountDesignChecks(ctx) {
   const readMarks = () => { try { const m = JSON.parse(localStorage.getItem(MARKS_KEY) || '{}') || {}; return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } };
   const saveMarks = (m) => { try { localStorage.setItem(MARKS_KEY, JSON.stringify(m)); } catch (e) { /* this tab only */ } };
   let drawnId = null;
+  const drawingCache = new Map();   // Against the drawing: a drawing's points are read once
+  let cacheFor = null;
+  const readInput = (ed) => {
+    if (cacheFor !== ed.mid) { drawingCache.clear(); cacheFor = ed.mid; }
+    return readDesignInput(ed, { t, drawingCache, drawingShown: (u) => (ctx.drawingShown ? ctx.drawingShown(u) : true) });
+  };
   let raw = readRaw(), last = null, sig = '', timer = 0, openFine = new Set(['living']);
   const tip = (b, text) => {
     b.setAttribute('data-bs-toggle', 'tooltip'); b.setAttribute('data-bs-title', text);
@@ -55,8 +66,10 @@ export function mountDesignChecks(ctx) {
   const counted = el('div', { 'data-design-results': '', 'aria-live': 'polite' });
   const limitBox = el('div', { className: 'bc-design-limits' });
   const bearingBox = el('div', { className: 'bc-design-limits', 'data-bearing-limits': '' });
+  const offBox = el('div', { className: 'bc-design-limits', 'data-offdrawing-limits': '' });
   const limits = el('details', { className: 'bc-find-details bc-design-limitsec', 'data-design-limits': '' }, el('summary', { className: 'bc-h' }, t('dc.limits')), el('p', { className: 'bc-muted' }, t('dc.limits.help')), limitBox,
-    el('h4', { className: 'bc-h' }, t('dc.group.bearing')), el('p', { className: 'bc-muted' }, t('dc.bearing.kept')), bearingBox);
+    el('h4', { className: 'bc-h' }, t('dc.group.bearing')), el('p', { className: 'bc-muted' }, t('dc.bearing.kept')), bearingBox,
+    el('h4', { className: 'bc-h' }, t('dc.group.offdrawing')), el('p', { className: 'bc-muted' }, t('dc.offdrawing.kept')), offBox);
   box.replaceChildren(
     el('p', { 'data-design-intro': '' }, t('dc.intro')),
     el('div', { className: 'bc-design-links' },
@@ -93,9 +106,42 @@ export function mountDesignChecks(ctx) {
         drawLimits(); render();
         limitBox.querySelector('[data-design-limit="' + k + '"]')?.focus({ preventScroll: true });
       });
-      const label = t('dc.limit.' + String(k).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + (unitOf(k) === 'm2' ? (areaImp() ? ' (ft²)' : ' (m²)') : '');
+      const label = say('dc.limit.' + String(k).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + (unitOf(k) === 'm2' ? (areaImp() ? ' (ft²)' : ' (m²)') : '');
       return el('label', { className: 'bc-design-limit' }, el('span', {}, label), input, bad);
-    }), el('button', { type: 'button', className: 'bc-linkbtn', 'data-design-limits-reset': '', onClick: () => { raw = {}; try { localStorage.removeItem(LIMITS_KEY); } catch (e) { /* */ } resetBearing(); drawLimits(); render(); } }, t('dc.limits.reset')));
+    }), el('button', { type: 'button', className: 'bc-linkbtn', 'data-design-limits-reset': '', onClick: () => { raw = {}; try { localStorage.removeItem(LIMITS_KEY); } catch (e) { /* */ } resetBearing(); resetOff(); drawLimits(); render(); } }, t('dc.limits.reset')));
+  }
+
+  // ---- Against the drawing's figures: the project's, kept in the model (off-drawing-read.js)
+  const writeOff = (changes) => {
+    try { ctx.edit(setOffDrawingFigures(changes), t('dc.group.offdrawing')); } catch (e) { console.error(e); ctx.status(String(e.message || e), true); }
+  };
+  function resetOff() {
+    const typed = last?.offRaw || {}, back = {};
+    for (const k of OFF_FIELDS) if (typed[k] !== undefined) back[k] = 0;
+    if (Object.keys(back).length) writeOff(back);
+  }
+  function drawOff(raw0) {
+    const c = cleanOffDrawing(raw0);
+    const shown = (k, v) => (k === 'share' ? String(v) : lenMark(v, getDisplayUnits()));
+    offBox.replaceChildren(...OFF_FIELDS.map((k) => {
+      const typed = c.from[k] === 'yours';
+      const input = el('input', { type: 'text', inputmode: k === 'share' ? 'decimal' : 'text', className: 'form-control form-control-sm', 'data-offdrawing-limit': k, autocomplete: 'off', value: typed ? shown(k, c.values[k]) : '', placeholder: shown(k, OFF_START[k]) });
+      const note = el('small', { className: 'bc-muted', 'data-offdrawing-limit-from': k }, typed ? t('dc.limits.yours') : t('dc.limits.start'));
+      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') input.blur(); });
+      input.addEventListener('change', () => {
+        const s = input.value.trim();
+        let v = 0;
+        if (s !== '') {
+          if (k === 'share') v = Number(s.replace('%', '').trim().replace(',', '.')); else { try { v = parseLen(s, getDisplayUnits()); } catch (e) { v = NaN; } }
+          const p = cleanOffDrawing({ [k]: Number.isFinite(v) && v !== 0 ? v : 'x' }).problems[0];
+          if (p) { note.textContent = t('dc.limits.bad', { lo: shown(k, p.lo), hi: shown(k, p.hi) }); input.classList.add('is-invalid'); return; }
+        }
+        writeOff({ [k]: v });
+        render();
+        offBox.querySelector('[data-offdrawing-limit="' + k + '"]')?.focus({ preventScroll: true });
+      });
+      return el('label', { className: 'bc-design-limit' }, el('span', {}, t('dc.offdrawing.limit.' + k)), input, note);
+    }));
   }
 
   // ---- Beam bearing's figures: the project's, kept in the model (beam-bearing-read.js)
@@ -140,7 +186,7 @@ export function mountDesignChecks(ctx) {
   const figText = (f) => {
     const u = getDisplayUnits();
     const v = f.unit === 'count' ? String(Math.round(f.value)) : f.unit === 'mm' ? lenMark(f.value, u) : f.unit === 'm2' ? fmtAreaMm2(f.value * 1e6, u, true) : '1 : ' + Number(f.value.toFixed(1));
-    return t('dc.fig.' + String(f.id).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + ': ' + v;   // figure ids camelCase, keys snake_case
+    return say('dc.fig.' + String(f.id).replace(/[A-Z]/g, (ch) => '_' + ch.toLowerCase())) + ': ' + v;   // figure ids camelCase, keys snake_case
   };
   function show(guids, draw = null, id = null, zoomAt = null) {
     // 0.13 MW.100: a Living finding also draws what it measured on the plan (PlanView.livingDraw, the fit check's overlay); never part of the model
@@ -152,9 +198,13 @@ export function mountDesignChecks(ctx) {
   }
   function card(f, source) {
     const guids = (f.guids || []).filter(Boolean);
-    const showBtn = guids.length || f.draw ? tip(el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-show': f.id, onClick: () => show(guids, f.draw || null, f.id, f.zoomAt || null) }, t('dc.show')), t('dc.show.tip')) : null;
+    const onShow = () => {
+      if (guids.length || !f.planStorey) show(guids, f.draw || null, f.id, f.zoomAt || null);
+      if (f.planStorey) { ctx.level?.(f.planStorey); ctx.status(t('dc.fix.shown', { level: f.planName, n: guids.length })); }   // MW.1259: the level's plan
+    };
+    const showBtn = guids.length || f.draw || f.planStorey ? tip(el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-show': f.id, onClick: onShow }, t('dc.show')), t('dc.show.tip')) : null;
     const fix = f.fix ? el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-fix': f.id, onClick: async () => {
-      try { await f.fix.run(); ctx.status(t('dc.fixed', { label: f.fix.label })); } catch (e) { ctx.status(String(e.message || e), true); }
+      try { await f.fix.run(); ctx.status(source === 'outsideshell' ? say('dc.shell.marked') : t('dc.fixed', { label: f.fix.label })); } catch (e) { ctx.status(String(e.message || e), true); }
       render();
     } }, f.fix.label) : null;
     return el('li', { className: 'bc-design-finding is-' + f.level, 'data-design-finding': f.id, 'data-level': f.level, 'data-source': source },
@@ -168,11 +218,18 @@ export function mountDesignChecks(ctx) {
     const need = findings.filter((f) => f.level !== 'ok'), fine = findings.filter((f) => f.level === 'ok');
     const more = fine.length ? el('details', { className: 'bc-find-details', 'data-design-fine': id, open: openFine.has(id) }, el('summary', {}, t('dc.fine', { n: fine.length })), el('ul', { className: 'bc-design-list' }, fine.map((f) => card(f, id)))) : null;
     more?.addEventListener('toggle', () => { if (more.open) openFine.add(id); else openFine.delete(id); });
+    const sendable = need.filter((f) => (f.guids || []).some(Boolean));
+    const bcf = ctx.saveBcf && sendable.length ? el('div', { className: 'bc-design-acts' }, el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-design-bcf': id, onClick: async () => {
+      try {
+        const got = await ctx.saveBcf(sendable.map((f) => ({ title: f.title, description: [f.why, (f.figures || []).join('; '), f.basis?.text].filter(Boolean).join('\n'), guids: f.guids.filter(Boolean) })), label);
+        if (got) ctx.status(say('dc.shell.bcf.saved', got));
+      } catch (e) { console.error(e); ctx.status(String(e.message || e), true); }
+    } }, say('dc.shell.bcf'))) : null;
     return el('section', { className: 'bc-design-group', 'data-design-group': id },
       el('h3', { className: 'bc-h' }, label + (need.length ? ' (' + need.length + ')' : '')),
       ...head,
       need.length ? el('ul', { className: 'bc-design-list' }, need.map((f) => card(f, id))) : null,
-      more, ...extra);
+      bcf, more, ...extra);
   }
 
   /** What a regulations add-on's own problems already report: 'guid|topic'. */
@@ -196,18 +253,26 @@ export function mountDesignChecks(ctx) {
     const openPlaces = () => { if (!(ctx.openPlaces && ctx.openPlaces())) throw new Error(t('dc.f.coverage.noplace.off')); };
     return coverageFindings(eng, coverageNow(), { t, openPlaces });
   }
+  /** Which drawings are hidden can change with no edit (the tree, Hide, a view): part of the signature. */
+  const drawingsShown = () => { try { return ctx.drawingShown && last?.drawings ? last.drawings.map((u) => (ctx.drawingShown(u) ? 1 : 0)).join('') : ''; } catch (e) { return ''; } };
   const signature = () => {
     const ed = ctx.editor(), f = ed?.api?.file?.(ed.mid);
-    return [ed ? ed.mid : 'none', f ? f.version : 0, getDisplayUnits(), [...covered()].join(), designProviders().map((p) => p.id).join(), JSON.stringify(readRaw()), JSON.stringify(readMarks()), JSON.stringify(coverageNow()), gw.signature()].join('/');
+    return [ed ? ed.mid : 'none', f ? f.version : 0, getDisplayUnits(), [...covered()].join(), designProviders().map((p) => p.id).join(), JSON.stringify(readRaw()), JSON.stringify(readMarks()), JSON.stringify(coverageNow()), gw.signature(), drawingsShown()].join('/');
   };
 
   /** 0.14 MW.595: what our own finding rests on, in words: our starting figure (or the person's own typed over it), or a method. */
   const coreBasis = (f) => {
     const b = f.basis || basisOf(f.kind, cleanLimits(readRaw()).from);
-    return b.kind === 'ours' ? { kind: 'ours', text: t(b.yours ? 'dc.basis.yours' : 'dc.basis.ours') } : { kind: 'method', text: t('dc.basis.m.' + b.method) };
+    return b.kind === 'ours' ? { kind: 'ours', text: t(b.yours ? 'dc.basis.yours' : 'dc.basis.ours') } : { kind: 'method', text: say('dc.basis.m.' + b.method) };
   };
   const coreFinding = (f) => {
     const vars = { ...f.vars };
+    if (f.group === 'outsideshell') {   // 0.16 MW.1586
+      const b = coreBasis(f), mark = f.kind !== 'shellnone';
+      return { id: f.id, level: f.level, title: say('dc.f.' + f.kind + '.title', vars), why: say('dc.f.' + f.kind + '.why', vars), figures: f.figures.map(figText), guids: f.guids,
+        basis: { kind: b.kind, text: mark ? b.text + ' ' + say('dc.basis.confirm') : b.text },
+        ...(mark ? { fix: { label: say('dc.shell.meant'), run: () => ctx.edit(setMeant(f.guids, true), say('dc.shell.meant')) } } : {}) };
+    }
     if (f.group === 'living') {   // 0.13 MW.100: the words of a leg, of what is missing and of a piece with no name
       if (vars.leg) vars.leg = t('dc.leg.' + vars.leg);
       if (vars.missingKeys) vars.missing = vars.missingKeys.map((k) => t('dc.role.' + k)).join(', ');
@@ -221,6 +286,14 @@ export function mountDesignChecks(ctx) {
     if (f.group === 'doorclear') {   // 0.16 MW.1041
       vars.what = t('dc.thing.' + vars.what);
       vars.reach = lenMark(f.figures[0]?.value || 0, getDisplayUnits());
+    }
+    if (f.group === 'ceilingterminals') {   // 0.16 MW.1471
+      if (vars.side) vars.side = t('dc.ct.side.' + vars.side);
+      if (f.figures[0]) vars.reach = lenMark(f.figures[0].value, getDisplayUnits());
+    }
+    if (f.group === 'offdrawing') {
+      if (vars.dist !== undefined) vars.dist = lenMark(vars.dist, getDisplayUnits());
+      if (f.out) vars.side = t('dc.gw.side.' + sideOf(f.out));
     }
     if (f.group === 'bearing') {
       if (f.out) vars.side = t('dc.gw.side.' + (Math.abs(f.out[0]) >= Math.abs(f.out[1]) ? (f.out[0] > 0 ? 'right' : 'left') : (f.out[1] > 0 ? 'top' : 'bottom')));
@@ -239,16 +312,56 @@ export function mountDesignChecks(ctx) {
   }
   /** 0.13 MW.100: the Living group's findings over the model's pieces, with the person's marks and typed limits. */
   const livingNow = (input) => runLivingChecks({ rooms: input.rooms, pieces: input.pieces || [], marks: readMarks() }, cleanLimits(raw).values);
+  // ---- MW.1259 Fixtures against a table: the person's table (kept in the model) against the fixtures the model holds
+  let fixtureDraft = null;
+  const fixtureNow = (input) => {
+    const table = fixtureTable(input.fixtureText), found = fixtureCount(input.fixtures, readMarks());
+    const res = fixtureCompare(table.rows, found, input.levels);
+    const kindName = (k) => t('dc.fix.kind.' + k), levelText = (v) => v || t('dc.fix.all');
+    const findings = res.lines.filter((l) => l.diff < 0).map((l) => ({
+      id: 'fixshort:' + l.line, level: 'act', title: t('dc.f.fixshort.title', { kind: kindName(l.kind), level: levelText(l.level) }),
+      why: t(l.noLevel ? 'dc.f.fixshort.nolevel' : 'dc.f.fixshort.why', { wanted: l.wanted, found: l.found, short: -l.diff, level: l.level }),
+      figures: [], guids: l.guids, basis: { kind: 'yours', text: t('dc.fix.basis') }, ...(l.storey !== null ? { planStorey: l.storey, planName: l.level } : {}),
+    }));
+    return { table, res, findings, kindName, levelText };
+  };
+  function fixtureGroup(input, all) {
+    const f = fixtureNow(input);
+    all.push(...f.findings);
+    const area = el('textarea', { className: 'form-control form-control-sm', rows: 5, 'data-fixture-text': '', spellcheck: false, 'aria-label': t('dc.fix.text'), placeholder: t('dc.fix.ph'), maxLength: 20000 });
+    area.value = fixtureDraft ?? input.fixtureText;
+    area.addEventListener('keydown', (e) => e.stopPropagation());
+    area.addEventListener('input', () => { fixtureDraft = area.value; });
+    const apply = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-fixture-apply': '', onClick: () => {
+      const text = area.value;
+      fixtureDraft = null;
+      if (text !== input.fixtureText) { try { ctx.edit(setFixtureText(text), t('dc.fix.title')); } catch (e) { console.error(e); ctx.status(String(e.message || e), true); return; } }
+      render();
+    } }, t('dc.fix.apply'));
+    const row = (kind, level, wanted, found, diff, attrs) => el('tr', attrs, el('td', {}, f.kindName(kind)), el('td', {}, f.levelText(level)), el('td', { className: 'n' }, wanted), el('td', { className: 'n' }, String(found)), el('td', { className: 'n' }, diff));
+    const signed = (n) => (n > 0 ? '+' : '') + n;
+    const lines = [...f.res.lines.map((l) => row(l.kind, l.level, String(l.wanted), l.found, signed(l.diff), { 'data-fixture-line': String(l.line), 'data-diff': String(l.diff) })),
+      ...(f.table.rows.length ? f.res.unnamed.map((u) => row(u.kind, u.level || t('dc.fix.nolevel'), t('dc.fix.notnamed'), u.found, '', { 'data-fixture-unnamed': u.kind, className: 'bc-muted' })) : [])];
+    const head = [
+      el('p', { className: 'bc-muted' }, t('dc.fix.intro', { kinds: FIXTURE_KINDS.map(f.kindName).join(', ') })),
+      area, el('div', { className: 'bc-design-acts' }, apply),
+      ...f.table.errors.map((e) => el('p', { className: 'bc-muted bc-fx-err', 'data-fixture-error': e.code }, t('dc.fix.err.' + e.code, { line: e.line, text: e.text }))),
+      lines.length ? el('div', { className: 'bc-qto-wrap' }, el('table', { className: 'bc-qto-table bc-fix-table', 'data-fixture-result': '' },
+        el('thead', {}, el('tr', {}, ['kind', 'level', 'wanted', 'found', 'diff'].map((c) => el('th', {}, t('dc.fix.col.' + c))))), el('tbody', {}, lines))) : null,
+    ].filter(Boolean);
+    return group('fixtures', t('dc.fix.title'), f.findings, [], head);
+  }
   /** 0.12 DOME.23: every finding now (BimCraft's own, then the add-ons'), for the top bar's Problems flag. Reads the model; writes nothing. */
   function collect() {
     const ed = ctx.editor();
     if (!ed) return [];
     const all = [];
     try {
-      const input = readDesignInput(ed, { t });
+      const input = readInput(ed);
       input.covered = covered();
       all.push(...runDesignChecks(input, readRaw()).findings.map(coreFinding));
       try { all.push(...(gw.run(input).report?.findings || []).map(groundFinding)); } catch (e) { console.error(e); }   // 0.15 MW.688
+      try { all.push(...fixtureNow(input).findings); } catch (e) { console.error(e); }   // MW.1259
       all.push(...runLivingChecks({ rooms: input.rooms, pieces: input.pieces || [], marks: readMarks() }, cleanLimits(readRaw()).values).findings.filter((f) => f.level !== 'ok').map(coreFinding));   // 0.13 MW.100: joins the Problems flag
     } catch (e) { console.error(e); }
     const gots = [];
@@ -314,26 +427,36 @@ export function mountDesignChecks(ctx) {
     const groups = [], all = [];
     // BimCraft's own checks
     try {
-      const cov = covered(), input = readDesignInput(ed, { t });
+      const cov = covered(), input = readInput(ed);
       input.covered = cov;
       const r = runDesignChecks(input, raw);
       last = r;
+      r.drawings = input.offDrawing?.underlays || [];
       r.bearingRaw = input.bearing?.raw || {};
       drawBearing(r.bearingRaw);
+      r.offRaw = input.offDrawing?.raw || {};
+      drawOff(r.offRaw);
       const shaped = r.skipped.find((x) => x.kind === 'shapedwall')?.n || 0;
-      const nOf = { openings: t('dc.n.openings', { n: r.counted.openings }), rooms: t('dc.n.rooms', { n: r.counted.rooms }), stairs: t('dc.n.stairs', { s: r.counted.stairs, r: r.counted.ramps }), edges: t('dc.n.edges', { n: r.counted.floors }), bearing: t('dc.n.bearing', { n: r.counted.beams }), doorclear: t('dc.n.doorclear', { d: r.counted.doors, n: r.counted.doorThings }) };
+      const nOf = { openings: t('dc.n.openings', { n: r.counted.openings }), rooms: t('dc.n.rooms', { n: r.counted.rooms }), stairs: t('dc.n.stairs', { s: r.counted.stairs, r: r.counted.ramps }), edges: t('dc.n.edges', { n: r.counted.floors }), bearing: t('dc.n.bearing', { n: r.counted.beams }), doorclear: t('dc.n.doorclear', { d: r.counted.doors, n: r.counted.doorThings }), outsideshell: say('dc.n.outsideshell', { n: r.counted.shellParts }), ceilingterminals: t('dc.n.ceilingterminals', { n: r.counted.ceilingTerminals.terminals, c: r.counted.ceilingTerminals.ceilings, x: r.counted.ceilingTerminals.noCeiling }), offdrawing: t('dc.n.offdrawing', { w: r.offDrawing.counted.walls, c: r.offDrawing.counted.columns, l: r.offDrawing.counted.levels }) };
       for (const g of GROUPS) {
         const list = r.findings.filter((f) => f.group === g).map(coreFinding);
         all.push(...list);
-        const see = el('details', { className: 'bc-find-details', 'data-design-notseen': g }, el('summary', {}, t('dc.notseen')), el('p', { className: 'bc-muted' }, t('dc.see.' + g, { shaped })));
+        const see = el('details', { className: 'bc-find-details', 'data-design-notseen': g }, el('summary', {}, t('dc.notseen')), el('p', { className: 'bc-muted' }, g === 'outsideshell' ? say('dc.see.outsideshell') : t('dc.see.' + g, { shaped })));
         const note = g === 'stairs' && cov.size ? el('p', { className: 'bc-muted', 'data-design-regs': '' }, t('dc.regs.left', { n: cov.size })) : null;
         const off = g === 'bearing' && cleanBearing(r.bearingRaw).off;
         const free = g === 'bearing' && r.freeEnds.length ? el('p', { className: 'bc-muted', 'data-bearing-free': String(r.freeEnds.length) }, t('dc.bearing.free', { n: r.freeEnds.length, names: r.freeEnds.slice(0, 8).map((e) => e.name).join(', ') })) : null;
-        const looked = el('p', { className: 'bc-muted', ...(off ? { 'data-bearing-off': '' } : {}) }, off ? t('dc.bearing.off') : t('dc.looked', { n: nOf[g] }));
-        groups.push(group(g, t('dc.group.' + g), list, [looked, free, note, see].filter(Boolean)));
+        const looked = el('p', { className: 'bc-muted', ...(off ? { 'data-bearing-off': '' } : {}), ...(g === 'offdrawing' ? { 'data-offdrawing-count': '' } : {}) }, off ? t('dc.bearing.off') : t('dc.looked', { n: nOf[g] }));
+        const ct = g === 'ceilingterminals' ? r.counted.ceilingTerminals : null;   // 0.16 MW.1471
+        const noGrid = ct?.noGrid ? el('p', { className: 'bc-muted', 'data-ct-nogrid': String(ct.noGrid) }, t('dc.ct.nogrid', { n: ct.noGrid })) : null;
+        const notFlat = ct?.notFlat ? el('p', { className: 'bc-muted', 'data-ct-notflat': String(ct.notFlat) }, t('dc.ct.notflat', { n: ct.notFlat })) : null;
+        const sk = g === 'offdrawing' ? r.offDrawing.skipped : null;
+        const skipped = sk?.levels ? el('p', { className: 'bc-muted', 'data-offdrawing-skipped': String(sk.levels) }, t('dc.offdrawing.skipped', { n: sk.levels, e: sk.elements })) : null;
+        const curved = sk?.curved ? el('p', { className: 'bc-muted', 'data-offdrawing-curved': String(sk.curved) }, t('dc.offdrawing.curved', { n: sk.curved })) : null;
+        groups.push(group(g, g === 'outsideshell' ? say('dc.group.outsideshell') : t('dc.group.' + g), list, [looked, noGrid, notFlat, skipped, curved, free, note, see].filter(Boolean)));
       }
       try { groups.push(groundGroup(input, all)); } catch (e) { console.error(e); groups.push(el('p', { className: 'bc-muted', role: 'alert' }, t('dc.group.ground') + ': ' + t('dc.failed', { why: String(e.message || e) }))); }   // 0.15 MW.688
       groups.push(livingGroup(input, all));
+      try { groups.push(fixtureGroup(input, all)); } catch (e) { console.error(e); }   // MW.1259
     } catch (e) {
       console.error(e);
       groups.push(el('p', { className: 'bc-muted', role: 'alert' }, t('dc.failed', { why: String(e.message || e) })));
@@ -365,6 +488,7 @@ export function mountDesignChecks(ctx) {
     } catch (e) { console.error(e); }
     const act = all.filter((f) => f.level === 'act').length, look = all.filter((f) => f.level === 'look').length;
     counted.replaceChildren(el('p', { className: 'bc-design-count', 'data-design-count': '', 'data-act': String(act), 'data-look': String(look) }, act || look ? t('dc.count', { act, look }) : t('dc.none')), ...groups);
+    sig = signature();   // the drawings just read are part of it
   }
 
   const visible = () => box.isConnected && box.getClientRects().length > 0;
@@ -373,7 +497,7 @@ export function mountDesignChecks(ctx) {
     if (timer) return;
     timer = setInterval(() => {
       if (!visible()) { clearInterval(timer); timer = 0; return; }
-      if (box.contains(box.ownerDocument.activeElement) && box.ownerDocument.activeElement.matches('input')) return;
+      if (box.contains(box.ownerDocument.activeElement) && box.ownerDocument.activeElement.matches('input, textarea')) return;
       if (signature() !== sig) render();
     }, 700);
   }

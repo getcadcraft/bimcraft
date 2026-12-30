@@ -36,12 +36,17 @@ export const proposalKey = (p) => p.system + '|' + p.guid;
 export const splitKey = (k) => { const i = String(k).indexOf('|'); return i < 0 ? null : { system: String(k).slice(0, i), guid: String(k).slice(i + 1) }; };
 
 function cleanItem(j) {
-  if (!j || typeof j !== 'object' || !SYSTEM_IDS.includes(j.system) || typeof j.guid !== 'string' || !j.guid) return null;
+  if (!j || typeof j !== 'object' || !(SYSTEM_IDS.includes(j.system) || j.system === DICTIONARY) || typeof j.guid !== 'string' || !j.guid) return null;
   const code = cleanCode(j.code);
   if (!code) return null;
   const declined = [...new Set((Array.isArray(j.declined) ? j.declined : []).map(cleanCode).filter(Boolean))].slice(0, 20);
-  return { guid: j.guid.slice(0, 64), system: j.system, code, title: cleanTitle(j.title), reason: plain(j.reason, 200), by: plain(j.by, 60) || 'assistant', at: plain(j.at, 40), state: j.state === 'declined' ? 'declined' : 'open', declined };
+  return { guid: j.guid.slice(0, 64), system: j.system, code, title: cleanTitle(j.title), reason: plain(j.reason, 200), by: plain(j.by, 60) || 'assistant', at: plain(j.at, 40), state: j.state === 'declined' ? 'declined' : 'open', declined, ...(j.system === DICTIONARY ? dictionaryOf(j) : {}) };
 }
+/** MW.1463: a proposed data dictionary class carries its entry's address and its dictionary. */
+export const DICTIONARY = 'dictionary';
+const address = (s) => { const u = String(s ?? '').trim(); return /^https:\/\/[^\s<>"'\\]{1,500}$/.test(u) ? u.slice(0, 255) : ''; };
+const dictionaryOf = (j) => ({ uri: address(j.uri), dict: { name: cleanTitle(j.dict?.name), version: cleanTitle(j.dict?.version), organization: cleanTitle(j.dict?.organization), uri: address(j.dict?.uri) } });
+const hasEntry = (ix, id, p) => [id, ix.typeOf.get(id)].some((x) => x && (ix.byObject.get(x) || []).some((r) => r.systemName === p.dict.name && r.code));
 export function readProposals(w) {
   const p = projectId(w);
   const raw = p ? w.readPset(p, PROPOSAL_PSET)?.Record : null;
@@ -72,7 +77,7 @@ export function openProposals(w, ix = classificationIndex(w), items = readPropos
     const id = find(p.guid);
     if (!id) continue;
     const c = codesOf(w, id, ix);
-    if (c.own[p.system] || c.type[p.system]) continue;   // a code was given by hand since: the proposal is closed
+    if (c.own[p.system] || c.type[p.system] || (p.system === DICTIONARY && hasEntry(ix, id, p))) continue;   // a code was given by hand since: the proposal is closed
     out.push(p);
   }
   return out;
@@ -122,6 +127,27 @@ function lookups(w) {
   };
   for (const rid of idsOf(w, 'IFCRELASSOCIATESMATERIAL')) { const r = line(rid), m = r?.RelatingMaterial?.value; if (m) { const nm = matName(m); if (nm) for (const h of r.RelatedObjects || []) mat.set(h.value, nm); } }
   return { line, level, typeOf, mat };
+}
+
+/**
+ * MW.1463: proposals [{ id, code (the class's address), reason }] whose class the caller has read from the dictionary (`entries`: Map(address →
+ * { code, name, uri, dict })) → { ok, refused }. Nothing is written.
+ */
+export function validateDictionary(w, proposals, entries, who, at) {
+  const ix = classificationIndex(w), find = anyByGuid(w), stored = readProposals(w);
+  const ok = [], refused = [];
+  for (const p of proposals || []) {
+    const id = String(p?.id ?? ''), e = entries.get(String(p?.code ?? ''));
+    const no = (reason) => refused.push({ id, reason });
+    const line = id ? find(id) : null;
+    if (!line) { no('no element with this GlobalId'); continue; }   // i18n-ignore: result text for the AI assistant
+    if (!e) { no('the dictionary has no class at this address'); continue; }   // i18n-ignore: result text for the AI assistant
+    if (hasEntry(ix, line, e)) { no('the element already has a class of this dictionary'); continue; }   // i18n-ignore: result text for the AI assistant
+    const old = stored.find((x) => x.system === DICTIONARY && x.guid === id);
+    if (old?.declined.includes(e.code)) { no('the person declined this code for this element'); continue; }   // i18n-ignore: result text for the AI assistant
+    ok.push({ guid: id, system: DICTIONARY, code: e.code, title: e.name, uri: e.uri, dict: e.dict, reason: plain(p.reason, 200), by: who, at, state: 'open', declined: old?.declined || [] });
+  }
+  return { ok, refused };
 }
 
 /**

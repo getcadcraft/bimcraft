@@ -87,6 +87,13 @@ export function followRun(ref, { spacing = 300, side = 1, from, to } = {}) {
   });
 }
 
+/** A run beside a wall or beam line a → b (plan mm): `gap` mm clear of its face, so the centres are half the width + half the outside size + gap apart.
+ *  side 1 = left of a → b, -1 = right; z = the run's height. */
+export function followLine(a, b, { width = 0, od = 60, gap = 50, side = 1, z = 0 } = {}) {
+  if (!a || !b || Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) return null;
+  return parallelRun([[a[0], a[1], z], [b[0], b[1], z]], { spacing: width / 2 + od / 2 + gap, side });
+}
+
 export function boxFace(box, { toward, spacing = 300, z = 0 } = {}) {
   if (!box || !toward) return null;
   const cx = (box.min[0] + box.max[0]) / 2, cy = (box.min[1] + box.max[1]) / 2;

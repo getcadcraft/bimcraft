@@ -203,6 +203,27 @@ export default async function energyPart({ APP, WebIFC, ok, near, saved, open })
       try { E.uOps([{ guid: g(win.id), value: 2 }, { guid: g(roof.id), value: 99 }]); } catch (e) { k2 = e.key; }
       ok(k2 === 'energy.err.u', 'MW.617: a bad value anywhere refuses the whole paste');
     }
+    // MW.1288: the parts of each room's loads (the table and room_loads_get)
+    {
+      const all = E.loads(live.e, live.u), D2 = RS.roomLoadsDetail(all, { t: t2, levelName: () => 'Ground' }), Rm = all[0];
+      ok(D2.key === 'roomloadsdetail' && D2.rows.length === 1 && D2.head.length === 14 && D2.rows[0].length === 14 && D2.total.length === 14 && D2.ids[0][0] === Rm.id, 'MW.1288: Room loads in detail: one line per room (14 columns) and a total line');
+      const want = [...RS.DETAIL_HEAT.map((k) => all.reduce((q, x) => q + x.heat[k], 0)), ...RS.DETAIL_COOL.map((k) => all.reduce((q, x) => q + x.cool[k], 0))];
+      ok(want.every((v, i) => near(D2.sums[i], v, 1e-9) && D2.total[2 + i] === String(Math.round(v))) && near(D2.sums[0] + D2.sums[1] + D2.sums[2], D2.sums[3], 1e-9) && near(D2.sums.slice(4, 10).reduce((q, x) => q + x, 0), D2.sums[10], 1e-9), 'MW.1288: the columns add up to the totals of loads(): heating parts to the heat loss, cooling parts to the peak', D2.total);
+      ok(RS.hourText(14) === '14:00' && RS.hourText(13.5) === '13:30' && RS.hourText(null) === '' && D2.rows[0][13] === '', 'MW.1288: the hour of the peak as a clock time; blank with no sun worked out');
+      const AG = await import(path.join(APP, 'energy-agents.js'));
+      const none = AG.roomLoadsAnswer(null);
+      ok(none.worked_out === false && /not been worked out/.test(none.message) && !('rooms' in none) && !('totals' in none), 'MW.1288: before the loads are worked out the answer says so in words, with no figures', none);
+      const got = AG.roomLoadsAnswer(all, { inputs: { ...E.INPUTS }, levelName: () => 'Ground' });
+      ok(got.worked_out && got.unit === 'W' && got.rooms[0].guid === Rm.guid && got.rooms[0].level === 'Ground' && got.rooms[0].area_m2 === 20 && got.rooms[0].heat.total === 755.2 && Math.abs(got.rooms[0].cool.total - 685.05) <= 0.0501 && got.rooms[0].cool.peak_at === null && got.totals.heat.total === 755.2 && got.inputs.ti === E.INPUTS.ti, 'MW.1288: room_loads_get: rooms, parts, inputs and totals', got.rooms[0]);
+      let code = null; try { AG.roomLoadsAnswer(all, { levelName: () => 'Ground', storey: 'Roof' }); } catch (e) { code = e.code; }
+      ok(AG.roomLoadsAnswer(all, { levelName: () => 'Ground', storey: 'ground' }).rooms.length === 1 && code === 'not_found', 'MW.1288: the storey filter; an unknown storey is refused', code);
+      const tool = AG.energyTools({ ed: () => live.ed }).find((x) => x.name === 'room_loads_get'), UI = await import(path.join(APP, 'energy-bim-ui.js'));
+      ok(tool && tool.group === 'read' && tool.untrusted && (await tool.run({})).worked_out === false, 'MW.1288: the tool before a load run');
+      UI.ENERGY.rooms = all; UI.ENERGY.inputs = { ...E.INPUTS };
+      const ran = await tool.run({});
+      ok(ran.worked_out && ran.rooms[0].level === 'Ground' && ran.totals.heat.total === 755.2, 'MW.1288: the tool with results', ran);
+      UI.ENERGY.rooms = null; UI.ENERGY.inputs = null;
+    }
     let key = null;
     try { E.roomInputsOp([{ guid: room.guid, key: 'ti', value: 80 }]); } catch (e) { key = e.key; }
     ok(key === 'energy.err.room.range', 'MW.617: a temperature of 80 °C is refused with the limits', key);

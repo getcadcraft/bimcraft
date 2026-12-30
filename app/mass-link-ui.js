@@ -59,7 +59,7 @@ export function massFacesPanel(host, guid) {
   let slabs = [];
   try { slabs = elementTypes(w, 'floor').map((x) => [x.key, x.name]); } catch (e) { slabs = []; }
   const slabTypes = [['', t('masslink.notype')], ...slabs];
-  const faces = sideFaces(s.pts);
+  const faces = s.free ? s.sides : sideFaces(s.pts);   // MW.1366: a freeform mass offers its upright flat faces
   const has = (i) => plan.some((p) => p.face === 'side' && p.index === i && p.status !== 'gone');
   const sideBoxes = faces.map((f) => box(S.sides.has(f.i), 'data-masslink-side', t('masslink.side', { n: f.i + 1, len: fmtLen(f.len, U), dir: t('masslink.dir.' + f.compass) }) + (has(f.i) ? ' ' + t('masslink.has') : ''), (on) => { if (on) S.sides.add(f.i); else S.sides.delete(f.i); }, { value: String(f.i) }));
   const make = () => {
@@ -86,6 +86,7 @@ export function massFacesPanel(host, guid) {
     el('h4', { className: 'bc-massopt-set' }, t('masslink.title', { name: m.name })),
     el('p', { className: 'bc-muted' }, t('masslink.intro')),
     ...sideBoxes.map((b) => el('div', {}, b)),
+    s.free && s.leaning ? el('p', { className: 'bc-muted', 'data-masslink-leaning': '' }, t('massopt.free.leaning', { n: s.leaning })) : '',
     el('div', {}, box(S.floors, 'data-masslink-floors', t('masslink.floors'), (on) => { S.floors = on; })),
     el('div', {}, box(S.roof, 'data-masslink-roof', t('masslink.roof'), (on) => { S.roof = on; })),
     select('data-masslink-walltype', t('masslink.walltype'), S.wall, wallTypes(w).map((x) => [x.key, typeName(x)]), (v) => { S.wall = v; }),

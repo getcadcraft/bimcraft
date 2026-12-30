@@ -18,6 +18,7 @@
 import { ModelWriter, scaleT } from './model-write.js';
 import { val } from './ifc-util.js';
 import { pinGuard } from './pin-core.js';
+import { keepHost } from './family-host.js';
 import { isTilted, turnOf } from './face-host.js';   // MW.637
 
 const D2R = Math.PI / 180;
@@ -65,6 +66,7 @@ export function moveItemsIn(w, moves) {
       w.movePlacement(it.lp, x, y, Number.isFinite(m.z) ? m.z : it.z, Math.round(rot * 1e6) / 1e6);   // MW.447: z only when a joined connector sets the height
       ids.push(it.id);
     }
+    for (const id of ids) keepHost(w, id);   // MW.1647: a moved hosted family stays where it was put (on the same host)
     return { id: ids[0] ?? null, ids };
   }
 }

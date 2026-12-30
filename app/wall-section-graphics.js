@@ -3,12 +3,14 @@
  * Cuts are perpendicular to straight wall axes. Nothing here changes IFC data.
  * Geometry, layer metadata, projected edges and annotation overlays stay separate.
  */
+import { layerMark, cutMark } from './legend-hatches.js';   // MW.1609
 import { readCutPriorities } from './cut-priority.js';
+import { joinDrawPairs } from './joins-draw.js';   // MW.1531
 import { hatchSegments } from './drafting.js';
 import { patSegments, patScale } from './hatch-patterns.js';   // MW.658
 import { layerPrimitives, PLAN_DETAILS } from './wall-plan-graphics.js';
 import { readWalls, wallShapeHooks } from './model-walls.js';
-import { atCut, headOutline, headSpanAt } from './opening-heads.js';   // MW.266
+import { atCut, headOutline, headSpanAt, holeOf } from './opening-heads.js';   // MW.266
 import { readOpenings, readNiches } from './model-openings.js';
 import { recessedFaces, outsideRecesses } from './niche-section.js';   // MW.46: a section through a niche
 import { mul4, inv4 } from './ifc-util.js';
@@ -59,7 +61,7 @@ export function wallSurfaceEdges(wall, openings) {
   if(wall.bulge||wall.frameUnsupported||wall.junctionUnsupported||!finite([...wall.a,...wall.b,wall.t,wall.height,wall.z??0]))return null;
   const L=Math.hypot(wall.b[0]-wall.a[0],wall.b[1]-wall.a[1]);if(L<1)return null;
   const u=[(wall.b[0]-wall.a[0])/L,(wall.b[1]-wall.a[1])/L],n=[-u[1],u[0]],z=wall.z??wall.baseOffset??0,top=z+wall.height;
-  const ops=openings.filter(o=>o.wall===wall.id);if(ops.some(o=>!finite([o.offset,o.width,o.sill,o.height])))return null;
+  const ops=openings.filter(o=>o.wall===wall.id).map(holeOf);if(ops.some(o=>!finite([o.offset,o.width,o.sill,o.height])))return null;
   const edges=[],P=(s,t,h)=>[wall.a[0]+u[0]*s+n[0]*t,wall.a[1]+u[1]*s+n[1]*t,h];
   const tp=taperOf(wall),F=(side,s)=>{const f=facesAt(wall,s,L);return side>0?f.yl:f.yr;};   // FX.1069: the face's place at s (a plain wall: +-t/2)
   for(const side of [-1,1]) {
@@ -109,7 +111,7 @@ export function sectionModel(w, storey, keyBase = 0) {
   const niches = readNiches(w, null, originals).map(o => ({...o,sill:o.sill+mul4(I, w.storeyWorld(o.storey))[14]}));   // MW.46
   const cutters = new Map([...solidsByHost(w, storey)].map(([id, prisms]) => [keyBase + id, prisms]));   // MW.375
   const surfaces=surfaceSpecsOf(w,walls,keyBase);   // MW.706
-  return {walls,openings:ops,niches,cutters,floors:beamBlockFloors(w,storey,keyBase),trims:sectionTrims(w,keyBase),cutPriority:readCutPriorities(w,keyBase),...(surfaces.size?{surfaces}:{})};   // MW.624: trims   // 0.14 MW.495
+  return {walls,openings:ops,niches,cutters,floors:beamBlockFloors(w,storey,keyBase),trims:sectionTrims(w,keyBase),cutPriority:{...readCutPriorities(w,keyBase),joins:joinDrawPairs(w).map((j)=>({win:keyBase+j.winnerId,lose:keyBase+j.loserId,same:j.same}))},...(surfaces.size?{surfaces}:{})};   // MW.624: trims   // 0.14 MW.495
 }
 
 /** Replaces only supported mesh cut faces; leaves projected visibility untouched.
@@ -138,7 +140,7 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
     const valid = materials && !wall.referenceIssue && layers?.length && (!taperOf(wall) || ends) &&
       layers.every(l=>Number.isFinite(l.t)&&l.t>=0&&(l.t>0||l.function==='membrane')&&(l.kind==='cavity'?l.t>0:materialById.has(l.materialId))) &&
       Math.abs(layers.reduce((sum,l)=>sum+l.t,0)-tAt)<0.005;
-    const hosted = openings.filter(o=>o.wall===wall.id);
+    const hosted = openings.filter(o=>o.wall===wall.id).map(holeOf);   // MW.1647: an outline's own box
     if(hosted.some(o=>!finite([o.offset,o.width,o.sill,o.height])||o.width<=0||o.height<=0||o.offset<0||o.offset+o.width>L+0.005)) {warn('invalid-opening');continue;}
     let spans = [[wall.z??wall.baseOffset??0,(wall.z??wall.baseOffset??0)+wall.height]];
     const without=(lo,hi)=>{spans=spans.flatMap(([a,b])=>[[a,Math.min(b,lo)],[Math.max(a,hi),b]]).filter(([a,b])=>b>a+1e-9);};
@@ -200,11 +202,13 @@ export function wallSectionGraphics(view, walls, openings, materials, {dir,cut,d
 /** Same paper primitives consumed by screen SVG, drawing PDF and sheet PDF.
  * White masks hide projected edges inside ALL cut bands, including cavities.
  */
-export function cutFaceItems(c, P, scale = c.scale, look = null) {   // look (MW.63): the look's colour for this cut: one fill, the layers' fills give way
+export function cutFaceItems(c, P, scale = c.scale, look = null, marks = false) {   // marks (MW.1609): tag for the sheet's legend   // look (MW.63): the look's colour for this cut: one fill, the layers' fills give way
   const polys=c.loops.map(l=>l.map(P)),out=[];
-  out.push(look?{t:'fill',polys,g:1,color:look,look:true}:{t:'fill',polys,g:c.layers?1:/Geographic/.test(c.cls)?0.82:0.6});
+  out.push(look?{t:'fill',polys,g:1,color:look,look:true}:c.layer?{t:'fill',polys,g:0.82,color:c.layer.color,...(marks?{lh:cutMark(c,0.82,scale||50)}:{})}:{t:'fill',polys,g:c.layers?1:/Geographic/.test(c.cls)?0.82:0.6,...(marks&&!c.layers?{lh:cutMark(c,/Geographic/.test(c.cls)?0.82:0.6,scale||50)}:{})});
+  // MW.1535: a ground layer's own hatch (its material's), over its colour
+  if(!look&&c.layer)for(const p of c.loops){const h=c.layer.lines?patSegments(p,[],c.layer.lines,patScale(c.layer.lines,scale||50)):['diagonal','crosshatch'].includes(c.layer.fill)?hatchSegments(p,[],c.layer.fill==='crosshatch'?'cross':'diagonal',(scale||50)/75):[];for(let i=0;i+3<h.length;i+=4)out.push({t:'line',pts:[P([h[i],h[i+1]]),P([h[i+2],h[i+3]])],w:0.13,g:0.35});}
   const graphic = c.layers && c.detail==='fine' && scale!==c.scale ? {...c,layers:c.layers.map(l=>({...l,hatch:l.patternLines?l.polys.flatMap(p=>patSegments(p,[],l.patternLines,patScale(l.patternLines,scale||50))):['diagonal','crosshatch'].includes(l.fill)?l.polys.flatMap(p=>hatchSegments(p,[],l.fill==='crosshatch'?'cross':'diagonal',(scale||50)/75)):[]}))} : c;
-  if(c.layers)for(const it of layerPrimitives(graphic)){if(look&&it.t==='fill')continue;out.push(it.t==='fill'?{...it,polys:it.polys.map(p=>p.map(P))}:{...it,pts:it.pts.map(P)});}
-  for(const pl of polys)out.push({t:'line',pts:[...pl,pl[0]],w:0.45,g:0});
+  if(c.layers)for(const it of layerPrimitives(graphic,marks&&!look?(l)=>layerMark(l,scale||50,c.sketch):null)){if(look&&it.t==='fill')continue;out.push(it.t==='fill'?{...it,polys:it.polys.map(p=>p.map(P))}:{...it,pts:it.pts.map(P)});}
+  for(const pl of polys)out.push({t:'line',pts:[...pl,pl[0]],w:0.45,g:0,...(marks?{lk:'cut-section'}:{})});
   return out;
 }

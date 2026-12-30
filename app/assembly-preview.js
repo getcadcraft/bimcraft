@@ -16,7 +16,7 @@ export function assemblyDimensionLayout(layers,format) {
     return {start,end,center,label,labelX,lane,thickness:l.t};
   });
   const core=layers.reduce((s,l)=>s+(l.core?l.t:0),0),indices=layers.flatMap((l,i)=>l.core?[i]:[]);
-  return {total,core,segments,lanes:lanes.length,coreStart:indices.length?segments[indices[0]].start:0,coreEnd:indices.length?segments[indices.at(-1)].end:0};
+  return {total,core,marked:indices.length>0,segments,lanes:lanes.length,coreStart:indices.length?segments[indices[0]].start:0,coreEnd:indices.length?segments[indices.at(-1)].end:0};
 }
 export function drawAssemblyDimensions(container,layout,format,labels) {
   container.replaceChildren();if(!layout) return;
@@ -31,6 +31,7 @@ export function drawAssemblyDimensions(container,layout,format,labels) {
     root.append(svg('text',{x:labelX,y:y-8,fill:'currentColor','text-anchor':'middle'},text));
   }
   for(const s of layout.segments) dimension(s.start,s.end,30+s.lane*34,s.label,s.labelX);
+  if(!layout.marked&&labels.noCore)root.append(svg('text',{x:500,y:coreY,fill:'currentColor','text-anchor':'middle','data-assembly-nocore-preview':''},labels.noCore));
   if(layout.core>0)dimension(layout.coreStart,layout.coreEnd,coreY,labels.core+' '+format(layout.core));
   dimension(0,1000,totalY,labels.total+' '+format(layout.total));container.append(root);
 }

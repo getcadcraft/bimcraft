@@ -59,10 +59,10 @@ export function readHeadData(w) {
 function writeData(w, data) { w.upsertPset(projectId(w), HEAD_PSET, [['Data', 'IFCTEXT', JSON.stringify(cleanData(data))]]); }
 
 /** A head family drawn: its parts' plain geometry in paper mm, or null when it has nothing to draw. */
-export function headGeometry(fam) {
+export function headGeometry(fam, values = {}) {
   if (!isPaperCategory(fam?.category)) return null;   // MW.748: tag heads and symbols are drawn the same way
   let ev;
-  try { ev = evaluateFamily(fam, {}, {}); } catch (e) { return null; }
+  try { ev = evaluateFamily(fam, values, {}); } catch (e) { return null; }
   if (!ev.ok || !ev.symbol?.length) return null;
   return symbolGeometry(ev.symbol, null);
 }

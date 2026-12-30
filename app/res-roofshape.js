@@ -42,10 +42,34 @@ export function readShape(raw) {
 }
 export const shapeText = (s) => (s ? JSON.stringify([s.kind, s.rise, s.springs, s.lower, s.upper, s.brk, s.barsAlong, s.barsAcross, s.barW, s.barD, ...(s.kind === 'profile' ? [s.profile, s.flip, s.section] : [])]) : '');
 
-export function shapedGeometry(outline, kinds, shape, { thickness = 200, plate = 0, overhang = 0 } = {}) {
+export function shapedGeometry(outline, kinds, shape, { thickness = 200, plate = 0, overhang = 0, fascia = 0, soffit = false } = {}) {
   if (!shape) return { error: 'model.err.roofshape' };
+  return boardsAndSoffit(shapedPlan(outline, kinds, shape, thickness, plate, overhang), outline, fascia, soffit);
+}
+function shapedPlan(outline, kinds, shape, thickness, plate, overhang) {
   if (shape.kind === 'profile') return profileGeometry(outline, kinds, shape, thickness, plate, overhang);
   return shape.kind === 'barrel' ? barrelGeometry(outline, kinds, shape, thickness, plate, overhang) : mansardGeometry(outline, kinds, shape, thickness, plate, overhang);
+}
+
+/**
+ * MW.1708: a fascia board on every level eave run of a shaped roof and, where the eave stands out past the wall (5 mm or more, as on a
+ * hip roof), a level soffit back to the wall: no higher than the underside at the eave, at the board's bottom when the board reaches below
+ * it. Ends that are gables (rakes) get no soffit. A run's `a`, `b` are on the roof's top at the eave, `tv` the roof's depth there.
+ */
+function boardsAndSoffit(plan, outline, fascia, soffit) {
+  if (plan.error) return plan;
+  const n = outline.length;
+  for (const run of plan.fascia) {
+    const tv = run.tv ?? plan.thickness;
+    run.board = fascia > 0 && !run.noBoard;
+    if (!soffit || run.noBoard) continue;
+    const p = outline[run.edge], q = outline[(run.edge + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    if (Math.abs((q[0] - p[0]) * (run.a[1] - p[1]) - (q[1] - p[1]) * (run.a[0] - p[0])) / L < 5) continue;
+    const poly = [p, q, [run.b[0], run.b[1]], [run.a[0], run.a[1]]];
+    if (areaOf(poly) < 1e4) continue;
+    plan.soffit.push({ edge: run.edge, poly, z: Math.min(run.a[2] - tv, fascia > 0 ? run.a[2] - fascia : run.a[2] - tv) });
+  }
+  return plan;
 }
 
 const base = (outline, kinds, shape, thickness, plate) => ({ eave: outline, kinds, plate, thickness, lines: [], ridge: [], gables: [], fascia: [], soffit: [], shape, lengths: { ridge: 0, hip: 0, valley: 0, eave: 0, rake: 0 } });
@@ -146,7 +170,7 @@ function barrelGeometry(P0, kinds, shape, thickness, plate, ov) {
     const mid2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     let best = 0, bd = Infinity;
     P.forEach((a, k) => { const c = P[(k + 1) % 4], d = Math.hypot((a[0] + c[0]) / 2 - mid2[0], (a[1] + c[1]) / 2 - mid2[1]); if (Math.abs((c[0] - a[0]) * along[1] - (c[1] - a[1]) * along[0]) < 1e-6 * Math.hypot(c[0] - a[0], c[1] - a[1]) && d < bd) { bd = d; best = k; } });
-    plan.fascia.push({ kind: 'eave', edge: best, a: [p[0], p[1], zEave], b: [q[0], q[1], zEave], n: [-uu[1], uu[0]], len: L, board: false });
+    plan.fascia.push({ kind: 'eave', edge: best, a: [p[0], p[1], zEave], b: [q[0], q[1], zEave], n: [-uu[1], uu[0]], len: L, tv, noBoard: b.halfAngle > 89 });   // a half round meets the wall upright: no eave to board
   }
   plan.arcLength = b.arcLength;
   plan.glazedArea = glass ? glass.area + (b.eave > 0 ? 2 * b.eave * lengthAll : 0) : 0;
@@ -185,7 +209,7 @@ function cutToOutline(plan, P, { b, glass, along, across, mid, runX, plate }) {
   const gables = [], fascia = [];
   P.forEach((a, i) => {
     const c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, uu = [(c[0] - a[0]) / L, (c[1] - a[1]) / L];
-    if (Math.abs(uu[0] * along[0] + uu[1] * along[1]) >= 0.999) fascia.push({ kind: 'eave', edge: i, a: [a[0], a[1], plate + b.zEdge + plan.thickness], b: [c[0], c[1], plate + b.zEdge + plan.thickness], n: [-uu[1], uu[0]], len: L, board: false });
+    if (Math.abs(uu[0] * along[0] + uu[1] * along[1]) >= 0.999) fascia.push({ kind: 'eave', edge: i, a: [a[0], a[1], plate + b.zEdge + plan.thickness], b: [c[0], c[1], plate + b.zEdge + plan.thickness], n: [-uu[1], uu[0]], len: L, tv: plan.thickness });
     else gables.push({ edge: i, a, b: c });
   });
   plan.gables = gables; plan.fascia = fascia;
@@ -251,7 +275,7 @@ function profileGeometry(P, kinds, shape, thickness, plate, ov) {
     let best = 0, bd = Infinity;
     P.forEach((a, k) => { const c = P[(k + 1) % 4], d = Math.hypot((a[0] + c[0]) / 2 - mid2[0], (a[1] + c[1]) / 2 - mid2[1]); if (Math.abs((c[0] - a[0]) * along[1] - (c[1] - a[1]) * along[0]) < 1e-6 * Math.hypot(c[0] - a[0], c[1] - a[1]) && d < bd) { bd = d; best = k; } });
     const zE = plate + side.z + thickness;
-    plan.fascia.push({ kind: 'eave', edge: best, a: [p[0], p[1], zE], b: [q[0], q[1], zE], n: [-uu[1], uu[0]], len: L, board: false });
+    plan.fascia.push({ kind: 'eave', edge: best, a: [p[0], p[1], zE], b: [q[0], q[1], zE], n: [-uu[1], uu[0]], len: L, tv: thickness });
   }
   plan.arcLength = b.arcLength;
   plan.glazedArea = 0;
@@ -363,7 +387,7 @@ function mansardGeometry(P, kinds, shape, thickness, plate, ov = 0) {
       if (L < 1) continue;
       const zf = (r) => plate + tl * (dot(e.n, r) - dot(e.n, e.a)) + thickness / Math.cos(lower * D2R);
       const fwd = (q[0] - p[0]) * e.u[0] + (q[1] - p[1]) * e.u[1] >= 0, [a, b] = fwd ? [p, q] : [q, p];
-      plan.fascia.push({ kind: 'eave', edge: f.edge, a: [a[0], a[1], zf(a)], b: [b[0], b[1], zf(b)], n: e.n, len: L, board: false });
+      plan.fascia.push({ kind: 'eave', edge: f.edge, a: [a[0], a[1], zf(a)], b: [b[0], b[1], zf(b)], n: e.n, len: L, tv: thickness / Math.cos(lower * D2R) });
     }
   }
   plan.lengths = { ridge: 0, hip: 0, valley: 0, eave: pitched.reduce((s, i) => s + E[i].L, 0), rake: 0 };

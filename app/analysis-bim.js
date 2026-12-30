@@ -435,6 +435,63 @@ export function analysedAxes(elements, locks = []) {
 }
 
 /** The analytical model of the elements. */
+const BASE_TOL = 50;   // mm: a wall foot this close to the structure's lowest level stands on the ground
+
+/**
+ * What holds the plates up. A wall whose foot is at the structure's base level (the lowest column base, wall foot or slab) stands on
+ * the ground along its foot: those nodes are supported, held as the column bases are, except where a level member carries them.
+ * A wall or slab that then still reaches no support, through no plate and no member, is taken out and named: the rest is solved,
+ * and no support is made up for it. A support the person set on a node has the last word, as at a column.
+ */
+function holdPlates(raw, plan, frameNodes, supports, baseFix, own) {
+  const at = new Map(raw.nodes.map((n) => [n.id, [n.x, n.y, n.z]]));
+  const of = [...plan.walls.map((w) => ({ w, pre: 'wall-' + w.id })), ...plan.slabs.map((s) => ({ s, pre: 'slab-' + s.id }))];
+  for (const x of of) x.plates = raw.plates.filter((p) => String(p.id).replace(/_*\.p\d+$/, '') === x.pre);
+  const base = Math.min(...plan.walls.map((w) => w.z0), ...plan.slabs.map((s) => s.z), ...[...supports.keys()].map((id) => at.get(id)?.[2] ?? Infinity));
+  const carried = new Set();
+  for (const m of raw.members) if (Math.abs(at.get(m.i)[2] - at.get(m.j)[2]) <= MERGE_TOL) { carried.add(m.i); carried.add(m.j); }
+  const held = new Map(raw.supports.map((x) => [x.node, x]));
+  let grounded = 0;
+  for (const x of of) {
+    if (!x.w || x.w.z0 - base > BASE_TOL) continue;
+    let n = 0;
+    for (const id of new Set(x.plates.flatMap((p) => p.nodes))) {
+      if (Math.abs(at.get(id)[2] - x.w.z0) > MERGE_TOL || carried.has(id)) continue;
+      if (!held.has(id)) held.set(id, { node: id, fix: baseFix });
+      n++;
+    }
+    if (n) grounded++;
+  }
+  const framed = new Set(frameNodes.map((n) => n.id));
+  for (const s of own) {
+    const nd = raw.nodes.find((n) => !framed.has(n.id) && len(sub([n.x, n.y, n.z], s.at)) <= MERGE_TOL);
+    if (!nd) continue;
+    if (s.fix.some(Boolean) || s.k) held.set(nd.id, { node: nd.id, fix: s.fix, ...(s.k ? { k: s.k } : {}) }); else held.delete(nd.id);
+  }
+  raw.supports = [...held.values()];
+  // which pieces are joined: by members and plates
+  const up = new Map();
+  const root = (id) => { let r = id; while (up.has(r)) r = up.get(r); if (r !== id) up.set(id, r); return r; };
+  const join = (ids) => { for (const id of ids.slice(1)) { const a = root(ids[0]), b = root(id); if (a !== b) up.set(b, a); } };
+  for (const m of raw.members) join([m.i, m.j]);
+  for (const p of raw.plates) join(p.nodes);
+  const stands = new Set([...raw.supports.map((x) => root(x.node)), ...raw.members.map((m) => root(m.i))]);   // (a frame with no support is the solver's to say, as before)
+  const loose = [], gone = new Set();
+  for (const x of of) {
+    if (!x.plates.length || x.plates.some((p) => stands.has(root(p.nodes[0])))) continue;
+    for (const p of x.plates) gone.add(p.id);
+    const e = x.w || x.s;
+    loose.push({ gid: e.id, name: e.ref || e.id });
+  }
+  if (gone.size) {
+    raw.plates = raw.plates.filter((p) => !gone.has(p.id));
+    const used = new Set([...raw.plates.flatMap((p) => p.nodes), ...framed, ...raw.supports.map((x) => x.node)]);
+    raw.nodes = raw.nodes.filter((n) => used.has(n.id));
+    for (const c of raw.cases) c.loads = c.loads.filter((l) => l.type !== 'node' || used.has(l.node));
+  }
+  return { grounded, loose };
+}
+
 export function frameOfElements(allElements, analysis, { name = '', slabs = [], walls = [] } = {}) {
   const A = analysis;
   const locks = A.locks || [];   // 0.14 MW.388: nodes the user locked ({ from, at }) and members left out (GlobalIds)
@@ -545,7 +602,11 @@ export function frameOfElements(allElements, analysis, { name = '', slabs = [], 
   if (slabs.length || walls.length) {   // 0.8 SU.1056 step 2: concrete slabs and walls become plates, merged with the frame's nodes
     const pl = addPlates(raw, { slabs: plan.slabs, walls: plan.walls }, { fc: A.concrete?.mat?.fc ?? 28, size: 0 });
     for (const x of pl.skipped) skipped.push({ id: x.id, why: x.why });
-    if (pl.plates?.length) notes.push({ key: 'frame.note.ifc-plates', n: pl.plates.length });
+    const held = holdPlates(raw, plan, nodes, supports, baseFix, A.supports || []);
+    if (raw.plates.length) notes.push({ key: 'frame.note.ifc-plates', n: raw.plates.length });
+    if (held.grounded) notes.push({ key: 'frame.note.wall-bases', n: held.grounded });
+    if (held.loose.length) notes.push({ key: 'frame.note.plates-unsupported', n: held.loose.length });
+    for (const x of held.loose) skipped.push({ id: x.name, gid: x.gid, why: 'unsupported' });   // by name: the panel lists what is left out
     floorLoadCases(raw, A.cases);   // 0.9 SU.1056: the pressures typed for the slabs (the Floor load box of the panel)
   }
   const { model, warnings } = cleanFrame(raw);

@@ -5,13 +5,14 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { mountIds } from './ids-ui.js';
+import { readOwnPset } from './ifc-util.js';
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
 import { idsItems } from './issue-fields.js';
 
 export function mountIdsWire(ctx) {
-  const { ST, ui, status, afterEdit, settings, projectOf } = ctx;
+  const { ST, ui, status, afterEdit, settings, projectOf, fileHost } = ctx;
 
   // ---- Check against IDS (0.7.1 71.25; ids-ui.js, cc-ids in ./ids/): the client's .ids, referred to from the IFC by a property set on
   // IfcProject (CadCraft_IDS: Name, Hash, Title, Version, Format; one undo step through modelChange, like the accepted problems above).
@@ -23,7 +24,18 @@ export function mountIdsWire(ctx) {
   if (ui.idsBox) ST.idsUi = mountIds({
     box: ui.idsBox, details: ui.idsDetails, openBtn: ui.idsOpen, t, el, status: (m) => status(m, false, true),
     ifc: ifcOf,
+    // MW.1608: what the results list needs of the window: select and zoom, the colors in 3D and in the plan, the file's name
+    host: {
+      keyBase: () => ST.model?.keyBase || 0,
+      viewer: () => (ST.mode === 'ifc' ? ST.viewer : null),
+      keys: () => { const out = []; for (const m of ST.viewer?._meshes || []) for (const k of m.userData.batch.elems.ids) out.push(k); return [...new Set(out)]; },
+      busy: () => !!(ST.colorField || ST.fdOn || ST.cmpRes),
+      plan: () => window.bimcraftPlan?.view || null,
+      pick: (ids) => ctx.pick(ids.map((id) => id + (ST.model?.keyBase || 0))),
+      modelName: () => ST.ifcName || '',
+    },
     canWrite: () => !!ST.editor && ST.mode === 'ifc',
+    download: fileHost ? (data, name, type) => fileHost.download(data, name, type) : null,   // MW.1472: Save as .ids
     embed: () => settings.idsEmbed === true,   // Settings › BimCraft › Keep the IDS inside the IFC (off)
     // MW.235: one issue per failing rule, in the Issues tab (bcf-issues-ui.js)
     makeIssues: (result, ids) => ST.issuesApi?.make(idsItems(result, { ids, describe: (s, req) => [
@@ -32,8 +44,8 @@ export function mountIdsWire(ctx) {
     readRecord: () => {
       if (!ST.editor || ST.mode !== 'ifc') return null;
       try {
-        const w = new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid), pid = projectOf(w);
-        const ps = pid === null ? null : w.readPset(pid, IDS_PSET);
+        const { api, mid } = ST.editor, pid = projectOf({ api, mid });
+        const ps = pid === null ? null : readOwnPset(api, mid, pid, IDS_PSET);
         return ps && ps.Hash ? { name: String(ps.Name || ''), hash: String(ps.Hash), title: String(ps.Title || ''), version: String(ps.Version || ''), text: typeof ps.Content === 'string' && ps.Content ? ps.Content : null } : null;
       } catch (e) { return null; }
     },

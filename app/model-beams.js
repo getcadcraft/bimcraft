@@ -29,12 +29,29 @@ import { pinGuardProps } from './pin-core.js';   // MW.315
 import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
-import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, sectionRecord, memberProfiles, profileKey } from './struct-types.js';
+import { MATERIALS, memberSpec, profileDef, setTyping, setWeight, sectionRecord, sectionLoops, memberProfiles, profileKey } from './struct-types.js';
 import { readColumns } from './model-columns.js';
 import { beamPieces } from './beam-cuts.js';
+import { cleanBlockouts, blockoutBoxes, removedVolume, blockoutsText, blockoutsFromText, columnClear } from './beam-blockouts.js';   // MW.1227
 import { arcOf, arcLength, arcPoints, BULGE_MAX } from './model-arcs.js';   // MW.419: curved beams reuse the wall arc maths (read only)
 
 export const BEAM_PSET = 'CadCraft_Beam';
+/** MW.1794: a beam system (beam-system.js) is an assembly; its beams are its parts (not contained in the level) and carry this set. */
+export const SYSTEM_PSET = 'CadCraft_BeamSystem';
+export const MEMBER_PSET = 'CadCraft_BeamSystemMember';
+/** MW.1794: assembly part -> the level its assembly stands in. */
+function partStoreys(w, so) {
+  const m = new Map();
+  for (const rid of ids(w.api, w.mid, 'IFCRELAGGREGATES')) {
+    const r = w.api.GetLine(w.mid, rid, false), st = so.get(r.RelatingObject?.value);
+    if (st !== undefined) for (const h of r.RelatedObjects || []) m.set(h.value, st);
+  }
+  return m;
+}
+/** MW.1227: box openings through a straight level beam (beam-blockouts.js): CadCraft_Beam.Blockouts, and in the file one
+ *  IfcOpeningElement each, voiding the beam, marked CadCraft_BeamBlockout; dropProduct (model-write.js) takes them with their beam.
+ *  Qto NetVolume and GrossWeight leave out what they cut. Errors: struct.err.beam.blockout.{curved,sloped,many,size,ends,outside}. */
+export const BLOCKOUT_PSET = 'CadCraft_BeamBlockout';
 export const BEAM_DEFAULTS = { shape: 'rect', width: 300, depth: 500, section: 'W12X26', material: 'concrete', topLevel: '', topOffset: 0, height: 3000 };
 /** MW.419: a beam along an arc in plan carries CadCraft_Beam.Bulge (tan(θ/4), + anticlockwise a → b, as a curved wall); 0 or absent = straight.
  *  The body is the section swept along the arc in short straight pieces (chord error under 0.5 mm, at most 4° apart, upright). Length, Span and
@@ -82,7 +99,15 @@ export function columnsAt(w, beam, columns = readColumns(w), levels = readLevels
     return { guid: c.guid, at: c.at, angle: c.angle, shape: c.shape === 'round' ? 'round' : 'rect', width: sec?.b || sec?.bf || sec?.D || c.width, depth: sec?.h || sec?.d || sec?.D || c.depth };
   });
 }
-const piecesFor = (w, b, top, cuts, columns, levels) => beamPieces(b.a, b.b, columnsAt(w, { ...b, top }, columns, levels), { cut: cuts.cut, gap: cuts.gap, cutA: END(b.cutA), cutB: END(b.cutB) });
+const depthOf = (w, b) => { try { return memberSpec(b, w).depth; } catch (e) { return b.depth; } };
+/** MW.1227: the section as blockouts take it. */
+export const sectionOf = (spec) => ({ width: spec.width, depth: spec.depth, loops: sectionLoops(spec) });
+/** MW.1227: mm³ the beam's blockouts take out of its stretches (0 when it has none). */
+export function blockoutVolume(w, b) {
+  if (!b.blockouts?.length) return 0;
+  try { return removedVolume(b, b.blockouts, sectionOf(memberSpec(b, w)), b.pieces); } catch (e) { return 0; }
+}
+const piecesFor = (w, b, top, cuts, columns, levels) => beamPieces(b.a, b.b, columnsAt(w, { ...b, top }, columns, levels).filter((c) => !b.blockouts?.length || !columnClear(b.a, b.b, c, b.blockouts, depthOf(w, b))), { cut: cuts.cut, gap: cuts.gap, cutA: END(b.cutA), cutB: END(b.cutB) });
 const isCut = (pieces, len) => !(pieces.length === 1 && pieces[0][0] < 0.5 && Math.abs(pieces[0][1] - len) < 0.5);
 const piecesText = (w, pieces, len) => (isCut(pieces, len) ? pieces.map(([f, l]) => round(w.u(f)) + ':' + round(w.u(l))).join(';') : '');
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -99,10 +124,12 @@ export function readBeams(w, storey = null) {
   let list = [];
   try { list = ids(w.api, w.mid, 'IFCBEAM'); } catch (e) { return out; }
   const so = w.storeyOf(), levels = readLevels(w);
+  let parts = null;
   for (const id of list) {
     const ps = w.readPset(id, BEAM_PSET);
     if (!ps) continue;
-    const st = so.get(id);
+    let st = so.get(id);
+    if (st === undefined && w.readPset(id, MEMBER_PSET)) st = (parts ||= partStoreys(w, so)).get(id);   // MW.1794
     if (storey !== null && st !== storey) continue;
     const U = (k) => (Number(ps[k]) || 0) * w.unitMm;
     const b = {
@@ -111,6 +138,8 @@ export function readBeams(w, storey = null) {
       material: MATERIALS.includes(ps.Material) ? ps.Material : 'concrete', topLevel: String(ps.TopLevel || ''), topOffset: U('TopOffset'), height: U('Height'),
       typeName: String(w.readPset(id, 'Pset_BeamCommon')?.Reference || ''),
       cutA: END(ps.CutA), cutB: END(ps.CutB), bulge: Number(ps.Bulge) || 0,
+      blockouts: blockoutsFromText(ps.Blockouts, w.unitMm),   // MW.1227
+      systemPart: !!w.readPset(id, MEMBER_PSET),   // MW.1794
     };
     b.chord = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
     b.len = arcLength(b.a, b.b, b.bulge);
@@ -142,6 +171,7 @@ function writeBeam(w, b) {
   if (rise && Math.abs(Math.atan2(rise, len)) * 180 / Math.PI > BEAM_SLOPE_MAX + 1e-9) refuse('struct.err.beam.slope');
   const tlen = beamTrueLen(len, rise);
   const top = topOf(readLevels(w), b);
+  const holes = cleanBlockouts(b.blockouts, { len, bulge, endRise: rise }, sectionOf(spec), []);   // MW.1227: curved, sloped, too many
   const ang = Math.atan2(b.b[1] - b.a[1], b.b[0] - b.a[0]) * 180 / Math.PI;
   const st = w.api.GetLine(w.mid, b.storey, false);
   let id = b.id;
@@ -149,7 +179,7 @@ function writeBeam(w, b) {
     const args = [b.guid || w.guid(), w.ownerHistory(), w.L('Beam'), null, null, w.H(w.placeAt(st.ObjectPlacement.value, b.a[0], b.a[1], 0, ang)), null, null];   // i18n-ignore: IFC Name (a person renames it in Properties)
     if (w.v4) args.push('BEAM');
     id = w.make('IFCBEAM', ...args);
-    w.contain(id, b.storey);
+    if (!b.part) w.contain(id, b.storey);   // MW.1794: a beam system's beam is a part of its assembly instead
   } else {
     w.movePlacement(w.api.GetLine(w.mid, id, false).ObjectPlacement.value, b.a[0], b.a[1], 0, ang);
   }
@@ -168,11 +198,14 @@ function writeBeam(w, b) {
     w.rep('body', 'Body', 'SweptSolid', body),
     w.rep('axis', 'Axis', 'Curve3D', [w.polyline3(way.map((p, i) => [p[0], p[1], top + (rise && i ? rise : 0)]))]),
   ]);
+  writeBlockouts(w, id, !!b.id, { len, bulge, endRise: rise }, holes, spec, top);   // MW.1227
+  if (b.id) followKeptOpenings(w, id, top);
   setTyping(w, id, { cls: 'IFCBEAMTYPE', predefined: 'BEAM', name: spec.name, spec, material: spec.material, cardinal: 8 });
   w.upsertPset(id, 'Pset_BeamCommon', [['Reference', 'IFCIDENTIFIER', spec.name], ['Span', 'IFCPOSITIVELENGTHMEASURE', round(w.u(len))], ['Slope', 'IFCPLANEANGLEMEASURE', rise ? round(Math.atan2(rise, len) * angleK(w), 9) : 0],
     ['IsExternal', 'IFCBOOLEAN', false], ['LoadBearing', 'IFCBOOLEAN', true]]);
-  w.upsertQto(id, 'Qto_BeamBaseQuantities', [['Length', 'length', net], ['CrossSectionArea', 'area', spec.area], ['NetVolume', 'volume', spec.area * net]]);
-  if (spec.mass > 0) setWeight(w, id, 'Qto_BeamBaseQuantities', spec.mass * net / 1000);
+  const vol = spec.area * net - (holes.length ? removedVolume({ len, bulge, endRise: rise }, holes, sectionOf(spec), pieces) : 0);   // MW.1227: what the blockouts take out
+  w.upsertQto(id, 'Qto_BeamBaseQuantities', [['Length', 'length', net], ['CrossSectionArea', 'area', spec.area], ['NetVolume', 'volume', vol]]);
+  if (spec.mass > 0) setWeight(w, id, 'Qto_BeamBaseQuantities', spec.mass * (holes.length ? vol / spec.area : net) / 1000);
   const U = (mm) => round(w.u(mm));
   w.upsertPset(id, BEAM_PSET, [
     ['Shape', 'IFCLABEL', spec.shape], ...(spec.profile ? [['ProfileId', 'IFCLABEL', spec.profileId], ['ProfileKey', 'IFCTEXT', profileKey(spec.profile)]] : []), ['Width', 'IFCLENGTHMEASURE', U(spec.width)], ['Depth', 'IFCLENGTHMEASURE', U(spec.depth)], ['Section', 'IFCLABEL', spec.section], ['Material', 'IFCLABEL', spec.material],
@@ -181,9 +214,44 @@ function writeBeam(w, b) {
     ['AX', 'IFCLENGTHMEASURE', U(b.a[0])], ['AY', 'IFCLENGTHMEASURE', U(b.a[1])], ['BX', 'IFCLENGTHMEASURE', U(b.b[0])], ['BY', 'IFCLENGTHMEASURE', U(b.b[1])],
     ...(END(b.cutA) || w.readPset(id, BEAM_PSET)?.CutA ? [['CutA', 'IFCLABEL', END(b.cutA)]] : []), ...(END(b.cutB) || w.readPset(id, BEAM_PSET)?.CutB ? [['CutB', 'IFCLABEL', END(b.cutB)]] : []),
     ...(isCut(pieces, len) || w.readPset(id, BEAM_PSET)?.CutPieces ? [['CutPieces', 'IFCTEXT', piecesText(w, pieces, len)]] : []),
+    ...(holes.length || w.readPset(id, BEAM_PSET)?.Blockouts ? [['Blockouts', 'IFCTEXT', blockoutsText(holes, U)]] : []),   // MW.1227
     ['TopLevel', 'IFCLABEL', b.topLevel || ''], ['TopOffset', 'IFCLENGTHMEASURE', U(b.topOffset || 0)], ['Height', 'IFCLENGTHMEASURE', U(Number.isFinite(b.height) ? b.height : top)], ['UsedTop', 'IFCLENGTHMEASURE', U(top)],
   ]);
   return id;
+}
+
+/** MW.1227: the beam's opening elements made again from its list (the old ones go first, with their placements and shapes). */
+function writeBlockouts(w, id, existed, beam, holes, spec, top) {
+  if (existed) {
+    const old = (w.hostIndex().voids.get(id) || []).filter((o) => w.readPset(o, BLOCKOUT_PSET));
+    if (old.length) w.dropProduct(old);
+  }
+  if (!holes.length) return;
+  const host = w.api.GetLine(w.mid, id, false).ObjectPlacement.value, U = (mm) => round(w.u(mm));
+  blockoutBoxes(beam, holes, sectionOf(spec)).forEach((box, i) => {
+    if (!box) return;
+    const lp = w.make('IFCLOCALPLACEMENT', w.H(host), w.H(w.axisFrame([0, 0, 0], [0, 0, 1], [1, 0, 0])));
+    const oid = w.make('IFCOPENINGELEMENT', w.guid(), w.ownerHistory(), w.L('Blockout'), null, null, w.H(lp), null, null, ...(w.v4 ? ['OPENING'] : []));   // i18n-ignore: IFC Name
+    const prof = w.profile([[box.x[0], box.y[0]], [box.x[1], box.y[0]], [box.x[1], box.y[1]], [box.x[0], box.y[1]]]);
+    w.setShape(oid, [w.rep('body', 'Body', 'SweptSolid', [w.extrude(prof, top + box.z[0], box.z[1] - box.z[0])])]);
+    w.make('IFCRELVOIDSELEMENT', w.guid(), w.ownerHistory(), null, null, w.H(id), w.H(oid));
+    w.upsertPset(oid, BLOCKOUT_PSET, [['Index', 'IFCINTEGER', i], ['Width', 'IFCLENGTHMEASURE', U(holes[i].width)]]);
+  });
+}
+
+/** Holes an imported beam kept when it was made editable (member-adopt.js): they move up and down with its top. */
+export const KEPT_OPENING_PSET = 'CadCraft_KeptOpening';
+function followKeptOpenings(w, id, top) {
+  for (const oid of w.hostIndex().voids.get(id) || []) {
+    const was = Number(w.readPset(oid, KEPT_OPENING_PSET)?.Top) * w.unitMm, dz = top - was;
+    if (!(Math.abs(dz) > 0.01)) continue;   // not a kept one (NaN), or the top is where it was
+    const lp = w.touch(w.api.GetLine(w.mid, oid, false).ObjectPlacement.value);
+    const axis = w.api.GetLine(w.mid, lp.RelativePlacement.value, false);
+    const [x, y, z] = w.api.GetLine(w.mid, axis.Location.value, false).Coordinates.map((v) => Number(val(v)));
+    lp.RelativePlacement = w.H(w.make('IFCAXIS2PLACEMENT3D', w.H(w.point3(x, y, round(z + w.u(dz)))), axis.Axis ? w.H(axis.Axis.value) : null, axis.RefDirection ? w.H(axis.RefDirection.value) : null));
+    w.write(lp);
+    w.upsertPset(oid, KEPT_OPENING_PSET, [['Top', 'IFCLENGTHMEASURE', round(w.u(top))]]);
+  }
 }
 
 /** MW.244: a beam made again with other settings inside a writer (match-props.js). */
@@ -193,7 +261,7 @@ export function remakeBeam(w, b) { return writeBeam(w, b); }
 export function writeBeamIn(w, b) { return writeBeam(w, { ...BEAM_DEFAULTS, ...b, id: null }); }
 
 export function placeBeams(spec) {
-  const s = { ...BEAM_DEFAULTS, ...spec, segs: (spec.segs || []).map((g) => ({ a: [g.a[0], g.a[1]], b: [g.b[0], g.b[1]], bulge: Number(g.bulge) || 0 })) };
+  const s = { ...BEAM_DEFAULTS, ...spec, blockouts: [], segs: (spec.segs || []).map((g) => ({ a: [g.a[0], g.a[1]], b: [g.b[0], g.b[1]], bulge: Number(g.bulge) || 0 })) };
   const guids = [];
   return op((w) => {
     const st = w.byGuid(s.storey);
@@ -213,6 +281,7 @@ export function changeBeam(guid, ch) {
   return op((w) => {
     const cur = readBeams(w).find((x) => x.guid === guid);
     if (!cur) refuse('model.err.gone');
+    if (w.readPset(cur.id, MEMBER_PSET)) refuse('struct.err.beamsystem.member');   // MW.1794: changed on the system
     {   // MW.315: a pinned beam keeps its heights (its top level, top offset and height)
       const props = [];
       if (c.topLevel !== undefined && (c.topLevel || '') !== (cur.topLevel || '')) props.push('topLevel');
@@ -220,7 +289,12 @@ export function changeBeam(guid, ch) {
       if (Number.isFinite(c.height) && Math.abs(c.height - cur.height) > 1e-6) props.push('height');
       pinGuardProps(w, cur.id, props);
     }
-    const id = writeBeam(w, { ...cur, ...c, id: cur.id });
+    const next = { ...cur, ...c, id: cur.id };
+    if (c.blockouts !== undefined) {   // MW.1227: a new or changed blockout must cut something; the others stay as they are
+      const k = (o) => JSON.stringify(o), had = new Set(cur.blockouts.map(k)), len = arcLength(next.a, next.b, next.bulge || 0);
+      next.blockouts = cleanBlockouts(c.blockouts, { len, bulge: next.bulge, endRise: next.endRise }, sectionOf(memberSpec(next, w)), c.blockouts.map((o, i) => i).filter((i) => !had.has(k(c.blockouts[i]))));
+    }
+    const id = writeBeam(w, next);
     return { id, ids: [id] };
   });
 }
@@ -228,6 +302,7 @@ export function changeBeam(guid, ch) {
 export function removeBeams(guids) {
   return op((w) => {
     const list = readBeams(w).filter((x) => guids.includes(x.guid)).map((x) => x.id);
+    if (list.some((id) => w.readPset(id, MEMBER_PSET))) refuse('struct.err.beamsystem.member');   // MW.1794: the system is deleted, not one of its beams
     if (list.length) w.dropProduct(list);
     return { id: null, ids: [] };
   });

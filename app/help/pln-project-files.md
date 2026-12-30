@@ -31,7 +31,7 @@ Check these in the translator's settings before you export:
 
 - **Zones**: export them, so rooms arrive as spaces. Click {{ui:Spaces}} in BimCraft to see them.
 - **Properties and classifications**: export them, so they show in {{ui:Properties}} and can be used in {{ui:Find}}, {{ui:Color}} and {{ui:Quantity totals}}.
-- **Plain `.ifc`**, not `.ifczip` or `.ifcxml`. BimCraft opens plain `.ifc` only.
+- **Plain `.ifc`**, not `.ifczip` or `.ifcxml`. The lab build also opens `.ifczip` and `.ifcxml`; the released app opens plain `.ifc` only.
 
 ## Export DWG (the drawings)
 

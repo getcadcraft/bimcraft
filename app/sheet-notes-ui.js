@@ -7,6 +7,8 @@
  *
  *   mountNotesPicker({ D, draw, status, icon }) → { button, panel }      D = the sheet being edited (D.notes is read and written)
  */
+import { partyControl } from './party-ui.js';   // MW.1639
+import { isOthers } from './party-private.js';
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { spellable } from './spelling.js';   // MW.404
@@ -64,7 +66,7 @@ export function mountNotesPicker({ D, draw, status, icon }) {
  *       sets() → [{ id, name, text }] · save(set) → { why } | { id } · remove(id) → why | null · usedOn(id) → n sheets
  *       values() → { field name: text } as the sheet would fill them · L(mm) → text · parse(text) → mm (throws on nonsense)
  */
-export function mountOwnNotes({ D, draw, status, icon, L, parse, dialog, btn, sets, save, remove, usedOn, values }) {
+export function mountOwnNotes({ D, draw, status, icon, L, parse, dialog, btn, sets, save, remove, usedOn, values, writer = () => null }) {
   const panel = el('div', { className: 'bc-sh-notes', 'data-sh-own-panel': '', hidden: true });
   const button = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-sh-own': '', title: t('sheet.own.tip') }, icon('bi-journal-text'), ' ' + t('sheet.own.btn'));
   const field = (label, input) => el('label', {}, el('span', {}, label), input);
@@ -125,6 +127,7 @@ export function mountOwnNotes({ D, draw, status, icon, L, parse, dialog, btn, se
       preview.replaceChildren(svg);
     };
     const current = () => sets().find((x) => x.id === cur) || null;
+    const mark = el('div', { 'data-party-notemark': '' });
     const fill = () => {
       const all = sets(), set = current() || all[0] || null;
       cur = set?.id || '';
@@ -137,12 +140,18 @@ export function mountOwnNotes({ D, draw, status, icon, L, parse, dialog, btn, se
       add.disabled = all.length >= MAX_SETS;
       name.value = set?.name || ''; text.value = set?.text || '';
       used.textContent = set ? t('ns.used', { n: usedOn(set.id) }) : t('sheet.own.none');
+      // MW.1639: "Private to my firm"; another party's set is read only
+      const w = set ? writer() : null, others = !!w && isOthers(w, set.privateTo);
+      name.readOnly = text.readOnly = others;
+      if (others) del.disabled = true;
+      mark.replaceChildren(...[w ? partyControl({ writer, value: set.privateTo || '', status, attr: 'data-party-noteset', onChange: (privateTo) => { if (keep({ id: set.id, name: name.value, text: text.value, privateTo })) fill(); } }) : null].filter(Boolean));
       showPreview();
     };
     const keep = (set) => {
       const r = save(set);
       err.textContent = r.why || '';
       if (r.why) return false;
+      if (set.id && r.id !== set.id && D.ownNotes) D.ownNotes = D.ownNotes.map((p) => (p.set === set.id ? { ...p, set: r.id } : p));   // MW.1639: a set made private is renumbered
       cur = r.id; draw(); return true;
     };
     const commitBoxes = () => {
@@ -160,7 +169,7 @@ export function mountOwnNotes({ D, draw, status, icon, L, parse, dialog, btn, se
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ns-new': '' }, t('ns.new'));
     add.addEventListener('click', () => { if (keep({ name: fresh(t('ns.newname')), text: '' })) { fill(); name.focus(); name.select(); } });
     const copy = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ns-copy': '' }, t('ns.copy'));
-    copy.addEventListener('click', () => { const set = current(); if (set && keep({ name: fresh(t('ns.copyname', { name: set.name })), text: set.text })) fill(); });
+    copy.addEventListener('click', () => { const set = current(); if (set && keep({ name: fresh(t('ns.copyname', { name: set.name })), text: set.text, privateTo: set.privateTo })) fill(); });
     const del = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-ns-delete': '' }, t('ns.delete'));
     del.addEventListener('click', () => {
       const set = current();
@@ -173,7 +182,7 @@ export function mountOwnNotes({ D, draw, status, icon, L, parse, dialog, btn, se
     const dlg = dialog({ 'data-ns-dialog': '' }, t('ns.title'),
       [el('div', { className: 'bc-ns-body' },
         el('div', {}, list, el('p', { className: 'bc-lib-actions' }, add, copy, del)),
-        el('div', {}, field(t('ns.name'), name), field(t('ns.text'), text), used),
+        el('div', {}, field(t('ns.name'), name), field(t('ns.text'), text), mark, used),
         el('div', {}, el('p', { className: 'bc-muted' }, t('ns.preview')), preview)),
       el('p', { className: 'bc-muted' }, t('ns.help', { fields: Object.keys(values()).map((k) => '{' + k + '}').join(' ') })),
       el('p', { className: 'bc-muted' }, t('ns.saved')), err],

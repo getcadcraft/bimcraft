@@ -78,6 +78,34 @@ export async function sheetPositionsMode({ APP, WebIFC, IfcModel, quiet }) {
     const e2 = await quiet(IfcModel.create)(WebIFC, null), m2 = await quiet((b) => e2.load(b))(bytes), w2 = new ModelWriter(WebIFC, e2.api, m2.modelID);
     ok(V.readSheetPositions(w2).length === 1 && V.readSheets(w2)[0].views[1].locked === true, 'saved file reopened: positions and lock are kept');
   } else ok(true, '(file round trip is in the browser run)');
+  // MW.1529: a placed view's crop and viewport type: kept in the store, drawn by composeSheet, absent = as before
+  const VT = await import(path.join(APP, 'viewport-types.js')), RS = await import(path.join(APP, 'res-sheets.js'));
+  const bb = { x0: 0, y0: 0, x1: 10000, y1: 6000 };
+  const d = VT.dragCrop({ bb, full: bb, ratio: 100, turn: 0, at: [100, 100], handle: 'e', point: [100, 100] });
+  ok(d.crop.join() === '0,0,5000,6000' && near(d.at[0], 75) && near(d.at[1], 100), 'crop to the left half: the middle moves a quarter, the part kept does not', JSON.stringify(d));
+  const dt = VT.dragCrop({ bb, full: bb, ratio: 100, turn: 90, at: [100, 100], handle: 'e', point: [100, 100] });
+  ok(dt.crop.join() === '0,0,5000,6000' && near(dt.at[0], 100) && near(dt.at[1], 75), 'the same on a view turned 90', JSON.stringify(dt));
+  const back2 = VT.uncrop({ bb: { x0: 0, y0: 0, x1: 5000, y1: 6000 }, full: bb, ratio: 100, turn: 0, at: d.at });
+  ok(near(back2[0], 100) && near(back2[1], 100), 'reset brings the middle back');
+  ok(VT.cleanCrop([5000, 0, 0, 6000]).join() === '0,0,5000,6000' && VT.cleanCrop([0, 0, 0, 5]) === null && VT.cleanCrop('x') === null, 'crop: ordered, or none');
+  ok(VT.cleanType({ name: 'framed' }) === null && VT.cleanType({ name: ' Mine ', scale: false }).name === 'Mine' && VT.typeOf([], 'gone').line === true, 'types: built-in names are taken, an unknown type draws as the default');
+  ed.modelChange(V.saveViewportType({ name: 'Plain', title: true, line: true, scale: false, frame: false }));
+  ed.modelChange(V.saveSheet({ number: 'A-9', title: 'Crop', paper: 'a3', views: [{ kind: 'plan', ref: 'g1', x: 100, y: 100, ratio: 100, crop: [0, 0, 5000, 6000], type: 'Plain' }, { kind: 'plan', ref: 'g1', x: 300, y: 100, ratio: 100 }] }));
+  const mine = () => V.readSheets(W()).find((s) => s.number === 'A-9');
+  ok(mine().views[0].crop.join() === '0,0,5000,6000' && mine().views[0].type === 'Plain' && !('crop' in mine().views[1]) && !('type' in mine().views[1]), 'crop and type round trip; other views carry no key');
+  let refused = ''; try { ed.modelChange(V.deleteViewportType('Plain')); } catch (e) { refused = e.key; }
+  ok(refused === 'model.err.vp.used', 'a type in use is not deleted', refused);
+  ed.modelChange(V.saveViewportType({ name: 'Bare', title: true, line: true, scale: false }, 'Plain'));
+  ok(mine().views[0].type === 'Bare' && V.readViewportTypes(W()).map((x) => x.name).join() === 'Bare', 'a renamed type moves its views');
+  const scene = { walls: [{ poly: [[0, 0], [10000, 0], [10000, 6000], [0, 6000]] }], symbols: [], cut: [], below: [], rooms: [], dims: [] };
+  const input = { plans: [{ ref: 'g1', title: 'Plan', scene }], viewportTypes: V.readViewportTypes(W()) };
+  const made = RS.composeSheet(mine(), input, { paper: 'a3', units: 'mm' });
+  const [c0, c1] = made.views, w0 = c0.box[2] - c0.box[0], w1 = c1.box[2] - c1.box[0];
+  ok(near(w0, 50) && w1 > 100 && made.items.filter((i) => i.t === 'clip').length === 1, 'only the cropped placement is clipped, to its crop', w0 + ' ' + w1);
+  ok(made.items.filter((i) => i.t === 'text' && i.s === 'Plan').length === 2 && made.items.filter((i) => i.t === 'text' && /1\s*:\s*100/.test(i.s)).length === 1, 'the own type draws the title without the scale');
+  const count = (type) => RS.composeSheet({ ...mine(), views: [{ ...mine().views[1], type }] }, input, { paper: 'a3', units: 'mm' }).items;
+  const plain = count(undefined), none = count('no-title'), framed = count('framed');
+  ok(plain.length - none.length === 3 && framed.length - plain.length === 1, 'No title drops title, line and scale; Framed adds a frame', [plain.length, none.length, framed.length].join());
   console.log(`sheet positions: ${good} passed, ${bad} failed`);
   return bad ? 1 : 0;
 }

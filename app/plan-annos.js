@@ -7,6 +7,8 @@
  *   Spec = { version: 1, kind: 'dim' | 'chain' | 'angle' | 'spot' | 'text', view: 'plan:<level guid>' | 'rcp:<level guid>' | 'callout:<id>', ... }
  *     dim    refs [A, B], axis 'x' | 'y' | 'aligned', offset (mm, signed: the line's distance from the measured points)
  *     chain  refs [A, B, C, …], axis, offset, overall (true: a second line with the whole length)
+ *            an aligned dim or chain may carry along [A, B] (MW.1698): the two points whose direction the line keeps (and the offset
+ *            is measured from along[0]) after an end point was taken out or moved; none = from the first to the last ref
  *     angle  mode 'walls': walls [guid, guid], signs [±1, ±1] (which way along each wall the angle opens), r (arc radius, mm)
  *            mode 'pts':   refs [vertex, A, B], r
  *     spot   ref P, z (mm above the level's floor), rel (true: read from the level, false: from the project's zero), prefix, suffix, side ±1
@@ -31,6 +33,7 @@
  *   annoItems(prims, P, k, o) → sheet items [{ t: 'line' | 'fill' | 'text', … }]                              (the renderers' one drawing code)
  *   savePlanAnno(spec) · savePlanAnnos([spec]) · removePlanAnnos([guid]) → ops · syncPlanAnnos(w)
  */
+import { partyId } from './party-private.js';   // MW.1639
 import { runCommitHooks } from './model-ops.js';   // MW.286
 import { turnPt, unturnPt, textRot } from './plan-turn.js';   // MW.246
 import { ids, val } from './ifc-util.js';
@@ -50,13 +53,14 @@ import { fmtLen, isMetric, lenMark, UNITS } from './model-units.js';
 import { cleanAlt, altOf, withAlt, readDrawingAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { t as tr } from './i18n.js';
 import { fillFields, framePoints, TAG_SHAPES } from './tag-style.js';   // MW.638: a note's frame and its fields
-import { symbolLookup, turnGeometry, geometryBounds, FAMILY_KEY_RE } from './anno-symbols.js';   // MW.748
+import { symbolLookup, turnGeometry, geometryBounds, FAMILY_KEY_RE, SYMBOL_TEXT_MAX } from './anno-symbols.js';   // MW.748
 
 export const ANNO_PSET = 'CadCraft_PlanAnno';
 export const ANNO_TYPE = 'CadCraft_PlanAnno';
 export const ANNO_KINDS = ['dim', 'chain', 'angle', 'spot', 'text', 'mark', 'symbol'];   // MW.748: a placed annotation symbol
 const VIEW_RE = /^(plan:|rcp:|callout:|drafting:).+/;   // MW.236: drafting views
 const DEG = Math.PI / 180;
+export const MAX_REFS = 64;
 
 // Columns and grids are read by modules that import model-ops (which calls syncPlanAnnos): they are handed in, not imported, so the
 // import graph stays a tree. plan-annos-ui.js (and the tests) call setReaders once.
@@ -147,7 +151,9 @@ const asPoint = (R, ctx, storey) => refPoint(R, ctx, storey)?.p || null;
 // ---------------------------------------------------------------------------------------------------------------- reading
 export function validSpec(d) {
   if (!d || d.version !== 1 || !ANNO_KINDS.includes(d.kind) || !VIEW_RE.test(d.view || '')) return false;
-  const refsOk = (n, max = 64) => Array.isArray(d.refs) && d.refs.length >= n && d.refs.length <= max && d.refs.every((r) => r && ['p', 'w', 'o', 'c', 'g', 'x'].includes(r.k));
+  const refOk = (r) => r && ['p', 'w', 'o', 'c', 'g', 'x'].includes(r.k);
+  const refsOk = (n, max = MAX_REFS) => Array.isArray(d.refs) && d.refs.length >= n && d.refs.length <= max && d.refs.every(refOk);
+  if (d.along !== undefined && !(['dim', 'chain'].includes(d.kind) && Array.isArray(d.along) && d.along.length === 2 && d.along.every(refOk))) return false;
   switch (d.kind) {
     case 'dim': return refsOk(2, 2) && ['x', 'y', 'aligned'].includes(d.axis) && Number.isFinite(d.offset);
     case 'chain': return refsOk(2) && ['x', 'y', 'aligned'].includes(d.axis) && Number.isFinite(d.offset);
@@ -170,7 +176,7 @@ export function readPlanAnnos(w) {
     so ??= w.storeyOf();
     let spec = null;
     try { spec = JSON.parse(ps.Spec); } catch (e) { spec = null; }
-    const base = { id, guid: w.guidOf(id), storey: so.get(id) ?? null, geometry: ps.Geometry || '' };
+    const base = { id, guid: w.guidOf(id), storey: so.get(id) ?? null, geometry: ps.Geometry || '', ...(partyId(ps.PrivateTo) ? { privateTo: ps.PrivateTo } : {}) };   // MW.1639
     out.push(spec && validSpec(spec) ? { ...spec, ...base } : { ...base, kind: 'broken', view: null, issue: 'invalid' });
   }
   return out;
@@ -230,9 +236,9 @@ export function dimLine(P0, P1, axis) {
   const a = P0, end = P1, b = axis === 'x' ? [end[0], a[1]] : axis === 'y' ? [a[0], end[1]] : end;
   return { a, b, witnesses: [a, end], value: len(sub(b, a)) };
 }
-export function chainDims(points, axis, offset, overall, gap) {
-  const origin = points[0];
-  let u = axis === 'x' ? [1, 0] : axis === 'y' ? [0, 1] : unit(sub(points[points.length - 1], origin)) || [1, 0];
+export function chainDims(points, axis, offset, overall, gap, base = null) {
+  const origin = base ? base[0] : points[0];
+  let u = axis === 'x' ? [1, 0] : axis === 'y' ? [0, 1] : unit(sub(base ? base[1] : points[points.length - 1], origin)) || [1, 0];
   const rows = points.map((p) => ({ p, s: dot(sub(p, origin), u) })).sort((x, y) => x.s - y.s);
   const at = (s) => [origin[0] + u[0] * s, origin[1] + u[1] * s];
   const out = [];
@@ -246,6 +252,72 @@ export function chainDims(points, axis, offset, overall, gap) {
     out.push({ a: at(first.s), b: at(last.s), witnesses: [first.p, last.p], value: d, off: offset + (offset < 0 ? -gap : gap), overall: true });
   }
   return out;
+}
+// ---------------------------------------------------------------------------------------------------- MW.1698: points in and out
+/** The two points an aligned line takes its direction from (MW.1698 `along`), or null (then the first and last refs). */
+function alongPoints(spec, at) {
+  if (spec.axis !== 'aligned' || !spec.along) return null;
+  const two = spec.along.map(at);
+  return two.every(Boolean) && unit(sub(two[1], two[0])) ? two : null;
+}
+/** Which way the figures of a record with these points run: a plain x or y dim runs from its first point to its second. */
+function natural(kind, axis, pts) {
+  if (axis === 'x') return [kind === 'dim' && pts[1][0] < pts[0][0] ? -1 : 1, 0];
+  if (axis === 'y') return [0, kind === 'dim' && pts[1][1] < pts[0][1] ? -1 : 1];
+  return unit(sub(pts[pts.length - 1], pts[0])) || [1, 0];
+}
+/**
+ * The line of a dim or chain now: { pts (refs order), origin, u, n, s (along u, refs order), order (refs index by drawn index) }, or null
+ * when a point cannot be found. `at(ref)` gives a ref's point. The line is origin + n * offset + u * s.
+ */
+export function dimFrame(spec, at) {
+  const pts = spec.refs.map(at);
+  if (pts.some((p) => !p)) return null;
+  const base = alongPoints(spec, at), origin = base ? base[0] : pts[0];
+  const u = base ? unit(sub(base[1], base[0])) : natural(spec.kind, spec.axis, pts);
+  const s = pts.map((p) => dot(sub(p, origin), u));
+  return { pts, origin, u, n: [-u[1], u[0]], s, order: s.map((_, i) => i).sort((a, b) => s[a] - s[b]) };
+}
+/** `spec` with these refs, its dimension line where it was: { spec } (dim for two refs, else chain). */
+function rebuild(spec, refs, F, at) {
+  const { id, guid, storey, geometry, issue, privateTo, along, ...rest } = spec;
+  const kind = refs.length === 2 ? 'dim' : 'chain', out = { ...rest, kind, refs };
+  if (kind === 'dim') delete out.overall; else out.overall = spec.kind === 'chain' && !!spec.overall;
+  const L = [F.origin[0] + F.n[0] * spec.offset, F.origin[1] + F.n[1] * spec.offset];   // a point of the line as it lies
+  const pts = refs.map(at), u = natural(kind, spec.axis, pts);
+  const reach = Math.max(1000, ...pts.map((p) => len(sub(p, F.origin))));
+  let from = pts[0], n = [-u[1], u[0]];
+  if (spec.axis === 'aligned' && Math.abs(u[0] * F.u[1] - u[1] * F.u[0]) * reach > 0.05) {   // the ends no longer give the old direction: keep it
+    out.along = along && alongPoints(spec, at) ? along : [spec.refs[0], spec.refs[spec.refs.length - 1]];
+    from = F.origin; n = F.n;
+  }
+  out.offset = Math.round(dot(sub(L, from), n) * 1e6) / 1e6;
+  return { spec: out };
+}
+const SAME_PLACE = 1;   // mm along the dimension
+/** Add a point: { spec } or { error: a words key }. The new ref goes between the ends, so the line's direction and origin stand. */
+export function addRef(spec, ref, at) {
+  if (spec.refs.length >= MAX_REFS) return { error: 'annos.dimpt.max' };
+  const F = dimFrame(spec, at), p = at(ref);
+  if (!F || !p) return { error: 'annos.dimpt.gone' };
+  const s = dot(sub(p, F.origin), F.u);
+  if (F.s.some((v) => Math.abs(v - s) < SAME_PLACE)) return { error: 'annos.dimpt.same' };
+  return rebuild(spec, [...spec.refs.slice(0, -1), ref, spec.refs[spec.refs.length - 1]], F, at);
+}
+/** Take out the point at `index` in the DRAWN order (as chainDims gives them): { spec } or { error }. */
+export function removeRef(spec, index, at) {
+  if (spec.refs.length <= 2) return { error: 'annos.dimpt.two' };
+  const F = dimFrame(spec, at), i = F?.order[index];
+  if (i === undefined) return { error: 'annos.dimpt.gone' };
+  return rebuild(spec, spec.refs.filter((_, j) => j !== i), F, at);
+}
+/** Put the point at drawn `index` on another ref: { spec } or { error }. */
+export function moveRef(spec, index, ref, at) {
+  const F = dimFrame(spec, at), i = F?.order[index], p = at(ref);
+  if (i === undefined || !p) return { error: 'annos.dimpt.gone' };
+  const s = dot(sub(p, F.origin), F.u);
+  if (F.s.some((v, j) => j !== i && Math.abs(v - s) < SAME_PLACE)) return { error: 'annos.dimpt.same' };
+  return rebuild(spec, spec.refs.map((r, j) => (j === i ? ref : r)), F, at);
 }
 /** The wall as a line for an angle: its centre line (a → b), or null for a curved wall. */
 const wallLine = (ctx, guid, storey) => { const w = ctx.walls.find((x) => x.guid === guid); return w && w.storey === storey && !w.bulge && len(sub(w.b, w.a)) > 0.001 ? w : null; };
@@ -301,15 +373,16 @@ export function annoGeometry(rec, ctx, o) {
   if (rec.kind === 'dim') {
     const A = asPoint(rec.refs[0], ctx, storey), B = asPoint(rec.refs[1], ctx, storey);
     if (!A || !B) return null;
-    const g = dimLine(A, B, rec.axis);
-    if (g.value < 0.5) return null;
+    const base = alongPoints(rec, (r) => asPoint(r, ctx, storey));   // MW.1698
+    const g = base ? chainDims([A, B], rec.axis, rec.offset, false, 0, base)[0] : dimLine(A, B, rec.axis);
+    if (!g || g.value < 0.5) return null;
     return { dims: [{ ...g, off: rec.offset, text: fmt(g.value), key, ...altKey }], prims: [], pick: [], value: g.value };
   }
   if (rec.kind === 'chain') {
     const pts = rec.refs.map((r) => asPoint(r, ctx, storey));
     if (pts.some((p) => !p)) return null;
     const gap = (o.gap ?? 7) * ratio;
-    const dims = chainDims(pts, rec.axis, rec.offset, !!rec.overall, gap).map((d) => ({ ...d, text: fmt(d.value), key, ...altKey }));
+    const dims = chainDims(pts, rec.axis, rec.offset, !!rec.overall, gap, alongPoints(rec, (r) => asPoint(r, ctx, storey))).map((d) => ({ ...d, text: fmt(d.value), key, ...altKey }));
     return dims.length ? { dims, prims: [], pick: [], value: dims.reduce((s, d) => s + (d.overall ? 0 : d.value), 0) } : null;
   }
   if (rec.kind === 'angle') {
@@ -317,9 +390,12 @@ export function annoGeometry(rec, ctx, o) {
     if (!sw) return null;
     const r = rec.r, mid = (sw.a0 + sw.a1) / 2, ext = 2.5 * ratio, text = fmtDeg(sw.deg), dirm = [Math.cos(mid), Math.sin(mid)];
     const prims = [{ t: 'arc', c: sw.V, r, a0: Math.min(sw.a0, sw.a1), a1: Math.max(sw.a0, sw.a1), w: 0.13 }];
-    for (const u of [sw.u1, sw.u2]) {   // each ray: a short extension past the arc, and a tick across the arc's end
+    const turnsLeft = sw.a1 >= sw.a0 ? 1 : -1;   // MW.1687: which way the arc runs from the first ray, for an arrow along it
+    for (const [ri, u] of [sw.u1, sw.u2].entries()) {   // each ray: a short extension past the arc, and a tick across the arc's end
       prims.push({ t: 'poly', pts: [[sw.V[0] + u[0] * (r - 1.2 * ratio), sw.V[1] + u[1] * (r - 1.2 * ratio)], [sw.V[0] + u[0] * (r + ext), sw.V[1] + u[1] * (r + ext)]], w: 0.13 });
-      prims.push({ t: 'sym', at: [sw.V[0] + u[0] * r, sw.V[1] + u[1] * r], off: [[-1, -1], [1, 1]], rot: Math.atan2(u[1], u[0]), w: 0.13 });
+      // MW.1687: `tan` is the arc's direction at this end toward the other; the sheet's ends are read when it is drawn
+      const at = [sw.V[0] + u[0] * r, sw.V[1] + u[1] * r], way = (ri ? -1 : 1) * turnsLeft, ang = Math.atan2(u[1], u[0]);
+      prims.push({ t: 'sym', at, off: [[-1, -1], [1, 1]], rot: ang, w: 0.13, tan: [-Math.sin(ang) * way, Math.cos(ang) * way] });
     }
     const gapT = 1.6 * ratio, tp = [sw.V[0] + dirm[0] * (r + gapT), sw.V[1] + dirm[1] * (r + gapT)];
     const across = turnPt(dirm, T)[0], al = across > 0.35 ? 'left' : across < -0.35 ? 'right' : 'center';
@@ -349,7 +425,7 @@ export function annoGeometry(rec, ctx, o) {
     return { dims: [], prims, pick: [row(-2 * ratio, 0, 2 * ratio, 0), row(0, -2 * ratio, 0, 2 * ratio), row(x0, 2.6 * ratio, x1, 2.6 * ratio), row(x0, 4 * ratio, x1, 4 * ratio)], value: v, text, P, ph };
   }
   if (rec.kind === 'symbol') {   // MW.748: a family drawn in paper mm, upright on the page, then turned by its own angle
-    const base = ctx.symbolGeom?.(rec.family);
+    const base = ctx.symbolGeom?.(rec.family, rec.text);
     if (!base) return null;
     const geom = turnGeometry(base, (rec.rot || 0) - T), [bx0, by0, bx1, by1] = geometryBounds(geom);
     const at = (x, y) => [rec.p[0] + x * ratio, rec.p[1] + y * ratio];
@@ -432,10 +508,12 @@ export function cleanSpec(input) {
   const refs = (list) => list.map(cleanRef);
   if (input.kind === 'dim') Object.assign(s, { refs: refs(input.refs), axis: input.axis || 'aligned', offset: Number(input.offset) || 0 });
   if (input.kind === 'chain') Object.assign(s, { refs: refs(input.refs), axis: input.axis || 'aligned', offset: Number(input.offset) || 0, overall: !!input.overall });
+  if ((s.kind === 'dim' || s.kind === 'chain') && s.axis === 'aligned' && Array.isArray(input.along)) s.along = refs(input.along);   // MW.1698
   if (input.kind === 'angle') { Object.assign(s, { mode: input.mode, r: Number(input.r) }); if (input.mode === 'walls') Object.assign(s, { walls: [...input.walls], signs: input.signs.map((v) => (v < 0 ? -1 : 1)) }); else s.refs = refs(input.refs); }
   if (input.kind === 'spot') Object.assign(s, { ref: cleanRef(input.ref), z: Number(input.z) || 0, rel: !!input.rel, prefix: String(input.prefix || ''), suffix: String(input.suffix || ''), side: input.side === -1 ? -1 : 1 });
   if (input.kind === 'text') { Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), text: String(input.text), rot: Number(input.rot) || 0 }); if (input.ref) s.ref = cleanRef(input.ref); if (TAG_SHAPES.includes(input.frame)) s.frame = input.frame; }
   if (input.kind === 'symbol') Object.assign(s, { p: input.p.map((v) => Math.round(v * 100) / 100), rot: (((Number(input.rot) || 0) % 360) + 360) % 360, family: String(input.family) });
+  if (input.kind === 'symbol') { const words = String(input.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, SYMBOL_TEXT_MAX); if (words) s.text = words; }
   if (input.kind === 'mark') {   // MW.85: a mark keeps its place in the element's own axes
     Object.assign(s, { of: input.of, ref: cleanRef(input.ref), src: markSrcOf(input.src), shape: MARK_SHAPES.includes(input.shape) ? input.shape : 'circle', offset: (input.offset || [0, 0]).map((v) => Math.round(Number(v) * 100) / 100), leader: !!input.leader });
     if (input.text) s.text = String(input.text).slice(0, 80);
@@ -458,7 +536,7 @@ export function syncPlanAnnos(w) {
   for (const a of list) {
     if (a.storey === null) continue;
     const ctx = ctxOf(a.storey);
-    const spec = JSON.parse(JSON.stringify({ ...a, id: undefined, guid: undefined, storey: undefined, geometry: undefined }));
+    const spec = JSON.parse(JSON.stringify({ ...a, id: undefined, guid: undefined, storey: undefined, geometry: undefined, privateTo: undefined }));
     let changed = false;
     const fix = (R) => {
       if (!R) return R;
@@ -469,6 +547,7 @@ export function syncPlanAnnos(w) {
       return R;
     };
     if (spec.refs) spec.refs = spec.refs.map(fix);
+    if (spec.along) spec.along = spec.along.map(fix);
     if (spec.ref && spec.kind !== 'mark') spec.ref = fix(spec.ref);   // a mark of a gone element draws nothing; it never turns into a free point
     const g = annoGeometry({ ...spec, storey: a.storey }, ctx, { ratio: 50, units: 'mm', fmt: (mm) => String(Math.round(mm * 10) / 10) });
     if (g && spec.of === 'step' && !g.frame.gone && len(sub(spec.at, g.C)) > 0.5) { spec.at = g.C.map((v) => Math.round(v * 100) / 100); changed = true; }   // MW.601: where "?" stands if the step goes
@@ -482,7 +561,7 @@ export function syncPlanAnnos(w) {
     w.upsertPset(a.id, ANNO_PSET, [['Geometry', 'IFCTEXT', signature], ['Status', 'IFCLABEL', g ? 'ok' : 'missing']]);
   }
 }
-const cleanSpecKeep = (s) => { const o = { ...s }; delete o.id; delete o.guid; delete o.storey; delete o.geometry; return o; };
+const cleanSpecKeep = (s) => { const o = { ...s }; delete o.id; delete o.guid; delete o.storey; delete o.geometry; delete o.privateTo; return o; };
 
 // A redone annotation keeps its GlobalId: the ids a run hands out are handed out again, in order (as wall-dimensions.js does)
 const operation = (fn) => { const seq = []; return (ed) => { const w0 = new ModelWriter(ed.W, ed.api, ed.mid); let n = 0; const made = []; const fresh = w0.guid.bind(w0); w0.guid = () => { if (n < seq.length) { made.push(seq[n]); return seq[n++]; } const g = fresh(); seq.push(g); made.push(g); n++; return g; }; return w0.run((w) => { const r = fn(w); runCommitHooks(w, made); syncPlanAnnos(w); return r; }); }; };
@@ -501,6 +580,8 @@ function saveInto(w, input) {
     w.noteGuid(guid, id); w.contain(id, st);
   } else if (spec.kind === 'text') { const line = w.touch(id); line.Name = w.L(nameOf(spec)); w.write(line); }
   w.upsertPset(id, ANNO_PSET, [['Spec', 'IFCTEXT', JSON.stringify(spec)], ['Text', 'IFCTEXT', spec.kind === 'text' ? spec.text : null]]);
+  // MW.1639: the private mark travels with copies; an edit that does not name it keeps the one the note has
+  if (spec.kind === 'text' && input.privateTo !== undefined && (partyId(input.privateTo) || existing[0]?.privateTo)) w.upsertPset(id, ANNO_PSET, [['PrivateTo', 'IFCLABEL', partyId(input.privateTo)]]);
   return { id, ids: [id], guid, made: new Map([[guid, id]]) };
 }
 export const savePlanAnno = (input) => operation((w) => saveInto(w, input));

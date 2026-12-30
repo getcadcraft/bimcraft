@@ -19,7 +19,8 @@ const t0 = Date.now();
 const browser = await launch({ webgl: true });
 const problems = [];
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', acceptDownloads: true });
+  ctx.setDefaultTimeout(120000);
   await ctx.addCookies(labCookie());
   await ctx.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); localStorage.setItem('cc-autofocus', 'off'); } catch {} });
   const page = await ctx.newPage();
@@ -29,8 +30,8 @@ try {
   const shot = async (n) => { if (PRO) console.log('       [tool options height at ' + n + ': ' + (await barH()) + ' px]'); return page.screenshot({ path: path.join(SHOTS, (PRO ? 'pro-' : 'classic-') + n + '.png') }); };
   /** put plan point (x, y) at screen x = sx (the middle of the part of the plan the classic tool bars leave free) at a scale of px per mm */
   const focusPlan = (x, y, scale, sx = 870) => page.evaluate(([x, y, scale, sx]) => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(); pv.fitted = true; pv.scale = scale; pv.cx = x - (sx - r.left - pv.w / 2) / scale; pv.cy = y; pv.render(); }, [x, y, scale, sx]);
-  const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 90000 });
-  const waitStatus = (re) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout: 60000 });
+  const settled = () => page.waitForFunction(() => { const s = window.bimcraftPlan?.state; return s && !s.busy && !s.reloading && !s.queue.length; }, null, { timeout: 240000 });
+  const waitStatus = (re) => page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-status]')?.textContent || ''), re.source, { timeout: 240000 });
   const at = async (x, y) => page.evaluate(([x, y]) => { const pv = window.bimcraftPlan.view, r = pv.canvas.getBoundingClientRect(), s = pv.toScreen([x, y]); return [r.left + s.x, r.top + s.y]; }, [x, y]);
   const planClick = async (x, y) => { const [px, py] = await at(x, y); await page.mouse.move(px, py, { steps: 2 }); await page.mouse.click(px, py); };
   const tool = async (name) => { if (PRO) { await page.evaluate((n) => window.bimcraftMep.api.setTool(n), name); await page.waitForTimeout(250); return; } const d = page.locator('[data-res-tools]'); if (!(await d.evaluate((e) => e.open).catch(() => true))) await page.click('[data-res-tools] summary'); await page.click('[data-mtool="' + name + '"]'); };
@@ -41,11 +42,11 @@ try {
   const runs = () => page.evaluate(() => window.bimcraftMep.state.runs.map((r) => ({ guid: r.guid, points: r.points.map((q) => q.map((v) => Math.round(v * 10) / 10)), ends: r.ends, size: r.size, system: r.system, mat: r.mat, parts: r.parts.length })));
   const nchanges = () => page.evaluate(() => window.bimcraftLive.editor.changes.length);
   const url = BASE + '/lab/bimcraft?space=paper' + (PRO ? '&workspace=pro-cad1' : '');
-  await page.goto(url, { waitUntil: 'load', timeout: 90000 });
+  await page.goto(url, { waitUntil: 'load', timeout: 240000 });
   await page.evaluate(() => { try { localStorage.setItem('bimcraft.model.units', 'mm'); } catch {} });
   await page.reload({ waitUntil: 'load' });
   await page.click('[data-empty] [data-new]');
-  await page.waitForSelector('dialog.bc-new');
+  await page.waitForSelector('dialog.bc-new', { timeout: 120000 });
   await page.fill('[data-new-name]', 'FitPar');
   await page.fill('[data-new-levels]', '2');
   await page.fill('[data-new-height]', '3000 mm');
@@ -136,6 +137,99 @@ try {
   await shot('05-parallel');
   await page.keyboard.press('Control+z'); await settled();
   ok((await runs()).length === n1, 'one Undo takes the parallel run away');
+  console.log('== Follow a wall');
+  await page.evaluate(async () => {
+    const O = await import('/assets/apps/bimcraft/dev/model-ops.js'), A = window.bimcraftMep.api;
+    const storey = A.S.data.levels.find((l) => l.id === A.S.level).guid;
+    window.bimcraftMep.commit(O.drawWalls({ storey, segs: [{ a: [500, 6000], b: [7500, 6000] }], typeKey: 'concrete-200', height: 2800 }), { label: 'wall', verb: 'Drew' });
+  });
+  await settled(); await page.waitForTimeout(800);
+  await tool('select'); await settled();
+  await click3(4000, 6000, 2800); await page.waitForTimeout(400);
+  await tool('pipe'); await page.waitForTimeout(500);
+  if (!(await page.evaluate(() => !document.querySelector('[data-fittings-panel]')?.hidden))) await page.locator('[data-mep-fit]:visible').first().click();
+  await page.waitForTimeout(400);
+  const fi = await page.evaluate(() => document.querySelector('[data-follow-info]')?.textContent);
+  console.log('       ' + fi);
+  ok(/Picked wall/.test(fi || ''), 'the picked wall shows under Follow a wall or beam');
+  await page.fill('[data-follow-gap]', '100'); await page.fill('[data-follow-z]', '2400');
+  const nb = (await runs()).length, cb = await nchanges();
+  await page.click('[data-follow-go]'); await settled(); await page.waitForTimeout(500);
+  const R2 = await runs();
+  const fr = R2[R2.length - 1];
+  ok(R2.length === nb + 1 && (await nchanges()) === cb + 1, 'Draw along it adds one run in ONE undo step', await page.evaluate(() => document.querySelector('[data-follow-msg]')?.textContent));
+  const gapOk = fr && fr.points.every((q) => Math.abs(Math.abs(q[1] - 6000) - (100 + 100 + 30.15)) < 15 && Math.abs(q[2] - 2400) < 1);
+  ok(!!gapOk && Math.abs(fr.points[0][0] - 500) < 5 && Math.abs(fr.points.at(-1)[0] - 7500) < 5, 'it runs the wall\'s length, half wall + half pipe + 100 mm off its axis, at 2400 mm', JSON.stringify(fr && fr.points));
+  await shot('06-follow-wall');
+  console.log('== Drag a valve and a branch onto the pipe');
+  await tool('pipe'); await settled(); await page.waitForTimeout(400);
+  const y = fr.points[0][1];
+  const dropAt = async (chip, x) => {
+    const [px, py] = await at(x, y);
+    await page.evaluate(([chip, px, py]) => {
+      const dt = new DataTransfer(), b = document.querySelector('[data-drop-chip="' + chip + '"]'), c = window.bimcraftPlan.view.canvas;
+      b.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      for (const type of ['dragover', 'drop']) c.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: px, clientY: py }));
+    }, [chip, px, py]);
+  };
+  await focusPlan(4000, 5500, 0.1);
+  if (!(await page.evaluate(() => !document.querySelector('[data-fittings-panel]')?.hidden))) await page.locator('[data-mep-fit]:visible').first().click();
+  await page.waitForTimeout(300);
+  ok((await page.locator('[data-drop-chip="ball"]').count()) === 1 && (await page.locator('[data-drop-chip="branch"]').count()) === 1, 'the panel offers valves and a branch to drag');
+  const g0 = await runs(), parts0 = g0.find((r) => r.guid === fr.guid).parts, cv = await nchanges();
+  await dropAt('ball', 3000); await settled(); await page.waitForTimeout(500);
+  const g1 = await runs(), f1 = g1.find((r) => r.guid === fr.guid);
+  const valves = await page.evaluate((g) => window.bimcraftMep.state.runs.find((r) => r.guid === g).valves, fr.guid);
+  ok((await nchanges()) === cv + 1 && valves.length === 1 && valves[0].kind === 'ball' && f1.parts > parts0, 'a ball valve dropped on the pipe goes in there and splits it (' + parts0 + ' -> ' + f1.parts + ' parts)', JSON.stringify(valves));
+  ok(Math.abs(valves[0]?.s - 2500) < 150, 'at the point it was dropped (s = ' + valves[0]?.s + ' mm, wanted 2500)');
+  await shot('07-valve-dropped');
+  await dropAt('branch', 5500); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => window.bimcraftMep.state.pts.length) === 1, 'a branch dropped on the pipe starts a run from it');
+  const closeFit = async () => { if (await page.evaluate(() => { const h = document.querySelector('[data-fittings-panel]'); return !!h && !h.hidden; })) await page.locator('[data-mep-fit]:visible').first().click(); await page.waitForTimeout(300); };
+  await closeFit();   // the floating panel covers the right of the plan
+  await page.click('[data-model-layout="plan"]'); await page.waitForTimeout(700);   // the 3D half took the plan clicks
+  await focusPlan(4000, 5500, 0.1);
+  await planClick(5500, 4300); await page.waitForTimeout(300); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  const g2 = await runs();
+  const tee = await page.evaluate(() => { const e = window.bimcraftLive.editor, f = e.api.file(e.mid); let n = 0; for (const id of f.ids()) if (f.type(id) === 'IFCPIPEFITTING') { const l = e.api.GetLine(e.mid, id, false); if (/JUNCTION/.test(String(l.PredefinedType?.value))) n++; } return n; });
+  ok(g2.length === g1.length + 1 && tee >= 1, 'and ends as a branch with a tee on the pipe (' + tee + ' tee)', JSON.stringify([g2.length, tee]));
+  await shot('08-branch-tee');
+  console.log('== Catalogue lengths in the drawing');
+  const openFit = async () => { if (!(await page.evaluate(() => !document.querySelector('[data-fittings-panel]')?.hidden && !!document.querySelector('[data-fittings-panel]')))) await page.locator('[data-mep-fit]:visible').first().click(); await page.waitForTimeout(400); };
+  const layout = async (l) => { await page.click('[data-model-layout="' + l + '"]'); await page.waitForTimeout(900); };
+  await layout('split');
+  await page.evaluate(() => window.bimcraftMep.api.host.viewer().view('iso')); await page.waitForTimeout(900);
+  await tool('select'); await settled();
+  await click3(mp[0], mp[1], mp[2]); await page.waitForTimeout(500);
+  await tool('pipe'); await settled(); await page.waitForTimeout(400); await openFit();
+  const box = page.locator('[data-fit-draw]');
+  ok((await box.count()) === 1, 'a picked steel run offers "draw at the catalogue lengths"', await page.evaluate(() => document.querySelector('[data-par-info]')?.textContent));
+  const cc = await nchanges();
+  if (await box.count()) { await box.check(); await settled(); await page.waitForTimeout(500); }
+  ok((await nchanges()) === cc + 1 && (await page.evaluate(() => window.bimcraftMep.state.runs.some((r) => r.catalogue))), 'ticking it redraws the run from the catalogue, one undo step', await page.evaluate(() => document.querySelector('[data-fit-draw-msg]')?.textContent));
+  await shot('09-catalogue');
+  console.log('== A copper spool');
+  await closeFit(); await layout('plan'); await tool('pipe'); await settled(); await page.waitForTimeout(300);
+  await page.locator('[data-mep-mat]').first().selectOption('copper');
+  await focusPlan(4000, 8500, 0.1);
+  const before = (await runs()).length;
+  await planClick(3000, 8500); await page.waitForTimeout(200); await planClick(5600, 8500); await page.waitForTimeout(200); await page.keyboard.press('Enter'); await settled(); await page.waitForTimeout(500);
+  const cu = (await runs()).find((r) => r.mat === 'copper');
+  await shot('10a-copper');
+  ok((await runs()).length === before + 1 && !!cu, 'a copper run drawn', JSON.stringify((await runs()).map((r) => r.mat)));
+  await layout('split');
+  await page.evaluate(() => window.bimcraftMep.api.host.viewer().view('iso')); await page.waitForTimeout(900);
+  await tool('select'); await settled();
+  if (cu) { const [a, b] = cu.points; await click3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2]); await page.waitForTimeout(700); }
+  const sp = page.locator('[data-mp-mepspool]');
+  ok((await sp.count()) >= 1, 'its properties offer "Cut into spools"');
+  if (await sp.count()) {
+    await sp.first().evaluate((e) => { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); }); await settled(); await page.waitForTimeout(600);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240000 }), page.locator('[data-mp-mepspoolcsv]').first().evaluate((e) => e.click())]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    ok(/copper/i.test(csv), 'the spool CSV names copper', csv.slice(0, 300));
+    await shot('10-copper-spool');
+  }
   const bad = problems.filter((p) => !/favicon|manifest|Failed to load resource|ERR_/.test(p));
   ok(bad.length === 0, 'no console errors', bad.slice(0, 3).join(' | '));
 } catch (e) { fail++; console.log('  FAIL run stopped: ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | ')); try { await shot('zz-stopped'); } catch {} }

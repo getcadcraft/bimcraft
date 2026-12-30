@@ -24,6 +24,9 @@ let cfg = {};
 let libP = null;
 export function configurePdf(o) { cfg = { ...cfg, ...(o?.root ? { worker: o.root.dataset.pdfWorker, cmaps: o.root.dataset.pdfCmaps, fonts: o.root.dataset.pdfFonts, wasm: o.root.dataset.pdfWasm, icc: o.root.dataset.pdfIcc } : {}), ...o }; delete cfg.root; libP = o?.pdfjs ? Promise.resolve(o.pdfjs) : libP; }
 
+/** MW.1520: the folder of the decoder modules shipped with the PDF library (data-pdf-wasm), or ''. */
+export const pdfWasmDir = () => cfg.wasm || '';
+
 export function sniffPdf(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
   const head = new TextDecoder('latin1').decode(b.subarray(0, 1024));

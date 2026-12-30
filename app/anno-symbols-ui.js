@@ -4,21 +4,73 @@
  * the geometry are anno-symbols.js; in plans and drafting views the tool is plan-annos-ui.js (Annotate › Symbol).
  *   Symbol [data-ev-tool=symbol]   pick the symbol and its angle [data-ev-symfam] [data-ev-symrot], then click where it goes
  *   Select                         click a symbol [data-ev-symbol=<id>] and drag it; its angle is in [data-ev-symrot]; Delete removes it
+ * Add ready symbols (anno-symbols-ready.js): openReadySymbols(), opened from the plan's Symbol options row (plan-annos-ui.js)
+ *   dialog [data-ready-dialog], a tick per symbol [data-ready=<family key>], Add [data-ready-ok]
  */
 import { readViewSymbols, addViewSymbol, changeViewSymbol, removeViewSymbol, symbolFamilies, symbolLookup, turnGeometry, geometryBounds, fillTagFields } from './anno-symbols.js';
 import { el } from './ui-util.js';
+import { readFamily } from './family-model.js';
+import { headGeometry } from './anno-heads.js';
+import { READY_SETS, readyRecipe, readyPresent } from './anno-symbols-ready.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const CSS = `.bc-ev-stage .ev-symhit { fill: transparent; stroke: none; cursor: move; }
 .bc-ev-stage .ev-symhit[aria-selected="true"] { stroke: var(--action); stroke-dasharray: 4 3; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .bc-ev-stage .ev-sym { pointer-events: none; }
 .bc-ev-symrow { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.bc-ev-symrow[hidden] { display: none; }`;
+.bc-ev-symrow[hidden] { display: none; }
+.bc-ready-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.bc-ready-list label { display: flex; flex-direction: column; align-items: center; gap: .25rem; border: 1px solid var(--line, #ccc); border-radius: 6px; padding: .5rem; cursor: pointer; text-align: center; height: 100%; }
+.bc-ready-list input:disabled + svg { opacity: .4; }
+.bc-ready-list svg { width: 6rem; height: 6rem; color: var(--ink, #111); }`;
 const S = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) n.setAttribute(k, String(v)); return n; };
+
+const addCss = () => { if (!document.getElementById('bc-evsym-css')) { const st = document.createElement('style'); st.id = 'bc-evsym-css'; st.textContent = CSS; document.head.append(st); } };
+
+/** A symbol drawn into an SVG group: `P` puts a paper mm point where it goes, `size` is one paper mm there. */
+function drawSymbol(group, geom, P, size) {
+  for (const it of geom) {
+    if (it.kind === 'text') {
+      const [x, y] = P(it.at), tx = S('text', { x, y, 'font-size': it.h * size, 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: it.rot ? 'rotate(' + -it.rot + ' ' + x + ' ' + y + ')' : null });
+      tx.textContent = it.text; group.append(tx); continue;
+    }
+    const pts = it.pts.map((q) => P(q).join(',')).join(' '), ring = it.kind === 'ring';
+    group.append(S(ring ? 'polygon' : 'polyline', { points: pts, style: 'stroke:var(--ink,#111);stroke-width:1;vector-effect:non-scaling-stroke;fill:' + (ring && it.fill === 'solid' ? 'var(--ink,#111)' : 'none') }));
+  }
+  return group;
+}
+/** The list's picture of a recipe: 32 × 32 mm of paper round the origin, so the pictures keep their sizes against each other. */
+function picture(recipe) {
+  const svg = S('svg', { viewBox: '-16 -16 32 32', 'aria-hidden': 'true', focusable: 'false' }), fam = readFamily(recipe);
+  return drawSymbol(svg, (fam.ok && headGeometry(fam.family)) || [], (q) => [q[0], -q[1]], 1);
+}
+
+/** The ready symbols with ticks. `t` = full key → words; `add(keys)` is called once with the ticked ones. */
+export function openReadySymbols({ root, t, writer, add, status }) {
+  addCss();
+  const have = readyPresent(writer), ticks = [];
+  const sets = READY_SETS.flatMap((set) => [el('h3', {}, t(set.titleKey)), el('ul', { className: 'bc-ready-list' }, ...set.symbols.map((s) => {
+    const present = have.has(s.key);
+    const tick = el('input', { type: 'checkbox', 'data-ready': s.key, disabled: present });
+    ticks.push(tick);
+    return el('li', {}, el('label', {}, tick, picture(readyRecipe(s, t)), el('span', {}, t(s.nameKey)), present ? el('span', { className: 'bc-muted', 'data-ready-present': '' }, t('annos.ready.present')) : ''));
+  }))]);
+  const ok = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ready-ok': '' }, t('annos.ready.ok'));
+  const no = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ready-cancel': '' }, t('annos.ready.cancel'));
+  const dlg = el('dialog', { className: 'bc-dialog', 'aria-label': t('annos.ready.title'), 'data-ready-dialog': '' }, el('h2', {}, t('annos.ready.title')), el('p', {}, t('annos.ready.lede')), ...sets, el('p', {}, ok, ' ', no));
+  ok.addEventListener('click', () => {
+    const keys = ticks.filter((c) => c.checked).map((c) => c.dataset.ready);
+    if (!keys.length) { status(t('annos.ready.pick'), true); return; }
+    dlg.close(); add(keys);
+  });
+  no.addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => dlg.remove());
+  root.append(dlg); dlg.showModal();
+}
 
 export function mountElevSymbols(EV) {
   if (!EV?.plug) return null;
-  if (!document.getElementById('bc-evsym-css')) { const st = document.createElement('style'); st.id = 'bc-evsym-css'; st.textContent = CSS; document.head.append(st); }
+  addCss();
   let K = null, panel = null, famSel = null, rotIn = null, drag = null;
   const opt = { family: '', rot: 0 };
   const t = (...a) => K.A.t(...a);
@@ -110,15 +162,7 @@ export function mountElevSymbols(EV) {
         if (!base) continue;
         const geom = fillTagFields(turnGeometry(base, s.rot), {}), at = drag?.id === s.id && drag.at ? drag.at : [s.x, s.y];
         const P = (q) => [at[0] + q[0] * ratio, -(at[1] + q[1] * ratio)];
-        const group = S('g', { class: 'ev-sym', 'data-ev-symdraw': s.id });
-        for (const it of geom) {
-          if (it.kind === 'text') {
-            const [x, y] = P(it.at), tx = S('text', { x, y, 'font-size': it.h * ratio, 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: it.rot ? 'rotate(' + -it.rot + ' ' + x + ' ' + y + ')' : null });
-            tx.textContent = it.text; group.append(tx); continue;
-          }
-          const pts = it.pts.map((q) => P(q).join(',')).join(' '), ring = it.kind === 'ring';
-          group.append(S(ring ? 'polygon' : 'polyline', { points: pts, style: 'stroke:var(--ink,#111);stroke-width:1;vector-effect:non-scaling-stroke;fill:' + (ring && it.fill === 'solid' ? 'var(--ink,#111)' : 'none') }));
-        }
+        const group = drawSymbol(S('g', { class: 'ev-sym', 'data-ev-symdraw': s.id }), geom, P, ratio);
         const [x0, y0, x1, y1] = geometryBounds(geom), a = P([x0, y1]), b = P([x1, y0]);
         g.append(group, S('rect', { class: 'ev-symhit', 'data-ev-symbol': s.id, x: a[0], y: a[1], width: b[0] - a[0], height: b[1] - a[1], 'aria-selected': K.R.sel?.symbol === s.id ? 'true' : 'false' }));
       }

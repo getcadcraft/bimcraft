@@ -82,6 +82,18 @@ The height between the level's floor and the level above is split into equal ris
 
 Pick it (click it on the plan or in the 3D view) and change in **Properties**: its kind and turn, width, highest riser, tread depth, handrails and their height, and **Cut the floor above** for the stairwell. The risers and treads it ended up with are shown underneath.
 
+## A stair whose foot ends on the ground
+
+A porch or garden stair can come down to the site's ground, wherever it is. Pick the stair and in **Properties** set {{ui:Bottom}} to {{ui:On the ground}} ({{ui:At the level}} is the usual stair).
+
+- The top of the stair stays where it is. The foot moves along the stair's line: steps are added going down until the ground under the front of the lowest tread is within one riser of it. All risers are equal and no higher than the highest riser; the count and the riser height in Properties show the result.
+- A straight stair grows or shrinks as a whole. An L or U stair keeps the flight above the turn, and the lower flight grows or shrinks; winders keep their three treads at the turn.
+- The stair's bottom can then be below or above its level's floor. Plans, sections and the IFC file place it there.
+- When the ground or a pad changes, the foot is found again in the same undo step. It is also found again when the stair is moved or copied, or a level's height changes.
+- When the ground rises so far that the stair would need fewer steps than its shape can have, it keeps that least number (two risers for a straight stair; more for an L, U or winder stair), each at least 100 mm high, and Problems says it is buried. With no ground under the foot it is built to its level as usual, and Problems says so.
+- Back to {{ui:At the level}} gives the stair you had, with the same start and count.
+- A spiral or curved stair cannot use this: the choice is greyed out, with the reason under it. A steel stair from the generator has no {{ui:Bottom}} choice.
+
 ## Show on levels: which plans show a stair
 
 A stair is shown on the level it starts on and on the level it arrives at. To choose, pick the stair and use **Show on levels** in Properties: **Usual (home and arrival levels)**, **Every level it passes**, **Home level only**, or **Chosen levels** with a tick for each level it reaches. **Drawn there as** is **Lighter**, **Cut** or **Outline only**; left at **Usual**, the arrival level keeps its normal stair symbol and other levels are drawn lighter. Only a stair drawn normally or as **Cut** can be clicked on another level. A stair has no type, so the choice is made for each stair. It is saved in the IFC file.

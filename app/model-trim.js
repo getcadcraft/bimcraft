@@ -121,9 +121,33 @@ function cornerSide(x, g, t, p, click) {
   return err('model.err.trim.miss');
 }
 
+/**
+ * MW.1183: a ramp goes to the FACE of a solid edge (wall, beam, footing, curtain system). The end that moves: the one beyond which the edge
+ * lies; where the edge crosses the ramp, the end nearer the click.
+ */
+function trimRamp(ramp, edge, click) {
+  const r = meetEdge(ramp.a, ramp.b, edge);
+  if (!r.hits.length) return err(r.parallel ? 'model.err.trim.parallel' : 'model.err.trim.miss');
+  const m = r.hits.sort((p, q) => len(p.p, click) - len(q.p, click))[0];
+  const L = len(ramp.a, ramp.b), eps = 0.5 / L, tc = dot(sub(click, ramp.a), sub(ramp.b, ramp.a)) / (L * L);
+  const moveB = m.t >= 1 - eps || (m.t > eps && tc >= 0.5);
+  const fixed = moveB ? ramp.a : ramp.b;
+  let p = m.p;
+  if (['wall', 'beam', 'footing', 'curtain'].includes(edge.kind) && edge.t > 0) {
+    const Le = len(edge.a, edge.b), sin = Math.abs(cross(sub(edge.b, edge.a), sub(p, fixed))) / (Le * (len(p, fixed) || 1));
+    if (!(sin > 0.05)) return err('model.err.trim.parallel');
+    const d = edge.t / 2 / sin, back = len(p, fixed);
+    if (!(back - d >= MIN)) return err('model.err.trim.short');
+    p = [p[0] + (fixed[0] - p[0]) * d / back, p[1] + (fixed[1] - p[1]) * d / back];
+  }
+  if (len(p, fixed) < MIN) return err('model.err.trim.short');
+  return moveB ? { a: ramp.a, b: p } : { a: p, b: ramp.b };
+}
+
 export function trimPlan(wall, edge, click) {
   if (wall.guid && wall.guid === edge.guid) return err('model.err.trim.same');
   if (wall.bulge || edge.bulge) return err('comforts.err.curvedtrim');   // 0.6 round 2: curved walls are not trimmed yet
+  if (wall.kind === 'ramp') return trimRamp(wall, edge, click);
   if (isPath(wall)) return trimPath(wall, edge, click);
   if (isPath(edge)) {
     const r = meetEdge(wall.a, wall.b, edge);

@@ -7,7 +7,7 @@
  * windows and reference dimensions go with the part they stand in.
  *
  *   drawPath({ storey, path, typeKey, reference, side, joinOff, ...top })   a Draw recipe's path as walls (rectangle, polygon, arcs, a
- *                                         picked chain, a traced outline): centre line or a face (Reference), the outside of a closed
+ *                                         picked chain, a traced outline): on the centre line, a face or a core line (Reference), the outside of a closed
  *                                         path outward, Join off = Disallow join at every end (a free-standing wall)
  *   splitWall(guid, { s | point, gap, free })   WT.4 Split / Split with gap (decision D2: the parts stay joined unless free)
  *   deleteWallSegment(guid, s0, s1)      WT.4 Delete segment (doors in the piece go with it, one across a cut refuses)
@@ -24,7 +24,7 @@
  * Errors: walls.err.* (lib/walls), model.err.trim.cuts (a door across a cut), model.err.nowall.
  */
 import { op, settleFor, afterWallMoveFor, changeWallsBy } from './model-ops.js';
-import { readWalls, addWall, updateWall, deleteWalls, locationOffset, typeThickness, wallType, readJoinRecords } from './model-walls.js';
+import { readWalls, addWall, updateWall, deleteWalls, locationOffset, typeThickness, wallType, readJoinRecords, CORELESS_LINE } from './model-walls.js';
 import { readOpenings, updateOpening, deleteOpenings } from './model-openings.js';
 import { readWallDimensions, resolveDimension, saveWallDimensionIn } from './wall-dimensions.js';
 import { readGrids, toPlan } from './model-grids.js';
@@ -43,6 +43,11 @@ const nowall = () => Object.assign(new Error('model.err.nowall'), { key: 'model.
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
 
 // ------------------------------------------------------------------------------------------------------------------- draw
+/** The location line a Reference names (outside / inside are the faces); a type with no core takes its finish line for a core one. */
+function lineOf(reference, type) {
+  const just = reference === 'outside' ? 'exterior' : reference === 'inside' ? 'interior' : reference || 'center';
+  return type && CORELESS_LINE[just] && !type.layers?.some((l) => l.core) ? CORELESS_LINE[just] : just;
+}
 /** The centre lines of a path drawn on a face: straight sides offset and mitred, curved ones kept concentric. */
 function centreSegs(path, off) {
   if (!off) return segsOf(path);
@@ -63,10 +68,10 @@ function centreSegs(path, off) {
  * path has its outside outward (anticlockwise: on the right of the way it runs). A smooth path (MW.264) keeps its joints tangent and
  * is refused (walls.err.curvetight) when an arc's radius ends up under half the thickness.
  */
-export function centreOf(path, { reference = 'center', side = null, t }) {
+export function centreOf(path, { reference = 'center', side = null, t, type = null }) {
   const ext = path.closed ? (loopArea(path) > 0 ? 'right' : 'left') : (side || 'left');
-  const outLeft = ext === 'left' ? 1 : -1;
-  const off = reference === 'outside' ? -outLeft * t / 2 : reference === 'inside' ? outLeft * t / 2 : 0;
+  // MW.1711: the path is the location line (centre, a face or a core line); the centre line lies that line's distance the other way
+  const off = -locationOffset(lineOf(reference, type), t, ext, type) || 0;
   const segs = path.smooth ? segsOf(checkRadius(offsetSmooth(path, off), t / 2)) : centreSegs(path, off);
   return { segs, ext };
 }
@@ -78,8 +83,8 @@ export function drawPath({ storey, path, typeKey, reference = 'center', side = n
     if (!st) refuse('model.err.nolevel');
     const type = wallType(typeKey, w);
     if (!type) refuse('model.err.walltype');
-    const { segs, ext } = centreOf(spec.path, { reference, side, t: typeThickness(type) });
-    const just = reference === 'outside' ? 'exterior' : reference === 'inside' ? 'interior' : 'center';
+    const { segs, ext } = centreOf(spec.path, { reference, side, t: typeThickness(type), type });
+    const just = lineOf(reference, type);
     const made = new Map();
     segs.forEach((s, i) => {
       if (dist(s.a, s.b) < 1) return;

@@ -72,6 +72,10 @@ export async function reviewExport({ name, bytes, report, previewKind, pre, cate
           row(t('xrev.format'), report.format + (report.version ? ' ' + report.version : '')),
           row(t('xrev.units'), unit), row(t('xrev.up'), report.up || ''),
           ...counts.map(([k, v]) => row(t('xrev.count.' + k), el('span', { 'data-xrev-count': k }, num(v)))),
+          // MW.1700: the camera, the sun and the parts written once (the .glb / .gltf only)
+          report.camera ? row(t('xrev.camera'), el('span', { 'data-xrev-count': 'camera' }, report.camera.name)) : null,
+          report.sun ? row(t('xrev.sun'), el('span', { 'data-xrev-count': 'sun' }, report.sun.down ? t('glb.sun.down') : t('xrev.sun.value', { when: report.sun.when || '', lux: num(report.sun.lux) }))) : null,
+          report.repeats ? row(t('xrev.repeats'), el('span', { 'data-xrev-count': 'repeats' }, t('xrev.repeats.value', { parts: num(report.repeats.parts), placed: num(report.repeats.placed) }))) : null,
           row(t('xrev.sha'), el('span', {}, el('code', { 'data-xrev-sha': '' }, sha), ' ', copy))),
         el('h3', { className: 'bc-h' }, t('xrev.cat.heading')),
         el('p', { 'data-xrev-cats': '' }, cats.rows.length ? cats.rows.map(([c, n]) => classLabel(c) + ' ' + num(n)).join(', ') + (cats.more ? ', ' + t('xrev.cat.more', { n: cats.more }) : '') : t('xrev.cat.none')),

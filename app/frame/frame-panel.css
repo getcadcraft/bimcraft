@@ -33,6 +33,8 @@
 .fa-load-handle.dragging { cursor: grabbing; background: var(--layer-ochre); }
 
 /* utilisation chip of the design table (0.7 SU.878): the colour comes from frame-design.js utilRamp */
+.fa-own-in { width: 6.5rem; }
+.fa-own-mark { display: inline-block; margin-left: .4rem; font-size: .75rem; color: var(--ink-2); border: 1px solid currentColor; border-radius: .25rem; padding: 0 .3rem; white-space: nowrap; }
 .fa-util { border-left: 0.6rem solid var(--fa-util, currentColor); padding-left: 0.35rem; }
 
 /* Response spectrum, Time history and Pushover blocks (0.9 SU.1056): one accent for the single series, ink and grid follow the page's text colour (so light and dark both read) */

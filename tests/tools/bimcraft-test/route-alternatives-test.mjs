@@ -84,5 +84,47 @@ const face = PR.boxFace({ min: [4000, 0, 0], max: [4200, 6000, 3000] }, { toward
 ok(JSON.stringify(face) === '[[3700,0,2400],[3700,6000,2400]]', 'the face of a wall that looks at the pipe, 300 out', JSON.stringify(face));
 const fb = PR.followBox({ min: [4000, 0, 0], max: [4200, 6000, 3000] }, { toward: [0, 3000, 0], spacing: 300, from: [0, 500, 2400], to: [0, 5000, 2400] });
 ok(fb && fb.every((p) => p.length === 3) && fb.some((p) => p[0] === 3700), 'a run along a wall travels on the line 300 off its face', JSON.stringify(fb));
+// a run along a wall: 200 mm wall on the x axis, a 60 mm pipe 50 mm clear: centres 180 mm from the wall's axis, left of its direction
+{ const { followLine } = await import('../../public_html/assets/apps/bimcraft/dev/mep/parallel-run.js');
+  const p = followLine([0, 0], [6000, 0], { width: 200, od: 60, gap: 50, side: 1, z: 2400 });
+  const q = followLine([0, 0], [6000, 0], { width: 200, od: 60, gap: 50, side: -1, z: 2400 });
+  ok(p.length === 2 && Math.abs(p[0][1] - 180) < 1e-6 && Math.abs(p[1][0] - 6000) < 1e-6 && p[0][2] === 2400 && Math.abs(q[0][1] + 180) < 1e-6, 'followLine: half wall + half pipe + gap, either side'); }
+console.log('== catalogue lengths in the drawing (mep-model layout)');
+{
+  const M = await import(path.join(ROOT, 'public_html/assets/apps/bimcraft/dev/mep-model.js'));
+  const run = (guid, pts, size, more = {}) => ({ guid, kind: 'pipe', system: 'cw', mat: 'steel', cls: '40', size, points: pts, slope: 0, valves: [], ...more });
+  const lay = (runs) => M.mepLayout(runs.map((r) => ({ ...r, sec: M.sectionOf(r), verts: M.runVertices(r) })));
+  const part = (L, kind) => [...L.runs.values()].flatMap((x) => x.parts).find((p) => p.kind === kind);
+  const host = (more) => run('h', [[0, 0, 0], [6000, 0, 0]], '4', more), br = run('b', [[3000, 0, 0], [3000, 2000, 0]], '2');
+  const plain = part(lay([host({}), br]), 'tee'), cat = part(lay([host({ catalogue: true }), br]), 'tee');
+  ok(plain && !plain.fit && cat?.fit?.by === 'catalogue' && cat.m === FC.tee('4', '2').C && cat.mb === FC.tee('4', '2').M, 'a marked steel run: its tee is drawn at the B16.9 center to end (105 mm), an unmarked one as before', JSON.stringify([plain?.m, cat?.m, cat?.mb]));
+  const red = part(lay([run('a', [[0, 0, 0], [2000, 0, 0]], '4', { catalogue: true }), run('c', [[2000, 0, 0], [4000, 0, 0]], '2')]), 'reducer');
+  ok(red && near(Math.hypot(red.b[0] - red.a[0], red.b[1] - red.a[1]), FC.reducer('4', '2').H), 'and its reducer is the B16.9 length (102 mm)', red && JSON.stringify([red.a, red.b]));
+  const el = part(lay([run('e', [[0, 0, 0], [2000, 0, 0], [2000, 2000, 0]], '4', { catalogue: true })]), 'bend');
+  ok(el?.fit?.by === 'catalogue' && near(el.T, FC.elbow('4').A, 1), 'its elbow takes 1.5 NPS each way (152 mm)', String(el?.T));
+}
+
+console.log('== spools of copper and PVC');
+{
+  const M = await import(path.join(ROOT, 'public_html/assets/apps/bimcraft/dev/mep-model.js'));
+  const S = await import(path.join(APP, 'spools.js'));
+  const SH = await import(path.join(APP, 'spool-sheet.js'));
+  const r = { guid: 'c', kind: 'pipe', system: 'cw', mat: 'copper', cls: 'L', size: '2', points: [[0, 0, 0], [9000, 0, 0], [9000, 3000, 0]], slope: 0, valves: [], spoolMax: 4000, line: '1', fieldWelds: [] };
+  const L = M.planLayout([r]), parts = L.runs.get('c').parts, sps = S.assignSpools({ ...r, verts: M.runVertices(r) }, parts, r.breaks || []);
+  const sh = S.spoolSheet(r, M.sectionOf(r), parts, sps, sps[0].id);
+  ok(S.spooled(r) && sps.length >= 3 && sh.mat === 'copper', 'a copper run is cut into spools', String(sps.length));
+  ok(sh.bom[0].kg > 0 && sh.bom[0].kg / (sh.bom[0].qty / 1000) > 2.5 && sh.bom[0].kg / (sh.bom[0].qty / 1000) < 3.5, 'with its pipe weight (2 in type L copper is about 3.0 kg/m)', JSON.stringify(sh.bom[0]));
+  const words = (k) => k, rows = SH.spoolCsvRows([sh], { words });
+  ok(rows.some((x) => x.includes('mep.sp.weld.shop.copper') || x.includes('mep.sp.weld.field.copper')) && !rows.some((x) => x.includes('mep.sp.weld.shop')), 'its joints are named soldered, not butt welds');
+  ok(SH.spoolPdf([sh], { words }).bytes.length > 500, 'and a PDF sheet is made');
+  ok(!S.spooled({ ...r, mat: 'pex' }), 'PEX is not spooled');
+}
+
+console.log('== MW.1601: a system that also runs at 45 degrees');
+{
+  const o = { from: { p: [0, 0, 1000], out: [1, 0, 0] }, to: { p: [4000, 3000, 1000], out: [0, -1, 0] }, od: 28, obstacles: [] };
+  const a = RA.alternatives(o), b = RA.alternatives({ ...o, runs: 'grid45' });
+  ok(a.ok && b.ok && b.alternatives[0].length < a.alternatives[0].length && b.alternatives.every((x) => x.valid), 'the alternatives of such a system are cut at 45 degrees and report the real length', JSON.stringify([a.alternatives?.[0]?.length, b.alternatives?.[0]?.length]));
+}
 console.log(`${good} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

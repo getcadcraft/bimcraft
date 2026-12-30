@@ -76,6 +76,8 @@ export function familyScheduleRows(elements, familyOf, figuresOf = null) {
     if (!rows.has(id)) rows.set(id, { category: cat, key: e.family, family: fam?.name || e.family, size: e.size || '', count: 0, ...(figuresOf ? { qty: {}, cents: 0, unpriced: 0 } : {}) });
     const row = rows.get(id);
     row.count++;
+    if (e.measure?.length !== undefined) row.length = (row.length || 0) + e.measure.length;   // MW.1657: placed by points: the row's total
+    if (e.measure?.area !== undefined) row.area = (row.area || 0) + e.measure.area;
     if (!figuresOf) continue;
     const f = figuresOf(e);
     if (f?.priced) row.cents += f.cents; else row.unpriced++;

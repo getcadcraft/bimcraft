@@ -27,8 +27,10 @@ import { wallSideOf } from './model-schedule.js';
 import { outlineArea } from './quantities/rules.js';
 import { floorInputs, ceilingInputs, grossSideReader, readQtoAreas } from './quantity-schedules.js';
 import { readDrawnFloors } from './model-floors.js';
+import { solidOf, cannotShape } from './floor-shape.js';   // MW.1655
 import { elementType } from './element-types.js';
 import { readAssemblies } from './wall-assemblies.js';
+import { joinCuts } from './joins-model.js';   // MW.1531
 import { layersAtEnds, thicknessKey, thicknessText } from './wall-taper.js';   // FX.1069
 import { readMaterials, STARTER_MATERIALS, EXTRA_MATERIALS } from './project-materials.js';
 
@@ -54,13 +56,24 @@ export function layerInputs(w, snap, loopsFor) {
     roofs.push(typed('roof', { id: r.id, storey: r.storey, typeKey: r.typeKey || '', thickness: r.thickness, area }));
   }
   return {
-    floors: floorInputs(w, snap, loopsFor).map((f) => typed('floor', f)),
+    floors: shapeExtras(w, floorInputs(w, snap, loopsFor)).map((f) => typed('floor', f)),
     ceilings: ceilingInputs(w, snap, loopsFor).map((c) => typed('ceiling', c, { thickness: thickOf.get(c.id) || 0 })),
-    roofs, sideOf: grossSideReader(w), matName,
+    roofs, sideOf: grossSideReader(w), matName, joined: joinCuts(w),
   };
 }
 
-export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], sideOf = null, measure = null, countBy = 'reported', matName = null, t = (k) => k } = {}) {
+// MW.1655: a shaped slab with a flat underside is thicker or thinner from place to place: that difference in volume belongs to its bottom layer
+function shapeExtras(w, floors) {
+  const flat = new Map(readDrawnFloors(w).filter((f) => f.shape?.under === 'flat' && !cannotShape(f)).map((f) => [f.id, f]));
+  return floors.map((x) => {
+    const f = flat.get(x.id);
+    if (!f) return x;
+    const holes = x.holes.reduce((s, a) => s + a, 0);
+    return { ...x, extra: solidOf(f).volume - (x.outer - holes) * f.thickness };
+  });
+}
+
+export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], sideOf = null, measure = null, countBy = 'reported', matName = null, joined = null, t = (k) => k } = {}) {
   const R = (q) => measure?.rules?.[q] || null;
   const groups = new Map();
   const add = (element, typeKey, type, name, area, id, single) => {
@@ -68,6 +81,13 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
     if (!groups.has(k)) groups.set(k, { element, typeKey: typeKey || '', typeName: name, lod: type?.lod ?? null, layers: type ? type.layers : [single], n: 0, area: 0, ids: [] });
     const g = groups.get(k);
     g.n++; g.area += area; g.ids.push(id);
+    const j = joined?.get(id);   // MW.1531: what joins took: the area where the cut goes through, the volume layer by layer
+    if (j) {
+      g.cutArea = (g.cutArea || 0) + j.area * 1e6;
+      g.cut ||= [];
+      g.layers.forEach((l, i) => { g.cut[i] = (g.cut[i] || 0) + (g.layers.length === 1 ? j.volume : j.layers[i] || 0) * 1e9; });
+    }
+    return g;
   };
   // walls: as Walls by type counts them (a wall reported as another class is left out unless the working style counts what was drawn)
   const away = (x, re) => countBy !== 'drawn' && snap.reported?.get(x.id) && !re.test(snap.reported.get(x.id).cls);
@@ -84,8 +104,9 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
   const flat = (element, list, rule, wordOf) => {
     for (const x of list) {
       const area = element === 'roof' ? x.area : outlineArea(x.outer, x.holes, R(rule)).net;
-      if (x.type) add(element, x.typeKey, x.type, x.type.name, area, x.id);
-      else add(element, '', null, wordOf(x), area, x.id, { mat: wordOf(x), t: x.thickness || 0, function: 'structure', core: true, kind: 'material', materialId: null });
+      const g = x.type ? add(element, x.typeKey, x.type, x.type.name, area, x.id)
+        : add(element, '', null, wordOf(x), area, x.id, { mat: wordOf(x), t: x.thickness || 0, function: 'structure', core: true, kind: 'material', materialId: null });
+      if (x.extra) g.extra = (g.extra || 0) + x.extra;   // MW.1655
     }
   };
   flat('floor', floors, 'floor', (f) => t('qty.floor.' + (f.kind === 'concrete' ? 'concrete' : 'wood')));
@@ -97,7 +118,7 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
     g.layers.forEach((l, index) => out.push({
       element: g.element, typeKey: g.typeKey.split('@taper:')[0], typeName: g.typeName, lod: g.lod, index, layers: g.layers.length,
       material: l.kind === 'cavity' ? t('materials.cavity') : (matName && matName(l)) || l.mat, materialId: l.materialId ?? null, kind: l.kind === 'cavity' ? 'cavity' : 'material',
-      function: l.function, core: l.core === true, thickness: l.t, count: g.n, area: g.area, volume: g.area * l.t, ids: g.ids.slice(),
+      function: l.function, core: l.core === true, thickness: l.t, count: g.n, area: g.area - (g.cutArea || 0), volume: g.area * l.t - (g.cut?.[index] || 0) + (index === g.layers.length - 1 ? g.extra || 0 : 0), ids: g.ids.slice(),
     }));
   }
   return out;

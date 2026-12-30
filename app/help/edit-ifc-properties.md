@@ -82,6 +82,16 @@ In the lab build. Make the sets once, save them to a file and bring them into ot
 
 A file that is not a property sets file, one from a newer version, or one with a name that cannot be used is refused and nothing changes. A set with a field whose kind differs from your field of the same name is skipped, and the field is named.
 
+### Shared parameter files
+
+In the lab build. A shared parameter file is a text file, tab separated, that lists parameter groups and parameters so that offices and projects use the same names and ids. BimCraft reads it into property sets of your own and writes it from them.
+
+- **Read a shared parameter file…** (in the editor of sets, or drop the file on that window; also a command of the Tools menu and the command line). The groups and parameters are shown with a tick each. Where a set already has a field of the same name you choose **Keep mine** (the start choice) or **Take the file's**. Then click **Read the ticked parameters**: each group becomes a set and each parameter a field, and one {{ui:Undo}} takes the whole step back. The file may be UTF-16 (the usual) or UTF-8; older files with fewer columns are read too.
+- A field keeps the parameter's id, datatype word, category, description and its three flags. TEXT, INTEGER, NUMBER, LENGTH and YESNO become text, number, length and yes or no fields. Every other word (AREA, VOLUME, ANGLE, URL, MATERIAL, CURRENCY and the rest) is a text field here, and the word is kept for writing. Taking the file's field with another kind converts the values on elements where they can be read and puts the start value where they cannot.
+- **Write a shared parameter file…**: tick the sets and click **Write the file**. Your browser downloads `shared-parameters.txt` (UTF-16). A field that came from a file keeps its id; a new one gets a random id that is saved in the project, so the next file has the same one. A choice field is written as TEXT without its choices, and values on elements are not written.
+- A family can take these parameters ([The family editor](topic:family-editor)), and a schedule column names them like any other property.
+- Limits: a file of up to 2 MB, 500 groups and 5000 parameters. A group whose name starts with `Pset_` or `Qto_` cannot become a set of your own, because those names belong to the standard's own sets; it is shown and left out. A file that is not a shared parameter file is refused and nothing changes.
+
 ### A worked example: handover data on doors
 
 In the lab build. Make a new building, draw one wall and place ten doors in it (see [Doors and windows](topic:doors-and-windows)). Then:

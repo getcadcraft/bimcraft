@@ -38,4 +38,4 @@ Without git, run `cadcraft merge <base> <ours> <theirs>`. Fossil and Mercurial t
 
 Geometry is merged whole: a wall's shape comes from one side, never mixed point by point. Zipped IFC and IFCX files are not merged. After a merge, open the result in BimCraft and look at the Problems panel before you save.
 
-To join whole files into one project, or to split a model by storey, use [IFC fix-ups](topic:ifc-fix-ups).
+To join whole files into one project (with the places you gave them), or to split a model by storey, use [IFC fix-ups](topic:ifc-fix-ups).

@@ -27,7 +27,8 @@
  *   moveGridAxes([{ tag, d }], { storey, copy }) (FX.611: lines moved or copied by a plan vector, one change)
  *   ops (IfcEditor.modelChange, one undo step each): placeGrid({ storey, axes: [{ tag?, a, b, fam? }] }) (added to the
  *   building's grid, made when it has none; a tag that is taken or missing gets the next free one of its family),
- *   changeGridAxis(tag, { tag, a, b, storey }), removeGridAxes(tags), changeGrid({ bubbles, dims })
+ *   changeGridAxis(tag, { tag, a, b, storey }), removeGridAxes(tags), changeGrid({ bubbles, dims, jog })
+ *                              (jog false = CadCraft_Grid JogHeads false: crowded heads stay where they are, grid-head-jog.js)
  *   gridDims(axes, fmt) → [{ a, b, offPx, text, grid: true }]   0.9 D9.2 (Discord ask, 2026-11-03): the spacing between
  *                              neighbouring parallel lines of each family and the overall size, as two rows of dimensions
  *                              past the bubbles at the lines' start ends; shown when the grid's CadCraft_Grid Dims is true
@@ -118,7 +119,7 @@ export function readGrids(w) {
       }
     };
     take(g.UAxes, 'u'); take(g.VAxes, 'v'); take(g.WAxes, 'w');
-    out.push({ id, guid: val(g.GlobalId), own: !!ps, bubbles: BUBBLES.includes(ps?.Bubbles) ? ps.Bubbles : 'both', dims: !!ps && String(ps.Dims) === 'true', axes });
+    out.push({ id, guid: val(g.GlobalId), own: !!ps, bubbles: BUBBLES.includes(ps?.Bubbles) ? ps.Bubbles : 'both', dims: !!ps && String(ps.Dims) === 'true', jog: String(ps?.JogHeads) !== 'false', axes });
   }
   return out;
 }
@@ -165,7 +166,7 @@ function gridFrame(w, g) {
   return worldMm(w, lp);
 }
 /** Write (or rewrite) the building's grid with these axes (world mm): its lines, lists, footprint and set. */
-function writeGrid(w, g, axes, bubbles, dims = g?.dims || false) {
+function writeGrid(w, g, axes, bubbles, dims = g?.dims || false, jog = g?.jog !== false) {
   const bid = building(w);
   let id = g?.id, line;
   if (!id) {
@@ -207,8 +208,20 @@ function writeGrid(w, g, axes, bubbles, dims = g?.dims || false) {
     ['Bubbles', 'IFCLABEL', bubbles || 'both'],
     ['Twin', 'IFCBOOLEAN', twin],
     ['Dims', 'IFCBOOLEAN', !!dims],
+    ...(jog ? [] : [['JogHeads', 'IFCBOOLEAN', false]]),
   ]);
+  if (jog) dropJog(w, id);
   return id;
+}
+/** MW.1248: JogHeads is in the set only while the setting is off, so a grid with it on is written as before. */
+function dropJog(w, id) {
+  const d = w.defNamed(id, GRID_PSET);
+  const gone = (d?.line.HasProperties || []).filter((h) => val(w.api.GetLine(w.mid, h.value, false)?.Name) === 'JogHeads');
+  if (!gone.length) return;
+  const set = w.touch(d.def);
+  set.HasProperties = set.HasProperties.filter((h) => !gone.some((x) => x.value === h.value));
+  w.write(set);
+  for (const h of gone) w.dropTree(h.value);
 }
 function isRectangular(axes) {
   const dir = (x) => { const d = [x.b[0] - x.a[0], x.b[1] - x.a[1]], l = Math.hypot(...d); return [d[0] / l, d[1] / l]; };
@@ -350,11 +363,11 @@ export function removeGridAxes(tags) {
   });
 }
 
-export function changeGrid({ bubbles, dims }) {
+export function changeGrid({ bubbles, dims, jog }) {
   return op((w) => {
     const g = ownGrid(w);
     if (!g) refuse('model.err.grid.none');
-    const id = writeGrid(w, g, g.axes.map((x) => ({ tag: x.tag, a: x.a, b: x.b, fam: x.fam })), BUBBLES.includes(bubbles) ? bubbles : g.bubbles, dims === undefined ? g.dims : !!dims);
+    const id = writeGrid(w, g, g.axes.map((x) => ({ tag: x.tag, a: x.a, b: x.b, fam: x.fam })), BUBBLES.includes(bubbles) ? bubbles : g.bubbles, dims === undefined ? g.dims : !!dims, jog === undefined ? g.jog : !!jog);
     return { id, ids: [id] };
   });
 }

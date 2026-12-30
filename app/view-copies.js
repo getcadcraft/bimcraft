@@ -42,7 +42,7 @@ import { readPlanViews, readTemplates, readCallouts, effectiveView, parseViewKey
 import { readDrafting, addDraftingIn } from './drafting.js';
 import { readWallDimensions, saveWallDimensionIn } from './wall-dimensions.js';
 import { readPlanAnnos, savePlanAnnoIn } from './plan-annos.js';   // 0.12.2 FX.717
-import { readProjectedView } from './projected-views.js';
+import { readProjectedView, cleanOnly } from './projected-views.js';
 import { cleanChoice } from './design-options.js';   // MW.286
 import { readSectionLines } from './res-sheets.js';
 import { readViewPens, copyViewPensIn, readViewHands, effectiveHand, VIEWPENS_PSET } from './pens.js';
@@ -70,15 +70,17 @@ function cleanPlanRange(r, kind) {
   return {
     cut: fin(r?.cut, D.cut), top: fin(r?.top, 0), bottom: fin(r?.bottom, 0), depth: fin(r?.depth, D.depth), scale: Math.max(0, Math.min(10000, Math.round(fin(r?.scale, 0)))),
     ...cleanTurn(r), detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', stairs: cleanStairSettings(r?.stairs), crop: cropOf(r?.crop), underlay: String(r?.underlay || '').slice(0, 22),
-    hiddenClasses: list(r?.hiddenClasses).filter((c) => /^Ifc\w+$/.test(c)), hiddenGuids: list(r?.hiddenGuids), template: cleanName(r?.template || ''),
+    hiddenClasses: list(r?.hiddenClasses).filter((c) => /^Ifc\w+$/.test(c)), hiddenGuids: list(r?.hiddenGuids), template: cleanName(r?.template || ''), ...(r?.noSheetRef === true ? { noSheetRef: true } : {}),
     display: cleanDisplay(r?.display),   // MW.486: a duplicate keeps the halftone / see-through of the view it was made from
     regions: cleanRegions(r?.regions),   // MW.685: a duplicate keeps the plan regions; an own copy has its own
     designChoice: r?.designChoice && typeof r.designChoice === 'object' ? Object.fromEntries(Object.entries(r.designChoice).filter(([k, x]) => k && typeof x === 'string').slice(0, 50)) : {},   // MW.286
+
+    ...cleanOnly(r?.only, r?.overall), ...(r?.only?.length && Array.isArray(r.axis) && r.axis.length === 2 && r.axis.every(Number.isFinite) ? { axis: [r.axis[0], r.axis[1]] } : {}),   // MW.1649: a plan of chosen elements alone
   };
 }
 function cleanProjected(r) {
   const c = Array.isArray(r?.crop) && r.crop.length === 4 && r.crop.every((v) => Number.isFinite(Number(v))) && Number(r.crop[2]) > Number(r.crop[0]) && Number(r.crop[3]) > Number(r.crop[1]) ? r.crop.map(Number) : null;
-  return { detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', scale: Math.max(0, Math.min(10000, fin(r?.scale, 0))), crop: c, cutPriority: r?.cutPriority !== false, floodLine: r?.floodLine !== false, depthCue: cleanCue(r?.depthCue), display: cleanDisplay(r?.display), ...(cleanChoice(r?.designChoice) ? { designChoice: cleanChoice(r.designChoice) } : {}) };   // MW.286
+  return { detail: PLAN_DETAILS.includes(r?.detail) ? r.detail : 'coarse', scale: Math.max(0, Math.min(10000, fin(r?.scale, 0))), crop: c, cutPriority: r?.cutPriority !== false, floodLine: r?.floodLine !== false, depthCue: cleanCue(r?.depthCue), display: cleanDisplay(r?.display), ...(cleanChoice(r?.designChoice) ? { designChoice: cleanChoice(r.designChoice) } : {}), ...cleanOnly(r?.only, r?.overall) };   // MW.286, MW.1649
 }
 
 export function readCopies(w) {
@@ -131,7 +133,7 @@ export function annotationKey(copies, id) {
 function snapshotRange(w, key, copies, callouts, levels) {
   const p = parseViewKey(key);
   if (projectedKind(key)) {
-    if (p?.kind === 'callout') { const c = copies.find((x) => x.id === p.ref); return c?.range && projectedKind(c.base) ? { ...c.range } : linkedRange(w, c, copies); }
+    if (p?.kind === 'callout') { const c = copies.find((x) => x.id === p.ref); if (!c) return calloutRange(w, p.ref, callouts); return c.range && projectedKind(c.base) ? { ...c.range } : linkedRange(w, c, copies, callouts); }
     const r = readProjectedView(w, key);
     return cleanProjected(r);
   }
@@ -150,14 +152,22 @@ function snapshotRange(w, key, copies, callouts, levels) {
   }
   const co = callouts.find((x) => x.id === p.ref);
   if (!co) refuse('model.err.copy.of');
+  if (projectedKind(baseOf(key, copies, callouts))) return calloutRange(w, co.id, callouts);
   const parent = snapshotRange(w, co.parent, copies, callouts, levels);
   return { ...parent, crop: co.crop.slice(), scale: co.scale };
 }
-function linkedRange(w, c, copies) {
+function linkedRange(w, c, copies, callouts = readCallouts(w)) {
   if (!c) refuse('model.err.copy.of');
   const p = parseViewKey(c.of);
-  if (p?.kind === 'callout') { const n = copies.find((x) => x.id === p.ref); return n?.mode === 'own' ? { ...n.range } : linkedRange(w, n, copies); }
+  if (p?.kind === 'callout') { const n = copies.find((x) => x.id === p.ref); if (!n) return calloutRange(w, p.ref, callouts); return n.mode === 'own' ? { ...n.range } : linkedRange(w, n, copies, callouts); }
   return cleanProjected(readProjectedView(w, c.of));
+}
+/** MW.1486: a callout of a section or elevation as a projected range: its root view's, with the callout's crop and scale. */
+function calloutRange(w, id, callouts) {
+  let cur = callouts.find((x) => x.id === id), n = 0;
+  const own = cur;
+  while (cur && n++ < 60) { const q = parseViewKey(cur.parent); if (q.kind !== 'callout') return { ...cleanProjected(readProjectedView(w, cur.parent)), crop: own.crop.slice(), scale: own.scale }; cur = callouts.find((x) => x.id === q.ref); }
+  return refuse('model.err.copy.of');
 }
 const rangeKind = (base) => (projectedKind(base) ? 'projected' : kindOf(base));
 

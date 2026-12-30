@@ -14,6 +14,7 @@
  *   sheetItems(items, P)               sheet drawing items (res-sheets.js shapes), P = view mm → sheet mm
  *   itemsBox(items) → { x0, y0, x1, y1 } | null
  */
+import { draftMark } from './legend-hatches.js';   // MW.1609
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
 import { readDrafting, addDraftingIn, setLinePointsIn, draftingItem, outsideMasks, isUpright } from './drafting.js';
@@ -177,7 +178,7 @@ export function copyItems(guids, dx, dy, { level, frame } = {}) {
 
 /** `all`: readDrafting(w) already made, for a caller that asks for many views. */
 export function viewItemsDrafting(w, key, crop = null, all = null) {
-  if (!isUpright(key)) return [];
+  if (!isUpright(key) && !/^callout:/.test(key)) return [];   // MW.1486: drawn in a section or elevation callout
   const list = (all || readDrafting(w)).filter((d) => d.view === key && d.kind !== 'piece' && d.kind !== 'repeat');
   if (!list.length) return [];
   const pens = readViewPens(w).get(key) || [];
@@ -240,12 +241,15 @@ export function sheetItems(items, P) {
   const out = [];
   for (const d of items || []) {
     const color = d.pen?.color ? penHex(d.pen.color) : null, ink = color ? { color } : {};
-    if (d.solid && d.rings?.length) out.push({ t: 'fill', polys: d.rings.map((r) => r.map(P)), g: 0.6, ...ink });
+    const dm = draftMark(d, color || undefined);
+    if (d.solid && d.rings?.length) out.push({ t: 'fill', polys: d.rings.map((r) => r.map(P)), g: 0.6, ...ink, ...(dm ? { lh: dm } : {}) });
     if (d.mask && d.rings?.length) out.push({ t: 'fill', polys: d.rings.map((r) => r.map(P)), g: 1 });
+    const n0 = out.length;
     for (let i = 0; i + 3 < (d.segs?.length || 0); i += 4) out.push({ t: 'line', pts: [P([d.segs[i], d.segs[i + 1]]), P([d.segs[i + 2], d.segs[i + 3]])], w: 0.13, g: 0, ...ink });
+    if (dm && out.length > n0) out[n0].lh = dm;
     if (d.noEdge) continue;
     const w = d.pen?.w ? penMm(d.pen.w) : d.kind === 'hatch' ? 0.18 : 0.25, dash = penDash(d.pen?.dash);
-    for (const l of d.lines || []) if (l.length > 1) out.push({ t: 'line', pts: [...l.map(P), ...(d.closed ? [P(l[0])] : [])], w, g: 0, ...ink, ...(dash ? { dash } : {}) });
+    for (const l of d.lines || []) if (l.length > 1) out.push({ t: 'line', pts: [...l.map(P), ...(d.closed ? [P(l[0])] : [])], w, g: 0, ...ink, ...(dash ? { dash } : {}), ...(d.insul ? { lh: dm } : d.mask ? {} : { lk: d.kind === 'hatch' ? 'region' : 'draft' }) });
   }
   return out;
 }

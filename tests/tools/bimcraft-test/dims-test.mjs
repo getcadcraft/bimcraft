@@ -233,7 +233,8 @@ export async function dimsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     const en = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
     const src = fs.readFileSync(path.join(APP, 'plan-annos-ui.js'), 'utf8');
     const used = [...src.matchAll(/(?<![.\w])t\('([a-zA-Z0-9_.]+)'/g)].map((m) => 'annos.' + m[1]);
-    const missing = [...new Set(used)].filter((k) => !(k in en) && !/\.$/.test(k));
+    const { DIMPT_WORDS } = await import(path.join(APP, 'dim-points-words.js'));   // MW.1698: English in the module until translated
+    const missing = [...new Set(used)].filter((k) => !(k in en) && !(k in DIMPT_WORDS) && !/\.$/.test(k));
     ok(!missing.length, 'every word the tools show is in lang/en.json', missing.join(', '));
     const cat = await import(path.join(APP, 'workspace/catalog.js')), eng = await import(path.join(APP, 'workspace/engine.js'));
     const tools = ['dimension', 'chain', 'dimwall', 'angular', 'text', 'leader', 'spot'];
@@ -251,6 +252,64 @@ export async function dimsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   ed.undo();
   ok(PA.readPlanAnnos(W()).some((x) => x.guid === tx.guid), 'undo brings it back');
   ok(!PA.cleanSpec || (() => { try { PA.cleanSpec({ kind: 'dim', view: 'nope', refs: [], axis: 'x', offset: 0 }); return false; } catch (e) { return true; } })(), 'a bad record is refused');
+  // ---- MW.1698: add a point to a dimension, take one out; the line stays where it is
+  console.log('== Points in and out of a dimension (MW.1698)');
+  {
+    const at = (r) => PA.refPoint(r, ctx(), L1.id)?.p || null;
+    const lineOf = (g) => { const d = geom(g).dims.filter((x) => !x.overall); const u = [d[0].b[0] - d[0].a[0], d[0].b[1] - d[0].a[1]], l = Math.hypot(...u); const n = [-u[1] / l, u[0] / l]; return { a: [d[0].a[0] + n[0] * d[0].off, d[0].a[1] + n[1] * d[0].off], b: [d.at(-1).b[0] + n[0] * d.at(-1).off, d.at(-1).b[1] + n[1] * d.at(-1).off], vals: d.map((x) => Math.round(x.value)) }; };
+    const onLine = (p, L) => { const u = [L.b[0] - L.a[0], L.b[1] - L.a[1]], l = Math.hypot(...u); return Math.abs((p[0] - L.a[0]) * u[1] - (p[1] - L.a[1]) * u[0]) / l < 0.1; };
+    for (const [axis, A, B, dir] of [['aligned', [0, 0], [6000, 0], 'east'], ['x', [6000, 0], [0, 300], 'x, drawn right to left'], ['y', [0, 6000], [200, 0], 'y, drawn downwards'], ['aligned', [0, 0], [5196.152, 3000], 'at 30 degrees']]) {
+      const n1 = PA.readPlanAnnos(W()).length;
+      ed.modelChange(PA.savePlanAnno({ kind: 'dim', view, level: L1.guid, axis, offset: -500, refs: [pt(A), pt(B)] }));
+      const g = PA.readPlanAnnos(W()).at(-1).guid, L0 = lineOf(g), total = L0.vals[0];
+      const lerp = (t, off = 0) => [A[0] + (B[0] - A[0]) * t - (B[1] - A[1]) * off, A[1] + (B[1] - A[1]) * t + (B[0] - A[0]) * off];
+      const save = (out) => { const { id, guid, storey, geometry, issue, ...spec } = rec(g); ed.modelChange(PA.savePlanAnno({ ...spec, along: undefined, overall: undefined, ...out.spec, guid: g, level: L1.guid })); };
+      const cur = () => { const { id, guid, storey, geometry, issue, ...spec } = rec(g); return spec; };
+      save(PA.addRef(cur(), pt(lerp(1 / 3, 0.05)), at));
+      ok(rec(g).kind === 'chain' && rec(g).refs.length === 3 && !rec(g).overall, dir + ': adding a point to a dim makes a chain of 3, overall off');
+      let L = lineOf(g);
+      ok(L.vals.length === 2 && near(L.vals[0] + L.vals[1], total, 2) && onLine(L.a, L0) && onLine(L.b, L0) && (nearP(L.a, L0.a, 0.1) && nearP(L.b, L0.b, 0.1) || nearP(L.a, L0.b, 0.1) && nearP(L.b, L0.a, 0.1)), dir + ': two figures that add up, the line where it was', JSON.stringify([L0, L]));
+      ok(PA.addRef(cur(), pt(lerp(1 / 3, 0.05)), at).error === 'annos.dimpt.same', dir + ': the same point twice is refused');
+      save(PA.addRef(cur(), pt(lerp(1.25, 0.1)), at));   // beyond the last end
+      L = lineOf(g);
+      ok(rec(g).refs.length === 4 && L.vals.reduce((a, b) => a + b, 0) > total * 1.2 && near(L.vals.reduce((a, b) => a + b, 0), Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]), 3) && onLine(L.a, L0) && onLine(L.b, L0), dir + ': a point beyond the end grows the chain, no sideways shift', JSON.stringify(L));
+      // take out the end points (first drawn, then last drawn): the direction and the place stand
+      save(PA.removeRef(cur(), 0, at));
+      L = lineOf(g);
+      ok(rec(g).refs.length === 3 && onLine(L.a, L0) && onLine(L.b, L0), dir + ': the first point out, the line stays', JSON.stringify([rec(g).along, L]));
+      save(PA.removeRef(cur(), rec(g).refs.length - 1, at));
+      L = lineOf(g);
+      ok(rec(g).kind === 'dim' && rec(g).refs.length === 2 && !('overall' in rec(g)) && onLine(L.a, L0) && onLine(L.b, L0), dir + ': down to a plain dim, the line stays', JSON.stringify(rec(g)));
+      ok(PA.removeRef(cur(), 0, at).error === 'annos.dimpt.two', dir + ': a dim refuses to lose a point');
+      // move a point along the dimension
+      const mv = PA.moveRef(cur(), 1, pt(lerp(0.8, -0.2)), at);
+      save(mv);
+      L = lineOf(g);
+      ok(onLine(L.a, L0) && onLine(L.b, L0), dir + ': a moved point leaves the line', JSON.stringify([rec(g), L]));
+      while (PA.readPlanAnnos(W()).length > n1) ed.undo();
+    }
+    ed.modelChange(PA.savePlanAnno({ kind: 'chain', view, level: L1.guid, axis: 'x', offset: 100, overall: true, refs: Array.from({ length: 64 }, (_, i) => pt([i * 10, 0])) }));
+    const g = PA.readPlanAnnos(W()).at(-1);
+    ok(PA.addRef(g, pt([9999, 0]), at).error === 'annos.dimpt.max', 'the 65th point is refused');
+    ok(PA.removeRef(g, 5, at).spec.overall === true, 'a chain keeps its overall line');
+    ed.undo();
+    // a point on a wall follows the wall
+    ed.modelChange(PA.savePlanAnno({ kind: 'dim', view, level: L1.guid, axis: 'x', offset: -900, refs: [{ k: 'w', wall: e3.guid, reference: 'center', station: 0 }, { k: 'w', wall: e1.guid, reference: 'center', station: 0 }] }));
+    let w = PA.readPlanAnnos(W()).at(-1);
+    const out = PA.addRef(w, { k: 'o', open: win.guid, edge: 's', reference: 'exterior' }, at);
+    ed.modelChange(PA.savePlanAnno({ ...out.spec, guid: w.guid, level: L1.guid }));
+    const v0 = geom(w.guid).dims.map((x) => x.value);
+    ed.modelChange(OPS.changeOpening(win.guid, { offset: win.offset + 400 }));
+    ok(near(geom(w.guid).dims[0].value, v0[0] + 400, 1), 'an added point follows its element');
+    // taking out an end keeps along refs that follow too, through save and reopen
+    ed.undo(); ed.undo(); ed.undo();
+    ed.modelChange(PA.savePlanAnno({ kind: 'chain', view, level: L1.guid, axis: 'aligned', offset: 300, refs: [pt([0, 0]), pt([2000, 900]), pt([6000, 0])] }));
+    w = PA.readPlanAnnos(W()).at(-1);
+    ed.modelChange(PA.savePlanAnno({ ...PA.removeRef(w, 0, at).spec, guid: w.guid, level: L1.guid }));
+    const back2 = await open(ed.save()), r2 = PA.readPlanAnnos(back2.W()).find((x) => x.guid === w.guid);
+    ok(r2 && r2.kind === 'dim' && r2.along?.length === 2 && near(PA.annoGeometry(r2, PA.planContext(back2.W(), L1.id), { ratio: 50, units: 'mm' }).value, 4000, 0.1), 'an end taken out keeps the direction (along), after save and reopen', JSON.stringify(r2));
+    ed.undo(); ed.undo();
+  }
   console.log(bad ? '  ' + bad + ' FAILED' : '  all ok');
   return bad ? 1 : 0;
 }

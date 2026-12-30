@@ -83,7 +83,7 @@ export function buildFrame(input, shapes, { tol = 0.5 } = {}) {
     const sec = secs.get(key);
     if (!sec) continue;
     const id = pc.n > 1 ? pc.m.id + '.' + (pc.k + 1) : String(pc.m.id);
-    members.push({ id, i: nodes[nodeAt(pc.a)].id, j: nodes[nodeAt(pc.b)].id, section: sec.id, material: 'steel', roll: (pc.m.roll || 0) + sec.roll, ...(pc.m.rel ? { rel: pc.m.rel } : {}), from: pc.m.from || { app: 'members', ref: String(pc.m.id) } });
+    members.push({ id, i: nodes[nodeAt(pc.a)].id, j: nodes[nodeAt(pc.b)].id, section: sec.id, material: 'steel', roll: (pc.m.roll || 0) + sec.roll, ...(pc.m.rel ? { rel: pc.m.rel } : {}), from: { ...(pc.m.from || { app: 'members', ref: String(pc.m.id) }), part: String(pc.m.id) } });
   }
   if (!members.length) return { ok: false, error: 'no-sections', warnings };
   const sup = [];

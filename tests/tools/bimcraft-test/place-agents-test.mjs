@@ -153,7 +153,7 @@ export async function placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
   try {
     const { createEnv, headlessTools } = await import(pathToFileURL(path.join(ROOT, 'tools/cli/headless/tools.mjs')).href);
     const { createDispatcher: cd } = await import(pathToFileURL(path.join(ROOT, 'tools/mcp/core.mjs')).href);
-    const names = ['columns_add', 'beams_add', 'footings_add', 'piles_add', 'stair_add', 'roof_add', 'roof_plane_add', 'foundation_add', 'curtain_wall_add', 'ramp_add', 'railing_add', 'mep_run_add', 'equipment_add', 'equipment_kinds_list', 'rooms_list', 'room_set', 'building_elements_list'];
+    const names = ['columns_add', 'beam_system_add', 'beams_add', 'footings_add', 'piles_add', 'stair_add', 'roof_add', 'roof_plane_add', 'foundation_add', 'curtain_wall_add', 'ramp_add', 'railing_add', 'mep_run_add', 'equipment_add', 'equipment_kinds_list', 'rooms_list', 'room_set', 'building_elements_list'];
     const win = AG.modelTools({ ed: () => null, apply: async () => null }).map((x) => x.name);
     ok(names.every((n) => win.includes(n)), 'the window\'s list (agents.js modelTools) has all ' + names.length + ' new tools', names.filter((n) => !win.includes(n)).join(','));
     const cls = AG.modelTools({ ed: () => null, apply: async () => null }).filter((x) => /^classification_/.test(x.name));   // 0.14 MW.517
@@ -168,11 +168,35 @@ export async function placeAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
     await hc('walls_add', { doc, points: P, closed: true });
     const c = await hc('columns_add', { doc, points: [[2000, 2000], [4000, 2000], [6000, 2000]] });
     const s = await hc('stair_add', { doc, start: [7000, 1000], angle: 90 });
+    {   // MW.1794: a beam system from nothing but an outline, in a model of its own (the counts above stay as they are)
+      const d2 = (await hc('ifc_new', { name: 'System', levels: 2 })).doc;
+      const bs = await hc('beam_system_add', { doc: d2, outline: [[1000, 1000], [5000, 1000], [5000, 4000], [1000, 4000]] });
+      ok(typeof bs.system === 'string' && bs.beams === 5 && bs.left_out_short === 0, 'beam_system_add with only an outline: 5 beams at the defaults', JSON.stringify(bs));
+      let m = ''; try { await hc('beam_system_add', { doc: d2, floor: 'nope' }); } catch (e) { m = e.message; }
+      ok(/No floor/.test(m), '… a floor that is not there is refused in words', m);
+    }
     const e = await hc('equipment_add', { doc, kind: 'ahu', at: [3000, 5000] });
     const rf = await hc('roof_add', { doc, style: 'hip' });
     const hl2 = await hc('building_elements_list', { doc });
     ok(c.columns.length === 3 && s.stair && e.equipment && rf.roof && hl2.columns.length === 3 && hl2.stairs.length === 1 && hl2.equipment.length === 1 && hl2.roofs.length === 1, 'headless: ifc_new, walls_add, then columns_add, stair_add, equipment_add, roof_add on the same handle', JSON.stringify({ c: c.columns.length, s: !!s.stair, e: !!e.equipment, r: !!rf.roof }));
   } catch (e) { ok(false, 'the headless core runs the new tools', e.message); }
+
+  // MW.1701: equipment_add on a run cuts it
+  try {
+    const { createEnv, headlessTools } = await import(pathToFileURL(path.join(ROOT, 'tools/cli/headless/tools.mjs')).href);
+    const { createDispatcher: cd } = await import(pathToFileURL(path.join(ROOT, 'tools/mcp/core.mjs')).href);
+    const hd = cd({ server: { name: 'cadcraft', version: 't' }, allowed: () => ['read', 'edit', 'save'] });
+    for (const t of headlessTools(createEnv())) hd.tool(t);
+    const h = async (name, a) => { const r = await hd.call(name, a); if (r.isError) throw new Error(name + ': ' + r.content?.[0]?.text); return r.structuredContent; };
+    const doc = (await h('ifc_new', { name: 'In line', levels: 1 })).doc;
+    const r = await h('mep_run_add', { doc, kind: 'pipe', system: 'hhw', size: '2', points: [[0, 0, 2400], [6000, 0, 2400]] });
+    const e = await h('equipment_add', { doc, kind: 'pump', at: [3000, 20], on_run: true, flip: true });
+    ok(!!e.equipment && e.runs?.length === 2 && e.runs[0] === r.run, '(m) equipment_add on_run: true cuts the run under the point and names the two runs', JSON.stringify(e));
+    const e2 = await h('equipment_add', { doc, kind: 'pump', at: [1000, 0], on_run: e.runs[0] });
+    ok(e2.runs?.length === 2, '(m) equipment_add on_run: a run id', JSON.stringify(e2));
+    let why = ''; try { await h('equipment_add', { doc, kind: 'pump', at: [100, 0], on_run: true }); } catch (x) { why = x.message; }
+    ok(/corner or an end|too short/.test(why), '(m) equipment_add on_run refuses in words', why);
+  } catch (x) { ok(false, '(m) equipment_add on a run', x.stack || x.message); }
 
   console.log(`\n${good} ok, ${bad} failed`);
   return bad ? 1 : 0;

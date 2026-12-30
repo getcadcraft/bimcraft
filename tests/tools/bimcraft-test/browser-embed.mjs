@@ -8,6 +8,7 @@
  * Run: flock -w 1500 /var/lock/cmp-browser.lock tools/gpu-remote/run.sh --session mw1214 --lab --timeout 280 -- tools/bimcraft-test/browser-embed.mjs
  */
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { start, ok, finish, REPO } from '../cadcraft-test/msg1206-harness.mjs';
 // gpu-with: fixtures/bimcraft fixtures/cad tools/cadcraft-test
 const H = await start('mw1214', 'embed-model');
@@ -17,8 +18,12 @@ let browserCtx;
 try {
   const admin = await H.browser.newContext({ viewport: { width: 1440, height: 1100 }, serviceWorkers: 'block' });
   browserCtx = admin;
+  admin.setDefaultNavigationTimeout(180000);   // three whole apps in frames on a busy server
   const { remote, labCookie } = await import('../gpu-remote/browser.mjs');
-  const c = remote ? labCookie()[0] : null;
+  // on the lab server itself: a lab session of its own (MW.1673; the workstation run gets one from run.sh)
+  const c = remote ? labCookie()[0] : JSON.parse(execFileSync('sudo', ['-u', 'www-data', 'php', path.join(REPO, 'tools/cadcraft-test/admin.php'), 'session', 'mw1214'], { encoding: 'utf8' }));
+  // MW.1673: the lab page's editing frame (browser-embed-edit.mjs) is left out here, so this run loads what it did before
+  await admin.route((u) => u.pathname === '/lab/bimcraft' && u.searchParams.get('embed') === 'edit' && u.search.includes('src='), (route) => route.abort());
   if (c) await admin.addCookies([{ name: c.name, value: c.value, domain: 'getcadcraft.com', path: '/', secure: true, httpOnly: true }]);
   await admin.addInitScript(() => { try { localStorage.setItem('cc-newhere', 'skipped'); localStorage.setItem('cc-tours', 'off'); } catch {} });
   const page = await admin.newPage();
@@ -26,6 +31,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (/embed (open|post)/.test(m.text())) console.log('   console: ' + m.text().slice(0, 200)); });
   const posts = []; page.on('request', (r) => { if (r.method() !== 'GET') posts.push(r.method() + ' ' + r.url()); });
+  // --only8: just the last part (the app outside a frame), so each run stays under five minutes on a busy server
+  if (!process.argv.includes('--only8')) {
   await page.goto(BASE + '/lab/embed-model', { waitUntil: 'load' });
   const log = () => page.evaluate(() => window.embedLab.log.slice());
   const last = (frame, type) => page.evaluate(([f, t]) => window.embedLab.log.filter((l) => l.frame === f && l.type === t).pop()?.m || null, [frame, type]);
@@ -198,6 +205,7 @@ try {
   ok(still.levels.length >= 1, 'the frame still answers');
   await page.screenshot({ path: path.join(H.SHOTS, '7-errors.png') });
 
+  }
   console.log('== 8: the app as before');
   const probe = () => ({ bar: !!document.querySelector('.bc-embed-bar'), look: document.body.classList.contains('embed-look'), cfg: !!document.getElementById('cc-embed'), emb: document.body.classList.contains('app-embedded'), frameCls: document.body.classList.contains('app-embed-frame'), left: !!document.querySelector('.bc-left') && getComputedStyle(document.querySelector('.bc-left')).display !== 'none' });
   for (const [url, label] of [['/lab/bimcraft', 'no embed'], ['/lab/bimcraft?embed=1', 'embed=1'], ['/lab/bimcraft?embed=view', 'embed=view in a top window'], ['/lab/bimcraft?embed=edit', 'embed=edit']]) {

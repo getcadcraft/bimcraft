@@ -25,7 +25,7 @@ export async function elecAgentsMode({ APP, ROOT, WebIFC, IfcModel, quiet }) {
 
   console.log('== contract');
   const checks = tools.map((x) => [x.name, CT.checkTool(x, { app: 'bimcraft' })]);
-  ok(tools.length === 5 && ['devices_add', 'device_change', 'lights_set', 'devices_delete', 'devices_list'].every((n) => T[n]), 'five tools, the names of the issue');
+  ok(tools.length === 7 && ['devices_add', 'device_change', 'devices_seat', 'parts_seat', 'lights_set', 'devices_delete', 'devices_list'].every((n) => T[n]), 'seven tools, the names of the issues');
   ok(checks.every(([, r]) => !r.errors.length && !r.warnings.length), 'the contract checker finds no error or warning', checks.map(([n, r]) => n + ': ' + [...r.errors, ...r.warnings].join('; ')).filter((s) => s.length > 20).join(' | '));
   ok(tools.filter((x) => x.group === 'edit').every((x) => x.rollbackPreview) && T.devices_list.untrusted === true, 'every edit has a preview, the read is marked as content');
   const listed = await import(path.join(APP, 'agents.js'));
