@@ -32,6 +32,7 @@ import { mountCost5d } from './cost5d-ui.js';
 import { costPlan } from './cost5d-ifc.js';   // MW.258: time lines and a file's own cost lines count in the running total
 import { mountPv } from './pv-ui.js';
 import { carbonTotal, carbonTotalAsync } from './carbon-calc.js';
+import { fileVersion, SLICE_ELEMENTS } from './ifc-util.js';
 import { scheduleHours } from './shell-mount.js';
 import { mountFurnish, mountFitCheck, mountProgram } from './design-ui.js';
 import { mountMassOptions } from './mass-options-ui.js';
@@ -309,12 +310,16 @@ export function mountBundlesWire(ctx) {
       feed.done = true;
       const wr = () => (ST.editor && ST.mode === 'ifc' && ST.model ? new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid) : null);
       // a big model's figure is worked out in slices after it shows (the total waits meanwhile); a small one's at once
-      let big = null;   // { model, r } of the big model on screen
+      let big = null;   // { model, version, r } of the big model on screen
       const carbonOf = (w) => {
-        if (!(ST.model.triangles > 1000000)) return carbonTotal(w);
-        if (big?.model !== ST.model) {
-          const job = big = { model: ST.model, r: null }, alive = () => big === job && ST.model === job.model && ST.mode === 'ifc';
-          carbonTotalAsync(w, { alive }).then((r) => { if (r && alive()) { job.r = r; carbon.invalidate(); } }, (e) => { if (alive()) { job.error = e; carbon.invalidate(); } });
+        if (!(ST.model.elements > SLICE_ELEMENTS || ST.model.triangles > 1000000)) return carbonTotal(w);
+        const version = fileVersion(w.api, w.mid);   // FX.1315: a write to the file drops a figure half read, and one already worked out
+        if (version < 0) return null;   // closed: the next model is on its way
+        if (big?.model !== ST.model || big.version !== version) {
+          const job = big = { model: ST.model, version, r: null }, alive = () => big === job && ST.model === job.model && ST.mode === 'ifc' && fileVersion(w.api, w.mid) === version;
+          carbonTotalAsync(w, { alive }).then(
+            (r) => { if (r) { job.r = r; carbon.invalidate(); } else if (big === job && ST.model === job.model && ST.mode === 'ifc') carbon.invalidate(); },   // dropped by a write: read again
+            (e) => { if (alive()) { job.error = e; carbon.invalidate(); } });
         }
         if (big.error) throw big.error;
         return big.r;

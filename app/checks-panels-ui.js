@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 import { ModelWriter } from './model-write.js';
 import { runChecks } from './ifc-checks.js';
 import { checkProblems } from './problems-bimcraft.js';
-import { ids as idsOfType } from './ifc-util.js';
+import { ids as idsOfType, readOwnPset } from './ifc-util.js';
 
 export function mountChecksPanels(ctx) {
   const { ST, status, afterPick, showProps, nameOfKey, index, showMany, afterEdit, rebuild } = ctx;
@@ -66,8 +66,8 @@ export function mountChecksPanels(ctx) {
   function acceptedInIfc() {
     if (!ST.editor || ST.mode !== 'ifc') return [];
     try {
-      const w = new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid), pid = projectOf(w);
-      const ps = pid === null ? null : w.readPset(pid, ctx.PROBLEMS_PSET);
+      const { api, mid } = ST.editor, pid = projectOf({ api, mid });
+      const ps = pid === null ? null : readOwnPset(api, mid, pid, ctx.PROBLEMS_PSET);
       const list = ps && typeof ps.Accepted === 'string' ? JSON.parse(ps.Accepted) : [];
       return Array.isArray(list) ? list : [];   // the store cleans it (untrusted, like any file)
     } catch (e) { return []; }

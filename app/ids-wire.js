@@ -5,6 +5,7 @@
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
 import { mountIds } from './ids-ui.js';
+import { readOwnPset } from './ifc-util.js';
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { ModelWriter } from './model-write.js';
@@ -43,8 +44,8 @@ export function mountIdsWire(ctx) {
     readRecord: () => {
       if (!ST.editor || ST.mode !== 'ifc') return null;
       try {
-        const w = new ModelWriter(ST.editor.W, ST.editor.api, ST.editor.mid), pid = projectOf(w);
-        const ps = pid === null ? null : w.readPset(pid, IDS_PSET);
+        const { api, mid } = ST.editor, pid = projectOf({ api, mid });
+        const ps = pid === null ? null : readOwnPset(api, mid, pid, IDS_PSET);
         return ps && ps.Hash ? { name: String(ps.Name || ''), hash: String(ps.Hash), title: String(ps.Title || ''), version: String(ps.Version || ''), text: typeof ps.Content === 'string' && ps.Content ? ps.Content : null } : null;
       } catch (e) { return null; }
     },
