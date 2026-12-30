@@ -14,6 +14,7 @@ import { setWallBaseOnGround, readBaseOnGround, GROUND_STEP, setWallShape, readS
 import { ModelWriter } from './model-write.js';
 import { wallPieces } from './model-plan.js';
 import { openingFields } from './wall-opening-ui.js';   // MW.266: head, reveal, lintel, change
+import { clearRun } from './model-openings.js';
 import { wallPlanEdges } from './wall-plan-graphics.js';
 import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { el } from './ui-util.js';
@@ -112,8 +113,9 @@ export function mountWallShape(modelUi) {
     const list = el('ul', { className: 'bc-ws-openings', 'data-ws-openings': '' }, ...mine.map((o) => openingRow(wall, o)));
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-addopen': '' }, t('opening.add'));
     add.addEventListener('click', () => {
-      const width = Math.min(900, wall.len - 100), offset = Math.max(0, (wall.len - width) / 2);
-      run(addWallOpening({ wall: wall.guid, offset, width, height: Math.min(2100, wall.height - 50), sill: wall.baseOffset }));
+      const height = Math.min(2100, wall.height - 50), [s0, s1] = clearRun(A.S.data?.walls || [], wall, { sill: wall.baseOffset, height });
+      const width = Math.min(900, s1 - s0 - 100), offset = Math.max(s0, Math.min(s1 - width, (wall.len - width) / 2));   // clear of joining walls
+      run(addWallOpening({ wall: wall.guid, offset, width, height, sill: wall.baseOffset }));
     });
     rows.push(el('dt', { className: 'bc-mp-wide' }, t('openings')), el('dd', { className: 'bc-mp-wide' }, list, add));
   }

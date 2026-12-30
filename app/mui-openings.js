@@ -6,7 +6,7 @@
  */
 import { isDraftingId } from './drafting-views.js';   // MW.236
 import { wallGeom, wallMap, arcMid, BULGE_MAX, bulgeThrough } from './model-arcs.js';
-import { fitOffset, openingSymbol, openingTypeName, openingType } from './model-openings.js';
+import { fitOffset, clearOffset, openingSymbol, openingTypeName, openingType } from './model-openings.js';
 import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { familyFor } from './family-model.js';
 import { t } from './i18n.js';
@@ -46,8 +46,12 @@ export function mountMuiOpenings(ctx) {
     if (Math.abs(best.s - w.len / 2) <= tol) offset = (w.len - width) / 2;   // the middle of the wall snaps
     else offset = Math.round(offset / step) * step;
     const fit = fitOffset(w, width, offset);
+    // the walls joined at the ends: the opening stops against them, or does not go in (a dragged one that already reaches in may stay)
+    const held = S.drag?.op, o = held || S.open[kind];
+    const sill = held ? held.sill : (kind === 'window' ? o.sill : 0) + (w.storey === S.level ? 0 : riseOver(w.storey));
+    const clear = fit === null ? null : clearOffset(S.data.walls, w, { offset: fit, width, sill, height: o.height }, { was: held?.wallGuid === w.guid ? held : null, slide: true });
     const face = S.open[kind]?.face || (kind === 'door' ? (best.d >= 0 ? 'left' : 'right') : w.extSide);   // MW.86: a side clicked in the options picture holds until "Follow the pointer"
-    return { wall: w, offset: fit ?? offset, face, ok: fit !== null, ends: faceEnds(w, face), s: best.s };
+    return { wall: w, offset: clear ?? fit ?? offset, face, ok: clear !== null, why: fit === null ? 'model.err.nofit' : 'model.err.clearrun', ends: faceEnds(w, face), s: best.s };
   }
   /** Where the given face of a wall starts and ends along it (its joined outline), mm from the wall's start. */
   function faceEnds(w, face) {
@@ -69,12 +73,12 @@ export function mountMuiOpenings(ctx) {
     const [e0, e1] = h.ends;
     if (h.offset - e0 > 0.5) o.dims.push({ a: P(e0), b: P(h.offset), off, text: fmtLen(h.offset - e0, S.units) });
     if (e1 - h.offset - op.width > 0.5) o.dims.push({ a: P(h.offset + op.width), b: P(e1), off, text: fmtLen(e1 - h.offset - op.width, S.units) });
-    o.hud = { p: P(h.offset + op.width / 2), text: h.ok ? (spec.lib?.item.name || recordFor(spec.family)?.family.name || familyFor(famW(), spec.family || spec.typeKey)?.name || openingTypeName(openingType(spec.typeKey))) + '  ' + fmtLen(op.width, S.units) + ' × ' + fmtLen(op.height, S.units) : t('model.err.nofit') };
+    o.hud = { p: P(h.offset + op.width / 2), text: h.ok ? (spec.lib?.item.name || recordFor(spec.family)?.family.name || familyFor(famW(), spec.family || spec.typeKey)?.name || openingTypeName(openingType(spec.typeKey))) + '  ' + fmtLen(op.width, S.units) + ' × ' + fmtLen(op.height, S.units) : t(h.why || 'model.err.nofit') };
   }
   function placeHere(h, kind) {
     const o = S.open[kind];
     if (h.roof) { for (const x of exts) x.roofPlace?.(h); return; }
-    if (!h.ok) { host.status(t('model.err.nofit'), true); return; }
+    if (!h.ok) { host.status(t(h.why || 'model.err.nofit'), true); return; }
     if (o.lib) {   // 2026-11-02: a Library door / window, its own size and mesh
       const sill = (kind === 'window' ? o.sill : 0) + (h.wall.storey === S.level ? 0 : riseOver(h.wall.storey));
       const name = o.lib.item.name;
@@ -250,7 +254,7 @@ export function mountMuiOpenings(ctx) {
     if (cancel || moved <= 4 || !S.hover) { S.hover = null; buildScene(); return; }
     const h = S.hover;
     S.hover = null;
-    if (!h.ok) { host.status(t('model.err.nofit'), true); buildScene(); return; }
+    if (!h.ok) { host.status(t(h.why || 'model.err.nofit'), true); buildScene(); return; }
     const ch = { offset: h.offset };
     if (h.wall.guid !== d.op.wallGuid) { ch.wall = h.wall.guid; if (d.op.kind === 'door') ch.face = h.face; }
     host.select([d.key]);

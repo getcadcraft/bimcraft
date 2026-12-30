@@ -300,7 +300,7 @@ export async function modelMode({ APP, ROOT, WebIFC, IfcModel, quiet, require, a
     const d2 = s.openings.find((o) => o.guid === door.guid);
     ok(near(d2.offset, 3000) && d2.hand === 'b' && /\.SINGLE_SWING_RIGHT\./.test(new TextDecoder().decode(ed2.save())), 'moved to 3000 and hinged at the other end (SINGLE_SWING_RIGHT)');
     ed2.modelChange(OPS.changeOpening(door.guid, { offset: 99999 }));
-    ok(near(OPS.snapshotModel(ed2).openings.find((o) => o.guid === door.guid).offset, 6000 - 914.4), 'moved past the end: stops at the end of the wall');
+    ok(near(OPS.snapshotModel(ed2).openings.find((o) => o.guid === door.guid).offset, 6000 - th2 / 2 - 914.4), 'moved past the end: stops at the wall joined there');
     ed2.modelChange(OPS.changeOpening(door.guid, { offset: 2000, width: 812.8 }));
     ok(near(OPS.snapshotModel(ed2).openings.find((o) => o.guid === door.guid).width, 812.8), 'resized to 2\'-8"');
     // the wall's start moves along its line: the door stays where it is in the world
