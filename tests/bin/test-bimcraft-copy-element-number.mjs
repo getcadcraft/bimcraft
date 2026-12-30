@@ -151,6 +151,53 @@ await section('a property edit of the copy, undone and redone', async () => {
   ok(read(7) === 'W1' && read(last()) === 'W1', 'and Undo of the edit again', [read(7), read(last())]);
 });
 
+/** The first line of a relation class that `fits`. */
+const relation = (ed, cls, fits) => {
+  const v = ed.api.GetLineIDsWithType(ed.mid, WebIFC[cls]);
+  for (let i = 0; i < v.size(); i++) { const r = ed.api.GetLine(ed.mid, v.get(i), false); if (fits(r)) return r; }
+};
+await section('later changes of a part of the copy, undone and redone', async () => {
+  const SET = 'Pset_BuildingElementPartCommon';
+  const text = file(pset(60, SET, 'Reference', "IFCIDENTIFIER('P1')") + rel(62, [63], 60)
+    + `#63=IFCBUILDINGELEMENTPART('${guid(63)}',$,'layer',$,$,$,$,$,$);\n#64=IFCRELAGGREGATES('${guid(64)}',$,$,$,#7,(#63));\n`);
+  const partOf = (ed, whole) => relation(ed, 'IFCRELAGGREGATES', (r) => r.RelatingObject.value === whole)?.RelatedObjects[0].value;
+  const pasted = async () => { const ed = await open(text), [copy] = paste(ed, [7]); return { ed, part: partOf(ed, copy) }; };
+  const newPart = (ed) => partOf(ed, ed.changes[0].ids[0]);
+  const read = (ed, id) => [value(ed, id, SET, 'Reference'), ed.api.GetLine(ed.mid, id, false).Name.value];
+
+  const { ed, part } = await pasted(), d = writer(ed).defNamed(part, SET);
+  ed.setProperty(part, { psetId: d.def, propId: d.line.HasProperties[0].value, setName: SET, propName: 'Reference' }, 'edited');
+  ed.setAttribute(part, 'Name', 'renamed');
+  ed.undo(); ed.undo(); ed.undo();
+  ed.redo(); ed.redo(); ed.redo();   // the paste made again gives the part a new id too
+  ok(same(read(ed, newPart(ed)), ['edited', 'renamed']) && same(read(ed, 63), ['P1', 'layer']), 'Redo writes the new part, not the original', [read(ed, newPart(ed)), read(ed, 63)]);
+
+  const gone = await pasted();
+  gone.ed.removeElements([gone.part]);
+  gone.ed.undo(); gone.ed.undo(); gone.ed.redo(); gone.ed.redo();
+  ok(newPart(gone.ed) === undefined && partOf(gone.ed, 7) === 63, 'and a delete of the part is done again', [newPart(gone.ed), partOf(gone.ed, 7)]);
+});
+
+await section('a property edit of the type a placement made, undone and redone', async () => {
+  const ed = await open(PLAIN);
+  const item = { name: 'Table', category: 'furniture', uuid: '11111111-1111-4111-8111-111111111111', version: 1, body: { type: 'box', x: 0, y: 0, z: 0, w: 600, d: 600, h: 800 } };
+  const table = ed.placeItem(item, { storey: 9, x: 2000, y: 2000, itemNumber: '1' }).id;
+  const typeProp = (id) => {
+    const type = relation(ed, 'IFCRELDEFINESBYTYPE', (r) => r.RelatedObjects.some((h) => h.value === id)).RelatingType.value;
+    for (const h of ed.api.GetLine(ed.mid, type, false).HasPropertySets) {
+      const set = ed.api.GetLine(ed.mid, h.value, false);
+      for (const x of set.HasProperties) { const p = ed.api.GetLine(ed.mid, x.value, false); if (p.Name.value === 'Library') return { psetId: h.value, propId: x.value, fromType: true, setName: set.Name.value, propName: 'Library', value: p.NominalValue.value }; }
+    }
+  };
+  const was = typeProp(table).value, last = () => ed.changes[ed.changes.length - 1].id;
+  ed.setProperty(table, typeProp(table), 'edited');
+  ed.undo(); ed.undo();
+  ed.redo(); ed.redo();   // the placement made again makes the type again
+  ok(typeProp(last()).value === 'edited', 'Redo writes the new type', typeProp(last()).value);
+  ed.undo();
+  ok(typeProp(last()).value === was, 'and Undo of the edit again', typeProp(last()).value);
+});
+
 await section('several walls, and a copy of a copy', async () => {
   const ed = await open(PLAIN);
   const [a, b] = paste(ed, [7, 8]);
