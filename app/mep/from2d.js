@@ -22,16 +22,18 @@
  *     equipment spec = placeEquipment's, plus `tag2d`, `eq2d`; run spec = placeRun's (without `storey`), `joined` = [bool, bool]
  *     z: the record's own `z` (mm) when it has one, else zDuct / zPipe for runs and each kind's usual height for equipment
  *     (wall-hung boiler 1200, radiator 150, manifold 1200 here, ceiling terminals 2700, grille / register 2100, fan coil 2400).
- *   readBuilt(w, storeyGuid) → what earlier builds placed on the level · matchBuilt(plan, built, drawingName) → the plan with each piece
- *     'new', 'changed' or 'same' against it, and `changes` = { place, update, same, gone, others }
+ *   readBuilt(w, storeyGuid) → what earlier builds placed on the level · matchBuilt(plan, built, drawingName, update?) → the plan with
+ *     each piece 'new', 'changed', 'same' or 'held' against it, and `changes` = { place, update, same, held, gone, known, others }.
+ *     known: most of what matches is as the drawing had it, so it is the same drawing and not only one of the same name; `update`
+ *     true / false says that it is (or is not) whatever `known` is
  *   buildFrom2d(plan, storeyGuid, drawingName) → op   in ONE undo step: new pieces placed, changed ones updated in place (same
- *     GlobalId), the rest left as they are; nothing is removed
+ *     GlobalId), the rest left as they are; no piece is removed, and a run keeps the valves set on it in the model
  *   MAP_EQ · SERVICE_SYSTEM
  */
 import './hvac.js';   // registers fan coil and the chillers; equip-more.js (radiators, wall-hung boiler, manifold) comes with mep-ui.js, imported here too
 import './equip-more.js';
 import { EQUIPMENT, equipmentDefaults, portsAt, placeEquipment, changeEquipment, readEquipment } from './equipment.js';
-import { runDefaults, planLayout, placeRun, changeRun, readRuns, sectionOf, DUCT_SYSTEMS, PIPE_SYSTEMS } from '../mep-model.js';
+import { runDefaults, planLayout, placeRun, changeRun, readRuns, runVertices, sectionOf, DUCT_SYSTEMS, PIPE_SYSTEMS } from '../mep-model.js';
 import { op } from '../model-ops.js';
 import { sizesFor, pipeSize } from './pipes.js';
 import { inlineLength } from './inline.js';
@@ -186,6 +188,19 @@ function alongRun(points, at) {
 }
 /** Valves of one run must not lie in one another. */
 const apart = (valves, run) => valves.every((v, i) => !i || v.s - valves[i - 1].s >= (inlineLength(v.kind, sectionOf(run)) + inlineLength(valves[i - 1].kind, sectionOf(run))) / 2);
+/** A run lays out on its own, with its valves: true, or why not. */
+const okAlone = (r) => { try { planLayout([{ ...r, guid: 'x', valves: r.valves || [] }]); return true; } catch (e) { return e.key || String(e.message); } };
+/** `valves` and one more, `v`, at `s0` (mm along the run) or the nearest place within 1.5 m where it fits: { valves, s }, or null. */
+function seat(run, valves, v, s0) {
+  for (let d = 0; d <= 1500 && s0 !== null; d += 25) {
+    for (const s of d ? [s0 - d, s0 + d] : [s0]) {
+      if (s <= 0) continue;
+      const one = { ...v, s: Math.round(s * 1000) / 1000 }, next = [...valves, one].sort((a, b) => a.s - b.s);
+      if (apart(next, run) && okAlone({ ...run, valves: next }) === true) return { valves: next, s: one.s };
+    }
+  }
+  return null;
+}
 
 // ---- sizes ----
 function pipeSizeFor(label, system) {
@@ -327,7 +342,6 @@ export function planFrom2d(entities, o = {}) {
     if (r.portAt?.[1] && Math.hypot(pts[n][0] - r.portAt[1][0], pts[n][1] - r.portAt[1][1]) < 5) pts[n] = r.portAt[1].slice();
     return pts;
   };
-  const okAlone = (r) => { try { planLayout([{ ...r, guid: 'x', valves: r.valves || [] }]); return true; } catch (e) { return e.key || String(e.message); } };
   const final = [];
   for (const r of runs) {
     const plain = { ...r, points: r.points };
@@ -343,16 +357,8 @@ export function planFrom2d(entities, o = {}) {
     // the run's valves, each where its symbol was drawn, else the nearest place along the pipe where it fits
     use = { ...use, valves: [] };
     for (const v of use.syms) {
-      const s0 = alongRun(use.points, v.at);
-      let placed = null;
-      for (let d = 0; d <= 1500 && placed === null && s0 !== null; d += 25) {
-        for (const s of d ? [s0 - d, s0 + d] : [s0]) {
-          if (s <= 0) continue;
-          const valves = [...use.valves, { s: Math.round(s * 1000) / 1000, kind: v.kind }].sort((a, b) => a.s - b.s);
-          if (apart(valves, use) && okAlone({ ...use, valves }) === true) { use.valves = valves; placed = d; break; }
-        }
-      }
-      if (placed === null) skip(v.sym, 'mep.f2d.why.valvefit');
+      const got = seat(use, use.valves, { kind: v.kind, at: v.at }, alongRun(use.points, v.at));
+      if (got) use.valves = got.valves; else skip(v.sym, 'mep.f2d.why.valvefit');
     }
     final.push(use);
   }
@@ -376,7 +382,9 @@ export function planFrom2d(entities, o = {}) {
   }
   const joined = all.reduce((n, r) => n + r.joined.filter(Boolean).length, 0);
   return {
-    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), runs: all.map(({ r2d, syms, joined: j, ...s }) => ({ ...s, ...(r2d ? { run: r2d } : {}), joined: j })), skipped: [...skipped.values()],
+    equipment: equipment.map(({ map, c2d, rot2d, ab, ports, ...s }) => s), skipped: [...skipped.values()],
+    // symAt: where each valve's symbol stands in the drawing, so that the next build knows it again
+    runs: all.map(({ r2d, syms, joined: j, valves, ...s }) => ({ ...s, valves: valves.map(({ at, ...v }) => v), symAt: valves.map((v) => v.at), ...(r2d ? { run: r2d } : {}), joined: j })),
     summary: { equipment: equipment.length, runs: all.length, joined, valves: all.reduce((n, r) => n + r.valves.length, 0), flex: all.filter((r) => r.flex).length, pipes: all.filter((r) => r.kind === 'pipe').length, ducts: all.filter((r) => r.kind === 'duct').length, skipped: [...skipped.values()].reduce((n, x) => n + x.n, 0) },
   };
 }
@@ -390,23 +398,33 @@ const saysEquipment = (e) => JSON.stringify([e.kind, r1(e.x), r1(e.y), r1(e.z), 
 const saysRun = (r, keyOf) => JSON.stringify([r.system, r.mat || '', r.cls || '', r.size || '', r.shape || '', r1(r.w), r1(r.h), !!r.flex, r.points.map((q) => q.map(r1)),
   (r.valves || []).map((v) => [v.kind, r1(v.s)]), (r.ends || []).map((en) => (en ? [keyOf.get(en.eq) || '', en.port] : null))]);
 
+/** A run's noted valves: [kind, s in the model (-1: not there), the symbol's x, y]; untrusted JSON, checked. */
+function notedValves(text) {
+  let v;
+  try { v = JSON.parse(String(text || '')); } catch (e) { return []; }
+  return Array.isArray(v) ? v.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x.slice(1, 4).every(Number.isFinite)) : [];
+}
+
 /** The pieces on a level that an earlier build from a drawing placed. */
 export function readBuilt(w, storeyGuid) {
   const level = w.byGuid(storeyGuid);
   const read = (list, what) => list.filter((x) => x.storey === level).flatMap((x) => {
     const p = w.readPset(x.id, FROM_PSET);
-    return p ? [{ what, guid: x.guid, kind: x.kind, drawing: String(p.Drawing || ''), handle: String(p.Handle || ''), uid: String(p.Uid || ''), run: String(p.Run || ''), says: String(p.Says || ''), valves: Number(p.Valves) || 0 }] : [];
+    return p ? [{ what, guid: x.guid, kind: x.kind, drawing: String(p.Drawing || ''), source: String(p.Source || ''), handle: String(p.Handle || ''), uid: String(p.Uid || ''), run: String(p.Run || ''), says: String(p.Says || ''), valves: notedValves(p.Valves), now: x }] : [];
   });
   return [...read(readEquipment(w), 'equipment'), ...read(readRuns(w), 'run')];
 }
 
 /**
- * A plan set against what was built before from the drawing of this name: each piece gets `state` 'new', 'changed' or 'same', and a
- * matched one takes the built piece's GlobalId. Equipment is known by its record's id where only one piece has it, else by its
- * object's DXF handle (a copy takes its original's id, not its handle); a run by its run number.
+ * The plan set against the pieces of one earlier build (`mine`): each piece gets `state` 'new', 'changed' or 'same', and a matched one
+ * takes the built piece's GlobalId. Equipment is known by its record's id where only one piece has it, else by its object's DXF handle
+ * (a copy takes its original's id, not its handle); a run by its run number. Also how much of what matched is as it was, and how far
+ * off it is.
  */
-export function matchBuilt(plan, built, drawing = '') {
-  const mine = built.filter((b) => b.drawing === drawing), used = new Set(), found = new Map();
+function against(plan, mine, source) {
+  const used = new Set(), found = new Map();
+  let same = 0, off = 0;
+  const tally = (b, says, x, y) => { if (b.says === says) same++; off += Math.hypot(x, y) || 0; };
   const equipment = plan.equipment.map((e) => ({ ...e }));
   const find = (what, kind, test) => mine.find((b) => !used.has(b) && b.what === what && b.kind === kind && test(b));
   const take = (e, b) => { if (b) { used.add(b); found.set(e, b); } };
@@ -420,6 +438,7 @@ export function matchBuilt(plan, built, drawing = '') {
     keyOf.set(e.guid, key);
     e.says = saysEquipment(e);
     e.state = !b ? 'new' : b.says === e.says ? 'same' : 'changed';
+    if (b) tally(b, e.says, b.now.x - e.x, b.now.y - e.y);
   }
   const runs = plan.runs.map((r0) => {
     const r = { ...r0, ends: (r0.ends || [null, null]).map((en) => (en ? { ...en, eq: guidOf.get(en.eq) || en.eq } : null)) };
@@ -427,18 +446,107 @@ export function matchBuilt(plan, built, drawing = '') {
     const b = r.run ? find('run', r.kind, (x) => x.run === r.run) : null;
     if (!b) return { ...r, guid: ifcGuid(), state: 'new' };
     used.add(b);
+    tally(b, r.says, b.now.points[0][0] - r.points[0][0], b.now.points[0][1] - r.points[0][1]);
     const rejoin = r.ends.some((en) => en && fresh.has(en.eq));   // its equipment is being placed again: join it again
-    return { ...r, guid: b.guid, had: b.valves, state: b.says === r.says && !rejoin ? 'same' : 'changed' };
+    return b.says === r.says && !rejoin ? { ...r, guid: b.guid, state: 'same' } : { ...r, guid: b.guid, state: 'changed', was: b };
   });
-  const n = (state) => [...equipment, ...runs].filter((x) => x.state === state).length;
-  return { ...plan, equipment, runs, changes: { place: n('new'), update: n('changed'), same: n('same'), gone: mine.length - used.size, others: [...new Set(built.filter((b) => b.drawing !== drawing).map((b) => b.drawing))] } };
+  return { source, mine, equipment, runs, used, same, matched: used.size, off: used.size ? off / used.size : 0 };
+}
+
+/** What the drawing gives of a run built before; insulation, slope, flow and the rest set in the model stay. */
+const changeOf = (run) => Object.fromEntries((run.kind === 'duct' ? ['system', 'points', 'ends', 'shape', 'w', 'h', 'flex'] : ['system', 'points', 'ends', 'mat', 'cls', 'size'])
+  .filter((key) => run[key] !== undefined).map((key) => [key, run[key]]));
+
+/** The point `s` mm along a line; upright legs count. */
+function pointAt(line, s) {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (s <= L || i + 2 === line.length) return a.map((v, k) => v + (b[k] - v) * (L ? s / L : 0));
+    s -= L;
+  }
+  return line[0];
+}
+/** How far along a line (mm) its point nearest to `q` is. */
+function nearestS(line, q) {
+  let best = null, s0 = 0;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i], d = line[i + 1].map((v, k) => v - a[k]), L = Math.hypot(...d);
+    const t = L ? Math.max(0, Math.min(1, d.reduce((n, v, k) => n + v * (q[k] - a[k]), 0) / (L * L))) : 0;
+    const off = Math.hypot(...d.map((v, k) => a[k] + v * t - q[k]));
+    if (!best || off < best.off) best = { off, s: s0 + t * L };
+    s0 += L;
+  }
+  return best ? best.s : null;
+}
+
+/**
+ * The valves and dampers of a run the drawing changed. The drawing's own follow the drawing; one added, moved, replaced or removed in
+ * the model stays so, at its place. `was` = the drawing's as last noted, `now` = the run in the model, `run` = what the drawing gives.
+ * → { valves, noted }, or null where they do not all fit on the new line.
+ */
+function mergeValves(was, now, run) {
+  const next = { ...now, ...changeOf(run) }, from = runVertices(now), to = runVertices(next);
+  const byHand = now.valves.slice();
+  const old = was.map(([kind, s, x, y]) => {
+    const i = byHand.findIndex((v) => v.kind === kind && Math.abs(v.s - s) < 1);
+    return { kind, x, y, v: i < 0 ? null : byHand.splice(i, 1)[0] };   // no v: no longer as the drawing put it
+  });
+  // which of the drawing's was which: the symbol in the same place, else (the drawing moved it) another of its kind
+  const drawn = (run.valves || []).map((v, i) => ({ ...v, at: run.symAt[i] })), before = new Map(), taken = new Set();
+  for (const here of [(o, d) => Math.hypot(o.x - d.at[0], o.y - d.at[1]) < 1, () => true]) {
+    for (const d of drawn) {
+      const o = before.has(d) ? null : old.find((x) => !taken.has(x) && x.kind === d.kind && here(x, d));
+      if (o) { taken.add(o); before.set(d, o); }
+    }
+  }
+  let valves = [];
+  for (const v of byHand) {
+    const got = seat(next, valves, v, nearestS(to, pointAt(from, v.s)));
+    if (!got) return null;
+    valves = got.valves;
+  }
+  const own = valves, noted = [];
+  for (const d of drawn) {
+    const o = before.get(d);
+    let s = -1;
+    // left out: one the model no longer has as the drawing put it, and a new one already put there by hand
+    if (o ? o.v : !own.some((v) => v.kind === d.kind && Math.abs(v.s - d.s) < inlineLength(d.kind, sectionOf(next)))) {
+      const got = seat(next, valves, { ...o?.v, kind: d.kind }, d.s);
+      if (!got) return null;
+      ({ valves, s } = got);
+    }
+    noted.push([d.kind, s, r1(d.at[0]), r1(d.at[1])]);
+  }
+  return { valves, noted };
+}
+
+/**
+ * The plan set against what was built before from the drawing of this name. A name, object handles and run numbers do not make it the
+ * same drawing (unrelated ones can share all three), so it is set against an earlier build only when most of what matches is as that
+ * drawing had it, or when `update` says it is the same one. A run whose valves do not fit its new line is 'held': not updated (it still
+ * follows the equipment it is joined to, as on any move).
+ */
+export function matchBuilt(plan, built, drawing = '', update) {
+  const named = built.filter((b) => b.drawing === drawing);
+  const best = [...new Set(named.map((b) => b.source))].map((source) => against(plan, named.filter((b) => b.source === source), source))
+    .sort((a, b) => b.same - a.same || b.matched - a.matched || a.off - b.off)[0];
+  const known = !!best && best.same * 2 > best.matched;
+  const to = best && (update ?? known) ? best : against(plan, [], ifcGuid());
+  const runs = to.runs.map(({ was, ...r }) => {
+    if (!was) return r;
+    const got = mergeValves(was.valves, was.now, r);
+    return got ? { ...r, merged: got.valves, noted: got.noted } : { ...r, state: 'held' };
+  });
+  const n = (state) => [...to.equipment, ...runs].filter((x) => x.state === state).length;
+  const others = [...new Set(built.filter((b) => b.drawing !== drawing).map((b) => b.drawing))];
+  return { ...plan, equipment: to.equipment, runs, source: to.source, changes: { place: n('new'), update: n('changed'), same: n('same'), held: n('held'), gone: to.mine.length - to.used.size, known, others } };
 }
 
 /** The plan as ONE undo step: the equipment first (their GlobalIds fixed in the plan), then the runs fixed to their ports. */
 export function buildFrom2d(plan, storey, drawing = '') {
   const p = plan.changes ? plan : matchBuilt(plan, [], drawing);
   const ops = [], notes = [];
-  const note = (guid, rows, ref) => notes.push({ guid, ref, rows: [['Drawing', 'IFCLABEL', drawing.slice(0, 255)], ...rows] });
+  const note = (guid, rows, ref) => notes.push({ guid, ref, rows: [['Drawing', 'IFCLABEL', drawing.slice(0, 255)], ['Source', 'IFCLABEL', p.source], ...rows] });
   for (const e of p.equipment) {
     if (e.state === 'same') continue;
     if (e.state === 'changed') ops.push(changeEquipment(e.guid, { x: e.x, y: e.y, z: e.z, rot: e.rot, values: e.drawn || e.values, ...(e.tag ? { tag: e.tag } : {}) }));
@@ -446,16 +554,13 @@ export function buildFrom2d(plan, storey, drawing = '') {
     note(e.guid, [['Handle', 'IFCLABEL', e.handle || ''], ['Uid', 'IFCLABEL', e.uid || ''], ['Says', 'IFCTEXT', e.says]], e.state === 'changed' ? e.ref : undefined);
   }
   for (const r of p.runs) {
-    const { joined, says, state, had, run, ...spec } = r;
-    if (state === 'same') continue;
-    if (state === 'changed') {
-      // what the drawing gives; insulation, slope, flow and the rest set in the model stay, and so do valves added there
-      const keys = spec.kind === 'duct' ? ['system', 'points', 'ends', 'shape', 'w', 'h', 'flex'] : ['system', 'points', 'ends', 'mat', 'cls', 'size'];
-      const change = Object.fromEntries(keys.filter((key) => spec[key] !== undefined).map((key) => [key, spec[key]]));
-      if (spec.valves?.length || had) change.valves = spec.valves || [];
-      ops.push(changeRun(spec.guid, change));
-    } else ops.push(placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: spec.valves || [] }));
-    if (run) note(spec.guid, [['Run', 'IFCLABEL', run], ['Says', 'IFCTEXT', says], ['Valves', 'IFCINTEGER', (spec.valves || []).length]]);
+    const { joined, says, state, merged, noted, symAt, run, ...spec } = r;
+    if (state === 'same' || state === 'held') continue;
+    if (state === 'changed') ops.push(changeRun(spec.guid, { ...changeOf(spec), valves: merged }));
+    else ops.push(placeRun({ ...spec, storey, flow: spec.flow || 0, ends: spec.ends, valves: spec.valves || [] }));
+    if (!run) continue;
+    const valves = noted || (spec.valves || []).map((v, i) => [v.kind, v.s, r1(symAt[i][0]), r1(symAt[i][1])]);   // the drawing's, as placed
+    note(spec.guid, [['Run', 'IFCLABEL', run], ['Says', 'IFCTEXT', says], ['Valves', 'IFCTEXT', JSON.stringify(valves)]]);
   }
   if (notes.length) ops.push(op((w) => {
     for (const x of notes) {
