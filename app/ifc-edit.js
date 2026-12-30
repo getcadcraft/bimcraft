@@ -203,6 +203,14 @@ export class IfcEditor {
   }
 
   elements() { return new IfcElements(this.W, this.api, this.mid); }
+  /** A paste that hands out the GlobalIds in `guids` again, in order, and keeps there the ones it makes: a Redo makes the same
+   *  elements, so a later change that names one by GlobalId finds it (as model-ops.js op does). */
+  pasteWith(guids, snap, opts) {
+    const ie = this.elements(), fresh = ie.guid.bind(ie);
+    let n = 0;
+    ie.guid = () => (guids[n++] ??= fresh());
+    return ie.paste(snap, opts);
+  }
 
   /** Delete elements (with their parts and openings): one change. Refused ones (spatial structure) are listed. */
   removeElements(list, { record = true, label = '' } = {}) {
@@ -230,10 +238,11 @@ export class IfcEditor {
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
-    const r = this.elements().paste(snap, opts);
+    const guids = [];
+    const r = this.pasteWith(guids, snap, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
-    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts } });
+    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids } });
     return r;
   }
 
@@ -320,7 +329,7 @@ export class IfcEditor {
         const r = this.elements().remove(c.again.ids.map((x) => this.now(x)));
         n = { ...c, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
       } else if (c.kind === 'paste') {
-        const r = this.elements().paste(c.again.snap, c.again.opts);
+        const r = this.pasteWith(c.again.guids, c.again.snap, c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
         c.all.forEach((old, i) => this.moved.set(old, r.all[i]));   // parts and openings too: later changes may name them
         n = { ...c, id: r.ids[0], ids: r.ids, all: r.all, journal: r.journal };
