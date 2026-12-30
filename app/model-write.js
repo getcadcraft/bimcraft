@@ -27,7 +27,7 @@
  * units out (IfcPlacer.u). Undo/redo: IfcEditor.modelChange (ifc-edit.js) records { journal, again: { run } }; a redo
  * runs the same function again, and the functions name elements by GlobalId, never by expressID.
  */
-import { IfcPlacer, undoJournal } from './ifc-place.js';
+import { IfcPlacer, isElementSet, undoJournal } from './ifc-place.js';
 import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637
 const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 import { ids, val, inv4, mul4, deleteLine, runNow } from './ifc-util.js';
@@ -350,6 +350,35 @@ export class ModelWriter extends IfcPlacer {
   defNamed(id, name) {
     for (const d of this.defs(id)) { const l = this.api.GetLine(this.mid, d.def, false); if (l && val(l.Name) === name) return { ...d, line: l }; }
     return null;
+  }
+  /**
+   * 0.17.0 and earlier pasted a copy into the original's own relations, and BimCraft writes an element's sets where they are.
+   * BimCraft gives no two elements one CadCraft_ set, so every element after the first in such a set is a copy: it gets its
+   * own of each set of that kind (isElementSet) it shares. A file with no such set is not written to.
+   */
+  ownCopiedSets() {
+    this.defs(0);
+    const users = new Map(), copies = new Set();   // set → the elements that have it
+    for (const [id, list] of this._defs) for (const { def } of list) { if (typeof def !== 'number') continue; if (!users.has(def)) users.set(def, new Set()); users.get(def).add(id); }
+    for (const [set, who] of users) {
+      if (who.size < 2 || !/^CadCraft_/.test(String(val(this.api.GetLine(this.mid, set, false)?.Name) ?? ''))) continue;
+      for (const id of [...who].sort((a, b) => a - b).slice(1)) copies.add(id);
+    }
+    if (!copies.size) return;
+    this._defs = null;   // relations are rewritten next: read them again, as they are now
+    for (const id of [...copies].sort((a, b) => a - b)) {
+      for (const { def, rel } of this.defs(id)) {
+        const who = users.get(def);
+        if (!(who?.size > 1) || !who.has(id) || !isElementSet(this.api.GetLine(this.mid, def, false))) continue;
+        const own = this.copyOfSet(def);
+        const r = this.touch(rel), rest = r.RelatedObjects.filter((h) => h.value !== id);
+        if (rest.length) r.RelatedObjects = rest; else r.RelatingPropertyDefinition = this.H(own);
+        this.write(r);
+        if (rest.length) this.relate(id, own);
+        who.delete(id);
+      }
+    }
+    this._defs = null;
   }
   readPset(id, name) {
     const d = this.defNamed(id, name), out = {};

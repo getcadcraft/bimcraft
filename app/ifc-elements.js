@@ -18,8 +18,9 @@
  * Paste after Cut builds the copies on them (Not built: removing those lines on Save).
  *
  * Pasting: new lines with new GlobalIds, the same attributes, the SAME shape (IfcProductDefinitionShape is shared, which
- * IFC allows), the same property sets, type and material (shared: IfcEditor copies a shared property set on the first
- * edit; a set given through a named set is copied at once), and a new IfcLocalPlacement. Parts placed relative to a
+ * IFC allows), the same type and material, and a new IfcLocalPlacement. The sets BimCraft writes where they are (CadCraft_,
+ * Pset_, quantities: isElementSet) are the copy's own, as is a set given through a named set; a set by another name is shared
+ * and IfcEditor copies it on the first edit. A set no element has any more (a Cut) is taken back as it is. Parts placed relative to a
  * copied element follow it unchanged; the rest are moved:
  * world = T(about + d) · Rz(rot) · T(−about) · world before, then expressed in the new parent placement (the target
  * storey's when the storey changes, else the old parent). A library placement (CadCraft_Placement) gets its own
@@ -28,7 +29,7 @@
  *
  * Refused: the project, sites, buildings, storeys and spaces (spatial structure), and anything not in the model.
  */
-import { IfcPlacer, PSETS, setIds, undoJournal } from './ifc-place.js';
+import { IfcPlacer, PSETS, isElementSet, setIds, undoJournal } from './ifc-place.js';
 import { ids, val, inv4, mul4, deleteLine, retypeLine } from './ifc-util.js';
 
 const isHandle = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
@@ -200,6 +201,7 @@ export class IfcElements extends IfcPlacer {
     this.begin();
     try {
       const newPl = new Map(), newId = new Map(), ownSets = new Map();
+      const held = this.heldSets();   // read before the copies are given any
       for (const e of snap.elements) {
         // placement: parts placed relative to a copied element keep their own axes; the rest move
         let pl = null;
@@ -234,7 +236,12 @@ export class IfcElements extends IfcPlacer {
             let no = opts.keepNumbers ? e.placementPset.itemNumber : '';
             if (!no) { if (next === null) next = Number(this.nextItemNumber()) || 1; no = String(next++); }
             this.relate(id, this.placementPset({ itemNumber: no, quantity: e.placementPset.quantity, notes: e.placementPset.notes }));
-          } else this.relatePset(id, e.named.includes(ps) ? this.copyOfSet(ps, ownSets) : ps);
+          } else {
+            // shared through a named set, the edits that give an element its own copy of a set would not count it
+            const own = e.named.includes(ps) || (held.has(ps) && isElementSet(api.GetLine(mid, ps, false)));
+            if (own && !ownSets.has(ps)) this.relate(id, this.copyOfSet(ps, ownSets));   // new lines: no relation to look for
+            else this.relatePset(id, own ? ownSets.get(ps) : ps);
+          }
         }
         if (e.parts.length) this.make('IFCRELAGGREGATES', this.guid(), this.ownerHistory(), null, null, this.H(id), e.parts.map((p) => this.H(newId.get(p))));
         for (const o of e.voids) this.make('IFCRELVOIDSELEMENT', this.guid(), this.ownerHistory(), null, null, this.H(id), this.H(newId.get(o)));
@@ -260,23 +267,14 @@ export class IfcElements extends IfcPlacer {
     return this.make('IFCAXIS2PLACEMENT3D', this.H(this.point3(rl(m[12]), rl(m[13]), rl(m[14]))), this.H(this.dir(...n(m[8], m[9], m[10]))), this.H(this.dir(...n(m[0], m[1], m[2]))));
   }
 
-  /** A set that reaches elements through a named set is copied for the copies, once a paste: the edits that give an element
-   *  its own copy of a shared set do not count named sets, so sharing it would let them change the originals. Its
-   *  properties or quantities are copied with it: some tools write such a line where it is when one set holds it. */
-  copyOfSet(ps, done) {
-    const copy = (at) => {
-      const l = this.api.GetLine(this.mid, at, false);
-      if (!l) return at;
-      const line = retypeLine(this.api, this.mid, Object.assign(Object.create(Object.getPrototypeOf(l)), l));
-      for (const k of ['HasProperties', 'Quantities', 'HasQuantities']) if (line[k]) line[k] = line[k].map((h) => this.H(copy(h.value)));
-      line.expressID = -1;
-      if (line.GlobalId) line.GlobalId = this.guid();
-      this.write(line);
-      this.journal.created.push(line.expressID);
-      return line.expressID;
-    };
-    if (!done.has(ps)) done.set(ps, copy(ps));
-    return done.get(ps);
+  /** The property sets that some element has. */
+  heldSets() {
+    const held = new Set();
+    for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
+      const r = this.api.GetLine(this.mid, rid, false);
+      if (r.RelatedObjects?.length) for (const ps of setIds(r.RelatingPropertyDefinition)) held.add(ps);
+    }
+    return held;
   }
   /** Relate to a property set: added to a relation that holds just it, else a new relation (a named set is left as it is). */
   relatePset(id, ps) {

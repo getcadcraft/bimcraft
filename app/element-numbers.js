@@ -61,6 +61,7 @@ export function needsNumbers(w) {
 }
 
 export function ensureNumbers(w) {
+  w.ownCopiedSets();   // a copy saved in the original's set: written there, its new number would be the original's too
   const list = numberable(w), have = readAll(w, list);
   const taken = new Set(), todo = [];
   for (const id of list) {
