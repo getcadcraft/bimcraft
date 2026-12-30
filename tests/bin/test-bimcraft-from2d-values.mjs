@@ -24,9 +24,10 @@ const N = await imp('new-model.js');
 const EQ = await imp('mep/equipment.js');
 const M = await imp('mep-model.js');
 const F2 = await imp('mep/from2d.js');
+const { renameElement } = await imp('rename-ops.js');
 
 const eng = await IfcModel.create(WebIFC, null);
-await eng.load(new TextEncoder().encode(N.newBuilding({ name: 'V', levels: N.stackLevels(20, 3000, (i) => 'Level ' + (i + 1)), fileName: 'v.ifc', now: new Date('2026-01-01T12:00:00Z') })));
+await eng.load(new TextEncoder().encode(N.newBuilding({ name: 'V', levels: N.stackLevels(40, 3000, (i) => 'Level ' + (i + 1)), fileName: 'v.ifc', now: new Date('2026-01-01T12:00:00Z') })));
 const ed = new IfcEditor(WebIFC, eng);
 const writer = () => new ModelWriter(WebIFC, ed.api, ed.mid);
 const levels = OPS.snapshotModel(ed).levels.map((l) => l.guid);
@@ -201,6 +202,147 @@ await check('a branch drawn in the model on a pipe the drawing moves is counted 
   const p = matched([pipe([[0, -600], [6000, -600]]), still], on);
   assert.equal(p.changes.loose, 1, 'said before building');
   assert.equal(ed.modelChange(F2.buildFrom2d(p, on, 'plan.dxf'), { label: 'build' }).left, 1, 'and as the model then is');
+});
+
+// an air handler's supply to a ceiling diffuser: a duct fixed at both ends, on no level leg as first built
+const unit = { type: 'insert', handle: '4A', x: 0, y: 0, rot: 0, mep: { role: 'equip', uid: 'A1', eq: 'ahu', p: { a: 2400, b: 1200 }, svc: 'SA' } };
+const outlet = { type: 'insert', handle: '4B', x: 8000, y: 3000, rot: 0, mep: { role: 'equip', uid: 'D1', eq: 'diffuser_round', p: { a: 600 }, svc: 'SA' } };
+const fixedTo = (o, ...to) => ({ ...o, mep: { ...o.mep, ends: to } });
+const supply = (path) => [unit, outlet, fixedTo(duct(path, '300'), { eq: 'A1', port: 'air out' }, { eq: 'D1', port: 'neck' }), still];
+// a radiator and the pipe drawn from its flow port
+const known = (o) => ({ ...o, mep: { ...o.mep, uid: 'R1' } });
+const joined = (to, { x = 0, z, more = [] } = {}) => [known(radiator(x, { z })), ...more, fixedTo(pipe([[600, 0], [to, 0]]), { eq: 'R1', port: 'flow' }, null), still];
+const points = (r) => r.points.map((q) => q.map(Math.round));
+const nameOf = (guid) => { const w = writer(); return w.api.GetLine(w.mid, w.byGuid(guid) ?? w.productByGuid(guid), false).Name?.value; };
+
+await check('a duct fixed at both ends keeps its height when the drawing routes it elsewhere', () => {
+  const path = [[1250, 0], [7000, 0], [7000, 1000], [8000, 1000], [8000, 3000]];
+  const fresh = level();
+  build(supply(path), fresh);
+  const on = level();
+  build(supply([[1250, 0], [8000, 0], [8000, 3000]]), on);
+  build(supply(path), on);
+  assert.deepEqual(points(run(on, 'd')), points(run(fresh, 'd')));
+});
+
+await check('a height set in the model stays when the drawing\'s own height is the same as before', () => {
+  const on = level();
+  build([pipe([[0, 0], [6000, 0]], { z: 1200 }), still], on);
+  model(M.changeRun(run(on).guid, { points: [[0, 0, 2400], [6000, 0, 2400]] }));
+  build([pipe([[0, 0], [7000, 0]], { z: 1200 }), still], on);
+  assert.deepEqual(ends(run(on)), [[0, 0, 2400], [7000, 0, 2400]]);
+  build([pipe([[0, 0], [7000, 0]], { z: 1500 }), still], on);
+  assert.deepEqual(ends(run(on)), [[0, 0, 1500], [7000, 0, 1500]], 'a new height in the drawing is taken');
+});
+
+await check('a rise or a drop added in the model is not flattened by a new route: the run is left and counted', () => {
+  // a step, a riser at an end, and a sloped leg drawn to a higher point
+  for (const own of [[[0, 0, 300], [3000, 0, 300], [3000, 0, 1500], [6000, 0, 1500]], [[0, 0, 300], [6000, 0, 300], [6000, 0, 1500]], [[0, 0, 300], [3000, 0, 300], [6000, 0, 1500]]]) {
+    const on = level();
+    build([pipe([[0, 0], [6000, 0]]), still], on);
+    model(M.changeRun(run(on).guid, { points: own }));
+    const p = build([pipe([[0, 0], [7000, 0]]), still], on);
+    assert.deepEqual([p.changes.update, p.changes.held], [0, 1]);
+    assert.deepEqual(points(run(on)), own);
+  }
+});
+
+await check('a run renamed in the model keeps its name; an unnamed one is named for its new size', () => {
+  const on = level();
+  const two = (to, size) => [pipe([[0, 0], [to, 0]], { size }), pipe([[0, 2000], [to, 2000]], { r: '2', size }), still];
+  build(two(6000, 'DN20'), on);
+  model(renameElement(run(on).guid, 'Primary flow'));
+  const was = nameOf(run(on, '2').guid);
+  build(two(7000, 'DN25'), on);
+  assert.equal(nameOf(run(on).guid), 'Primary flow');
+  assert.notEqual(nameOf(run(on, '2').guid), was);
+  ed.undo(); ed.redo();
+  assert.equal(nameOf(run(on).guid), 'Primary flow', 'and after Redo');
+});
+
+await check('equipment replaced by another kind in the model is not placed again, and its pipe stays on it', () => {
+  const on = level();
+  build(joined(5000), on);
+  const guid = equipment(on)[0].guid;
+  model(EQ.changeEquipment(guid, { kind: 'pump', values: {} }));
+  const p = build(joined(6000), on);
+  assert.deepEqual([p.changes.place, p.changes.gone], [0, 0]);
+  assert.deepEqual(equipment(on).map((e) => [e.kind, e.guid]), [['pump', guid]]);
+  assert.equal(run(on).ends[0]?.eq, guid);
+  const q = build(joined(6000, { x: 500 }), on);
+  assert.deepEqual([q.changes.held, equipment(on)[0].kind, equipment(on)[0].x], [1, 'pump', 0], 'moved in the drawing: left, and counted');
+});
+
+await check('a pipe joined by hand to other equipment stays on it when the drawing\'s own is placed again', () => {
+  const on = level();
+  build(joined(5000), on);
+  model(EQ.removeEquipment([equipment(on)[0].guid]));
+  model(EQ.placeEquipment({ storey: on, kind: 'radiator', values: { ...EQ.equipmentDefaults('radiator') }, x: 0, y: 0, z: 150, rot: 0 }));
+  const own = equipment(on)[0].guid;
+  model(M.changeRun(run(on).guid, { ends: [{ eq: own, port: 'flow' }, null] }));
+  build(joined(6000), on);
+  assert.equal(run(on).ends[0]?.eq, own);
+});
+
+await check('a duct shape set in the model is not replaced when the drawing changes its size', () => {
+  const on = level();
+  build([duct([[0, 0], [6000, 0]], '300'), still], on);
+  model(M.changeRun(run(on, 'd').guid, { shape: 'rect', w: 400, h: 150 }));
+  const p = build([duct([[0, 0], [6000, 0]], '350'), still], on);
+  assert.deepEqual([p.changes.update, p.changes.held], [0, 1]);
+  assert.deepEqual([run(on, 'd').shape, run(on, 'd').w, run(on, 'd').h], ['rect', 400, 150]);
+});
+
+await check('instruments and field welds stay where they are when the drawing lengthens the pipe at its start', () => {
+  const on = level();
+  build([pipe([[0, 0], [6000, 0]]), still], on);
+  model(M.changeRun(run(on).guid, { instruments: [{ s: 1500, tag: 'TI-1', kind: 'TI', loc: 'field' }], fieldWelds: [3000] }));
+  build([pipe([[-2000, 0], [6000, 0]]), still], on);
+  const r = run(on), x = (s) => Math.round(r.points[0][0] + s);
+  assert.deepEqual([r.instruments.map((v) => x(v.s)), r.fieldWelds.map(x)], [[1500], [3000]]);
+});
+
+await check('an object copied in the drawing, with the same record id, does not rewire the run joined to the first', () => {
+  const on = level();
+  build(joined(5000), on);
+  model(M.changeRun(run(on).guid, { ends: [null, null], points: [[900, 700, 300], [5000, 700, 300]] }));
+  const copy = { ...known(radiator(0, { y: 4000 })), handle: '2F' };
+  const p = build(joined(5000, { more: [copy] }), on);
+  assert.deepEqual([p.changes.place, p.changes.update], [1, 0]);
+  assert.deepEqual([points(run(on)), run(on).ends], [[[900, 700, 300], [5000, 700, 300]], [null, null]]);
+});
+
+await check('a branch left behind by a run that only follows its moved equipment is counted', () => {
+  const on = level(), low = -260;   // the radiator's flow port is then at the pipe's own height
+  build(joined(6000, { z: low }), on);
+  const port = run(on).points[0];
+  model(M.changeRun(run(on).guid, { points: [port, [2500, port[1], 300], [2500, 1500, 300], [6000, 1500, 300]] }));
+  model(M.placeRun({ ...M.runDefaults('pipe', 'hhw'), storey: on, points: [[-400, 2000, 300], [-400, port[1], 300]] }));
+  const p = matched(joined(6000, { x: 600, z: low }), on);
+  assert.equal(p.changes.held, 0);
+  assert.equal(ed.modelChange(F2.buildFrom2d(p, on, 'plan.dxf'), { label: 'build' }).left, 1);
+});
+
+await check('a maker and a model typed on a piece stay when the drawing moves and resizes it', () => {
+  const on = level(), typed = () => { const w = writer(), s = w.readPset(equipment(on)[0].id, 'CadCraft_Equipment'); return [s.Maker, s.Model]; };
+  build([radiator(0), still], on);
+  model(OPS.op((w) => { w.upsertPset(equipment(on)[0].id, 'CadCraft_Equipment', [['Maker', 'IFCLABEL', 'Acme'], ['Model', 'IFCLABEL', 'R22']]); return { id: null, ids: [] }; }));
+  build([radiator(800, { length: 1400 }), still], on);
+  assert.deepEqual([equipment(on)[0].x, ...typed()], [800, 'Acme', 'R22']);
+});
+
+await check('a damper set in the model stays when the update routes its duct again to follow the equipment', () => {
+  const to = (x, y) => [unit, { ...outlet, x, y }, supply([[1250, 0], [8000, 0], [8000, 3000]])[2], still];   // only the diffuser moves
+  const on = level(), air = () => runs(on).find((r) => r.kind === 'duct');
+  build(to(8000, 3000), on);
+  model(M.changeRun(air().guid, { points: [air().points[0], [8500, -500, air().points[1][2]], air().points[2]] }));
+  model(M.addValve(air().guid, M.runLength(air()) * 0.75, 'damper-volume'));
+  // the revision also draws a second duct with a damper of its own, which does not stand for the lost one
+  const own = duct([[0, 9000], [4000, 9000]], '200');
+  const second = [{ ...own, mep: { ...own.mep, r: 'e' } }, { type: 'insert', handle: '7D', x: 2000, y: 9000, rot: 0, mep: { role: 'sym', sym: 'damper', r: 'e' } }];
+  assert.equal(build([...to(2000, 200), ...second], on).changes.held, 0);
+  assert.equal(runs(on).filter((r) => r.kind === 'duct').flatMap((r) => r.valves).length, 2);
+  assert.deepEqual([equipment(on).find((e) => e.kind === 'diffuser_round').x, air().valves.map((v) => v.kind)], [2000, ['damper-volume']]);
 });
 
 assert.deepEqual(failed, [], failed.length + ' checks failed');
