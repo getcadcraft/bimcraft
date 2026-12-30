@@ -197,6 +197,15 @@ await section('a file saved with shared sets', async () => {
   ok(num(again, 7) === '100003' && num(again, 8) === num(ed, 8), 'saved and reopened: the same numbers', [num(again, 7), num(again, 8)]);
 });
 
+await section('a file whose numbers already differ, with another set still shared', async () => {
+  const text = file(pset(34, 'CadCraft_Record', 'Note', "IFCLABEL('a')") + pset(40, 'CadCraft_ElementNumber', 'Number', "IFCIDENTIFIER('100001')")
+    + pset(42, 'CadCraft_ElementNumber', 'Number', "IFCIDENTIFIER('100002')") + rel(52, [7, 8], 34) + rel(55, [7], 40) + rel(56, [8], 42));
+  const ed = await open(text);
+  ok(same(both(ed, 7, 8), []), 'on open each wall gets its own', both(ed, 7, 8));
+  ok(num(ed, 7) === '100001' && num(ed, 8) === '100002', 'the numbers stay', [num(ed, 7), num(ed, 8)]);
+  ok(!ed.dirty && !ed.changes.length, 'nothing to undo and not marked changed');
+});
+
 await section('a set other programs share between walls', async () => {
   const text = file(pset(30, 'Pset_WallCommon', 'Reference', "IFCIDENTIFIER('W1')") + rel(50, [7, 8], 30));
   const ed = await open(text);

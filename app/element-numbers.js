@@ -83,11 +83,13 @@ export function ensureNumbers(w) {
 }
 
 /** On open: number what has no number, WITHOUT a change: nothing is recorded, so the file is not marked changed and Undo has nothing to take back.
- *  The numbers are in the model in memory and go into the file with the next save. → how many elements were numbered (0 = nothing to do). */
+ *  The numbers are in the model in memory and go into the file with the next save. → how many elements were numbered (0 = nothing to do).
+ *  A copy saved in another element's CadCraft_ sets gets its own here too, also when its number already differs: an edit writes the set
+ *  before ensureNumbers runs. */
 export function numberOnOpen(ed) {
   try {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
-    if (!needsNumbers(w)) return 0;
+    if (!needsNumbers(w) && !w.copiedSets().copies.size) return 0;
     return w.run((x) => ensureNumbers(x)).assigned?.length ?? 0;
   } catch (e) { return 0; }
 }

@@ -366,19 +366,24 @@ export class ModelWriter extends IfcPlacer {
     for (const d of this.defs(id)) { const l = this.api.GetLine(this.mid, d.def, false); if (l && val(l.Name) === name) return { ...d, line: l }; }
     return null;
   }
+  /** The elements after the first in a CadCraft_ set: the copies. → { users: set → the elements that have it, copies } */
+  copiedSets() {
+    this.defs(0);
+    const users = new Map(), copies = new Set();
+    for (const [id, list] of this._defs) for (const { def } of list) { if (typeof def !== 'number') continue; if (!users.has(def)) users.set(def, new Set()); users.get(def).add(id); }
+    for (const [set, who] of users) {
+      if (who.size < 2 || !/^CadCraft_/.test(String(val(this.api.GetLine(this.mid, set, false)?.Name) ?? ''))) continue;
+      for (const id of [...who].sort((a, b) => a - b).slice(1)) copies.add(id);
+    }
+    return { users, copies };
+  }
   /**
    * 0.17.0 and earlier pasted a copy into the original's own relations, and BimCraft writes an element's sets where they are.
    * BimCraft gives no two elements one CadCraft_ set, so every element after the first in such a set is a copy: it gets its
    * own of each set of that kind (isElementSet) it shares. A file with no such set is not written to.
    */
   ownCopiedSets() {
-    this.defs(0);
-    const users = new Map(), copies = new Set();   // set → the elements that have it
-    for (const [id, list] of this._defs) for (const { def } of list) { if (typeof def !== 'number') continue; if (!users.has(def)) users.set(def, new Set()); users.get(def).add(id); }
-    for (const [set, who] of users) {
-      if (who.size < 2 || !/^CadCraft_/.test(String(val(this.api.GetLine(this.mid, set, false)?.Name) ?? ''))) continue;
-      for (const id of [...who].sort((a, b) => a - b).slice(1)) copies.add(id);
-    }
+    const { users, copies } = this.copiedSets();
     if (!copies.size) return;
     this._defs = null;   // relations are rewritten next: read them again, as they are now
     for (const id of [...copies].sort((a, b) => a - b)) {
