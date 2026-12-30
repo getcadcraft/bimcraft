@@ -10,6 +10,7 @@ import { modelTriangles } from './res-views.js';
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { startLevel } from './model-levels.js';
 import { isDraftingId } from './drafting-views.js';   // MW.236
+import { sayOnce } from './dim-alt.js';   // 0.13 MU.2
 import { t } from './i18n.js';
 import { wallsThrough, wallOutlines } from './model-walls.js';
 import { throughLook } from './through-show.js';   // MW.321
@@ -276,6 +277,7 @@ export function mountMuiData(ctx) {
     if (S.kind !== 'rcp') { try { scene.sunShadow = sunShadowsHere(); } catch (e) { scene.sunShadow = null; } }
     scene.full = !!o.full;   // MW.375: a sheet's or a full print's scene: no ghosts
     for (const x of exts) x.scene?.(scene);
+    sayOnce(scene.dims);   // 0.13 MU.2: after every extension has had its say
     uprightScene(scene, scene.turn);   // MW.246: texts of symbols and labels read from the bottom or the right
     // MW.77: Annotations only, per open view and session only (anno-only.js): the model pass faded or out; sheets and exports ask for the full view
     if (!o.full) { const st = annoState(annoKey()); if (st.mode !== 'off') return displayShown(applyAnnoOnly(scene, st), vr); }

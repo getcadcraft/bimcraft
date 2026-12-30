@@ -7,6 +7,7 @@ import { wallGeom, BULGE_MAX } from './model-arcs.js';
 import { ModelWriter } from './model-write.js';
 import { t as tr } from './i18n.js';
 import { UNITS } from './display-units.js';
+import { cleanAlt } from './dim-alt.js';   // 0.13 MU.2
 import { checkRecordVersion, parseRecord, recordError, readRecordPset } from './record-contract.js';
 import { plainPair, pairGeom, validRef } from './wall-dim-refs.js';   // MW.542: grid lines, columns, openings, wall ends
 import { dimContext, unlockRebound } from './wall-dim-holds.js';
@@ -131,6 +132,7 @@ function saveInto(w, input) {
   checkRecordVersion(spec,'dimension');
   const d={version:1,refs:spec.refs,axis:spec.axis || 'aligned',offset:spec.offset ?? 300,view:spec.view}; validateSpec(d);
   if(UNITS.includes(spec.units)) d.units=spec.units;   // 0.13 MU.1: this dimension's own units (none = the drawing's)
+  if(cleanAlt(spec.alt)) d.alt=spec.alt;   // 0.13 MU.2: its own second unit, or none (no alt = the drawing's)
   const st=w.byGuid(spec.level); if(!st) throw new Error(tr('wall.err.dimension_level_is_missing'));
   const host=readWalls(w), r=resolveDimension({...d,storey:st},host,plainPair(d.refs)?null:dimContext(w,st,host));
   if(['unsupported','corrupt'].includes(r.status)) throw recordError('assembly',r.status);
