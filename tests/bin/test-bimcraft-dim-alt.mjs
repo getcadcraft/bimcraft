@@ -206,6 +206,14 @@ const drawn = (mm, pxPerMm) => {
 assert.deepEqual(drawn(3810, 0.1), ['12\'-6" [381 cm]']);
 assert.deepEqual(drawn(610, 0.1), ['2\'-0"'], 'on screen too');
 
+// ---- one figure, never twice (an element's own units can turn the first figure into the second one)
+{
+  const dims = [{ alt: 'cm', text: '381 cm [381 cm]' }, { alt: 'cm', text: '381 cm [381 cm] EQ' }, { alt: 'mm', text: '381 cm [3810 mm]' }, { text: 'EQ' }];
+  DA.sayOnce(dims);
+  assert.deepEqual(dims.map((d) => [d.text, d.alt]), [['381 cm', ''], ['381 cm EQ', ''], ['381 cm [3810 mm]', 'mm'], ['EQ', undefined]]);
+  assert.match(fs.readFileSync(path.join(app, 'mui-data.js'), 'utf8'), /x\.scene\?\.\(scene\);\r?\n\s*sayOnce\(scene\.dims\);/, 'the plan runs it after every extension');
+}
+
 // ---- the two views' own code, run with a stand-in for the page
 const fake = () => new Proxy(function () {}, {
   get: (o, k) => (k === Symbol.toPrimitive ? () => '' : k === Symbol.iterator ? [][Symbol.iterator].bind([]) : k === 'then' ? undefined : k in o ? o[k] : (o[k] = fake())),

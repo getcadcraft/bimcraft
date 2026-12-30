@@ -9,6 +9,7 @@
  *   altOf(rec, drawingAlt, units) → the unit in brackets, or '' (no second unit, or the unit the dimension already shows;
  *                                   `units` = the drawing's units)
  *   withAlt(fmt, alt) → (mm → text)          withoutAlt(text) → the text without its second unit
+ *   sayOnce(dims)     a scene's dimensions: one that reads the same figure twice (12 cm [12 cm]) keeps it once
  *   altStyleVars(alt, fileUnitMm) → the DIMALT… dimension-style variables DWG and DXF carry for that second unit
  */
 import { UNITS, FACTOR, INCH, lenMark, unitMark } from './display-units.js';
@@ -34,6 +35,13 @@ export function altOf(rec, drawingAlt, units) {
 export const withAlt = (fmt, alt) => (UNITS.includes(alt) ? (mm) => fmt(mm) + ' [' + lenMark(mm, alt) + ']' : fmt);
 /** What a view writes where both units do not fit between the extension lines: the first one, as before there was a second. */
 export const withoutAlt = (text) => text.replace(/ \[[^\]]*\]/, '');
+/** For whatever rewrites a dimension's first figure after its second unit is on (an element's own units can turn it into the same one). */
+export function sayOnce(dims) {
+  for (const d of dims || []) {
+    const one = d.alt ? d.text.replace(/^(.*?) \[\1\]/, '$1') : d.text;
+    if (one !== d.text) { d.text = one; d.alt = ''; }
+  }
+}
 
 /** Decimals of each unit, as display-units.js fmtLen writes it, except mm below 10 (feet-inches: 4 = to 1/16"). */
 const DECIMALS = { mm: 0, cm: 2, m: 2, in: 3, ftdec: 2, ftin: 4 };
