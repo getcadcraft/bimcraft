@@ -137,6 +137,20 @@ await section('Copy, Paste in place: the original keeps its number', async () =>
   numbered(ed, 'after Redo');
 });
 
+await section('a property edit of the copy, undone and redone', async () => {
+  const ed = await open(PLAIN);
+  const [copy] = paste(ed, [7]);
+  const d = writer(ed).defNamed(copy, 'Pset_WallCommon');
+  ed.setProperty(copy, { psetId: d.def, propId: d.line.HasProperties[0].value, setName: 'Pset_WallCommon', propName: 'Reference' }, 'edited');
+  const read = (id) => value(ed, id, 'Pset_WallCommon', 'Reference'), last = () => ed.changes[ed.changes.length - 1].id;
+  ok(read(7) === 'W1' && read(copy) === 'edited', 'only the copy changes', [read(7), read(copy)]);
+  ed.undo(); ed.undo();
+  ed.redo(); ed.redo();   // the paste made again gives the copy new sets: the edit goes into those
+  ok(read(7) === 'W1' && read(last()) === 'edited', 'Redo of both', [read(7), read(last())]);
+  ed.undo();
+  ok(read(7) === 'W1' && read(last()) === 'W1', 'and Undo of the edit again', [read(7), read(last())]);
+});
+
 await section('several walls, and a copy of a copy', async () => {
   const ed = await open(PLAIN);
   const [a, b] = paste(ed, [7, 8]);
@@ -224,6 +238,17 @@ for (const [what, copy] of [
     ok(others.length && others.every((x) => !both(d.ed, d.id, x).length), 'no set is shared with the original', others.map((x) => both(d.ed, d.id, x)));
   });
 }
+
+/** The paste gives the two one shape. With sets of its own a wall is drawn again alone, so that shape has to stay. */
+const shaped = (ed, id) => { const r = ed.api.GetLine(ed.mid, id, false).Representation?.value; return !!(r && ed.api.GetLine(ed.mid, r, false)); };
+await section('a drawn wall duplicated, then the copy changed or deleted by a tool', async () => {
+  const changed = await drawn(), [copy] = paste(changed.ed, [changed.id], { dy: 2000 });
+  changed.ed.modelChange(OPS.changeWall(writer(changed.ed).guidOf(copy), { height: 3300 }));
+  ok(shaped(changed.ed, changed.id) && shaped(changed.ed, copy), 'a change of the copy leaves the original its shape');
+  const gone = await drawn(), [other] = paste(gone.ed, [gone.id], { dy: 2000 });
+  writer(gone.ed).run((w) => { w.dropProduct(other); });
+  ok(shaped(gone.ed, gone.id), 'and so does a tool’s delete of the copy');
+});
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

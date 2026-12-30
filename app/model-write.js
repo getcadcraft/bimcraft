@@ -76,6 +76,7 @@ export class ModelWriter extends IfcPlacer {
   /** A journaled change. `fn(this)` writes; its result is returned with the journal. A throw undoes what it wrote. */
   run(fn) {
     this.begin();
+    this._shapeUsers = null;   // shapeHeld: a paste since the last run may have given more elements a shape
     try {
       const r = fn(this) || {};
       const journal = this.journal; this.journal = null;
@@ -251,12 +252,26 @@ export class ModelWriter extends IfcPlacer {
     if (!line) return;
     const cls = String(line.constructor?.name || '').toUpperCase();
     if (KEEP.test(cls)) return;
+    if (cls === 'IFCPRODUCTDEFINITIONSHAPE' && this.shapeHeld(id)) return;
     const kids = namedBy(line);
     this.touch(id);
     deleteLine(this.api, this.mid, id);
     // a colour given to this item (IfcStyledItem points at it, not the other way round) goes with it
     for (const st of this.styledOf(id)) { if (!seen.has(st)) { seen.add(st); this.touch(st); deleteLine(this.api, this.mid, st); } }
     for (const k of kids) this.dropTree(k, seen);
+  }
+  /** A paste gives the copy the SAME shape (ifc-elements.js): true while an element still has this one, so a change or a tool
+   *  delete of the other leaves it. Who has which shape is read once per writer; each is looked at again, as it may have been
+   *  given a new one or deleted since. */
+  shapeHeld(shape) {
+    if (!this._shapeUsers) {
+      this._shapeUsers = new Map();
+      for (const id of ids(this.api, this.mid, 'IFCPRODUCT', true)) {
+        const s = this.api.GetLine(this.mid, id, false)?.Representation?.value;
+        if (s) { if (!this._shapeUsers.has(s)) this._shapeUsers.set(s, []); this._shapeUsers.get(s).push(id); }
+      }
+    }
+    return (this._shapeUsers.get(shape) || []).some((id) => this.api.GetLine(this.mid, id, false)?.Representation?.value === shape);
   }
   /** Of the lines dropTree would delete under these property sets, the ones that have to stay: named by something outside them
    *  (another element's relation, a type's HasPropertySets, another set sharing a property, a unit or an enumeration), and

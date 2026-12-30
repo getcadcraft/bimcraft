@@ -49,7 +49,7 @@ import { followSolidSources } from './cutters-model.js';   // MW.1424
 import { followHosts } from './wall-host.js';   // MW.1653
 import { followJoins } from './joins-model.js';   // MW.1531
 import { pinGuard } from './pin-core.js';
-import { ids, isTextType } from './ifc-util.js';
+import { ids, isTextType, val } from './ifc-util.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
 import { editOption, replayEditing } from './design-option-read.js';   // MW.1407: a step is stamped with the design option it was made in
 import { t } from "./i18n.js";
@@ -350,14 +350,25 @@ export class IfcEditor {
 
   setPropertyRaw(c, value) {
     // After the first edit the property set is the element's own; find the property by name in it.
-    const pset = this.api.GetLine(this.mid, c.ref.psetId, false);
-    for (const h of pset.HasProperties || []) {
+    const psetId = c.ref.fromType ? c.ref.psetId : this.psetNow(c.id, c.ref.psetId, c.setName);
+    const pset = this.api.GetLine(this.mid, psetId, false);
+    for (const h of pset?.HasProperties || []) {
       const p = this.api.GetLine(this.mid, h.value, false);
       if (p && p.Name && p.Name.value === c.propName && (p.NominalValue || c.ref.emptyType || c.ref.choices)) {
-        this.setProperty(c.id, { ...c.ref, propId: h.value }, value === null ? '' : value, { record: false });
+        this.setProperty(c.id, { ...c.ref, psetId, propId: h.value }, value === null ? '' : value, { record: false });
         return;
       }
     }
+  }
+
+  /** The set an undone or redone property edit writes: the recorded one while the element still has it, else its set of
+   *  that name. A Redo that pasted or placed the element again gave it new sets. */
+  psetNow(elementId, psetId, name) {
+    this.index();
+    const holds = (rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId);
+    if ((this.relsByPset.get(psetId) || []).some(holds)) return psetId;
+    for (const [ps, rels] of this.relsByPset) if (typeof ps === 'number' && rels.some(holds) && val(this.api.GetLine(this.mid, ps, false)?.Name) === name) return ps;
+    return psetId;
   }
 
   typedValue(current, raw) {
