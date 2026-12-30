@@ -57,7 +57,8 @@ import { voidWords } from './family-void-words.js';
 import { hull2 } from './family-points.js';   // MW.1735: a loft void seen face on
 import { loftWords } from './family-loft-words.js';
 import { cleanDetail, kindSolids, barSolids, kindSymbol, pivotAt } from './opening-kinds.js';   // 0.14 MW.221: more kinds, glazing bars
-import { cornerAt } from './design-checks.js';   // where a wall joined at an end begins: the refusal and the check agree
+import { cornerAt } from './design-checks.js';   // where a wall joined at an end begins: the Design checks' rule
+import { rivalWalls } from './design-option-read.js';
 
 const IN = 25.4;
 export const DOOR_PSET = 'CadCraft_Door';
@@ -271,10 +272,13 @@ export function fitOffset(wall, width, offset, { gap = 0 } = {}) {
 
 /**
  * The stretch of `wall` clear of the walls joined at its ends, [s0, s1] mm from its start: the ends the Design checks hold a door or
- * window to (design-checks.js cornerAt). Given a sill and a height, only walls standing at those heights count.
+ * window to (design-checks.js cornerAt). Given a sill and a height, only walls standing at those heights count. A wall of a design
+ * option counts only where it is sure to stand with `wall`: the primary option's, or `wall`'s own option's (never a rival's).
  */
 export function clearRun(walls, wall, { sill, height } = {}) {
-  const there = Number.isFinite(sill) && height > 0 ? walls.filter((o) => o.baseOffset < sill + height - 1 && o.baseOffset + o.height > sill + 1) : walls;
+  const own = (o) => o.opt?.[0] === wall.opt?.[0] && o.opt?.[1] === wall.opt?.[1];
+  let there = walls.filter((o) => !rivalWalls(o, wall) && (!o.altOption || own(o)));
+  if (Number.isFinite(sill) && height > 0) there = there.filter((o) => o.baseOffset < sill + height - 1 && o.baseOffset + o.height > sill + 1);
   return [cornerAt(wall, there, 'a'), wall.len - cornerAt(wall, there, 'b')];
 }
 /**

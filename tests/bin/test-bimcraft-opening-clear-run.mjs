@@ -29,7 +29,7 @@ const WebIFC = await imp('ifc/api.js');
 const { IfcModel } = await imp('ifc-model.js');
 const { IfcEditor } = await imp('ifc-edit.js'), OPS = await imp('model-ops.js'), NM = await imp('new-model.js');
 const SH = await imp('wall-shape.js'), EV = await imp('elev-edit.js'), RP = await imp('element-replace.js'), DC = await imp('design-checks.js');
-const MP = await imp('match-props.js'), ES = await imp('elements-size.js');
+const MP = await imp('match-props.js'), ES = await imp('elements-size.js'), DO = await imp('design-options.js');
 
 const boot = async (bytes) => { const eng = await IfcModel.create(WebIFC, null); await eng.load(bytes); return new IfcEditor(WebIFC, eng); };
 let ed;
@@ -167,6 +167,22 @@ ok(!why, 'a window above a 900 high wall at the corner goes in', why);
 let low = null;
 why = refusal(() => { low = place({ wall: by.guid, typeKey: 'win-fixed', offset: 0, width: 900, height: 600, sill: 300 }); });
 ok(!why && near(low.offset, h), 'one beside it stops at its face', why || low?.offset);
+
+console.log('== design options: only a wall sure to stand beside the door takes its end');
+await fresh();
+draw([[0, 0], [3000, 0]]);
+draw([[0, 0], [0, 2000]]);
+ed.modelChange(DO.addSet('Porch', 'Without'));
+ed.modelChange(DO.addOption('Porch', 'With'));
+ed.modelChange(DO.assign([wallFrom([0, 0], [0, 2000]).guid], 'Porch', 'With'));
+const front = wallFrom([0, 0], [3000, 0]);
+let porch = null;
+why = refusal(() => { porch = place({ wall: front.guid, typeKey: 'door-single', offset: 0 }); });
+ok(!why && near(porch.offset, 0), 'a wall of an option that is not the primary one is not in the way', why || porch?.offset);
+ed.modelChange(DO.setPrimary('Porch', 'With'));
+change(porch.guid, { offset: 1000 });
+why = refusal(() => change(porch.guid, { offset: 0 }));
+ok(!why && near(get(porch.guid).offset, h), 'once that option is the primary, the door stops at its wall', why || where(porch.guid));
 
 console.log('== a file that already holds a door reaching into the joining walls');
 await fresh();

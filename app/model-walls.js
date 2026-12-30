@@ -54,7 +54,7 @@ import { starterLod } from './new-policy.js';   // 0.10 DP.1 (bk-defaults-10): t
 import { cornerEnds, parseStyleToken, styleToken } from './walls/joinstyle.js';   // 0.9 WT.5 (walls-join-10): the join style of an L corner, shared with CadCraft plan walls
 import { taperFaces, taperOf, meanThickness, cleanTaper, fixedSideFor, centreShift, layersAtEnds } from './wall-taper.js';   // FX.1069: a wall thicker at one end than the other
 import { add2 as add, cross2 as cross, dist2 as dist, dot2 as dot, scale2 as mul, sub2 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
-import { MEMBER_PSET, peersOf, joinGroups } from './design-option-read.js';   // MW.286
+import { MEMBER_PSET, peersOf, joinGroups, rawSets } from './design-option-read.js';   // MW.286
 import { readHostTie } from './wall-host-read.js';   // MW.1653
 import { wholeStacks, stepGroups } from './wall-stack.js';   // MW.823: stacked walls: a step meets the same step, a plain wall the lowest
 
@@ -517,6 +517,11 @@ export function readWalls(w, storey = null) {
   if (out.some((x) => x.stackMark)) {
     const whole = wholeStacks(out);
     for (const x of out) if (whole.has(x.guid)) { x.stack = x.stackMark; x.joinOff.step = x.stack.k; }
+  }
+  // a wall of a design option that is not the primary one: openings outside that option are not held clear of it (model-openings.js clearRun)
+  if (out.some((x) => x.opt)) {
+    const sets = rawSets(w);
+    for (const x of out) if (x.opt && sets.has(x.opt[0]) && sets.get(x.opt[0]).primary !== x.opt[1]) x.altOption = true;
   }
   // 0.9 FX.60: the joins the file holds. A file with none yet (older, or from another program) has no `joins`: the tools find
   // its joins from the geometry until the first change writes them (syncJoins)

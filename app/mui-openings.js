@@ -51,7 +51,8 @@ export function mountMuiOpenings(ctx) {
     const sill = held ? held.sill : (kind === 'window' ? o.sill : 0) + (w.storey === S.level ? 0 : riseOver(w.storey));
     const clear = fit === null ? null : clearOffset(S.data.walls, w, { offset: fit, width, sill, height: o.height }, { was: held?.wallGuid === w.guid ? held : null, slide: true });
     const face = S.open[kind]?.face || (kind === 'door' ? (best.d >= 0 ? 'left' : 'right') : w.extSide);   // MW.86: a side clicked in the options picture holds until "Follow the pointer"
-    return { wall: w, offset: clear ?? fit ?? offset, face, ok: clear !== null, why: fit === null ? 'model.err.nofit' : 'model.err.clearrun', ends: faceEnds(w, face), s: best.s };
+    const keeps = (at) => clearOffset(S.data.walls, w, { offset: at, width, sill, height: o.height }) !== null;   // a typed distance is kept or refused, not moved
+    return { wall: w, offset: clear ?? fit ?? offset, face, ok: clear !== null, why: fit === null ? 'model.err.nofit' : 'model.err.clearrun', ends: faceEnds(w, face), s: best.s, keeps };
   }
   /** Where the given face of a wall starts and ends along it (its joined outline), mm from the wall's start. */
   function faceEnds(w, face) {
