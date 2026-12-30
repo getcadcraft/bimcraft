@@ -25,7 +25,7 @@ const M = await imp('mep-model.js');
 const F2 = await imp('mep/from2d.js');
 
 const eng = await IfcModel.create(WebIFC, null);
-await eng.load(new TextEncoder().encode(N.newBuilding({ name: 'K', levels: N.stackLevels(5, 3000, (i) => 'Level ' + (i + 1)), fileName: 'k.ifc', now: new Date('2026-01-01T12:00:00Z') })));
+await eng.load(new TextEncoder().encode(N.newBuilding({ name: 'K', levels: N.stackLevels(6, 3000, (i) => 'Level ' + (i + 1)), fileName: 'k.ifc', now: new Date('2026-01-01T12:00:00Z') })));
 const ed = new IfcEditor(WebIFC, eng);
 const writer = () => new ModelWriter(WebIFC, ed.api, ed.mid);
 const levels = OPS.snapshotModel(ed).levels.map((l) => l.guid);
@@ -101,6 +101,16 @@ await check('a drawing\'s valve removed or moved in the model stays so', () => {
   build(line(0, 4500, 1000), levels[3], true);
   build(line(0, 4600, 1200), levels[3], true);
   assert.deepEqual(valves(3), [], 'not brought back');
+});
+
+await check('a drawing that takes out one of two like valves and moves the other keeps the other as it was set', () => {
+  const balls = (...at) => [pipe([[0, 0], [4000, 0]]), ...at.map((x) => trv(x, 'ball'))];
+  build(balls(1000, 3000), levels[5]);
+  model(M.removeValve(run(5).guid, 0));
+  model(M.changeRun(run(5).guid, { valves: run(5).valves.map((v) => ({ ...v, lossK: 7 })) }));
+  build(balls(3200), levels[5], true);
+  assert.deepEqual(valves(5), [['ball', 3200]], 'the one the model still has moves as in the drawing');
+  assert.equal(run(5).valves[0].lossK, 7, 'with the loss set on it');
 });
 
 await check('a run whose new line has no room for the model\'s valves is left as it is', () => {

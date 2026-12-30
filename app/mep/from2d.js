@@ -491,13 +491,16 @@ function mergeValves(was, now, run) {
     const i = byHand.findIndex((v) => v.kind === kind && Math.abs(v.s - s) < 1);
     return { kind, x, y, v: i < 0 ? null : byHand.splice(i, 1)[0] };   // no v: no longer as the drawing put it
   });
-  // which of the drawing's was which: the symbol in the same place, else (the drawing moved it) another of its kind
+  // which of the drawing's was which: the symbol in the same place, else (the drawing moved it) another of its kind: in their order
+  // along the run where as many are left on each side, else the nearest, so that one taken out does not stand for one moved
   const drawn = (run.valves || []).map((v, i) => ({ ...v, at: run.symAt[i] })), before = new Map(), taken = new Set();
-  for (const here of [(o, d) => Math.hypot(o.x - d.at[0], o.y - d.at[1]) < 1, () => true]) {
-    for (const d of drawn) {
-      const o = before.has(d) ? null : old.find((x) => !taken.has(x) && x.kind === d.kind && here(x, d));
-      if (o) { taken.add(o); before.set(d, o); }
-    }
+  const gap = (o, d) => Math.hypot(o.x - d.at[0], o.y - d.at[1]);
+  const pair = (d, o) => { if (o && !before.has(d) && !taken.has(o)) { before.set(d, o); taken.add(o); } };
+  for (const d of drawn) pair(d, old.find((o) => !taken.has(o) && o.kind === d.kind && gap(o, d) < 1));
+  for (const kind of new Set(drawn.map((d) => d.kind))) {
+    const ds = drawn.filter((d) => d.kind === kind && !before.has(d)), os = old.filter((o) => o.kind === kind && !taken.has(o));
+    if (ds.length === os.length) ds.forEach((d, i) => pair(d, os[i]));
+    else ds.flatMap((d) => os.map((o) => [gap(o, d), d, o])).sort((a, b) => a[0] - b[0]).forEach(([, d, o]) => pair(d, o));
   }
   let valves = [];
   for (const v of byHand) {
