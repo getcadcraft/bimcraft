@@ -24,7 +24,8 @@ register('data:text/javascript,' + encodeURIComponent(`const map = ${JSON.string
 export async function resolve(spec, ctx, next) { return Object.hasOwn(map, spec) ? { url: map[spec], shortCircuit: true } : next(spec, ctx); }`), import.meta.url);
 
 const app = (f) => import(pathToFileURL(path.join(APP, f)).href);
-(await app('i18n.js')).init({ strings: JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8')) });
+const EN = JSON.parse(fs.readFileSync(path.join(APP, 'lang/en.json'), 'utf8'));
+(await app('i18n.js')).init({ strings: EN });
 const WebIFC = await app('ifc/api.js');
 const { IfcModel } = await app('ifc-model.js');
 const { IfcEditor } = await app('ifc-edit.js');
@@ -36,6 +37,12 @@ let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra === undefined ? '' : '  → ' + JSON.stringify(extra).slice(0, 400))); } };
 const section = async (title, fn) => { console.log('== ' + title); try { await fn(); } catch (e) { ok(false, title + ' stopped', String(e?.stack || e).split('\n').slice(0, 3).join(' | ')); } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** The references of the saved file to lines it does not have. */
+function missingRefs(ed) {
+  const lines = [...new TextDecoder().decode(ed.save()).matchAll(/^#(\d+)\s*=(.*);\s*$/gm)];
+  const have = new Set(lines.map((m) => m[1]));
+  return lines.flatMap((m) => [...m[2].replace(/'(?:[^']|'')*'/g, "''").matchAll(/#(\d+)/g)].filter((r) => !have.has(r[1])).map((r) => '#' + m[1] + ' → #' + r[1]));
+}
 
 /** A new building with one drawn wall on its one level. */
 async function drawn() {
@@ -100,6 +107,57 @@ await section('two pastes of one copy: each keeps its own GlobalIds', async () =
   const stopped = redoAll(ed);
   ok(!stopped, 'Redo brings all four back', stopped);
   ok(same([wallBy(ed, a)?.fixedHeight, wallBy(ed, b)?.fixedHeight], [3100, 3200]), 'each copy has its own height', walls(ed).map((x) => x.fixedHeight));
+});
+
+await section('cut, pasted back and changed: all undone and redone', async () => {
+  const { ed, wall } = await drawn();
+  const snapshot = ed.snapshot([wall.id]);
+  ed.removeElements([wall.id]);
+  const [back] = paste(ed, snapshot, { keepNumbers: true });
+  ed.modelChange(OPS.changeWall(back, { height: 3100 }));
+  undoAll(ed, 3);
+  const stopped = redoAll(ed);
+  ok(!stopped, 'Redo brings all three back', stopped);
+  ok(walls(ed).length === 1 && wallBy(ed, back)?.fixedHeight === 3100, 'the pasted wall alone, at its new height', walls(ed).map((x) => x.fixedHeight));
+});
+
+// The second paste's snapshot names the property sets and shape of the first copy, and Redo makes those anew.
+await section('a changed copy copied and pasted: Redo takes its sets and shape as they are again', async () => {
+  const { ed, wall } = await drawn();
+  const [a] = paste(ed, ed.snapshot([wall.id]));
+  ed.modelChange(OPS.changeWall(a, { height: 3100 }));
+  const [b] = paste(ed, ed.snapshot([writer(ed).productByGuid(a)]), { dy: 4000 });
+  for (const round of ['first', 'second']) {
+    undoAll(ed, 3);
+    const stopped = redoAll(ed);
+    ok(!stopped, round + ' Redo brings all three back', stopped);
+    ok(same([wallBy(ed, a)?.fixedHeight, wallBy(ed, b)?.fixedHeight], [3100, 3100]), round + ' Redo: both copies, at the new height', walls(ed).map((x) => x.fixedHeight));
+    ok(!missingRefs(ed).length, round + ' Redo: no reference to a missing line', missingRefs(ed).slice(0, 4));
+  }
+});
+
+await section('a wall changed, then copied and pasted: both undone and redone', async () => {
+  const { ed, wall } = await drawn();
+  ed.modelChange(OPS.changeWall(wall.guid, { height: 3000 }));
+  const [a] = paste(ed, ed.snapshot([walls(ed)[0].id]));
+  undoAll(ed, 2);
+  const stopped = redoAll(ed);
+  ok(!stopped && wallBy(ed, a)?.fixedHeight === 3000, 'the copy is back, at the changed height', stopped || walls(ed).map((x) => x.fixedHeight));
+  ok(!missingRefs(ed).length, 'no reference to a missing line', missingRefs(ed).slice(0, 4));
+});
+
+// Nothing to read the sets from: the copy the second paste was made of is cut again before that Redo.
+await section('a copy cut and pasted back: Redo stops at that paste, and the file stays whole', async () => {
+  const { ed, wall } = await drawn();
+  const [a] = paste(ed, ed.snapshot([wall.id]));
+  const id = writer(ed).productByGuid(a), snapshot = ed.snapshot([id]);
+  ed.removeElements([id]);
+  paste(ed, snapshot, { keepNumbers: true });
+  undoAll(ed, 3);
+  const stopped = redoAll(ed);
+  ok(stopped === EN['ifcedit.err.repaste'], 'Redo says why it stops', stopped);
+  ok(ed.undone.length === 1 && walls(ed).length === 1, 'the first paste and the cut are done again', walls(ed).length);
+  ok(!missingRefs(ed).length, 'no reference to a missing line', missingRefs(ed).slice(0, 4));
 });
 
 /** Another program's file: one plain wall, which the element paste copies; Pin names it by GlobalId. */

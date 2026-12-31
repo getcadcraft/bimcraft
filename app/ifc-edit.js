@@ -211,6 +211,29 @@ export class IfcEditor {
     ie.guid = () => (guids[n++] ??= fresh());
     return ie.paste(snap, opts);
   }
+  /** The lines in the model that a paste of `snap` points its copies at: property sets (not the placement's, which is written
+   *  anew), type, material, container, shape, and the placement of a parent that is not copied with them. */
+  linesOf(snap) {
+    const copied = new Set(snap.elements.map((e) => e.plId));
+    return snap.elements.flatMap((e) => [...e.psets.filter((ps) => ps !== e.placementPset?.id), e.type, e.material, e.top ? e.container : null,
+      e.line.Representation?.value, copied.has(e.relTo) ? null : e.relTo]).filter((id) => id && this.api.GetLine(this.mid, id, false));
+  }
+  /** `snap` for a Redo of its paste. A Redo makes lines anew, so the snapshot of a pasted or changed element can name lines that
+   *  are gone (`lines`: those the first paste had): they are then read from the element with the same GlobalId. Without that
+   *  element the paste is not redone, rather than point the copies at lines that are not there. */
+  snapNow(snap, lines) {
+    if (lines.every((id) => this.api.GetLine(this.mid, id, false))) return snap;
+    const w = new ModelWriter(this.W, this.api, this.mid);
+    const now = this.elements().snapshot(snap.elements.map((e) => w.productByGuid(val(e.line.GlobalId))).filter(Boolean));
+    const found = new Map(now.elements.map((e) => [val(e.line.GlobalId), e]));
+    return { ...snap, elements: snap.elements.map((e) => {
+      const x = found.get(val(e.line.GlobalId));
+      if (!x) throw Object.assign(new Error(t('ifcedit.err.repaste')), { userFacing: true });
+      const { plId, relTo, psets, named, type, material, container, placementPset } = x;
+      const line = Object.assign(Object.create(Object.getPrototypeOf(e.line)), e.line, { Representation: x.line.Representation });
+      return { ...e, line, plId, relTo, psets, named, type, material, container, placementPset };   // where it goes stays as copied
+    }) };
+  }
 
   /** Delete elements (with their parts and openings): one change. Refused ones (spatial structure) are listed. */
   removeElements(list, { record = true, label = '' } = {}) {
@@ -238,11 +261,11 @@ export class IfcEditor {
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
-    const guids = [];
+    const guids = [], lines = this.linesOf(snap);
     const r = this.pasteWith(guids, snap, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
-    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids } });
+    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids, lines } });
     return r;
   }
 
@@ -329,7 +352,7 @@ export class IfcEditor {
         const r = this.elements().remove(c.again.ids.map((x) => this.now(x)));
         n = { ...c, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
       } else if (c.kind === 'paste') {
-        const r = this.pasteWith(c.again.guids, c.again.snap, c.again.opts);
+        const r = this.pasteWith(c.again.guids, this.snapNow(c.again.snap, c.again.lines), c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
         c.all.forEach((old, i) => this.moved.set(old, r.all[i]));   // parts and openings too: later changes may name them
         n = { ...c, id: r.ids[0], ids: r.ids, all: r.all, journal: r.journal };
