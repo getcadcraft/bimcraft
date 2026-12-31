@@ -79,6 +79,7 @@ import { drainNetwork, smallestSize, upstreamFirst, MAIN_MIN_DN } from './mep/dr
 import { reslope } from './mep/slope.js';
 import { pinGuard } from './pin-core.js';   // MW.1720
 import { planSlope } from './mep/slope-follow.js';   // MW.618
+import { supportIdsOf } from './mep/run-supports-own.js';   // FX.1406: a run's supports go with it
 // 0.9.1 #1499 / #1493: a person's own pipe specs, more in-line components (butterfly, balancing, control, strainer, dampers), manufacturers' families
 import { specOfMaterial, specStamp, systemSpec, specMaterial, hasFittings, specElbow, specTee, specReducer } from './mep/pipe-specs.js';
 import { syncMepData } from './mep/pipe-specs-model.js';
@@ -1352,7 +1353,7 @@ export function removeRuns(guids) {
     const rs = readRuns(w).filter((r) => guids.includes(r.guid));
     const storeys = new Set(rs.map((r) => r.storey));
     const parts = rs.flatMap((r) => r.parts);
-    if (rs.length) w.dropProduct([...rs.map((r) => r.id), ...parts, ...portsOfParts(w, parts)]);
+    if (rs.length) w.dropProduct([...rs.map((r) => r.id), ...parts, ...portsOfParts(w, parts), ...supportIdsOf(w, rs)]);
     for (const st of storeys) regenMep(w, st);
     return { id: null, ids: [] };
   });
