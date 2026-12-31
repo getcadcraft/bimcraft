@@ -12,7 +12,8 @@
  *   distance(a, b) / ifcDelta(a, b)          metres; the difference in IFC axes [ΔX, ΔY, ΔZ] (viewer is Y up: IFC Y = −z)
  *   fmtLength(m) / fmtArea(m2)               "3.25 m", "1.20 m²"
  */
-import { runEdges, weldIds } from './ifc-vis.js';
+import { runEdges } from './ifc-vis.js';
+import { edgeTable } from './measure-tables.js';
 import { fmtLen, fmtArea as fmtModelArea, getDisplayUnits } from './model-units.js';
 import { cross3 as cross, dot3 as dot, len3 as len, sub3 as sub } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -30,27 +31,15 @@ export function runOf(batch, key) {
 // element, so it is built once per element and the answer is kept per seed triangle. The table is typed arrays (no strings,
 // no array per edge): the first visit to a large element was one long task (2.6 s on that file).
 // Same triangles, same order, same area as before (faceRegionSlow below is the old code, kept for the test).
-const ADJ = new WeakMap();   // batch -> { P, I, runs: Map(run -> { tv, t0, start, other, tris, out: Map(seed|tol -> result) }) }
-function adjacency(batch, r) {
+const ADJ = new WeakMap();   // batch -> { P, I, runs: Map(run -> { tv, start, other, tris, out: Map(seed|tol -> result) }) }
+/** `made`: the element's edgeTable when it was made elsewhere (a Worker, measure-tables.js). */
+export function adjacency(batch, r, made = null) {
   const P = batch.positions, I = batch.indices, E = batch.elems;
   let b = ADJ.get(batch);
   if (!b || b.P !== P || b.I !== I) { b = { P, I, runs: new Map() }; ADJ.set(batch, b); }
   let a = b.runs.get(r);
   if (a) return a;
-  const t0 = E.t0[r], tn = E.tn[r];
-  const { ids: tv, count } = weldIds(P, I, t0, tn);
-  // the triangles on each edge, filed under its lower vertex: start[v] … start[v + 1] hold (higher vertex, triangle), triangles ascending
-  const start = new Int32Array(count + 1);
-  for (let c = 0; c < tn * 3; c++) { const x = tv[c], y = tv[c - (c % 3) + (c + 1) % 3]; if (x !== y) start[(x < y ? x : y) + 1]++; }
-  for (let v = 0; v < count; v++) start[v + 1] += start[v];
-  const next = start.slice(0, count), other = new Int32Array(start[count]), tris = new Int32Array(start[count]);
-  for (let c = 0; c < tn * 3; c++) {
-    const x = tv[c], y = tv[c - (c % 3) + (c + 1) % 3];
-    if (x === y) continue;
-    const at = next[x < y ? x : y]++;
-    other[at] = x < y ? y : x; tris[at] = t0 + ((c / 3) | 0);
-  }
-  a = { tv, t0, start, other, tris, out: new Map() };
+  a = { ...(made || edgeTable(P, I, E.t0[r], E.tn[r])), out: new Map() };
   b.runs.set(r, a);
   return a;
 }
@@ -95,7 +84,7 @@ export function faceRegion(batch, r, seedTri, tolDeg = 1) {
       if (x === y) continue;
       const lo = x < y ? x : y, hi = x < y ? y : x;
       for (let i = start[lo], end = start[lo + 1]; i < end; i++) {
-        const u = tris[i];
+        const u = t0 + tris[i];
         if (other[i] === hi && !seen[u - t0] && flat(u)) { seen[u - t0] = 1; out.push(u); todo.push(u); }
       }
     }

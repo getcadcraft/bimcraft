@@ -28,6 +28,7 @@ Check a clearance, a wall length or the size of a face straight from the model, 
 - Under every distance, its **slope** from the horizontal: degrees, percent and a ratio (1 in n). A pair of points one above the other says "vertical", a level pair 0°.
 - A face's area in square meters, on the face and in the bar.
 - Labels stay on their measurements while you orbit, pan and zoom.
+- The first time the pointer reaches a very detailed element (20,000 triangles or more, such as a scanned surface), its corners and edges are worked out in the background. Until they are ready the label says "face" and the view keeps answering; then the pointer snaps, without being moved. A click does not wait for this: it snaps to the corner or edge as always, though the page may hold for a moment.
 - While you measure, clicks do not pick elements. A section plane or box still cuts the model, and you can measure what it shows, cut faces included.
 
 ## Two faces
