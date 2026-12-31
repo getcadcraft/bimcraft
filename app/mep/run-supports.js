@@ -14,7 +14,7 @@
  *   fixingAt(at, d, surfaces, { radius, reach }) → { kind: 'bracket' | 'hanger' | 'floor', foot, u, gap, host } | { why }
  *       the nearest surface within `reach` mm of the outside of the pipe: square off a wall (bracket), straight up to a ceiling,
  *       slab or roof (hanger), straight down to a slab or roof (floor support). A riser only takes brackets. why: 'none' =
- *       nothing within reach, 'inside' = the pipe is inside a wall or slab there
+ *       nothing within reach, 'inside' = the pipe is inside a wall or slab there, or its outside cuts into one
  *   planSupports(verts, parts, surfaces, { od, insulation, spacing, end, reach }) → { supports: [{ s, at, d, kind, foot, u,
  *       gap, host }], missing: [{ s, why }] }
  * The spacing and the distance from ends are typed by the person: no standard's or maker's table is used, none is suggested, and no
@@ -78,9 +78,9 @@ export function supportStations(verts, parts, { spacing, end }) {
       return best;
     };
     const lo = spans[0][0], hi = spans[spans.length - 1][1], e = Math.min(Math.max(0, end), (hi - lo) / 2);
-    const first = lo + e, last = hi - e, n = Math.ceil((last - first) / gap - 1e-9);
+    const first = lo + e, last = hi - e, n = last - first < CLAMP_W ? 0 : Math.ceil((last - first - 0.1) / gap);   // no room for two clamps: one, in the middle; corners are kept to 0.001 mm, so a hair over is not one support more
     const at = [];
-    for (let i = 0; i <= Math.max(n, 0); i++) at.push(snap(n > 0 ? first + ((last - first) * i) / n : (first + last) / 2));
+    for (let i = 0; i <= n; i++) at.push(snap(n > 0 ? first + ((last - first) * i) / n : (first + last) / 2));
     at.sort((a, b) => a - b);
     const ts = at.filter((t, i) => !i || t - at[i - 1] > 1);
     // a place moved off a valve may leave its neighbours further apart than the spacing: fill where there is straight pipe
@@ -155,12 +155,14 @@ export function fixingAt(at, d, surfaces, { radius, reach }) {
   for (const s of surfaces) if (s.role !== 'ceiling' && inside(s, at)) return { why: 'inside' };
   const riser = Math.abs(d[2]) > 0.7, far = radius + reach, around = [...at.map((x) => x - far), ...at.map((x) => x + far)];
   let best = null;
-  const take = (kind, foot, u, dist, host) => {
-    const gap = dist - radius;
-    if (gap >= -1 && gap <= reach && (!best || gap < best.gap - 0.5)) best = { kind, foot, u, gap: Math.max(0, gap), host };
-  };
   for (const s of surfaces) {
     if (apart(s.box, around)) continue;
+    let own = null, cuts = false;   // cuts: the pipe cuts into this one. It is not fixed to its far side, with the arm through it
+    const take = (kind, foot, u, dist) => {
+      const gap = dist - radius;
+      if (gap < -1) cuts = true;
+      else if (gap <= reach && (!own || gap < own.gap - 0.5)) own = { kind, foot, u, gap: Math.max(0, gap), host: s.id };
+    };
     const T = s.tris;
     for (let i = 0; i + 8 < T.length; i += 9) {
       const a = corner(T, i), b = corner(T, i + 3), c = corner(T, i + 6), m = cross(sub(b, a), sub(c, a)), l = len(m);
@@ -170,14 +172,16 @@ export function fixingAt(at, d, surfaces, { radius, reach }) {
         // a face that stands, roughly beside the run (not the face the run is heading into)
         if (Math.abs(n[2]) > 0.3 || Math.abs(dot(n, d)) > 0.5) continue;
         const h = dot(sub(at, a), n), foot = sub(at, mul(n, h));
-        if (inTri(foot, a, b, c)) take('bracket', foot, mul(n, h > 0 ? -1 : 1), Math.abs(h), s.id);
+        if (inTri(foot, a, b, c)) take('bracket', foot, mul(n, h > 0 ? -1 : 1), Math.abs(h));
       } else {
         if (riser || Math.abs(n[2]) < 0.3) continue;
         const z = a[2] - (n[0] * (at[0] - a[0]) + n[1] * (at[1] - a[1])) / n[2], foot = [at[0], at[1], z], up = z > at[2];
         if (!up && s.role === 'ceiling') continue;   // nothing stands on a ceiling
-        if (inTri(foot, a, b, c)) take(up ? 'hanger' : 'floor', foot, [0, 0, up ? 1 : -1], Math.abs(z - at[2]), s.id);
+        if (inTri(foot, a, b, c)) take(up ? 'hanger' : 'floor', foot, [0, 0, up ? 1 : -1], Math.abs(z - at[2]));
       }
     }
+    if (cuts && s.role !== 'ceiling') return { why: 'inside' };
+    if (own && !cuts && (!best || own.gap < best.gap - 0.5)) best = own;
   }
   return best || { why: 'none' };
 }

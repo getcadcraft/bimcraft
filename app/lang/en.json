@@ -16424,7 +16424,7 @@
   },
   "mep.sup.stale": "The run changed since these were worked out.",
   "mep.sup.at.none": "No wall, floor or ceiling within reach, at {list} along the run.",
-  "mep.sup.at.inside": "The pipe is inside a wall or floor, at {list} along the run.",
+  "mep.sup.at.inside": "The pipe is inside a wall or floor, or cuts into one, at {list} along the run.",
   "mep.sup.basis": "The spacing is yours to give: no code or maker's table is used. Schematic supports; no load is worked out, and beams and other services in the way are not checked.",
   "mep.err.sup.pipe": "Pick a pipe run first.",
   "mep.err.sup.typed": "Type the support spacing and the distance from ends and bends first.",

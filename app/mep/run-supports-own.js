@@ -9,10 +9,14 @@
  *
  *   ownSupports(w) → [{ id, guid, run, ps }]      ps = the values of its set
  *   supportIdsOf(w, runs, own?) → [id]            the supports of these runs (readRuns items)
+ *   shareSupports(w, first, second)               a run cut in two (Split; a unit or a reducer put in it), both { id, guid, verts }: the
+ *       supports along the second part are the second run's from here on, with the figures typed. Only whose they are is written: each stays
+ *       as it is, and both runs' Properties say they are of an earlier shape until they are worked out again
  */
 import { ids } from '../ifc-util.js';
+import { add3 as add, sub3 as sub, scale3 as mul, dot3 as dot, dist3 as dist } from '../geom-vec.js';
 
-export const SUPPORT_PSET = 'CadCraft_BimRunSupport';
+export const SUPPORT_PSET = 'CadCraft_BimRunSupport', RUN_SUPPORTS_PSET = 'CadCraft_BimRunSupportSettings';
 const OTHERS = ['CadCraft_PipeSupport'];
 
 export function ownSupports(w) {
@@ -27,6 +31,26 @@ export function ownSupports(w) {
     out.push({ id, guid, run: String(ps.Run), ps });
   }
   return out;
+}
+
+/** Where a support was put, plan mm in its run's level, or null. */
+export function pointOf(ps) {
+  try { const at = JSON.parse(String(ps.AtMm || '')); return Array.isArray(at) && at.length === 3 && at.every(Number.isFinite) ? at : null; } catch (e) { return null; }
+}
+
+/** How far q is from a path (mm). */
+const offPath = (verts, q) => Math.min(...verts.slice(1).map((b, i) => {
+  const a = verts[i], v = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(q, a), v) / (dot(v, v) || 1)));
+  return dist(q, add(a, mul(v, t)));
+}));
+
+export function shareSupports(w, first, second) {
+  for (const s of ownSupports(w)) {
+    const at = s.run === first.guid && pointOf(s.ps);
+    if (at && offPath(second.verts, at) < offPath(first.verts, at)) w.upsertPset(s.id, SUPPORT_PSET, [['Run', 'IFCLABEL', second.guid]]);
+  }
+  const typed = w.readPset(first.id, RUN_SUPPORTS_PSET);
+  if (typed) w.upsertPset(second.id, RUN_SUPPORTS_PSET, ['SpacingMm', 'EndMm', 'ReachMm'].filter((k) => Number.isFinite(typed[k])).map((k) => [k, 'IFCREAL', typed[k]]));
 }
 
 export function supportIdsOf(w, runs, own = null) {

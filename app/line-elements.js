@@ -328,7 +328,7 @@ export function splitLine(e, s) {
       setRunIn(w, { ...r, ...along(r, 0, s3), ...mark('first'), ...open('first'), points: stored(one, r.slope), ends: [r.ends?.[0] || null, null] });
       const { id, parts, guid: g0, storey: st, ...rest } = r;
       void id; void parts; void g0;
-      const made = placeRunIn(w, { ...rest, ...along(r, s3, len3(V)), ...mark('second'), ...open('second'), storey: w.guidOf(st), points: stored(two, r.slope), ends: [null, r.ends?.[1] || null], guid: w.gid() });
+      const made = placeRunIn(w, { ...rest, ...along(r, s3, len3(V)), ...mark('second'), ...open('second'), storey: w.guidOf(st), points: stored(two, r.slope), ends: [null, r.ends?.[1] || null], guid: w.gid(), cutFrom: guid });
       const after = readRuns(w);
       const newGuid = [...made.made.keys()][0];
       return { id: after.find((x) => x.guid === newGuid)?.parts[0] ?? null, ids: [...(after.find((x) => x.guid === guid)?.parts || []), ...made.ids] };

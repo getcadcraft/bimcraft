@@ -456,7 +456,7 @@ export function mountCatalog(modelUi, K) {
       next = { w, h: r.shape === 'round' ? w : Math.min(r.h, w) };
     }
     const level = A.S.data.levels.find((l) => l.id === r.storey)?.guid || K.levelGuid();
-    const spec = { storey: level, kind: r.kind, system: r.system, ...(r.kind === 'pipe' ? { mat: r.mat, cls: r.cls, size: r.size, slope: r.slope, insulation: r.insulation || 0 } : { shape: r.shape, flex: r.flex, w: r.w, h: r.h, flow: r.flow || 0, slope: r.slope, insulation: r.insulation || 0 }), ...next, ...cut.b };
+    const spec = { storey: level, kind: r.kind, system: r.system, ...(r.kind === 'pipe' ? { mat: r.mat, cls: r.cls, size: r.size, slope: r.slope, insulation: r.insulation || 0, cutFrom: r.guid } : { shape: r.shape, flex: r.flex, w: r.w, h: r.h, flow: r.flow || 0, slope: r.slope, insulation: r.insulation || 0 }), ...next, ...cut.b };
     commit(chainOps([changeRun(r.guid, cut.a), placeRun(spec)]), t('mep.cat.fit.reducer'));
     return true;
   }

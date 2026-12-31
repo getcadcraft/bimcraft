@@ -33,16 +33,15 @@ import { pinGuard } from '../pin-core.js';
 import { rehome } from '../model-relevel.js';
 import { rawSets, membership, hiddenFor } from '../design-option-read.js';
 import { planSupports, supportStations, CLAMP_W, MIN_SPACING, MAX_AT_ONCE } from './run-supports.js';
-import { ownSupports, supportIdsOf, SUPPORT_PSET } from './run-supports-own.js';
+import { ownSupports, supportIdsOf, pointOf, SUPPORT_PSET, RUN_SUPPORTS_PSET } from './run-supports-own.js';
 
-export const RUN_SUPPORTS_PSET = 'CadCraft_BimRunSupportSettings';
+export { RUN_SUPPORTS_PSET };
 const PLATE = 8;
 const OBJECT_TYPE = { bracket: 'Pipe bracket', hanger: 'Pipe hanger', floor: 'Pipe floor support' };   // i18n-ignore: IFC ObjectType
 const TYPE_MARK = 'CadCraft_BimRunSupport ';   // the Description of the types made here: another tool's "Pipe hanger" type is never used
 const refuse = (key, fill) => { throw Object.assign(new Error(key), { key, fill }); };
 const readJson = (s, fallback) => { try { return JSON.parse(String(s || '')) ?? fallback; } catch (e) { return fallback; } };
 const kindOf = (ps) => (OBJECT_TYPE[ps.Kind] ? String(ps.Kind) : 'bracket');
-const pointOf = (ps) => { const at = readJson(ps.AtMm, null); return Array.isArray(at) && at.length === 3 && at.every(Number.isFinite) ? at : null; };
 const nameOf = (kind, label, system) => tr('mep.sup.kind.' + kind) + ' ' + label + ' ' + systemLabel('pipe', system);
 const levelPlace = (w, storey) => w.api.GetLine(w.mid, storey, false)?.ObjectPlacement?.value;
 

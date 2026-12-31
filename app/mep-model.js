@@ -79,7 +79,7 @@ import { drainNetwork, smallestSize, upstreamFirst, MAIN_MIN_DN } from './mep/dr
 import { reslope } from './mep/slope.js';
 import { pinGuard } from './pin-core.js';   // MW.1720
 import { planSlope } from './mep/slope-follow.js';   // MW.618
-import { supportIdsOf } from './mep/run-supports-own.js';   // FX.1406: a run's supports go with it
+import { supportIdsOf, shareSupports } from './mep/run-supports-own.js';   // FX.1406: a run's supports go with it
 // 0.9.1 #1499 / #1493: a person's own pipe specs, more in-line components (butterfly, balancing, control, strainer, dampers), manufacturers' families
 import { specOfMaterial, specStamp, systemSpec, specMaterial, hasFittings, specElbow, specTee, specReducer } from './mep/pipe-specs.js';
 import { syncMepData } from './mep/pipe-specs-model.js';
@@ -1268,7 +1268,8 @@ export function placeRun(spec) {
   const s = { ...spec, points: spec.points.map((q) => [q[0], q[1], q[2] || 0]), valves: (spec.valves || []).slice() };
   return op((w) => placeRunIn(w, s));
 }
-/** The writer-level body of placeRun (FX.883: Scan to BIM draws its runs inside its own model.write). */
+/** The writer-level body of placeRun (FX.883: Scan to BIM draws its runs inside its own model.write). `cutFrom`: the run this one was cut off, already
+ *  shortened: it takes the supports along it (FX.1406). */
 export function placeRunIn(w, spec) {
   const s = { ...spec, points: spec.points.map((q) => [q[0], q[1], q[2] || 0]), valves: (spec.valves || []).slice() };
     const storey = w.byGuid(s.storey);
@@ -1276,7 +1277,8 @@ export function placeRunIn(w, spec) {
     const id = makeRunElement(w, storey, s);
     const g = s.guid;
     regenMep(w, storey);
-    const r = readRuns(w).find((x) => x.guid === g);
+    const now = readRuns(w), r = now.find((x) => x.guid === g), from = s.cutFrom && now.find((x) => x.guid === s.cutFrom);
+    if (r && from) shareSupports(w, { ...from, verts: runVertices(from) }, { ...r, verts: runVertices(r) });
     return { id: r?.parts[0] ?? id, ids: r?.parts || [id], made: new Map([[g, id]]) };
 }
 export function changeRun(guid, ch) {

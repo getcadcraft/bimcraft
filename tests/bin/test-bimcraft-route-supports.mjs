@@ -38,6 +38,8 @@ const B = await imp('relevel-branch.js');
 const OPT = await imp('design-options.js');
 const { toPlanOf } = await imp('mep/autoroute.js');
 const { elementsOf, clashes } = await imp('clash.js');
+const LE = await imp('line-elements.js');
+const PI = await imp('mep/place-inline.js');
 
 let pass = 0, fail = 0;
 const ok = (c, m, detail = '') => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (detail ? ' (' + detail + ')' : '')); } };
@@ -62,6 +64,11 @@ ok(st.length === 1 && near(st[0].s, 100), 'a leg shorter than the two end distan
 ok(S.supportStations([[0, 0, 0], [20, 0, 0]], [seg([0, 0, 0], [20, 0, 0])], { spacing: 2000, end: 150 }).length === 0, 'a leg with no room for a clamp takes none');
 st = S.supportStations([[0, 0, 0], [1000, 0, 0], [2000, 0, 0]], [seg([0, 0, 0], [1000, 0, 0]), seg([1000, 0, 0], [2000, 0, 0])], { spacing: 5000, end: 150 });
 ok(st.length === 2 && near(st[1].s, 1850), 'corners in one line are one leg', list(at(st)));
+const slant = [7071.068, 7071.068, 0];   // 10 m at 45°, its corner kept to 0.001 mm: 10000.0002 mm
+st = S.supportStations([[0, 0, 0], slant], [seg([0, 0, 0], slant)], { spacing: 5000, end: 0 });
+ok(st.length === 3 && near(st[1].s, 5000), '10 m at 45° at 5 m: three, not one more for a rounded corner', list(at(st)));
+st = S.supportStations([[0, 0, 0], [310, 0, 0]], [seg([0, 0, 0], [310, 0, 0])], { spacing: 2000, end: 150 });
+ok(st.length === 1 && near(st[0].s, 155), 'no room for two clamps side by side: one, in the middle', list(at(st)));
 
 console.log('== what each is fixed to');
 /** A box as a closed surface (12 triangles), turned `deg` about the Z axis. */
@@ -89,6 +96,8 @@ f = S.fixingAt([3000, 2000, 2000], X, [...room, ceil], { radius: 25, reach: 1000
 ok(f.kind === 'hanger' && f.host === 4, 'a ceiling under the slab is the nearer: the hanger goes to it', JSON.stringify(f));
 ok(S.fixingAt([3000, 2000, 2600], X, [...room, ceil], { radius: 25, reach: 1000 }).host === 3, 'above a suspended ceiling nothing stands on the ceiling: the hanger goes to the slab');
 ok(S.fixingAt([3000, 0, 1500], X, room, { radius: 25, reach: 1000 }).why === 'inside', 'a pipe inside a wall there: listed, not fixed');
+ok(S.fixingAt([3000, 110, 1500], X, room, { radius: 25, reach: 1000 }).why === 'inside' && S.fixingAt([3000, 2000, 10], X, room, { radius: 25, reach: 1000 }).why === 'inside', 'a pipe that cuts into a wall or floor: listed, not fixed to its far side');
+ok(S.fixingAt([3000, 124.5, 1500], X, room, { radius: 25, reach: 1000 }).kind === 'bracket' && S.fixingAt([3000, 2000, 2390], X, [...room, ceil], { radius: 25, reach: 1000 }).host === 3, 'one that touches it is fixed; one through a suspended ceiling hangs from the slab');
 ok(S.fixingAt([3000, 2000, 300], [0, 0, 1], room, { radius: 25, reach: 1000 }).why === 'none', 'a riser takes no floor support or hanger');
 ok(S.fixingAt([3000, 500, 1500], [0, 0, 1], room, { radius: 25, reach: 1000 }).kind === 'bracket', 'a riser beside a wall takes a bracket');
 ok(S.fixingAt([3000, 400, 1500], [0, 1, 0], room, { radius: 25, reach: 1000 }).why === 'none', 'the wall a run heads into is not one to bracket it from');
@@ -328,6 +337,31 @@ console.log('== a run moved to another level');
   ok(now.length === was.length && now.every((s) => s.storey === up && !s.moved) && now.map((s) => s.guid).sort().join() === was.map((s) => s.guid).sort().join() && !stateOf(branch).stale, 'worked out again: the same supports, on the other level', JSON.stringify(now.map((s) => [s.storey, s.moved])));
   const w = W(), holds = [...ed.api.GetLineIDsWithType(ed.mid, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE)].map((i) => w.api.GetLine(w.mid, i, false)).filter(Boolean);
   ok(now.every((s) => holds.filter((r) => r.RelatedElements.some((h) => h.value === s.id)).length === 1), 'each contained in one level only');
+}
+
+console.log('== a run cut in two');
+{
+  const long = pipe([[500, 350, 700], [5500, 350, 700]]), surf = await load2();
+  change(SM.placeSupports({ runs: [long], settings: { spacing: 900, end: 150, reach: 400 }, surfacesOf: surf }));
+  const all = supports(long), last = all[all.length - 1], was = all.map((s) => s.guid).sort().join();
+  change(OPS.op((w) => { w.upsertPset(last.id, 'Site notes', [['Checked', 'IFCLABEL', 'yes']]); return { id: last.id, ids: [last.id] }; }));
+  change(LE.splitLine(LE.readLineElements(W(), run(long).storey).find((x) => x.guid === long), 2000));
+  const rest = M.readRuns(W()).find((r) => r.guid !== long && near(r.points[0][0], 2500) && near(r.points[0][2], 700)).guid;
+  const one = supports(long), two = supports(rest);
+  ok(all.length === 7 && one.length === 3 && two.length === 4 && one.every((s) => s.at[0] < 2500) && two.every((s) => s.at[0] > 2500) && [...one, ...two].map((s) => s.guid).sort().join() === was, 'split: each part has the supports along it, the same elements', one.length + ' ' + two.length);
+  ok(stateOf(long).stale && stateOf(rest).stale && stateOf(rest).spacing === 900 && stateOf(rest).end === 150 && stateOf(rest).reach === 400, 'both say the run changed, and the figures typed are there for both', JSON.stringify(stateOf(rest)));
+  change(M.removeRuns([long]));
+  ok(supports(long).length === 0 && supports(rest).length === 4 && W().readPset(W().productByGuid(last.guid), 'Site notes')?.Checked === 'yes', 'the first part deleted: the second keeps its supports and what a person added');
+  ed.undo(); ed.undo();
+  ok(!run(rest) && supports(long).map((s) => s.guid).sort().join() === was, 'undo: all of them are the one run\'s again');
+  ed.redo();
+  change(SM.placeSupports({ runs: [long, rest], surfacesOf: surf }));
+  ok(!stateOf(long).stale && !stateOf(rest).stale && supports(long).length === 3 && supports(rest).some((s) => s.guid === last.guid), 'worked out again: each part its own');
+  const unit = PI.inlineOnRun(W(), { run: rest, s: 1500, kind: 'pump' });
+  const n = supports(rest).length;
+  change(unit.op);
+  const [p1, p2] = unit.runs.map((g) => supports(g));
+  ok(p1.length > 0 && p2.length > 0 && p1.length + p2.length === n && Math.max(...p1.map((s) => s.at[0])) < Math.min(...p2.map((s) => s.at[0])), 'a pump put in a run: the same', p1.length + ' ' + p2.length);
 }
 
 console.log('== clear of the pipe it holds, and design options');
