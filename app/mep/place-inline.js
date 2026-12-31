@@ -221,7 +221,7 @@ export function inlineOnRun(w, { run: guid, s, kind, values = {}, flip = false, 
   const ops = chainOps([
     placeEquipment({ guid: unit, storey, ...plan.unit, tag, ...(name ? { name } : {}) }),
     changeRun(guid, a),
-    placeRun({ ...def, ...b, guid: second, storey }),
+    placeRun({ ...def, ...b, guid: second, storey, cutFrom: guid }),
   ]);
   return { op: ops, unit, runs: [guid, second], plan };
 }

@@ -3,7 +3,7 @@ title: Pipes and ducts
 summary: Draw pipe and duct runs on the plan by their center lines; the elbows, tees, reducers and transitions are made for you, the runs belong to systems with connected ports in the IFC file, and they show in plans, schedules and the takeoff.
 section: tasks
 order: 36
-keywords: cable tray, cable trays, tray, 45 degrees, diagonal pipe, straight runs, turns, two 45 elbows, double tee, double wye, sanitary cross, cross, back to back, double sanitary tee, double fixture fitting, flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
+keywords: pipe support, supports, hanger, bracket, floor support, clamp, support spacing, cable tray, cable trays, tray, 45 degrees, diagonal pipe, straight runs, turns, two 45 elbows, double tee, double wye, sanitary cross, cross, back to back, double sanitary tee, double fixture fitting, flexible duct length, radiator valve, trv, lockshield, flexible duct, flex duct, round duct, duct type, pipe, pipes, piping, plumbing, duct, ducts, ductwork, hvac, mep, mechanical, elbow, tee, reducer, transition, fitting, fittings, valve, valves, gate valve, ball valve, globe valve, check valve, riser, slope, drain, sanitary, storm, vent, cold water, hot water, chilled water, heating, gas, fire protection, supply air, return air, exhaust, system, systems, port, ports, connector, connectors, fixture, fixtures, plumbing fixture, basin, sink, toilet, water closet, lavatory, kitchen sink, shower, laundry tub, fixture units, uhc, dfu, size the drains, drain sizing, building drain, branch, ramal, coletor, airflow, cfm, friction, equal friction, sizing, schedule, takeoff, nbr, nbr 5648, nbr 5688, nbr 8160, pvc soldável, esgoto, dn
 ---
 
 ## What you'll do
@@ -220,6 +220,28 @@ Pick any part of a run, in the plan or the 3D view (a drain pipe whose end stops
 
 Each change is one step of {{ui:Undo}}. {{key:Delete}} removes the whole run.
 
+## Supports along a pipe run
+
+Pick a pipe run. Under **Supports** in Properties, type:
+
+- **Support spacing**: the furthest one support may be from the next, along the pipe. It starts empty: take it from the code or the pipe maker's data you work to.
+- **From ends and bends**: how far in from each end of a straight leg a support goes, so there is one near each end of the run and on each side of a bend. It starts empty too.
+- **Reach to a surface**: the furthest a support may stretch, measured from the outside of the pipe or its insulation. Change it if 1 m (3 ft) is not right for you.
+
+Then click {{ui:Place supports}}. Each support goes to the nearest surface within reach: a **pipe bracket** square off a wall, a **pipe hanger** up to a ceiling, slab or roof, or a **floor support** down to a slab or roof. A riser takes brackets only. No support is put on a valve or a fitting, so the pipe on each side of one may be further apart than your spacing where there is no straight pipe between. Where nothing is within reach, or the pipe is inside a wall or floor or cuts into one, no support is made and Properties lists the distances along the run.
+
+**After a change.** Supports do not follow the run or the building by themselves. When the run has changed, Properties says so; when only the building has, it does not. Click {{ui:Work out again}}, or the button below it to do every run that has supports. Supports that are still needed keep their element, number and any properties you added, and take their new place. One you moved by hand goes back to its worked-out place, one you deleted is made again, and those no longer needed are deleted. A [pinned](topic:move-align-distribute#pin-and-unpin) support stops a change that would move or delete it.
+
+Each of these is one step of {{ui:Undo}}, and so is {{ui:Remove supports}}. Deleting a run takes its supports with it. When a run is split, or a pump or a reducer is put in it, each part keeps the supports along it. A run copied to another level does not take them along, and one moved there leaves them where they were until you click {{ui:Work out again}}.
+
+**Schedule, takeoff and IFC.** The {{ui:Schedules}} panel counts them under **Pipe supports** (by system, kind and pipe size) and the takeoff counts the same ones. The IFC file holds each as an IfcDiscreteAccessory with its own property set, CadCraft_BimRunSupport.
+
+BimCraft only reads, changes and deletes the supports it placed itself. Supports from an add-on or another program, and copies you paste, are ordinary elements: they are not counted here and stay as they are.
+
+:::note
+The supports are schematic: a clamp, a rod or arm and a plate. No load or span is worked out and no standard's or maker's table is used. Whether a wall or ceiling can carry the pipe is for you to check. Only the walls, floors, roofs and ceilings of the open model are used (not those of a linked model), also those marked to be demolished; one in a [design option](topic:design-options) that is not in force is left out. Beams, columns and other services in the way of a rod are not checked.
+:::
+
 ## Straight runs and turns of a pipe system
 
 In the lab build, 0.16. Open the Systems browser ({{ui:Systems}}). A pipe system's row has two lists:
@@ -241,7 +263,7 @@ A pipe you draw by hand may run at any angle. When a level leg is more than 1 de
 
 ## Schedules and the takeoff
 
-The {{ui:Schedules}} panel adds **Pipes** (by system, material and size, with their lengths), **Ducts** (by system, shape and size, with lengths and the outside surface area) and **Fittings and valves** (by kind and size, counted). Click a row to pick what it lists; {{ui:Download CSV}} downloads it.
+The {{ui:Schedules}} panel adds **Pipes** (by system, material and size, with their lengths), **Ducts** (by system, shape and size, with lengths and the outside surface area), **Fittings and valves** (by kind and size, counted) and **Pipe supports**. Click a row to pick what it lists; {{ui:Download CSV}} downloads it.
 
 {{ui:Takeoff}} takes the runs along to TakeoffCraft: pipe and duct by size as runs drawn on the plan (sloped drains measured along their slope), fittings and valves counted where they are: see [Send the model's quantities to TakeoffCraft](topic:takeoff). Risers are left out of that sheet, because a plan cannot measure them; the Pipes schedule has their length.
 

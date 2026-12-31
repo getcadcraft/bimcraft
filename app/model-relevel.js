@@ -56,7 +56,7 @@ function recontain(w, id, storey) {
   w.contain(id, storey);
 }
 /** Placement relative to the new storey, the same local x, y, z (the caller writes the z it wants after); containment follows. */
-function rehome(w, id, toStorey) {
+export function rehome(w, id, toStorey) {
   const lp = w.api.GetLine(w.mid, id, false).ObjectPlacement?.value, to = w.api.GetLine(w.mid, toStorey, false)?.ObjectPlacement?.value;
   if (!lp || !to) return false;
   const pl = w.touch(lp); pl.PlacementRelTo = w.H(to); w.write(pl);
