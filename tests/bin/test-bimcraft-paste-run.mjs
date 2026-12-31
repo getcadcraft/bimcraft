@@ -150,6 +150,11 @@ await section('two runs that meet are pasted together and meet again', async () 
   ok(same(B.partsOf(a), B.partsOf(main)) && B.partsOf(a).length === 3 && same(B.partsOf(b), B.partsOf(branch)), 'the copy has its tee', B.partsOf(a));
   const [one] = B.paste(B.copy(branch), { dx: 1000, dy: 20000 });
   ok(B.run(one).parts.length === 1, 'the branch pasted alone is a pipe', B.partsOf(one));
+  const was = canon(B.ed), def = B.run(main), [on] = B.paste(B.copy(branch), { dx: 1000, dy: 0 });
+  ok(near(B.run(on).points, [[4000, 2000, 2700], [4000, 0, 2700]]) && B.partsOf(main).length === 5 && same(B.run(main).points, def.points), 'pasted onto the main it joins it with a tee, as a branch drawn there', B.partsOf(main));
+  B.ed.undo();
+  ok(same(canon(B.ed), was), 'Undo: the main has its one tee again', diff(canon(B.ed), was));
+  B.ed.redo();
   const before = canon(B.ed);
   while (B.ed.changes.length) B.ed.undo();
   ok(redoAll(B.ed) === '' && same(canon(B.ed), before), 'everything undone and redone: the same file', diff(canon(B.ed), before));

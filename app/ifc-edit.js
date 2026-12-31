@@ -48,10 +48,10 @@ import { IfcElements } from './ifc-elements.js';
 import { ModelWriter, atomic } from './model-write.js';
 import { followSolidSources } from './cutters-model.js';   // MW.1424
 import { followHosts } from './wall-host.js';   // MW.1653
+import { readCopied, withoutParts, pasteRuns } from './mep/run-paste.js';
 import { followJoins } from './joins-model.js';   // MW.1531
 import { pinGuard } from './pin-core.js';
 import { ids, isTextType, val } from './ifc-util.js';
-import { readCopied, withoutParts, pasteRuns } from './mep/run-paste.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
 import { editOption, replayEditing } from './design-option-read.js';   // MW.1407: a step is stamped with the design option it was made in
 import { t } from "./i18n.js";
@@ -226,7 +226,7 @@ export class IfcEditor {
     }
   }
   /** The lines in the model that a paste of `snap` points its copies at: property sets (not the placement's, which is written
-   *  anew), type, material, container, shape, and the placement of a parent that is not copied with them. */
+   *  anew), type, material, container, shape, and the placement of a parent that is not copied with them. `gone`: also those not in the model. */
   linesOf(snap, { gone = false } = {}) {
     const copied = new Set(snap.elements.map((e) => e.plId));
     return snap.elements.flatMap((e) => [...e.psets.filter((ps) => ps !== e.placementPset?.id), e.type, e.material, e.top ? e.container : null,
@@ -234,7 +234,7 @@ export class IfcEditor {
   }
   /** `snap` for a Redo of its paste. A Redo makes lines anew, so the snapshot of a pasted or changed element can name lines that
    *  are gone (`lines`: those the first paste had): they are then read from the element with the same GlobalId. Without that
-   *  element the paste is not redone, rather than point the copies at lines that are not there. */
+   *  element the paste is not redone (`why`: what is said), rather than point the copies at lines that are not there. */
   snapNow(snap, lines, why = 'ifcedit.err.repaste') {
     if (lines.every((id) => this.api.GetLine(this.mid, id, false))) return snap;
     const w = new ModelWriter(this.W, this.api, this.mid);
