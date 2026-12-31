@@ -237,6 +237,7 @@ export function mountMuiWalls(mc) {
       const [e0, e1] = h.ends, nearStart = h.s < (e0 + e1) / 2;
       const offset = nearStart ? e0 + d : e1 - d - o.width, fit = fitOffset(h.wall, o.width, offset);
       if (fit === null || Math.abs(fit - offset) > 0.5) { host.status(t('model.err.nofit'), true); return false; }
+      if (!h.keeps(fit)) { host.status(t('model.err.clearrun'), true); return false; }
       mc.placeHere({ ...h, offset: fit, ok: true }, S.tool);
       return true;
     }

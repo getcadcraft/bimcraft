@@ -115,7 +115,7 @@ export function changeFor(src, t, ticks, levels) {
   return Object.keys(ch).length ? ch : null;
 }
 
-const FITS = new Set(['model.err.nofit', 'model.err.tootall', 'model.err.small']);
+const FITS = new Set(['model.err.nofit', 'model.err.clearrun', 'model.err.tootall', 'model.err.small']);
 
 export function matchOp(src, guids, ticks) {
   const want = [...new Set(guids)].filter((g) => g !== src.guid), tk = { ...ticks };
@@ -156,7 +156,7 @@ export function matchOp(src, guids, ticks) {
         if (!ch) { out.same++; continue; }
         pinGuard(w, t.id);
         // updateOpening refuses before it writes anything, so one that does not fit is left as it was
-        try { for (const h of updateOpening(w, g, ch).walls) hosts.add(h); } catch (e) { if (!FITS.has(e.key)) throw e; out.nofit++; continue; }
+        try { for (const h of updateOpening(w, g, ch, { clear: true }).walls) hosts.add(h); } catch (e) { if (!FITS.has(e.key)) throw e; out.nofit++; continue; }
         done(t.id);
       }
       if (hosts.size) afterOpeningsFor(w, [...hosts]);

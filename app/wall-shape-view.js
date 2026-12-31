@@ -120,16 +120,17 @@ export function openingRect(face, wall, o) {
   const xa = face.xOf(o.offset), xb = face.xOf(o.offset + o.width), z0 = o.sill - (wall.baseOffset || 0);
   return { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: face.yOf(z0), y1: face.yOf(z0 + o.height) };
 }
-/** A rectangle dragged on the wall's face (two view points) as a wall opening: snapped to 10 mm, kept on the wall, at least 50 × 50. */
-export function openingFromRect(face, wall, p, q) {
+/** A rectangle dragged on the wall's face (two view points) as a wall opening: snapped to 10 mm, kept on the wall, at least 50 × 50.
+ *  `run` [from, to] mm along the wall: the stretch it is kept in (clear of the walls joined at the ends, model-openings.js clearRun). */
+export function openingFromRect(face, wall, p, q, run = [0, wall.len]) {
   let s0 = face.sOf(p[0]), s1 = face.sOf(q[0]);
   if (s0 > s1) [s0, s1] = [s1, s0];
-  s0 = Math.max(0, R10(s0)); s1 = Math.min(wall.len, R10(s1));
+  s0 = Math.max(run[0], R10(s0)); s1 = Math.min(run[1], R10(s1));
   const z0 = Math.max(0, R10(face.zOf(Math.min(p[1], q[1])))), z1 = R10(face.zOf(Math.max(p[1], q[1])));
   return { wall: wall.guid, offset: s0, width: Math.max(50, s1 - s0), sill: (wall.baseOffset || 0) + z0, height: Math.max(50, z1 - z0) };
 }
 /** An opening after a grip drag: `handle` 'move' (by p − from) or a side / corner named in the view (n = up, e = the view's right). */
-export function dragOpening(face, wall, o, handle, p, from = p) {
+export function dragOpening(face, wall, o, handle, p, from = p, run = [0, wall.len]) {
   const r = openingRect(face, wall, o);
   if (handle === 'move') { const dx = p[0] - from[0], dy = p[1] - from[1]; r.x0 += dx; r.x1 += dx; r.y0 += dy; r.y1 += dy; }
   else {
@@ -140,9 +141,9 @@ export function dragOpening(face, wall, o, handle, p, from = p) {
   }
   if (handle === 'move') {   // a move keeps the size: only the place is snapped
     const s = R10(Math.min(face.sOf(r.x0), face.sOf(r.x1))), z = R10(face.zOf(r.y0));
-    return { offset: Math.max(0, Math.min(wall.len - o.width, s)), width: o.width, sill: (wall.baseOffset || 0) + Math.max(0, z), height: o.height };
+    return { offset: Math.max(run[0], Math.min(run[1] - o.width, s)), width: o.width, sill: (wall.baseOffset || 0) + Math.max(0, z), height: o.height };
   }
-  const n = openingFromRect(face, wall, [r.x0, r.y0], [r.x1, r.y1]);
+  const n = openingFromRect(face, wall, [r.x0, r.y0], [r.x1, r.y1], run);
   return { offset: n.offset, width: n.width, sill: n.sill, height: n.height };
 }
 
