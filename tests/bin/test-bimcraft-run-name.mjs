@@ -146,6 +146,28 @@ await section('usual names of an earlier time are still followed', async () => {
   M.SYSTEM_LOOK.clear();
 });
 
+await section('a duct name follows where the stored duct differs from the name', async () => {
+  const A = await model();
+  const flex = A.draw({ kind: 'duct', system: 'supply', shape: 'round', flex: true, w: 200, h: 200 });
+  A.go(M.changeRun(flex, { shape: 'round', flex: false }));   // Properties › Shape: Flexible to Round
+  A.go(M.changeRun(flex, { shape: 'rect', flex: false, w: 300, h: 150 }));
+  ok(A.name(flex) === 'Duct run 300×150 Supply air', 'a flexible duct set to round, then to rectangular', A.name(flex));
+  // the same building in feet: 17.5" is 444.5 mm, kept as 1.458333 ft = 444.4998 mm
+  const mm = 'IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);', ifc = new TextDecoder().decode((await model()).ed.save());
+  const line = ifc.split('\n').find((x) => x.includes(mm)), id = line?.match(/#(\d+)/)[1];
+  const feet = ifc.replace(line, [`#900001=${mm}`, '#900002=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);', '#900003=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(304.8),#900001);',
+    `#${id}=IFCCONVERSIONBASEDUNIT(#900002,.LENGTHUNIT.,'FOOT',#900003);`].join('\n'));
+  const B = await model(new TextEncoder().encode(feet));
+  const g = B.draw({ kind: 'duct', system: 'supply', shape: 'rect', w: 444.5, h: 200 });
+  ok(B.writer().unitMm === 304.8 && B.name(g) === 'Duct run 445×200 Supply air' && B.run(g).w < 444.5, 'a 17.5" duct in a file in feet', [B.writer().unitMm, B.name(g), B.run(g).w]);
+  B.go(M.changeRun(g, { w: 500 }));
+  ok(B.name(g) === 'Duct run 500×200 Supply air', 'its name follows a new size', B.name(g));
+  B.type(g, 'Duct run 445×200 Supply air, east');
+  B.go(M.changeRun(g, { w: 444.5 }));
+  B.go(M.changeRun(g, { w: 600 }));
+  ok(B.name(g) === 'Duct run 445×200 Supply air, east', 'a typed name still stays', B.name(g));
+});
+
 await section('an emptied name is given again', async () => {
   const B = await model(), g = B.pipe();
   B.type(g, '');

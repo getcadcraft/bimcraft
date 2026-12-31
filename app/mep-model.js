@@ -1346,10 +1346,12 @@ export const moveRunHeight = (guid, dz) => moveRunBy(guid, [0, 0, dz]);
 export function setRunIn(w, r, was = r) { writeDef(w, r.id, r); relabel(w, r.id, r, was); return r.id; }
 const runName = (word, r, system) => tr(word) + ' ' + (sectionOf(r)?.label || '') + ' ' + system;
 /** The names BimCraft may have given a run so defined: by its system's name now or the usual words for it (the system may have been
- *  renamed since); a tray was a "duct run" before MW.1797. */
+ *  renamed since); a tray was a "duct run" before MW.1797. A duct's size is also taken a hair larger (a file in feet keeps 444.5 mm as
+ *  444.4998, which rounds down) and as rigid (a flexible duct set back to round is still stored as flexible). */
 function givenNames(r) {
   const words = carrierOf(r) === 'tray' ? ['mep.run.tray', 'mep.run.duct'] : [runWordKey(r)];
-  return words.flatMap((word) => [systemLabel(r.kind, r.system), systemWords(r.kind, r.system)].map((system) => runName(word, r, system)));
+  const as = r.kind === 'duct' ? [0, 0.01].flatMap((d) => [r.flex, false].map((flex) => ({ ...r, w: r.w + d, h: r.h + d, flex }))) : [r];
+  return words.flatMap((word) => [systemLabel(r.kind, r.system), systemWords(r.kind, r.system)].flatMap((system) => as.map((x) => runName(word, x, system))));
 }
 /** A run's name follows its size and system; a name a person gave it stays. `was`: the run as it was before this change. */
 function relabel(w, id, r, was) {
