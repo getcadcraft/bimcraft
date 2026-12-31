@@ -22,7 +22,7 @@ import { viewerToPlan } from './model-plan.js';
 import { readSectionLines, sectionDir } from './res-sheets.js';
 import { modelTriangles, projectView, elevationDirs, clipSeg, clipPoly } from './res-views.js';
 import { sectionModel } from './wall-section-graphics.js';
-import { jogView, jogSpans } from './section-jog-view.js';
+import { jogView, jogSpans, clipPolyX } from './section-jog-view.js';
 import { elementsInBox } from './detail-file.js';
 import { packView } from './detail-view.js';
 
@@ -103,7 +103,10 @@ export function nearPlane(elements, plane, crop, reach) {
       if (/GEOGRAPHIC|SITE/i.test(cls)) continue;   // the ground reaches past the building
       for (let i = 0; i < t.length; i += 9) {
         const xs = [t[i], t[i + 3], t[i + 6]], ys = [t[i + 1], t[i + 4], t[i + 7]];
-        if (Math.max(...xs) > crop[0] + 1 && Math.min(...xs) < crop[2] - 1 && Math.max(...ys) > crop[1] + 1 && Math.min(...ys) < crop[3] - 1) near = Math.min(near, t[i + 2], t[i + 5], t[i + 8]);
+        if (!(Math.max(...xs) > crop[0] + 1 && Math.min(...xs) < crop[2] - 1 && Math.max(...ys) > crop[1] + 1 && Math.min(...ys) < crop[3] - 1)) continue;
+        // only the part of it in the frame: the far end of a slanting wall may be metres nearer
+        const part = clipPolyX([0, 3, 6].map((k) => [t[i + k], t[i + k + 1], t[i + k + 2]]), crop[0], crop[2]).map(([x, y, z]) => [y, x, z]);
+        for (const q of clipPolyX(part, crop[1], crop[3])) near = Math.min(near, q[2]);
       }
     }
     if (Number.isFinite(near)) take(crop, near - 1, near + reach);

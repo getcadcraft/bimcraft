@@ -238,6 +238,7 @@ export function addDependentIn(w, { of, name, crop = null, id = null }) {
   if (!nm) refuse('model.err.co.name');
   if (crop !== null && !cropOf(crop)) refuse('model.err.vr.crop');
   const fixed = id || nextViewId(w);
+  dropDetailViewsIn(w, [fixed]);   // FX.854: what an older BimCraft left under this number
   writeEntry(w, fixed, { name: nm, copy: { of, base: baseOf(of, copies, callouts), mode: 'dependent' }, range: { crop: cropOf(crop) } });
   placeBesideIn(w, of, 'callout:' + fixed);
   return fixed;
@@ -285,6 +286,7 @@ export function duplicateView(spec) {
     const name = cleanName(S.name);
     if (!name) refuse('model.err.co.name');
     if (!fixed) fixed = nextViewId(w);
+    dropDetailViewsIn(w, [fixed]);   // FX.854: what an older BimCraft left under this number
     const entry = { name, copy: { of: S.of, base, mode: S.mode } };
     let copied = { drafting: 0, dims: 0, pens: 0 };
     if (S.mode === 'own') {

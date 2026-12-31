@@ -106,6 +106,12 @@ const saved = FILE.projectedDetail(P.A, callout(), SEC);
   ok(g.has(walls[2]) && !g.has(walls[0]), 'an elevation takes the face seen, not the wall at the far side of the building');
   ok(keyOf(() => FILE.projectedDetail(P.A, { ...callout(), crop: [50000, 0, 51000, 1000] }, SEC)) === 'detailfile.err.none', 'an empty frame says so');
   ok(keyOf(() => FILE.projectedDetail(P.A, callout(), 'section:gone')) === 'model.co.missing', 'and so does a view that is gone');
+  // a wall that slants away from an elevation: its near end, outside the frame, does not say how deep the frame looks
+  const slant = await open(new TextEncoder().encode(N.newBuilding({ name: 'S', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 's.ifc', now: new Date('2026-12-26T12:00:00Z') })));
+  const ground = OPS.snapshotModel(slant.ed).levels[0].guid, turned = (x, y) => [x * Math.cos(Math.PI / 6) - y * Math.sin(Math.PI / 6), x * Math.sin(Math.PI / 6) + y * Math.cos(Math.PI / 6)];
+  const [long, short] = [[turned(0, 0), turned(20000, 0)], [turned(12000, -500), turned(12400, -500)]].map(([a, b]) => draw(slant.ed, OPS.drawWalls({ storey: ground, segs: [{ a, b }], typeKey: 'ext-2x6', height: 3000 })).id);
+  const mid = turned(12200, -500)[0], h = IfcFile.open(FILE.projectedDetail((await page(slant.ed.save())).A, { name: 'Slant', crop: [mid - 700, 1000, mid + 700, 1600], scale: 10 }, 'elevation:south').bytes);
+  ok(h.has(long) && h.has(short), 'a wall that slants away is taken with what stands before it in the frame', h.has(long) + ' ' + h.has(short));
 }
 
 console.log('== the file as it was saved: the same drawing');
@@ -204,6 +210,21 @@ console.log('== callouts inside it, duplicates, deleting');
   ok(next === co && !P.view(next).fromDetail, 'so a new callout that gets its number shows the model');
   for (let i = 0; i < 2; i++) P.ed.undo();
   ok(P.view(co)?.fromDetail?.file === 'eaves worked.ifc', 'and undo of the deletion brings the drawing back');
+  // an older BimCraft deletes the callout and leaves the drawing: the next callout or duplicate that gets the number is made here
+  const pj = W().api.GetLineIDsWithType(P.ed.mid, WebIFC.IFCPROJECT).get(0), before = P.ed.changes.length;
+  draw(P.ed, VC.duplicateView({ of: 'callout:' + co, mode: 'own', name: 'Kept' }));
+  draw(P.ed, OPS.op((w) => { w.upsertPset(pj, 'CadCraft_CalloutViews', [[co, 'IFCTEXT', '']]); return { id: pj, ids: [] }; }));
+  const mine = draw(P.ed, VM.saveCallout({ name: 'Mine', parent: SEC, crop: eaves, scale: 10 })).callout;
+  ok(mine === co && !P.view(mine).fromDetail && DV.readDetailViews(W()).size === 1, 'a new callout does not show what an older version left under its number');
+  P.ed.undo();
+  const again = draw(P.ed, VC.duplicateView({ of: SEC, mode: 'own', name: 'Section again' })).copy;
+  ok(again === co && !P.view(again).fromDetail && DV.readDetailViews(W()).size === 1, 'nor does a duplicate');
+  while (P.ed.changes.length > before) P.ed.undo();
+  ok(P.view(co)?.fromDetail?.file === 'eaves worked.ifc', 'and undo gives it back');
+  draw(P.ed, RS.removeSectionLines([sec]));
+  ok(DV.readDetailViews(W()).size === 0, 'a deleted section takes the drawings of its callouts with it');
+  P.ed.undo();
+  ok(P.view(co)?.fromDetail?.file === 'eaves worked.ifc', 'and brings them back with undo');
 }
 
 console.log('== a jogged section, an elevation, a view on the upper level');
@@ -258,6 +279,12 @@ console.log('== a record written by hand or by another program');
   const bad = put({ ...good, file: 'a\u0007b' + 'c'.repeat(500), cuts: [{ cls: 'IfcWall', loops: [[0, 25000, 1000, 25000, 1000, 30000], [1, 2]], layers: [{ polys: [[0, 25000, 1000, 25000, 1000, 30000]], fill: 'url(x)', color: 'red" onload="x', ink: 5, pattern: [{ angle: 'x' }] }], edges: [{ paths: [[0, 0, 1, 1]], color: '"' }] }] });
   const ly = bad.r?.cuts[0];
   ok(ly && ly.loops.length === 1 && ly.layers[0].fill === 'solid' && ly.layers[0].color === '#ffffff' && ly.layers[0].fillColor === '#333333' && !ly.layers[0].patternLines && !ly.boundaries[0].color && bad.r.file.length === 120 && !/\u0007/.test(bad.r.file), 'colours, hatches and names are cleaned', JSON.stringify(ly?.layers));
+  const wall = (layer) => ({ ...good, cuts: [{ cls: 'IfcWall', loops: [[-3000, 25000, 1000, 25000, 1000, 30000]], layers: [{ polys: [[-3000, 25000, 1000, 25000, 1000, 30000]], fill: 'pat:OWN', color: '#ffffff', ink: '#333333', ...layer }] }] }), family = { angle: 45, x: 0, y: 0, dx: 0, dy: 3, dashes: [] };
+  const hatch = (layer) => put(wall(layer)).r.cuts[0].layers[0];
+  ok(hatch({ pattern: [family] }).patternLines?.length === 1 && hatch({ pattern: [family] }).fill === 'pat:OWN', 'a hatch pattern of the project is kept');
+  ok(!hatch({ pattern: [{ ...family, x: 1e300 }] }).patternLines && !hatch({ pattern: [family, { ...family, dashes: [1e300] }] }).patternLines, 'one with sizes out of all measure is not: the hatching would never end');
+  ok(hatch({ pattern: [family], fill: '"><b' }).fill === 'solid' && hatch({ color: ['#aabbcc'] }).color === '#ffffff', 'nor a fill or a colour that is not one');
+  ok(put({ ...good, lines: Array.from({ length: 80000 }, (_, i) => i) }).r === null && put(JSON.stringify({ v: 1, ...good, note: 'x'.repeat(DV.MAX_TEXT) })).r === null, 'a record larger than BimCraft writes is left out, so the project still opens');
 }
 same.close(); worked.close();
 

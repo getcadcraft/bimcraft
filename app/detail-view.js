@@ -18,11 +18,13 @@
  */
 import { op } from './model-ops.js';
 import { ids } from './ifc-util.js';
-import { cleanPattern } from './hatch-patterns.js';
+import { cleanPattern, isPatKey } from './hatch-patterns.js';
 
 export const DETAILVIEWS_PSET = 'CadCraft_DetailViews';
 /** Numbers a drawing may hold (four a line): about 15 000 lines, half a megabyte of text in the file. */
 export const MAX_NUMBERS = 60000;
+/** Characters of one record, its hatch patterns included. A longer one, or one of more numbers, was not written here: it is not read. */
+export const MAX_TEXT = 4e6;
 const refuse = (key, fill) => { throw Object.assign(new Error(key), { key, ...(fill ? { fill } : {}) }); };
 const project = (w) => ids(w.api, w.mid, 'IFCPROJECT')[0];
 const rows = (w, name) => { const pj = project(w); return (pj === undefined ? null : w.readPset(pj, name)) || {}; };
@@ -51,12 +53,16 @@ export function packView(view) {
 // ---- reading: the file may come from anywhere, so every value is looked at
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e12;
 const nums = (a, step, least) => Array.isArray(a) && a.length >= least && a.length % step === 0 && a.every(num);
-const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
+const color = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 const points = (a) => Array.from({ length: a.length / 2 }, (_, i) => [a[2 * i] / 10, a[2 * i + 1] / 10]);
 const loopsOf = (list) => (Array.isArray(list) ? list.filter((a) => nums(a, 2, 6)).map(points) : []);
 const pathsOf = (list) => (Array.isArray(list) ? list.filter((a) => nums(a, 2, 4)).map(points) : []);
 const text = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
-const patternOf = (lines) => { try { return lines ? cleanPattern({ name: 'OWN', lines }).lines : null; } catch (e) { return null; } };
+/** A pattern's lines, or null. A place or a step out of all measure (1e300) would keep the hatching busy for ever. */
+const patternOf = (lines) => { try { const own = lines ? cleanPattern({ name: 'OWN', lines }).lines : null; return own?.every((f) => [f.angle, f.x, f.y, f.dx, f.dy, ...f.dashes].every(num)) ? own : null; } catch (e) { return null; } };
+
+/** The numbers of a drawing: `n` of its lines, and those of its cuts (`k` for each entry of a loop: 1 for flat numbers, 2 for points). */
+const size = (n, cuts, k) => cuts.reduce((m, c) => [...c.loops, ...(c.layers || []).flatMap((l) => l.polys), ...(c.edges || c.boundaries || []).flatMap((b) => b.paths)].reduce((q, a) => q + a.length * k, m), n);
 
 function cleanPlane(p) {
   if (!p || !nums(p.world, 16, 16) || p.world.length !== 16 || !nums(p.dir, 2, 2) || p.dir.length !== 2 || !(p.at === null || num(p.at)) || !num(p.far)) return null;
@@ -72,20 +78,20 @@ function clean(o) {
     const loops = loopsOf(c?.loops);
     if (!loops.length) continue;
     const layers = (Array.isArray(c.layers) ? c.layers : []).map((l) => {
-      const pattern = patternOf(l?.pattern), fill = ['none', 'solid', 'diagonal', 'crosshatch'].includes(l?.fill) || pattern ? text(l.fill, 40) : 'solid';
+      const pattern = patternOf(l?.pattern), fill = ['none', 'solid', 'diagonal', 'crosshatch'].includes(l?.fill) || (pattern && isPatKey(l.fill)) ? l.fill : 'solid';
       return { polys: loopsOf(l?.polys), fill, color: color(l?.color, '#ffffff'), fillColor: color(l?.ink, '#333333'), ...(pattern ? { patternLines: pattern } : {}) };
     }).filter((l) => l.polys.length);
     const boundaries = (Array.isArray(c.edges) ? c.edges : []).map((b) => ({ paths: pathsOf(b?.paths), ...(b?.membrane === true ? { membrane: true } : {}), ...(color(b?.color, '') ? { color: b.color } : {}) })).filter((b) => b.paths.length);
     cuts.push({ cls: text(c.cls, 60), loops, ...(layers.length ? { layers, boundaries } : {}) });
   }
-  if (!lines.length && !cuts.length) return null;
+  if ((!lines.length && !cuts.length) || size(o.lines.length, cuts, 2) > MAX_NUMBERS) return null;
   return { file: text(o.file, 120), on: /^\d{4}-\d\d-\d\d$/.test(o.on || '') ? o.on : '', view: o.view, crop: o.crop, plane, lines, cuts, ground: o.ground === true };
 }
 
 export function readDetailViews(w) {
   const out = new Map();
   for (const [id, v] of Object.entries(rows(w, DETAILVIEWS_PSET))) {
-    if (!v || !/^callout-\d+$/.test(id)) continue;
+    if (!v || v.length > MAX_TEXT || !/^callout-\d+$/.test(id)) continue;
     let r = null;
     try { r = clean(JSON.parse(v)); } catch (e) { r = null; }
     if (r) out.set(id, r);
@@ -93,13 +99,11 @@ export function readDetailViews(w) {
   return out;
 }
 
-const count = (r) => r.lines.length + r.cuts.reduce((n, c) => n + [...c.loops, ...(c.layers || []).flatMap((l) => l.polys), ...(c.edges || []).flatMap((b) => b.paths)].reduce((m, a) => m + a.length, 0), 0);
-
 export function setDetailView(id, record) {
   const row = record ? JSON.stringify({ v: 1, ...record }) : '';
   return op((w) => {
     if (!rows(w, 'CadCraft_CalloutViews')[id]) refuse('model.err.co.gone');
-    if (record && count(record) > MAX_NUMBERS) refuse('detailview.err.big');
+    if (record && (row.length > MAX_TEXT || size(record.lines.length, record.cuts, 1) > MAX_NUMBERS)) refuse('detailview.err.big');
     w.upsertPset(project(w), DETAILVIEWS_PSET, [[id, 'IFCTEXT', row]]);
     return { id: project(w), ids: [], callout: id };
   });

@@ -631,7 +631,7 @@ export function writeCallout(w, C) {
       if (!all.some((x) => x.id === p.ref) || p.ref === fixed || (fixed && calloutsInside(all, fixed).includes(p.ref))) refuse('model.err.co.parent');
     } else if (p.kind === 'section') { if (!w.byGuid(p.ref)) refuse('model.err.co.parent'); }
     else if (p.kind !== 'elevation' && !readLevels(w).some((l) => l.guid === p.ref)) refuse('model.err.co.parent');
-    if (!fixed) fixed = nextViewId(w);
+    if (!fixed) { fixed = nextViewId(w); dropDetailViewsIn(w, [fixed]); }   // FX.854: an older BimCraft leaves the drawing of a callout it deletes
     w.upsertPset(pj, CALLOUTS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: nv.name, parent: nv.parent, crop: nv.crop.map((v) => round(v, 2)), scale: scaleOf(nv.scale) })]]);
     return { id: pj, ids: [], callout: fixed };
 }
