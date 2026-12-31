@@ -36,8 +36,9 @@ const { mountEditMenu } = await app('edit-menu-ui.js');
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra === undefined ? '' : '  → ' + JSON.stringify(extra).slice(0, 400))); } };
 
-/** The Edit menu of the app on a new building with two walls. The view is a stand-in: its rebuild does with the id it is given what
- *  library-place-ui.js does, and its Undo what editing-addons-ui.js does. */
+/** The Edit menu of the app on a building with two walls, here as another program's elements or placed items are (the building tools
+ *  delete the walls they drew themselves). The view is a stand-in: its rebuild does with the id it is given what library-place-ui.js
+ *  does, and its Undo what editing-addons-ui.js does. */
 async function session() {
   const engine = await IfcModel.create(WebIFC, null);
   const first = await engine.load(new TextEncoder().encode(N.newBuilding({ name: 'N', levels: N.stackLevels(1, 3000, () => 'L1'), fileName: 'n.ifc', now: new Date('2026-12-09T12:00:00Z') })));
