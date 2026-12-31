@@ -13,7 +13,8 @@
  * up to ~90 property sets, and one property set across up to ~20 elements):
  *   - an instance property set related to several elements is copied for the edited element
  *     (new IfcPropertySet + new IfcRelDefinesByProperties; the element leaves the old relation),
- *     also when a relation gives it in a named set (IFC4, IFCPROPERTYSETDEFINITIONSET)
+ *     also when a relation gives it in a named set (IFC4, IFCPROPERTYSETDEFINITIONSET),
+ *     and when a type lists the set too
  *   - a property referenced by more than one property set is copied before it changes
  * so an edit only ever changes the element the user picked (or, for a type property, its type).
  *
@@ -462,8 +463,8 @@ export class IfcEditor {
   /**
    * The element's own copy of a property set: if the set is related to other elements too, or
    * a type lists it, copy it (same properties), relate the copy to this element alone, and take
-   * the element out of the shared relation. Where that relation names a set of sets, the element keeps the
-   * others with the copy in this one's place. Returns the id of the set to edit.
+   * the element out of the shared relation. Where that relation names a set of sets, the element
+   * keeps the others with the copy in this one's place. Returns the id of the set to edit.
    */
   ownPset(elementId, psetId) {
     const api = this.api, mid = this.mid, W = this.W;

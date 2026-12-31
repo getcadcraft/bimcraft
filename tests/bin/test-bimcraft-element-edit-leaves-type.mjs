@@ -17,6 +17,7 @@ const app = (f) => import(pathToFileURL(path.join(ROOT, 'app', f)).href);
 const WebIFC = await app('ifc/api.js');
 const { IfcModel } = await app('ifc-model.js');
 const { IfcEditor } = await app('ifc-edit.js');
+const { adoptMembers } = await app('member-adopt.js');
 
 const VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
@@ -125,6 +126,31 @@ for (const schema of ['IFC2X3', 'IFC4', 'IFC4X3_ADD2']) {
     ok(changed.length === 1 && changed[0].startsWith('#12=') && lines(t).length === was.length, 'is written where it is', changed);
   });
 }
+
+await section('Make editable gives a column the sets of the type it had: an edit of them leaves that type', async () => {
+  const col = (id, x) => `#${id}=IFCCOLUMN('0YvCtVUKr0kugbFTf53O${id}',$,'${id}',$,$,#${id + 1},#${id + 2},$,$);
+#${id + 1}=IFCLOCALPLACEMENT(#17,#${id + 3});
+#${id + 2}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${id + 4}));
+#${id + 3}=IFCAXIS2PLACEMENT3D(#${id + 5},$,$);
+#${id + 4}=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#${id + 6}));
+#${id + 5}=IFCCARTESIANPOINT((${x}.,0.,0.));
+#${id + 6}=IFCEXTRUDEDAREASOLID(#19,#5,#18,3000.);`;
+  const text = file('IFC4', []).replace(/#7=[^]*#9=[^\n]*\n/, '').replace(/#30=[^]*ENDSEC/, `#17=IFCLOCALPLACEMENT($,#5);
+#18=IFCDIRECTION((0.,0.,1.));
+#19=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,400.,400.);
+#30=IFCCOLUMNTYPE('0YvCtVUKr0kugbFTf53O30',$,'T',$,$,(#10),$,$,$,.COLUMN.);
+#31=IFCRELDEFINESBYTYPE('0YvCtVUKr0kugbFTf53O31',$,$,$,(#40,#50),#30);
+${col(40, 0)}
+${col(50, 5000)}
+ENDSEC`).replace('(#7,#8,#9),#16', '(#40,#50),#16').replace("'S',$,$,$", "'S',$,$,#17");
+  const t = await openBytes(new TextEncoder().encode(text));
+  const fire = async (id) => (await t.engine.properties(id)).sets.filter((s) => s.name.startsWith('Fire')).map((s) => s.name + '=' + s.rows[0].value);
+  ok(same([await fire(40), await fire(50)], [['Fire (type)=60'], ['Fire (type)=60']]), 'both columns have the set from their type', [await fire(40), await fire(50)]);
+  t.ed.modelChange(adoptMembers(['0YvCtVUKr0kugbFTf53O40']), { label: 'Make editable' });
+  ok(same(await fire(40), ['Fire=60']), 'made editable, the first has it as its own', await fire(40));
+  await edit(t, 40, 'Fire', 'Rating', '90');
+  ok(same([await fire(40), await fire(50)], [['Fire=90'], ['Fire (type)=60']]), 'an edit of it leaves the other column and the type', [await fire(40), await fire(50)]);
+});
 
 for (const [schema, typeSets] of [['IFC2X3', '$'], ['IFC2X3', '(#10)'], ['IFC4', '$'], ['IFC4', '(#10)']]) {
   const named = 'IFCPROPERTYSETDEFINITIONSET((#10,#11))';
