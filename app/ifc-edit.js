@@ -51,6 +51,7 @@ import { followHosts } from './wall-host.js';   // MW.1653
 import { followJoins } from './joins-model.js';   // MW.1531
 import { pinGuard } from './pin-core.js';
 import { ids, isTextType, val } from './ifc-util.js';
+import { readCopied, withoutParts, pasteRuns } from './mep/run-paste.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
 import { editOption, replayEditing } from './design-option-read.js';   // MW.1407: a step is stamped with the design option it was made in
 import { t } from "./i18n.js";
@@ -211,26 +212,37 @@ export class IfcEditor {
     const ie = this.elements(), fresh = ie.guid.bind(ie);
     let n = 0;
     ie.guid = () => (guids[n++] ??= fresh());
-    return ie.paste(snap, opts);
+    if (!snap.runs) return ie.paste(snap, opts);
+    // a pipe or duct run is written and laid out where it was pasted; a level that refuses the layout takes the whole paste back
+    const w = new ModelWriter(this.W, this.api, this.mid), bare = withoutParts(w, snap), r = ie.paste(bare, opts);
+    w.guid = ie.guid;
+    try {
+      const x = w.run(() => ({ made: pasteRuns(w, bare, r.all, { keep: !!opts.keepNumbers }) }));
+      return { ...r, all: [...r.all, ...x.made], journal: joinedJournal(r.journal, x.journal) };
+    } catch (e) {
+      undoJournal(this.api, this.mid, r.journal);
+      if (!e.key) throw e;
+      throw Object.assign(new Error(t('ifcedit.err.pasterun', { why: t(e.key, e.fill) })), { userFacing: true });
+    }
   }
   /** The lines in the model that a paste of `snap` points its copies at: property sets (not the placement's, which is written
    *  anew), type, material, container, shape, and the placement of a parent that is not copied with them. */
-  linesOf(snap) {
+  linesOf(snap, { gone = false } = {}) {
     const copied = new Set(snap.elements.map((e) => e.plId));
     return snap.elements.flatMap((e) => [...e.psets.filter((ps) => ps !== e.placementPset?.id), e.type, e.material, e.top ? e.container : null,
-      e.line.Representation?.value, copied.has(e.relTo) ? null : e.relTo]).filter((id) => id && this.api.GetLine(this.mid, id, false));
+      e.line.Representation?.value, copied.has(e.relTo) ? null : e.relTo]).filter((id) => id && (gone || this.api.GetLine(this.mid, id, false)));
   }
   /** `snap` for a Redo of its paste. A Redo makes lines anew, so the snapshot of a pasted or changed element can name lines that
    *  are gone (`lines`: those the first paste had): they are then read from the element with the same GlobalId. Without that
    *  element the paste is not redone, rather than point the copies at lines that are not there. */
-  snapNow(snap, lines) {
+  snapNow(snap, lines, why = 'ifcedit.err.repaste') {
     if (lines.every((id) => this.api.GetLine(this.mid, id, false))) return snap;
     const w = new ModelWriter(this.W, this.api, this.mid);
     const now = this.elements().snapshot(snap.elements.map((e) => w.productByGuid(val(e.line.GlobalId))).filter(Boolean));
     const found = new Map(now.elements.map((e) => [val(e.line.GlobalId), e]));
     return { ...snap, elements: snap.elements.map((e) => {
       const x = found.get(val(e.line.GlobalId));
-      if (!x) throw Object.assign(new Error(t('ifcedit.err.repaste')), { userFacing: true });
+      if (!x) throw Object.assign(new Error(t(why)), { userFacing: true });
       const { plId, relTo, psets, named, type, material, container, placementPset } = x;
       const line = Object.assign(Object.create(Object.getPrototypeOf(e.line)), e.line, { Representation: x.line.Representation });
       return { ...e, line, plId, relTo, psets, named, type, material, container, placementPset };   // where it goes stays as copied
@@ -259,10 +271,12 @@ export class IfcEditor {
       const zBase = snap.storey ? pl.info().storeys.find((s) => s.id === snap.storey)?.elevation ?? 0 : 0;
       snap.frame = pl.elementsFrame(snap, { zBase });
     } catch (e) { snap.frame = null; }
+    snap.runs = readCopied(new ModelWriter(this.W, this.api, this.mid), snap);   // pipe and duct runs
     return snap;
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
+    if (snap.runs) { snap = withoutParts(this, snap); snap = this.snapNow(snap, this.linesOf(snap, { gone: true }), 'ifcedit.err.pastegone'); }   // Delete takes a run's property sets with it
     const guids = [], lines = this.linesOf(snap);
     const r = this.pasteWith(guids, snap, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
