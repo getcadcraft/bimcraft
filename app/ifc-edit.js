@@ -43,14 +43,14 @@
  */
 
 import { withReportedClasses, restoreDrawnClasses } from './report-as-core.js';   // 0.9 D8.12-C
-import { IfcPlacer, undoJournal, setIds } from './ifc-place.js';
+import { IfcPlacer, undoJournal, setIds, isNamedSet } from './ifc-place.js';
 import { IfcElements } from './ifc-elements.js';
 import { ModelWriter, atomic } from './model-write.js';
 import { followSolidSources } from './cutters-model.js';   // MW.1424
 import { followHosts } from './wall-host.js';   // MW.1653
 import { followJoins } from './joins-model.js';   // MW.1531
 import { pinGuard } from './pin-core.js';
-import { ids, isTextType, val } from './ifc-util.js';
+import { deleteLine, ids, isTextType, val } from './ifc-util.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
 import { editOption, replayEditing } from './design-option-read.js';   // MW.1407: a step is stamped with the design option it was made in
 import { t } from "./i18n.js";
@@ -460,9 +460,9 @@ export class IfcEditor {
   }
 
   /**
-   * The element's own copy of a property set: if the set is related to other elements too,
-   * copy it (same properties), relate the copy to this element alone, and take the element out
-   * of the shared relation. Where that relation names a set of sets, the element keeps the
+   * The element's own copy of a property set: if the set is related to other elements too, or
+   * a type lists it, copy it (same properties), relate the copy to this element alone, and take
+   * the element out of the shared relation. Where that relation names a set of sets, the element keeps the
    * others with the copy in this one's place. Returns the id of the set to edit.
    */
   ownPset(elementId, psetId) {
@@ -475,10 +475,10 @@ export class IfcEditor {
       if (objs.includes(elementId)) mine.push(r);
       others += objs.filter((o) => o !== elementId).length;
     }
-    const named = (r) => Array.isArray(r.RelatingPropertyDefinition.value);
-    // A member of a named set that a type lists too: written where it is, every element of the type would change.
+    const named = (r) => isNamedSet(r.RelatingPropertyDefinition);
+    // A set that a type lists too: written where it is, every element of the type would change.
     const onType = () => (this.typePsets ??= new Set(ids(api, mid, 'IFCTYPEOBJECT', true).flatMap((ty) => (api.GetLine(mid, ty, false).HasPropertySets || []).map((h) => h.value)))).has(psetId);
-    if (!mine.length || (others === 0 && !(mine.some(named) && onType()))) return psetId;
+    if (!mine.length || (others === 0 && !onType())) return psetId;
 
     const pset = api.GetLine(mid, psetId, false);
     const copy = api.CreateIfcEntity(mid, pset.type, api.CreateIFCGloballyUniqueId(mid), pset.OwnerHistory, pset.Name, pset.Description, [...pset.HasProperties]);
@@ -486,11 +486,13 @@ export class IfcEditor {
     for (const h of copy.HasProperties) this.propRefs.set(h.value, (this.propRefs.get(h.value) || 0) + 1);
     for (const old of mine) {
       const sets = setIds(old.RelatingPropertyDefinition);
-      const def = named(old)
-        ? api.CreateIfcType(mid, W.IFCPROPERTYSETDEFINITIONSET, sets.map((s) => new W.Handle(s === psetId ? copy.expressID : s)))
-        : new W.Handle(copy.expressID);
+      const list = sets.map((s) => new W.Handle(s === psetId ? copy.expressID : s));
+      const def = !named(old) ? list[0]
+        : Array.isArray(old.RelatingPropertyDefinition) ? list   // without its name, as the file has it
+          : api.CreateIfcType(mid, W.IFCPROPERTYSETDEFINITIONSET, list);
       const rest = old.RelatedObjects.filter((h) => h.value !== elementId);
-      if (!rest.length) {
+      const back = this.staysOut(elementId, old);
+      if (!rest.length && !back) {
         // The element is alone in its relation (the set is shared through another one): repoint it.
         old.RelatingPropertyDefinition = def;
         api.WriteLine(mid, old);
@@ -501,9 +503,11 @@ export class IfcEditor {
       const rel = api.CreateIfcEntity(mid, W.IFCRELDEFINESBYPROPERTIES, api.CreateIFCGloballyUniqueId(mid), old.OwnerHistory, null, null,
         [new W.Handle(elementId)], def);
       api.WriteLine(mid, rel);
-      old.RelatedObjects = rest;   // a relation always keeps at least one element
-      api.WriteLine(mid, old);
-      this.staysOut(elementId, old);
+      if (rest.length) { old.RelatedObjects = rest; api.WriteLine(mid, old); }
+      else {   // a relation always keeps at least one element; the Undo that needs this one writes it back
+        deleteLine(api, mid, old.expressID);
+        for (const s of sets) this.relsByPset.set(s, this.relsByPset.get(s).filter((r) => r !== old.expressID));
+      }
       this.addPsetRel(copy.expressID, rel.expressID);
       // the named set's other sets now reach this element through the new relation: still shared with the rest
       for (const s of sets) if (s !== psetId) this.addPsetRel(s, rel.expressID);
@@ -514,18 +518,22 @@ export class IfcEditor {
   /**
    * Undo of a property edit keeps the element's own copy of the set. So the Undo of an earlier step (a Delete, a Paste), which
    * writes the relations back as they were before it, must not put the element back in the relation it left: it would have
-   * the set twice.
+   * the set twice. Returns whether a step had it there.
    */
   staysOut(elementId, rel, steps = this.changes) {
     const sets = (r) => String(setIds(r.RelatingPropertyDefinition));
+    let had = false;
     for (const c of steps) {
-      if (c.children) this.staysOut(elementId, rel, c.children);
+      if (c.children && this.staysOut(elementId, rel, c.children)) had = true;
       const was = c.journal?.before?.get(rel.expressID);
       if (!was || sets(was) !== sets(rel)) continue;
       const rest = (was.RelatedObjects || []).filter((h) => h.value !== elementId);
+      if (rest.length === (was.RelatedObjects || []).length) continue;
+      had = true;
       if (rest.length) was.RelatedObjects = rest;
       else { c.journal.before.delete(rel.expressID); c.journal.created.push(rel.expressID); }   // the element alone had it: nothing to write back
     }
+    return had;
   }
 }
 

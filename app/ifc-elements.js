@@ -29,7 +29,7 @@
  *
  * Refused: the project, sites, buildings, storeys and spaces (spatial structure), and anything not in the model.
  */
-import { IfcPlacer, PSETS, isElementSet, setIds, undoJournal } from './ifc-place.js';
+import { IfcPlacer, PSETS, isElementSet, isNamedSet, setIds, undoJournal } from './ifc-place.js';
 import { ids, val, inv4, mul4, deleteLine, retypeLine } from './ifc-util.js';
 
 const isHandle = (v) => v && typeof v === 'object' && v.type === 5 && typeof v.value === 'number';
@@ -69,7 +69,7 @@ export class IfcElements extends IfcPlacer {
       else if (t === 'IFCRELCONTAINEDINSPATIALSTRUCTURE') { for (const h of r.RelatedElements || []) R.container.set(h.value, r.RelatingStructure?.value); }
       else if (t === 'IFCRELDEFINESBYPROPERTIES') {
         const sets = setIds(r.RelatingPropertyDefinition);
-        if (Array.isArray(r.RelatingPropertyDefinition?.value)) for (const ps of sets) R.named.add(ps);
+        if (isNamedSet(r.RelatingPropertyDefinition)) for (const ps of sets) R.named.add(ps);
         for (const h of r.RelatedObjects || []) for (const ps of sets) push(R.psets, h.value, ps);
       }
       else if (t === 'IFCRELDEFINESBYTYPE') { for (const h of r.RelatedObjects || []) R.type.set(h.value, r.RelatingType?.value); }
