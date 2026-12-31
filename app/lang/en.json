@@ -20316,6 +20316,7 @@
   "model.array.pick": "Pick what to repeat first.",
   "model.array.centre": "Click the center first.",
   "model.array.label": "{n} copies",
+  "model.array.err.whole": "Count is a whole number from 2 to 500.",
   "model.array.err.count": "Give a count of 2 to 500.",
   "model.array.err.spacing": "Click a base point and a second point, or type the spacing, first.",
   "model.array.err.fill": "Give an angle to fill, for example 360.",

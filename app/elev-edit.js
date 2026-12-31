@@ -12,7 +12,8 @@
  * Ops (each one undo step, all through model-ops.js, so walls rejoin and openings follow as in the plan):
  *   moveWallInView(F, guid, dx) · moveOpeningInView(F, snap, guid, dx, dy) (along its wall, and its sill) · moveLevelInView(guid, dz)
  *   wallInView(F, snap, { x0, x1, y }) → a wall drawn in a section's plane on the level at that height (from it to the next level)
- *   openingInView(F, snap, { wall, x, y, typeKey }) → a door / window placed on a wall where it was clicked
+ *   openingInView(F, snap, { wall, x, y, typeKey, sizeName }) → a door / window placed on a wall where it was clicked; sizeName({ Width, Height })
+ *       names a size the file does not have yet, in the units the person works in (without it: whole mm)
  *   Notes: CadCraft_ViewNotes on the project, one IfcText per note ("note-<n>": JSON { view, x, y, text }) — drawn in the view and on
  *   its sheets (res-ui.js adds them to view.notes, comforts-views.js noteItems kind 'text').
  *   readViewNotes(w, key?) → [{ id, view, x, y, text }]   addViewNote({ view, x, y, text }) → op   changeViewNote(id, ch) → op
@@ -325,7 +326,7 @@ export function wallInView(F, snap, { x0, x1, y, typeKey }) {
   if (!lv) refuse('model.err.ev.level');
   return drawWalls({ storey: lv.guid, segs: [{ a: fromView(F, x0), b: fromView(F, x1) }], ...(typeKey ? { typeKey } : {}) });
 }
-export function openingInView(F, snap, { wall, x, y, typeKey, width = 900 }) {
+export function openingInView(F, snap, { wall, x, y, typeKey, width = 900, sizeName = null }) {
   const it = viewItemsOf(F, snap).walls.find((w) => w.guid === wall);
   if (!it) refuse('model.err.ev.wall');
   const w = snap.walls.find((q) => q.guid === wall), L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
@@ -334,7 +335,7 @@ export function openingInView(F, snap, { wall, x, y, typeKey, width = 900 }) {
   const sill = Math.max(0, y + F.base - (lv?.elevation || 0));
   const type = openingType(typeKey), win = /^win/.test(typeKey);
   const offset = clearOffset(snap.walls, w, { offset: at, width: type?.width || width, height: type?.height, sill: win ? sill : 0 }, { slide: true }) ?? at;   // clicked at a corner: beside the joining wall
-  return placeOpening({ wall, typeKey, offset, face: 'left', ...(win ? { sill } : {}) });
+  return placeOpening({ wall, typeKey, offset, face: 'left', ...(win ? { sill } : {}), sizeName: sizeName?.({ Width: type?.width, Height: type?.height }) });
 }
 
 // ------------------------------------------------------------------------------------------------ notes in the view

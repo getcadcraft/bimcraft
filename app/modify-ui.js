@@ -274,7 +274,8 @@ export function mountModify(modelUi) {
   }
   /** The copies an Array makes from the row's settings and `at` (a point or a vector): [transform, …] or null (the reason is said). */
   function arrayCopies(at) {
-    const n = Math.floor(Number(R.acount));
+    const n = Number(R.acount);
+    if (!Number.isInteger(n)) { A.host.status(t('model.array.err.whole'), true); return null; }
     if (!(n >= 2) || n > 500) { A.host.status(t('model.array.err.count'), true); return null; }
     if (R.amode === 'radial') {
       if (!at) { A.host.status(t('model.array.centre'), true); return null; }
@@ -560,6 +561,7 @@ export function mountModify(modelUi) {
     if (R.amode === 'radial') return applyArray(R.centre);
     const sp = R.aspac ? typedSpacing(R.aspac) : null;
     if (sp) return applyArray(sp);
+    if (String(R.aspac ?? '').trim()) { A.host.status(t('model.err.typed'), true); return false; }   // typed but not read: said as for one typed at the pointer (`typed` below)
     if (R.base && R.hover) return applyArray([R.hover[0] - R.base[0], R.hover[1] - R.base[1]]);
     A.host.status(t('model.array.err.spacing'), true); return false;
   }

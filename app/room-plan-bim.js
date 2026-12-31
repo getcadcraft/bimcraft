@@ -57,8 +57,9 @@ export function wallsInside(w, storey, at, outline) {
   return readWalls(w, st).filter((x) => reaches(x.a, x.b, box)).length;
 }
 
+/** opts.sizeName({ Width, Height }): the name of the doors' size when the file does not have it yet (without it: whole mm). */
 export function placeRoomPlan(opts = {}) {
-  let last = null;
+  let last = null, doorSize = null;   // doorSize: the name given once, kept for Redo
   const run = op((w) => {
     const st = w.byGuid(opts.storey);
     if (!st) refuse('model.err.nolevel');
@@ -87,7 +88,7 @@ export function placeRoomPlan(opts = {}) {
       // the leaf swings into the room it opens to (the front door: into the entrance room)
       const r = plan.rooms[d.room].rect, c = P([r.x + r.width / 2, r.y + r.depth / 2]);
       const left = (host.b[0] - host.a[0]) * (c[1] - host.a[1]) - (host.b[1] - host.a[1]) * (c[0] - host.a[0]) > 0;
-      const o = addOpening(w, { wall: host.guid, typeKey: types.door, offset, width, face: left ? 'left' : 'right' });
+      const o = addOpening(w, { wall: host.guid, typeKey: types.door, offset, width, face: left ? 'left' : 'right', sizeName: doorSize ??= opts.sizeName?.({ Width: width, Height: openingType(types.door).height }) });
       doors.push(o.guid); hosts.add(host.guid);
     }
     afterOpeningsFor(w, [...hosts]);
