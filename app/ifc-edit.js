@@ -12,7 +12,8 @@
  * Copy-on-write, because exporters share entities (a Revit export reuses one property value in
  * up to ~90 property sets, and one property set across up to ~20 elements):
  *   - an instance property set related to several elements is copied for the edited element
- *     (new IfcPropertySet + new IfcRelDefinesByProperties; the element leaves the old relation)
+ *     (new IfcPropertySet + new IfcRelDefinesByProperties; the element leaves the old relation),
+ *     also when a relation gives it in a named set (IFC4, IFCPROPERTYSETDEFINITIONSET)
  *   - a property referenced by more than one property set is copied before it changes
  * so an edit only ever changes the element the user picked (or, for a type property, its type).
  *
@@ -42,7 +43,7 @@
  */
 
 import { withReportedClasses, restoreDrawnClasses } from './report-as-core.js';   // 0.9 D8.12-C
-import { IfcPlacer, undoJournal } from './ifc-place.js';
+import { IfcPlacer, undoJournal, setIds } from './ifc-place.js';
 import { IfcElements } from './ifc-elements.js';
 import { ModelWriter, atomic } from './model-write.js';
 import { followSolidSources } from './cutters-model.js';   // MW.1424
@@ -440,53 +441,87 @@ export class IfcEditor {
     for (const ps of ids(api, mid, 'IFCPROPERTYSET')) {
       for (const h of api.GetLine(mid, ps, false).HasProperties || []) this.propRefs.set(h.value, (this.propRefs.get(h.value) || 0) + 1);
     }
+    this.typePsets = null;   // the sets that types list, read when ownPset asks
     this.relsByPset = new Map();
     for (const rid of ids(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {
       const r = api.GetLine(mid, rid, false);
-      const p = r.RelatingPropertyDefinition && r.RelatingPropertyDefinition.value;
-      if (!p) continue;
-      if (!this.relsByPset.has(p)) this.relsByPset.set(p, []);
-      this.relsByPset.get(p).push(r.expressID);
+      // one set, or (IFC4) a named set of them: a set counts as shared however its elements are given it
+      for (const p of setIds(r.RelatingPropertyDefinition)) this.addPsetRel(p, r.expressID);
     }
+  }
+
+  addPsetRel(psetId, relId) {
+    if (!this.relsByPset.has(psetId)) this.relsByPset.set(psetId, []);
+    this.relsByPset.get(psetId).push(relId);
   }
 
   /**
    * The element's own copy of a property set: if the set is related to other elements too,
    * copy it (same properties), relate the copy to this element alone, and take the element out
-   * of the shared relation. Returns the id of the set to edit.
+   * of the shared relation. Where that relation names a set of sets, the element keeps the
+   * others with the copy in this one's place. Returns the id of the set to edit.
    */
   ownPset(elementId, psetId) {
     const api = this.api, mid = this.mid, W = this.W;
-    const relIds = this.relsByPset.get(psetId) || [];
-    let others = 0, mine = null;
-    for (const rid of relIds) {
+    let others = 0;
+    const mine = [];
+    for (const rid of new Set(this.relsByPset.get(psetId))) {
       const r = api.GetLine(mid, rid, false);
       const objs = (r.RelatedObjects || []).map((h) => h.value);
-      if (objs.includes(elementId)) mine = r;
+      if (objs.includes(elementId)) mine.push(r);
       others += objs.filter((o) => o !== elementId).length;
     }
-    if (!mine || others === 0) return psetId;
+    const named = (r) => Array.isArray(r.RelatingPropertyDefinition.value);
+    // A member of a named set that a type lists too: written where it is, every element of the type would change.
+    const onType = () => (this.typePsets ??= new Set(ids(api, mid, 'IFCTYPEOBJECT', true).flatMap((ty) => (api.GetLine(mid, ty, false).HasPropertySets || []).map((h) => h.value)))).has(psetId);
+    if (!mine.length || (others === 0 && !(mine.some(named) && onType()))) return psetId;
 
     const pset = api.GetLine(mid, psetId, false);
     const copy = api.CreateIfcEntity(mid, pset.type, api.CreateIFCGloballyUniqueId(mid), pset.OwnerHistory, pset.Name, pset.Description, [...pset.HasProperties]);
     api.WriteLine(mid, copy);
     for (const h of copy.HasProperties) this.propRefs.set(h.value, (this.propRefs.get(h.value) || 0) + 1);
-    const rest = mine.RelatedObjects.filter((h) => h.value !== elementId);
-    if (!rest.length) {
-      // The element is alone in its relation (the set is shared through another one): repoint it.
-      mine.RelatingPropertyDefinition = new W.Handle(copy.expressID);
-      api.WriteLine(mid, mine);
-      this.relsByPset.set(psetId, relIds.filter((r) => r !== mine.expressID));
-      this.relsByPset.set(copy.expressID, [mine.expressID]);
-      return copy.expressID;
+    for (const old of mine) {
+      const sets = setIds(old.RelatingPropertyDefinition);
+      const def = named(old)
+        ? api.CreateIfcType(mid, W.IFCPROPERTYSETDEFINITIONSET, sets.map((s) => new W.Handle(s === psetId ? copy.expressID : s)))
+        : new W.Handle(copy.expressID);
+      const rest = old.RelatedObjects.filter((h) => h.value !== elementId);
+      if (!rest.length) {
+        // The element is alone in its relation (the set is shared through another one): repoint it.
+        old.RelatingPropertyDefinition = def;
+        api.WriteLine(mid, old);
+        this.relsByPset.set(psetId, this.relsByPset.get(psetId).filter((r) => r !== old.expressID));
+        this.addPsetRel(copy.expressID, old.expressID);
+        continue;
+      }
+      const rel = api.CreateIfcEntity(mid, W.IFCRELDEFINESBYPROPERTIES, api.CreateIFCGloballyUniqueId(mid), old.OwnerHistory, null, null,
+        [new W.Handle(elementId)], def);
+      api.WriteLine(mid, rel);
+      old.RelatedObjects = rest;   // a relation always keeps at least one element
+      api.WriteLine(mid, old);
+      this.staysOut(elementId, old);
+      this.addPsetRel(copy.expressID, rel.expressID);
+      // the named set's other sets now reach this element through the new relation: still shared with the rest
+      for (const s of sets) if (s !== psetId) this.addPsetRel(s, rel.expressID);
     }
-    const rel = api.CreateIfcEntity(mid, W.IFCRELDEFINESBYPROPERTIES, api.CreateIFCGloballyUniqueId(mid), mine.OwnerHistory, null, null,
-      [new W.Handle(elementId)], new W.Handle(copy.expressID));
-    api.WriteLine(mid, rel);
-    mine.RelatedObjects = rest;   // a relation always keeps at least one element
-    api.WriteLine(mid, mine);
-    this.relsByPset.set(copy.expressID, [rel.expressID]);
     return copy.expressID;
+  }
+
+  /**
+   * Undo of a property edit keeps the element's own copy of the set. So the Undo of an earlier step (a Delete, a Paste), which
+   * writes the relations back as they were before it, must not put the element back in the relation it left: it would have
+   * the set twice.
+   */
+  staysOut(elementId, rel, steps = this.changes) {
+    const sets = (r) => String(setIds(r.RelatingPropertyDefinition));
+    for (const c of steps) {
+      if (c.children) this.staysOut(elementId, rel, c.children);
+      const was = c.journal?.before?.get(rel.expressID);
+      if (!was || sets(was) !== sets(rel)) continue;
+      const rest = (was.RelatedObjects || []).filter((h) => h.value !== elementId);
+      if (rest.length) was.RelatedObjects = rest;
+      else { c.journal.before.delete(rel.expressID); c.journal.created.push(rel.expressID); }   // the element alone had it: nothing to write back
+    }
   }
 }
 
