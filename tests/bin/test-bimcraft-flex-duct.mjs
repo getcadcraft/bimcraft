@@ -33,6 +33,7 @@ const { ModelWriter } = await app('model-write.js');
 const N = await app('new-model.js'), OPS = await app('model-ops.js');
 const M = await app('mep-model.js'), L = await app('line-elements.js');
 const { ductCutListOf } = await app('mep/spools.js');
+const { copyToLevels } = await app('copy-to-levels.js'), { inlineOnRun } = await app('mep/place-inline.js');
 const { checkConnections } = await app('mep/connections.js');
 
 let pass = 0, fail = 0;
@@ -40,13 +41,13 @@ const ok = (c, m, extra) => { if (c) { pass++; if (VERBOSE) console.log('  ok   
 const section = async (title, fn) => { console.log('== ' + title); try { await fn(); } catch (e) { ok(false, title + ' stopped', String(e?.stack || e).split('\n').slice(0, 3).join(' | ')); } };
 const quiet = async (fn) => { const log = console.log; console.log = () => {}; try { return await fn(); } finally { console.log = log; } };
 
-/** A building with one level (or a saved file), and what the tests ask of its duct runs. */
+/** A building with two levels (or a saved file), and what the tests ask of its duct runs. */
 async function model(bytes = null) {
   const engine = await quiet(() => IfcModel.create(WebIFC, null));
-  await quiet(() => engine.load(bytes || new TextEncoder().encode(N.newBuilding({ name: 'N', levels: N.stackLevels(1, 3000, () => 'L1'), fileName: 'n.ifc', now: new Date('2026-12-09T12:00:00Z') }))));
+  await quiet(() => engine.load(bytes || new TextEncoder().encode(N.newBuilding({ name: 'N', levels: N.stackLevels(2, 3000, (i) => 'L' + i), fileName: 'n.ifc', now: new Date('2026-12-09T12:00:00Z') }))));
   const ed = new IfcEditor(WebIFC, engine);
   const w = () => new ModelWriter(WebIFC, ed.api, ed.mid);
-  const level = OPS.snapshotModel(ed).levels[0].guid;
+  const [level, above] = OPS.snapshotModel(ed).levels.map((l) => l.guid);
   const go = (op) => ed.modelChange(op, { label: 't' });
   const runs = () => M.readRuns(w());
   const run = (guid) => runs().find((r) => r.guid === guid);
@@ -66,7 +67,7 @@ async function model(bytes = null) {
       long: checkConnections(W).issues.filter((i) => i.code === 'flex-long').length,
     };
   };
-  return { ed, w, go, runs, run, draw, shape, stored, says };
+  return { ed, w, above, go, runs, run, draw, shape, stored, says };
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -124,6 +125,25 @@ await section('a flexible duct changed otherwise stays flexible', async () => {
   ok(B.says(g).type === 'flex' && B.says(g).flexParts > 0 && B.says(g).schedule === 'flex', 'size, system and height', B.says(g));
   B.go(L.splitLine({ kind: 'duct', guid: g }, 1500));
   ok(B.runs().length === 2 && B.runs().every((r) => r.flex), 'both halves of a split', B.runs().map((r) => r.flex));
+});
+
+await section('a run made from another one is what that one is', async () => {
+  const makes = {
+    'copied beside it': (B, g) => B.go(L.offsetLine(L.readLineElements(B.w(), B.run(g).storey).find((e) => e.guid === g), 900)),
+    'copied to another level': (B, g) => B.go(copyToLevels({ runs: [g], levels: [B.above] })),
+    'cut by a fan put in it': (B, g) => B.go(inlineOnRun(B.w(), { run: g, s: 1500, kind: 'fan' }).op),
+    pasted: (B, g) => B.ed.pasteElements(B.ed.elements().snapshot([B.run(g).id]), {}),
+  };
+  for (const [how, make] of Object.entries(makes)) {
+    const now = {};
+    for (const [was, type, to] of [['flexible', 'flex'], ['set to Round', 'flex', 'round'], ['drawn round', 'round']]) {
+      const B = await model(), g = B.draw(type);
+      if (to) B.shape(g, to);
+      make(B, g);
+      now[was] = B.runs().map((r) => M.ductTypeOf(r) + ' ' + (B.stored(r.guid).Flex ?? 'no mark'));
+    }
+    ok(same(now, { flexible: ['flex 1', 'flex 1'], 'set to Round': ['round 0', 'round 0'], 'drawn round': ['round no mark', 'round no mark'] }), how, now);
+  }
 });
 
 await section('a duct that never was flexible carries no mark', async () => {
