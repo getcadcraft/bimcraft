@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /** A deliberately small adapter. Every caller gets the same live enablement and action. No DOM-button forwarding. */
 export function createCommands({ state, actions, explain = () => {}, t = (k) => k }) {
-  const open = () => t('ws.why.open'), wait = (s) => t(s?.placing ? 'ws.why.placing' : 'ws.why.busy');
+  const wait = (s) => t(s?.placing ? 'ws.why.placing' : 'ws.why.busy');
+  // no model while the app is busy: one is being read, or its project tab is coming forward (model-tabs-ui.js), so there is nothing to open
+  const open = () => { const s = state(); return s.busy ? wait(s) : t('ws.why.open'); };
   // owner 2026-12-04: Wall from the 3D view (as after New) is not refused: the action opens a floor plan first, as the ribbon's Draw tools do (engine.js engineRun)
   const wallReason = s => !s.document ? open() : s.busy ? wait(s) : !s.levels.length ? t('ws.why.nolevels') : s.wall?.placementError || '';
   const typeReason = s => !s.document ? open() : s.busy ? wait(s) : s.wall?.placing ? s.wall.placementError || '' : !s.wall?.supported ? t('ws.why.typewalls') : !s.wall.sameType ? t('ws.why.onetype') : '';

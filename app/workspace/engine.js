@@ -75,7 +75,7 @@ export function engineTarget(root, spec) {
  * Draw tools need an open IFC and a floor plan (the workspace opens one first when none is active, see run()).
  */
 export function engineWhy(root, spec, state, t) {
-  if (!state.document && !spec.settings) return t('ws.why.open');   // Settings need no open IFC
+  if (!state.document && !state.busy && !spec.settings) return t('ws.why.open');   // Settings need no open IFC; busy: it is still being read
   if (state.busy) return t(state.placing ? 'ws.why.placing' : 'ws.why.busy');
   const b = engineTarget(root, spec);
   if (!b) return t('ws.why.nothere');

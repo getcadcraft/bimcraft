@@ -102,6 +102,8 @@ export function mountEditMenu(ctx) {
     if (ST.addons?.runCommand(name)) return;   // 0.5 AO.7: an add-on's command
     if (name === 'copy' && ST.mode === 'ifc' && ST.editor && copyDrawn()) return;   // MW.813: drawn walls, doors and windows and what goes with them
     if (ST.modelUi?.edit(name)) return;   // drawn walls, doors and windows (model-ui.js): their own delete; copy not yet
+    // while the app is busy (a project tab coming forward, a step being redrawn) guard() refuses the redraw: the step would leave the model but not the view
+    if (ST.busy && (name === 'undo' || name === 'redo')) { status(t('ws.why.busy')); return; }
     const why = whyNot(name);
     if (name === 'undo') { if (why) status(why); else ctx.undo(); return; }
     if (name === 'redo') { if (why) status(why); else redo(); return; }
