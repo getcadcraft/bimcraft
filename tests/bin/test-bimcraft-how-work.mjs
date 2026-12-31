@@ -63,10 +63,11 @@ const storageOf = (store) => ({
  * One visit: the card script loaded into a page that keeps `store` from the last one. As in a browser, the module reads what
  * BimCraft kept before this visit (`used`), and every visit then keeps its input style.
  */
-function visit(store = {}, { search = '', card = true, phone = false, webdriver = false, scope = 'app' } = {}) {
+function visit(store = {}, { search = '', card = true, phone = false, webdriver = false, scope = 'app', frame = '' } = {}) {
   const used = H.usedBefore(storageOf(store));
   store['bimcraft.input'] ||= '{}';
   const focused = [], timers = [], hub = node('window'), body = node('body');
+  if (frame) body.className = frame;   // shown inside another web page
   const root = node('aside', focused), parts = {};
   for (const [k, v] of Object.entries({ 'data-app': 'bimcraft', 'data-name': 'BimCraft', class: 'newhere tour-toast' })) root.setAttribute(k, v);
   for (const k of ['body', 'title', 'step', 'dots', 'back', 'next', 'skip', 'close']) parts[k] = node('div', focused);
@@ -180,7 +181,12 @@ section('how an open model is shown');
   ok(shown('plan', { model: { storeys: [] } }).calls === '' && shown('plan', { model: {} }).calls === '', 'a model without levels stays in 3D: there is no plan to show');
   ok(shown('3d', { model: { storeys: [] } }).calls === 'view 3d', 'and can still be asked for 3D');
   ok(shown('plan', { mode: 'dwg' }).calls === '' && shown('plan', { model: null }).calls === '', 'a DWG, or nothing open: left alone');
-  ok(/ST\.workspace\?\.opened\(\);\s*ST\.howWork\?\.opened\(\);/.test(src('ifc-open-ui.js')), 'a model that opens is shown the way the answer says');
+  ok(/ST\.workspace\?\.opened\(\);\s*if \(!adopt\) ST\.howWork\?\.opened\(\);/.test(src('ifc-open-ui.js')), 'a model that opens is shown the way the answer says; one whose tab comes forward is left to its tab');
+  for (const frame of ['', 'app-shell embed-frame embed-look']) {
+    const m = mount(visit({ 'bimcraft.howwork': 'model' }, { card: false, frame }));
+    m.how.opened();
+    ok(m.views.join() === (frame ? '' : 'plan'), frame ? 'in a frame of another web page a model opens as that page expects, whatever the answer' : 'by hand: a model that opens shows its plan', m.views);
+  }
   ok(/view: \(how\) => showModel\(how, ST\)/.test(src('bimcraft.js')), 'BimCraft hands the answer\'s view to showModel');
   ok(/get tabs\(\) \{ return tracks\(\); \}/.test(src('workspace-bimcraft.js')), 'the workspace says whether it shows views as tabs');
   ok(/showAs\(how\) \{[^}]*setLayout\(how\)/.test(src('model-ui.js')), 'the classic screen shows it as the View group\'s buttons do');

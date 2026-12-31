@@ -111,8 +111,8 @@ export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh =
     return !!a;
   }
 
-  /** A model opens in 3D of itself, so only the plan answers have anything to do here. */
-  function opened() { const a = answerOf(current()); if (a && a.view !== '3d') view(a.view); }
+  /** A model opens in 3D of itself, so only the plan answers have anything to do here. In a frame of another page the page decides. */
+  function opened() { const a = answerOf(current()); if (a && a.view !== '3d' && !doc.body.classList.contains('embed-frame')) view(a.view); }
 
   /** Under the assistant answer: how one connects, and the same tick as Settings › Assistants. */
   function assistantNote() {
