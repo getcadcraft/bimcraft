@@ -109,7 +109,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   // ---- the document and the views ----
   let documentToken = null, browserView = null, propertyMode = 'view', lastView = null, viewPropsSig = '';
   const cameras = new Map();
-  let inGo = false;
+  let inGo = false, comingBack = false;   // comingBack: a project tab is getting its view back (openView below)
   const planView = (l) => ({ id: 'plan:' + l.guid, kind: 'plan', levelId: l.id, guid: l.guid, name: l.name, icon: 'bi-square' });
   const threeView = () => ({ id: '3d:default', kind: '3d', name: mode() === 'all' ? T('tbx.tab.3d') : T('ws.view3d'), icon: 'bi-box' });
   const levels = () => (current().editor && (current().editor === documentToken || !docked()) ? A.S.data?.levels || [] : []);
@@ -132,7 +132,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     if ((v?.kind === 'plan' || v?.kind === 'rcp') && pv && !A.ask('elevationKey')) cameras.set(v.id, { cx: pv.cx, cy: pv.cy, turn: pv.turn, scale: pv.scale, fitted: pv.fitted });
   }
   function go(id, how) {
-    const v = viewOf(id); if (!v || !current().editor || snapshot().busy) return;
+    const v = viewOf(id); if (!v || !current().editor || (snapshot().busy && !comingBack)) return;
     if (how === 'open') {   // Doc's: a tab per opened view, each plan keeps its camera
       rememberCamera(); lastView = id; browserView = v; propertyMode = 'view';
       A.setTool('select');
@@ -539,9 +539,10 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       setTimeout(tryIt, 0);
     },
     activate3d: () => ctx?.open('3d:default'),
-    // MW.1683: the view a tab shows, and going back to it
-    currentView: () => (ctx ? lastView : null),
-    openView: (id) => { if (viewOf(id)) ctx?.open(id); },
+    // MW.1683: the view a tab shows, and going back to it. Only a layout with open view tabs keeps one here; in the others the plan's own state says it all.
+    // The project tab coming forward is itself what keeps the app busy, so go() does not wait for that.
+    currentView: () => (ctx && mode() === 'open' ? lastView : null),
+    openView: (id) => { if (!viewOf(id)) return; comingBack = true; try { ctx?.open(id); } finally { comingBack = false; } },
     openRange: () => { const v = engine?.view(); if (v?.kind === 'plan') views.openRange(v.guid); else if (v?.kind === 'rcp') views.openRange(v.guid, 'rcp'); },
     setSettings: (patch) => { const why = views.setWorkspaceSettings(patch); if (why) status(why, true); soon(); },
     // the 3D view has no list of categories of its own: its filters on the Color tab color or hide elements

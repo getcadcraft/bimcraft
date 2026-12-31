@@ -77,6 +77,8 @@ export function mountModelTabs(c) {
       page: ST.workspace?.currentView?.() || null,
     };
   }
+  /** The plan pane shows what the tab was left with. An elevation or section lies over the plan and goes when the plan changes: left alone. */
+  const paneIsBack = ({ page, plan }) => { const now = ST.modelUi?.viewState?.() || {}; return /^(elevation|section):/.test(page || '') || ['on', 'level', 'kind', 'layout'].every((k) => now[k] === plan[k]); };
   async function restoreView(view) {
     const v = ST.viewer;
     if (!view) return;
@@ -88,8 +90,8 @@ export function mountModelTabs(c) {
     c.syncVis();
     c.setPressed('spaces', v.spacesOn);
     if (view.color) c.applyColor(view.color, true);
-    if (view.page) ST.workspace?.openView?.(view.page);
-    else if (view.plan) ST.modelUi?.setViewState?.(view.plan);
+    if (view.page) { await frame(); await frame(); ST.workspace?.openView?.(view.page); }   // the layout starts a model's view tabs at {3D}, up to two frames after it opened: ours comes after that
+    if (view.plan && !paneIsBack(view)) ST.modelUi?.setViewState?.(view.plan);   // also what no view tab says: the Plan and Split buttons
     await frame();
     if (view.page && view.plan?.cam) { await frame(); ST.modelUi?.setPlanCam?.(view.plan.cam); }
     if (view.cut) { ST.cut = structuredClone(view.cut); c.applySection(); }
