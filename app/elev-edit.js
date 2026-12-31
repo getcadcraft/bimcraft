@@ -38,6 +38,8 @@ import { ids } from './ifc-util.js';
 import { elevationDirs } from './res-views.js';
 import { sectionDir } from './res-sheets.js';
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
+import { clearOffset } from './model-openings.js';
+import { openingType } from './opening-types.js';
 
 export const NOTES_PSET = 'CadCraft_ViewNotes';
 export const DIMS_PSET = 'CadCraft_ViewDims';
@@ -290,7 +292,8 @@ export function moveOpeningInView(F, snap, guid, dx, dy) {
   const w = snap.walls.find((x) => x.id === o.wall);
   const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
   const along = Math.sign(((w.b[0] - w.a[0]) * F.right[0] + (w.b[1] - w.a[1]) * F.right[1]) / (L || 1)) || 1;
-  const ch = { offset: Math.max(0, Math.min(L - o.width, o.offset + along * (dx || 0))) };
+  const to = Math.max(0, Math.min(L - o.width, o.offset + along * (dx || 0)));
+  const ch = { offset: clearOffset(snap.walls, w, { ...o, offset: to }, { was: o, slide: true }) ?? to };   // a drag stops at a joining wall
   if (o.kind === 'window' && dy) ch.sill = Math.max(0, (o.sill || 0) + dy);
   return changeOpening(guid, ch);
 }
@@ -326,10 +329,12 @@ export function openingInView(F, snap, { wall, x, y, typeKey, width = 900 }) {
   const it = viewItemsOf(F, snap).walls.find((w) => w.guid === wall);
   if (!it) refuse('model.err.ev.wall');
   const w = snap.walls.find((q) => q.guid === wall), L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
-  const offset = Math.max(0, Math.min(L - width, (x - it.xa) * it.along - width / 2));
+  const at = Math.max(0, Math.min(L - width, (x - it.xa) * it.along - width / 2));
   const lv = levelOf(snap, w.storey);
   const sill = Math.max(0, y + F.base - (lv?.elevation || 0));
-  return placeOpening({ wall, typeKey, offset, face: 'left', ...(/^win/.test(typeKey) ? { sill } : {}) });
+  const type = openingType(typeKey), win = /^win/.test(typeKey);
+  const offset = clearOffset(snap.walls, w, { offset: at, width: type?.width || width, height: type?.height, sill: win ? sill : 0 }, { slide: true }) ?? at;   // clicked at a corner: beside the joining wall
+  return placeOpening({ wall, typeKey, offset, face: 'left', ...(win ? { sill } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------------ notes in the view

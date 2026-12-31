@@ -388,7 +388,7 @@ export function placeOpening(spec, before = null) {
   return op((w) => {
     if (before) Object.assign(s, before(w));   // MW.750: a favourite family is copied in first, in the same undo step
     if (!s.guid) { s.guid = val(w.guid()); s.openingGuid = val(w.guid()); }
-    const at = stackHost(w, s), r = addOpening(w, at);   // MW.823: the step of a stacked wall that holds it
+    const at = stackHost(w, s), r = addOpening(w, { ...at, clear: true });   // MW.823: the step of a stacked wall that holds it
     afterOpenings(w, [at.wall]);
     return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id], [r.opening, w.byGuid(r.opening)]]) };
   });
@@ -403,7 +403,7 @@ export function placeLibraryOpening(item, spec, placeOpts = {}) {
   return op((w) => {
     if (!s.guid) { s.guid = val(w.guid()); s.openingGuid = val(w.guid()); }
     const { id: typeId } = w.typeFor(item, placeOpts);
-    const at = stackHost(w, s), r = addOpening(w, { ...at, library: { typeId } });
+    const at = stackHost(w, s), r = addOpening(w, { ...at, library: { typeId }, clear: true });
     afterOpenings(w, [at.wall]);
     return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id], [r.opening, w.byGuid(r.opening)]]) };
   });
@@ -411,7 +411,7 @@ export function placeLibraryOpening(item, spec, placeOpts = {}) {
 /** Move a door or window along its wall (or to another wall), resize it, flip it, change its type. */
 export function changeOpening(guid, changes) {
   return op((w) => {
-    const r = updateOpening(w, guid, stackMoveOpening(w, guid, changes));   // MW.823
+    const r = updateOpening(w, guid, stackMoveOpening(w, guid, changes), { clear: true });   // MW.823
     afterOpenings(w, r.walls);
     const id = w.byGuid(guid);
     return { id, ids: [id] };
@@ -440,7 +440,7 @@ export function changeNiche(guid, changes) {
 export function changeOpenings(guids, changes, before = null) {
   return op((w) => {
     const hosts = new Set(), more = before ? before(w) : null;   // MW.750
-    for (const g of guids) for (const h of updateOpening(w, g, more ? { ...changes, ...more } : changes).walls) hosts.add(h);
+    for (const g of guids) for (const h of updateOpening(w, g, more ? { ...changes, ...more } : changes, { clear: true }).walls) hosts.add(h);
     afterOpenings(w, [...hosts]);
     const ids = guids.map((g) => w.byGuid(g)).filter(Boolean);
     return { id: ids[0] ?? null, ids };
