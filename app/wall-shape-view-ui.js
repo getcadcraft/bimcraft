@@ -36,6 +36,7 @@ import { headOutline } from './opening-heads.js';
 import { isWallView, wallFrame, faceOf, profileLines, editProfile, profileOp, openingRect, openingFromRect, dragOpening, crossWallsOf, crossOutline, slantFromHandle, targetsInView, pickTarget, rayPlane, wallPlane, wallCoords, wallPoint } from './wall-shape-view.js';
 import { wallGeom } from './model-arcs.js';
 import { snapshotModel } from './model-ops.js';
+import { clearRun } from './model-openings.js';
 import { fromViewer, toViewer } from './ifc-place.js';
 import { inv4, apply4 } from './ifc-util.js';
 import { inPoly, profileAt } from './walls/shape.js';
@@ -80,6 +81,11 @@ export function mountWallShapeViews(modelUi) {
     const d = snapNow();
     if (cached.data !== d) { const w = writer(); cached = { data: d, openings: w ? safe(() => readWallOpenings(w, d?.walls || undefined), []) : [], targets: w ? safe(() => attachTargets(w), []) : [] }; }
     return cached;
+  };
+  /** How far along a wall an opening may be drawn or dragged: clear of the walls joined at its ends; one already past may stay so. */
+  const runOf = (wall, o) => {
+    const [s0, s1] = clearRun(snapNow()?.walls || [], wall, o);
+    return Number.isFinite(o.offset) ? [Math.min(s0, o.offset), Math.max(s1, o.offset + o.width)] : [s0, s1];
   };
   const meta = () => ({ label: A.t('model.wall'), verb: A.t('model.verb.changed'), select: A.selectedKeys() });
   const runMain = (o) => A.commit(o, meta());
@@ -223,13 +229,14 @@ export function mountWallShapeViews(modelUi) {
   function dragResult(d) {
     const M = model();
     if (d.kind === 'new') {
-      const wall = wallBy(d.wall), face = P.faces.get(d.wall), o = openingFromRect(face, wall, d.from, d.at);
+      const wall = wallBy(d.wall), face = P.faces.get(d.wall), drawn = openingFromRect(face, wall, d.from, d.at);
+      const o = openingFromRect(face, wall, d.from, d.at, runOf(wall, { sill: drawn.sill, height: drawn.height }));
       return { run: () => addWallOpening(o), rect: openingRect(face, wall, o), words: t('ev.size', { w: L(o.width), h: L(o.height) }), label: t('opening') };
     }
     if (d.kind === 'wo' || d.kind === 'woh') {
       const o = M.openings.find((x) => x.guid === d.guid), wall = o ? wallBy(o.wallGuid) : null, face = wall ? P.faces.get(wall.guid) : null;
       if (!face) return null;
-      const n = dragOpening(face, wall, o, d.kind === 'wo' ? 'move' : d.handle, d.at, d.from);
+      const n = dragOpening(face, wall, o, d.kind === 'wo' ? 'move' : d.handle, d.at, d.from, runOf(wall, o));
       return { run: () => changeWallOpening(o.guid, n), rect: openingRect(face, wall, n), words: d.kind === 'wo' ? t('ev.at', { s: L(n.offset), z: L(n.sill) }) : t('ev.size', { w: L(n.width), h: L(n.height) }), label: t('opening') };
     }
     if (d.kind === 'pv' || d.kind === 'ps') {
@@ -424,8 +431,9 @@ export function mountWallShapeViews(modelUi) {
     A.root.append(dlg); dlg.showModal();
   }
   function openingAt(wall, s) {
-    const width = Math.min(O.w, wall.len - 20), sill = Math.max(0, O.sill);
-    runMain(addWallOpening({ wall: wall.guid, offset: Math.max(0, Math.min(wall.len - width, R10(s - width / 2))), width, height: Math.max(50, Math.min(O.h, wall.height - sill - 50)), sill: wall.baseOffset + sill }));
+    const sill = Math.max(0, O.sill), height = Math.max(50, Math.min(O.h, wall.height - sill - 50));
+    const [s0, s1] = runOf(wall, { sill: wall.baseOffset + sill, height }), width = Math.min(O.w, s1 - s0 - 20);
+    runMain(addWallOpening({ wall: wall.guid, offset: Math.max(s0, Math.min(s1 - width, R10(s - width / 2))), width, height, sill: wall.baseOffset + sill }));
   }
   function hintNow() {
     const h = A.root.querySelector('[data-model-hint]'), ty = tool();
@@ -500,7 +508,7 @@ export function mountWallShapeViews(modelUi) {
         const g = list[i], c = d?.c;
         if (!c || Math.hypot(c.s - g.s, c.z - g.z) < 5) return;
         if (g.kind === 'pv') runMain(profileOp(wall, { type: 'move', line: g.line, i: g.i, s: R10(c.s), z: R10(c.z) }));
-        else { const o = model().openings.find((x) => x.guid === g.guid); if (o) { const n = dragOpening(IDENT, { ...wall, baseOffset: 0 }, { ...o, sill: o.sill - wall.baseOffset }, g.handle, [c.s, c.z], [g.s, g.z]); runMain(changeWallOpening(o.guid, { ...n, sill: n.sill + wall.baseOffset })); } }
+        else { const o = model().openings.find((x) => x.guid === g.guid); if (o) { const n = dragOpening(IDENT, { ...wall, baseOffset: 0 }, { ...o, sill: o.sill - wall.baseOffset }, g.handle, [c.s, c.z], [g.s, g.z], runOf(wall, o)); runMain(changeWallOpening(o.guid, { ...n, sill: n.sill + wall.baseOffset })); } }
       },
     });
     if (ok === false) { T.grips = []; say('grips.busy', null, true); }
@@ -533,7 +541,8 @@ export function mountWallShapeViews(modelUi) {
       const w0 = wallBy(T.a.wall), sp = w0 ? space(w0) : null, c = sp ? onWall(w0, sp.rayAt(x, y), T.a.s, T.a.off) : null, a = T.a;
       T.a = null; hintNow();
       if (!c || Math.abs(c.s - a.s) < 50 || Math.abs(c.z - a.z) < 50) { say('err.nofit', null, true); return; }
-      const o = openingFromRect(IDENT, { ...w0, baseOffset: 0 }, [a.s, a.z], [c.s, c.z]);
+      const run = runOf(w0, { sill: w0.baseOffset + Math.max(0, Math.min(a.z, c.z)), height: Math.abs(c.z - a.z) });
+      const o = openingFromRect(IDENT, { ...w0, baseOffset: 0 }, [a.s, a.z], [c.s, c.z], run);
       runMain(addWallOpening({ ...o, wall: w0.guid, sill: w0.baseOffset + o.sill }));
     }
   }

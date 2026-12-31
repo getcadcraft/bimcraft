@@ -320,7 +320,7 @@ export function saveFamily(recipe, table = null) {
       const walls = new Set();
       for (const o of readOpenings(w).filter((x) => plan.changed.has(x.typeId))) {
         const s = plan.changed.get(o.typeId), sv = sizeValues(fam, s.values);
-        for (const h of updateOpening(w, o.guid, { values: sv, width: sv.Width, height: sv.Height, sizeName: s.name }).walls) walls.add(h);
+        for (const h of updateOpening(w, o.guid, { values: sv, width: sv.Width, height: sv.Height, sizeName: s.name }, { clear: true }).walls) walls.add(h);
       }
       afterOpeningsFor(w, [...walls]);
       forgetFamilyIndex(w);

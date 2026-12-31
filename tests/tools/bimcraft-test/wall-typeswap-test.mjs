@@ -173,10 +173,13 @@ export async function typeSwapMode({ APP, WebIFC, IfcModel, quiet }) {
   ed = await fresh('Type swap 3');
   for (const ty of [G110, G230]) ed.modelChange(OPS.saveWallAssembly(ty));
   const L3 = OPS.snapshotModel(ed).levels[0];
-  ed.modelChange(OPS.drawWalls({ storey: L3.guid, segs: [{ a: [0, 0], b: [4000, 0] }, { a: [4000, 0], b: [4000, 950] }], typeKey: 'wall-g110', height: 2700 }));
-  const [fs, fe] = walls();
-  ed.modelChange(OPS.changeWall(fs.guid, { justification: 'right' }));
+  // the stub and its door first, then the south wall up to it: placed after the south wall, a door at 25 would be held off it
+  ed.modelChange(OPS.drawWalls({ storey: L3.guid, segs: [{ a: [4000, 0], b: [4000, 950] }], typeKey: 'wall-g110', height: 2700 }));
+  const [fe] = walls();
   ed.modelChange(OPS.placeOpening({ wall: fe.guid, typeKey: MO.DOOR_TYPES[0].key, offset: 25, width: 900, height: 2032 }));
+  ed.modelChange(OPS.drawWalls({ storey: L3.guid, segs: [{ a: [0, 0], b: [4000, 0] }], typeKey: 'wall-g110', height: 2700 }));
+  const fs = walls().find((x) => x.guid !== fe.guid);
+  ed.modelChange(OPS.changeWall(fs.guid, { justification: 'right' }));
   const stateNow = () => JSON.stringify([walls().map((x) => [x.guid, x.typeKey, x.t, x.a, x.b, x.justification]), MO.readOpenings(W()).map((o) => [o.guid, o.wallGuid, o.offset, o.width])]);
   const fileNow = () => new TextDecoder().decode(ed.save()).length;
   const s0 = stateNow(), f0 = fileNow(); n0 = ed.changes.length;
