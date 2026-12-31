@@ -105,6 +105,7 @@ import { EDITABLE_ATTRS } from './ifc-edit.js';
 import { ids as idsOf } from './ifc-util.js';
 import { WALL_TYPES, readWalls, wallTypes } from './model-walls.js';
 import { DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';
+import { familyIndex } from './family-model.js';
 import { placeDrawnFloor, readDrawnFloors, polyProblem } from './model-floors.js';
 import { addLevels, readSite } from './model-site.js';
 import { gridLayout, placeGrid, readGrids, toPlan } from './model-grids.js';
@@ -334,8 +335,12 @@ function rawModelTools(env) {
   // 0.10 BK.44: the massing options kept in the open model, by set (none open: an empty list)
   const keptOptions = () => { const ed = env.ed(); if (!ed) return []; try { return readOptionSets(new ModelWriter(ed.W, ed.api, ed.mid)).map((s) => ({ set: s.set, options: s.options.map((o) => ({ guid: o.guid, name: o.option, current: o.current, floors: o.floors, height_mm: o.height, footprint_m2: o.footprint_m2, gross_m2: o.gross_m2, volume_m3: o.volume_m3, envelope_m2: o.envelope_m2, simplified: o.simplified })) })); } catch (e) { return []; } };
   const guidsOf = (r) => [...(r?.made?.keys?.() || [])];
-  /** A door or window size the file does not have yet is named in the display unit, as the Door and Window tools name it (mui-tools.js); with no window to say the unit: whole mm. */
-  const sizeName = (v) => { const u = env.units?.(); return u ? fmtLen(v.Width, u) + ' × ' + fmtLen(v.Height, u) : null; };
+  /** A door or window size the file does not have yet is named in the display unit, as the Door and Window tools name it (mui-tools.js); with no window to say the unit: whole mm.
+   *  `family`: when a size of it already reads so (3'-0" is 914.4 mm; an assistant gives 914), whole mm too, so that the list tells the two apart. */
+  const sizeName = (v, family = '') => {
+    const u = env.units?.(), name = u ? fmtLen(v.Width, u) + ' × ' + fmtLen(v.Height, u) : null;
+    return name && family && [...familyIndex(writer(E())).sizes.values()].some((s) => s.family === family && s.name === name) ? null : name;
+  };
   return [
     {
       name: 'families_list', group: 'read', untrusted: true, title: 'List families',
@@ -388,7 +393,7 @@ function rawModelTools(env) {
         const typeKey = a.type || (a.kind === 'door' ? DOOR_TYPES[0].key : WINDOW_TYPES[0].key);
         const type = [...DOOR_TYPES, ...WINDOW_TYPES].find((x) => x.key === typeKey);
         if (type.kind !== a.kind) throw new Error(typeKey + ' is a ' + type.kind + ' type, not a ' + a.kind + '.');
-        const r = await edit('add a ' + a.kind, placeOpening({ wall: a.wall, typeKey, offset: a.offset, width: a.width, height: a.height, sill: a.kind === 'window' ? a.sill : 0, sizeName: sizeName({ Width: a.width || type.width, Height: a.height || type.height }) }));
+        const r = await edit('add a ' + a.kind, placeOpening({ wall: a.wall, typeKey, offset: a.offset, width: a.width, height: a.height, sill: a.kind === 'window' ? a.sill : 0, sizeName: sizeName({ Width: a.width || type.width, Height: a.height || type.height }, typeKey) }));
         return { [a.kind]: guidsOf(r)[0] || null };
       },
     },
@@ -743,7 +748,7 @@ function rawModelTools(env) {
         const { guid, type, ...rest } = a;
         if (!Object.keys(rest).length && !type) throw new Error('Say what changes: offset, width, height, sill, type or wall.');
         const was = snapshotModel(E()).openings.find((o) => o.guid === guid);
-        await edit('change a ' + (was?.kind || 'door or window'), changeOpening(guid, { ...rest, ...(type ? { typeKey: type } : {}), ...(was ? { sizeName: sizeName({ Width: a.width ?? was.width, Height: a.height ?? was.height }) } : {}) }));
+        await edit('change a ' + (was?.kind || 'door or window'), changeOpening(guid, { ...rest, ...(type ? { typeKey: type } : {}), ...(was ? { sizeName: sizeName({ Width: a.width ?? was.width, Height: a.height ?? was.height }, type || was.family) } : {}) }));
         const o = snapshotModel(E()).openings.find((x) => x.guid === guid);
         return o ? { guid, kind: o.kind, type: o.typeKey, offset: r1(o.offset), width: r1(o.width), height: r1(o.height) } : { guid };
       },

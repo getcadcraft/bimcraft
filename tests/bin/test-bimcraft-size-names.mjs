@@ -168,6 +168,16 @@ await section('the assistant places and changes doors and windows', async () => 
   ed.modelChange(OPS.placeOpening({ wall: host, typeKey: 'win-fixed', offset: 5000, width: 762, height: 1219.2 })); see();
   await call('opening_add', { wall: host, kind: 'window', offset: 1000, width: 762, height: 1219.2 });
   ok(only('window').length === 2 && listed('window') === '762 × 1219 (2)', 'a window of a size the file has joins it, and its name stays', listed('window'));
+  // two sizes that read the same in feet and inches: an assistant gives 914 for a 3'-0" door (914.4 mm); the list still tells them apart
+  await fresh();
+  const host1 = wall().guid;
+  await call('opening_add', { wall: host1, kind: 'door', offset: 500 });
+  const near = (await call('opening_add', { wall: host1, kind: 'door', offset: 2500, width: 914 })).door;
+  ok(listed('door') === '3\'-0" × 6\'-8" (1), 914 × 2032 (1)', 'a width of 914 mm beside 3\'-0": a size of its own that does not read 3\'-0" too', listed('door'));
+  await call('opening_change', { guid: near, width: 915 });
+  ok(listed('door') === '3\'-0" × 6\'-8" (1), 914 × 2032 (0), 915 × 2032 (1)', 'and changed to 915 mm', listed('door'));
+  await call('opening_change', { guid: near, width: 914.4 });
+  ok(listed('door') === '3\'-0" × 6\'-8" (2), 914 × 2032 (0), 915 × 2032 (0)', 'changed to 914.4 mm it joins 3\'-0"', listed('door'));
   // no window, no display unit: as before
   await fresh();
   const host2 = wall().guid, w2 = (await call('opening_add', { wall: host2, kind: 'window', offset: 1000 }, noWindow)).window;
