@@ -29,9 +29,9 @@ export function mountAnnoScale(modelUi) {
   let A = null;
   const writer = () => { const e = A?.ed(); return e ? new ModelWriter(e.W, e.api, e.mid) : null; };
   const num = (v) => String(Math.round(v * 100) / 100);
-  function save(heights, label) {
+  function save(heights, label, fileStart = false) {
     let why = null;
-    try { A.commit(saveAnnoStandard(heights), { label: label || t('model.anno.title'), verb: t('model.verb.changed'), onError: (e, w) => { why = w; } }); }
+    try { A.commit(saveAnnoStandard(heights), { label: label || t('model.anno.title'), verb: t('model.verb.changed'), fileStart, onError: (e, w) => { why = w; } }); }
     catch (e) { why = e.key ? t(e.key, { min: MIN_MM, max: MAX_MM }) : String(e.message || e); }
     return why;
   }
@@ -168,7 +168,7 @@ export function mountAnnoScale(modelUi) {
     startFromOffice() {
       const office = officeStandard();
       if (!Object.keys(office.heights).length || !A?.ed()) return false;
-      return !save(office.heights, t('model.anno.fromoffice'));
+      return !save(office.heights, t('model.anno.fromoffice'), true);
     },
   };
 }

@@ -684,7 +684,7 @@ export function mountViewsBim(modelUi, o = {}) {
   // an older project that has none is still offered them (view-schemes-ui.js toolbar).
   if (typeof window !== 'undefined') window.addEventListener('cc-doc-new', () => {
     setTimeout(() => {
-      try { const w = W(); if (!w) return; const cur = readSchemes(w); if (cur.schemes.length || cur.offered) return; run(addReadyMade(), { label: t('model.vs.bar'), verb: t('model.verb.changed') }); R.su?.reread(); render(); } catch (e) { /* the offer stays for this project */ }
+      try { const w = W(); if (!w) return; const cur = readSchemes(w); if (cur.schemes.length || cur.offered) return; run(addReadyMade(), { label: t('model.vs.bar'), verb: t('model.verb.changed'), fileStart: true }); R.su?.reread(); render(); } catch (e) { /* the offer stays for this project */ }
     }, 0);
   });
   function folderUi() {
