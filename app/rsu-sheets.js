@@ -30,6 +30,7 @@ import { readMaterials } from './project-materials.js';
 import { groundViewLayers } from './res-terrain.js';
 import { toPlan as gridsToPlan, readGrids, gridsInView } from './model-grids.js';
 import { openingFacts, nicheFacts, viewNotes, ROOM_SIDES, interiorView, openingTag } from './comforts-views.js';
+import { addAlt, altOf } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { wallGeom } from './model-arcs.js';
 import { readDrafting } from './drafting.js';
 import { viewItemsDrafting } from './elev-draft.js';   // MW.689
@@ -255,6 +256,8 @@ export function mountRsuSheets(mc) {
   function pictureViews(spec, base) {
     try { return window.bimcraftPicture?.forView?.({ ...spec, dzOf: (sid) => ((mc.A.S.data?.levels || []).find((l) => l.id === sid)?.elevation || 0) - (base?.elevation || 0) }) || []; } catch (e) { return []; }
   }
+  /** 0.13 MU.2: the second unit of the figures in elevations and sections, or ''. */
+  const dimAlt = () => altOf(null, mc.A.S.data?.dimAlt, mc.A.units());
   /** MW.762: every unrolled elevation of the model, its drawing made only when asked for. */
   function unrolledEntries(w) {
     let list = [];
@@ -262,8 +265,8 @@ export function mountRsuSheets(mc) {
     return list.map((v) => ({ ref: v.id, title: v.name || t('model.un.name'), get view() {
       if (!this._view) {
         const units = mc.A.units(), U = unrolled(v, mc.A.S.data, { columns: readColumns(w), units, cut: v.cut ? cutInput(w) : null }), key = 'unrolled:' + v.id, fmt = (mm) => L(mm);
-        const own = [...readViewNotes(w, key).map((n) => ({ t: 'text', x: n.x, y: n.y, s: n.text })), ...readViewDims(w, key).map((d) => ({ t: 'dim', a: d.a, b: d.b, off: d.off, text: fmt(d.len) }))];
-        this._view = unrolledSheetView(U, { fmt, own, tag: (o, x, y) => openingTag(o, x, y, { unit: units }), floods: v.flood === false ? [] : unrolledFloods(w, U, fmt) });
+        const own = [...readViewNotes(w, key).map((n) => ({ t: 'text', x: n.x, y: n.y, s: n.text })), ...addAlt(readViewDims(w, key).map((d) => ({ t: 'dim', a: d.a, b: d.b, off: d.off, text: fmt(d.len) })), dimAlt())];
+        this._view = unrolledSheetView(U, { fmt, alt: dimAlt(), own, tag: (o, x, y) => openingTag(o, x, y, { unit: units }), floods: v.flood === false ? [] : unrolledFloods(w, U, fmt) });
       }
       return this._view;
     } }));
@@ -424,10 +427,10 @@ export function mountRsuSheets(mc) {
     const widthOn = (dir, guids) => { const r = [dir[1], -dir[0]], xs = []; for (const x of (mc.A.S.data.walls || []).filter((x) => !guids?.has(x.guid))) for (const q of [x.a, x.b]) xs.push(q[0] * r[0] + q[1] * r[1] - x.t / 2, q[0] * r[0] + q[1] * r[1] + x.t / 2); /* the outside faces (square walls exactly) */ return xs.length ? { x0: Math.min(...xs), x1: Math.max(...xs) } : null; };
     const symGeom = symbolLookup(w);   // MW.748: annotation symbols placed in elevations and sections
     const symbolNotes = (key) => readViewSymbols(w, key).flatMap((s) => { const g = symGeom(s.family); return g ? [{ t: 'symbol', x: s.x, y: s.y, head: turnGeometry(g, s.rot) }] : []; });
-    const ownNotes = (key) => { try { return [...readViewNotes(w, key).map((n) => ({ t: 'text', x: n.x, y: n.y, s: n.text })), ...readViewDims(w, key).map((d) => ({ t: 'dim', a: d.a, b: d.b, off: d.off, text: fmtN(d.len) })), ...symbolNotes(key)]; } catch (e) { return []; } };   // 0.9 SU.1123: notes and dimensions written in the view
+    const ownNotes = (key) => { try { return [...readViewNotes(w, key).map((n) => ({ t: 'text', x: n.x, y: n.y, s: n.text })), ...addAlt(readViewDims(w, key).map((d) => ({ t: 'dim', a: d.a, b: d.b, off: d.off, text: fmtN(d.len) })), dimAlt()), ...symbolNotes(key)]; } catch (e) { return []; } };   // 0.9 SU.1123: notes and dimensions written in the view
     const floods = (() => { try { return readLimits(w).floods; } catch (e) { console.error(e); return []; } })();   // MW.577
     const floodsIn = (set) => (set.floodLine === false ? [] : floods);   // the view's own "Flood level lines"
-    const noted = (view, ctx) => { try { return viewNotes(view, { ...ctx, levels: lvls, fmt: fmtN, unit: mc.A.units() }); } catch (e) { console.error(e); return []; } };
+    const noted = (view, ctx) => { try { return viewNotes(view, { ...ctx, levels: lvls, fmt: fmtN, alt: dimAlt(), unit: mc.A.units() }); } catch (e) { console.error(e); return []; } };
     // MW.712: the marks placed in the view; a door or window marked there does not get the elevation's own tag too
     const allMarks = (() => { try { return readViewMarks(w); } catch (e) { console.error(e); return []; } })();
     let markCtx = null;
@@ -506,7 +509,7 @@ export function mountRsuSheets(mc) {
       scoped(view, 'section:' + sl.guid, 'section:' + sl.guid, settings);
       calloutsOn(view, 'section:' + sl.guid, settings);
       // MW.1649: a view of chosen elements alone: no grids, pictures, level marks or linked models; their overall sizes
-      if (settings.only) return displayed({ ...view, grids: [], images: [], drafting: [], notes: [...(settings.overall ? overallNotes(view.bounds, fmtN) : []), ...ownNotes('section:' + sl.guid)] }, settings);
+      if (settings.only) return displayed({ ...view, grids: [], images: [], drafting: [], notes: [...(settings.overall ? addAlt(overallNotes(view.bounds, fmtN), dimAlt()) : []), ...ownNotes('section:' + sl.guid)] }, settings);
       return sunOn(displayed(structured(sl.points ? view : withLinks(view, view.lookKey, M, { dir, cut: { o }, far: sl.depth, box: projectedBox(settings) }), view.lookKey), settings), { key: 'section:' + sl.guid, M, dir, skip: opt(settings).skip, sig: sunSig(settings), line: { o, depth: sl.depth, jog: sl.points ? sl : null } });
       };
       const own = settingsOf('section:' + sl.guid);

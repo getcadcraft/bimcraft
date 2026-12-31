@@ -38,6 +38,7 @@ import { peersOf } from './design-option-read.js';
 import { t as tr } from './i18n.js';
 import { readReportAs } from './report-as-core.js';   // 0.9 D8.12-C
 import { objectUnits, tagUnits, writeObjectUnits, carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
+import { readDrawingAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { readRoofWindows, removeRoofWindowsIn } from './roof-window.js';   // 0.14 MW.221: they are windows in the schedules
 import { syncResidential } from './res-follow.js';   // 0.5 part 4 track RC: wall framing follows its doors and windows
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: the Hold block (locks) after a wall change
@@ -599,6 +600,7 @@ export function snapshotModel(ed) {
   const snap = { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), roofWindows: readRoofWindows(w), curtainOpenings: curtainOpeningsOf(w), niches: readNiches(w, null, walls), site: siteOf(ed.api, ed.mid), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
   // 0.13 MU.3: the elements with units of their own say so (el.ownUnits), for Properties, the schedules, tags and dimensions
   snap.ownUnits = objectUnits(w);
+  snap.dimAlt = readDrawingAlt(w);   // 0.13 MU.2: the drawing's second unit, or ''
   const d = snap.derived || {};
   tagUnits(snap.ownUnits, snap.walls, ...snap.walls.map((x) => x.holes), snap.openings, snap.roofWindows, snap.curtainOpenings, snap.niches, d.spaces, d.floors, d.ceilings, d.roofs);
   return snap;

@@ -22,6 +22,7 @@
  *      ctx { kind: 'elevation' | 'section' | 'interior', dir, levels: [{ name, elevation }] (mm, the view's z = elevation − base),
  *            base (the view's z 0 as an elevation), openings: [{ mark, kind, at: [x, y] (plan), z0, z1, face: [nx, ny] (outward) }],
  *            items: [{ tag, at: [x, y], z }], fmt(mm) → text, d0, d1 (depth range for interiors),
+ *            alt (0.13 MU.2): the second unit the dimensions and level marks carry in brackets (dim-alt.js); such a note has `alt` too
  *            niches: nicheFacts(…) (interiors: { t: 'niche', x0, x1, y0, y1 } for each niche in a face the view looks at) }
  *
  * What each kind gets: an exterior elevation — level marks on the right, the overall width under the ground line, the heights
@@ -40,6 +41,8 @@ import { markItems } from './elev-mark-items.js';   // MW.712
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: notes on elevations and sections sized by the same rule as the plan's
 import { tagStyle, secondText, tagProps, tagHead } from './tag-style.js';
 import { lenMark } from './display-units.js';   // 0.13 MU.3: an element's own units
+import { withAlt, withoutAlt, wordsIn, sayOnce } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
+import { advance } from './font.js';
 import { fillTagFields, tagWords } from './anno-symbols.js';   // MW.748   // MW.47: the project's door and window tag shapes and second line
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -87,12 +90,14 @@ export function viewNotes(view, ctx = {}) {
   const dir = ctx.dir || view.dir, right = [dir[1], -dir[0]];
   const X = (p) => dot(p, right);
   const base = ctx.base || 0;
+  const two = withAlt(fmt, ctx.alt), alt = ctx.alt ? { alt: ctx.alt } : {};   // 0.13 MU.2
   if (ctx.kind === 'interior') {
     const f = view.frame;
     // 0.13 MU.3: a room with units of its own (ctx.roomUnits) says its elevation's width and height in them
-    const room = ctx.roomUnits && ctx.roomUnits !== ctx.unit ? (mm) => lenMark(mm, ctx.roomUnits) : fmt;
-    if (f && f.x1 - f.x0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x1, f.y0], off: -8, text: room(f.x1 - f.x0) });
-    if (f && f.y1 - f.y0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x0, f.y1], off: 8, text: room(f.y1 - f.y0) });
+    const room = withAlt(ctx.roomUnits && ctx.roomUnits !== ctx.unit ? (mm) => lenMark(mm, ctx.roomUnits) : fmt, ctx.alt);
+    if (f && f.x1 - f.x0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x1, f.y0], off: -8, text: room(f.x1 - f.x0), ...alt });
+    if (f && f.y1 - f.y0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x0, f.y1], off: 8, text: room(f.y1 - f.y0), ...alt });
+    sayOnce(out);
     const inRange = (p, past = 1) => { const d = dot(p, dir); return d >= (ctx.d0 ?? view.d0) - 1 && d <= (ctx.d1 ?? view.d1) + past; };
     for (const o of ctx.openings || []) {
       // a door or window in the wall it looks at (its centre line lies inside that wall: up to a wall's thickness past its face)
@@ -118,16 +123,16 @@ export function viewNotes(view, ctx = {}) {
   // elevations and sections: the levels that fall in the view
   const lv = (ctx.levels || []).map((l) => ({ ...l, y: l.elevation - base })).filter((l) => l.y >= b.y0 - 1 && l.y <= b.y1 + 600).sort((p, q) => p.y - q.y);
   const xr = b.x1 + 600;
-  for (const l of lv) out.push({ t: 'level', y: l.y, x0: b.x0 - 300, x1: xr, name: l.name, text: fmt(l.elevation), ...(l.head ? { head: l.head } : {}) });
+  for (const l of lv) out.push({ t: 'level', y: l.y, x0: b.x0 - 300, x1: xr, name: l.name, text: two(l.elevation), ...alt, ...(l.head ? { head: l.head } : {}) });
   // MW.577: the site's flood lines (ctx.floods: the flood records, none when the view hides them). A crop cuts them off like anything
   // else; one further than 100 m from what the view shows is left out, so a mistyped figure cannot shrink the drawing to nothing
   const far = view.crop ? 1 : 1e5;
   for (const f of floodLines(ctx.floods, base)) if (f.y >= b.y0 - far && f.y <= b.y1 + far) out.push({ t: 'flood', y: f.y, x0: b.x0 - 300, x1: xr, text: tr(f.free ? 'site.sl.line.free' : 'site.sl.line', { name: f.name || tr('site.sl.flood'), height: fmt(f.level) }) });
-  for (let i = 0; i + 1 < lv.length; i++) if (lv[i + 1].y - lv[i].y > 1) out.push({ t: 'dim', a: [b.x0, lv[i].y], b: [b.x0, lv[i + 1].y], off: 12, text: fmt(lv[i + 1].y - lv[i].y) });
+  for (let i = 0; i + 1 < lv.length; i++) if (lv[i + 1].y - lv[i].y > 1) out.push({ t: 'dim', a: [b.x0, lv[i].y], b: [b.x0, lv[i + 1].y], off: 12, text: two(lv[i + 1].y - lv[i].y), ...alt });
   if (ctx.kind === 'elevation') {
     // the building's width (its walls, not the ground round it), under the ground line
     const w = ctx.width || (view.content || b);
-    if (w.x1 - w.x0 > 1) out.push({ t: 'dim', a: [w.x0, b.y0], b: [w.x1, b.y0], off: -10, text: fmt(w.x1 - w.x0) });
+    if (w.x1 - w.x0 > 1) out.push({ t: 'dim', a: [w.x0, b.y0], b: [w.x1, b.y0], off: -10, text: two(w.x1 - w.x0), ...alt });
     for (const o of ctx.openings || []) {
       // tags only on the walls that face the viewer (an elevation shows those)
       if (!o.mark || !o.face || dot(o.face, dir) > -0.7) continue;
@@ -247,7 +252,7 @@ export function tagItems(n, P) {
 const TAG_SET = new Set(['box', 'circle', 'hex', 'pill']);
 
 /** Sheet items for notes: dimensions (a line with ticks and its text, `off` mm of paper out from what it measures), level marks
- *  (a dash-dot line, a small triangle and the level's name and height at its right end) and tags (the mark in a box, a hexagon or a
+ *  (a dash-dot line, a small triangle and the level's name and height at its right end, a second unit on a line of its own) and tags (the mark in a box, a hexagon or a
  *  circle). Text is 6 pt, as the plan's dimensions. */
 export function noteItems(notes, P, k) {
   const out = [];
@@ -274,7 +279,8 @@ export function noteItems(notes, P, k) {
       if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2) rot += Math.PI;
       const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       const dg = 0.9 * annoK('dimension');
-      out.push({ t: 'text', s: n.text, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
+      const words = wordsIn(n, (s) => advance(s) / 1000 * annoPt('dimension') * PT_MM * 1.1, L);   // MU.2: the first unit alone where both do not fit
+      out.push({ t: 'text', s: words, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
     } else if (n.t === 'flood') {   // MW.577: a long dashed line in blue, its words above the right end (the level heads stand past it)
       const a = P([n.x0, n.y]), b = P([n.x1, n.y]);
       out.push({ t: 'line', pts: [a, b], w: 0.25, g: 0, color: FLOOD_INK, dash: dashFor('flood', [3, 1.5]), lk: 'flood' });
@@ -282,14 +288,16 @@ export function noteItems(notes, P, k) {
     } else if (n.t === 'level') {
       const a = P([n.x0, n.y]), b = P([n.x1, n.y]);
       out.push({ t: 'line', pts: [a, b], w: 0.13, g: 0.25, dash: dashFor('level', [4, 0.8, 0.6, 0.8]), lk: 'level' });
+      const first = n.alt ? withoutAlt(n.text) : n.text;   // MU.2: a head of the project's own has room for one figure
       if (n.head) {   // MW.698: the level type's heads; 'builtin' at the right end is the triangle and words below
-        const fields = { Label: n.name, Elevation: n.text };
+        const fields = { Label: n.name, Elevation: first };
         if (typeof n.head.start === 'object') out.push(...headItems(n.head.start, a, [-1, 0], fields));
         if (typeof n.head.end === 'object') out.push(...headItems(n.head.end, b, [1, 0], fields));
         if (n.head.end !== 'builtin') continue;
       }
       out.push({ t: 'fill', polys: [[[b[0], b[1]], [b[0] - 1.2, b[1] + 1.8], [b[0] + 1.2, b[1] + 1.8]]], g: 0 });
-      out.push({ t: 'text', s: n.name, x: b[0] + 2, y: b[1] + 0.8, size: annoPt('tag'), align: 'left', bold: true }, { t: 'text', s: n.text, x: b[0] + 2, y: b[1] - 2.2 * annoK('text'), size: annoPt('text'), align: 'left' });
+      out.push({ t: 'text', s: n.name, x: b[0] + 2, y: b[1] + 0.8, size: annoPt('tag'), align: 'left', bold: true }, { t: 'text', s: first, x: b[0] + 2, y: b[1] - 2.2 * annoK('text'), size: annoPt('text'), align: 'left' });
+      if (first !== n.text) out.push({ t: 'text', s: n.text.slice(first.length + 1), x: b[0] + 2, y: b[1] - 4.8 * annoK('text'), size: annoPt('text'), align: 'left' });
     } else if (n.t === 'station') {   // MW.762: a station of an unrolled elevation, written upright under its mark
       const q = P([n.x, n.y]), size = annoPt('text');
       out.push({ t: 'text', s: n.text, x: q[0] + size * 0.18, y: q[1] - String(n.text).length * size * 0.1 - 0.5, size, rot: Math.PI / 2 });

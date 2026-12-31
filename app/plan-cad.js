@@ -525,7 +525,7 @@ function drawView(out, view) {
     if (!d.noEdge) for (const l of d.lines || []) if (l.length > 1) out.poly(l, !!d.closed, layer, { lw, rgb, dash });
   }
   const notes = view.notes || [];
-  for (const n of notes) if (n.t === 'dim') out.dim({ a: n.a, b: n.b, off: (n.off || 0) * out.view, text: n.text }, 'A-ANNO-DIMS', annoMm('dimension'));
+  for (const n of notes) if (n.t === 'dim') out.dim({ a: n.a, b: n.b, off: (n.off || 0) * out.view, text: n.text, alt: n.alt }, 'A-ANNO-DIMS', annoMm('dimension'));
   for (const it of noteItems(notes.filter((n) => n.t !== 'dim'), P, k)) out.item(it, 'A-ANNO-SYMB', 'A-ANNO-TEXT');
   if (view.callouts?.length) for (const it of calloutItems(view.callouts, P, k)) out.item(it, 'A-ANNO-SYMB', 'A-ANNO-TEXT');   // MW.1486
   if (view.images?.length) out.count('pictures', view.images.length);

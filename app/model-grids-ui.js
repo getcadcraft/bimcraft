@@ -18,6 +18,7 @@
  * shows the same, with the top offset of a column that runs to the level above.
  */
 import { registerTempDims } from './tempdims-ui.js';
+import { addAlt, altOf } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { gridLayout, gridSnap, gridDims, gridSpacing, gridSpacingMove, readGrids, toPlan, placeGrid, changeGridAxis, moveGridAxes, removeGridAxes, changeGrid, BUBBLES } from './model-grids.js';
 import { COLUMN_DEFAULTS, readColumns, placeColumns, changeColumn, removeColumns } from './model-columns.js';
 import { ModelWriter } from './model-write.js';
@@ -48,6 +49,7 @@ export function mountGrids(modelUi) {
   const t = (...a) => A.t(...a);
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
+  const dimAlt = () => altOf(null, A.S.data?.dimAlt, A.units());
   const own = () => R.grids.find((g) => g.own) || null;
   const allAxes = () => R.grids.flatMap((g) => g.axes.map((x) => ({ ...x, own: g.own, bubbles: g.bubbles, jog: g.jog })));
   const hint = (key) => { const h = A.root.querySelector('[data-model-hint]'); if (h) h.textContent = t(key); };
@@ -424,7 +426,7 @@ export function mountGrids(modelUi) {
       scene.grids = allAxes().map((x) => ({ tag: x.tag, a: x.a, b: x.b, bubbles: x.bubbles, ...(x.jog === false ? { jog: false } : {}), sel: x.own && x.tag === R.pick, key: keyOf(x), style: (x.own && R.book?.grid(x.tag)) || undefined }));   // MW.698: style = its grid type
       // 0.9 D9.2: the grid's dimensions (spacings + overall), when its Dimensions box is ticked
       const g = own();
-      if (g?.dims && A.S.kind !== 'rcp') scene.dims = [...(scene.dims || []), ...gridDims(g.axes, L)];
+      if (g?.dims && A.S.kind !== 'rcp') scene.dims = [...(scene.dims || []), ...addAlt(gridDims(g.axes, L), dimAlt())];
     },
     overlay(o) {
       if (A.S.tool === 'select') {
@@ -433,7 +435,7 @@ export function mountGrids(modelUi) {
           const at = D?.kind === 'grip' ? D.at : null, shown = at ? { ...ax, a: at.a, b: at.b } : ax;
           o.grips = [{ p: shown.a, kind: 'end' }, { p: shown.b, kind: 'end' }, { p: midOf(shown), kind: 'mid' }];
           if (at) { o.dashed.push([at.a[0], at.a[1], at.b[0], at.b[1]]); o.hud = { p: midOf(shown), text: L(Math.hypot(at.b[0] - at.a[0], at.b[1] - at.a[1])) }; }
-          if (at) o.dims.push(...neighbourDims(ax, shown));   // dragged: these are the moving figures; picked: tempdims-ui.js draws them, clickable
+          if (at) o.dims.push(...addAlt(neighbourDims(ax, shown), dimAlt()));   // dragged: these are the moving figures; picked: tempdims-ui.js draws them, clickable
         }
         if (D?.kind === 'window') {
           const [a, b] = [D.from, D.to];

@@ -10,7 +10,7 @@ import { modelTriangles } from './res-views.js';
 import { snapshotModel, loopsOf } from './model-ops.js';
 import { startLevel } from './model-levels.js';
 import { isDraftingId } from './drafting-views.js';   // MW.236
-import { sayOnce } from './dim-alt.js';   // 0.13 MU.2
+import { sayOnce, addAlt, altOf } from './dim-alt.js';   // 0.13 MU.2
 import { t } from './i18n.js';
 import { wallsThrough, wallOutlines } from './model-walls.js';
 import { throughLook } from './through-show.js';   // MW.321
@@ -235,6 +235,8 @@ export function mountMuiData(ctx) {
     }
     return out;
   }
+  /** 0.13 MU.2: the second unit of the figures the view writes itself, or ''. */
+  const dimAlt = () => altOf(null, S.data?.dimAlt, S.units);
   function oneScene(o = {}) {
     const vr = viewRange();
     setAnnoRatio(vr.scale || 0);   // 0.10 BK.10: plan symbols and tags of this view are sized for its scale
@@ -273,6 +275,7 @@ export function mountMuiData(ctx) {
     if (pieces.length) scene.wallEdges = wallPlanEdges(scene.walls);
     if (S.kind !== 'rcp') try { const jw = new ModelWriter(ed().W, ed().api, ed().mid); joinPlanScene(scene, joinDrawPairs(jw), k); } catch (e) { console.warn('joins:', e); }   // MW.1531: i18n-ignore: a console note
     if ((S.dims || o.full) && S.kind !== 'rcp') scene.dims = wallDims(walls, S.outlines, ops, (mm) => fmtLen(mm, S.units), { own: S.data?.ownUnits?.byId.size ? dimOwn(S.units) : null, exteriorOf: (w) => (w.assembly || projectWallType(w.typeKey))?.exterior ?? true, from: MEASURE_FROM.includes(S.wallFrom) ? S.wallFrom : 'center' });   // 0.9 D3: what the Length field reads
+    addAlt(scene.dims, dimAlt());
     stairsInfo(scene, vr);   // MW.81
     // MW.320: Sun shadows on a plan: the walls of the whole building thrown on the ground for the chosen date and time
     if (S.kind !== 'rcp') { try { scene.sunShadow = sunShadowsHere(); } catch (e) { scene.sunShadow = null; } }
@@ -295,7 +298,7 @@ export function mountMuiData(ctx) {
         const model = host.model(), ifc = host.ifc(), M = viewerToPlan(ifc.api.GetCoordinationMatrix(model.modelID), storeyWorldMm(ed().placer(), S.level));
         const skip = new Set();
         for (const b of model.batches || []) for (const key of b.triIds || []) if (!vr.onlySet.ids.has(key - k)) skip.add(key);
-        out.dims = [...out.dims, ...overallPlanDims(modelTriangles(model, M, { skip }), vr.axis || [1, 0], (mm) => fmtLen(mm, S.units), out.dims.length > 0)];
+        out.dims = [...out.dims, ...addAlt(overallPlanDims(modelTriangles(model, M, { skip }), vr.axis || [1, 0], (mm) => fmtLen(mm, S.units), out.dims.length > 0), dimAlt())];
       } catch (e) { console.error(e); }
     }
     return out;

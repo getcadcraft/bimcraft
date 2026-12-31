@@ -83,6 +83,7 @@ import { tagSpot } from './view-callouts.js';   // MW.1486
 import { sheetItems } from './elev-draft.js';
 import { noteItems } from './comforts-views.js';   // 0.6 round 2 (bim-comforts_PART_2): dimensions, level marks and tags on views
 import { pointsFromText, pointsToText, normalizePoints } from './section-jog.js';   // 0.14 MW.491: jogged section lines
+import { wordsIn } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { advance } from './font.js';   // 0.15 FX.1293: the width of a schedule's text on paper
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: text, dimensions, tags, room names, grid bubbles and view titles sized from paper heights (the one rule: annoscale.js)
 import { placeGridHeads } from './grid-head-jog.js';   // MW.1248
@@ -258,7 +259,8 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
     if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2) rot += Math.PI;
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
     const dg = 0.8 * annoK('dimension');   // 0.10 BK.10: the text's gap above the line grows with its paper height
-    out.push({ t: 'text', s: d.text, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
+    const words = wordsIn(d, (s) => textMm(s, annoPt('dimension')) * 1.1, L * k);   // MU.2: the first unit alone where both do not fit, as on the plan
+    out.push({ t: 'text', s: words, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
   }
   for (const a of scene.annos || []) if (!a.noprint) out.push(...annoItems(a.prims, P, k));   // MW.1639: private notes are not printed   // 0.12.2 FX.717: angular dimensions, spot levels, text and leaders
   for (const r of scene.rooms || []) {
