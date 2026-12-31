@@ -58,6 +58,7 @@ import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { dropViewsIn } from './view-folders.js';   // MW.75
+import { dropDetailViewsIn } from './detail-view.js';   // FX.854
 import { removeDraftingInViews } from './drafting.js';   // 0.6 DC.117 (d): a callout deleted takes its drafting with it
 import { setHandIn } from './pens.js';
 import { parseDisplay, serializeDisplay, templateDisplay, cleanDisplay } from './view-display.js';   // MW.486
@@ -630,7 +631,7 @@ export function writeCallout(w, C) {
       if (!all.some((x) => x.id === p.ref) || p.ref === fixed || (fixed && calloutsInside(all, fixed).includes(p.ref))) refuse('model.err.co.parent');
     } else if (p.kind === 'section') { if (!w.byGuid(p.ref)) refuse('model.err.co.parent'); }
     else if (p.kind !== 'elevation' && !readLevels(w).some((l) => l.guid === p.ref)) refuse('model.err.co.parent');
-    if (!fixed) fixed = nextViewId(w);
+    if (!fixed) { fixed = nextViewId(w); dropDetailViewsIn(w, [fixed]); }   // FX.854: an older BimCraft leaves the drawing of a callout it deletes
     w.upsertPset(pj, CALLOUTS_PSET, [[fixed, 'IFCTEXT', JSON.stringify({ name: nv.name, parent: nv.parent, crop: nv.crop.map((v) => round(v, 2)), scale: scaleOf(nv.scale) })]]);
     return { id: pj, ids: [], callout: fixed };
 }
@@ -654,6 +655,7 @@ function dropCalloutsIn(w, gone) {
     if (rows.length) w.upsertPset(pj, set, rows);
   }
   dropViewsIn(w, [...keys]);   // MW.75
+  dropDetailViewsIn(w, gone);   // FX.854: an id is used again, so nothing of it may stay
   return drafting;
 }
 /** MW.1486: inside an op, when section lines go: the callouts drawn on them, and those inside them, go too. → their ids. */

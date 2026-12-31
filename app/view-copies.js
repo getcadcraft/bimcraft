@@ -51,6 +51,7 @@ import { cleanStairSettings } from './stair-plan-graphics.js';   // MW.81
 import { placeBesideIn, dropViewsIn } from './view-folders.js';   // MW.75
 import { copyFiltersIn } from './view-filters.js';   // MW.876: a copy keeps the filters of its source
 import { copyViewLookIn, readViewLooks, setLookIn } from './view-looks.js';   // MW.63: an own copy keeps the look its source shows
+import { copyDetailViewIn, dropDetailViewsIn } from './detail-view.js';   // FX.854
 
 export const COPY_MODES = ['own', 'linked', 'dependent'];
 const refuse = (key) => { throw Object.assign(new Error(key), { key }); };
@@ -213,6 +214,7 @@ function copyAnnotationsIn(w, from, to) {
   const pens = copyViewPensIn(w, from, to, effectiveHand(from, { hands: readViewHands(w), callouts: readCallouts(w) }));   // MW.69: a callout that follows its parent's line style keeps it as a copy
   const looks = copyViewLookIn(w, from, to);   // MW.63
   try { copyFiltersIn(w, from, to); } catch (e) { /* a view key the filters do not take */ }   // MW.876
+  copyDetailViewIn(w, from, to, { callouts: readCallouts(w), copies: readCopies(w) });   // FX.854: a copy of a callout that shows a detail file shows it too
   return { drafting, dims, pens, looks };
 }
 function writeEntry(w, id, entry) {
@@ -236,6 +238,7 @@ export function addDependentIn(w, { of, name, crop = null, id = null }) {
   if (!nm) refuse('model.err.co.name');
   if (crop !== null && !cropOf(crop)) refuse('model.err.vr.crop');
   const fixed = id || nextViewId(w);
+  dropDetailViewsIn(w, [fixed]);   // FX.854: what an older BimCraft left under this number
   writeEntry(w, fixed, { name: nm, copy: { of, base: baseOf(of, copies, callouts), mode: 'dependent' }, range: { crop: cropOf(crop) } });
   placeBesideIn(w, of, 'callout:' + fixed);
   return fixed;
@@ -283,6 +286,7 @@ export function duplicateView(spec) {
     const name = cleanName(S.name);
     if (!name) refuse('model.err.co.name');
     if (!fixed) fixed = nextViewId(w);
+    dropDetailViewsIn(w, [fixed]);   // FX.854: what an older BimCraft left under this number
     const entry = { name, copy: { of: S.of, base, mode: S.mode } };
     let copied = { drafting: 0, dims: 0, pens: 0 };
     if (S.mode === 'own') {
@@ -356,6 +360,7 @@ export function deleteCopy(id) {
     if (readShowIn(w).get('crop:' + key)) setShowInIn(w, [['crop:' + key, '']]);   // MW.656
     if (readViewPens(w).has(key)) w.upsertPset(pj, VIEWPENS_PSET, [[key, 'IFCTEXT', '']]);
     if (readViewLooks(w).has(key)) setLookIn(w, key, null);   // MW.63
+    dropDetailViewsIn(w, [id]);   // FX.854
     return { id: null, ids: [], removed: drop.length };
   });
 }

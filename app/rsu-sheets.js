@@ -36,6 +36,8 @@ import { viewItemsDrafting } from './elev-draft.js';   // MW.689
 import { readViewNotes, readViewDims, frameOf as viewFrame } from './elev-edit.js';
 import { readCallouts } from './views-model.js';   // MW.1486
 import { projectedRoot, calloutMarks, framedOnly } from './view-callouts.js';   // MW.1486
+import { readDetailViews, detailFor } from './detail-view.js';   // FX.854
+import { viewPlane, showDetail, shows } from './detail-view-draw.js';
 import { markContext, readViewMarks, seenElements, placeMarks, viewMarkNotes, ratioOf } from './elev-marks.js';   // MW.712
 import { projectedBox } from './projected-views.js';
 import { viewContext, viewSettings, limitView, matchNotes } from './scope-views.js';   // MW.701: scope boxes, dependent views
@@ -525,11 +527,20 @@ export function mountRsuSheets(mc) {
     // 0.9 D8.12-A: duplicated elevations and sections — the same drawing; an own copy with its own detail, scale and crop
     try {
       input.projCallouts = [];
+      const details = (() => { try { return readDetailViews(w); } catch (e) { console.error(e); return new Map(); } })();   // FX.854
       const pseudo = viewCallouts.map((c) => { const root = projectedRoot(viewCallouts, c.id, new Set(R.secs.map((s) => s.guid))); return root ? { id: c.id, name: c.name, base: root.key, mode: 'callout', crop: c.crop } : null; }).filter(Boolean);   // MW.1486
       for (const cp of [...readCopies(w).filter((c) => /^(elevation|section):/.test(c.base)), ...pseudo]) {
         const [kind, ref] = cp.base.split(':'), co = cp.mode === 'callout', mine = co ? 'callout:' + cp.id : null;
         const set = settingsOf('callout:' + cp.id), dep = cp.mode === 'dependent';
         const shared = dep && sv ? annotationKey(sv.copies, cp.id) : null;   // MW.701: a dependent shows its parent's notes, look and line style
+        // FX.854: a callout that shows a detail file: its drawing in place of the model's, under the view's own notes and drafting
+        const kept = details.size ? detailFor(details, cp.id, { callouts: viewCallouts, copies: sv?.copies || [] }) : null, plane = kept && viewPlane(w, cp.base, { levels, sections: R.secs });
+        const detailed = (view, set) => {
+          const crop = set.crop || kept?.crop;
+          if (!plane || !shows(kept, plane, crop)) return null;
+          const v = showDetail(view, kept, plane, crop, set.detail);
+          return v.fromDetail.stale ? { ...v, notes: [...(v.notes || []), { t: 'text', x: v.bounds.x0, y: v.bounds.y1, s: t('detailview.stale.' + v.fromDetail.stale, { file: kept.file }) }] } : v;
+        };
         if (kind === 'elevation') {
           const dir = elevationDirs[ref];
           if (!dir) continue;
@@ -542,6 +553,8 @@ export function mountRsuSheets(mc) {
           view.hand = handForView(hands, shared || 'callout:' + cp.id);
           view.lookKey = shared || (cp.mode === 'own' ? 'callout:' + cp.id : cp.base);   // MW.63: an own copy has its own look; a linked one shows its source's
           if (co) { framedOnly(view, cp.crop); calloutsOn(view, mine, set); } else scoped(view, 'callout:' + cp.id, cp.base, set);
+          const own = detailed(view, set);   // FX.854
+          if (own) return own;
           return sunOn(displayed(structured(withLinks(view, view.lookKey, Mg, { dir, box: projectedBox(set) }), view.lookKey), set), { key: 'elevation:' + cp.id, M: Mg, dir, skip: opt(set).skip, sig: sunSig(set) });
           };
           (co ? input.projCallouts : input.elevations).push({ ref: cp.id, title: cp.name, ...(co ? { projected: 'elevation' } : {}), view: make(set), viewFor: (phase, pale) => make({ ...set, phase, pale }) });
@@ -558,6 +571,8 @@ export function mountRsuSheets(mc) {
           view.hand = handForView(hands, shared || 'callout:' + cp.id);
           view.lookKey = shared || (cp.mode === 'own' ? 'callout:' + cp.id : cp.base);   // MW.63: an own copy has its own look; a linked one shows its source's
           if (co) { framedOnly(view, cp.crop); calloutsOn(view, mine, set); } else scoped(view, 'callout:' + cp.id, cp.base, set);
+          const own = detailed(view, set);   // FX.854
+          if (own) return own;
           return sunOn(displayed(structured(sl.points ? view : withLinks(view, view.lookKey, M, { dir, cut: { o }, far: sl.depth, box: projectedBox(set) }), view.lookKey), set), { key: 'section:' + cp.id, M, dir, skip: opt(set).skip, sig: sunSig(set), line: { o, depth: sl.depth, jog: sl.points ? sl : null } });
           };
           (co ? input.projCallouts : input.sections).push({ ref: cp.id, title: cp.name, ...(co ? { projected: 'section' } : {}), view: make(set), viewFor: (phase, pale) => make({ ...set, phase, pale }) });

@@ -226,7 +226,7 @@ function projectMeshView(elements, { dir, cut = null, far = 0, res = 1600, margi
   return { lines: kept, cuts: cuts.filter((cu) => cu.loops.length), bounds: box, n: view.length, ground: view.some((v) => /Geographic/.test(v.cls)), ...(faces ? { faces } : {}), ...(surf?.length ? { surfaces: surf } : {}) };
 }
 /** A segment cut to a box (Liang–Barsky), or null. */
-function clipSeg(l, b) {
+export function clipSeg(l, b) {
   let t0 = 0, t1 = 1;
   const dx = l[2] - l[0], dy = l[3] - l[1];
   for (const [p, q] of [[-dx, l[0] - b.x0], [dx, b.x1 - l[0]], [-dy, l[1] - b.y0], [dy, b.y1 - l[1]]]) {
@@ -238,7 +238,7 @@ function clipSeg(l, b) {
   return [l[0] + dx * t0, l[1] + dy * t0, l[0] + dx * t1, l[1] + dy * t1, ...l.slice(4)];
 }
 /** A polygon cut to a box (Sutherland–Hodgman). */
-function clipPoly(poly, b) {
+export function clipPoly(poly, b) {
   let out = poly;
   for (const [inside, cross] of [
     [(p) => p[0] >= b.x0, (p, q) => [b.x0, p[1] + (q[1] - p[1]) * (b.x0 - p[0]) / (q[0] - p[0])]],
