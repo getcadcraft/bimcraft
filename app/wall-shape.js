@@ -391,8 +391,9 @@ export function removeWallOpenings(guids) {
 }
 
 // ------------------------------------------------------------------------------------------- MW.266: opening <-> door or window
-/** A wall opening becomes a door or a window of the default type at its width and height (flat head; reveal and lintel go). One undo step. */
-export function openingToElement(guid, kind) {
+/** A wall opening becomes a door or a window of the default type at its width and height (flat head; reveal and lintel go). One undo step.
+ *  sizeName({ Width, Height }): the name of a size the file does not have yet, as in replaceOpenings (element-replace.js). */
+export function openingToElement(guid, kind, { sizeName = null } = {}) {
   let made = null;
   return op((w) => {
     const walls = readWalls(w), o = readWallOpenings(w, walls).find((x) => x.guid === guid);
@@ -402,7 +403,7 @@ export function openingToElement(guid, kind) {
     w.dropProduct([o.id]);
     made ||= { guid: val(w.guid()), openingGuid: val(w.guid()) };
     const type = (kind === 'window' ? WINDOW_TYPES : DOOR_TYPES)[0];
-    const r = addOpening(w, { wall: wall.guid, typeKey: type.key, offset: o.offset, width: o.width, height: o.height, sill: o.sill, ...made });
+    const r = addOpening(w, { wall: wall.guid, typeKey: type.key, offset: o.offset, width: o.width, height: o.height, sill: o.sill, sizeName: sizeName?.({ Width: o.width, Height: o.height }) || null, ...made });
     regenWalls(w, wall.storey, [wall.guid]);
     syncResidential(w, wall.storey);
     return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) };

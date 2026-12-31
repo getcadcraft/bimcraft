@@ -4,8 +4,9 @@
  * doing that"). DOM-free; `node bin/test-bimcraft.mjs --replace` runs it on a real model in Node.
  *
  *   targetSize(old, wall, kind, type) → { offset, width, height, sill }   what an opening becomes (pure; the dialog shows it before)
- *   replaceOpenings(guids, { kind: 'door' | 'window' | 'opening', typeKey })   op: doors and windows become another type, a door of a
- *       window, a window of a door, or a plain wall opening: all of them ONE undo step (many at once)
+ *   replaceOpenings(guids, { kind: 'door' | 'window' | 'opening', typeKey, sizeName })   op: doors and windows become another type, a door of a
+ *       window, a window of a door, or a plain wall opening: all of them ONE undo step (many at once). sizeName({ Width, Height }) names a
+ *       size the file does not have yet, in the units the person works in (without it: whole mm); a size it has keeps its name
  *   replaceFurniture(guids, familyKey)   op: furniture pieces become another starter furniture family, same place, rotation, level
  *   replaceTypes(w, kind) → [{ key, name, kind, width, height, sill }]   what a door / window can become (starter types + the file's families)
  *
@@ -96,7 +97,7 @@ const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 1;
  * Doors / windows (by GlobalId) become `kind` of `typeKey`. ONE undo step. → { id, ids, made, replaced: [{ from, to, kind, typeKey, name,
  * width, height, sill }] }.
  */
-export function replaceOpenings(guids, { kind, typeKey = null } = {}) {
+export function replaceOpenings(guids, { kind, typeKey = null, sizeName = null } = {}) {
   const list = [...new Set(guids || [])];
   let fresh = null;
   return op((w) => {
@@ -129,6 +130,7 @@ export function replaceOpenings(guids, { kind, typeKey = null } = {}) {
         r = addOpening(w, {
           wall: wall.guid, typeKey: res.type.key, family: res.family, offset: to.offset, width: to.width, height: to.height, sill: to.sill,
           hand: same ? o.hand : 'a', face: o.face, guid: fresh[i].guid, openingGuid: fresh[i].openingGuid,
+          sizeName: sizeName?.({ Width: to.width, Height: to.height }) || null,
           ...(same ? { detail: o.detail, style: o.style } : {}),
         });
       }

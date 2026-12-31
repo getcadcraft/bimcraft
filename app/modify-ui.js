@@ -48,6 +48,8 @@ import { heightless, elementName } from './model-raise.js';
 import { kindWord } from './model-xform.js';
 import { makeTracker } from './bim-track.js';
 
+const FARTHEST = 1e9;   // mm (1000 km): how far off an Array's last copy may land. Much further and a coordinate no longer holds a wall's length
+
 export function mountModify(modelUi) {
   const R = { base: null, hover: null, copy: false, side: 'left', to: 'selection', axis: 'h', mode: 'gaps',
     centre: null, ref: null, p1: null, axis: null, hs: 0, pics: new Set(), sizes: false, textH: false, mcopy: true, amode: 'linear', acount: 4, aspac: '', afill: 360, afit: false, rangle: '' };
@@ -283,6 +285,7 @@ export function mountModify(modelUi) {
       return radialCopies(at, n, fill);
     }
     if (!at || !(Math.abs(at[0]) + Math.abs(at[1]) > 0)) { A.host.status(t('model.array.err.spacing'), true); return null; }
+    if (!(Math.hypot(at[0], at[1]) * (R.afit ? 1 : n - 1) <= FARTHEST)) { A.host.status(t('model.array.err.large'), true); return null; }
     return R.afit ? linearFit(at, n) : linearCopies(at, n);
   }
   function applyArray(at) {

@@ -95,7 +95,7 @@ export function mountOpeningChange(modelUi) {
     const o = guid ? holes().find((x) => x.guid === guid) : target();
     if (!o) { say(t('change.pick'), true); return; }
     const wall = walls().find((w) => w.id === o.wall), before = A.S.data;
-    A.commit(openingToElement(o.guid, kind), { label: A.t('model.' + kind), verb: A.t('model.verb.changed') });
+    A.commit(openingToElement(o.guid, kind, { sizeName: A.sizeName }), { label: A.t('model.' + kind), verb: A.t('model.verb.changed') });
     if (A.S.data === before) return;   // refused: the reason is in the status line
     picked = null;
     const notes = [];

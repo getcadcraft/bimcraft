@@ -23,7 +23,7 @@ import { el } from './ui-util.js';
 export function applyOpenings(A, guids, spec, { quiet = false } = {}) {
   const t = (k, v) => A.t(k, v);
   let rep = null;
-  const run = replaceOpenings(guids, spec);
+  const run = replaceOpenings(guids, { ...spec, sizeName: A.sizeName });
   A.commit((ed) => { const r = run(ed); rep = r.replaced; return r; }, {
     label: t('replace.label'), verb: t('model.verb.changed'),
     reselect: () => { const to = new Set((rep || []).map((x) => x.to)); return (A.S.data?.openings || []).filter((o) => to.has(o.guid)).map((o) => A.kb() + o.id); },
