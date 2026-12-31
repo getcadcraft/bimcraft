@@ -140,7 +140,7 @@ export function mountModel(host) {
   const ed = () => { const e = host.editor(); return e && e.mid != null ? e : null; };   // FX.933: an editor whose model is closed (id null) is "no model": a panel redrawn in that gap must not build a writer on it
   const kb = () => host.model()?.keyBase || 0;
 
-  const { commit, scheduleRebuild, apply0 } = mountMuiChanges({
+  const { commit, scheduleRebuild, apply0, redrawing } = mountMuiChanges({
     S, exts, PR, ed, kb, host, mergeJournals,
     get drawOverlay() { return drawOverlay; },
     get refresh() { return refresh; },
@@ -508,6 +508,7 @@ export function mountModel(host) {
     opened() { syncLayoutGroup(); S.cutFor = null; S.level = null; S.autoFit3d = false; endChain(); S.queue = []; S.empty3d = !(host.viewer()?.allKeys?.().size); if (S.on) show(false); MS.pickSnap = null; warmPicks(); },   // perf-finish-11: the pick's snapshot and the extensions' (LOD) lists, in idle time
     stage(which) { if (which !== 'ifc' && S.on) show(false); syncLayoutGroup(); },
     rebuilding() { S.reloading = true; S.reloadT = Date.now(); },
+    redrawing,   // a step just made (a wall drawn) is still being drawn: Undo and Redo wait (edit-menu-ui.js)
     rebuilt() {
       syncLayoutGroup();
       S.reloading = false; S.cutFor = null;

@@ -3,8 +3,10 @@
 /**
  * test-bimcraft-undo-while-loading.mjs — Undo and Redo pressed while a project tab is still coming forward. Between two tabs the app has no
  * model for a moment, and Undo answered "Open an IFC first." with the building on screen. It says to wait, and no step is taken until the tab
- * is ready. The tabs (model-tabs-ui.js), the ribbon's commands (workspace/commands.js, engine.js) and the Edit menu (edit-menu-ui.js) are the
- * app's own; the page, the 3D view and the two change lists are small stand-ins.
+ * is ready. The same while a wall just drawn is still being redrawn: the model is closed and read again then, and a step taken from the closed
+ * one was off the list but still in the building. The tabs (model-tabs-ui.js), the ribbon's commands (workspace/commands.js, engine.js), the
+ * Edit menu (edit-menu-ui.js) and the Draw module's changes (mui-changes.js) are the app's own; the page, the 3D view and the two change lists
+ * are small stand-ins.
  *   node bin/test-bimcraft-undo-while-loading.mjs [--verbose]     (npm test; or node tests/bin/test-bimcraft-undo-while-loading.mjs from the clone)
  */
 import fs from 'node:fs';
@@ -35,6 +37,7 @@ const { mountModelTabs } = await imp('model-tabs-ui.js');
 const { mountEditMenu } = await imp('edit-menu-ui.js');
 const { createCommands } = await imp('workspace/commands.js');
 const { ENGINE, engineWhy } = await imp('workspace/engine.js');
+const { mountMuiChanges } = await imp('mui-changes.js');
 
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) { pass++; if (VERBOSE) console.log('  ok   ' + m); } else { fail++; console.log('  FAIL ' + m + (extra === undefined ? '' : '  → ' + JSON.stringify(extra))); } };
@@ -122,6 +125,28 @@ for (const how of Object.keys(press)) for (const [id, want] of [['undo', '0/2'],
   ok(steps(house) === want && drawn === 1, `${how}, ${id} once it is ready: one step, and the view follows`, [steps(house), drawn]);
 }
 ok(steps(copy) === '1/1', 'the other tab is as it was', steps(copy));
+
+/* ---- a wall just drawn is still being redrawn: the Draw module does that itself, not through guard() ---- */
+let redrawn;
+const S = { busy: false, reloading: false, queue: [] };
+const draw = mountMuiChanges({ S, exts: [], PR: {}, ed: () => ST.editor, kb: () => 0, drawOverlay() {}, host: { status, rebuild: () => new Promise((r) => { redrawn = r; }) } });
+ST.modelUi = { edit: () => false, redrawing: draw.redrawing };
+draw.scheduleRebuild(null);
+drawn = 0;
+for (const id of ['undo', 'redo']) { const a = answer('Edit menu', id); ok(!ST.busy && a === WAIT && steps(house) === '1/1' && drawn === 0, `Edit menu, ${id} while a drawn wall is redrawn: says to wait, and no step is taken`, [a, steps(house), drawn]); }
+redrawn();
+await new Promise((r) => setTimeout(r, 5));
+for (const [id, want] of [['undo', '0/2'], ['redo', '1/1']]) {
+  press['Edit menu'](id);
+  await new Promise((r) => setTimeout(r, 5));
+  ok(steps(house) === want, `Edit menu, ${id} once the wall is drawn: one step`, steps(house));
+}
+Object.assign(S, { reloading: true, reloadT: Date.now() });   // a reload the module did not start
+ok(answer('Edit menu', 'undo') === WAIT && steps(house) === '1/1', 'Edit menu, undo while another reload runs: says to wait', steps(house));
+S.reloadT -= 60000;   // it failed and never said so
+press['Edit menu']('undo');
+await new Promise((r) => setTimeout(r, 5));
+ok(steps(house) === '0/2', 'a reload that failed does not hold Undo for ever', steps(house));
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

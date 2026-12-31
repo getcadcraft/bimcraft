@@ -14,8 +14,10 @@ export function mountMuiChanges(ctx) {
   const { S, exts, PR, ed, kb, host, mergeJournals } = ctx;
 
   // ---- changes: applied now, or queued while the model reloads ----
+  /** The model is being read again after a step. Not for longer than 30 s when the module did not start it itself: one that failed must not hold everything. */
+  const redrawing = () => S.busy || (S.reloading && Date.now() - S.reloadT < 30000);
   function commit(run, meta = {}) {
-    if (S.busy || (S.reloading && Date.now() - S.reloadT < 30000)) { S.queue.push([run, meta]); ctx.drawOverlay(); return; }
+    if (redrawing()) { S.queue.push([run, meta]); ctx.drawOverlay(); return; }
     apply(run, meta);
   }
   function apply(run, meta) {
@@ -68,5 +70,5 @@ export function mountMuiChanges(ctx) {
     if (meta.onError) meta.onError(e, why); else host.status(why, true);
   }
 
-  return { commit, scheduleRebuild, apply0 };
+  return { commit, scheduleRebuild, apply0, redrawing };
 }
