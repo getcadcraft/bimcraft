@@ -6,6 +6,7 @@
  */
 import { CLIP_KEY } from './clipboard.js';
 import { AREA_KEY } from './areaclip.js';
+import { isEmptyCommandLine } from './workspace/commands.js';
 
 export function mountEditMenuWire(ctx) {
   const { ST, ui, status, guard, syncEdit, act, currentClip, whyNot, picks, editMenu, NOT_BUILT, root } = ctx;
@@ -44,10 +45,10 @@ export function mountEditMenuWire(ctx) {
 
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey) return;
-    const t = e.target;
-    if (t.closest?.('input, textarea, select, [contenteditable="true"], dialog, [data-help-panel], [data-app-settings]')) return;
+    const t = e.target, all = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'a';
+    if (t.closest?.('input, textarea, select, [contenteditable="true"], dialog, [data-help-panel], [data-app-settings]') && !(all && isEmptyCommandLine(t))) return;
     if (document.querySelector('dialog[open]')) return;
-    if (ST.workspace?.active && !(e.key === 'Delete' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) return;   // F28-A exposes only its bounded commands; no hidden wall copy. FX.728: the Delete key does what the ribbon's Delete button does (it was dead in the ribbon layout)
+    if (ST.workspace?.active && !all && !(e.key === 'Delete' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) return;   // F28-A exposes only its bounded commands; no hidden wall copy. FX.728: the Delete key does what the ribbon's Delete button does (it was dead in the ribbon layout). Ctrl+A is the ribbon's Select all: left to the browser it selected the words on the page
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (ST.mode === 'dwg' && !ui.dwg.hidden && mod && k === 'c' && !e.shiftKey) {
       if (String(window.getSelection?.() || '')) return;   // copying text selected on the page: the browser's own copy

@@ -46,6 +46,7 @@ The exit code is 0 when all match, 1 when one is changed, 2 when one is not read
 
 - {{key:Esc}} empties the line and gives the keys back to the drawing.
 - In these layouts a single letter no longer starts a tool on its own: it waits in the line for {{key:Enter}} or {{key:Space}}. Keys with {{key:Ctrl}}, the function keys, {{key:Delete}} and {{key:Esc}} work as before. In the other layouts nothing changes.
+- With the cursor in the empty line, {{key:Mod+Z}}, {{key:Mod+Y}}, {{key:Mod+S}} and {{key:Mod+A}} do what they do in the drawing. With something typed in it, {{key:Mod+Z}} and {{key:Mod+A}} act on what you typed.
 - While a Draw tool runs, digits stay with the tool (a typed length).
 - Typing in a box, a dialog or Settings stays there.
 - The history is kept on this computer, 50 commands for each app.
