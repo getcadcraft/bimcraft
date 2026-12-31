@@ -77,6 +77,7 @@ export class IfcEditor {
     this.moved = new Map();   // element id → the id it got when a redo placed it again
     this.serial = 0;          // MW.531: each step gets its own number, kept through undo and redo
     this.savedSteps = [];     // MW.531: the step numbers as they were at the last save (saving keeps the list)
+    this.startUnsaved = false;   // a new file was given something as it started (modelChange `fileStart`) and is not saved yet: no step, but the bytes it was opened from lack it
     this.propRefs = null;     // propertyId → number of property sets that list it
     this.relsByPset = null;   // psetId → [IfcRelDefinesByProperties ids]
     this._reported = false;
@@ -85,8 +86,8 @@ export class IfcEditor {
 
   get api() { return this.model.api; }
   get mid() { return this.model.modelID; }
-  /** Not the state of the last save: the newest step differs from the one saved. Undoing below it makes this true, redoing back makes it false. */
-  get dirty() { return (this.changes[this.changes.length - 1]?.serial || 0) !== this.savedTop; }
+  /** Not the state of the last save: the newest step differs from the one saved, or what a new file started with is in no file yet. Undoing below it makes this true, redoing back makes it false. */
+  get dirty() { return this.startUnsaved || (this.changes[this.changes.length - 1]?.serial || 0) !== this.savedTop; }
   get savedTop() { return this.savedSteps[this.savedSteps.length - 1] || 0; }
   /** Steps between the saved state and this one (made since, plus undone below it). */
   get unsavedSteps() {
@@ -96,7 +97,7 @@ export class IfcEditor {
     return this.changes.length - same + this.savedSteps.length - same;
   }
   /** The model as it is now is in a saved file. The change list stays, so every step can still be undone. */
-  markSaved() { this.savedSteps = this.changes.map((c) => c.serial); }
+  markSaved() { this.savedSteps = this.changes.map((c) => c.serial); this.startUnsaved = false; }
   get canRedo() { return this.undone.length > 0; }
 
   /** A new change: recorded, and what could be redone is gone. */
@@ -248,7 +249,7 @@ export class IfcEditor {
     if (!keepLock) this.assertOpen();
     let r;
     try { r = atomic(this.api, () => run(this)); } finally { this.reindex(); }
-    if (fileStart && !this.changes.length && !this.undone.length) return r;
+    if (fileStart && !this.changes.length && !this.undone.length) { this.startUnsaved = true; return r; }
     // GH.3-D: a rapid series of edits of one field is ONE undo step. `coalesce` = { key, merge (journals), ms }: when the
     // newest change is a model change with the same key, made less than `ms` ago, the new journal is folded into it and
     // redo runs the newest `run` alone (each such change sets absolute values of the same field, so the last one wins).

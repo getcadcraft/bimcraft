@@ -3,7 +3,8 @@
 /**
  * test-bimcraft-new-building-start.mjs — File > New building, driven as a person drives it: the dialog opened, filled in and Create pressed.
  *   - A building nobody has changed has nothing to undo. What it starts with (the two view schemes, the drawing details, the office's text
- *     sizes) is in the file and saved with it, and is no step in Changes. It still counts as unsaved: closing it asks (Help says so).
+ *     sizes) is in the file and saved with it, and is no step in Changes. It still counts as unsaved: closing it asks (Help says so), and
+ *     another app that asks for the building gets it as it is now, not the bytes it was opened from.
  *   - The first thing a person makes is the first step, also a whole building from numbers.
  *   - Levels takes a whole number: 2.5 is refused in words.
  * The models are real. The page is a small stand-in for the DOM with only what the dialogs use. The shell's Drawing details is its own store
@@ -127,7 +128,7 @@ const NB = mountNewBuilding({ ST, ui: {}, status, guard: (f) => f(), open: async
   templates: { startField: async () => ({ choice: () => (template ? {} : null), row: new Node('div'), pane: new Node('div'), block() {} }), build: async () => ({ bytes: template, from: 'House' }) },
   keepEdits: async () => false,
   openIfc: async (bytes, file) => {
-    ST.ifc = await loaded(bytes); ST.editor = new IfcEditor(WebIFC, ST.ifc); ST.model = { modelID: ST.editor.mid }; ST.mode = 'ifc'; ST.ifcName = file.name;
+    ST.ifc = await loaded(bytes); ST.editor = new IfcEditor(WebIFC, ST.ifc); ST.model = { modelID: ST.editor.mid }; ST.mode = 'ifc'; ST.ifcName = file.name; ST.bytes = bytes;
     S.level = OPS.snapshotModel(ST.editor).levels[0]?.id ?? null;
     if (large) setTimeout(() => shell.changed(), 20); else shell.changed();
   } });
@@ -184,12 +185,14 @@ await section('File > New building, Create: a building nobody has changed', asyn
   const ed = ST.editor;
   ok(r.made && !!ed, 'Create makes the building', r.words);
   ok(ed.changes.length === 0, 'it has nothing to undo', steps(ed));
-  ok(!ed.dirty && ed.unsavedSteps === 0, 'and no change counts as unsaved', ed.unsavedSteps);
+  ok(ed.unsavedSteps === 0, 'and no change counts as unsaved', ed.unsavedSteps);
   const sc = schemes(ed), di = details(ed);
   ok(sc.schemes.length === 2 && sc.offered, 'the two ready-made view schemes are in the file', sc.schemes.map((s) => s.name));
   ok(!!di && di.created > 0 && di.author === WHO, 'so are the drawing details: the day it was started and its author', di);
   const back = await reopened(ed.save());
   ok(schemes(back).schemes.length === 2 && details(back)?.created === di?.created && details(back)?.author === WHO, 'and Save as IFC writes both');
+  const handed = await reopened(ed.dirty ? ed.save() : ST.bytes);   // dwg-open-ui.js handIfc; Studio and an embedding page ask `dirty` too
+  ok(schemes(handed).schemes.length === 2 && details(handed)?.author === WHO, 'handed to another app before any save, it has both', { dirty: ed.dirty });
   let q = await closing();
   ok(CLOSE.unsavedIn(ed) && q.includes('New building.ifc') && !/\d/.test(q), 'it is not saved anywhere yet, so closing it asks, without a count of changes', q);
 
@@ -280,7 +283,10 @@ await section('Levels takes a whole number', async () => {
 await section('The editor: what a file starts with is no step only before the first step', async () => {
   const ed = await reopened(new TextEncoder().encode(N.newBuilding({ name: 'S', levels: N.stackLevels(1, 3000, () => 'Level 1'), fileName: 's.ifc', now: new Date('2026-12-30T12:00:00Z') })));
   ed.modelChange(VS.addReadyMade(), { label: 'Schemes', fileStart: true });
-  ok(ed.changes.length === 0 && !ed.dirty && schemes(ed).schemes.length === 2, 'before any step: written, and not a step', steps(ed));
+  ok(ed.changes.length === 0 && ed.unsavedSteps === 0 && schemes(ed).schemes.length === 2, 'before any step: written, and not a step', steps(ed));
+  ok(ed.dirty, 'the model is not what the file it was opened from holds');
+  ed.markSaved();
+  ok(!ed.dirty, 'until it is saved');
   ed.modelChange(OPS.drawWalls({ storey: levelsOf(ed)[0].guid, segs: [{ a: [0, 0], b: [4000, 0] }], typeKey: 'ext-2x6' }), { label: 'Wall' });
   ed.modelChange(SM.writeShellOp({ docinfo: { format: 'cadcraft-docinfo', v: 1, title: 'Late' } }), { label: 'Details', fileStart: true });
   ok(ed.changes.length === 2, 'after a step it is a step like any other', steps(ed));
