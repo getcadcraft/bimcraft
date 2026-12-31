@@ -550,7 +550,7 @@ export function readRuns(w) {
     out.push({
       id, guid: val(w.api.GetLine(w.mid, id, false).GlobalId), storey: so.get(id), kind, system: String(ps.System || (kind === 'pipe' ? 'cw' : 'supply')),
       points: points.map((q) => [q[0], q[1], q[2] || 0]), mat: String(ps.Material || ''), cls: String(ps.Class || ''), size: String(ps.Size || ''),
-      shape: DUCT_SHAPES.includes(ps.Shape) ? ps.Shape : 'rect', flex: ps.Flex === '1' && ps.Shape === 'round', w: mmOf(w, ps.Width), h: mmOf(w, ps.Height), slope: Number(ps.Slope) || 0, flow: Number(ps.Flow) || 0,
+      shape: DUCT_SHAPES.includes(ps.Shape) ? ps.Shape : 'rect', flex: ps.Flex === '1' && ps.Shape === 'round', flexSet: ps.Flex !== undefined, w: mmOf(w, ps.Width), h: mmOf(w, ps.Height), slope: Number(ps.Slope) || 0, flow: Number(ps.Flow) || 0,
       role: ps.DrainRole === 'main' ? 'main' : 'branch', ...(ps.Catalogue !== undefined ? { catalogue: ps.Catalogue === '1', catalogueSet: true } : {}), junction: ps.Junction === 'wye' || ps.Junction === 'fixture' ? ps.Junction : null, junctionSet: ps.Junction !== undefined,   // 0.13 MEP.2: a branch that joins a drain with a wye
       valves: Array.isArray(valves) ? valves.filter((v) => v && Number.isFinite(v.s) && (VALVE_KINDS[v.kind] || (v.kind === OEM_KIND && typeof v.fam === 'string'))).map((v) => (v.kind === OEM_KIND ? { s: v.s, kind: v.kind, fam: v.fam.slice(0, 40), ...inlineLossOf(v) } : v.kind === 'regulator' && Number(v.kpa) > 0 ? { s: v.s, kind: v.kind, kpa: Number(v.kpa) } : { s: v.s, kind: v.kind, ...inlineLossOf(v) })) : [],
       ends: okEnds(readJson(ps.Ends, null)),
@@ -569,7 +569,8 @@ export function readRuns(w) {
 }
 
 // ---- writing ----
-/** The run's definition into its CadCraft_MepRun (mm in the points; lengths in file units). */
+/** The run's definition into its CadCraft_MepRun (mm in the points; lengths in file units). A property left out here keeps the value it has in the file,
+ *  so a duct that was flexible (`flexSet`) is told that it no longer is. */
 function writeDef(w, id, r) {
   if (!okPoints(r.points)) refuse('mep.err.points');
   if (!sectionOf(r)) refuse('mep.err.size');
@@ -580,7 +581,7 @@ function writeDef(w, id, r) {
     ['Valves', 'IFCTEXT', JSON.stringify((r.valves || []).map((v) => (v.fam ? { s: round(v.s, 3), kind: v.kind, fam: v.fam, ...inlineLossOf(v) } : v.kind === 'regulator' && Number(v.kpa) > 0 ? { s: round(v.s, 3), kind: v.kind, kpa: round(Number(v.kpa), 6) } : { s: round(v.s, 3), kind: v.kind, ...inlineLossOf(v) })))],
     ['Ends', 'IFCTEXT', JSON.stringify(okEnds(r.ends || [null, null]))], Lm('Insulation', Math.max(0, Number(r.insulation) || 0)),
     ['SpoolMaxMm', 'IFCREAL', round(Math.max(0, Number(r.spoolMax) || 0), 3)], ['FieldWelds', 'IFCTEXT', JSON.stringify((r.fieldWelds || []).map((s) => round(s, 3)))], ['Line', 'IFCLABEL', String(r.line || '').slice(0, 20)],
-    ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ...(r.openWhy || r.openWhySet ? [['OpenWhy', 'IFCLABEL', String(r.openWhy || '')]] : []), ['Instruments', 'IFCTEXT', instText(r)], ...(r.junction === 'wye' || r.junction === 'fixture' || r.junctionSet ? [['Junction', 'IFCLABEL', r.junction === 'wye' || r.junction === 'fixture' ? r.junction : '']] : []), ...(okMatChange(r.matChange) || okCoupling(r.coupling) || r.matChangeSet ? [['MaterialChange', 'IFCLABEL', okMatChange(r.matChange)], ['Coupling', 'IFCLABEL', okCoupling(r.coupling)]] : []), ...(r.kind === 'duct' && r.flex && r.shape === 'round' ? [['Flex', 'IFCLABEL', '1']] : []), ...(r.catalogue || r.catalogueSet ? [['Catalogue', 'IFCLABEL', r.catalogue ? '1' : '0']] : []), ...(okIndirect(r.indirect) || r.indirectSet ? [['IndirectEnd', 'IFCLABEL', okIndirect(r.indirect)]] : []), ...(okLeg(r.leg) || r.legSet ? [['Leg', 'IFCLABEL', okLeg(r.leg)]] : []), ...(r.designLps > 0 ? [['DesignFlowLps', 'IFCREAL', round(r.designLps, 6)]] : [])]);
+    ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ...(r.openWhy || r.openWhySet ? [['OpenWhy', 'IFCLABEL', String(r.openWhy || '')]] : []), ['Instruments', 'IFCTEXT', instText(r)], ...(r.junction === 'wye' || r.junction === 'fixture' || r.junctionSet ? [['Junction', 'IFCLABEL', r.junction === 'wye' || r.junction === 'fixture' ? r.junction : '']] : []), ...(okMatChange(r.matChange) || okCoupling(r.coupling) || r.matChangeSet ? [['MaterialChange', 'IFCLABEL', okMatChange(r.matChange)], ['Coupling', 'IFCLABEL', okCoupling(r.coupling)]] : []), ...(r.kind === 'duct' && ((r.flex && r.shape === 'round') || r.flexSet) ? [['Flex', 'IFCLABEL', r.flex && r.shape === 'round' ? '1' : '0']] : []), ...(r.catalogue || r.catalogueSet ? [['Catalogue', 'IFCLABEL', r.catalogue ? '1' : '0']] : []), ...(okIndirect(r.indirect) || r.indirectSet ? [['IndirectEnd', 'IFCLABEL', okIndirect(r.indirect)]] : []), ...(okLeg(r.leg) || r.legSet ? [['Leg', 'IFCLABEL', okLeg(r.leg)]] : []), ...(r.designLps > 0 ? [['DesignFlowLps', 'IFCREAL', round(r.designLps, 6)]] : [])]);
 }
 /** A run that never had instruments gets no Instruments property (files stay as they were); one that had them keeps '[]' when they are all gone. */
 function instText(r) {
