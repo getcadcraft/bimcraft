@@ -1566,13 +1566,6 @@ body.app-shell [class*="-tool-label"] { color: var(--layer, var(--action)); font
 .nh-look .nh-s-panel { fill: currentColor; fill-opacity: .12; stroke: currentColor; stroke-width: .6; }
 .nh-look .nh-s-tool { fill: currentColor; fill-opacity: .7; }
 .nh-look .nh-s-part { fill: none; stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
-/* how do you want to work (app-newhere.js, an app that lists answers) */
-.nh-ways { display: grid; gap: .4rem; margin-bottom: .5rem; }
-.nh-way { display: flex; align-items: flex-start; gap: .55rem; margin: 0; padding: .4rem .5rem; border: var(--pen-1, 1px) solid var(--rule, #888); cursor: pointer; }
-.nh-way:has(input:checked) { border: var(--pen-2, 2px) solid currentColor; padding: calc(.4rem - 1px) calc(.5rem - 1px); }
-.nh-way input { margin-top: .25rem; }
-.nh-way span { display: flex; flex-direction: column; line-height: 1.25; }
-.nh-way-note > * { margin: 0 0 .4rem; }
 .nh-grow { flex: 1; }
 .newhere-ring { position: fixed; inset: auto; margin: 0; padding: 0; background: transparent; border: 3px solid var(--ink, #111); border-radius: 4px; box-shadow: 0 0 0 3px var(--sheet, #fff), 0 0 0 6px var(--ink, #111); pointer-events: none; overflow: visible; }
 .newhere-ring:not(:popover-open) { display: none; }

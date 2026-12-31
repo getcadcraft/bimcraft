@@ -2,9 +2,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * test-bimcraft-how-work.mjs — "How do you want to work?" (how-work.js): the four answers and what each sets up, how an
- * open model is shown, Settings › BimCraft › How you work, and the welcome card (the shell's app-newhere.js) asking: by itself on
- * a first visit only, not again once answered or closed, again from Help. The real card script and the real module, on a small
- * stand-in page.
+ * open model is shown, Settings › BimCraft › How you work, and the question in the welcome card (how-work-card.js on the shell's
+ * app-newhere.js, which stays as it is): in place of "Choose your layout", by itself on a first visit only, not again once answered
+ * or closed, again from Help and Settings. The real card script and the real modules, on a small stand-in page.
  *   node bin/test-bimcraft-how-work.mjs [--verbose]
  */
 import fs from 'node:fs';
@@ -28,9 +28,14 @@ const section = (s) => console.log('\n== ' + s);
 // ---- a stand-in page: elements that keep their children and listeners ----
 const camel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 const words = (s) => ({ nodeType: 3, textContent: s, text: s, all: () => [] });
-function node(tag, focused = []) {
-  return {
-    nodeType: 1, tagName: String(tag).toUpperCase(), attrs: {}, kids: [], on: {}, dataset: {}, style: {}, textContent: '', value: '', checked: false, open: false,
+/** page: what the elements of one page share: { active, focused: [], flush() }. An event reaches the page's observers when its listeners are done. */
+function node(tag, page = {}) {
+  const is = (n, one) => (one[0] === '.' ? (n.attrs.class || '').split(' ').includes(one.slice(1)) : one[0] === '#' ? n.attrs.id === one.slice(1) : one.slice(1, -1) in n.attrs);
+  const n = {
+    nodeType: 1, tagName: String(tag).toUpperCase(), attrs: {}, kids: [], on: {}, dataset: {}, style: {}, textContent: '', checked: false, open: false, kept: null,
+    // a list shows the option last set, else the one marked, else its first
+    get value() { const o = this.tagName === 'SELECT' && this.kept === null ? this.kids.find((k) => 'selected' in (k.attrs || {})) || this.kids[0] : null; return o ? o.value : this.kept ?? ''; },
+    set value(v) { this.kept = String(v); },
     set className(v) { this.attrs.class = v; }, get className() { return this.attrs.class || ''; },
     setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith('data-')) this.dataset[camel(k.slice(5))] = String(v); if (k === 'value') this.value = String(v); },
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
@@ -38,11 +43,14 @@ function node(tag, focused = []) {
     addEventListener(type, f) { (this.on[type] ||= []).push(f); },
     removeEventListener(type, f) { this.on[type] = (this.on[type] || []).filter((x) => x !== f); },
     dispatchEvent(e) { for (const f of this.on[e.type] || []) f(e); return true; },
-    emit(type, extra = {}) { this.dispatchEvent({ type, target: this, preventDefault() {}, stopPropagation() {}, ...extra }); },
+    emit(type, extra = {}) { this.dispatchEvent({ type, target: this, preventDefault() {}, stopPropagation() {}, ...extra }); page.flush?.(); },
     append(...k) { this.kids.push(...k.map((x) => (x?.nodeType ? x : words(String(x))))); },   // as the DOM does
-    replaceChildren(...k) { this.kids = []; this.append(...k); },
+    replaceChildren(...k) { this.kids = []; this.append(...k); page.changed?.(this); },
     remove() { this.gone = true; },
-    focus() { focused.push(this); },
+    focus() { page.focused?.push(this); page.active = this; },
+    blur() { page.active = null; },
+    contains(x) { return x === this || this.all().includes(x); },
+    querySelector(s) { return this.all().find((k) => k.nodeType === 1 && s.split(', ').some((one) => is(k, one))) || null; },
     click() { this.emit('click'); },
     showPopover() { this.open = true; }, hidePopover() { this.open = false; },
     matches(s) { return s === ':popover-open' && this.open; },
@@ -52,8 +60,24 @@ function node(tag, focused = []) {
     all() { return this.kids.flatMap((k) => [k, ...k.all()]); },
     get text() { return this.textContent + this.kids.map((k) => k.text).join(''); },
   };
+  return n;
 }
 const ANSWER_LAYOUTS = H.ANSWERS.map((a) => a.layout);
+/** Watches as a browser does: told after the script that made the change is done (page.flush), not in the middle of it. */
+function watcher(page) {
+  const all = [];
+  page.changed = (n) => { for (const o of all) if (o.node === n && o.what.childList) o.due = true; };
+  page.flush = () => {
+    for (let again = true, i = 0; again && i < 20; i++) {
+      again = false;
+      for (const o of all) {
+        if (o.what.attributes && o.node.dataset.open !== o.was) { o.was = o.node.dataset.open; o.due = true; }
+        if (o.due) { o.due = false; again = true; o.f(); }
+      }
+    }
+  };
+  return class { constructor(f) { this.f = f; } observe(n, what) { all.push({ node: n, what, f: this.f, due: false, was: n.dataset.open }); } };
+}
 const storageOf = (store) => ({
   get length() { return Object.keys(store).length; },
   key: (i) => Object.keys(store)[i] ?? null,
@@ -62,43 +86,65 @@ const storageOf = (store) => ({
 
 /**
  * One visit: the card script loaded into a page that keeps `store` from the last one. As in a browser, the module reads what
- * BimCraft kept before this visit (`used`), and every visit then keeps its input style.
+ * BimCraft kept before this visit (`used`), and every visit then keeps its input style. `page` is what stands in the page
+ * besides the card: { classWindow, frame, dialog }; or `bare`, a page that has no card at all.
  */
-function visit(store = {}, { search = '', card = true, phone = false, webdriver = false, scope = 'app', engine = false } = {}) {
+function visit(store = {}, { search = '', card = true, phone = false, webdriver = false, scope = 'app', engine = true, now = 0, ...stands } = {}) {
   const used = H.usedBefore(storageOf(store));
   store['bimcraft.input'] ||= '{}';
-  const focused = [], timers = [], hub = node('window'), body = node('body');
-  const root = node('aside', focused), parts = {};
+  const page = { focused: [], active: null }, clock = { now, timers: [] };
+  const hub = node('window', page), body = node('body', page), root = node('aside', page), parts = {};
+  const { focused } = page;
+  if (stands.frame) body.className = stands.frame;
   for (const [k, v] of Object.entries({ 'data-app': 'bimcraft', 'data-name': 'BimCraft', class: 'newhere tour-toast' })) root.setAttribute(k, v);
-  for (const k of ['body', 'title', 'step', 'dots', 'back', 'next', 'skip', 'close']) parts[k] = node('div', focused);
+  for (const k of ['body', 'title', 'step', 'dots', 'back', 'next', 'skip', 'close']) parts[k] = node('div', page);
   root.querySelector = (s) => parts[s.match(/data-newhere-([a-z]+)/)[1]];
+  root.contains = (x) => x === root || Object.values(parts).some((p) => p.contains(x));
+  const html = node('html', page);
+  if (stands.classWindow) html.setAttribute('data-cc-class', '1');
   const document = {
-    body, activeElement: body, documentElement: node('html'), querySelectorAll: () => [], getElementById: () => null, addEventListener() {},
-    querySelector: (s) => (s === '[data-newhere]' ? root : null),
-    createElement: (tag) => node(tag, focused), createElementNS: (_, tag) => node(tag, focused), createTextNode: words,
+    body, documentElement: html, querySelectorAll: () => [], getElementById: () => null, addEventListener() {},
+    get activeElement() { return page.active || body; },
+    querySelector: (s) => (s === '[data-newhere]' ? (stands.bare ? null : root) : s.includes('dialog[open]') && stands.dialog?.() ? node('dialog') : null),
+    createElement: (tag) => node(tag, page), createElementNS: (_, tag) => node(tag, page), createTextNode: words,
   };
   const layouts = [], helped = [];
-  let own = false;
+  let own = false, inUse = 'standard';
   const win = {
-    document, location: { search, pathname: '/try/bimcraft' }, navigator: { webdriver }, Event, CustomEvent, localStorage: storageOf(store),
-    setTimeout: (f) => { timers.push(f); }, matchMedia: () => ({ matches: phone }),
+    document, location: { search, pathname: '/try/bimcraft' }, navigator: { webdriver }, Event, CustomEvent, localStorage: storageOf(store), MutationObserver: watcher(page),
+    performance: { now: () => clock.now }, setTimeout: (f, ms = 0) => { clock.timers.push({ f, at: clock.now + ms }); }, matchMedia: () => ({ matches: phone }),
     addEventListener: (type, f) => hub.addEventListener(type, f), dispatchEvent: (e) => hub.dispatchEvent(e),
-    ccShellWorkspace: { scope: () => scope, hasOwn: () => own, setPerApp: (on) => { own = on; layouts.push('this app'); }, set: (key) => layouts.push(key), get: () => 'standard' },
+    ccShellWorkspace: { scope: () => scope, hasOwn: () => own, setPerApp: (on) => { own = on; layouts.push('this app'); }, set: (key) => { inUse = key; layouts.push(key); }, get: () => inUse },
     cadcraftHelp: { open: (id) => helped.push(id) },
   };
   win.window = win;
   // the layout engine, for the card's "Choose your layout" step
-  if (engine) win.ccWorkspaceEngine = { layouts: () => ANSWER_LAYOUTS.map((key) => ({ key, name: key, ok: true })), exportText: () => ({ text: '{"blocks":[]}' }) };
-  if (card) vm.runInNewContext(CARD, win);
-  const run = () => { for (const f of timers.splice(0)) f(); };
-  const radios = () => parts.body.all().filter((n) => n.attrs?.name === 'nh-way');
+  const startEngine = () => { win.ccWorkspaceEngine = { layouts: () => ANSWER_LAYOUTS.map((key) => ({ key, name: 'the ' + key + ' layout', ok: true })), exportText: () => ({ text: '{"blocks":[]}' }) }; };
+  if (engine) startEngine();
+  if (card && !stands.bare) vm.runInNewContext(CARD, win);
+  /** The page's clock goes on: every timer due by then, in order. */
+  const run = (ms = 9000) => {
+    const end = clock.now + ms;
+    for (;;) {
+      const next = clock.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      clock.timers.splice(clock.timers.indexOf(next), 1); clock.now = Math.max(clock.now, next.at);
+      next.f(); page.flush();
+    }
+    clock.now = end;
+  };
+  const radios = () => parts.body.all().filter((n) => n.attrs?.name === 'bc-way');
   const radio = (id) => radios().find((n) => n.value === id);
   const pick = (id) => { const r = radio(id); if (!r) return ok(false, 'the card has the answer ' + id); r.checked = true; r.emit('click'); r.emit('change'); };
   const ticks = () => parts.body.all().filter((n) => n.attrs?.type === 'checkbox');
   const title = () => parts.title.textContent;
   const offer = () => body.kids.find((k) => !k.gone);
   const offerButton = (k) => offer()?.all().find((n) => n.dataset?.k === k);
-  return { win, store, used, root, parts, hub, focused, layouts, helped, timers, run, radios, radio, pick, ticks, title, offer, offerButton, open: () => root.dataset.open === '1' };
+  const show = (step) => { win.cadcraftNewHere.open(step); page.flush(); };
+  const previews = () => parts.body.all().filter((n) => n.attrs?.name === 'nh-look');
+  const asks = () => open() && title() === t('howwork.title') && radios().length === 4 && !previews().length;
+  const open = () => root.dataset.open === '1';
+  return { win, store, used, page, root, parts, hub, focused, layouts, helped, clock, run, startEngine, radios, radio, pick, ticks, title, offer, offerButton, show, previews, asks, open };
 }
 
 /** BimCraft's Settings: the section, the Assistants tick and the DWG start view beside it. */
@@ -183,7 +229,12 @@ section('how an open model is shown');
   ok(shown('plan', { model: { storeys: [] } }).calls === '' && shown('plan', { model: {} }).calls === '', 'a model without levels stays in 3D: there is no plan to show');
   ok(shown('3d', { model: { storeys: [] } }).calls === 'view 3d', 'and can still be asked for 3D');
   ok(shown('plan', { mode: 'dwg' }).calls === '' && shown('plan', { model: null }).calls === '', 'a DWG, or nothing open: left alone');
-  ok(/ST\.workspace\?\.opened\(\);\s*ST\.howWork\?\.opened\(\);/.test(src('ifc-open-ui.js')), 'a model that opens is shown the way the answer says');
+  ok(/ST\.workspace\?\.opened\(\);\s*if \(!adopt\) ST\.howWork\?\.opened\(\);/.test(src('ifc-open-ui.js')), 'a model that opens is shown the way the answer says; one whose tab comes forward is left to its tab');
+  for (const frame of ['', 'app-shell embed-frame embed-look']) {
+    const m = mount(visit({ 'bimcraft.howwork': 'model' }, { card: false, frame }));
+    m.how.opened();
+    ok(m.views.join() === (frame ? '' : 'plan'), frame ? 'in a frame of another web page a model opens as that page expects, whatever the answer' : 'by hand: a model that opens shows its plan', m.views);
+  }
   ok(/view: \(how\) => showModel\(how, ST\)/.test(src('bimcraft.js')), 'BimCraft hands the answer\'s view to showModel');
   ok(/get tabs\(\) \{ return tracks\(\); \}/.test(src('workspace-bimcraft.js')), 'the workspace says whether it shows views as tabs');
   ok(/showAs\(how\) \{[^}]*setLayout\(how\)/.test(src('model-ui.js')), 'the classic screen shows it as the View group\'s buttons do');
@@ -198,12 +249,13 @@ section('Settings › BimCraft › How you work');
   ok(v.store['bimcraft.howwork'] === 'drafting' && v.layouts.includes('pro-cad1') && said.textContent === t('howwork.drafting.what'), 'changing it sets the new answer up');
   select.value = ''; select.emit('change');
   ok(!('bimcraft.howwork' in v.store) && m.how.current() === '' && said.textContent === '', 'back to "Not chosen"');
-  let opened = null; v.win.cadcraftNewHere = { open: (step) => { opened = step; } };
-  m.dlg.els['[data-bc-howwork-ask]'].emit('click');
-  ok(m.dlg.closed === 1 && opened === 0, '"Show the question again" closes Settings and opens the card at the question');
+  const again = visit({ 'bimcraft.howwork': 'model' }), s = mount(again);
+  s.dlg.els['[data-bc-howwork-ask]'].emit('click');
+  again.page.flush();
+  ok(s.dlg.closed === 1 && again.asks() && again.radio('model').checked, '"Show the question again" closes Settings and opens the card at the question, the answer in force picked', again.title());
   const listed = [...(src('settings.inc').match(/<select id="bc-howwork"[\s\S]*?<\/select>/)?.[0] || '').matchAll(/value="([a-z]+)"/g)].map((x) => x[1]).join();
   ok(listed === H.ANSWERS.map((a) => a.id).join(), 'the section lists the same four answers');
-  const asked = [...(src('how-work.js') + src('settings.inc')).matchAll(/'((?:set\.)?howwork\.[a-z.]*[a-z])'/g)].map((x) => x[1]);
+  const asked = [...(src('how-work.js') + src('how-work-card.js') + src('settings.inc')).matchAll(/'((?:set\.)?howwork\.[a-z.]*[a-z])'/g)].map((x) => x[1]);
   const own = [...asked, ...H.ANSWERS.flatMap((a) => ['howwork.' + a.id, 'howwork.' + a.id + '.what'])];
   const missing = [...own.filter((k) => !EN[k] || !EN['@context'][k]), ...['set.assist.on'].filter((k) => !EN[k])];
   ok(asked.length > 8 && missing.length === 0, 'every word it shows is in en.json with its context', missing);
@@ -241,12 +293,14 @@ section('another tab, and storage that cannot be written');
 section('the welcome card asks on a first visit');
 {
   const { v, m } = start();
-  ok(v.open() && v.title() === t('howwork.title'), 'the card opens by itself at the question', v.title());
+  ok(v.asks(), 'the card opens by itself at the question', v.title());
   ok(v.radios().map((r) => r.value).join() === 'assistant,model,simple,drafting' && v.radios().every((r) => !r.checked), 'four answers, none picked');
-  ok(!v.offer() && v.focused.length === 0, 'in place of the one-line offer, and without taking the keyboard');
+  ok(!v.offer() && v.page.active === null, 'in place of the one-line offer, and the keyboard stays where it was');
   v.pick('drafting');
   ok(v.store['bimcraft.howwork'] === 'drafting' && v.layouts.includes('pro-cad1') && m.views.join() === 'plan', 'picking an answer sets it up at once');
   ok(v.ticks().length === 0, 'no assistant tick on another answer');
+  v.radio('drafting').focus(); v.root.hidePopover(); v.root.showPopover(); v.focused.length = 0; v.run(200);
+  ok(v.root.open && v.focused.at(-1) === v.radio('drafting'), 'after the layout switch the card is on top again, the keyboard on the answer');
   v.layouts.length = 0; v.radio('drafting').emit('click');
   ok(v.layouts.join() === 'pro-cad1', 'a click on the answer in force sets its screen up again', v.layouts);
   v.pick('assistant');
@@ -260,43 +314,73 @@ section('the welcome card asks on a first visit');
   ok(!v.open() && v.helped.join() === 'assistants', '"How assistants work" puts the card away and opens that help page', v.helped);
 }
 {
+  const typing = visit(); mount(typing);
+  const line = node('input', typing.page); line.focus(); typing.run();
+  ok(typing.asks() && typing.page.active === line, 'someone typing keeps the keyboard when the card comes');
+  typing.hub.emit('cc-work-started');
+  ok(!typing.open() && typing.page.active === line, 'and when it goes');
+  const drawing = visit(); node('input', drawing.page).focus(); mount(drawing); drawing.run();
+  const plan = node('canvas', drawing.page); plan.focus(); drawing.hub.emit('cc-work-started');
+  ok(!drawing.open() && drawing.page.active === plan, 'also when they went somewhere else in between');
+  const soon = visit(); mount(soon); soon.run(3400);
+  ok(soon.asks() && !soon.offer(), 'it comes before the one-line offer would, so the offer does not flash up first');
+}
+{
   const { v } = start();
   v.parts.next.emit('click');
   ok(v.title() !== t('howwork.title') && v.open(), 'Next goes on to the rest of the tour');
   v.parts.close.emit('click');
   const { v: next } = start(v.store);
   ok(!next.open() && !next.offer(), 'closed without an answer: it does not come back by itself');
-  next.win.cadcraftNewHere.open(0);
-  ok(next.open() && next.title() === t('howwork.title'), 'Help\'s "I\'m new…" asks it again');
+  next.show(0); next.parts.next.emit('click');
+  ok(next.asks(), 'Help\'s "I\'m new…" has it as the card\'s second step', next.title());
   next.store['bimcraft.howwork'] = 'simple';
-  next.win.cadcraftNewHere.open(0);
+  next.show(1);
   ok(next.radios().find((r) => r.checked)?.value === 'simple', 'with the answer in force picked');
 }
 {
   const first = visit(); mount(first);   // the browser is closed before the card shows
   const { v } = start(first.store);
-  ok(v.open() && v.title() === t('howwork.title'), 'a first visit that ended too soon: asked on the next one');
+  ok(v.asks(), 'a first visit that ended too soon: asked on the next one');
   v.hub.emit('cc-work-started');
-  ok(!v.open() && !v.store['cc-newhere.work.bimcraft'] && !v.store['cc-newhere'], 'starting to draw puts the card away and records nothing');
-  ok(start(v.store).v.open(), 'so it asks again next time');
+  ok(!v.open() && v.store['bimcraft.howwork.ask'] === '1' && !v.store['cc-newhere'], 'starting to draw puts the card away and records nothing');
+  ok(start(v.store).v.asks(), 'so it asks again next time');
   const busy = visit(); mount(busy); busy.hub.emit('cc-work-started'); busy.run();
   ok(!busy.open(), 'and not over someone already drawing');
+  const reading = start({ 'bimcraft.input': '{}' }).v;
+  reading.show(1); reading.hub.emit('cc-work-started');
+  ok(reading.asks(), 'a card opened from Help stays while drawing');
 }
 {
   const { v } = start({ 'cc-newhere': 'done' });
-  ok(v.open() && v.title() === t('howwork.title'), 'the tour taken in another app: still asked on BimCraft\'s first visit');
+  ok(v.asks(), 'the tour taken in another app: still asked on BimCraft\'s first visit');
+  v.parts.close.emit('click');
+  ok(!start(v.store).v.open(), 'once');
+  ok(!start({ 'cc-newhere': 'skipped' }).v.open(), 'someone who said no to the tour, here or in another app, is not asked by itself');
   const old = start({ 'bimcraft.input': '{}' });
   ok(!old.v.open() && !!old.v.offer(), 'someone who used BimCraft before keeps their screen: no card by itself, the one-line offer as before');
-  old.v.win.cadcraftNewHere.open(0);
-  ok(old.v.title() === t('howwork.title') && old.v.radios().length === 4, 'and finds the question in Help');
-  ok(!start({ 'bimcraft.settings': '{}', 'cc-newhere': 'skipped' }).v.open(), 'whatever BimCraft kept counts as used');
+  old.v.offerButton('start').emit('click'); old.v.parts.next.emit('click');
+  ok(old.v.asks(), 'and finds the question in the card');
+  ok(!start({ 'bimcraft.settings': '{}', 'cc-newhere': 'done' }).v.open(), 'whatever BimCraft kept counts as used');
   const off = start({ 'cc-tours': 'off' });
   ok(!off.v.open() && !off.v.offer(), 'not with first-time tours off');
   const quiet = start({}, { search: '?nonewhere' });
   ok(!quiet.v.open() && !quiet.v.offer(), 'nor on ?nonewhere pages');
   ok(!start({}, { webdriver: true }).v.open(), 'nor by itself under automation (page tests)');
-  const phone = start({}, { phone: true });
-  ok(phone.v.open() && phone.v.parts.body.text.includes(t('howwork.text.phone')), 'on a phone it says the screen layout stays', phone.v.title());
+  ok(!start({}, { classWindow: true }).v.open(), 'nor in a class window');
+  ok(!start({}, { frame: 'embed-frame embed-look' }).v.open() && !start({}, { frame: 'app-embedded' }).v.open(), 'nor in a frame of another page');
+  let dialog = true;
+  const waits = visit({}, { dialog: () => dialog }); mount(waits); waits.run();
+  const before = waits.open(); dialog = false; waits.run();
+  ok(!before && waits.asks(), 'a dialog or the recovery card is open: the question waits for it');
+}
+{
+  const { v } = start({}, { phone: true });
+  ok(!v.open() && !!v.offer(), 'on a phone the card has no layout step: the one-line offer, as before');
+  v.offerButton('start').emit('click');
+  const titles = []; for (let i = 0; i < 10 && v.open(); i++) { titles.push(v.title()); v.parts.next.emit('click'); }
+  ok(titles.length > 3 && !titles.includes(t('howwork.title')) && v.store['bimcraft.howwork.ask'] === '1', 'its steps are the shell\'s own, and the question is still to be asked on a wider screen', titles);
+  ok(/@media \(max-width: 760px\) \{ \[data-bc-howwork-ask\] \{ display: none; \} \}/.test(src('bimcraft.css')), 'Settings has the list there, without the button that opens the card');
 }
 {
   const s = (keys) => H.usedBefore(storageOf(Object.fromEntries(keys.map((k) => [k, '1']))));
@@ -317,30 +401,63 @@ section('the welcome card asks on a first visit');
   // the module looks for an earlier visit as it loads: a fresh copy of it for each case
   const load = async (kept, tag) => { globalThis.window = { localStorage: storageOf(kept) }; try { return await import(pathToFileURL(path.join(APP, 'how-work.js')).href + '?' + tag); } finally { delete globalThis.window; } };
   for (const [tag, kept, asks] of [['first', {}, true], ['returning', { 'bimcraft.input': '{}' }, false]]) {
-    const own = await load(kept, tag), v = visit({}, { card: false });
+    const own = await load(kept, tag), v = visit({});
     own.mountHowWork({ t, win: v.win });
-    ok(v.win.ccShellWork.due() === asks, (asks ? 'a first visit' : 'someone who used BimCraft before') + ', as the module itself finds out', v.win.ccShellWork.due());
+    v.run();
+    ok(v.asks() === asks, (asks ? 'a first visit' : 'someone who used BimCraft before') + ', as the module itself finds out', v.title());
   }
 }
 
-section('apps without answers, and slow ones');
+section('the card asks about the screen once');
 {
-  const v = visit(); v.run();
-  ok(!v.open() && !!v.offer(), 'an app that lists no answers gets the one-line offer, as before');
-  v.win.cadcraftNewHere.open(0);
-  ok(v.open() && v.title() === 'shell.newhere.welcome.h', 'and its card starts at Welcome', v.title());
-  const other = visit(); other.run();
-  other.win.ccShellWork = { app: 'markupcraft', title: () => 'x', text: () => 'x', answers: () => [{ id: 'x', icon: 'box', name: 'x', what: 'x' }], current: () => '', choose() {} };
-  other.win.cadcraftNewHere.open(0);
-  ok(other.title() === 'shell.newhere.welcome.h', 'another app\'s answers are not asked');
-  const late = visit(); late.run();
-  ok(!!late.offer(), 'answers that are not there yet: the offer shows');
+  /** Every step of the card, from the first one by Next: its title, whether it has layout previews, the layout its list names. */
+  const steps = (v) => {
+    const seen = []; v.show(0);
+    for (let i = 0; i < 10 && v.open(); i++) { const list = v.parts.body.querySelector('#nh-layout'); seen.push({ title: v.title(), previews: v.previews().length, layout: list?.value }); v.parts.next.emit('click'); }
+    return seen;
+  };
+  const LOOKS = 'Choose your layout';
+  const plain = visit(); plain.run();
+  const shell = steps(plain);
+  ok(shell[1]?.title === LOOKS && shell[1].previews > 1, 'the shell\'s own card has "Choose your layout" as its second step', shell);
+  for (const [answer, layout] of [['', 'standard'], ...H.ANSWERS.map((a) => [a.id, a.layout])]) {
+    const v = visit(answer ? { 'bimcraft.howwork': answer } : {}), m = mount(v);
+    if (answer) m.how.choose(answer);
+    const seen = steps(v);
+    ok(seen.length === shell.length && seen[1].title === t('howwork.title') && seen.every((s, i) => s.title !== LOOKS && !s.previews && (i === 1 || s.title === shell[i].title)),
+      (answer || 'no answer') + ': BimCraft\'s card asks how you want to work in that step\'s place, and never for a layout again', seen);
+    ok(seen.find((s) => s.layout)?.layout === layout, (answer || 'no answer') + ': the card\'s Settings step names the layout in use', seen.find((s) => s.layout));
+  }
+  const { v } = start();
+  v.pick('model'); v.parts.next.emit('click'); v.show(1);
+  ok(v.asks() && v.radio('model').checked, 'going back to the step shows the answer picked');
+}
+
+section('a slow start');
+{
+  const late = visit(); late.run(6000);
+  ok(!!late.offer(), 'BimCraft is not there yet: the shell\'s offer shows');
   mount(late); late.run();
-  ok(late.open() && !late.offer() && late.title() === t('howwork.title'), 'when they arrive, the question takes its place');
-  const no = visit(); no.run();
+  ok(late.asks() && !late.offer(), 'when it is, the question takes the offer\'s place');
+  const no = visit(); no.run(6000);
   no.offerButton('no')?.emit('click');
-  mount(no); no.run(); no.run();
-  ok(!no.open() && !no.offer(), '"No thanks" to the early offer also answers the question: nothing pops up later');
+  mount(no); no.run();
+  ok(!no.open() && !no.offer(), '"No thanks" to the early offer counts for the question too: nothing pops up later');
+  const there = visit(); there.run(6000);
+  there.offerButton('start')?.emit('click'); there.parts.next.emit('click');
+  mount(there); there.page.flush();
+  ok(there.asks(), 'someone already at the layout step gets the question there');
+  const reads = visit(); reads.run(6000);
+  reads.offerButton('start')?.emit('click');
+  mount(reads); reads.run();
+  ok(reads.open() && reads.title() === 'shell.newhere.welcome.h', 'and someone reading the step before it is not moved on', reads.title());
+  const slow = visit({}, { engine: false }); mount(slow); slow.run(3400);
+  const early = slow.open(); slow.startEngine(); slow.run(1000);
+  ok(!early && slow.asks(), 'BimCraft\'s layouts are not ready: the card waits for them');
+  const never = visit({}, { engine: false }); mount(never); never.run(60000);
+  ok(!never.open() && !!never.offer(), 'no layouts at all: the shell\'s offer, as before');
+  const bare = visit({}, { bare: true }), b = mount(bare); bare.run();
+  ok(b.how.choose('simple') === true && bare.layouts.includes('simple'), 'a page without the card: Settings still works');
 }
 {
   const { v } = start();
@@ -348,21 +465,7 @@ section('apps without answers, and slow ones');
   let button = null;
   for (let i = 0; i < 8 && !button; i++) { button = v.parts.body.all().find((n) => n.dataset?.k === 'tour'); if (!button) v.parts.next.emit('click'); }
   button?.emit('click');
-  ok(!!button && !v.open() && v.store['cc-newhere.work.bimcraft'] === '1', 'leaving by "Tour of the screen" counts as asked');
-}
-
-section('the card asks about the screen once');
-{
-  /** The titles of the card's steps, from the first one, by Next. */
-  const steps = (v) => { const seen = []; v.win.cadcraftNewHere.open(0); for (let i = 0; i < 10 && v.open(); i++) { seen.push(v.title()); v.parts.next.emit('click'); } return seen; };
-  const looks = 'Choose your layout';
-  const plain = visit({}, { engine: true }); plain.run();
-  const before = steps(plain);
-  ok(before.includes(looks), 'an app that lists no answers offers "Choose your layout", as before', before);
-  const first = start({}, { engine: true }).v, asked = steps(first);
-  ok(asked[0] === t('howwork.title') && !asked.includes(looks), 'where the card asks how you want to work, it does not ask for a layout again', asked);
-  const answered = steps(start({ 'bimcraft.howwork': 'model' }, { engine: true }).v);
-  ok(!answered.includes(looks) && answered.length === asked.length, 'nor once that is answered', answered);
+  ok(!!button && !v.open() && !('bimcraft.howwork.ask' in v.store), 'leaving by "Tour of the screen" counts as asked');
 }
 
 console.log('\n' + (fail ? 'FAILED' : 'PASSED') + ': ' + pass + ' checks passed' + (fail ? ', ' + fail + ' failed' : ''));

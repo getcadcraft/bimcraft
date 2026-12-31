@@ -53,7 +53,7 @@
     <select id="bc-ws9-start" class="select-cc" data-ws9="start"><option value="blank"><?= Lang::e('ws9.start.blank') ?></option><option value="template"><?= Lang::e('ws9.start.template') ?></option></select></div>
   <p class="shell-hint-text"><?= Lang::e('ws9.note') ?></p>
 </fieldset>
-<?php /* the welcome card's question, changeable here (how-work.js). Stored in localStorage bimcraft.howwork. */ ?>
+<?php /* the welcome card's question, changeable here (how-work.js). This browser keeps it as bimcraft.howwork. */ ?>
 <fieldset data-sec-group="model" class="shell-set" data-bc-howwork-set>
   <legend><?= Lang::e('set.howwork.legend') ?></legend>
   <div class="shell-row"><label for="bc-howwork"><?= Lang::e('set.howwork.label') ?></label>

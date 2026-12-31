@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * how-work.js — "How do you want to work?": BimCraft's four answers and the screen each one sets up.
- * The shell's welcome card (assets/js/app-newhere.js) asks it through window.ccShellWork: by itself on a first visit, again from
- * Help's "I'm new…". Settings › BimCraft › How you work changes the answer. An answer picks the screen layout (still changeable
- * in Settings › Global › Layout) and how a model opens: on its floor plan, or in 3D; drafting also starts a DWG or DXF in 2D.
+ * The welcome card asks it (how-work-card.js): by itself on a first visit, again from Help's "I'm new…". Settings › BimCraft ›
+ * How you work changes the answer. An answer picks the screen layout (still changeable in Settings › Global › Layout) and how a
+ * model opens: on its floor plan, or in 3D; drafting also starts a DWG or DXF in 2D.
  * Whoever used BimCraft before the question existed is not asked by itself, so their screen stays as it is.
  * Nothing is switched on for anyone: the assistant answer says how one connects and offers the Settings › Assistants tick,
- * empty until ticked. Stored in localStorage bimcraft.howwork (the answer), .ask ('1': a first visit's) and .dwg ('1': we set 2D).
+ * empty until ticked. This browser keeps bimcraft.howwork (the answer), .ask ('1': still to be asked) and .dwg ('1': we set 2D).
  *
  *   mountHowWork({ t, settingsDlg, view, refresh, win, used }) → { current, choose, opened }
  *     view(how)   shows the open model as 'plan' | '3d' (showModel below; nothing when none is open)
@@ -15,6 +15,8 @@
  *     opened()    a model was opened or made
  *   showModel(how, ST, frame)   view() on BimCraft's state ST
  */
+import { maker, mountWorkCard } from './how-work-card.js';
+
 export const KEY = 'bimcraft.howwork';
 const OWED = KEY + '.ask';
 const TURNED = KEY + '.dwg';   // '1': the drafting answer turned the 2D start of a DWG on, so leaving it turns that off again
@@ -54,16 +56,11 @@ export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh =
   const read = (k) => { if (unstored.has(k)) return unstored.get(k); try { return win.localStorage.getItem(k); } catch { return null; } };
   const keep = (k, v) => { try { if (v === null) win.localStorage.removeItem(k); else win.localStorage.setItem(k, v); unstored.delete(k); } catch { unstored.set(k, v); } };
   const current = () => answerOf(read(KEY))?.id || '';
-  // a first visit is owed the question, also when this visit ends before the answer
+  // a first visit is owed the question until it has been asked, also when this visit ends before that
   if (!used) keep(OWED, '1');
-  const due = () => !current() && !win.navigator?.webdriver && (!used || read(OWED) === '1');   // not by itself under automation (page tests)
+  const due = () => !current() && !win.navigator?.webdriver && read(OWED) === '1';   // not by itself under automation (page tests)
 
-  const make = (tag, props = {}, ...kids) => {
-    const n = doc.createElement(tag);
-    for (const [k, v] of Object.entries(props)) { if (k === 'className') n.className = v; else if (k === 'checked') n.checked = v; else n.setAttribute(k, v); }
-    n.append(...kids);
-    return n;
-  };
+  const make = maker(doc);
   let ticking = false;
   /** Sets a box in Settings as a click there would, so its own handler saves it. */
   const tickSetting = (box, on) => {
@@ -111,12 +108,12 @@ export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh =
     return !!a;
   }
 
-  /** A model opens in 3D of itself, so only the plan answers have anything to do here. */
-  function opened() { const a = answerOf(current()); if (a && a.view !== '3d') view(a.view); }
+  /** A model opens in 3D of itself, so only the plan answers have anything to do here. In a frame of another page the page decides. */
+  function opened() { const a = answerOf(current()); if (a && a.view !== '3d' && !doc.body.classList.contains('embed-frame')) view(a.view); }
 
   /** Under the assistant answer: how one connects, and the same tick as Settings › Assistants. */
   function assistantNote() {
-    const box = make('div', { className: 'nh-way-note shell-assist' });   // shell-assist: an assistant cannot press anything in here (host.js)
+    const box = make('div', { className: 'bc-way-note shell-assist' });   // shell-assist: an assistant cannot press anything in here (host.js)
     box.append(make('p', {}, t('howwork.assistant.connect')));
     refresh();   // what the tick shows, and what it saves over, is what is stored now
     const real = settingsDlg?.querySelector('[name="bcAssist"]');
@@ -131,26 +128,15 @@ export function mountHowWork({ t, settingsDlg = null, view = () => {}, refresh =
     return box;
   }
 
+  const card = mountWorkCard({ t, win, answers: ANSWERS, current, choose, due, note: (id) => (id === 'assistant' ? assistantNote() : null), asked: () => keep(OWED, null) });
   select?.addEventListener('change', () => choose(select.value));
-  settingsDlg?.querySelector('[data-bc-howwork-ask]')?.addEventListener('click', () => { settingsDlg.close(); win.cadcraftNewHere?.open(0); });
+  settingsDlg?.querySelector('[data-bc-howwork-ask]')?.addEventListener('click', () => { settingsDlg.close(); card.open(); });   // hidden on a phone (bimcraft.css)
   sync();
   // another tab changed something, or the storage was cleared
   win.addEventListener?.('storage', (e) => {
     if (e.key === null) unstored.clear(); else unstored.delete(e.key);
     if (e.key === null || e.key === KEY) sync();
   });
-
-  win.ccShellWork = {
-    app: 'bimcraft',
-    title: () => t('howwork.title'),
-    text: () => t(win.matchMedia?.('(max-width: 760px)').matches ? 'howwork.text.phone' : 'howwork.text'),
-    answers: () => ANSWERS.map((a) => ({ id: a.id, icon: a.icon, name: t('howwork.' + a.id), what: t('howwork.' + a.id + '.what') })),
-    current,
-    due,
-    choose,
-    note: (id) => (id === 'assistant' ? assistantNote() : null),
-  };
-  win.dispatchEvent(new win.Event('cc-shell-work'));
 
   return { current, choose, opened };
 }
