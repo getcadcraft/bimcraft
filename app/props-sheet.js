@@ -21,6 +21,7 @@
  * Kind, Type, Storey, quantities, lists, enumerations and the building tools' own CadCraft_ sets are read only.
  */
 import { ModelWriter } from './model-write.js';
+import { setIds } from './ifc-place.js';
 import { ids, val, isTextType } from './ifc-util.js';
 import { tableCsv } from './ifc-qto.js';
 import { readCsv, readXlsx } from './interop/tabular.js';
@@ -79,10 +80,10 @@ function readModel(ed) {
   const byGuid = new Map();
   for (const id of list('IFCPRODUCT', true)) { const l = get(id); const g = textOf(l?.GlobalId); if (g) byGuid.set(g, id); }
   const own = new Map(), typeOf = new Map(), parent = new Map();
-  for (const rid of list('IFCRELDEFINESBYPROPERTIES')) {
-    const r = get(rid), def = r?.RelatingPropertyDefinition?.value;
-    if (!def) continue;
-    for (const h of r.RelatedObjects || []) { if (!own.has(h.value)) own.set(h.value, []); own.get(h.value).push(def); }
+  for (const named of [false, true]) for (const rid of list('IFCRELDEFINESBYPROPERTIES')) {   // the sets of a named set (IFC4) after the others, as ModelWriter.allDefs
+    const r = get(rid), def = r?.RelatingPropertyDefinition?.value ?? r?.RelatingPropertyDefinition;
+    if (!def || Array.isArray(def) !== named) continue;
+    for (const h of r.RelatedObjects || []) { if (!own.has(h.value)) own.set(h.value, []); own.get(h.value).push(...setIds({ value: def })); }
   }
   for (const rid of list('IFCRELDEFINESBYTYPE')) {
     const r = get(rid), ty = r?.RelatingType?.value;
@@ -336,15 +337,6 @@ function writeOp(changes) {
   return (ed) => {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
     return w.run(() => {
-      const refs = new Map(), shared = new Map(), onType = new Set();
-      for (const psid of ids(w.api, w.mid, 'IFCPROPERTYSET')) for (const h of w.api.GetLine(w.mid, psid, false).HasProperties || []) refs.set(h.value, (refs.get(h.value) || 0) + 1);
-      for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-        const r = w.api.GetLine(w.mid, rid, false), d = r?.RelatingPropertyDefinition?.value;
-        if (d) shared.set(d, (shared.get(d) || 0) + (r.RelatedObjects || []).length);
-      }
-      let types = [];
-      try { types = [...ids(w.api, w.mid, 'IFCTYPEOBJECT', true)]; } catch (e) { types = []; }
-      for (const tid of types) for (const h of w.api.GetLine(w.mid, tid, false).HasPropertySets || []) onType.add(h.value);
       const done = new Set(), products = new Map();
       for (const c of changes) {
         if (!products.has(c.guid)) products.set(c.guid, w.productByGuid(c.guid));
@@ -353,39 +345,17 @@ function writeOp(changes) {
         done.add(id);
         if (c.attr) { const line = w.touch(id); line[c.attr] = w.T(c.type, c.value); w.write(line); continue; }
         const value = w.T(c.type, c.value);
-        const mine = w.defs(id).map((d) => ({ d, line: w.api.GetLine(w.mid, d.def, false) })).filter((x) => x.line?.HasProperties && val(x.line.Name) === c.set);
+        const mine = w.allDefs(id).map((d) => ({ d, line: w.api.GetLine(w.mid, d.def, false) })).filter((x) => x.line?.HasProperties && val(x.line.Name) === c.set);
         const holds = (x) => x.line.HasProperties.some((h) => val(w.api.GetLine(w.mid, h.value, false)?.Name) === c.prop);
         const hit = mine.find(holds) || mine[0];
-        const make = (p) => w.make('IFCPROPERTYSINGLEVALUE', p ? p.Name : w.T('IFCIDENTIFIER', c.prop), p ? p.Description : null, value, p ? p.Unit : null);
-        if (!hit) {
-          const pid = make(null);
-          const ps = w.make('IFCPROPERTYSET', w.guid(), w.ownerHistory(), w.L(c.set), null, [w.H(pid)]);
-          w.relateDef(id, ps);
-          refs.set(pid, 1); shared.set(ps, 1);
-          continue;
-        }
-        let psid = hit.d.def;
-        if ((shared.get(psid) || 0) > 1 || onType.has(psid)) {   // this element's own copy of the set
-          const src = w.api.GetLine(w.mid, psid, false);
-          const copy = w.make('IFCPROPERTYSET', w.guid(), w.ownerHistory(), src.Name, src.Description, [...src.HasProperties]);
-          for (const h of src.HasProperties) refs.set(h.value, (refs.get(h.value) || 0) + 1);
-          const rel = w.touch(hit.d.rel);
-          const rest = (rel.RelatedObjects || []).filter((h) => h.value !== id);
-          shared.set(psid, (shared.get(psid) || 1) - 1);
-          const at = w.defs(id).find((d) => d.def === psid && d.rel === hit.d.rel);
-          if (rest.length) { rel.RelatedObjects = rest; w.write(rel); at.rel = w.relate(id, copy); }
-          else { rel.RelatingPropertyDefinition = w.H(copy); w.write(rel); }
-          at.def = copy; shared.set(copy, 1); psid = copy;
-        }
-        const set = w.api.GetLine(w.mid, psid, false);
-        const h = set.HasProperties.find((x) => val(w.api.GetLine(w.mid, x.value, false)?.Name) === c.prop);
-        if (h && (refs.get(h.value) || 0) <= 1) { const p = w.touch(h.value); p.NominalValue = value; w.write(p); continue; }
-        const pid = make(h ? w.api.GetLine(w.mid, h.value, false) : null);
+        const make = () => w.H(w.make('IFCPROPERTYSINGLEVALUE', w.T('IFCIDENTIFIER', c.prop), null, value, null));
+        if (!hit) { w.relateDef(id, w.make('IFCPROPERTYSET', w.guid(), w.ownerHistory(), w.L(c.set), null, [make()])); continue; }
+        const psid = w.ownDef(id, hit.d.def);   // this element's own copy of the set, when something else has it too
+        const h = w.api.GetLine(w.mid, psid, false).HasProperties.find((x) => val(w.api.GetLine(w.mid, x.value, false)?.Name) === c.prop);
+        if (h) { w.setValue(psid, h.value, value); continue; }
         const ps = w.touch(psid);
-        ps.HasProperties = h ? ps.HasProperties.map((x) => (x.value === h.value ? w.H(pid) : x)) : [...ps.HasProperties, w.H(pid)];
+        ps.HasProperties = [...ps.HasProperties, make()];
         w.write(ps);
-        refs.set(pid, 1);
-        if (h) refs.set(h.value, refs.get(h.value) - 1);
       }
       const list = [...done];
       return { id: list[0], ids: list, made: new Map() };

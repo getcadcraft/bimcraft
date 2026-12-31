@@ -18,6 +18,7 @@
  *   w.profile(points) / w.extrude(profile, z0, depth) / w.box(x0, y0, z0, x1, y1, z1) / w.polyline2(points)
  *   w.rep(ctxKey, ident, type, items)    an IfcShapeRepresentation in the Body / Axis / FootPrint sub-context
  *   w.readPset(id, name) → { prop: value } · w.upsertPset(id, name, rows) · w.upsertQto(id, name, rows)
+ *   w.allDefs(id) · w.ownDef(id, set) · w.setValue(set, line, value)   any set of the element, another program's too; only this element changes
  *   w.contain(id, storey) (IfcPlacer)    w.relateType(id, type) (IfcPlacer)
  *   w.dropProduct(id)                     deletes an element the tools made: relations, placement, shape, own sets (a set, or a
  *                                        line under it, that something else still names stays)
@@ -27,10 +28,10 @@
  * units out (IfcPlacer.u). Undo/redo: IfcEditor.modelChange (ifc-edit.js) records { journal, again: { run } }; a redo
  * runs the same function again, and the functions name elements by GlobalId, never by expressID.
  */
-import { IfcPlacer, isElementSet, undoJournal } from './ifc-place.js';
+import { IfcPlacer, isElementSet, setIds, undoJournal } from './ifc-place.js';
 import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637
 const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-import { ids, val, inv4, mul4, deleteLine, runNow } from './ifc-util.js';
+import { ids, val, inv4, mul4, deleteLine, retypeLine, runNow } from './ifc-util.js';
 import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
@@ -356,7 +357,7 @@ export class ModelWriter extends IfcPlacer {
     for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
       yield;
       const r = this.api.GetLine(this.mid, rid, false);
-      const d = r.RelatingPropertyDefinition?.value;
+      const d = r.RelatingPropertyDefinition?.value ?? r.RelatingPropertyDefinition;   // a list for a named set, also one written without its name
       if (!d) continue;
       for (const h of r.RelatedObjects || []) { if (!defs.has(h.value)) defs.set(h.value, []); defs.get(h.value).push({ def: d, rel: rid }); }
     }
@@ -365,6 +366,70 @@ export class ModelWriter extends IfcPlacer {
   defNamed(id, name) {
     for (const d of this.defs(id)) { const l = this.api.GetLine(this.mid, d.def, false); if (l && val(l.Name) === name) return { ...d, line: l }; }
     return null;
+  }
+  /**
+   * defs() with the sets that a relation gives as a named set (IFC4, IFCPROPERTYSETDEFINITIONSET((…))) one by one: what Properties lists.
+   * The sets of a plain relation come first: a file can have one name in both, and the plain one is the value that was always read.
+   * defs() itself, and so readPset and upsertPset, keep to plain relations: they write a set where it is, whoever else has it.
+   */
+  allDefs(id) {
+    const list = this.defs(id), out = list.filter((d) => !Array.isArray(d.def)), seen = new Set(out.map((d) => d.def));
+    for (const { def, rel } of list) if (Array.isArray(def)) for (const set of setIds({ value: def })) if (!seen.has(set)) { seen.add(set); out.push({ def: set, rel }); }
+    return out;
+  }
+  /** users: set → the elements that any relation gives it to and the types that list it. lines: property line → how many sets hold it. */
+  setUse() {
+    this.defs(0);
+    if (this._use?.of !== this._defs) {   // defs() was read again: so is this
+      const users = new Map(), lines = new Map();
+      const add = (set, who) => { if (!users.has(set)) users.set(set, new Set()); users.get(set).add(who); };
+      for (const [id, list] of this._defs) for (const { def } of list) for (const set of setIds({ value: def })) add(set, id);
+      let types = [];
+      try { types = ids(this.api, this.mid, 'IFCTYPEOBJECT', true); } catch (e) { types = []; }
+      for (const ty of types) for (const h of this.api.GetLine(this.mid, ty, false).HasPropertySets || []) add(h.value, ty);
+      for (const set of ids(this.api, this.mid, 'IFCPROPERTYSET')) for (const h of this.api.GetLine(this.mid, set, false).HasProperties || []) lines.set(h.value, (lines.get(h.value) || 0) + 1);
+      this._use = { of: this._defs, users, lines };
+    }
+    return this._use;
+  }
+  /**
+   * The property set `def` of element `id` as its own: one that another element or a type has too is copied, and each relation that gives
+   * the element the set gives it the copy, in the set's place where it is a named set. → the set to write. The copy holds the same property
+   * lines: setValue writes them.
+   */
+  ownDef(id, def) {
+    const { users, lines } = this.setUse();
+    if (!(users.get(def)?.size > 1)) return def;
+    const set = this.api.GetLine(this.mid, def, false);
+    const copy = this.make('IFCPROPERTYSET', this.guid(), this.ownerHistory(), set.Name, set.Description, [...set.HasProperties]);
+    for (const d of this.defs(id)) {
+      const sets = setIds({ value: d.def });
+      if (!sets.includes(def)) continue;
+      const rel = this.touch(d.rel), rest = rel.RelatedObjects.filter((h) => h.value !== id);
+      const list = sets.map((s) => this.H(s === def ? copy : s));
+      const given = !Array.isArray(d.def) ? list[0] : Array.isArray(rel.RelatingPropertyDefinition) ? list : this.T('IFCPROPERTYSETDEFINITIONSET', list);
+      if (rest.length) rel.RelatedObjects = rest; else rel.RelatingPropertyDefinition = given;   // a relation always keeps an element
+      this.write(rel);
+      if (rest.length) d.rel = this.make('IFCRELDEFINESBYPROPERTIES', this.guid(), this.ownerHistory(), null, null, [this.H(id)], given);
+      d.def = Array.isArray(d.def) ? list : copy;
+    }
+    users.get(def).delete(id); users.set(copy, new Set([id]));
+    for (const h of set.HasProperties) lines.set(h.value, (lines.get(h.value) || 0) + 1);
+    return copy;
+  }
+  /** Write the value of the property line `prop` of set `def`. A line that another set holds too is copied for this set, in its place. */
+  setValue(def, prop, value) {
+    const { lines } = this.setUse(), shared = lines.get(prop) > 1;
+    const p = shared ? retypeLine(this.api, this.mid, this.api.GetLine(this.mid, prop, false)) : this.touch(prop);
+    if (shared) p.expressID = -1;
+    p.NominalValue = value;
+    this.write(p);
+    if (!shared) return;
+    this.journal.created.push(p.expressID);
+    const set = this.touch(def);
+    set.HasProperties = set.HasProperties.map((h) => (h.value === prop ? this.H(p.expressID) : h));
+    this.write(set);
+    lines.set(prop, lines.get(prop) - 1); lines.set(p.expressID, 1);
   }
   /** The elements after the first in a CadCraft_ set: the copies. → { users: set → the elements that have it, copies } */
   copiedSets() {
@@ -407,8 +472,7 @@ export class ModelWriter extends IfcPlacer {
     return out;
   }
   /** Set these values (rows [name, IFC type, value]) in the element's own set `name`, making the set or the property. */
-  upsertPset(id, name, rows) {
-    const d = this.defNamed(id, name);
+  upsertPset(id, name, rows, d = this.defNamed(id, name)) {
     if (!d) { const ps = this.pset(name, rows); this.relateDef(id, ps); return ps; }
     const have = new Map();
     for (const h of d.line.HasProperties || []) { const p = this.api.GetLine(this.mid, h.value, false); if (p?.Name) have.set(val(p.Name), h.value); }

@@ -168,7 +168,7 @@ export function propReader(w, typedWords = {}) {
   const cache = new Map();
   const setsOf = (id) => {
     if (!cache.has(id)) {
-      const own = []; for (const d of w.defs(id)) { const l = w.api.GetLine(w.mid, d.def, false); if (l?.HasProperties) own.push(l); }
+      const own = []; for (const d of w.allDefs(id)) { const l = w.api.GetLine(w.mid, d.def, false); if (l?.HasProperties) own.push(l); }
       const list = [];
       for (const l of [...own, ...typeSets(id)]) for (const h of l.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name && p.NominalValue !== undefined && p.NominalValue !== null) list.push({ set: val(l.Name) || '', name: val(p.Name), value: val(p.NominalValue), type: String(p.NominalValue?.name || '').toUpperCase(), own: own.includes(l) }); }
       cache.set(id, list);
