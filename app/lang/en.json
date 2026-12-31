@@ -26656,6 +26656,7 @@
   "mep.f2d.upd.copies": "Everything is placed again, beside what was built before.",
   "mep.f2d.upd.gone": "{n} built before are no longer read from the drawing. They stay in the model.",
   "mep.f2d.upd.held": "Not updated: {n}. What is set on them in the model (material, size, shape, rises and drops, kind of equipment, valves or dampers) does not fit the change.",
+  "mep.f2d.upd.cut": "Not updated: {n}. In the model a pipe or duct run was cut (by a pump, fan or reducer, say), joined to another part, carried on or given more corners. All its pieces, and the equipment they are on, are left as they are: make the drawing's change by hand.",
   "mep.f2d.upd.loose": "May be left unconnected: {n}. They join a pipe or duct the drawing moves; check them after building.",
   "mep.f2d.upd.heights": "Parts built before keep their height unless the drawing changes its own: the heights above are for new parts.",
   "mep.f2d.upd.unsure": "This may be another drawing with the same name: too little of it is as it was before. Tick the box only if it is the same drawing.",

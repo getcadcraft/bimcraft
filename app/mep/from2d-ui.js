@@ -64,7 +64,9 @@ export function mountFrom2d(modelUi) {
       if (S.again && on) {
         sum.append(el('p', { 'data-f2d-changes': c.place + '/' + c.update + '/' + c.same }, t('mep.f2d.upd.counts', { eq: s.equipment, runs: s.runs, place: c.place, update: c.update, same: c.same })));
         if (c.gone) sum.append(el('p', { 'data-f2d-gone': String(c.gone) }, t('mep.f2d.upd.gone', { n: c.gone })));
-        if (c.held) sum.append(el('p', { 'data-f2d-held': String(c.held) }, t('mep.f2d.upd.held', { n: c.held })));
+        const cut = [...S.matched.equipment, ...S.matched.runs].filter((x) => x.cut).length, held = c.held - cut;
+        if (held) sum.append(el('p', { 'data-f2d-held': String(held) }, t('mep.f2d.upd.held', { n: held })));
+        if (cut) sum.append(el('p', { 'data-f2d-cut': String(cut) }, t('mep.f2d.upd.cut', { n: cut })));
         if (c.loose) sum.append(el('p', { 'data-f2d-loose': String(c.loose) }, t('mep.f2d.upd.loose', { n: c.loose })));
         sum.append(el('p', { className: 'bc-muted', 'data-f2d-heights': '' }, t('mep.f2d.upd.heights')));
       } else {

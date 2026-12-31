@@ -28,9 +28,10 @@
  *     gone, loose, known, others }. A 'changed' piece carries `change`: only what the drawing says otherwise than when the piece was
  *     last built from it, so a value set in the model, and one that comes from a default (the dialog's heights, a pipe's material and
  *     class), is never written over. 'held' where the change does not fit what is set on the piece in the model (a size, a shape, a rise
- *     or a drop, another kind of equipment, valves). loose: runs joined to one the drawing routes elsewhere that would no longer be. known: most of
- *     what matches is as the drawing had it, so it is the same drawing and not only one of the same name; `update` true / false says
- *     that it is (or is not) whatever `known` is
+ *     or a drop, another kind of equipment, valves), and, marked `cut`, where the model has since cut a run (a pump, a reducer), joined it
+ *     to another part, carried it on or given it corners: no piece of it, nor equipment it is on, is moved or written. loose: runs joined
+ *     to one the drawing routes elsewhere that would no longer be. known: most of what matches is as the drawing had it, so it is the
+ *     same drawing and not only one of the same name; `update` true / false says that it is (or is not) whatever `known` is
  *   buildFrom2d(plan, storeyGuid, drawingName) → op   in ONE undo step: new pieces placed, changed ones updated in place (same
  *     GlobalId), the rest left as they are; no piece is removed, and a run keeps the valves set on it in the model and a name given to it
  *     there. The op's result carries `left`, the runs it did leave unconnected
@@ -46,6 +47,7 @@ import { ModelWriter } from '../model-write.js';
 import { PSETS } from '../ifc-place.js';
 import { sizesFor, pipeSize } from './pipes.js';
 import { inlineLength } from './inline.js';
+import { unitFrame } from './place-inline.js';
 import { mergeJournals } from '../model-ui.js';
 
 const IN = 25.4, R2D = 180 / Math.PI;
@@ -447,7 +449,7 @@ export function readBuilt(w, storeyGuid) {
     const p = w.readPset(x.id, FROM_PSET);
     return p ? [{ what, guid: x.guid, kind: x.kind, drawing: String(p.Drawing || ''), source: String(p.Source || ''), handle: String(p.Handle || ''), uid: String(p.Uid || ''), run: String(p.Run || ''), says: String(p.Says || ''), valves: notedValves(p.Valves), ...(what === 'equipment' ? { ref: String(w.readPset(x.id, MAKER_PSET)?.ModelReference || ''), drawn: notedSays(p.Says, ['at'])?.kind || x.kind } : { joined: notedJoined(p.Joined) }), now: x }] : [];
   });
-  return Object.assign([...read(equipment.filter((x) => x.storey === level), 'equipment'), ...read(runs, 'run')], { runs, here: new Set(equipment.map((x) => x.guid)) });
+  return Object.assign([...read(equipment.filter((x) => x.storey === level), 'equipment'), ...read(runs, 'run')], { runs, eqs: equipment, here: new Set(equipment.map((x) => x.guid)) });
 }
 
 /**
@@ -606,15 +608,68 @@ function stepped(run) {
 }
 /** The run's route in the model is still the one built from what was noted (`was`, a run's `Says`). */
 const asBuilt = (run, was, planZ) => routesOf(was.path, was.z ?? heightOf(run, planZ), was.ports).some((p) => p.length === run.points.length && p.every((q, i) => Math.hypot(q[0] - run.points[i][0], q[1] - run.points[i][1], q[2] - run.points[i][2]) < 1));
+/** End k of a run (0: its start), and the way it points out of the run. */
+function tip(run, k) {
+  const v = runVertices(run), p = v[k ? v.length - 1 : 0], q = v[k ? v.length - 2 : 1] || p, d = p.map((x, i) => x - q[i]), L = Math.hypot(...d) || 1;
+  return { p, d: d.map((x) => x / L) };
+}
+/** b carries a straight on: they meet end to end in one line, as the two sides of a reducer do. */
+const carriesOn = (a, b) => [0, 1].some((k) => [0, 1].some((j) => {
+  const x = tip(a, k), y = tip(b, j);
+  return Math.hypot(...x.p.map((v, i) => v - y.p[i])) < 5 && x.d.reduce((n, v, i) => n + v * y.d[i], 0) < -0.999;
+}));
+/** A level leg of the run lies along one of these routes, as a piece cut from it does, with the part still there or taken out. */
+function liesAlong(run, routes, slope) {
+  const v = runVertices(run);
+  return routes.some((line) => line.some((b, i) => {
+    const a = line[i - 1], L = i ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+    if (L < 1) return false;
+    const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], s = (q) => (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1];
+    const on = (q) => Math.abs((q[0] - a[0]) * u[1] - (q[1] - a[1]) * u[0]) < 5 && Math.abs(q[2] - a[2]) < 5 + (slope || 0) * L;
+    return v.some((q, j) => j && on(q) && on(v[j - 1]) && Math.min(L, Math.max(s(q), s(v[j - 1]))) - Math.max(0, Math.min(s(q), s(v[j - 1]))) > 5);
+  }));
+}
+/**
+ * A built run that is no longer one run between what the drawing gives it: an in-line part or a reducer has cut it (the note stays on the
+ * first piece only), a run drawn in the model carries it on, or an end is on another part. → the equipment its pieces are on; null where
+ * it is whole. `r` = the run as drawn now, if it still is; `unnoted` = the level's runs no build noted; `eqs` = the model's equipment.
+ */
+function cutUp(b, r, unnoted, eqs) {
+  const cur = b.now, was = notedSays(b.says, ['path', 'ports']);
+  if (!was) return null;
+  const given = new Set([...b.joined, ...(r?.drawn.ends || []).map((en) => en?.eq)]);
+  const routes = routesOf(was.path, heightOf(cur, r?.drawn.planZ ?? cur.points[0][2]), was.ports);
+  const part = (guid) => eqs.find((x) => x.guid === guid);
+  // two pieces at the two ports of a part that sits in line, or did: a part taken out leaves both ends naming it
+  const inline = (guid) => { const e = part(guid); return !e || unitFrame(e.kind, e.values).ok; };
+  const through = (p, o) => p.ends.some((f) => f && !given.has(f.eq) && o.ends.some((g) => g?.eq === f.eq && g.port !== f.port) && inline(f.eq));
+  const pieces = [cur];
+  let rest = unnoted.filter((o) => o.kind === cur.kind), more;
+  do {
+    more = rest.filter((o) => liesAlong(o, routes, cur.slope) || pieces.some((p) => carriesOn(p, o) || through(p, o)));
+    pieces.push(...more);
+    rest = rest.filter((o) => !more.includes(o));
+  } while (more.length);
+  if (pieces.length === 1 && cur.ends.every((f) => !f || given.has(f.eq) || !part(f.eq))) return null;
+  return new Set(pieces.flatMap((p) => p.ends.flatMap((f) => (f ? [f.eq] : []))));
+}
+/** Corners were added to the run in the model, and an end that is on no port carried away with them. */
+function grown(run, was, planZ) {
+  const routes = routesOf(was.path, heightOf(run, planZ), was.ports), n = run.points.length - 1;
+  const away = (p, k) => { const a = p[k ? p.length - 1 : 0], q = run.points[k ? n : 0]; return Math.hypot(a[0] - q[0], a[1] - q[1]) > 5; };
+  return routes.every((p) => p.length <= n) && [0, 1].some((k) => !run.ends[k] && routes.every((p) => away(p, k)));
+}
 /**
  * A run built before, against the drawing now: what to write is only what the drawing says otherwise than when it was last built
  * (insulation, slope, flow, material, class and the rest set in the model stay). → the plan's fields: state, `change` (changeRun's),
  * `noted` (the drawing's valves as they now stand). 'held' where the change does not fit what is set on the run in the model.
- * `here` = the equipment the model holds.
+ * `here` = the equipment the model holds; `cut` = the model has made more than one run of it, or joined it to another part (cutUp);
+ * `kept` = equipment left where it is for a cut run.
  */
-function runUpdate(b, r, here) {
+function runUpdate(b, r, here, cut, kept) {
   const was = notedSays(b.says, ['path', 'ends', 'ports', 'valves']), says = JSON.parse(r.says), cur = b.now, change = {};
   if (!was) return { state: 'same' };
+  if (cut) return { state: 'held', cut: true };   // whatever the drawing says now would reach one piece of it only
   const changed = (k) => differ(was[k], says[k]);
   // an end the drawing joins elsewhere. One only named otherwise is not (copying an object in the drawing leaves its id naming two)
   const joinedAnew = [0, 1].map((k) => differ(was.ends[k], says.ends[k]) && !(was.ends[k] && says.ends[k] && was.ends[k][1] === says.ends[k][1] && b.joined[k] === r.drawn.ends[k].eq));
@@ -667,6 +722,9 @@ function runUpdate(b, r, here) {
     if (differ(stand(got.valves), stand(cur.valves))) change.valves = got.valves;
   }
   if (!Object.keys(change).length) return { state: 'same', renote: true, noted };
+  // a run given corners in the model would lose them; one that goes to equipment left for a cut run would be routed away from it
+  const onKept = () => (change.points || change.ends) && [...cur.ends, ...r.drawn.ends].some((f) => kept.has(f?.eq));
+  if (grown(cur, was, r.drawn.planZ) || onKept()) return { state: 'held', cut: true };
   if (okAlone({ ...cur, ...change }) !== true) return { state: 'held' };
   return { state: 'changed', change, noted };
 }
@@ -720,8 +778,21 @@ export function matchBuilt(plan, built, drawing = '', update) {
     .sort((a, b) => b.same - a.same || b.matched - a.matched || a.off - b.off)[0];
   const known = !!best && best.same * 2 > best.matched;
   const to = best && (update ?? known) ? best : against(plan, [], ifcGuid());
-  const equipment = to.equipment.map(({ was, ...e }) => (was ? { ...e, ...equipmentUpdate(was, e) } : e));
-  const runs = to.runs.map(({ was, rejoin, ...r }) => (was ? { ...r, ...runUpdate(was, { ...r, rejoin }, built.here) } : r));
+  const noted = new Set(built.filter((b) => b.what === 'run').map((b) => b.guid));
+  const unnoted = (built.runs || []).filter((x) => !noted.has(x.guid));
+  // the runs the model has cut or joined otherwise, and the equipment their pieces are on: none of it is moved
+  const cut = new Set(), under = new Set();
+  for (const b of to.mine.filter((x) => x.what === 'run')) {   // those the drawing no longer has too
+    const on = cutUp(b, to.runs.find((r) => r.guid === b.guid), unnoted, built.eqs);
+    if (on) { cut.add(b.guid); for (const guid of on) under.add(guid); }
+  }
+  const equipment = to.equipment.map(({ was, ...e }) => {
+    const u = was ? equipmentUpdate(was, e) : {};
+    // to move or resize it would send a piece of a cut run after it; a tag or a reference is its own
+    return under.has(e.guid) && Object.keys(u.change || {}).some((k) => k !== 'tag') ? { ...e, state: 'held', cut: true } : { ...e, ...u };
+  });
+  const kept = new Set(equipment.filter((e) => e.cut).map((e) => e.guid));
+  const runs = to.runs.map(({ was, rejoin, ...r }) => (was ? { ...r, ...runUpdate(was, { ...r, rejoin }, built.here, cut.has(r.guid), kept) } : r));
   const n = (state) => [...equipment, ...runs].filter((x) => x.state === state).length;
   const others = [...new Set(built.filter((b) => b.drawing !== drawing).map((b) => b.drawing))];
   const routes = new Map(runs.filter((r) => r.change?.points).map((r) => [r.guid, r.change])), all = built.runs || [];

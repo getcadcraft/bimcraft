@@ -126,15 +126,16 @@ await check('equipment resized under an unchanged path: the route is as a fresh 
   assert.deepEqual(ends(after)[1], [5000, 2500, 300], 'the far end stays where the model has it');
 });
 
-await check('an end joined to equipment in the model stays at its port when the drawing lengthens the run', () => {
+await check('a run joined to other equipment in the model is left as it is when the drawing lengthens it', () => {
   const on = level();
   build([pipe([[600, 0], [5000, 0]]), still], on);
   model(EQ.placeEquipment({ storey: on, kind: 'radiator', values: { ...EQ.equipmentDefaults('radiator') }, x: 0, y: 0, z: 150, rot: 0 }));
   const eq = equipment(on)[0], port = EQ.portsAt(eq).find((p) => p.kind === 'pipe');
   model(M.changeRun(run(on).guid, { ends: [{ eq: eq.guid, port: port.name }, null], points: [port.at, ...run(on).points] }));
-  const was = ends(run(on))[0];
-  build([pipe([[600, 0], [6000, 0]]), still], on);
-  assert.deepEqual([run(on).ends[0]?.eq, ends(run(on))], [eq.guid, [was, [6000, 0, 300]]]);
+  const was = ends(run(on));
+  const p = build([pipe([[600, 0], [6000, 0]]), still], on);
+  assert.deepEqual([p.changes.update, p.changes.held], [0, 1]);
+  assert.deepEqual([run(on).ends[0]?.eq, ends(run(on))], [eq.guid, was]);
 });
 
 await check('a duct\'s height set in the model stays when the drawing changes its width', () => {
