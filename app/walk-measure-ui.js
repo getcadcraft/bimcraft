@@ -147,7 +147,11 @@ export function mountWalkMeasure(ctx) {
     if (!ST.viewer || (ST.mode !== 'ifc' && !ST.pc?.has())) return;
     if (ST.placing) stopPlacing();
     ST.meas = { mode: kind, a: null, hover: null, get items() { return ST.mlist?.views() || []; } };   // MW.1702: the kept list (measure-list-ui.js), which outlives the tool
-    ST.viewer.measuring = { move: (x, y) => { ST.meas.hover = measureHit(x, y); redrawMeasure(); }, click: measureClick };
+    // PERF.81: the corners and edges of a large element come a moment after the pointer: the viewer then has us look again, where the pointer is by then
+    let at = null;
+    const again = () => { if (ST.viewer?.measuring?.move === move) move(...at); };
+    const move = (x, y) => { at = [x, y]; ST.meas.hover = measureHit(x, y, again); redrawMeasure(); };
+    ST.viewer.measuring = { move, click: measureClick };
     ui.canvasWrap.classList.add('is-measuring');
     ctx.um.bar.hidden = false;
     syncMeasureBar();
@@ -269,7 +273,7 @@ export function mountWalkMeasure(ctx) {
     done({ kind: 'radius', value: fit.radius, shape: fit.shape, pts: [center, through, center.map((v, k) => v + n[k])], aKey: h.key });
   }
 
-  function measureHit(x, y) {
+  function measureHit(x, y, later = null) {   // later: ST.viewer.measureAt
     if (ST.meas?.mode === 'runends') {   // the pointer snaps to the nearest run end on screen (the same snap call, another source)
       const all = runEnds();
       const shown = ST.viewer.explode ? all.map((e) => ({ ...e, p: drawn(e.p, endKey(e)), of: e })) : all;
@@ -278,7 +282,7 @@ export function mountWalkMeasure(ctx) {
       const end = f.end.of || f.end;
       return { key: endKey(end), point: f.end.p, home: end.p, snap: 'runend', end, face: null };
     }
-    const hit = ST.viewer.measureAt(x, y);
+    const hit = ST.viewer.measureAt(x, y, later);
     if (!hit) return hit;
     const h = { ...hit, home: hit.snap === 'cloud' ? hit.point : home(hit.point, hit.key) };
     if (!ST.meas?.a || ST.meas.mode !== 'distance' || h.snap === 'vertex') return h;

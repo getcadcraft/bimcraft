@@ -27,7 +27,7 @@
  *   v.frameKeys(keys)                          zoom to elements, keeping the view direction
  *   v.setColors(Map(key → '#rrggbb') | null)   Color by property (0.4 B15): elements painted per vertex; null = own colors
  *   v.measuring = { move(x, y), click(x, y, e) }   while set, the pointer measures instead of picking (0.4 B6):
- *   v.measureAt(x, y) → { key, point, snap: 'vertex'|'edge'|'face', face: { area, normal, world triangles } } | null
+ *   v.measureAt(x, y, later?) → { key, point, snap: 'vertex'|'edge'|'face', face: { area, normal, world triangles } } | null
  *   v.setMeasureOverlay({ lines: [[a, b]…], points: [[x,y,z]…], faces: [Float32Array(world triangles)…], hover }) / null
  *   v.project([x, y, z]) → page {x, y} | null      (labels over the canvas)
  *   v.startWalk(point, opts) / v.stopWalk() / v.walk   walk mode (0.4 B18): eye height, gravity, collision; keys and drag
@@ -49,7 +49,8 @@ import { buildCopies, refreshCopy, disposeCopy, copyOpen, litCopies, thinCopy } 
 import { watchMotion, skipPixels } from './view-motion.js';   // MW.963
 import { Visibility, batchIndex, batchEdges, batchEdgesAsync, edgeIndex, boundsOf, boundsMapOf, SOLID } from './ifc-vis.js';
 import { KEY_SPAN } from './ifc-model.js';
-import { runOf, runEdges, faceRegion, snapTo } from './measure.js';
+import { runOf, faceRegion, snapTo, adjacency } from './measure.js';
+import { TableWorker, LARGE, placedEdges, placedTriangles, lookupTable, triangleAt } from './measure-tables.js';   // PERF.81
 import { BvhWorkers } from './bvh-build.js';   // picking trees built off the page's thread
 import { cleanVolume, cellPlanes, polyhedron, modelSpec, capSpec, specKey, clipGlsl } from './section-volume.js';
 import { openAcross, stencilIndex } from './caps-closed.js';
@@ -1819,8 +1820,10 @@ export class Viewer3D {
    * What Measure gets under the pointer (world space, metres): the element, the snapped point — a corner of the element
    * within 10 px, else a point on one of its feature edges within 8 px, else the point on the face — and the flat face
    * the pointer is on (its area and triangles, for Face area). Skips see-through elements and what a section cuts away.
+   * `later`: for a moving pointer. The first time on a large element the answer is only the point on the face, and `later()` is
+   * called when its corners, edges and faces are here (made in a Worker, PERF.81). Without it the whole answer comes at once.
    */
-  measureAt(clientX, clientY) {
+  measureAt(clientX, clientY, later = null) {
     this.flatten();
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -1832,12 +1835,12 @@ export class Viewer3D {
     // model is in front of it; a model corner or edge in reach still wins over the cloud
     const cp = this.cloudSnap?.(clientX, clientY) || null;
     if (cp && (!h || cp.dist <= h.distance + 0.02)) {
-      const r = h ? this.measureAt0(h, clientX, clientY) : null;
+      const r = h ? this.measureAt0(h, clientX, clientY, later) : null;
       if (r && r.snap !== 'face') return r;
       return { key: r?.key ?? null, point: cp.point, snap: 'cloud', face: r?.face ?? null };
     }
     if (!h) return null;
-    return this.measureAt0(h, clientX, clientY);
+    return this.measureAt0(h, clientX, clientY, later);
   }
   /** MW.1733: every triangle of element `key` as it is drawn (world, nine numbers each), for Measure's volume and radius. */
   elementSoup(key) {
@@ -1854,38 +1857,39 @@ export class Viewer3D {
     }
     return out;
   }
-  measureAt0(h, clientX, clientY) {
+  /** An element's corners and feature edges as placed (measure-tables.js placedEdges), kept with its batch: an edit makes a new batch. */
+  keepEdges(tb, run, ck, { edges, points: xyz }) {
+    const points = [];
+    for (let i = 0; i < xyz.length; i += 3) points.push([xyz[i], xyz[i + 1], xyz[i + 2]]);
+    if (tb.edges.size > 64) tb.edges.clear();
+    tb.edges.set(run, { ck, edges, points });
+  }
+  measureAt0(h, clientX, clientY, later = null) {
     const m = h.object, b = m.userData.batch, key = m.userData.triIds[h.faceIndex];
     const run = runOf(b, key);
     if (run < 0) return null;
     // the original triangle (the drawn index buffer is reordered by hide / isolate)
-    const cur = m.geometry.index.array, f = h.faceIndex * 3, I = b.indices;
-    // PERF.81: the scan over the element's triangles ran on every move; a table of corner triples (first match wins, as the scan did) is built once per element
+    const cur = m.geometry.index.array, f = h.faceIndex * 3, I = b.indices, P = b.positions, t0 = b.elems.t0[run], tn = b.elems.tn[run];
+    // PERF.81: the scan over the element's triangles ran on every move; a table of its triangles (first match wins, as the scan did) is built once per element
     this._triOf ||= new WeakMap();
     let tb = this._triOf.get(b);
-    if (!tb || tb.I !== I) { tb = { I, runs: new Map(), faces: new Map() }; this._triOf.set(b, tb); }
-    let tm = tb.runs.get(run);
-    if (!tm) {
-      tm = new Map();
-      for (let t = b.elems.t0[run], end = t + b.elems.tn[run]; t < end; t++) { const k = I[t * 3] + ',' + I[t * 3 + 1] + ',' + I[t * 3 + 2]; if (!tm.has(k)) tm.set(k, t); }
-      tb.runs.set(run, tm);
-    }
-    const tri = tm.get(cur[f] + ',' + cur[f + 1] + ',' + cur[f + 2]) ?? -1;
-    const M = m.matrixWorld, w = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(M).toArray();
-    // the element's corners and feature edges, cached per element and placement
-    this._edgeCache = this._edgeCache || new Map();
+    if (!tb || tb.I !== I || tb.P !== P) { tb = { I, P, runs: new Map(), edges: new Map(), faces: new Map() }; this._triOf.set(b, tb); }
+    const M = m.matrixWorld;
+    // the element's corners and feature edges, kept for where it is placed now
     const ck = key + '|' + M.elements.join(',');
-    let fe = this._edgeCache.get(ck);
-    if (!fe) {
-      const local = runEdges(b.positions, I, b.elems.t0[run], b.elems.tn[run], 30);
-      const edges = new Float64Array(local.length);
-      for (let i = 0; i < local.length; i += 3) edges.set(w(local[i], local[i + 1], local[i + 2]), i);
-      const seen = new Map();
-      for (let i = 0; i < edges.length; i += 3) { const p = [edges[i], edges[i + 1], edges[i + 2]]; seen.set(p.map((v) => Math.round(v * 1e4)).join(), p); }
-      fe = { edges, points: [...seen.values()] };
-      if (this._edgeCache.size > 64) this._edgeCache.clear();
-      this._edgeCache.set(ck, fe);
+    const placed = tb.edges.get(run)?.ck === ck;
+    if (later && tn >= LARGE && !(placed && tb.runs.has(run))) {
+      this._tables ||= new TableWorker();
+      const take = (got) => {
+        if (b.indices !== I || b.positions !== P) return;
+        if (got.lookup) { tb.runs.set(run, got.lookup); adjacency(b, run, got.faces); }
+        this.keepEdges(tb, run, ck, got);
+      };
+      if (this._tables.ask({ positions: P, indices: I, t0, tn, matrix: M.elements, edgesOnly: tb.runs.has(run) }, take, later)) return { key, point: h.point.toArray(), snap: 'face', face: null };
     }
+    if (!tb.runs.has(run)) tb.runs.set(run, lookupTable(I, t0, tn));
+    if (!placed) this.keepEdges(tb, run, ck, placedEdges(P, I, t0, tn, M.elements));
+    const tri = triangleAt(tb.runs.get(run), I, t0, cur[f], cur[f + 1], cur[f + 2]), fe = tb.edges.get(run);
     const s = snapTo(fe.points, fe.edges, [clientX, clientY], (p) => { const q = this.project(p); return q ? [q.x, q.y] : null; });
     let face = null;
     if (tri >= 0) {
@@ -1894,9 +1898,7 @@ export class Viewer3D {
       face = tb.faces.get(fk);
       if (!face) {
         const reg = faceRegion(b, run, tri);
-        const tris = new Float32Array(reg.tris.length * 9);
-        reg.tris.forEach((t, j) => { for (let k = 0; k < 3; k++) tris.set(w(...[0, 1, 2].map((c) => b.positions[I[t * 3 + k] * 3 + c])), j * 9 + k * 3); });
-        face = { area: reg.area * Math.abs(M.determinant()) ** (2 / 3), normal: reg.normal, tris };
+        face = { area: reg.area * Math.abs(M.determinant()) ** (2 / 3), normal: reg.normal, tris: placedTriangles(P, I, reg.tris, M.elements) };
         if (tb.faces.size > 64) tb.faces.clear();
         tb.faces.set(fk, face);
       }
