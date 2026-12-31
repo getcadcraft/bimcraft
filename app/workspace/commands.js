@@ -46,9 +46,14 @@ export function createCommands({ state, actions, explain = () => {}, t = (k) => 
 export function isTextEntry(target) {
   return !!target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [data-help-panel], [data-app-settings]');
 }
+/** The command line in the status strip (the shell's app-cmdline.js) while nothing is typed in it: Ctrl+Z, Ctrl+A and the like have no text to act on there, so they act on the model. */
+export function isEmptyCommandLine(target) {
+  return !!target?.matches?.('[data-ws-cmd]') && !target.value;
+}
 export function shortcutCommand(event, state = {}) {
-  if (event.defaultPrevented || event.altKey || isTextEntry(event.target)) return null;
-  const key = event.key.toLowerCase(), mod = event.ctrlKey || event.metaKey;
+  const mod = event.ctrlKey || event.metaKey;
+  if (event.defaultPrevented || event.altKey || (isTextEntry(event.target) && !(mod && isEmptyCommandLine(event.target)))) return null;
+  const key = event.key.toLowerCase();
   if (mod) {
     if (key === 'o' && !event.shiftKey) return 'open';
     if (key === 's' && !event.shiftKey) return 'save';
