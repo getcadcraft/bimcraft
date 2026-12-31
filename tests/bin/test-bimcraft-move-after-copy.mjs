@@ -54,11 +54,12 @@ const wall = () => walls().find((w) => w.guid === first);
 // Move's Copy button in Tool options
 const button = { dataset: { modCopy: '' }, pressed: null, addEventListener() {}, setAttribute(k, v) { if (k === 'aria-pressed') this.pressed = v; } };
 const exts = [], picked = new Set();
+let line = '';   // the status line
 const A = {
   S: { on: true, tool: 'select', units: 'mm', level: L1.guid },
   t: (k) => k,
   root: { querySelector: () => null, querySelectorAll: (s) => (s === '[data-mod-copy]' ? [button] : []) },
-  host: { status() {}, viewer: () => ({ selection: picked }), select: (keys) => { picked.clear(); for (const k of keys) picked.add(k); } },
+  host: { status(m) { line = m; }, viewer: () => ({ selection: picked }), select: (keys) => { picked.clear(); for (const k of keys) picked.add(k); } },
   ed: () => ed, kb: () => 0, selectedKeys: () => [...picked],
   commit: (op, meta) => ed.modelChange(op, meta),
   setTool: (name) => { A.S.tool = name; for (const x of exts) x.toolChanged?.(name); },
@@ -124,6 +125,13 @@ select();
   ok(walls().length === n, 'SCALE after COPY adds no wall', [n, walls().length]);
   ok(len() === 2 * before, 'SCALE after COPY scales the picked wall', [before, len()]);
 }
+esc();
+
+// MOVE chosen while COPY is still running, before any copy was made: the status line does not go on saying Copy is on
+await M.run('copy');
+ok(line === 'model.move.copyon', 'COPY says Copy is on', line);
+shiftKey('m');
+ok(M.state.copy === false && line !== 'model.move.copyon', 'MOVE chosen during COPY: Copy is off and the status line no longer says it is on', [M.state.copy, line]);
 esc();
 
 // C still switches Copy on for the Move it is pressed in

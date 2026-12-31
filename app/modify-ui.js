@@ -723,7 +723,8 @@ export function mountModify(modelUi) {
       return false;
     },
     toolChanged(name) {
-      R.copy = false;   // Copy belongs to the command it was switched on in: the next Move, Rotate or Scale starts without it (COPY turns it on again)
+      // Copy belongs to the command it was switched on in: the next Move, Rotate or Scale starts without it (COPY turns it on again), and the status line no longer says it is on
+      if (R.copy) { R.copy = false; A.host.status(''); }
       R.base = null; R.hover = null; R.centre = null; R.ref = null; R.p1 = null; R.axis = null; R.hs = 0; TK.clear(); if (name !== 'scale') R.pics.clear(); sync3d(name);
       if (TOOLS.includes(name)) { bindRows(); hintNow(); }
     },
