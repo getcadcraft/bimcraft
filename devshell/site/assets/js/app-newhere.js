@@ -9,7 +9,8 @@
  * Opens from any [data-newhere-open] button (the Help panel and the Vector Help menu carry one), window event 'cc-newhere-open', or by
  * itself once, as a one-line offer, the first time a person opens any app (unless Settings › Global › First-time tours is off).
  * An app with more than one way of working lists its answers as window.ccShellWork (then fires 'cc-shell-work'): the card gets that
- * question as its first step, and on the app's first visit it comes with it, in place of the one-line offer.
+ * question as its first step, and on the app's first visit it comes with it, in place of the one-line offer. Its answer picks the
+ * screen, so such a card has no "choose your layout" step.
  *   ccShellWork = { app, title(), text(), answers() → [{ id, icon, name, what }], current() → id | '', due?() (ask by itself),
  *                   choose(id), note?(id) → Node | null }
  * localStorage cc-newhere = 'done' | 'skipped' (shared by every app, like cc-tours); Settings' Reset does not touch it.
@@ -281,7 +282,8 @@
   var ALL = [
     { id: 'work', make: work, title: function () { return ways().title(); }, has: function () { return !!ways(); } },
     { id: 'welcome', make: welcome },
-    { id: 'pick', make: pick, title: function () { return L('pick.h', 'Choose your layout'); }, has: function () { return looks().length > 0; } },
+    // not where the app asks how you want to work: that answer picks the layout, so this would ask about it a second time
+    { id: 'pick', make: pick, title: function () { return L('pick.h', 'Choose your layout'); }, has: function () { return !ways() && looks().length > 0; } },
     { id: 'apps', make: apps },
     { id: 'settings', make: settings, ring: '[data-settings-open]' },
     { id: 'help', make: help, ring: '[data-help-open]' },

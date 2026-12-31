@@ -53,6 +53,7 @@ function node(tag, focused = []) {
     get text() { return this.textContent + this.kids.map((k) => k.text).join(''); },
   };
 }
+const ANSWER_LAYOUTS = H.ANSWERS.map((a) => a.layout);
 const storageOf = (store) => ({
   get length() { return Object.keys(store).length; },
   key: (i) => Object.keys(store)[i] ?? null,
@@ -63,7 +64,7 @@ const storageOf = (store) => ({
  * One visit: the card script loaded into a page that keeps `store` from the last one. As in a browser, the module reads what
  * BimCraft kept before this visit (`used`), and every visit then keeps its input style.
  */
-function visit(store = {}, { search = '', card = true, phone = false, webdriver = false, scope = 'app' } = {}) {
+function visit(store = {}, { search = '', card = true, phone = false, webdriver = false, scope = 'app', engine = false } = {}) {
   const used = H.usedBefore(storageOf(store));
   store['bimcraft.input'] ||= '{}';
   const focused = [], timers = [], hub = node('window'), body = node('body');
@@ -82,10 +83,12 @@ function visit(store = {}, { search = '', card = true, phone = false, webdriver 
     document, location: { search, pathname: '/try/bimcraft' }, navigator: { webdriver }, Event, CustomEvent, localStorage: storageOf(store),
     setTimeout: (f) => { timers.push(f); }, matchMedia: () => ({ matches: phone }),
     addEventListener: (type, f) => hub.addEventListener(type, f), dispatchEvent: (e) => hub.dispatchEvent(e),
-    ccShellWorkspace: { scope: () => scope, hasOwn: () => own, setPerApp: (on) => { own = on; layouts.push('this app'); }, set: (key) => layouts.push(key) },
+    ccShellWorkspace: { scope: () => scope, hasOwn: () => own, setPerApp: (on) => { own = on; layouts.push('this app'); }, set: (key) => layouts.push(key), get: () => 'standard' },
     cadcraftHelp: { open: (id) => helped.push(id) },
   };
   win.window = win;
+  // the layout engine, for the card's "Choose your layout" step
+  if (engine) win.ccWorkspaceEngine = { layouts: () => ANSWER_LAYOUTS.map((key) => ({ key, name: key, ok: true })), exportText: () => ({ text: '{"blocks":[]}' }) };
   if (card) vm.runInNewContext(CARD, win);
   const run = () => { for (const f of timers.splice(0)) f(); };
   const radios = () => parts.body.all().filter((n) => n.attrs?.name === 'nh-way');
@@ -346,6 +349,20 @@ section('apps without answers, and slow ones');
   for (let i = 0; i < 8 && !button; i++) { button = v.parts.body.all().find((n) => n.dataset?.k === 'tour'); if (!button) v.parts.next.emit('click'); }
   button?.emit('click');
   ok(!!button && !v.open() && v.store['cc-newhere.work.bimcraft'] === '1', 'leaving by "Tour of the screen" counts as asked');
+}
+
+section('the card asks about the screen once');
+{
+  /** The titles of the card's steps, from the first one, by Next. */
+  const steps = (v) => { const seen = []; v.win.cadcraftNewHere.open(0); for (let i = 0; i < 10 && v.open(); i++) { seen.push(v.title()); v.parts.next.emit('click'); } return seen; };
+  const looks = 'Choose your layout';
+  const plain = visit({}, { engine: true }); plain.run();
+  const before = steps(plain);
+  ok(before.includes(looks), 'an app that lists no answers offers "Choose your layout", as before', before);
+  const first = start({}, { engine: true }).v, asked = steps(first);
+  ok(asked[0] === t('howwork.title') && !asked.includes(looks), 'where the card asks how you want to work, it does not ask for a layout again', asked);
+  const answered = steps(start({ 'bimcraft.howwork': 'model' }, { engine: true }).v);
+  ok(!answered.includes(looks) && answered.length === asked.length, 'nor once that is answered', answered);
 }
 
 console.log('\n' + (fail ? 'FAILED' : 'PASSED') + ': ' + pass + ' checks passed' + (fail ? ', ' + fail + ' failed' : ''));
