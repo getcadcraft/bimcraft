@@ -128,7 +128,8 @@ const bring = async (list) => {   // ifc-open-ui.js openIfc
 };
 const tabs = mountModelTabs({
   ST, root, status() {}, guard, models, frame, ui: { storeyList: new Node(), file: { accept: '.ifc' } }, unsavedIn: () => false, undoHook: () => null,
-  syncVis() {}, setPressed() {}, applyColor() {}, stopPlacing() {}, afterPick() {}, openIfc: (data, file, at, { adopt }) => bring(adopt.models), open: (file) => { models.length = 0; return bring([file.entry]); },
+  setActive: (m) => { ST.active = m; ST.editor = m.editor; ST.ifcName = m.name; ST.workspace?.refresh(); },   // federation-ui.js
+  syncVis() {}, setPressed() {}, applyColor() {}, stopPlacing() {}, afterPick() {}, openIfc: (data, file, at, { adopt }) => bring(adopt.models), open: async (file) => { models.length = 0; if (file.wait) { ST.workspace?.refresh(); return file.wait(); } return bring([file.entry]); },
 });
 const settled = async () => { for (let i = 0; i < 6; i++) await frame(); };
 const front = async (i) => { await guard(() => tabs.switchTo(tabs.state().tabs[i].id)); await settled(); };
@@ -175,6 +176,9 @@ same(r.back, { ...r.left, strip: '3d:default *rcp:L2' }, 'view tabs: a ceiling p
 goView('elevation:south'); await settled();
 r = await awayAndBack();
 same([r.left.pane, r.back.pane, r.back.strip], ['elevation:south', 'elevation:south', '3d:default *elevation:south'], 'view tabs: an elevation comes back');
+layoutButton('3d');
+r = await awayAndBack();
+same([r.left.pane, r.back.pane], ['3D', '3D'], 'the 3D button, with an elevation the open view tab: 3D comes back');
 goView('3d:default'); await settled();
 r = await awayAndBack();
 same(r.back, THREE_D, 'view tabs: a tab left in 3D comes back in 3D');
@@ -189,6 +193,20 @@ goView('plan:L2'); await settled(); layoutButton('3d');
 r = await awayAndBack();
 same([r.left.pane, r.back.pane], ['3D', '3D'], 'the 3D button, with a plan the open view tab: 3D comes back');
 
+// a project tab with two models, the second one the model being edited: the layout starts its view tabs twice, once for each
+models.push(model('Frame')); ST.active = models[1]; ST.editor = models[1].editor; ST.ifcName = models[1].name; ST.workspace.refresh(); await settled();
+goView('plan:L2'); await settled(); Object.assign(pv, { cx: 40, cy: 30, scale: 0.6 });
+r = await awayAndBack();
+same([r.back, ST.ifcName], [r.left, 'Frame.ifc'], 'two models, the second being edited: its plan comes back, with its view tab the open one');
+same([r.left.strip, r.left.pane], ['3d:default *plan:L2', 'plan 12 plan'], 'two models: that was the plan of Level 2');
+
+// New tab, and Cancel in its dialog: the project tab in front goes away and comes back, whether or not the page was drawn in between
+for (const [how, wait] of [['at once', () => {}], ['after a while', settled]]) {
+  const was = screen();
+  await guard(() => tabs.openInNewTab({ name: 'None.ifc', wait })); await settled();
+  same([tabs.state().tabs.length, screen()], [2, was], 'a new tab given up ' + how + ': back on the plan');
+}
+
 await enter({ palettes: {}, viewtabs: { mode: 'all' } });   // the toolbox layout: a tab for every view, opened with the app's own buttons
 showKind(12, 'plan'); S.layout = 'plan'; Object.assign(pv, { cx: 70, cy: 60, scale: 0.5 });
 r = await awayAndBack();
@@ -200,9 +218,20 @@ await enter({ palettes: {} });   // no view tabs at all
 showKind(12, 'plan'); S.layout = 'split'; Object.assign(pv, { cx: 5, cy: 6, scale: 0.7 });
 same((await awayAndBack()).back, { pane: 'plan 12 split', cam: [5, 6, 0.7] }, 'palettes and no view tabs: plan and 3D come back side by side');
 
-ST.workspace = null;   // the classic layout, as before
+const classic = async () => { adapter.leaving(ctx); blocks = {}; adapter.left({ ...ctx, was: 'test' }); await settled(); };
+await classic();   // no layout file on: the app as it is without one
 showKind(12, 'plan'); S.layout = 'plan'; Object.assign(pv, { cx: 1, cy: 2, scale: 0.9 });
 same((await awayAndBack()).back, { pane: 'plan 12 plan', cam: [1, 2, 0.9] }, 'the classic layout: the plan comes back');
+
+// the layout is changed while the project tab is behind another one
+const ribbon = () => enter({ ribbon: {}, viewtabs: { mode: 'open' } });
+for (const [name, to] of [['a layout without view tabs', () => enter({ palettes: {} })], ['the classic layout', classic]]) {
+  await ribbon(); goView('plan:L2'); await settled(); Object.assign(pv, { cx: 8, cy: 9, scale: 0.3 });
+  await front(0); await to(); await front(1);
+  same(screen(), { pane: 'plan 12 plan', cam: [8, 9, 0.3] }, 'left on a plan under view tabs, back in ' + name + ': on the plan');
+  layoutButton('3d'); await front(0); await ribbon(); await front(1);
+  same(screen(), THREE_D, 'and left in 3D there, back under view tabs: in 3D');
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

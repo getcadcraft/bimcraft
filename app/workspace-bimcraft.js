@@ -109,7 +109,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
   // ---- the document and the views ----
   let documentToken = null, browserView = null, propertyMode = 'view', lastView = null, viewPropsSig = '';
   const cameras = new Map();
-  let inGo = false, comingBack = false;   // comingBack: a project tab is getting its view back (openView below)
+  let inGo = false, comingBack = false, told = null;   // comingBack: a project tab is getting its view back (openView below); told: the model the layout's open view tabs are for
   const planView = (l) => ({ id: 'plan:' + l.guid, kind: 'plan', levelId: l.id, guid: l.guid, name: l.name, icon: 'bi-square' });
   const threeView = () => ({ id: '3d:default', kind: '3d', name: mode() === 'all' ? T('tbx.tab.3d') : T('ws.view3d'), icon: 'bi-box' });
   const levels = () => (current().editor && (current().editor === documentToken || !docked()) ? A.S.data?.levels || [] : []);
@@ -350,7 +350,7 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
       panel: { label: T('ws.model') },   // in the right panel (the toolbox layout) the shell names it "More panels"
     },
     views: {
-      list: listViews, token: () => documentToken, initial: () => '3d:default',
+      list: listViews, token: () => (told = documentToken), initial: () => '3d:default',
       current: () => (mode() === 'open' ? lastView : currentAll()),
       go: (id, how) => go(id, how),
       empty: (c) => c.tool('three', 'viewbar'),
@@ -542,6 +542,8 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     // MW.1683: the view a tab shows, and going back to it. Only a layout with open view tabs keeps one here; in the others the plan's own state says it all.
     // The project tab coming forward is itself what keeps the app busy, so go() does not wait for that.
     currentView: () => (ctx && mode() === 'open' ? lastView : null),
+    // viewsReady: the layout starts its open view tabs again at {3D} for another model, some frames after it opened, and a view opened before that is lost.
+    viewsReady: () => mode() !== 'open' || (told === documentToken && documentToken === current().editor),
     openView: (id) => { if (!viewOf(id)) return; comingBack = true; try { ctx?.open(id); } finally { comingBack = false; } },
     openRange: () => { const v = engine?.view(); if (v?.kind === 'plan') views.openRange(v.guid); else if (v?.kind === 'rcp') views.openRange(v.guid, 'rcp'); },
     setSettings: (patch) => { const why = views.setWorkspaceSettings(patch); if (why) status(why, true); soon(); },
