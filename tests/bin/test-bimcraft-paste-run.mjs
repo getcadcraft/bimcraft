@@ -35,6 +35,7 @@ const N = await app('new-model.js'), OPS = await app('model-ops.js'), M = await 
 const { readPorts } = await app('mep/ports.js'), { numbersOf } = await app('element-numbers.js');
 const { placeEquipment, readEquipment, portsAt } = await app('mep/equipment.js');
 const { RUN_SUPPORTS_PSET } = await app('mep/run-supports-own.js');
+const { elementsClip, besideSpot, pasteMove } = await app('clipboard.js');
 const { membership, SETS_PSET, MEMBER_PSET } = await app('design-option-read.js');
 
 let pass = 0, fail = 0;
@@ -141,6 +142,23 @@ await section('levels turned in the site, in a file in meters', async () => {
   ok(near(world(a), shifted(world(g), 700, 300), 0.05), 'pasted on its own level it stands where it was put', [world(a), world(g)]);
   ok(near(world(b), shifted(world(g), 700, 300).map((p) => [p[0], p[1], p[2] + 3000]), 0.05), 'and on the other one, 3 m higher', [world(b), world(g)]);
   ok(B.changeable() === '', 'the level can be changed', B.changeable());
+});
+
+await section('Paste in place: beside the original while it is there, on its spot after a Cut', async () => {
+  const B = await model();
+  const clipOf = (snap, id) => elementsClip([{ id, name: '', cls: 'IfcElementAssembly', guid: '' }], { model: 'm', file: '', now: '', storey: snap.storey, storeyName: '', storeyElevation: 0, x: snap.frame.x, y: snap.frame.y, rot: snap.frame.rot, box: snap.frame.box, cut: false });
+  for (const [what, spec] of [['an L', {}], ['straight, east', { points: [[0, 9000, 2700], [3000, 9000, 2700]] }], ['straight, north', { points: [[0, 20000, 2700], [0, 23000, 2700]] }], ['a riser', { points: [[0, 30000, 300], [0, 30000, 2700]] }],
+    ['a duct', { kind: 'duct', system: 'supply', shape: 'rect', w: 600, h: 400, flow: 300, points: [[0, 40000, 2700], [3000, 40000, 2700]] }]]) {
+    const g = B.draw(spec), id = B.run(g).id, snap = B.copy(g), clip = clipOf(snap, id), was = B.run(g).points;
+    const [c] = B.paste(snap, pasteMove(clip, besideSpot(clip)));
+    ok(B.ed.holds(id) && B.run(c) && same(B.partsOf(c), B.partsOf(g)) && B.run(c).points.every((p, k) => p[0] > was[k][0] + 100 && Math.abs(p[1] - was[k][1]) < 0.01 && Math.abs(p[2] - was[k][2]) < 0.01), what + ': beside the original', B.run(c)?.points);
+    B.ed.undo();
+    B.ed.removeElements([id]);
+    ok(!B.ed.holds(id), what + ': gone after a Cut');
+    ok(near(B.run(B.paste(snap, pasteMove(clip, { x: clip.x, y: clip.y, rot: clip.rot }))[0]).points, was), what + ': back on its spot');
+    B.ed.undo(); B.ed.undo();
+    ok(B.ed.holds(id), what + ': there again after Undo');
+  }
 });
 
 await section('two runs that meet are pasted together and meet again', async () => {

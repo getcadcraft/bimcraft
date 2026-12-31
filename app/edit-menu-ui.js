@@ -339,7 +339,7 @@ export function mountEditMenu(ctx) {
   async function pasteInPlace(c) {
     if (c.kind === 'elements') {
       // beside the originals while they are still in the model (an exact overlap helps no one), else exactly in place
-      const still = c.ids.some((id) => ST.model.classOf.has(ST.editor.now(id)));
+      const still = c.ids.some((id) => ST.editor.holds(id));
       const at = still ? { storey: c.storey, ...besideSpot(c) } : { storey: c.storey, x: c.x, y: c.y, rot: c.rot || 0 };
       await pasteElementsAt(c, at, still ? 'beside' : 'place');
       return;

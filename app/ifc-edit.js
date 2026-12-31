@@ -392,6 +392,8 @@ export class IfcEditor {
 
   /** The id an element has now (a redo that placed it again gave it a new one). */
   now(id) { const seen = new Set(); while (this.moved.has(id) && !seen.has(id)) { seen.add(id); id = this.moved.get(id); } return id; }
+  /** Whether an element is in the model now, also one with no shape of its own (a pipe run, a stair). */
+  holds(id) { return !!this.api.GetLine(this.mid, this.now(id), false); }
 
   /** The bytes of a new IFC file with every change applied. */
   /** The file's bytes. 0.9 D8.12-C: elements with "Report as" are written as their reported class (report-as-core.js). */
