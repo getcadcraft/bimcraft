@@ -198,7 +198,7 @@ export function gatherEnergy(W, api, mid, g, { spacing = 0.25, onProgress = null
 }
 
 // ---------------------------------------------------------------- U-values
-const lambdaOf = (name, typed) => {
+export const lambdaOf = (name, typed) => {
   const k = String(name || '').trim().toLowerCase();
   if (typed && Number(typed[k]) > 0) return { lambda: Number(typed[k]), known: true, typed: true };
   const hit = LAMBDA.find(([w]) => k.includes(w));

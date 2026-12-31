@@ -49,7 +49,7 @@ import { followSolidSources } from './cutters-model.js';   // MW.1424
 import { followHosts } from './wall-host.js';   // MW.1653
 import { followJoins } from './joins-model.js';   // MW.1531
 import { pinGuard } from './pin-core.js';
-import { ids, isTextType } from './ifc-util.js';
+import { ids, isTextType, val } from './ifc-util.js';
 import { numberAfter } from './element-numbers.js';   // MW.492
 import { editOption, replayEditing } from './design-option-read.js';   // MW.1407: a step is stamped with the design option it was made in
 import { t } from "./i18n.js";
@@ -233,7 +233,7 @@ export class IfcEditor {
     const r = this.elements().paste(snap, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
-    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts } });
+    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts } });
     return r;
   }
 
@@ -322,8 +322,8 @@ export class IfcEditor {
       } else if (c.kind === 'paste') {
         const r = this.elements().paste(c.again.snap, c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
-        c.ids.forEach((old, i) => { if (r.ids[i]) this.moved.set(old, r.ids[i]); });
-        n = { ...c, id: r.ids[0], ids: r.ids, journal: r.journal };
+        c.all.forEach((old, i) => this.moved.set(old, r.all[i]));   // parts and openings too: later changes may name them
+        n = { ...c, id: r.ids[0], ids: r.ids, all: r.all, journal: r.journal };
       } else if (c.kind === 'model') {
         const r = atomic(this.api, () => c.again.run(this));
         // the change makes its elements with the same GlobalIds again: later changes that named the old ids find the new ones
@@ -350,14 +350,36 @@ export class IfcEditor {
 
   setPropertyRaw(c, value) {
     // After the first edit the property set is the element's own; find the property by name in it.
-    const pset = this.api.GetLine(this.mid, c.ref.psetId, false);
-    for (const h of pset.HasProperties || []) {
+    const psetId = c.ref.fromType ? this.typePsetNow(c.id, c.ref.psetId, c.setName) : this.psetNow(c.id, c.ref.psetId, c.setName);
+    const pset = this.api.GetLine(this.mid, psetId, false);
+    for (const h of pset?.HasProperties || []) {
       const p = this.api.GetLine(this.mid, h.value, false);
       if (p && p.Name && p.Name.value === c.propName && (p.NominalValue || c.ref.emptyType || c.ref.choices)) {
-        this.setProperty(c.id, { ...c.ref, propId: h.value }, value === null ? '' : value, { record: false });
+        this.setProperty(c.id, { ...c.ref, psetId, propId: h.value }, value === null ? '' : value, { record: false });
         return;
       }
     }
+  }
+
+  /** The set an undone or redone property edit writes: the recorded one while the element still has it, else its set of
+   *  that name. A Redo that pasted or placed the element again gave it new sets. */
+  psetNow(elementId, psetId, name) {
+    this.index();
+    const holds = (rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId);
+    if ((this.relsByPset.get(psetId) || []).some(holds)) return psetId;
+    for (const [ps, rels] of this.relsByPset) if (typeof ps === 'number' && rels.some(holds) && val(this.api.GetLine(this.mid, ps, false)?.Name) === name) return ps;
+    return psetId;
+  }
+
+  /** The same for a set of the element's type: a Redo of the placement that made the type made it again. */
+  typePsetNow(elementId, psetId, name) {
+    if (this.api.GetLine(this.mid, psetId, false)) return psetId;
+    for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYTYPE')) {
+      const r = this.api.GetLine(this.mid, rid, false);
+      if (!(r.RelatedObjects || []).some((h) => h.value === elementId)) continue;
+      for (const h of this.api.GetLine(this.mid, r.RelatingType.value, false)?.HasPropertySets || []) if (val(this.api.GetLine(this.mid, h.value, false)?.Name) === name) return h.value;
+    }
+    return psetId;
   }
 
   typedValue(current, raw) {

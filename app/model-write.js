@@ -27,10 +27,10 @@
  * units out (IfcPlacer.u). Undo/redo: IfcEditor.modelChange (ifc-edit.js) records { journal, again: { run } }; a redo
  * runs the same function again, and the functions name elements by GlobalId, never by expressID.
  */
-import { IfcPlacer, undoJournal } from './ifc-place.js';
+import { IfcPlacer, isElementSet, undoJournal } from './ifc-place.js';
 import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637
 const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-import { ids, val, inv4, mul4, deleteLine } from './ifc-util.js';
+import { ids, val, inv4, mul4, deleteLine, runNow } from './ifc-util.js';
 import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
@@ -76,6 +76,7 @@ export class ModelWriter extends IfcPlacer {
   /** A journaled change. `fn(this)` writes; its result is returned with the journal. A throw undoes what it wrote. */
   run(fn) {
     this.begin();
+    this._shapeUsers = null;   // shapeHeld: a paste since the last run may have given more elements a shape
     try {
       const r = fn(this) || {};
       const journal = this.journal; this.journal = null;
@@ -251,12 +252,26 @@ export class ModelWriter extends IfcPlacer {
     if (!line) return;
     const cls = String(line.constructor?.name || '').toUpperCase();
     if (KEEP.test(cls)) return;
+    if (cls === 'IFCPRODUCTDEFINITIONSHAPE' && this.shapeHeld(id)) return;
     const kids = namedBy(line);
     this.touch(id);
     deleteLine(this.api, this.mid, id);
     // a colour given to this item (IfcStyledItem points at it, not the other way round) goes with it
     for (const st of this.styledOf(id)) { if (!seen.has(st)) { seen.add(st); this.touch(st); deleteLine(this.api, this.mid, st); } }
     for (const k of kids) this.dropTree(k, seen);
+  }
+  /** A paste gives the copy the SAME shape (ifc-elements.js): true while an element still has this one, so a change or a tool
+   *  delete of the other leaves it. Who has which shape is read once per writer; each is looked at again, as it may have been
+   *  given a new one or deleted since. */
+  shapeHeld(shape) {
+    if (!this._shapeUsers) {
+      this._shapeUsers = new Map();
+      for (const id of ids(this.api, this.mid, 'IFCPRODUCT', true)) {
+        const s = this.api.GetLine(this.mid, id, false)?.Representation?.value;
+        if (s) { if (!this._shapeUsers.has(s)) this._shapeUsers.set(s, []); this._shapeUsers.get(s).push(id); }
+      }
+    }
+    return (this._shapeUsers.get(shape) || []).some((id) => this.api.GetLine(this.mid, id, false)?.Representation?.value === shape);
   }
   /** Of the lines dropTree would delete under these property sets, the ones that have to stay: named by something outside them
    *  (another element's relation, a type's HasPropertySets, another set sharing a property, a unit or an enumeration), and
@@ -331,20 +346,59 @@ export class ModelWriter extends IfcPlacer {
 
   // ---- property sets and quantities ----
   defs(id) {
-    if (!this._defs) {
-      this._defs = new Map();
-      for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-        const r = this.api.GetLine(this.mid, rid, false);
-        const d = r.RelatingPropertyDefinition?.value;
-        if (!d) continue;
-        for (const h of r.RelatedObjects || []) { if (!this._defs.has(h.value)) this._defs.set(h.value, []); this._defs.get(h.value).push({ def: d, rel: rid }); }
-      }
-    }
+    if (!this._defs) runNow(this.defsSteps());
     return this._defs.get(id) || [];
+  }
+  /** The index defs() reads, built where the caller can pause between relations (kept only when it is complete). */
+  *defsSteps() {
+    if (this._defs) return;
+    const defs = new Map();
+    for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
+      yield;
+      const r = this.api.GetLine(this.mid, rid, false);
+      const d = r.RelatingPropertyDefinition?.value;
+      if (!d) continue;
+      for (const h of r.RelatedObjects || []) { if (!defs.has(h.value)) defs.set(h.value, []); defs.get(h.value).push({ def: d, rel: rid }); }
+    }
+    this._defs = defs;
   }
   defNamed(id, name) {
     for (const d of this.defs(id)) { const l = this.api.GetLine(this.mid, d.def, false); if (l && val(l.Name) === name) return { ...d, line: l }; }
     return null;
+  }
+  /** The elements after the first in a CadCraft_ set: the copies. → { users: set → the elements that have it, copies } */
+  copiedSets() {
+    this.defs(0);
+    const users = new Map(), copies = new Set();
+    for (const [id, list] of this._defs) for (const { def } of list) { if (typeof def !== 'number') continue; if (!users.has(def)) users.set(def, new Set()); users.get(def).add(id); }
+    for (const [set, who] of users) {
+      if (who.size < 2 || !/^CadCraft_/.test(String(val(this.api.GetLine(this.mid, set, false)?.Name) ?? ''))) continue;
+      for (const id of [...who].sort((a, b) => a - b).slice(1)) copies.add(id);
+    }
+    return { users, copies };
+  }
+  /**
+   * 0.17.0 and earlier pasted a copy into the original's own relations, and BimCraft writes an element's sets where they are.
+   * BimCraft gives no two elements one CadCraft_ set, so every element after the first in such a set is a copy: it gets its
+   * own of each set of that kind (isElementSet) it shares. A file with no such set is not written to.
+   */
+  ownCopiedSets() {
+    const { users, copies } = this.copiedSets();
+    if (!copies.size) return;
+    this._defs = null;   // relations are rewritten next: read them again, as they are now
+    for (const id of [...copies].sort((a, b) => a - b)) {
+      for (const { def, rel } of this.defs(id)) {
+        const who = users.get(def);
+        if (!(who?.size > 1) || !who.has(id) || !isElementSet(this.api.GetLine(this.mid, def, false))) continue;
+        const own = this.copyOfSet(def);
+        const r = this.touch(rel), rest = r.RelatedObjects.filter((h) => h.value !== id);
+        if (rest.length) r.RelatedObjects = rest; else r.RelatingPropertyDefinition = this.H(own);
+        this.write(r);
+        if (rest.length) this.relate(id, own);
+        who.delete(id);
+      }
+    }
+    this._defs = null;
   }
   readPset(id, name) {
     const d = this.defNamed(id, name), out = {};

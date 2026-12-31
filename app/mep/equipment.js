@@ -516,6 +516,8 @@ function placeIn(w, s) {
     w.relateType(id, typeFor(w, s.kind, v, item.name));
     writeBody(w, id, eq, item);
     writeSets(w, id, eq, item);
+    // the maker's product reference, where the asset data keeps it (assets-bim.js); written when placed, so a later change leaves it
+    if (s.ref) w.upsertPset(id, 'Pset_ManufacturerTypeInformation', [['ModelReference', 'IFCLABEL', String(s.ref).slice(0, 255)]]);
     writePorts(w, id, item.ports.map((p) => ({ ...p, mat: eq.portMats[p.name], nominal: buildEquipment(s.kind, v).built.ports.find((q) => q.name === p.name)?.nominal })));
     assignSystems(w, id, item);
     return { id, guid: g, storey };

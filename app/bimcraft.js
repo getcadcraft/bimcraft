@@ -913,7 +913,7 @@ function init(root) {
     get treeView() { return treeView; },
     get renderQto() { return renderQto; },
   });
-  const { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore: restoreLook, applyScale } = mountColorBy({
+  const { theme, index, warm: warmIndex, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore: restoreLook, applyScale } = mountColorBy({
     ST, ui, status, syncVis, download,
     get fdClear() { return fdClear; },
     get treeView() { return treeView; },
@@ -1364,7 +1364,7 @@ function init(root) {
   ST.selectedGuids = () => { const sel = ST.viewer?.selection; if (!sel || !sel.size) return []; const out = []; for (const [g, k] of guidIndex()) if (sel.has(k)) out.push(g); return out; };   // 0.14 MW.589: change notices
 
   mountColorWire({
-    ST, ui, guard, applyColor, openScheme, colorOff, index, recolor, restoreLook, applyScale,
+    ST, ui, guard, applyColor, openScheme, colorOff, index, warmIndex, recolor, restoreLook, applyScale,
   });
 
   // ---- Properties ----

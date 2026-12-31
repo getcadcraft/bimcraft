@@ -4,9 +4,12 @@
  *   [data-f2d-open] (MEP ribbon): a small dialog. Choose the CadCraft drawing made with the MEP drafting add-on (a DXF, or a JSON list of
  *   its records), set the height of ducts and of pipes where the drawing has none (default 2700 / 300 mm, in the model's units), read it,
  *   and the dialog says what will be placed and what is skipped and why. Build puts the equipment and runs on the CURRENT level in
- *   ONE undo step. The reading and the plan are mep/from2d.js. Test hook: window.bimcraftFrom2d = { open(), state() }.
+ *   ONE undo step. When the level holds parts built from a drawing of this name before, they are updated instead of doubled (a tick
+ *   box; unticked places everything again). The box starts unticked, with a warning, when the drawing does not look like the one they
+ *   came from. The reading, the matching and the plan are mep/from2d.js. Test hook: window.bimcraftFrom2d = { open(), state() }.
  */
-import { planFrom2d, buildFrom2d, entitiesFromModel, entitiesFromJson, unitsMmOf } from './from2d.js';
+import { planFrom2d, buildFrom2d, readBuilt, matchBuilt, entitiesFromModel, entitiesFromJson, unitsMmOf } from './from2d.js';
+import { ModelWriter } from '../model-write.js';
 import { fmtLen, parseLen, lenWhy } from '../model-units.js';
 import { el } from '../ui-util.js';
 
@@ -27,7 +30,7 @@ export function mountFrom2d(modelUi) {
   function open() {
     if (!A.ed()) { A.host.status(t('mep.f2d.err.nomodel'), true); return; }
     A.root.querySelector('[data-f2d-dialog]')?.remove();
-    const S = ST = { entities: null, unitsMm: 1, zDuct: 2700, zPipe: 300, plan: null };
+    const S = ST = { entities: null, unitsMm: 1, zDuct: 2700, zPipe: 300, plan: null, name: '', update: null, matched: null };   // update: null until the box is touched
     const say = el('p', { className: 'bc-muted', role: 'status', 'data-f2d-say': '' }, t('mep.f2d.pick'));
     const err = el('p', { className: 'bc-input-err', role: 'alert', 'data-f2d-err': '' });
     const sum = el('div', { 'data-f2d-sum': '' });
@@ -36,15 +39,40 @@ export function mountFrom2d(modelUi) {
     const zd = zin('zDuct', t('mep.f2d.zduct'), 'data-f2d-zduct'), zp = zin('zPipe', t('mep.f2d.zpipe'), 'data-f2d-zpipe');
     const build = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', disabled: true, 'data-f2d-build': '' }, t('mep.f2d.build'));
     const cancel = el('button', { type: 'submit', className: 'btn-line btn-sm-cc', value: 'cancel', formnovalidate: true }, t('model.gp.cancel'));
+    /** The plan set against what this level already holds from drawings. */
+    function match() {
+      S.matched = null;
+      if (!S.plan) return;
+      const e = A.ed(), g = levelGuid();
+      const built = e && g ? readBuilt(new ModelWriter(e.W, e.api, e.mid), g) : [];
+      S.again = built.some((b) => b.drawing === S.name);
+      S.matched = matchBuilt(S.plan, built, S.name, S.update);
+    }
     function draw() {
       sum.replaceChildren();
+      match();
       const p = S.plan;
       if (!p) { build.disabled = true; return; }
-      const s = p.summary;
-      sum.append(el('p', { 'data-f2d-count': '' }, t('mep.f2d.summary', { eq: s.equipment, runs: s.runs, pipes: s.pipes, ducts: s.ducts, flex: s.flex, joined: s.joined })));
+      const s = p.summary, c = S.matched.changes, on = S.update ?? c.known;
+      if (S.again) {
+        if (!c.known) sum.append(el('p', { 'data-f2d-unsure': '' }, t('mep.f2d.upd.unsure')));
+        const box = el('input', { type: 'checkbox', checked: on, 'data-f2d-update': '' });
+        box.addEventListener('change', () => { S.update = box.checked; draw(); sum.querySelector('[data-f2d-update]')?.focus(); });
+        sum.append(el('p', {}, el('label', {}, box, ' ', t('mep.f2d.upd.check', { name: S.name }))));
+      }
+      if (S.again && on) {
+        sum.append(el('p', { 'data-f2d-changes': c.place + '/' + c.update + '/' + c.same }, t('mep.f2d.upd.counts', { eq: s.equipment, runs: s.runs, place: c.place, update: c.update, same: c.same })));
+        if (c.gone) sum.append(el('p', { 'data-f2d-gone': String(c.gone) }, t('mep.f2d.upd.gone', { n: c.gone })));
+        if (c.held) sum.append(el('p', { 'data-f2d-held': String(c.held) }, t('mep.f2d.upd.held', { n: c.held })));
+      } else {
+        sum.append(el('p', { 'data-f2d-count': '' }, t('mep.f2d.summary', { eq: s.equipment, runs: s.runs, pipes: s.pipes, ducts: s.ducts, flex: s.flex, joined: s.joined })));
+        if (S.again) sum.append(el('p', { 'data-f2d-copies': '' }, t('mep.f2d.upd.copies')));
+      }
+      if (c.others.length) sum.append(el('p', { 'data-f2d-others': '' }, t('mep.f2d.upd.others', { names: c.others.join(', ') })));
+      if (p.equipment.length && p.equipment.every((e) => !e.handle && !e.uid)) sum.append(el('p', { 'data-f2d-nohandles': '' }, t('mep.f2d.upd.nohandles')));
       if (s.valves) sum.append(el('p', { 'data-f2d-valves': String(s.valves) }, t('mep.f2d.valves', { n: s.valves })));
       if (p.skipped.length) sum.append(el('p', {}, t('mep.f2d.skipped', { n: s.skipped })), el('ul', { 'data-f2d-skipped': '' }, ...p.skipped.map((x) => el('li', {}, x.what + ' ×' + x.n + ': ' + t(x.why)))));
-      build.disabled = !(s.equipment || s.runs);
+      build.disabled = !(c.place || c.update);
     }
     function replan() {
       err.textContent = '';
@@ -58,20 +86,21 @@ export function mountFrom2d(modelUi) {
       err.textContent = '';
       const f = file.files?.[0];
       if (!f) return;
-      try { const r = await readFile(f); S.entities = r.entities; S.unitsMm = r.unitsMm; } catch (e) { S.entities = null; err.textContent = t(e.key || 'mep.f2d.err.read', { file: f.name }); draw(); return; }
+      try { const r = await readFile(f); S.entities = r.entities; S.unitsMm = r.unitsMm; S.name = f.name; S.update = null; } catch (e) { S.entities = null; err.textContent = t(e.key || 'mep.f2d.err.read', { file: f.name }); draw(); return; }
       say.textContent = S.entities.length ? t('mep.f2d.read', { n: S.entities.length, file: f.name }) : t('mep.f2d.none');
       replan();
     });
     zd.addEventListener('change', replan); zp.addEventListener('change', replan);
     build.addEventListener('click', async () => {
-      if (!S.plan) return;
+      if (!S.matched) return;
       const g = levelGuid();
       if (!g) { err.textContent = t('model.err.nolevel'); return; }
-      const n = S.plan.summary;
+      const n = S.matched.summary, c = S.matched.changes, again = S.again && (S.update ?? c.known), plan = S.matched, name = S.name;
       dlg.close();
       await new Promise((r) => setTimeout(r, 120));   // closing the dialog gives focus back to the page a moment later; other panels refresh on focus and must not meet the model mid-reload
-      A.commit(buildFrom2d(S.plan, g), { label: t('mep.f2d.label'), verb: t('model.verb.placed') });
-      A.host.status(t('mep.f2d.done', { eq: n.equipment, runs: n.runs, skipped: n.skipped }));
+      let refused = false;   // a build the model refuses changes nothing: its reason stays, no "done" is said over it
+      A.commit(buildFrom2d(plan, g, name), { label: t('mep.f2d.label'), verb: t('model.verb.placed'), onError: (e, why) => { refused = true; A.host.status(why, true); } });
+      if (!refused) A.host.status(again ? t('mep.f2d.done.upd', { place: c.place, update: c.update, skipped: n.skipped }) : t('mep.f2d.done', { eq: n.equipment, runs: n.runs, skipped: n.skipped }));
     });
     const dlg = el('dialog', { className: 'bc-dialog', 'aria-labelledby': 'bc-f2d-h', 'data-f2d-dialog': '' },
       el('form', { method: 'dialog' },

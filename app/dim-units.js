@@ -15,6 +15,8 @@
  *   unifyTo({ A, t, units }) → every dimension on ONE unit: the per-dimension settings come off (one undo step) and, when `units` is not the
  *                            drawing's, the drawing's units (Entry units) change to it, so the view's own wall dimensions, tags and areas match too
  *   askMixed({ t, from: [units…], to, n }) → Promise<'mix' | 'unify' | 'back'>   the question when a change starts mixing units
+ *   saveDrawingAlt(unit | '') → op (ONE undo step): the drawing's second unit, written in brackets (0.13 MU.2, dim-alt.js)
+ *   altFields({ A, t, k, rec, drawingAlt, save }) → the two Second unit lists in Properties: this dimension's and the drawing's
  *   mixedNote({ A, t, el, recs }) → a line + Unify units… button for Properties, or null when the drawing has one unit
  */
 import { UNITS, fmtLen, lenMark } from './display-units.js';
@@ -22,11 +24,14 @@ import { getDisplayUnits, setDisplayUnits } from './model-units.js';
 import { ModelWriter } from './model-write.js';
 import { readPlanAnnos, ANNO_PSET } from './plan-annos.js';
 import { readWallDimensions, DIMENSION_PSET } from './wall-dimensions.js';
+import { cleanAlt, withAlt, DIM_STYLE_PSET } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
+import { op } from './model-ops.js';
+import { ids } from './ifc-util.js';
 
 export const DIM_UNITS = UNITS;
 export const cleanUnits = (u) => (UNITS.includes(u) ? u : '');
-/** The words for a length: the drawing's units as before; other units with their mark. */
-export const dimFmt = (units, drawing) => { const u = cleanUnits(units); return !u || u === drawing ? (mm) => fmtLen(mm, drawing) : (mm) => lenMark(mm, u); };
+/** The words for a length: the drawing's units as before; other units with their mark; then the second unit `alt` in brackets. */
+export const dimFmt = (units, drawing, alt = '') => { const u = cleanUnits(units); return withAlt(!u || u === drawing ? (mm) => fmtLen(mm, drawing) : (mm) => lenMark(mm, u), alt); };
 export const unitsOf = (rec, drawing) => cleanUnits(rec?.units) || drawing;
 /** The units the dimensions of `recs` show, most used first: [{ units, n }]. */
 export function usedUnits(recs, drawing) {
@@ -57,7 +62,21 @@ export const unifyDims = (units) => (ed) => new ModelWriter(ed.W, ed.api, ed.mid
   return { id: null, ids: [], changed: n };
 });
 
+/** ONE undo step: the drawing's second unit ('' = none). Dimensions with a choice of their own keep it. */
+export const saveDrawingAlt = (unit) => op((w) => {
+  const project = ids(w.api, w.mid, 'IFCPROJECT')[0], alt = UNITS.includes(unit) ? unit : '';
+  w.upsertPset(project, DIM_STYLE_PSET, [['AltUnits', 'IFCLABEL', alt]]);
+  return { id: project, ids: [], alt };
+});
+
 // ---------------------------------------------------------------------------------------------------------- the browser half
+/** Properties: this dimension's second unit ('' = as the drawing), and the drawing's. `save(alt)` = the dimension's own save. */
+export function altFields({ A, t, k, rec, drawingAlt, save }) {
+  const units = UNITS.map((u) => [u, t('model.units.' + u)]), none = t('mixu.alt.none');
+  const as = t('mixu.alt.drawing', { u: drawingAlt ? t('model.units.' + drawingAlt) : none });
+  k.field(t('mixu.alt.this'), k.select([['', as], ['none', none], ...units], cleanAlt(rec.alt), 'data-mixu-alt', save));
+  k.field(t('mixu.alt.all'), k.select([['', none], ...units], drawingAlt, 'data-mixu-alt-all', (v) => A.commit(saveDrawingAlt(v), { label: t('mixu.alt.label'), verb: A.t('model.verb.changed') })));
+}
 /** Every dimension on one unit (see the header). The Entry units list is changed the way a person changes it. */
 export function unifyTo({ A, t, units }) {
   const u = cleanUnits(units) || A.units();

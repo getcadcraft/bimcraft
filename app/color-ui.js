@@ -4,7 +4,8 @@
  * mountColorBy(ctx) is called once by init(); ctx carries what the closure shared with this code: values by name, and
  * accessors for the variables init() assigns (read and written as ctx.<name>, exactly as the closure's own variable was).
  */
-import { propertyIndex, schemeOf, applyScheme, readScheme, colorBy } from './ifc-props.js';
+import { propertyIndex, propertyIndexAsync, schemeOf, applyScheme, readScheme, colorBy } from './ifc-props.js';
+import { fileVersion, SLICE_ELEMENTS } from './ifc-util.js';
 import { lookBy, lookSchemeOf, applyLookScheme } from './looks.js';
 import * as WebIFC from './ifc/api.js';
 import { t } from './i18n.js';
@@ -17,6 +18,25 @@ export function mountColorBy(ctx) {
   function index() {
     if (!ST.propIx && ST.model) ST.propIx = propertyIndex(WebIFC, ST.ifc.api, ST.model.modelID, ST.model);
     return ST.propIx;
+  }
+  /**
+   * FX.1315: the index for work nobody is waiting for (the view filters' timer, a saved look coming back). The index when it is there;
+   * else null, and it is read in slices and kept for index() — dropped if the model is edited, closed or replaced, or index() is
+   * asked for meanwhile. A small model is read at once.
+   */
+  let warming = null;   // { model, version }
+  function warm() {
+    const model = ST.model, api = ST.ifc?.api;
+    if (ST.propIx || !model || !api) return ST.propIx;
+    if (!(model.elements > SLICE_ELEMENTS)) return index();
+    const version = fileVersion(api, model.modelID);
+    if (version < 0 || (warming?.model === model && warming.version === version)) return null;   // < 0: closed, the next model is on its way
+    const job = warming = { model, version };
+    const alive = () => warming === job && !ST.propIx && ST.model === model && fileVersion(api, model.modelID) === version;
+    propertyIndexAsync(WebIFC, api, model.modelID, model, { alive }).then(
+      (ix) => { if (warming === job) warming = null; if (ix) ST.propIx = ix; },
+      (e) => { if (alive()) console.warn('the property index was not read:', e); });   // i18n-ignore: a console note (the job stays, so it is not tried again for this model as it is)
+    return null;
   }
   const fieldLabel = (f) => (f.group ? f.label : t('color.field.' + f.id));
   // the 3D view and the open plan take the same colours: the plan listens for this event (model-planview.js reads the legend)
@@ -225,5 +245,5 @@ export function mountColorBy(ctx) {
     renderColor();
     return true;
   }
-  return { theme, index, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore, applyScale };
+  return { theme, index, warm, fieldLabel, renderColor, recolor, openScheme, applyColor, colorOff, restore, applyScale };
 }
