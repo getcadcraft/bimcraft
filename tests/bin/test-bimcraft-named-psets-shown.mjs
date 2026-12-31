@@ -212,6 +212,27 @@ for (const schema of ['IFC4', 'IFC4X3_ADD2']) {
     ok(b['Alone (type)']?.Mark === 'only A', 'and every other wall of the type', b);
   });
 
+  await section(schema + ': an edit after a Delete or a Paste, both undone and redone', async () => {
+    const more = "#40=IFCWALL('0YvCtVUKr0kugbFTf53O9K',$,'C',$,$,$,$,$,$);\n#20=";
+    const named = 'IFCPROPERTYSETDEFINITIONSET((#10,#11))';
+    for (const [how, def, set, prop, before] of [
+      ['named set, wall C deleted', named, 'CustomA', 'Maker', (t) => t.ed.removeElements([40])],
+      ['plain relation, wall C deleted', '#10', 'CustomA', 'Maker', (t) => t.ed.removeElements([40])],
+      ['a set A alone had, A pasted', named, 'Plain', 'Note', (t) => t.ed.pasteElements(t.ed.snapshot([7]), { dx: 1000 })],
+    ]) {
+      const t = await openText(file(schema).replace('#20=', more).replace('(#7,#8),' + named, '(#7,#8,#40),' + def));
+      const were = [await shown(t.engine, 7), await shown(t.engine, 8)];
+      before(t);
+      await edit(t, 7, set, prop, 'new');
+      t.ed.undo(); t.ed.undo();
+      let now = await both(t);
+      ok(same(now, were), how + ': Undo of both gives A each set once', now);
+      t.ed.redo(); t.ed.redo();
+      now = await both(t);
+      ok(same(now, [with_(were[0], set, prop, 'new'), were[1]]), how + ': Redo of both changes A alone, and A has no old copy', now);
+    }
+  });
+
   await section(schema + ': Delete and Paste after an edit', async () => {
     const t = await open(schema);
     await edit(t, 7, 'CustomA', 'Maker', 'south');

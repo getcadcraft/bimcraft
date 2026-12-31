@@ -467,11 +467,29 @@ export class IfcEditor {
       api.WriteLine(mid, rel);
       old.RelatedObjects = rest;   // a relation always keeps at least one element
       api.WriteLine(mid, old);
+      this.staysOut(elementId, old);
       this.addPsetRel(copy.expressID, rel.expressID);
       // the named set's other sets now reach this element through the new relation: still shared with the rest
       for (const s of sets) if (s !== psetId) this.addPsetRel(s, rel.expressID);
     }
     return copy.expressID;
+  }
+
+  /**
+   * Undo of a property edit keeps the element's own copy of the set. So the Undo of an earlier step (a Delete, a Paste), which
+   * writes the relations back as they were before it, must not put the element back in the relation it left: it would have
+   * the set twice.
+   */
+  staysOut(elementId, rel, steps = this.changes) {
+    const sets = (r) => String(setIds(r.RelatingPropertyDefinition));
+    for (const c of steps) {
+      if (c.children) this.staysOut(elementId, rel, c.children);
+      const was = c.journal?.before?.get(rel.expressID);
+      if (!was || sets(was) !== sets(rel)) continue;
+      const rest = (was.RelatedObjects || []).filter((h) => h.value !== elementId);
+      if (rest.length) was.RelatedObjects = rest;
+      else { c.journal.before.delete(rel.expressID); c.journal.created.push(rel.expressID); }   // the element alone had it: nothing to write back
+    }
   }
 }
 
