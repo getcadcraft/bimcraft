@@ -3,7 +3,8 @@
 /**
  * test-bimcraft-from2d-cut.mjs — building again from a drawing (mep/from2d.js) after the model has changed what a built run is made
  * of: cut by a pump, a fan, a unit or a reducer, joined to a part the drawing does not give, or given more corners. No piece of
- * it is routed again or written in part; it is counted as not updated, and every later build says so again. On a new building.
+ * it is routed again or written in part; it is counted as not updated, and every later build says so again. No new run is placed to
+ * equipment left for it, or over what is left of it. On a new building.
  *   node bin/test-bimcraft-from2d-cut.mjs
  */
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ const { splitRun, elbowPoints } = await imp('mep/catalog.js');
 const { chainOps } = await imp('mep/hvac.js');
 
 const eng = await IfcModel.create(WebIFC, null);
-await eng.load(new TextEncoder().encode(N.newBuilding({ name: 'C', levels: N.stackLevels(24, 3000, (i) => 'Level ' + (i + 1)), fileName: 'c.ifc', now: new Date('2026-01-01T12:00:00Z') })));
+await eng.load(new TextEncoder().encode(N.newBuilding({ name: 'C', levels: N.stackLevels(32, 3000, (i) => 'Level ' + (i + 1)), fileName: 'c.ifc', now: new Date('2026-01-01T12:00:00Z') })));
 const ed = new IfcEditor(WebIFC, eng);
 const writer = () => new ModelWriter(WebIFC, ed.api, ed.mid);
 const levels = OPS.snapshotModel(ed).levels.map((l) => l.guid);
@@ -212,6 +213,82 @@ await check('the rest of the drawing is still updated', () => {
   const p = build([pipe([[0, -2200], [7000, -2200]]), still, pipe([[0, 2000], [7000, 2000]], { r: '2' })], on);
   assert.deepEqual(counts(p), [1, 1, 0]);
   assert.equal(Math.round(run(on, '2').points[1][0]), 7000);
+});
+
+// a radiator with a pipe on each side, each drawn from its port away from it
+const flowPipe = (x, r = '1') => pipe([[x - 600, 0], [-4000, 0]], { r, ends: [{ eq: 'R1', port: 'flow' }, null] });
+const returnPipe = (x, r = '1') => pipe([[x + 600, 0], [8000, 0]], { r, svc: 'HR', ends: [{ eq: 'R1', port: 'return' }, null] });
+
+await check('a new pipe is not placed to equipment left for a cut run', () => {
+  const on = level();
+  build([radiator(0), returnPipe(0), still], on);
+  cut(on, 3000);
+  for (const x of [1500, -1500]) left([radiator(x), returnPipe(x), flowPipe(x, '2'), still], on, 3);
+});
+
+await check('and it is placed where the drawing leaves that equipment as it is', () => {
+  const on = level();
+  build([radiator(0), returnPipe(0), still], on);
+  cut(on, 3000);
+  const p = build([radiator(0), returnPipe(0), flowPipe(0, '2'), still], on);
+  assert.deepEqual([p.changes.place, p.changes.held], [1, 0]);
+  assert.deepEqual(run(on, '2').points.map(round).at(-1), [-4000, 0, 300]);
+});
+
+await check('with the noted piece deleted, the run is not placed again over the rest', () => {
+  for (const by of [(on) => cut(on, 3000), (on) => reduce(on, 3000, '1/2')]) {
+    const on = level();
+    build(straight, on);
+    by(on);
+    model(M.removeRuns([run(on).guid]));
+    left(straight, on);
+    left([pipe([[0, -1500], [7000, -1500]]), still], on);
+  }
+});
+
+await check('a cut run that the drawing redraws as two, or as another run, is not placed over', () => {
+  const on = level();
+  build(straight, on);
+  reduce(on, 3000, '1/2');
+  left([pipe([[0, -1500], [3000, -1500]]), pipe([[3000, -1500], [6000, -1500]], { r: '2', size: 'DN15' }), still], on, 2);
+  left([pipe([[0, -1500], [7000, -1500]], { r: '5' }), still], on);
+});
+
+await check('one side of a reducer given another height since is still seen', () => {
+  for (const side of ['noted', 'far']) {
+    const on = level();
+    build(straight, on);
+    reduce(on, 3000, '1/2');
+    const r = runs(on).find((x) => x.points.some((q) => Math.round(q[0]) === (side === 'noted' ? 0 : 6000)) && Math.round(x.points[0][1]) === -1500);
+    model(M.changeRun(r.guid, { points: r.points.map((q) => [q[0], q[1], 900]) }));   // the height typed in Properties
+    left([pipe([[0, -1500], [7000, -1500]]), still], on);
+  }
+});
+
+await check('a size written another way, or an object copied in the drawing, says nothing of a cut run', () => {
+  const on = level();
+  const d = (o) => [radiator(0), pipe([[600, 0], [6000, 0]], { ends: [{ eq: 'R1', port: 'flow' }, null], ...o }), still];
+  build(d(), on);
+  cut(on, 2500);
+  assert.deepEqual(counts(matched(d({ size: '3/4"' }), on)), [0, 0, 0]);
+  assert.equal(matched([...d(), { ...radiator(0, { y: 3000 }), handle: '2F' }], on).changes.held, 0);
+});
+
+await check('a pipe drawn in the model above a built one does not hold it', () => {
+  const on = level();
+  build(straight, on);
+  const r = run(on);
+  model(M.placeRun({ storey: on, kind: 'pipe', system: r.system, mat: r.mat, cls: r.cls, size: r.size, points: [[0, -1500, 900], [6000, -1500, 900]] }));
+  assert.deepEqual(counts(build([pipe([[0, -1500], [7000, -1500]]), still], on)), [1, 0, 0]);
+});
+
+await check('with the cut undone the run is updated again', () => {
+  const on = level();
+  build(straight, on);
+  cut(on, 3000);
+  ed.undo();
+  assert.deepEqual(counts(build([pipe([[0, -2200], [7000, -2200]]), still], on)), [1, 0, 0]);
+  assert.deepEqual(run(on).points.map(round), [[0, -2200, 300], [7000, -2200, 300]]);
 });
 
 assert.deepEqual(failed, [], failed.length + ' checks failed');
