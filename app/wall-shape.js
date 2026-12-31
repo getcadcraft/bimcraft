@@ -401,9 +401,9 @@ export function openingToElement(guid, kind, { sizeName = null } = {}) {
     notHosted(o);
     const wall = walls.find((x) => x.guid === o.wallGuid);
     w.dropProduct([o.id]);
-    made ||= { guid: val(w.guid()), openingGuid: val(w.guid()) };
+    made ||= { guid: val(w.guid()), openingGuid: val(w.guid()), sizeName: sizeName?.({ Width: o.width, Height: o.height }) || null };
     const type = (kind === 'window' ? WINDOW_TYPES : DOOR_TYPES)[0];
-    const r = addOpening(w, { wall: wall.guid, typeKey: type.key, offset: o.offset, width: o.width, height: o.height, sill: o.sill, sizeName: sizeName?.({ Width: o.width, Height: o.height }) || null, ...made });
+    const r = addOpening(w, { wall: wall.guid, typeKey: type.key, offset: o.offset, width: o.width, height: o.height, sill: o.sill, ...made });
     regenWalls(w, wall.storey, [wall.guid]);
     syncResidential(w, wall.storey);
     return { id: r.id, ids: [r.id], made: new Map([[r.guid, r.id]]) };

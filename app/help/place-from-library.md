@@ -25,7 +25,7 @@ Put a library item into an IFC model: a sink, a work table, a chair. BimCraft wr
 6. Pick the storey in the placing bar. In the 3D view, storeys above it are hidden while you place and the view turns to the top; in the plan, the plan already shows that storey. Choosing {{ui:Place in model}} from the plan alone brings the 3D view up beside it.
 7. Move the pointer over the model: a see-through box shows where the item goes.
 8. Press {{key:R}} to turn it 90°. Press {{key:Tab}} (or {{ui:Wall snap}}) to put its back against the nearest wall, facing the room.
-9. Click to place it. Or type the position in **X, Y (mm)**, for example `1200, 3400`, and press {{key:Enter}}.
+9. Click to place it. Or type the position in **X, Y** in the display unit, which the box names, for example `1200, 3400` in millimeters or `4', 11'` in feet and inches, and press {{key:Enter}}.
 
 A light or anything else hung from above: set **Mount** to **At the ceiling**. The item's top then sits at the underside of the ceiling over the spot (or at the level's height where there is no ceiling). With a ceiling plan on the plan view, **Mount** starts on **At the ceiling**.
 10. Answer the one question: the **item number** (the next free number is filled in), the quantity and a note. Press {{key:Enter}}.

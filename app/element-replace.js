@@ -130,7 +130,7 @@ export function replaceOpenings(guids, { kind, typeKey = null, sizeName = null }
         r = addOpening(w, {
           wall: wall.guid, typeKey: res.type.key, family: res.family, offset: to.offset, width: to.width, height: to.height, sill: to.sill,
           hand: same ? o.hand : 'a', face: o.face, guid: fresh[i].guid, openingGuid: fresh[i].openingGuid,
-          sizeName: sizeName?.({ Width: to.width, Height: to.height }) || null,
+          sizeName: fresh[i].sizeName ??= sizeName?.({ Width: to.width, Height: to.height }) || null,   // kept for Redo, as the GlobalIds are
           ...(same ? { detail: o.detail, style: o.style } : {}),
         });
       }

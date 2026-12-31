@@ -118,6 +118,15 @@ ed.modelChange(SH.addWallOpening({ wall: snap().walls[0].guid, offset: 1000, wid
 see();
 window.bimcraftOpeningChange.run('window', snap().walls[0].holes[0].guid);
 ok(only('window').length === 1 && sizes(only('window')[0]).join() === '3\'-0" × 4\'-0" (1)', 'a wall opening changed to a window: its size in feet and inches', only('window').map(sizes));
+ed.undo(); A.S.units = 'mm'; ed.redo(); see();
+ok(only('window').length === 1 && sizes(only('window')[0]).join() === '3\'-0" × 4\'-0" (1)', 'Undo, another display unit, Redo: the size that comes back is the one that was made', only('window').map(sizes));
+ed.undo(); A.S.units = 'ftin'; see();
+door(snap().walls[0].id, { offset: 5000 });
+window.bimcraftReplace.apply([only('door')[0].guid], { kind: 'window', typeKey: 'win-fixed' });
+await later();
+ed.undo(); A.S.units = 'mm'; ed.redo(); see();
+ok(only('window').length === 1 && sizes(only('window')[0]).join() === '2\'-6" × 4\'-0" (1)', 'the same after Replace', only('window').map(sizes));
+A.S.units = 'ftin';
 
 // a size the file already has is stored data: it is used as it is, never renamed
 await fresh();
