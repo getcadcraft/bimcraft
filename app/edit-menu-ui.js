@@ -204,7 +204,8 @@ export function mountEditMenu(ctx) {
     try { c = ST.editor.redo(); } catch (e) { console.error(e); status(t('edit.redo.failed', { why: e.message || e }), true); syncEdit(); return; }
     if (!c) return;
     ctx.undoHook.redone();   // 0.8 EG.77
-    if (c.journal) { guard(async () => { await ctx.rebuild(c.kind === 'place' ? c.id : ST.editor.now(c.id)); status(t('edit.redid.step', { what: c.label || c.kind })); }); return; }
+    // a delete or cut leaves nothing to pick: its id is the element that is gone
+    if (c.journal) { guard(async () => { await ctx.rebuild(c.kind === 'remove' ? null : c.kind === 'place' ? c.id : ST.editor.now(c.id)); status(t('edit.redid.step', { what: c.label || c.kind })); }); return; }
     status(t('edit.redid', { what: c.kind === 'attr' ? c.attr : c.propName }));
     ctx.afterEdit();
   }

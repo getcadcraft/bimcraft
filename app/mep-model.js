@@ -748,7 +748,8 @@ const sysOf = (r) => (r.kind === 'pipe' ? PIPE_SYSTEMS[r.system] : DUCT_SYSTEMS[
 /** MW.499: names and colours a system's record carries (set by systems-ui.js from the model: key "pipe:cw" → { name?, color? }). */
 export const SYSTEM_LOOK = new Map();
 export const systemColor = (kind, key) => SYSTEM_LOOK.get(kind + ':' + key)?.color || null;
-export const systemLabel = (kind, key) => SYSTEM_LOOK.get(kind + ':' + key)?.name || tr('mep.sys.' + (kind === 'pipe' ? (PIPE_SYSTEMS[key] ? key : 'cw') : (DUCT_SYSTEMS[key] ? key : 'supply')));
+const systemWords = (kind, key) => tr('mep.sys.' + (kind === 'pipe' ? (PIPE_SYSTEMS[key] ? key : 'cw') : (DUCT_SYSTEMS[key] ? key : 'supply')));
+export const systemLabel = (kind, key) => SYSTEM_LOOK.get(kind + ':' + key)?.name || systemWords(kind, key);
 function typeOf(w, cls, name, predefined) {
   w._mepTypes ??= new Map();
   const k = cls + '|' + name;
@@ -1004,7 +1005,7 @@ export function regenMep(w, storey) {
       if (plan.ok) {
         for (const it of plan.items) {
           const next = { ...it.run, points: it.points, ends: it.ends, flow: it.flow, shape: it.section.shape, w: it.section.w, h: it.section.h, valves: it.valves, openWhy: '', indirect: '' };   // MW.1239: a re-route has no open end and may turn a run round: no mark is carried
-          if (it.reuse) { writeDef(w, it.run.id, next); relabel(w, it.run.id, next); }
+          if (it.reuse) { writeDef(w, it.run.id, next); relabel(w, it.run.id, next, it.run); }
           else { next.guid = undefined; makeRunElement(w, storey, next); }
         }
         const gone = plan.drop.flatMap((r) => r.parts);
@@ -1287,7 +1288,7 @@ export function changeRun(guid, ch) {
     if (!r) refuse('mep.err.none');
     const next = { ...r, ...c };
     writeDef(w, r.id, next);
-    relabel(w, r.id, next);
+    relabel(w, r.id, next, r);
     regenMep(w, r.storey);
     const r2 = readRuns(w).find((x) => x.guid === guid);
     return { id: r2?.parts[0] ?? r.id, ids: r2?.parts || [] };
@@ -1343,10 +1344,21 @@ export function moveRunBy(guid, delta) {
 }
 export const moveRunHeight = (guid, dz) => moveRunBy(guid, [0, 0, dz]);
 /** MW.271: a run's definition changed inside a running writer (line-elements.js); the caller runs regenMep for its level. */
-export function setRunIn(w, r) { writeDef(w, r.id, r); relabel(w, r.id, r); return r.id; }
-/** A run's name follows its size and system. */
-function relabel(w, id, r) {
-  const line = w.touch(id); line.Name = w.L(tr(runWordKey(r)) + ' ' + (sectionOf(r)?.label || '') + ' ' + systemLabel(r.kind, r.system)); w.write(line);
+export function setRunIn(w, r, was = r) { writeDef(w, r.id, r); relabel(w, r.id, r, was); return r.id; }
+const runName = (word, r, system) => tr(word) + ' ' + (sectionOf(r)?.label || '') + ' ' + system;
+/** The names BimCraft may have given a run so defined: by its system's name now or the usual words for it (the system may have been
+ *  renamed since); a tray was a "duct run" before MW.1797. A duct's size is also taken a hair larger (a file in feet keeps 444.5 mm as
+ *  444.4998, which rounds down) and as rigid (a flexible duct set back to round is still stored as flexible). */
+function givenNames(r) {
+  const words = carrierOf(r) === 'tray' ? ['mep.run.tray', 'mep.run.duct'] : [runWordKey(r)];
+  const as = r.kind === 'duct' ? [0, 0.01].flatMap((d) => [r.flex, false].map((flex) => ({ ...r, w: r.w + d, h: r.h + d, flex }))) : [r];
+  return words.flatMap((word) => [systemLabel(r.kind, r.system), systemWords(r.kind, r.system)].flatMap((system) => as.map((x) => runName(word, x, system))));
+}
+/** A run's name follows its size and system; a name a person gave it stays. `was`: the run as it was before this change. */
+function relabel(w, id, r, was) {
+  const name = val(w.api.GetLine(w.mid, id, false).Name);
+  if (name && !givenNames(was).includes(name)) return;
+  const line = w.touch(id); line.Name = w.L(runName(runWordKey(r), r, systemLabel(r.kind, r.system))); w.write(line);
 }
 export function removeRuns(guids) {
   return op((w) => {
@@ -1484,7 +1496,7 @@ export function sizeDrains() {
       if (!q.grow) continue;
       const r = runs.get(q.guid), next = { ...r, size: q.need };
       writeDef(w, r.id, next);
-      relabel(w, r.id, next);
+      relabel(w, r.id, next, r);
       storeys.add(r.storey);
     }
     for (const st of storeys) regenMep(w, st);
@@ -1573,7 +1585,7 @@ export function setRunSizes(changes) {
       if (Number.isFinite(c.w) && r.kind === 'duct') next.w = c.w;
       if (Number.isFinite(c.h) && r.kind === 'duct') next.h = c.h;
       if (!sectionOf(next)) refuse('mep.err.size');
-      writeDef(w, r.id, next); relabel(w, r.id, next); storeys.add(r.storey);
+      writeDef(w, r.id, next); relabel(w, r.id, next, r); storeys.add(r.storey);
     }
     for (const st of storeys) regenMep(w, st);
     return { id: null, ids: [] };

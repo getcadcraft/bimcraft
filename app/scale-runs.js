@@ -136,7 +136,7 @@ export function planRunScale(w, { guids, f, copy = false, sizes = false, gid, re
         copies.set(x.r.guid, guid);
       } else {
         pinGuard(w, x.r.id);
-        setRunIn(w, next);
+        setRunIn(w, next, x.r);
       }
       storeys.add(x.r.storey);
     }
