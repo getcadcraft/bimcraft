@@ -336,9 +336,10 @@ export class IfcEditor {
     if (c.journal) { undoJournal(this.api, this.mid, c.journal); this.reindex(); return c; }
     if (c.kind === 'attr') this.setAttribute(c.id, c.attr, c.old, { record: false });
     else {
-      for (const id of c.back.rels) deleteLine(this.api, this.mid, id);
-      for (const line of c.back.before.values()) this.api.WriteLine(this.mid, retypeLine(this.api, this.mid, line));
-      this.reindex();
+      const { rels, before } = c.back;
+      for (const id of rels) deleteLine(this.api, this.mid, id);
+      for (const line of before.values()) this.api.WriteLine(this.mid, retypeLine(this.api, this.mid, line));
+      if (before.size !== 1 || !before.has(c.ref.propId)) this.reindex();   // a value alone, written where it is, leaves the indexes right
     }
     return c;
   }
