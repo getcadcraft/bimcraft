@@ -10,7 +10,8 @@
  *   replaceTypes(w, kind) → [{ key, name, kind, width, height, sill }]   what a door / window can become (starter types + the file's families)
  *
  * The rules (also written in help/replace-and-change.md):
- *   - the host wall stays; the CENTER stays when the width changes (moved only as far as the wall's ends need);
+ *   - the host wall stays; the CENTER stays when the width changes (moved only as far as the wall's ends and the walls joined there
+ *     need: model-openings.js clearOffset, else model.err.clearrun);
  *   - the width and height stay when the new type allows them: a type allows 40 % to 250 % of its own default; otherwise the type's own
  *     size is used (a 900 mm door replaced by a garage door becomes 4877 mm wide);
  *   - door → window: height = the smaller of the old height and the window's default, sill = the window's default sill (900 mm when it
@@ -25,7 +26,7 @@
  */
 import { op } from './model-ops.js';
 import { readWalls, regenWalls } from './model-walls.js';
-import { readOpenings, addOpening, deleteOpenings, DOOR_TYPES, WINDOW_TYPES, openingType, openingTypeName } from './model-openings.js';
+import { readOpenings, addOpening, deleteOpenings, keepClear, DOOR_TYPES, WINDOW_TYPES, openingType, openingTypeName } from './model-openings.js';
 import { readWallOpenings, putOpening } from './wall-shape.js';
 import { syncResidential } from './res-follow.js';
 import { familyFor, forgetFamilyIndex } from './family-model.js';
@@ -106,8 +107,9 @@ export function replaceOpenings(guids, { kind, typeKey = null } = {}) {
     if (!res) fail('model.err.opentype');
     // what each becomes, and whether it can stand there: nothing is written before every one is checked
     const plan = mine.map((o) => {
-      const wall = walls.find((x) => x.id === o.wall);
-      return { o, wall, to: targetSize(o, wall, kind, res.type) };
+      const wall = walls.find((x) => x.id === o.wall), to = targetSize(o, wall, kind, res.type);
+      to.offset = keepClear(walls, wall, to, { was: o, slide: true });
+      return { o, wall, to };
     });
     const others = [...all.filter((o) => !list.includes(o.guid)), ...readWallOpenings(w, walls)];
     plan.forEach((p, i) => {

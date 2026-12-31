@@ -57,6 +57,8 @@ import { voidWords } from './family-void-words.js';
 import { hull2 } from './family-points.js';   // MW.1735: a loft void seen face on
 import { loftWords } from './family-loft-words.js';
 import { cleanDetail, kindSolids, barSolids, kindSymbol, pivotAt } from './opening-kinds.js';   // 0.14 MW.221: more kinds, glazing bars
+import { cornerAt } from './design-checks.js';   // where a wall joined at an end begins: the Design checks' rule
+import { rivalWalls } from './design-option-read.js';
 
 const IN = 25.4;
 export const DOOR_PSET = 'CadCraft_Door';
@@ -268,6 +270,36 @@ export function fitOffset(wall, width, offset, { gap = 0 } = {}) {
   return Math.max(gap, Math.min(max, offset));
 }
 
+/**
+ * The stretch of `wall` clear of the walls joined at its ends, [s0, s1] mm from its start: the ends the Design checks hold a door or
+ * window to (design-checks.js cornerAt). Given a sill and a height, only walls standing at those heights count. A wall of a design
+ * option counts only where it is sure to stand with `wall`: the primary option's, or `wall`'s own option's (never a rival's).
+ */
+export function clearRun(walls, wall, { sill, height } = {}) {
+  const own = (o) => o.opt?.[0] === wall.opt?.[0] && o.opt?.[1] === wall.opt?.[1];
+  let there = walls.filter((o) => !rivalWalls(o, wall) && (!o.altOption || own(o)));
+  if (Number.isFinite(sill) && height > 0) there = there.filter((o) => o.baseOffset < sill + height - 1 && o.baseOffset + o.height > sill + 1);
+  return [cornerAt(wall, there, 'a'), wall.len - cornerAt(wall, there, 'b')];
+}
+/**
+ * Where a door, window or wall opening `op` { offset, width, sill, height } that a person places, sizes or moves stands clear of those
+ * walls: its offset, or null when it cannot. `slide`: stop it at the joining wall's face, as a door or window stops at its wall's end
+ * (fitOffset); else (a wall opening, which is refused past its wall's end too) the offset is kept or refused. `was` { offset, width }:
+ * the same one as it is on this wall now; one that already reaches into a joining wall (an existing file) may stay so, not reach further.
+ */
+export function clearOffset(walls, wall, op, { was = null, slide = false } = {}) {
+  const [s0, s1] = clearRun(walls, wall, op);
+  const lo = was ? Math.min(s0, was.offset) : s0, hi = was ? Math.max(s1, was.offset + was.width) : s1;
+  const at = slide ? Math.max(lo, Math.min(hi - op.width, op.offset)) : op.offset;
+  return at < lo - 0.5 || at + op.width > hi + 0.5 ? null : at;
+}
+/** clearOffset for an operation: refused with its reason instead of null. */
+export function keepClear(walls, wall, op, how) {
+  const at = clearOffset(walls, wall, op, how);
+  if (at === null) throw Object.assign(new Error('model.err.clearrun'), { key: 'model.err.clearrun' });
+  return at;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- writing
 /** The type an element is defined by (IfcRelDefinesByType), or null. */
 export function typeOf(w, id) {
@@ -301,7 +333,7 @@ function retype(w, id, typeId) {
   w._famIndex = null;
 }
 
-export function addOpening(w, { wall, typeKey, family = '', values = {}, instance = {}, sizeName = null, offset, width, height, sill, hand = 'a', face = 'left', guid, openingGuid, library = null, detail, style = null } = {}) {
+export function addOpening(w, { wall, typeKey, family = '', values = {}, instance = {}, sizeName = null, offset, width, height, sill, hand = 'a', face = 'left', guid, openingGuid, library = null, detail, style = null, clear = false } = {}) {
   // 2026-11-02: a Library door / window (library = { typeId }: its type, made by IfcPlacer.typeFor) — fixed size, its own mesh
   const lib = library ? libraryOf(w, library.typeId) : null;
   if (library && !lib) throw Object.assign(new Error('model.err.libopening'), { key: 'model.err.libopening' });
@@ -315,12 +347,13 @@ export function addOpening(w, { wall, typeKey, family = '', values = {}, instanc
   if (fam0 && fam0.host === 'wall' && openingType(fam0.base)) typeKey = fam0.base;
   const type = openingType(typeKey);
   if (!type || type.roof) throw Object.assign(new Error('model.err.opentype'), { key: 'model.err.opentype' });   // a roof window goes on a roof (roof-window.js)
-  const host = readWalls(w).find((x) => x.guid === wall);
+  const walls = readWalls(w), host = walls.find((x) => x.guid === wall);
   if (!host) throw Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
   const W = width > 0 ? width : type.width, H = height > 0 ? height : type.height, S = type.kind === 'door' ? doorSill(w, host, sill) : (Number.isFinite(sill) ? sill : type.sill);
-  const off = fitOffset(host, W, Number.isFinite(offset) ? offset : (host.len - W) / 2);
+  let off = fitOffset(host, W, Number.isFinite(offset) ? offset : (host.len - W) / 2);
   if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
   if (S - (type.kind === 'door' ? 0 : raised(host)) + H > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  if (clear) off = keepClear(walls, host, { offset: off, width: W, sill: S, height: H }, { slide: true });
   const door = type.kind === 'door';
   // the opening, in the wall
   const og = w.gid(openingGuid);
@@ -635,7 +668,8 @@ export function windowWell(op, thickness) {
   return { x0: (op.width - width) / 2, x1: (op.width + width) / 2, near: thickness / 2, far: thickness / 2 + 36 * IN, bottom: -6 * IN, top: op.height, gauge: IN };
 }
 
-export function updateOpening(w, guid, ch = {}) {
+/** `clear`: a person asked for this change (its size, place or wall), so it is held clear of the joining walls (clearOffset). */
+export function updateOpening(w, guid, ch = {}, { clear = false } = {}) {
   const walls = readWalls(w);
   const all = readOpenings(w, null, walls);
   const cur = all.find((x) => x.guid === guid);
@@ -688,9 +722,12 @@ export function updateOpening(w, guid, ch = {}) {
     host = to; touched.add(to.guid);
   }
   if (op.kind === 'door') op.sill = doorSill(w, host, op.sill);
-  const off = fitOffset(host, op.width, Number.isFinite(ch.offset) ? ch.offset : op.offset);
+  let off = fitOffset(host, op.width, Number.isFinite(ch.offset) ? ch.offset : op.offset);
   if (off === null) throw Object.assign(new Error('model.err.nofit'), { key: 'model.err.nofit' });
   if (op.sill - (op.kind === 'door' ? 0 : raised(host)) + op.height > host.height + 1) throw Object.assign(new Error('model.err.tootall'), { key: 'model.err.tootall' });
+  const moved = host.id !== cur.wall;
+  if (clear && (moved || Math.abs(off - cur.offset) > 0.5 || Math.abs(op.width - cur.width) > 0.5))   // its place along the wall or its width
+    off = keepClear(walls, host, { offset: off, width: op.width, sill: op.sill, height: op.height }, { was: moved ? null : cur, slide: true });
   op.offset = off;
   if (ch.project && op.project) {   // 0.14 MW.153: figures asked for are refused, never changed behind the user's back
     const no = projectRefusal(op.project, op, projWall(host, op));

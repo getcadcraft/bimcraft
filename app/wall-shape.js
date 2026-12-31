@@ -50,7 +50,7 @@ import { wallSide } from './quantities/rules.js';   // BK.11 (bk-quantities-10):
 import { hostFrame, hostOffset, openingCut, arcAxisCurve, arcOf, profileCurve } from './model-arcs.js';   // walls-shape-10: curved walls
 import { cleanHead, headProblem, openingArea, readHead, SHAPE_PSET } from './opening-heads.js';   // MW.266: shaped heads, reveal, lintel
 import { headBody } from './head-body.js';
-import { addOpening, deleteOpenings, readOpenings, dropOwnPset, DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';   // MW.266: Change to door / window / opening
+import { addOpening, deleteOpenings, readOpenings, dropOwnPset, keepClear, DOOR_TYPES, WINDOW_TYPES } from './model-openings.js';   // MW.266: Change to door / window / opening
 import { syncResidential } from './res-follow.js';
 
 export const OPENING_PSET = 'CadCraft_Opening';
@@ -330,10 +330,12 @@ function writeOpeningBody(w, id, wall, o) {
 export function addWallOpening(spec) {
   const s = { ...spec };
   return op((w) => {
-    const wall = readWalls(w).find((x) => x.guid === s.wall);
+    const walls = readWalls(w), wall = walls.find((x) => x.guid === s.wall);
     if (!wall) fail('model.err.nowall');
     const o = { offset: s.offset, width: s.width, height: s.height, sill: Number.isFinite(s.sill) ? s.sill : wall.baseOffset };
     for (const k of ['head', 'reveal', 'lintel']) if (s[k]) o[k] = s[k];   // FX.1106: a head, reveal or lintel given with the opening is written with it (it was dropped; a second change set it)
+    checkOpening(wall, o);
+    keepClear(walls, wall, o);
     const g = val(w.guid());
     const id = putOpening(w, wall, o, g);
     regenWalls(w, wall.storey, [wall.guid]);
@@ -370,6 +372,7 @@ export function changeWallOpening(guid, ch) {
       if (!c.lintel) o.lintel = null;
     }
     checkOpening(wall, o);
+    if (Math.abs(o.offset - o0.offset) > 0.5 || Math.abs(o.width - o0.width) > 0.5) keepClear(walls, wall, o, { was: o0 });
     const hf = hostFrame(wall, o.offset, o.width);
     w.movePlacement(o0.lp, hf.x, hf.y, o.sill - wall.baseOffset, hf.ang);
     writeOpeningBody(w, o0.id, wall, o);

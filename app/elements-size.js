@@ -113,7 +113,7 @@ export function setSizes({ guids = [], size } = {}) {
       const x = c.x;
       try {
         if (c.kind === 'wall') { updateWall(w, c.guid, { height: c.fields.height }, { carryJoined: false }); storeys.add(x.storey); wallGuids.push(c.guid); }
-        else if (c.kind === 'door' || c.kind === 'window') { for (const h of updateOpening(w, c.guid, c.fields).walls) hosts.add(h); }
+        else if (c.kind === 'door' || c.kind === 'window') { for (const h of updateOpening(w, c.guid, c.fields, { clear: true }).walls) hosts.add(h); }
         else if (c.kind === 'niche') { for (const h of updateNiche(w, c.guid, c.fields).walls) hosts.add(h); }
         else if (c.kind === 'column') remakeColumn(w, { ...x, ...c.fields });
         else if (c.kind === 'beam') remakeBeam(w, { ...x, ...c.fields });

@@ -104,6 +104,7 @@
   "svc.structure": "Turn the Services view off before choosing how Structure is shown.",
   "input.cmd.view.services": "Services view (3D)",
   "@context": {
+    "model.err.clearrun": "Refusal: the door, window or wall opening is wider than, or would stand outside, the stretch of its wall that is clear of the walls joined at its ends.",
     "model.co.detail": "Button in a callout's dialog: write the elements inside the callout to their own IFC file.",
     "model.co.detail.done": "Status after saving a callout's detail file.",
     "model.co.detail.failed": "Error when a detail file cannot be written.",
@@ -14012,6 +14013,7 @@
   },
   "model.err.opentype": "That door or window type is not known.",
   "model.err.nofit": "It doesn't fit in that wall.",
+  "model.err.clearrun": "It would cut into the wall joined at the end of that wall.",
   "model.err.nichethin": "This wall is too thin for a niche (it needs 60 mm: 20 mm of recess and a 40 mm back).",
   "model.err.nichecurved": "A niche can only go in a straight wall.",
   "model.err.tootall": "It is taller than the wall.",
