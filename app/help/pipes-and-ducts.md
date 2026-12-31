@@ -98,7 +98,7 @@ A duct branch that rises or falls to meet a rectangular or oval duct is a tap on
 
 For a typical floor, pick the runs on one level and use [Copy to levels](topic:copy-paste#copy-to-levels): the runs, their fittings and valves are made again on each level you tick (in the lab build, 0.16).
 
-To put a copy of one run somewhere else, click the run's name in the {{ui:Model tree}} and use [Copy and Paste](topic:edit-elements). The copy is a run of its own with the same name, size, fittings and valves. Its ends are free, and it has no instruments and no line number. Pieces picked in the plan or in 3D paste as loose pieces.
+To put a copy of one run somewhere else, click the run's name in the {{ui:Model tree}} and use [Copy and Paste](topic:edit-elements). The copy is a run of its own with the same name, size, fittings and valves. Its ends are free, and it has no instruments and no line number; a run you cut keeps them when you paste it. Pieces picked in the plan or in 3D paste as loose pieces.
 
 ## Slopes
 

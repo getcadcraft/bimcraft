@@ -217,7 +217,7 @@ export class IfcEditor {
     const w = new ModelWriter(this.W, this.api, this.mid), bare = withoutParts(w, snap), r = ie.paste(bare, opts);
     w.guid = ie.guid;
     try {
-      const x = w.run(() => ({ made: pasteRuns(w, bare, r.all, { keep: !!opts.keepNumbers }) }));
+      const x = w.run(() => ({ made: pasteRuns(w, bare, r.all, { keep: !!opts.keepRuns }) }));
       return { ...r, all: [...r.all, ...x.made], journal: joinedJournal(r.journal, x.journal) };
     } catch (e) {
       undoJournal(this.api, this.mid, r.journal);
@@ -276,12 +276,14 @@ export class IfcEditor {
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
+    const of = snap;
+    if (snap.runs) opts = { ...opts, keepRuns: !this.changes.some((c) => c.kind === 'paste' && c.again.of === of) };   // a paste that was undone does not count
     if (snap.runs) { snap = withoutParts(this, snap); snap = this.snapNow(snap, this.linesOf(snap, { gone: true }), 'ifcedit.err.pastegone'); }   // Delete takes a run's property sets with it
     const guids = [], lines = this.linesOf(snap);
     const r = this.pasteWith(guids, snap, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
-    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids, lines } });
+    if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids, lines, of } });
     return r;
   }
 

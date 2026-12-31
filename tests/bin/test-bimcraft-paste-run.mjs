@@ -205,7 +205,8 @@ await section('cut and pasted back', async () => {
   const mine = ({ id, guid, parts, ...r }) => r;
   ok(same(mine(B.run(back)), mine(was)), 'pasted back in place it is the run that was cut, still fixed to the pump', [mine(B.run(back)), mine(was)]);
   B.ed.undo();
-  const [there] = B.paste(snap, { dx: 0, dy: 4000, keepNumbers: true });
+  // the page asks to keep numbers for the first paste only; that one was undone, so this is still the run that was cut
+  const [there] = B.paste(snap, { dx: 0, dy: 4000 });
   ok(same(B.run(there).ends, [null, null]) && B.run(there).line === 'HW-12' && B.run(there).instruments.length === 1 && near(B.run(there).points, shifted(was.points, 0, 4000)), 'pasted elsewhere it keeps its gauge and line number and stays there', B.run(there));
   const [second] = B.paste(snap, { dx: 0, dy: 8000 });
   ok(!B.run(second).instruments.length && B.run(second).line === '', 'the second paste is a copy', B.run(second));
@@ -213,6 +214,14 @@ await section('cut and pasted back', async () => {
   for (let i = 0; i < 3; i++) B.ed.undo();
   ok(same(mine(B.run(g)), mine(was)) && B.runs().length === 1, 'the pastes and the cut undone: the run is back', B.runs());
   ok(redoAll(B.ed) === '' && same(canon(B.ed), after), 'and redone: the same file', diff(canon(B.ed), after));
+  while (B.runs().length !== 1 || B.runs()[0].guid !== g) B.ed.undo();
+  const [copy] = B.paste(snap, { dx: 0, dy: 4000, keepNumbers: true });
+  ok(!B.run(copy).instruments.length && B.run(copy).line === '' && B.run(g).line === 'HW-12' && B.run(g).instruments.length === 1, 'the cut undone and then pasted: a copy, so no gauge is there twice', B.run(copy));
+  B.ed.undo();
+  const both = B.copy(g, eq.guid);
+  B.ed.removeElements([B.run(g).id, readEquipment(B.w())[0].id]);
+  const [alone] = B.added(() => B.ed.pasteElements(both, { storey: both.storey, dx: 0, dy: 0, about: [0, 0], keepNumbers: true }));
+  ok(same(alone.ends, [null, null]) && alone.line === 'HW-12' && near(alone.points, was.points) && readEquipment(B.w()).length === 1, 'cut with its pump and pasted back: not fixed to a pump that is gone', alone.ends);
 });
 
 await section('a place where the run cannot be laid out', async () => {

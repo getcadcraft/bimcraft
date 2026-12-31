@@ -11,12 +11,14 @@
  *   withoutParts(w, snap) → snap        what the element paste writes: a run without its parts, their ports and its definition
  *   pasteRuns(w, snap, all, { keep }) → [ids]   the pasted runs (`all`: the copy of each of snap.elements) written where they were pasted and
  *                                       laid out → their parts and ports. As in every copy of a run, its ends are free, and it has no
- *                                       instruments and no line number. `keep` (the first paste after a Cut: the original is gone): it has them,
- *                                       and an end fixed to equipment stays fixed where the run did not move.
+ *                                       instruments and no line number. `keep` (no other paste of this copy is in the model), when the
+ *                                       original is gone (Cut): it has them, and an end fixed to equipment stays fixed where the run did not
+ *                                       move and that equipment is still there.
  */
 import { apply4, inv4, mul4, val } from '../ifc-util.js';
 import { scaleT } from '../model-write.js';
 import { dist3 } from '../geom-vec.js';
+import { readEquipment } from './equipment.js';
 import { RUN_PSET, readRuns, regenMep, setRunIn, portsOfParts } from '../mep-model.js';
 import { ensureNumbers } from '../element-numbers.js';
 import { MEMBER_PSET } from '../design-option-read.js';
@@ -41,7 +43,7 @@ export function withoutParts(w, snap) {
 }
 
 export function pasteRuns(w, snap, all, { keep = false } = {}) {
-  const so = w.storeyOf(), copies = [], levels = new Set();
+  const so = w.storeyOf(), copies = [], levels = new Set(), here = new Set(readRuns(w).map((r) => r.guid)), eqs = new Set(readEquipment(w).map((x) => x.guid));
   snap.elements.forEach((e, i) => {
     const s = snap.runs.get(e.id), id = all[i], storey = so.get(id);
     if (!s || !storey) return;
@@ -50,9 +52,9 @@ export function pasteRuns(w, snap, all, { keep = false } = {}) {
     const moved = mul4(scaleT(w.api.GetWorldTransformMatrix(w.mid, lp), w.unitMm), inv4(scaleT(e.world, w.unitMm)));
     const T = mul4(inv4(w.storeyWorld(storey)), mul4(moved, s.world));
     const points = s.def.points.map((q) => apply4(T, ...q));
-    const still = keep && w.guidOf(storey) === s.level && points.every((q, k) => dist3(q, s.def.points[k]) <= 0.05);
+    const own = keep && !here.has(val(e.line.GlobalId)), still = own && w.guidOf(storey) === s.level && points.every((q, k) => dist3(q, s.def.points[k]) <= 0.05);
     w.movePlacement(lp, 0, 0, 0, 0);   // a run stands at its level's origin: its points say where it is
-    setRunIn(w, { ...s.def, id, points, ends: still ? s.def.ends : [null, null], ...(keep ? {} : { instruments: [], instrumentsSet: false, line: '' }) });
+    setRunIn(w, { ...s.def, id, points, ends: still ? s.def.ends.map((f) => (f && eqs.has(f.eq) ? f : null)) : [null, null], ...(own ? {} : { instruments: [], instrumentsSet: false, line: '' }) });
     // the support spacing typed for the original stays; its supports, and what was found in working them out, are the original's
     const sup = w.readPset(id, RUN_SUPPORTS_PSET);
     if (sup) w.upsertPset(id, RUN_SUPPORTS_PSET, [['Unsupported', 'IFCTEXT', '[]'], ['From', 'IFCLABEL', '']].filter(([k]) => sup[k] !== undefined));
