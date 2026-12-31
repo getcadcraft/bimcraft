@@ -100,6 +100,7 @@ export function mountEditMenu(ctx) {
 
   function act(name) {
     if (ST.addons?.runCommand(name)) return;   // 0.5 AO.7: an add-on's command
+    if (ST.busy && !(ST.mode === 'ifc' && ST.editor) && name !== 'select-none') { status(t('ws.why.busy')); return; }   // a project tab is coming forward (model-tabs-ui.js), or a first file is being read: there is nothing to open
     if (name === 'copy' && ST.mode === 'ifc' && ST.editor && copyDrawn()) return;   // MW.813: drawn walls, doors and windows and what goes with them
     if (ST.modelUi?.edit(name)) return;   // drawn walls, doors and windows (model-ui.js): their own delete; copy not yet
     const why = whyNot(name);
