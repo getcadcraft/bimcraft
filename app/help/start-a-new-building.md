@@ -18,7 +18,7 @@ You can draw on the new building straight away: see [Draw walls](topic:draw-wall
 
 1. Click {{ui:New building}} under **Open a file or folder**, or on the start page.
 2. Type the **Building name**.
-3. Choose how many **Levels** it has (1 to 200).
+3. Choose how many **Levels** it has: a whole number, 1 to 200.
 4. Type the **Level height**, floor to floor: for example `10'-0"`, `10'6"` or `3000 mm`. A plain number is feet in the US, millimeters elsewhere.
 5. Pick the **Units** the new file shows lengths in (metric or imperial, from the units your Settings offer). Changing it also changes the level height, paper and scale it starts with, until you type your own level height. A Default Policy for the units fixes the choice and says so. The file is still saved in millimeters.
 6. Every field is already filled in, so you can leave them all as they are. Under them the box says what you start with: the units, the **Wall type** the Wall tool draws first (pick another from the list if you like) and the first sheet.
@@ -76,4 +76,5 @@ With nothing added, {{ui:New building}} makes the conventional building describe
 - To change what every new building starts with (the wall type for metric projects, the levels, the first sheet, the tool that is active after Create), see [Default Policies](topic:default-policies).
 - Nothing has to be set up before the first wall. The wall type, the level heights, the units and the sheet can all be changed later.
 - **Storeys** in the left panel lists only levels with something on them; the model tree lists them all.
+- A blank new building has nothing to undo. What it starts with (its levels, the first sheet, the view schemes, the drawing details) is part of the file, not a change in the {{ui:Changes}} list.
 - Until you save, the new building counts as unsaved work. BimCraft asks before you open another file or leave, and keeps a copy in this browser in case the tab closes.

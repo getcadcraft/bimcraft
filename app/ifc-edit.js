@@ -241,11 +241,14 @@ export class IfcEditor {
    * A building-tool change (0.5 track BM, model-*.js): `run(editor)` writes through a ModelWriter and returns { journal,
    * id?, ids?, made? (Map GlobalId → id of what it created) }. One undo step; redo runs it again (it names elements by
    * GlobalId, so it finds them under their new ids). `verb` is the change list's word for it ("Drew", "Changed" …).
+   * `fileStart`: something the app gives a new file as it starts (its view schemes, its drawing details). It is written and saved
+   * with the file, and is no undo step while there is none yet; after a step it is one like any other, so Undo and Redo keep their order.
    */
-  modelChange(run, { label = '', verb = '', coalesce = null, by = null, keepLock = false } = {}) {   // MW.531: `by` = { kind: 'addon' | 'assistant', id?, name } set by the host; none = the person. keepLock (MW.346): saving a 3D view is allowed while the view is exploded
+  modelChange(run, { label = '', verb = '', coalesce = null, by = null, keepLock = false, fileStart = false } = {}) {   // MW.531: `by` = { kind: 'addon' | 'assistant', id?, name } set by the host; none = the person. keepLock (MW.346): saving a 3D view is allowed while the view is exploded
     if (!keepLock) this.assertOpen();
     let r;
     try { r = atomic(this.api, () => run(this)); } finally { this.reindex(); }
+    if (fileStart && !this.changes.length && !this.undone.length) return r;
     // GH.3-D: a rapid series of edits of one field is ONE undo step. `coalesce` = { key, merge (journals), ms }: when the
     // newest change is a model change with the same key, made less than `ms` ago, the new journal is folded into it and
     // redo runs the newest `run` alone (each such change sets absolute values of the same field, so the last one wins).

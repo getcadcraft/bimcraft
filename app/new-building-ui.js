@@ -72,7 +72,7 @@ export function mountNewBuilding(ctx) {
     const draw = ST.modelUi && typeof ST.modelUi.extend === 'function' ? ST.modelUi.extend({ tools: [] }) : null;
     const run = generateBuilding(spec), meta = { label: t('gen.label', { name }), verb: t('model.verb.added') };
     const settle = async () => { const t0 = Date.now(); while (draw && (draw.S.busy || draw.S.reloading || draw.S.queue?.length) && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50)); };
-    await new Promise((r) => setTimeout(r, 0));   // a new project's own first step (its view schemes) goes in first, so one Undo takes back the building
+    await new Promise((r) => setTimeout(r, 0));   // what a new project starts with (its view schemes) goes in first: no step of its own, so one Undo takes back the building
     if (draw) { await settle(); draw.commit(run, meta); await settle(); }
     else { ST.editor.modelChange(run, meta); }
     renderChanges();
@@ -187,9 +187,9 @@ export function mountNewBuilding(ctx) {
         const metricSel = isMetric(unitSel);   // the height's plain numbers are in the chosen system
         if (methodId) { const h1 = start.from.height && height.value === start.heightText ? start.height : typed(height.value, metricSel), lv = stackLevels(1, h1, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))); return { bad: !name.value.trim() ? 'new.err.name' : levelsProblem(lv), levels: lv, name: name.value.trim(), wallType: starts.wallType(), method: methodId, units: unitSel, metric: metricSel }; }
         if (choice) return { bad: !name.value.trim() ? 'new.err.name' : choice.missing ? 'new.from.pick' : null, levels: [], name: name.value.trim(), choice, wallType: starts.wallType(), units: unitSel, metric: metricSel };
-        const n = Math.round(Number(count.value)), h = start.from.height && height.value === start.heightText ? start.height : typed(height.value, metricSel);   // an untouched policy height is used exactly (no trip through text)
-        const levels = Number.isFinite(n) && n >= 1 ? stackLevels(n, h, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))) : [];
-        const bad = !name.value.trim() ? 'new.err.name' : levelsProblem(levels);
+        const n = Number(count.value), whole = Number.isInteger(n), h = start.from.height && height.value === start.heightText ? start.height : typed(height.value, metricSel);   // an untouched policy height is used exactly (no trip through text)
+        const levels = whole && n >= 1 ? stackLevels(n, h, (i) => (start.levelName ? start.levelName(i) : t('new.level', { n: i + 1 }))) : [];
+        const bad = !name.value.trim() ? 'new.err.name' : whole ? levelsProblem(levels) : 'new.err.levels.whole';
         const gen = bad ? null : numbers.read({ floors: n, floorHeight: h, wallType: starts.wallType() });   // MW.966: null = empty levels, as before
         return { bad: bad || gen?.bad || '', levels, name: name.value.trim(), wallType: starts.wallType(), units: unitSel, metric: metricSel, gen: gen?.spec || null };
       };
@@ -218,6 +218,7 @@ export function mountNewBuilding(ctx) {
       await ctx.openIfc(made.bytes, f, null);
       ST.editor.isNew = true;
       window.dispatchEvent(new CustomEvent('cc-doc-new'));   // DI.1: the shell starts the drawing's details today
+      ST.bimShell?.started();
       renderChanges();
       status(t('new.from.done', { name: result.name, from: made.from || '' }) + (made.style ? ' ' + t('new.from.style') : ''));
       ST.modelUi?.show(true);
@@ -230,6 +231,7 @@ export function mountNewBuilding(ctx) {
     await ctx.openIfc(data, new File([data], fileName, { type: 'application/x-step' }), null);
     ST.editor.isNew = true;   // unsaved until Save as IFC writes it (keepEdits, autosave and Save treat it like edits)
     window.dispatchEvent(new CustomEvent('cc-doc-new'));   // DI.1: the shell starts the drawing's details today (created = today, author = the signed-in name)
+    ST.bimShell?.started();
     renderChanges();
     status(t('new.done', { name: result.name, n: result.levels.length }));
     ST.modelUi?.show(true);   // a new building opens with its plan, ready to draw

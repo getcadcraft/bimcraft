@@ -21,7 +21,7 @@ export function mountMuiChanges(ctx) {
   function apply(run, meta) {
     let r;
     takeLineFallbacks(); S.lineNote = '';
-    try { r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals, ...(meta.coalesceMs ? { ms: meta.coalesceMs } : {}) } } : {}) }); }
+    try { r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.fileStart ? { fileStart: true } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals, ...(meta.coalesceMs ? { ms: meta.coalesceMs } : {}) } } : {}) }); }
     catch (e) {
       refused(e, meta);
       if (meta.chain && S.chain === meta.chain) S.chain.points.pop();
@@ -52,7 +52,7 @@ export function mountMuiChanges(ctx) {
   }
   function apply0(run, meta) {
     try {
-      const r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals, ...(meta.coalesceMs ? { ms: meta.coalesceMs } : {}) } } : {}) });
+      const r = ed().modelChange(run, { label: meta.label || '', verb: meta.verb || '', ...(meta.by ? { by: meta.by } : {}), ...(meta.fileStart ? { fileStart: true } : {}), ...(meta.coalesce ? { coalesce: { key: meta.coalesce, merge: mergeJournals, ...(meta.coalesceMs ? { ms: meta.coalesceMs } : {}) } } : {}) });
       if (meta.chain && r.made) for (const g of r.made.keys()) meta.chain.guids.push(g);
     } catch (e) { refused(e, meta); }
     host.afterEdit();

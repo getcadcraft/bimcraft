@@ -10,6 +10,7 @@
  * (the calc panel says so; sheets still compute and convert units).
  *
  *   mountBimShell({ ifc, editor, model, mode, ... accessors }) → { host, changed }   changed(): call after any edit, undo, redo, open or save
+ *                                                                 started(): call once a new file is open, after 'cc-doc-new'
  */
 import { ModelWriter } from './model-write.js';
 import { ids as idsOfType, val, deleteLine, lengthUnitMm, readOwnPset } from './ifc-util.js';
@@ -115,12 +116,12 @@ export function mountBimShell(a) {
   let seenEditor = null;   // MW.778: an edit reloads the model but keeps its editor; only another file brings another one
   const text = (j) => (j ? JSON.stringify(j) : '');
   const ready = () => !!(a.model() && a.editor() && a.mode() === 'ifc');
-  const write = (key, json) => {
+  const write = (key, json, fileStart = false) => {
     if (!ready()) return;
     if (text(json) === text(stored[key])) return;
     const next = { ...stored, [key]: json || null };
     stored = next;
-    try { a.editor().modelChange(writeShellOp(next), { label: key === 'calcs' ? tr('shellmount.sheet.calcs') : key === 'docinfo' ? tr('shellmount.sheet.docinfo') : tr('shellmount.sheet.reasons'), verb: tr('energy.verb') }); a.after?.(); } catch (e) { console.warn('shell sheets', e); }
+    try { a.editor().modelChange(writeShellOp(next), { label: key === 'calcs' ? tr('shellmount.sheet.calcs') : key === 'docinfo' ? tr('shellmount.sheet.docinfo') : tr('shellmount.sheet.reasons'), verb: tr('energy.verb'), fileStart }); a.after?.(); } catch (e) { console.warn('shell sheets', e); }
   };
   const host = {
     control: a.control,
@@ -184,5 +185,12 @@ export function mountBimShell(a) {
   changed();
   /** DI.1: call just before the file's bytes are written. A file whose details were never written stays byte-identical; otherwise the save time goes in (one undo step). */
   const stampSave = () => { if (ready() && stored.docinfo && window.ccDocInfo) write('docinfo', ccDocInfo.save()); };
-  return { host, changed, stampSave };
+  /** DI.1: a new file's details (created today, its author) go in at once, as part of the file: the panel hands them over a moment later, when a first step may already be made. */
+  const started = () => {
+    const json = window.ccDocInfo?.info.save();
+    if (!json) return;
+    if (seenModel !== a.model()) { changed(); ccDocInfo.load(json); }   // a large template is read a task later: until then `stored` is the file before it
+    write('docinfo', json, true);
+  };
+  return { host, changed, stampSave, started };
 }

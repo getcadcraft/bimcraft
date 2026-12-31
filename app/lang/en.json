@@ -9379,6 +9379,7 @@
   "folder.recent.forget": "Forget {name}",
   "unsaved.title": "Unsaved changes",
   "unsaved.text": {
+    "=0": "{file} is not saved yet. Save a copy first, or discard it?",
     "one": "You have {n} unsaved change to {file}. Save a copy first, or discard them?",
     "other": "You have {n} unsaved changes to {file}. Save a copy first, or discard them?"
   },
@@ -9624,6 +9625,7 @@
   "new.level.below": "Level -{n}",
   "new.err.name": "Give the building a name.",
   "new.err.levels": "Choose from 1 to 200 levels.",
+  "new.err.levels.whole": "Type the number of levels as a whole number, for example 3.",
   "new.err.height": "Type a level height of at least 10 mm, for example 10'-0\" or 3000 mm.",
   "new.err.elevation": "A level is too far above or below the ground.",
   "new.where": "Where it goes",
