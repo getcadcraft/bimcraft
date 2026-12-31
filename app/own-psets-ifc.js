@@ -80,7 +80,7 @@ export function readScopes(w) {
   return { categories: out(cats), types: out(types) };
 }
 
-/** Indexes read once per apply: which relations use a property set, and how many sets use each property line. */
+/** Indexes read once per apply: which relations use a property set, how many sets use each property line, and which sets a type lists. */
 function index(w) {
   const rels = new Map(), refs = new Map();
   for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
@@ -88,16 +88,17 @@ function index(w) {
     if (d) { if (!rels.has(d)) rels.set(d, []); rels.get(d).push(rid); }
   }
   for (const sid of ids(w.api, w.mid, 'IFCPROPERTYSET')) for (const h of w.api.GetLine(w.mid, sid, false).HasProperties || []) refs.set(h.value, (refs.get(h.value) || 0) + 1);
-  return { rels, refs };
+  const types = new Set(ids(w.api, w.mid, 'IFCTYPEOBJECT', true).flatMap((ty) => (w.api.GetLine(w.mid, ty, false).HasPropertySets || []).map((h) => h.value)));
+  return { rels, refs, types };
 }
 
-/** The element's own instance of the set called `name` (never shared): copies the set and its properties when others use it. → { def, rel } or null. */
+/** The element's own instance of the set called `name` (never shared): copies the set and its properties when others use it or a type lists it. → { def, rel } or null. */
 function own(w, ix, id, name) {
   const found = w.defNamed(id, name);
   if (!found) return null;
   const relLines = (ix.rels.get(found.def) || []).map((r) => w.api.GetLine(w.mid, r, false));
   const others = relLines.reduce((n, r) => n + (r.RelatedObjects || []).filter((h) => h.value !== id).length, 0);
-  const shared = others > 0 || relLines.length > 1 || (found.line.HasProperties || []).some((h) => (ix.refs.get(h.value) || 0) > 1);
+  const shared = others > 0 || relLines.length > 1 || ix.types.has(found.def) || (found.line.HasProperties || []).some((h) => (ix.refs.get(h.value) || 0) > 1);
   if (!shared) return { def: found.def, rel: found.rel };
   const rows = [];
   for (const h of found.line.HasProperties || []) {
@@ -151,9 +152,12 @@ export function applyChanges(w, changes) {
       const found = w.defNamed(id, c.set);
       if (!found) continue;
       if (c.prop === undefined) {   // the whole set from this element
-        const shared = (ix.rels.get(found.def) || []).length > 1 || (w.api.GetLine(w.mid, found.rel, false).RelatedObjects || []).length > 1;
+        const shared = ix.types.has(found.def) || (ix.rels.get(found.def) || []).length > 1 || (w.api.GetLine(w.mid, found.rel, false).RelatedObjects || []).length > 1;
         if (shared) unrelate(w, found.rel, id);
-        else { for (const h of found.line.HasProperties || []) erase(w, h.value); erase(w, found.rel); erase(w, found.def); }
+        else {
+          for (const h of found.line.HasProperties || []) if ((ix.refs.get(h.value) || 0) < 2) erase(w, h.value);   // a value that another set has too stays
+          erase(w, found.rel); erase(w, found.def);
+        }
         w._defs = null;
         touched++;
       } else {

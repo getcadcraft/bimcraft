@@ -3,7 +3,8 @@
 /**
  * An edit of a property set that an element has changes that element only (Help: "Why your edit changes only one element"):
  * also when the element's type lists the same set, when two relations give the element the set, and when a relation lists
- * its sets without IFCPROPERTYSETDEFINITIONSET, (#10,#11), which is not valid IFC but is read.
+ * its sets without IFCPROPERTYSETDEFINITIONSET, (#10,#11), which is not valid IFC but is read. Undo gives every value back,
+ * also one that a type's edit had changed before the element got its own set.
  *
  *   node tests/bin/test-bimcraft-element-edit-leaves-type.mjs [--verbose]
  */
@@ -18,6 +19,8 @@ const WebIFC = await app('ifc/api.js');
 const { IfcModel } = await app('ifc-model.js');
 const { IfcEditor } = await app('ifc-edit.js');
 const { adoptMembers } = await app('member-adopt.js');
+const { ModelWriter } = await app('model-write.js');
+const { applyChanges } = await app('own-psets-ifc.js');
 
 const VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
@@ -86,6 +89,8 @@ async function edit(t, id, set, prop, value) {
   if (!row?.edit) throw new Error('No row ' + set + '.' + prop + ' on #' + id);
   return t.ed.setProperty(id, row.edit, value);
 }
+/** What the block for the project's own sets does to one wall: type a value, or take the set off. */
+const put = (t, c, id = 7) => t.ed.modelChange((ed) => new ModelWriter(WebIFC, ed.api, ed.mid).run((w) => applyChanges(w, [{ guid: w.guidOf(id), set: 'Fire', ...c }])), {});
 const lines = (t) => new TextDecoder().decode(t.ed.save()).split('\n').filter((l) => /^#\d+/.test(l));
 
 for (const schema of ['IFC2X3', 'IFC4', 'IFC4X3_ADD2']) {
@@ -116,6 +121,58 @@ for (const schema of ['IFC2X3', 'IFC4', 'IFC4X3_ADD2']) {
     ok(same(await list(t), { A: [own(90), type(60)], B: [own(120), type(60)], C: [type(60)] }), 'each edited in turn: the type keeps its value', await shown(t.engine, [7, 8, 9]));
     t.ed.undo(); t.ed.undo();
     ok(same(await list(t), { A: [own(60), type(60)], B: [own(60), type(60)], C: [type(60)] }), 'Undo of both', await shown(t.engine, [7, 8, 9]));
+  });
+
+  for (const rel of ['(#7)', '(#7,#8)']) await section(schema + ': the type’s value changed first, then the wall’s, the set given to ' + rel, async () => {
+    const t = await open(schema, [[rel, '#10']], '(#10)');
+    const were = await list(t);
+    await edit(t, 9, 'Fire (type)', 'Rating', '30');
+    const typed = await list(t);
+    await edit(t, 7, 'Fire', 'Rating', '90');
+    const now = { ...typed, A: [own(90), type(30)] };
+    ok(same(await list(t), now), 'A has its own value, the type its own', await shown(t.engine, [7, 8, 9]));
+    t.ed.undo();
+    ok(same(await list(t), typed), 'Undo of A’s', await shown(t.engine, [7, 8, 9]));
+    t.ed.undo();
+    ok(same(await list(t), were), 'Undo of the type’s: every wall is as it was, A too', await shown(t.engine, [7, 8, 9]));
+    t.ed.redo(); t.ed.redo();
+    ok(same(await list(t), now), 'Redo of both', await shown(t.engine, [7, 8, 9]));
+    t.ed.undo(); t.ed.undo();
+    ok(same(await list(t), were), 'Undo of both once more', await shown(t.engine, [7, 8, 9]));
+  });
+
+  await section(schema + ': a wall copied after an edit that is then undone', async () => {
+    const t = await open(schema, [['(#7,#8)', '#10']], '(#10)');
+    const were = await list(t);
+    await edit(t, 7, 'Fire', 'Rating', '90');
+    const snap = t.ed.snapshot([7]);
+    t.ed.undo();
+    const copy = t.ed.pasteElements(snap, { dx: 1000 }).ids[0];
+    ok((await list(t, [copy])).copy.length === 2, 'the copy has the set', await shown(t.engine, [copy]));
+    ok(same(await list(t), were), 'the others are as they were', await shown(t.engine, [7, 8, 9]));
+    const all = lines(t), have = new Set(all.map((l) => /^#\d+/.exec(l)[0]));
+    const lost = all.filter((l) => (l.replace(/'[^']*'/g, '').match(/#\d+/g) || []).some((r) => !have.has(r)));
+    ok(!lost.length, 'every line named in the saved file is in it', lost);
+  });
+
+  await section(schema + ': a set of the project’s own that the type lists too', async () => {
+    const t = await open(schema, [['(#7)', '#10']], '(#10)');
+    const were = await list(t);
+    put(t, { op: 'put', prop: 'Rating', type: 'IFCLABEL', value: '90' });
+    ok(same(await list(t), { ...were, A: [own(90), type(60)] }), 'a value typed in its block changes A alone', await shown(t.engine, [7, 8, 9]));
+    t.ed.undo();
+    ok(same(await list(t), were), 'Undo of it');
+    put(t, { op: 'drop' });
+    ok(same(await list(t), { ...were, A: [type(60)] }), 'taken off A, the type keeps it', await shown(t.engine, [7, 8, 9]));
+    t.ed.undo();
+    ok(same(await list(t), were), 'Undo of that');
+  });
+
+  await section(schema + ': a set taken off a wall leaves the values that another wall’s own set shares with it', async () => {
+    const t = await openBytes(new TextEncoder().encode(file(schema, [['(#7,#8)', '#10']]).replace("'Fire',$,(#12)", "'Fire',$,(#12,#13)")));
+    await edit(t, 7, 'Fire', 'Rating', '90');   // A's own set now has a Rating of its own, and still the Name line of B's
+    put(t, { op: 'drop' }, 8);
+    ok(same(await list(t), { A: ['Fire.Rating=90', 'Fire.Name=north'], B: [], C: [] }), 'A keeps both values', await shown(t.engine, [7, 8, 9]));
   });
 
   await section(schema + ': a set that no type lists', async () => {
