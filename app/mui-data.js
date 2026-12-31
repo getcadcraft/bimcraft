@@ -36,6 +36,7 @@ import { viewTurn, viewCrop, uprightScene } from './plan-turn.js';   // MW.246: 
 import { readTrueNorth } from './views-model.js';
 import { readGeoref } from './ifc-geo.js';
 import { fmtLen, isMetric, fmtArea } from './model-units.js';
+import { dimOwn } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { MEASURE_FROM } from './wall-square.js';
 import { loopAt, labelPoint } from './model-rooms.js';
 import { roofGeometry, edgeKinds, ROOF_DEFAULTS } from './res-roof.js';
@@ -271,7 +272,7 @@ export function mountMuiData(ctx) {
     const pieces = scene.walls.flatMap((w) => w.pieces || []);
     if (pieces.length) scene.wallEdges = wallPlanEdges(scene.walls);
     if (S.kind !== 'rcp') try { const jw = new ModelWriter(ed().W, ed().api, ed().mid); joinPlanScene(scene, joinDrawPairs(jw), k); } catch (e) { console.warn('joins:', e); }   // MW.1531: i18n-ignore: a console note
-    if ((S.dims || o.full) && S.kind !== 'rcp') scene.dims = wallDims(walls, S.outlines, ops, (mm) => fmtLen(mm, S.units), { exteriorOf: (w) => (w.assembly || projectWallType(w.typeKey))?.exterior ?? true, from: MEASURE_FROM.includes(S.wallFrom) ? S.wallFrom : 'center' });   // 0.9 D3: what the Length field reads
+    if ((S.dims || o.full) && S.kind !== 'rcp') scene.dims = wallDims(walls, S.outlines, ops, (mm) => fmtLen(mm, S.units), { own: S.data?.ownUnits?.byId.size ? dimOwn(S.units) : null, exteriorOf: (w) => (w.assembly || projectWallType(w.typeKey))?.exterior ?? true, from: MEASURE_FROM.includes(S.wallFrom) ? S.wallFrom : 'center' });   // 0.9 D3: what the Length field reads
     stairsInfo(scene, vr);   // MW.81
     // MW.320: Sun shadows on a plan: the walls of the whole building thrown on the ground for the chosen date and time
     if (S.kind !== 'rcp') { try { scene.sunShadow = sunShadowsHere(); } catch (e) { scene.sunShadow = null; } }

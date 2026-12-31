@@ -37,6 +37,7 @@ import { leaderStart, boxAt } from './room-tag-place.js';   // MW.1283
 import { faceFromOutline, tagLines, tagSize, cleanTagLines, sizeText } from './spaces-geom.js';
 import { t as tr } from './i18n.js';
 import { roomFormulaText, tagStyle } from './tag-style.js';
+import { objectUnits } from './object-units.js';   // 0.13 MU.3: a room's own units
 import { roomPropsFor } from './tag-style-store.js';   // MW.564: a room tag line worked out by a formula
 import { fmtArea, getDisplayUnits, lenMark } from './model-units.js';   // FX.352: the tag's text follows the project's display unit, like the plan
 import { schemeOf, clean } from './area-schemes.js';   // MW.1024: schemes of the project's own
@@ -230,8 +231,9 @@ function writeTag(w, tag, target) {
   if (!base) return false;
   const at = [base[0] + tag.offset[0], base[1] + tag.offset[1]], area = target.area > 0 ? target.area : tag.roomArea || 0;
   const second = cleanTagLines(tag.kind === 'room' && tagStyle().room.second ? tagStyle().room.second : tag.lines), wantSize = (second === 'size' || second === 'both') && typeof target.poly === 'function';   // 0.14 (#2595): the room's size, from its stored outline
-  const formula = second.startsWith('f:') ? roomFormulaText({ name: target.name, number: target.number, area, perimeter: target.perimeter, height: target.height, props: roomPropsFor(w, [{ id: target.id, guid: 'x' }], second).get('x') }, second, getDisplayUnits()) : '';
-  const lines = tagLines(target, { area: area > 0 ? m2(area) : '', size: wantSize ? sizeText(target.poly(), (mm) => lenMark(mm, getDisplayUnits())) : '', second, formula }), text = lines.join('\n');
+  const own = objectUnits(w).byId.get(target.id), units = own || getDisplayUnits();   // 0.13 MU.3: the room's own units
+  const formula = second.startsWith('f:') ? roomFormulaText({ name: target.name, number: target.number, area, perimeter: target.perimeter, height: target.height, ownUnits: own, props: roomPropsFor(w, [{ id: target.id, guid: 'x' }], second).get('x') }, second, getDisplayUnits()) : '';
+  const lines = tagLines(target, { area: area > 0 ? m2(area) : '', size: wantSize ? sizeText(target.poly(), (mm) => lenMark(mm, units)) : '', second, formula }), text = lines.join('\n');
   if (tag.text === text && Math.hypot(at[0] - tag.at[0], at[1] - tag.at[1]) < 0.01 && !tag.fresh) return false;
   if (tag.lp) w.movePlacement(tag.lp, at[0], at[1], 0, 0);
   const l = w.touch(tag.id); l.Name = w.L(lines.join(' ')); w.write(l);

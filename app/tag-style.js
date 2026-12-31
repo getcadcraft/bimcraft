@@ -13,7 +13,7 @@
  *   tagStyle() · setTagStyle(raw) → changed? · onTagStyle(fn) → stop()   the style in force; setTagProps(map) / tagProps(guid, field)
  *        the values of property fields per opening guid (the store fills them from the open model)
  */
-import { fmtLen } from './display-units.js';
+import { fmtLen, lenMark } from './display-units.js';
 import { fmtArea, fmtVolMm3, isMetric } from './model-units.js';
 import { checkFormula, withFormulas, FORMULA_LIMITS } from './tables/formula.js';   // MW.564: the schedule's own formula language
 
@@ -108,14 +108,18 @@ export function readTagStyle(project) {
   return cleanTagStyle(raw);
 }
 
-/** The second line of a door or window tag. Sizes are width × height in `unit` (display-units.js) and its rounding. */
+// 0.13 MU.3: the lengths of an element with units of its own (`ownUnits`) are written in them, with their mark
+const lengthOf = (o, unit) => (o?.ownUnits && o.ownUnits !== unit ? (mm) => lenMark(mm, o.ownUnits) : (mm) => fmtLen(mm, unit));
+
+/** The second line of a door or window tag. Sizes are width × height in `unit` (display-units.js) and its rounding (or the element's own units). */
 export function secondText(opening, style, unit = 'mm', quiet = false) {
   const o = opening || {}, kind = (style && style.second) || '';
   if (!kind) return '';
   if (kind === 'size') {
     const w = Number(o.width), h = Number(o.height);
     if (!(Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0)) return '';
-    return fmtLen(w, unit) + ' × ' + fmtLen(h, unit);
+    const len = lengthOf(o, unit);
+    return len(w) + ' × ' + len(h);
   }
   if (kind === 'type') return String(o.typeName || '').replace(/\s+/g, ' ').trim();
   if (FIELD_RE.test(kind)) {
@@ -150,7 +154,7 @@ function formulaText(o, kind, unit, quiet = false) {
   const expr = formulaOf(kind);
   if (!expr) return '';
   const lit = LIT[unit] || 'm';
-  const fmt = { length: (mm) => fmtLen(mm, unit), area: (mm2) => fmtArea(mm2, unit), volume: (mm3) => fmtVolMm3(mm3, metricish(unit) ? 'm' : 'ftin') };
+  const fmt = { length: lengthOf(o, unit), area: (mm2) => fmtArea(mm2, unit), volume: (mm3) => fmtVolMm3(mm3, metricish(unit) ? 'm' : 'ftin') };
   const names = formulaProps(kind), fprops = {};
   for (const n of names) { const v = o.props ? o.props['n:' + n] : undefined; if (v !== undefined && v !== null) fprops[n] = v; }
   const r = withFormulas(oneTable({ ...o, fprops }, names), [{ id: 'tag', label: 'tag', expr, unit: lit }], { fmt, words: CELL_WORDS });
@@ -183,7 +187,7 @@ const roomWithProps = (room, kind) => { const fprops = {}; for (const n of roomF
 export function roomFormulaText(room, kind, unit = 'mm', quiet = false) {
   const expr = formulaOf(kind);
   if (!expr) return '';
-  const fmt = { length: (mm) => fmtLen(mm, unit), area: (mm2) => fmtArea(mm2, unit), volume: (mm3) => fmtVolMm3(mm3, metricish(unit) ? 'm' : 'ftin') };
+  const fmt = { length: lengthOf(room, unit), area: (mm2) => fmtArea(mm2, unit), volume: (mm3) => fmtVolMm3(mm3, metricish(unit) ? 'm' : 'ftin') };
   const r = withFormulas(roomTable(roomWithProps(room || {}, kind), roomFormulaProps(kind)), [{ id: 'tag', label: 'tag', expr, unit: LIT[unit] || 'm' }], { fmt, words: CELL_WORDS });
   const got = cellOf(r);
   if (got.error) { if (!quiet && !problems.has('room|' + kind + '|' + unit)) { problems.set('room|' + kind + '|' + unit, { formula: expr, reason: got.error, kind, room: true }); noteProblem(); } return ''; }
@@ -238,7 +242,7 @@ export function fillFields(text, el, unit = 'mm') {
     if (el) {
       if (code.startsWith('p:')) v = el.props ? el.props[code.slice(2)] : undefined;
       else if (NOTE_FIELDS.includes(code)) v = el[code];
-      if (['width', 'height', 'thickness'].includes(code) && v !== undefined && v !== null && v !== '') v = Number(v) > 0 ? fmtLen(Number(v), unit) : '';
+      if (['width', 'height', 'thickness'].includes(code) && v !== undefined && v !== null && v !== '') v = Number(v) > 0 ? lengthOf(el, unit)(Number(v)) : '';
     }
     const t = v === undefined || v === null ? '' : String(v).replace(/\s+/g, ' ').trim();
     return t || '\u2013';

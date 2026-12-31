@@ -22,6 +22,7 @@ import { readShape } from './wall-shape.js';
 import { profileAt } from './walls/shape.js';
 import { cutDrawing } from './unrolled-cut.js';   // MW.870
 import { isMetric } from './model-units.js';
+import { commonUnits } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const UNROLLED_PSET = 'CadCraft_UnrolledViews';
 export const SPACING_METRIC = 1000, SPACING_IMPERIAL = 3048, DEPTH_DEFAULT = 1000, MAX_STATIONS = 4000;
@@ -205,7 +206,7 @@ export function unrolled(view, snap, { columns = [], units = 'mm', cut = null } 
   };
   const addOpening = (wall, o, xa, xb) => {
     const y0 = (levelsById.get(wall.storey)?.elevation || 0) - base + (o.sill || 0), x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y1 = y0 + o.height;
-    openings.push({ guid: o.guid, wall: wall.guid, kind: o.kind, x0, x1, y0, y1, mark: o.mark || '', width: o.width, height: o.height, sill: o.sill || 0, typeName: o.typeName || '' });
+    openings.push({ guid: o.guid, wall: wall.guid, kind: o.kind, x0, x1, y0, y1, mark: o.mark || '', width: o.width, height: o.height, sill: o.sill || 0, typeName: o.typeName || '', ...(o.ownUnits ? { ownUnits: o.ownUnits } : {}) });
     lines.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]);
     const k = Math.min(50, (x1 - x0) / 6, (y1 - y0) / 6), sill = o.kind === 'door' ? y0 : y0 + k;   // the frame's inner line
     lines.push([x0 + k, sill, x0 + k, y1 - k], [x0 + k, y1 - k, x1 - k, y1 - k], [x1 - k, y1 - k, x1 - k, sill]);
@@ -295,6 +296,9 @@ export function unrolled(view, snap, { columns = [], units = 'mm', cut = null } 
   lines.push([0, stationY, L, stationY], ...stations.map((m) => [m.x, stationY, m.x, stationY - (m.main ? 200 : 120)]));
   return { ok: true, ...(section ? { cuts: section.cuts } : {}), length: L, walls, openings, niches, levels, lines, stations, corners, groundY, stationY, bounds: { x0: 0, x1: L, y0: stationY - 1100, y1: high } };
 }
+
+/** MU.3: the units the length of a view of picked walls is written in: theirs when they all have the same, else '' (the drawing's). */
+export const unrolledUnits = (view, byGuid) => commonUnits((view.walls || []).map((g) => byGuid?.get(g) || ''));
 
 /** The view as a sheet draws it (res-sheets.js viewItems): lines, the station words, level lines and what was written in the view. */
 export function unrolledSheetView(U, { fmt = (mm) => String(mm), own = [], tag = null, floods = [] } = {}) {

@@ -50,11 +50,11 @@ function base(host) {
 const skipSig = (skip) => skip.size + ':' + [...skip].slice(0, 8).join(',');
 const withOwn = (c, skip) => (c.own.size ? new Set([...skip, ...c.own]) : skip);   // what BimCraft wrote is the drawn model's, never "imported"
 
-export function openedSchedules(host, { skip = new Set(), levels = [], fmtLen, fmtArea, units = '' } = {}) {
+export function openedSchedules(host, { skip = new Set(), levels = [], fmtLen, fmtArea, units = '', own = null } = {}) {   // own (MU.3): objectUnits()
   const c = base(host);
   if (!c) return null;
-  const k = skipSig(skip) + '|' + units + '|' + levels.map((l) => l.id + '=' + l.name).join(',');
-  if (!c.sched.has(k)) c.sched.set(k, importedSchedules({ model: c.model, api: c.api, mid: c.mid, unitMm: c.unitMm, levels, planM: c.planM, skip: withOwn(c, skip), fmtLen, fmtArea, qto: c.qto, areaMm2: c.areaMm2 }));
+  const k = skipSig(skip) + '|' + units + '|' + levels.map((l) => l.id + '=' + l.name).join(',') + (own?.byId.size ? '|' + [...own.byId].join(';') : '');
+  if (!c.sched.has(k)) c.sched.set(k, importedSchedules({ model: c.model, api: c.api, mid: c.mid, unitMm: c.unitMm, levels, planM: c.planM, skip: withOwn(c, skip), fmtLen, fmtArea, units, own, qto: c.qto, areaMm2: c.areaMm2 }));
   return c.sched.get(k);
 }
 

@@ -11,6 +11,7 @@
  * list's heights and types, and are deleted together. So move, drag, delete, mirror and a stack type edit need no code of their own.
  */
 import { ids } from './ifc-util.js';
+import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { readWalls, addWall, updateWall, deleteWalls, wallType, typeThickness } from './model-walls.js';
 import { readOpenings, readNiches, openingType } from './model-openings.js';
 import { cleanStackType, stepOffsets, stepBands, stepFor, offsetLine, joinStacks, TYPES_MAX } from './wall-stack.js';
@@ -152,6 +153,8 @@ export function keepStacks(w, before, hooks) {
       if (!x) {
         const r = addWall(w, { storey: P.storey, a: line.a, b: line.b, bulge: P.bulge, typeKey: s.typeKey, baseOffset: band.baseOffset,
           topLevel: follow ? P.topSpec.topLevel : '', topOffset: follow ? P.topSpec.topOffset : 0, height: band.height, extSide: P.extSide, justification: just });
+        const from = P.have.find(Boolean);
+        if (from) carryObjectUnits(w, [[from.guid, r.guid]]);   // MU.3: a new course keeps the wall's units
         marked.push([r.id, { id: P.id, type: P.type.id, k, n }]);
         changed.add(r.guid); storeys.add(P.storey);
         continue;

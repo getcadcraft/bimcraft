@@ -591,7 +591,7 @@ export class IfcPlacer {
       this.relateType(id, typeId);
       this.contain(id, opts.storey);
       this.relate(id, this.placementPset(opts));
-      for (const name of [PSETS.library, PSETS.equipment, PSETS.source]) {
+      for (const name of [PSETS.library, PSETS.equipment, PSETS.source, 'CadCraft_ObjectUnits']) {   // MU.3: a copy keeps its units
         if (!ps[name]) continue;
         const from = api.GetLine(mid, ps[name].id, false);
         const props = (from.HasProperties || []).map((h) => api.GetLine(mid, h.value, false)).filter((p) => p && p.Name && p.NominalValue !== undefined)

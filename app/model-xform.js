@@ -29,6 +29,7 @@ import { placedItems, moveItemsIn } from './model-move.js';
 import { readPointElements, setElementPointsIn, copyPointElementIn } from './family-ops.js';   // MW.1657
 import { xformStairIn } from './res-stair.js';
 import { xformRampIn } from './model-ramps.js';
+import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { xformRailingIn } from './res-railing.js';
 import { xformRoofPlaneIn } from './res-roofplane.js';
 import { xformDeviceIn, xformWallDevicesIn } from './res-elec.js';
@@ -223,6 +224,7 @@ function core(w, guids, f, { copy, gids, tag = '', storeys, sizes = false, repor
     }
   }
   if (items.length) moveItemsIn(w, items);
+  if (copy) carryObjectUnits(w, [...gids].filter(([k]) => k.startsWith(tag)).map(([k, to]) => [k.slice(tag.length), to]));   // MU.3: copies keep their units
   return copyOf;
 }
 
@@ -249,6 +251,7 @@ export function xformElements(guids, f, { copy = false, extra = null, sizes = fa
     const copyOf = core(w, guids, f, { copy, gids, storeys, sizes: scale && sizes, report: R });
     const ran = runs ? runs() : { ids: [], copies: new Map() };
     for (const [from, to] of ran.copies) copyOf.set(from, to);
+    if (copy) carryObjectUnits(w, [...ran.copies]);   // MU.3
     const { moved: scaledRooms, touched: touchedRooms } = reseed ? reseed(f) : { moved: new Set(), touched: new Set() };
     if (scale && sizes) scaleSizesIn(w, copy ? guids.map((g) => copyOf.get(g)) : guids, f.k, R);
     let extras = [];

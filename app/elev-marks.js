@@ -36,6 +36,7 @@ import { tagHead, tagStyle, tagProps, secondText } from './tag-style.js';   // M
 import { tagWords } from './anno-symbols.js';
 import { getDisplayUnits } from './model-units.js';
 import { readStairSteps, stepInView, stepsChosen } from './stair-steps.js';   // MW.601
+import { tagUnits } from './object-units.js';   // 0.13 MU.3: an element's own units
 
 export const MARKS_PSET = 'CadCraft_ViewMarks';
 export const VIEW_MARK_OF = MARK_OF;
@@ -59,6 +60,7 @@ export function markContext(w) {
   }
   let stairs = [];
   try { stairs = readStairSteps(w, levels); } catch (e) { console.error(e); }
+  tagUnits(c.ownUnits, stairs);
   return { walls: c.walls, openings: c.openings, names: c.materialNames, services, stairs };
 }
 /** What tells two marked things apart: the element, and for a stair the step too. */
@@ -132,7 +134,7 @@ export function seenElements(F, snap, ctx, { bounds = null } = {}) {
       if (F.kind === 'section' && (v.far < -1 || (F.depth > 0 && v.depth > F.depth + 1))) continue;
       const near = F.kind === 'section' ? Math.max(0, v.depth) : v.depth;
       if (!firstSeen(occ, [[v.x, v.y], [v.mid, v.y]], near, null, bounds)) continue;
-      out.push({ guid: S.guid, step: s.k, of: 'step', el: { k: s.k, n: S.n, going: S.going, rise: S.rise, tread: s.tread }, x: v.x, y: v.y, side: v.side, w: v.box[2] - v.box[0], h: v.box[3] - v.box[1], box: v.box });
+      out.push({ guid: S.guid, step: s.k, of: 'step', el: { k: s.k, n: S.n, going: S.going, rise: S.rise, tread: s.tread, ...(S.ownUnits ? { ownUnits: S.ownUnits } : {}) }, x: v.x, y: v.y, side: v.side, w: v.box[2] - v.box[0], h: v.box[3] - v.box[1], box: v.box });
     }
   }
   return out;
@@ -206,7 +208,7 @@ export function removeViewMarks(list) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- where they stand
-export const textOf = (mark, e, ctx) => (!e ? '' : e.of === 'step' ? stepText(e.el, mark, getDisplayUnits()) : markText(mark, { el: e.el, of: e.of, svc: SERVICE_OF.includes(e.of) ? e.el : null, names: ctx?.names || {} }));
+export const textOf = (mark, e, ctx) => (!e ? '' : e.of === 'step' ? stepText(e.el, mark, e.el?.ownUnits || getDisplayUnits()) : markText(mark, { el: e.el, of: e.of, svc: SERVICE_OF.includes(e.of) ? e.el : null, names: ctx?.names || {} }));
 /** The box of a mark in view mm: paper size × the view's ratio. */
 export function sizeOf(text, shape, ratio) {
   const m = markPaper(text, shape);
@@ -221,7 +223,7 @@ export const ratioOf = (view) => (view?.scale > 0 ? view.scale : 100);   // no s
 
 function headWords(e) {
   const o = e.el, unit = getDisplayUnits();
-  return tagWords(o, secondText({ width: o.width, height: o.height, sill: o.sill, mark: o.mark, typeName: o.typeName, props: o.guid ? tagProps(o.guid) : null }, tagStyle()[e.of], unit), unit);
+  return tagWords(o, secondText({ width: o.width, height: o.height, sill: o.sill, mark: o.mark, typeName: o.typeName, ownUnits: o.ownUnits, props: o.guid ? tagProps(o.guid) : null }, tagStyle()[e.of], unit), unit);
 }
 export function placeMarks(marks, seen, ctx, ratio = 100) {
   const by = new Map(seen.map((e) => [keyOfMarked(e), e])), out = [];

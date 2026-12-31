@@ -20,6 +20,7 @@ import { readFamilyElements } from './family-ops.js';
 import { familyFor } from './family-model.js';
 import { readWalls } from './model-walls.js';
 import { hiddenFor } from './design-options.js';
+import { objectUnits, lenFor, unitKey, unitOfMark } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const MODEL_COLS = {
   doors: { material: 'Material' },
@@ -48,6 +49,8 @@ export function furnitureSchedule(ed, { t, fmtLen, unit = '', levels = [], shape
   for (const cls of FURNITURE_CLASSES) for (const id of safe(() => [...idsOf(ed.api, ed.mid, cls, true)], [])) if (!family.has(id)) found.add(id);
   const hidden = safe(() => hiddenFor(w, {}, {}), new Set());   // design options that are not the primary one are left out, as in every schedule
   const list = [...found].filter((id) => !hidden.has(guid(id)));
+  // 0.13 MU.3: a piece's sizes are written in its own units; pieces in different units are on different rows
+  const own = safe(() => objectUnits(w), null), drawing = unitOfMark(unit), lenOf = lenFor(own, drawing, fmtLen);
   const storeyOf = safe(() => w.storeyOf(), new Map());
   const typeName = new Map();
   if (list.some((id) => !family.has(id))) {
@@ -75,21 +78,21 @@ export function furnitureSchedule(ed, { t, fmtLen, unit = '', levels = [], shape
       w: size('Size.Width', 'w'), d: size('Size.Depth', 'd'), h: size('Size.Height', 'h'),
       material: c?.mat?.text || '',
     };
-    const key = JSON.stringify([row.name, row.type, row.storey, ...[row.w, row.d, row.h].map((v) => (v === null ? null : Math.round(v * 10))), row.material]);
+    const key = JSON.stringify([row.name, row.type, row.storey, ...[row.w, row.d, row.h].map((v) => (v === null ? null : Math.round(v * 10))), row.material, unitKey(own, drawing, id)]);
     if (!groups.has(key)) groups.set(key, { ...row, ids: [] });
     groups.get(key).ids.push(id);
   }
   const by = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
   const rows = [...groups.values()].sort((a, b) => by(a.name, b.name) || by(a.type, b.type) || levelIx(a.storey) - levelIx(b.storey) || (a.w || 0) - (b.w || 0));
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
-  const L = (mm) => (mm === null ? '' : fmtLen(mm));
+  const L = (mm, ids) => (mm === null ? '' : lenOf(ids)(mm));
   const col = (id, kind = 'text', num = null, role = null, sum = true) => ({ id, kind, num, role, sum });
   const count = rows.reduce((s, r) => s + r.ids.length, 0);
   return {
     title: t('model.sch.furniture'),
     head: [t('sched.furn.name'), t('model.ot.type'), t('model.level'), H(t('model.ot.width')), H(t('sched.furn.depth')), H(t('model.ot.height')), t('sched.col.material'), t('model.sch.count.h')],
     colSpecs: [col('name'), col('type', 'text', null, 'type'), col('level', 'text', null, 'level'), col('width', 'length', 0, null, false), col('depth', 'length', 1, null, false), col('height', 'length', 2, null, false), col('material'), col('count', 'count', 3)],
-    rows: rows.map((r) => [r.name, r.type, levelName(r.storey), L(r.w), L(r.d), L(r.h), r.material, String(r.ids.length)]),
+    rows: rows.map((r) => [r.name, r.type, levelName(r.storey), L(r.w, r.ids), L(r.d, r.ids), L(r.h, r.ids), r.material, String(r.ids.length)]),
     nums: rows.map((r) => [r.w ?? 0, r.d ?? 0, r.h ?? 0, r.ids.length]),
     total: [t('model.sch.total'), '', '', '', '', '', '', String(count)],
     ids: rows.map((r) => r.ids),
@@ -106,6 +109,7 @@ export function withModelColumns(all, ed, { t, fmtLen, unit = '' }) {
   const cells = safe(() => readCells(ed, [...guidOf.values()]), new Map());
   const col = (id) => ({ id, kind: 'text', num: null, role: null, sum: true });
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
+  const lenOf = lenFor(safe(() => objectUnits(new ModelWriter(ed.W, ed.api, ed.mid)), null), unitOfMark(unit), fmtLen);   // 0.13 MU.3
   for (const k of kinds) {
     const sc = all[k];
     const of = (i) => listOf(sc, i).map((id) => cells.get(guidOf.get(id))).filter(Boolean);
@@ -121,7 +125,7 @@ export function withModelColumns(all, ed, { t, fmtLen, unit = '' }) {
       for (const [id, find, label] of [['width', 'Size.Width', t('model.ot.width')], ['depth', 'Size.Depth', t('sched.furn.depth')]]) {
         specs[head.length] = col(id);
         head.push(H(label));
-        rows.forEach((r, i) => r.push(one(of(i).map((c) => { const s = c.size[find]; return s && s.mm !== null ? fmtLen(s.mm) : ''; }), t)));
+        rows.forEach((r, i) => { const f = lenOf(listOf(sc, i)); r.push(one(of(i).map((c) => { const s = c.size[find]; return s && s.mm !== null ? f(s.mm) : ''; }), t)); });
       }
       note = [note, t('sched.model.structnote')].filter(Boolean).join(' ');
     } else {

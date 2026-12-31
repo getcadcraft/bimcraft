@@ -32,6 +32,7 @@ import { readModelStandard, saveModelStandard, readDesignFall, saveDesignFall, o
 import { canChangeMaterial, hasDesignFall, canBeIndirect } from './mep/connections.js';   // MW.1240
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
+import { unitFmt, lenFor, unitKey } from './object-units.js';   // 0.13 MU.3: units per object
 import { flexMax, saveFlexMax } from './mep/flex.js';
 import { el } from './ui-util.js';
 import { withSlope, withEndHeights, endHeights } from './mep/slope.js';   // MW.327: a fall on any run
@@ -631,6 +632,7 @@ export function mountMep(modelUi) {
   const runOfKey = (key) => { const k = A.kb(); return R.runs.find((r) => r.parts.some((p) => k + p === key)) || null; };
   const partKeys = (guid) => () => { read(); const r = R.runs.find((x) => x.guid === guid); return r ? r.parts.map((p) => A.kb() + p) : []; };
   function props(items, kit) {
+    const F = kit.len || L;   // 0.13 MU.3: the picked element's own units
     if (items.length !== 1) return null;
     const r = R.runs.find((x) => x.guid === items[0].guid);
     if (!r) return null;
@@ -685,11 +687,11 @@ export function mountMep(modelUi) {
     // height: the whole run up or down (its first point's height)
     const z0 = r.points[0][2];
     kit.field(t('mep.z'), kit.lenInput(z0, 'data-mp-mepz', (mm) => run({ points: r.points.map((q) => [q[0], q[1], q[2] + (mm - z0)]) }), { any: true }));
-    kit.rows.push(el('dt', {}, t('mep.length')), el('dd', { 'data-mp-meplen': '' }, L(runLength(r)) + ' · ' + t('mep.parts', { n: r.parts.length })));
+    kit.rows.push(el('dt', {}, t('mep.length')), el('dd', { 'data-mp-meplen': '' }, F(runLength(r)) + ' · ' + t('mep.parts', { n: r.parts.length })));
     if (r.kind === 'duct' && r.flex) {   // the longest flexible duct this model allows (mep/flex.js): said here and in Check connections
       const max = flexMax(W());
       kit.field(t('mep.flexmax'), kit.lenInput(max, 'data-mp-mepflexmax', (mm) => commit(saveFlexMax(mm), { ...meta, label: t('mep.flexmax') }), { allowZero: true }));
-      if (max > 0 && runLength(r) > max + 0.5) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', role: 'alert', 'data-mp-mepflexlong': '' }, t('mep.flexlong', { len: L(runLength(r)), max: L(max) })));
+      if (max > 0 && runLength(r) > max + 0.5) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', role: 'alert', 'data-mp-mepflexlong': '' }, t('mep.flexlong', { len: F(runLength(r)), max: F(max) })));
       else kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t('mep.flexmax.basis')));
     }
     if (r.kind === 'pipe' && r.system !== 'san' && r.flow >= 0) {
@@ -717,7 +719,7 @@ export function mountMep(modelUi) {
         commit(replaceValve(r.guid, i, vv.kind, vv.fam), { ...meta, label: t('mep.valve.replace') });
         A.host.status(fit2 && !fit2.ok ? t('mep.oem.warn.size', { name: fam2.name, have: fit2.nominal || fit2.have, want: sizeLabel(r.sec) }) : t('mep.valve.replaced', { from: valveName(v), to: valveName(vv) }), !!(fit2 && !fit2.ok));
       });
-      kit.field(t('mep.valve.at', { kind: valveName(v), at: L(v.s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelvalve', () => commit(removeValve(r.guid, i), meta)), repl);
+      kit.field(t('mep.valve.at', { kind: valveName(v), at: F(v.s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelvalve', () => commit(removeValve(r.guid, i), meta)), repl);
       // s-3355: slide it along the pipe (the pipe on one side gets shorter, on the other longer)
       const pos = kit.lenInput(v.s, 'data-mp-mepvalveat', (mm) => commit(moveValve(r.guid, i, mm), meta), { min: 1 });
       pos.setAttribute('aria-label', valveName(v) + ': ' + t('mep.valve.movefrom'));
@@ -753,7 +755,7 @@ export function mountMep(modelUi) {
         const ln = el('input', { type: 'text', className: 'bc-input', value: r.line, 'data-mp-mepline': '', size: 6 });
         ln.addEventListener('change', () => { const v = ln.value.trim().replace(/[^A-Za-z0-9.-]/g, '').slice(0, 20); if (v) run({ line: v }); else ln.value = r.line; });
         kit.field(t('mep.sp.line'), ln);
-        r.fieldWelds.forEach((s, i) => kit.field(t('mep.sp.weldat', { at: L(s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelweld', () => run({ fieldWelds: r.fieldWelds.filter((_, j) => j !== i) }))));
+        r.fieldWelds.forEach((s, i) => kit.field(t('mep.sp.weldat', { at: F(s) }), kit.button(t('mep.valve.del'), 'data-mp-mepdelweld', () => run({ fieldWelds: r.fieldWelds.filter((_, j) => j !== i) }))));
         let n = 0;
         try { n = readSpools(W(), [r]).length; } catch (e) { n = 0; }
         kit.field(t('mep.sp.count', { n }), kit.button(t('mep.sp.pdf'), 'data-mp-mepspoolpdf', () => spoolFiles(r, 'pdf')), kit.button(t('mep.sp.csv'), 'data-mp-mepspoolcsv', () => spoolFiles(r, 'csv')));
@@ -774,10 +776,11 @@ export function mountMep(modelUi) {
     try { sheets = sheetsFor(W(), { runs: [r.guid] }); } catch (e) { A.host.status(t(e.key || 'model.err.failed', { why: e.message }), true); return; }
     if (!sheets.length) { A.host.status(t('mep.sp.err.none'), true); return; }
     const base = String(A.host.fileName?.() || 'model').replace(/\.[^.]+$/, '') + '-' + sheets[0].id.replace(/-S\d+$/, '');
+    const F = unitFmt(A.S.data?.ownUnits?.byGuid?.get(r.guid), A.units(), L);   // MU.3: a run's sheets are in its units
     if (kind === 'pdf') {
-      const r2 = spoolPdf(sheets, { L, words: t, paper: imperial() ? 'letter' : 'a4', project: String(A.host.fileName?.() || ''), date: new Date().toISOString().slice(0, 10) });
+      const r2 = spoolPdf(sheets, { L: F, words: t, paper: imperial() ? 'letter' : 'a4', project: String(A.host.fileName?.() || ''), date: new Date().toISOString().slice(0, 10) });
       A.host.download(base + '-spools.pdf', r2.bytes, 'application/pdf');
-    } else A.host.download(base + '-spools.csv', csvOf(spoolCsvRows(sheets, { L, words: t })), 'text/csv');
+    } else A.host.download(base + '-spools.csv', csvOf(spoolCsvRows(sheets, { L: F, words: t })), 'text/csv');
   }
   function ductCut() {
     if (!A.ed()) return;
@@ -854,8 +857,20 @@ export function mountMep(modelUi) {
   }
 
   // ---- schedules ----
+  // 0.13 MU.3: pieces in different units are on rows of their own, written in theirs
+  const lenOf = (list) => lenFor(A.S.data?.ownUnits, A.units(), L)(list);
+  const splitUnits = (id) => { const u = unitKey(A.S.data?.ownUnits, A.units(), id); return u ? '|' + u : ''; };
+  function ownLengths(out) {
+    for (const kind of ['pipes', 'ducts']) {
+      const rows = R.sched?.[kind], sc = out[kind];
+      if (!rows || !sc) continue;
+      rows.forEach((x, i) => { sc.rows[i][3] = lenOf(x.ids)(x.length); });
+      sc.total[3] = lenOf(rows.flatMap((x) => x.ids))(rows.reduce((s, x) => s + x.length, 0));
+    }
+    return out;
+  }
   /** A fitting of a spec with a fittings table: whose lengths it was drawn with, and what they are. */
-  function fitNote(fit) {
+  function fitNote(fit, L) {
     if (!fit) return '';
     const n = fit.len !== null ? L(fit.len) : fit.cb2 !== undefined ? t('mep.sched.fit.tee2', { run: L(fit.c), branch: L(fit.cb), branch2: L(fit.cb2) }) : fit.cb !== null ? t('mep.sched.fit.tee', { run: L(fit.c), branch: L(fit.cb) }) : L(fit.c);
     return ' · ' + t(fit.by === 'spec' ? 'mep.sched.fit.spec' : fit.by === 'catalogue' ? 'mep.sched.fit.catalogue' : 'mep.sched.fit.run', { n });
@@ -864,7 +879,7 @@ export function mountMep(modelUi) {
     if (!A.S.on || !A.ed()) return {};
     // sg-2460/2461: the equipment schedule (every kind, the wall-hung boiler and the manifold too), also with no run drawn
     let eqRows = [];
-    try { eqRows = equipmentSchedule(W()); } catch (e) { console.error(e); }
+    try { eqRows = equipmentSchedule(W(), splitUnits); } catch (e) { console.error(e); }
     // MW.1562: three more columns once a unit states outdoor air: its two flows (each unit's) and the heat they need (all the units in the row)
     const oaRows = eqRows.some((x) => statesOutdoorAir(x.values)), oa = oaRows ? outdoorAirNow(A.host) : null, watts = new Map((oa?.rows || []).map((r) => [r.key, r.watts]));
     const flow = (v) => (v === undefined ? '' : CU.field('airflow', v, imperial()));
@@ -878,9 +893,9 @@ export function mountMep(modelUi) {
       const wr = W(), vals = eqRows.map((x) => ['heatW', 'coolW'].map((key) => [...new Set(x.ids.map((id) => readOutputs(wr, id)[key] ?? worked.get((key === 'heatW' ? 'hhw' : 'chw') + id)).filter((v) => v > 0).map((v) => String(Math.round(v))))].join(' / ')));
       if (vals.some((v) => v[0] || v[1])) { outHead = [HT('hyd.eq.heat'), HT('hyd.eq.cool')]; const at = new Map(eqRows.map((x, i) => [x, vals[i]])); outputs = (x) => at.get(x); }
     } catch (e) { console.error(e); }
-    const eqTable = eqRows.length ? { mepeq: { head: [t('mep.eq.kind'), t('mep.size'), t('mep.eq.ports'), t('mep.count'), ...oaHead, ...outHead], rows: eqRows.map((x) => [UT('mep.eq.kind.' + x.kind), L(x.w) + ' × ' + L(x.d) + ' × ' + L(x.h) + (x.kind === 'manifold' ? ' · ' + t('mep.eq.outlets', { n: x.values.outlets }) : ''), String(x.ports), String(x.n), ...oaCells(x), ...outputs(x)]), ...(oaRows ? { note: t('energy.oa.designer'), total: [t('energy.oa.total'), '', '', '', '', '', ((oa?.total || 0) / 1000).toFixed(1), ...outHead.map(() => '')] } : {}) } } : {};   // i18n-ignore: size marks
+    const eqTable = eqRows.length ? { mepeq: { head: [t('mep.eq.kind'), t('mep.size'), t('mep.eq.ports'), t('mep.count'), ...oaHead, ...outHead], rows: eqRows.map((x) => { const F = lenOf(x.ids); return [UT('mep.eq.kind.' + x.kind), F(x.w) + ' × ' + F(x.d) + ' × ' + F(x.h) + (x.kind === 'manifold' ? ' · ' + t('mep.eq.outlets', { n: x.values.outlets }) : ''), String(x.ports), String(x.n), ...oaCells(x), ...outputs(x)]; }), ...(oaRows ? { note: t('energy.oa.designer'), total: [t('energy.oa.total'), '', '', '', '', '', ((oa?.total || 0) / 1000).toFixed(1), ...outHead.map(() => '')] } : {}) } } : {};   // i18n-ignore: size marks
     if (!R.runs.length) { R.sched = { mepeq: eqRows }; return eqTable; }
-    const S = runSchedules(W()), sys = (k, s) => systemLabel(k, s);
+    const S = runSchedules(W(), splitUnits), sys = (k, s) => systemLabel(k, s);
     const len = (mm) => L(mm), area = (mm2) => imperial() ? (Math.round(mm2 / 92903.04 * 10) / 10) + ' ' + t('mep.unit.sf') : (Math.round(mm2 / 1e5) / 10) + ' m²';   // i18n-ignore: unit
     const pipes = S.pipes.sort((a, b) => (a.system + a.mat + a.cls).localeCompare(b.system + b.mat + b.cls) || (a.od - b.od));
     const ducts = S.ducts.sort((a, b) => a.system.localeCompare(b.system) || (b.w * b.h - a.w * a.h));
@@ -907,7 +922,7 @@ export function mountMep(modelUi) {
         return { head: [t('mep.system'), t('mep.material'), t('mep.size'), t('mep.length'), t('mep.pieces'), ...(water ? [HT('hyd.col.leg'), HT('hyd.col.designflow')] : [])], rows: pipes.map((x) => [sys('pipe', x.system), clsLabel(x.mat, x.cls), sizeName(x.mat, x.cls, x.size), len(x.length), String(x.n), ...more(x)]), total: ['', '', '', len(pipes.reduce((s, x) => s + x.length, 0)), String(pipes.reduce((s, x) => s + x.n, 0)), ...(water ? ['', ''] : [])] };   // i18n-ignore: size mark
       })(),
       ducts: { head: [t('mep.system'), t('mep.shape'), t('mep.size'), t('mep.length'), t('mep.surface')], rows: ducts.map((x) => [sys('duct', x.system), t('mep.shape.' + (x.flex ? 'flex' : x.shape)), sizeLabel({ kind: 'duct', round: x.shape === 'round', w: x.w, h: x.h, label: x.label }), len(x.length), area(x.area)]), total: ['', '', '', len(ducts.reduce((s, x) => s + x.length, 0)), area(ducts.reduce((s, x) => s + x.area, 0))] },
-      mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + (x.what === 'tee2' ? doubleKey('', x.system) : x.what) + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
+      mepfit: { head: [t('mep.system'), t('mep.fitting'), t('mep.size'), t('mep.count')], rows: fits.map((x) => [sys(x.kind, x.system), x.valve ? (x.what === OEM_KIND ? x.name || t('mep.oem.gone') : t('mep.valve.' + x.what)) : t('mep.fit.' + (x.what === 'tee2' ? doubleKey('', x.system) : x.what) + (x.kind === 'duct' && x.what === 'reducer' ? '.duct' : '')) + (x.angle ? ' ' + Math.round(x.angle) + '°' : '') + fitNote(x.fit, lenOf(x.ids)), x.size, String(x.n)]), total: ['', '', '', String(fits.reduce((s, x) => s + x.n, 0))] },
     };
   }
   function scheduleKeys(kind, i) {
@@ -1029,7 +1044,7 @@ export function mountMep(modelUi) {
     pick(key) { const r = runOfKey(key); return r ? { kind: 'mep', guid: r.guid, storey: r.storey, label: t(runWordKey(r)) } : null; },
     props,
     remove(items) { return removeRuns([...new Set(items.map((x) => x.guid))]); },
-    schedules,
+    schedules: () => ownLengths(schedules()),
     scheduleKeys,
     takeoffExtra,
   });

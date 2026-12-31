@@ -376,7 +376,7 @@ export function mountScheduleLayouts(modelUi, { status = () => {} } = {}) {
     const U = A.units(), fin = finishes();
     let mats = []; try { mats = readMaterials(w); } catch (e) { mats = []; }
     const byId = new Map(mats.map((m) => [m.id, m.name]));
-    return specSections(w, snap, { t: A.t, fmtLen: (mm) => fmtFine(mm, U), fmtArea: (a) => fmtArea(a, U), finishes: fin.doc || null, finishRows: fin.data?.result || null,
+    return specSections(w, snap, { t: A.t, units: U, fmtLen: (mm) => fmtFine(mm, U), fmtArea: (a) => fmtArea(a, U), finishes: fin.doc || null, finishRows: fin.data?.result || null,
       sideOf: grossSideReader(w), measure: measureCtx(snap, readMethodSetting(w).method, A.t), matName: (l) => byId.get(l?.materialId) || null });
   }
   const openSpec = () => openSpecDialog({ A, t: A.t, status, sections });

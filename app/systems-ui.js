@@ -16,6 +16,7 @@ import { readSystemsInput, readElectricalInput } from './systems-wire.js';
 import { buildSystemsTree, filterTree, treeCsvRows, csvText } from './systems-tree.js';
 import { SYSTEM_LOOK, PIPE_SYSTEMS, DUCT_SYSTEMS, systemForKey, assignToSystem } from './mep-model.js';
 import { fmtLen } from './model-units.js';
+import { objectUnits, lenFor } from './object-units.js';   // 0.13 MU.3: units per object
 import { download } from './util.js';
 import { el } from './ui-util.js';
 import { bearingsOf, saveBearings, BEARING_DEFAULT } from './mep/bearings-model.js';
@@ -61,6 +62,8 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
 
   // ---- rows (flat list for keyboard use) ----
   const L = (mm) => fmtLen(mm, A.units());
+  // 0.13 MU.3: a length of elements that all have the same units of their own is written in them, else in the drawing's
+  const lenOf = () => { const ed = A.ed(); return lenFor(ed ? objectUnits(new ModelWriter(ed.W, ed.api, ed.mid)) : null, A.units(), L); };
   function rowsOf(tree) {
     const out = [];
     for (const k of tree.kinds) {
@@ -164,7 +167,8 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
   }
   function saveCsv() {
     const tree = shown(); if (!tree) return;
-    download(csvText(treeCsvRows(tree, (mm) => L(mm))), 'systems.csv', 'text/csv');
+    const f = lenOf();
+    download(csvText(treeCsvRows(tree, (mm, ids) => f(ids)(mm))), 'systems.csv', 'text/csv');
     A.host.status(t('sysb.saved'));
   }
 
@@ -178,7 +182,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     const css = getComputedStyle(document.documentElement).getPropertyValue(d.token).trim();
     return hex.test(css) ? css.toLowerCase() : '#' + d.rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
   }
-  function row(r, i) {
+  function row(r, i, f) {
     const open = r.kids && S.open.has(r.id);
     const b = el('div', { className: 'bc-sysb-row' + (S.cur === r.id ? ' is-cur' : '') + (r.mark ? ' is-mark' : ''), role: 'treeitem', tabIndex: i === 0 && !S.cur || S.cur === r.id ? 0 : -1,
       'aria-level': String(r.level), 'aria-selected': S.cur === r.id ? 'true' : 'false', 'data-sysb-row': r.id, style: 'padding-left:' + (r.level - 1) * 14 + 'px' });
@@ -186,7 +190,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     const caret = el('span', { className: 'bc-sysb-caret', 'aria-hidden': 'true' }, r.kids ? (open ? '▾' : '▸') : '');
     caret.addEventListener('click', (e) => { e.stopPropagation(); toggle(r); });
     const sw = r.sys?.color ? el('span', { className: 'bc-sysb-sw', style: 'background:' + r.sys.color }) : null;
-    b.append(caret, ...(sw ? [sw] : []), el('span', { className: 'bc-sysb-t' }, r.text), el('span', { className: 'bc-sub bc-sysb-n' }, [r.count != null ? String(r.count) : '', r.len ? L(r.len) : ''].filter(Boolean).join(' · ')));
+    b.append(caret, ...(sw ? [sw] : []), el('span', { className: 'bc-sysb-t' }, r.text), el('span', { className: 'bc-sub bc-sysb-n' }, [r.count != null ? String(r.count) : '', r.len ? f(r.ids)(r.len) : ''].filter(Boolean).join(' · ')));
     b.addEventListener('click', () => { select(r); draw(); focusCur(); });
     b.addEventListener('dblclick', () => zoom(r));
     if (r.sys && r.sys.kind !== 'electrical') {
@@ -219,7 +223,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     const list = S.panel.querySelector('[data-sysb-list]'), tree = shown();
     S.rows = tree ? rowsOf(tree) : [];
     if (!tree || !S.rows.length) list.replaceChildren(el('p', { className: 'bc-sub', 'data-sysb-empty': '' }, t(S.filter ? 'sysb.nomatch' : 'sysb.empty')));
-    else list.replaceChildren(...S.rows.map(row));
+    else { const f = lenOf(); list.replaceChildren(...S.rows.map((r, i) => row(r, i, f))); }
     S.panel.querySelector('[data-sysb-showall]').disabled = !S.isolated;
   }
   function onKey(e) {
@@ -271,7 +275,7 @@ export function mountSystems(modelUi, { runs = () => [] } = {}) {
     btn.addEventListener('click', () => { const m = btn.closest('details'); if (m) m.open = false; read(); S.panel.hidden = false; S.sig = ''; draw(); S.panel.querySelector('[data-sysb-filter]')?.focus(); });
   }
   read();
-  const api = { state: S, tree: () => S.tree, shown, read, draw, select, zoom, isolate, showAll, rename, recolor, saveCsv, csv: () => csvText(treeCsvRows(shown() || { kinds: [] }, (mm) => L(mm))),
+  const api = { state: S, tree: () => S.tree, shown, read, draw, select, zoom, isolate, showAll, rename, recolor, saveCsv, csv: () => { const f = lenOf(); return csvText(treeCsvRows(shown() || { kinds: [] }, (mm, ids) => f(ids)(mm))); },
     /** the plan asks: does this run (its part ids) belong to the isolated set? */
     isolated: (parts) => (S.isolated ? (parts || []).some((p) => S.isolated.has(p)) : true) };
   if (typeof window !== 'undefined') window.bimcraftSystems = api;   // for tests

@@ -37,6 +37,7 @@ import { splitAt, deleteSegment, canRejoin, openingsAfter, station, wallLength }
 import { keep, followGrid, drop, renameGrid, chainOf } from './walls/hold.js';
 import { plainPair } from './wall-dim-refs.js';   // MW.542
 import { eqMixedHold, eqMixedApply, pairHold, pairAlive, plainLockFits, oneLockPerWall, renameGridRefs } from './wall-dim-holds.js';
+import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { dist2 as dist, unit2 as unit } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
 const nowall = () => Object.assign(new Error('model.err.nowall'), { key: 'model.err.nowall' });
@@ -145,6 +146,7 @@ function writeParts(w, wall, parts, cut, fresh) {
       out.push({ guid: g, ...sp });
     }
   });
+  carryObjectUnits(w, out.filter((x) => x.guid !== wall.guid).map((x) => [wall.guid, x.guid]));   // MU.3: each part keeps the wall's own units
   // doors and windows: each to the part it stands in, at its place along that part
   for (const o of ops) {
     const part = out.find((x) => o.offset >= x.s0 - 0.5 && o.offset + o.width <= x.s1 + 0.5);

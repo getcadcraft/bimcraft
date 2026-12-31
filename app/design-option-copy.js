@@ -113,7 +113,7 @@ export function duplicateOption(set, source, name) {
       const cls = classOf(id);
       if (FRAME.test(cls) || /^IfcOpeningElement$/i.test(cls)) continue;   // an opening goes with its wall or its element
       const sets = w.defs(id).map((d) => psetName(d.def));
-      const other = !sets.some((p) => p.startsWith('CadCraft_') && p !== MEMBER_PSET && p !== NUMBER_PSET);
+      const other = !sets.some((p) => p.startsWith('CadCraft_') && p !== MEMBER_PSET && p !== NUMBER_PSET && p !== 'CadCraft_ObjectUnits');   // MU.3: units do not make it ours
       if (!/^IfcAnnotation$/i.test(cls) && !ie.whyNot(id) && (other || sets.includes(PLACED_PSET))) plain.push({ guid, id, cls });
       else miss(cls);
     }

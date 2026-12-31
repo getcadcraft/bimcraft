@@ -14,6 +14,7 @@
 import { ids as idsOf } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { cleanCurtains, emptyCurtains, curtainRows, CURTAIN_FORMAT } from './quantities/curtains.js';
+import { lenFor, unitOfMark } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const CURTAIN_PSET = 'CadCraft_Curtains';
 const projectOf = (w) => { try { return idsOf(w.api, w.mid, 'IFCPROJECT')[0] ?? null; } catch (e) { return null; } };
@@ -43,25 +44,27 @@ export function saveCurtainsOp(input) {
 }
 
 const col = (id, kind = 'text', role = null, sum = true) => ({ id, kind, ...(role ? { role } : {}), ...(sum ? {} : { sum: false }) });
-export function curtainSchedule(doc, rooms, { fmtLen, t, unit = '' }) {
+export function curtainSchedule(doc, rooms, { fmtLen, t, unit = '', own = null }) {   // own (MU.3): objectUnits(), the windows' own units
   const rows = curtainRows(rooms, doc);
   if (!rows.length) return null;
   const H = (s) => (unit ? s + ' (' + unit + ')' : s);
+  const lenOf = lenFor(own, unitOfMark(unit), fmtLen);
   const label = (r) => (r.number ? r.number + ' ' : '') + (r.name || '');
   const TOTAL = t('model.sch.total');
   const out = { rows: [], vals: [], ids: [] };
   const sum = { fabric: 0, tape: 0, hooks: 0, rods: 0, blinds: 0 };
   let proj = { fabric: 0, tape: 0, hooks: 0, rods: 0, blinds: 0 };
   const line = (r, now) => {
-    const c = r.curtain, b = r.blind, marks = r.windows.map((x) => x.mark || '?').join(' + ');
-    out.rows.push([label(r.room), marks, t('cur.kind.' + r.kind), c ? fmtLen(c.rod) : '', c ? fmtLen(c.width) : '', c ? fmtLen(c.drop) : '', c ? String(c.widths) : '', c ? fmtLen(c.cut) : '',
-      c ? fmtLen(c.fabric) : '', c ? fmtLen(c.tape) : '', c ? String(c.hooks) : '', b ? fmtLen(b.width) : '', b ? fmtLen(b.drop) : '']);
+    const c = r.curtain, b = r.blind, marks = r.windows.map((x) => x.mark || '?').join(' + '), F = lenOf(r.windows.map((x) => x.id));
+    out.rows.push([label(r.room), marks, t('cur.kind.' + r.kind), c ? F(c.rod) : '', c ? F(c.width) : '', c ? F(c.drop) : '', c ? String(c.widths) : '', c ? F(c.cut) : '',
+      c ? F(c.fabric) : '', c ? F(c.tape) : '', c ? String(c.hooks) : '', b ? F(b.width) : '', b ? F(b.drop) : '']);
     out.vals.push([null, null, null, c ? c.rod : null, c ? c.width : null, c ? c.drop : null, c ? c.widths : null, c ? c.cut : null, c ? c.fabric : null, c ? c.tape : null, c ? c.hooks : null, b ? b.width : null, b ? b.drop : null]);
     out.ids.push(r.windows.map((x) => x.id));
     if (c) { now.fabric += c.fabric; now.tape += c.tape; now.hooks += c.hooks; now.rods++; } else now.blinds++;
   };
   const totalLine = (name, s, ids) => {
-    out.rows.push([name, '', t('cur.total.counts', { rods: s.rods, blinds: s.blinds }), '', '', '', '', '', fmtLen(s.fabric), fmtLen(s.tape), String(s.hooks), '', '']);
+    const F = lenOf(ids);
+    out.rows.push([name, '', t('cur.total.counts', { rods: s.rods, blinds: s.blinds }), '', '', '', '', '', F(s.fabric), F(s.tape), String(s.hooks), '', '']);
     out.vals.push(Array(13).fill(null));   // a total line: no number of it is added to the others
     out.ids.push(ids);
   };
@@ -79,7 +82,7 @@ export function curtainSchedule(doc, rooms, { fmtLen, t, unit = '' }) {
     cols: [col('room', 'text', 'room'), col('windows'), col('kind', 'text', 'type'), col('rod', 'length', null, false), col('width', 'length', null, false), col('drop', 'length', null, false), col('widths', 'count'), col('cut', 'length', null, false),
       col('fabric', 'length'), col('tape', 'length'), col('hooks', 'count'), col('blindwidth', 'length', null, false), col('blinddrop', 'length', null, false)],
     rows: out.rows, vals: out.vals, ids: out.ids,
-    total: [TOTAL, '', t('cur.total.counts', { rods: sum.rods, blinds: sum.blinds }), '', '', '', '', '', fmtLen(sum.fabric), fmtLen(sum.tape), String(sum.hooks), '', ''],
+    total: [TOTAL, '', t('cur.total.counts', { rods: sum.rods, blinds: sum.blinds }), '', '', '', '', '', lenOf(out.ids.flat())(sum.fabric), lenOf(out.ids.flat())(sum.tape), String(sum.hooks), '', ''],
     note: t('cur.rule'),
   };
 }

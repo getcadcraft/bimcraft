@@ -23,7 +23,7 @@
 import { planSheet, blankSheet, setPdf, PAPERS } from './res-sheets.js';
 import { PACK_ITEMS } from './res-takeoff-packs.js';
 import { t as tr } from './i18n.js';
-import { isMetric, unitMark } from './model-units.js';
+import { isMetric, unitMark, lenMark } from './model-units.js';
 import { unitText, mortarText, MASONRY_BASES } from './quantities/typedata.js';   // 0.10 BK.40 (bk-quantities-10): a wall type's takeoff data rides on its item
 // 0.10 BK.42 (bk-measure-10): the project's measurement method rides on the takeoff; bricks or blocks and mortar are components with quantities
 import { junctionCuts } from './quantities/junctions.js';
@@ -173,6 +173,10 @@ export function modelQuantities(d, t = tr) {
   }
   const level = (id) => { if (!by.has(id)) by.set(id, { runs: [], areas: [], counts: [] }); return by.get(id); };
   const def = (key, v) => { if (!items[key]) items[key] = v; return key; };
+  // 0.13 MU.3: a wall or foundation with units of its own is named in them, on an item of its own (d.own: GlobalId → unit)
+  const ownOf = (x) => { const u = d.own?.get(x.guid) || ''; return u !== d.units ? u : ''; };
+  const lenOf = (x) => (ownOf(x) ? (mm) => lenMark(mm, ownOf(x)) : d.fmtLen);
+  const tail = (x) => (ownOf(x) ? ':' + ownOf(x) : '');
   const ring = (poly) => [...poly, poly[0]];
   // walls by type and height: runs along their centrelines
   for (const w of d.walls || []) {
@@ -184,7 +188,7 @@ export function modelQuantities(d, t = tr) {
     // BK.42: bricks or blocks and mortar per m² of net wall face (quantities/masonry.js on 1 m²), for the two masonry components
     const ms1 = td ? masonryOf({ data: td, layers: w.assembly?.layers || [], netArea: 1e6, waste: msRule?.wastePct != null ? { pct: msRule.wastePct } : null, allowance: msRule?.allowancePct || 0 }) : null;
     const masonry = ms1 ? { units: ms1.unitsNet, wastePct: ms1.wastePct, mortar: ms1.mortar === null ? null : ms1.mortar / 1e9, unitName: t('res.to.td.units', { unit: td.unit.name }), mortarName: t('res.to.td.mortarvol', { mortar: td.mortar?.name || t('res.to.td.mortarword') }) } : null;
-    const k = def('wall:' + w.typeKey + ':' + hFt, { name: t('res.to.walls', { type: w.typeName || w.typeKey, h: d.fmtLen(w.height) }), type: 'linear', heightFt: Math.round(w.height / FT * 10000) / 10000, pack: ext, ...(td ? { typeData: { name: tdName, rate: td.rate || null, masonry } } : {}) });
+    const k = def('wall:' + w.typeKey + ':' + hFt + tail(w), { name: t('res.to.walls', { type: w.typeName || w.typeKey, h: lenOf(w)(w.height) }), type: 'linear', heightFt: Math.round(w.height / FT * 10000) / 10000, pack: ext, ...(td ? { typeData: { name: tdName, rate: td.rate || null, masonry } } : {}) });
     const c = cuts.get(w.id), junc = c && (c.face.area > 0 || c.overlap.area > 0) ? [c.face.area / (FT * FT), c.overlap.area / (FT * FT)] : null;
     // BK.11: the run carries the wall's openings (feet), so TakeoffCraft deducts them from the wall area by the same rule as the schedules
     const opens = (d.openings || []).filter((o) => o.wall === w.id && o.width > 0 && o.height > 0).map((o) => [o.width / FT, o.height / FT]);
@@ -226,16 +230,16 @@ export function modelQuantities(d, t = tr) {
     for (const p of f.geo) {
       if (p.role === 'slab') {
         const tIn = (p.z1 - p.z0) / IN;
-        lv.areas.push({ item: def('slab:' + Math.round(tIn * 100) / 100, { name: t('res.to.slab', { t: d.fmtLen(p.z1 - p.z0) }), type: 'area', heightFt: (p.z1 - p.z0) / FT, pack: 'slab.' + nearest(tIn, [4, 5, 6]) }), pts: p.outer });
+        lv.areas.push({ item: def('slab:' + Math.round(tIn * 100) / 100 + tail(f), { name: t('res.to.slab', { t: lenOf(f)(p.z1 - p.z0) }), type: 'area', heightFt: (p.z1 - p.z0) / FT, pack: 'slab.' + nearest(tIn, [4, 5, 6]) }), pts: p.outer });
         continue;
       }
       if (!p.inner || p.inner.length !== p.outer.length) continue;
       const mid = p.outer.map((q, i) => [(q[0] + p.inner[i][0]) / 2, (q[1] + p.inner[i][1]) / 2]);
       const wIn = Math.abs(polyPerimeterGap(p.outer, p.inner)) / IN, hFt = (p.z1 - p.z0) / FT;
       let k;
-      if (p.role === 'footing') k = def('footing:' + Math.round(wIn) + ':' + Math.round((p.z1 - p.z0) / IN), { name: t('res.to.footing', { w: d.fmtLen(wIn * IN), d: d.fmtLen(p.z1 - p.z0) }), type: 'linear', pack: 'footing.' + nearest(wIn, [16, 20, 24]) });
-      else if (p.role === 'stem') k = def('stem:' + Math.round(wIn) + ':' + Math.round(hFt * 100), { name: t('res.to.stem', { w: d.fmtLen(wIn * IN), h: d.fmtLen(p.z1 - p.z0) }), type: 'linear', heightFt: Math.round(hFt * 100) / 100, pack: 'stem.' + nearest(wIn, [8, 10]) + '.' + nearest(hFt, [4, 8]) });
-      else k = def('edge:' + Math.round(wIn), { name: t('res.to.edge', { w: d.fmtLen(wIn * IN) }), type: 'linear', heightFt: Math.round(hFt * 100) / 100 });
+      if (p.role === 'footing') k = def('footing:' + Math.round(wIn) + ':' + Math.round((p.z1 - p.z0) / IN) + tail(f), { name: t('res.to.footing', { w: lenOf(f)(wIn * IN), d: lenOf(f)(p.z1 - p.z0) }), type: 'linear', pack: 'footing.' + nearest(wIn, [16, 20, 24]) });
+      else if (p.role === 'stem') k = def('stem:' + Math.round(wIn) + ':' + Math.round(hFt * 100) + tail(f), { name: t('res.to.stem', { w: lenOf(f)(wIn * IN), h: lenOf(f)(p.z1 - p.z0) }), type: 'linear', heightFt: Math.round(hFt * 100) / 100, pack: 'stem.' + nearest(wIn, [8, 10]) + '.' + nearest(hFt, [4, 8]) });
+      else k = def('edge:' + Math.round(wIn) + tail(f), { name: t('res.to.edge', { w: lenOf(f)(wIn * IN) }), type: 'linear', heightFt: Math.round(hFt * 100) / 100 });
       lv.runs.push({ item: k, pts: ring(mid) });
     }
   }

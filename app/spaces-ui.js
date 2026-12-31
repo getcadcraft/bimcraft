@@ -21,6 +21,7 @@
 import { registerTagStore, previewOf } from './tag-arrange-ui.js';   // MW.1706
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, fmtArea, isMetric, lenMark, lenWhy } from './model-units.js';
+import { unitFmt, lenFor } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { loopAt } from './model-rooms.js';
 import { el } from './ui-util.js';
 import { spellable } from './spelling.js';   // MW.404: names are checked as you type, numbers and types are not
@@ -77,6 +78,8 @@ export function mountSpaces(modelUi) {
   const sketching = () => A.S.tool === 'shaft' || A.S.tool === 'vopening';
   const W = () => new ModelWriter(A.ed().W, A.ed().api, A.ed().mid);
   const L = (mm) => fmtLen(mm, A.units());
+  const ownOf = (x) => (x && A.S.data?.ownUnits?.byGuid.get(x.guid)) || '';   // 0.13 MU.3: a room's or area's own units
+  const lenOfTarget = (x) => unitFmt(ownOf(x), A.units(), L);
   const fmtVol = (mm3) => (isMetric(A.units()) ? (mm3 / 1e9).toFixed(2) + ' m³' : (mm3 / 28316846.592).toFixed(1) + ' ft³');
   const say = (k, v, err = false) => A.host.status(t(k, v), err);
   const level = () => A.S.data?.levels.find((l) => l.id === A.S.level) || null;
@@ -100,7 +103,7 @@ export function mountSpaces(modelUi) {
     const loop = target.seed && A.S.loops ? loopAt(A.S.loops.rooms, target.seed) : null;
     return loop ? loop.poly : null;
   };
-  const sizeOf = (target) => sizeText(polyOf(target), (mm) => lenMark(mm, A.units()));
+  const sizeOf = (target) => sizeText(polyOf(target), (mm) => lenMark(mm, ownOf(target) || A.units()));
   const roomAt = (p) => {
     const loop = A.S.loops && loopAt(A.S.loops.rooms, p), sp = loop ? spaces().find((s) => loopAt(A.S.loops.rooms, s.seed) === loop) || null : null;
     if (sp) return { loop, sp };
@@ -178,7 +181,7 @@ export function mountSpaces(modelUi) {
       A.commit(OP.nameRoom(hit.sp.guid, ch), meta('room', 'changed', [key]));
       if (ch.number) { R.room.number = nextNumber(ch.number); syncRows(); }
     }
-    say('room.picked', { name: [ch.number || hit.sp.number, ch.name || hit.sp.name].filter(Boolean).join(' '), area: fmtArea(hit.loop.area, A.units()), perimeter: L(hit.loop.perimeter), volume: fmtVol(hit.loop.area * h) });
+    say('room.picked', { name: [ch.number || hit.sp.number, ch.name || hit.sp.name].filter(Boolean).join(' '), area: fmtArea(hit.loop.area, A.units()), perimeter: lenOfTarget(hit.sp)(hit.loop.perimeter), volume: fmtVol(hit.loop.area * h) });
   }
   function clickLine(p, e, kind) {
     const q = at(p, e, R.chain);
@@ -525,7 +528,7 @@ export function mountSpaces(modelUi) {
   const ring = (p) => p.map((q, i) => seg(q, p[(i + 1) % p.length]));
   function tagSymbol(tag, target, scale, areaText, key, facts = null) {
     const ts = tagStyle()[tag.kind === 'room' ? 'room' : 'area'], lns = tag.kind === 'room' && ts.second ? ts.second : tag.lines;   // MW.638: the project's room tag second line, when it sets one
-    const formula = tag.kind === 'room' && String(lns).startsWith('f:') && facts ? roomFormulaText({ name: target.name, number: target.number, area: facts.area, perimeter: facts.perimeter, height: heightOf(A.S.level), props: R.roomProps?.get(target.guid) }, lns, A.units()) : '';
+    const formula = tag.kind === 'room' && String(lns).startsWith('f:') && facts ? roomFormulaText({ name: target.name, number: target.number, area: facts.area, perimeter: facts.perimeter, height: heightOf(A.S.level), props: R.roomProps?.get(target.guid), ownUnits: ownOf(target) }, lns, A.units()) : '';
     const lines = tagLines(target, { area: areaText, size: tag.kind === 'room' ? sizeOf(target) : '', second: lns, formula }), sz = tagSize(lines, tag.paper, scale || 100);
     const by = previewOf(key);   // MW.1706: tags dragged together
     const at0 = R.dragTag && R.dragTag.guid === tag.guid && R.dragTag.at ? R.dragTag.at : [target.seed[0] + tag.offset[0] + (by?.[0] || 0), target.seed[1] + tag.offset[1] + (by?.[1] || 0)];
@@ -611,7 +614,7 @@ export function mountSpaces(modelUi) {
     const h = R.hover;
     if (tool === 'room' || tool === 'tagroom') {
       const hit = h && roomAt(h);
-      if (hit) { o.walls.push(hit.loop.poly); o.hud = { p: h, text: [hit.sp ? [hit.sp.number, hit.sp.name].filter(Boolean).join(' ') : '', fmtArea(hit.loop.area, A.units()), L(hit.loop.perimeter), fmtVol(hit.loop.area * heightOf(A.S.level))].filter(Boolean).join('\n') }; }
+      if (hit) { o.walls.push(hit.loop.poly); o.hud = { p: h, text: [hit.sp ? [hit.sp.number, hit.sp.name].filter(Boolean).join(' ') : '', fmtArea(hit.loop.area, A.units()), lenOfTarget(hit.sp)(hit.loop.perimeter), fmtVol(hit.loop.area * heightOf(A.S.level))].filter(Boolean).join('\n') }; }
     } else if (tool === 'area' || tool === 'tagarea') {
       const hit = h && (tool === 'area' ? areaAt(h, R.area.scheme) : schemesHere().map((s) => areaAt(h, s)).filter((x) => x?.area)[0]);
       if (hit) { o.walls.push(hit.loop.poly); o.hud = { p: h, text: [hit.area?.name || '', fmtArea(hit.loop.area, A.units())].filter(Boolean).join('\n') }; }
@@ -776,7 +779,7 @@ export function mountSpaces(modelUi) {
         if (!list.length) return null;
         const b = list[0];
         if (b.kind === 'area') kit.rows.push(el('dt', {}, t('f.scheme')), el('dd', {}, sname(b.scheme || 'gross')));
-        kit.rows.push(el('dt', {}, t('f.length')), el('dd', { 'data-mp-blen': '' }, L(list.reduce((s, x) => s + Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]), 0))));
+        kit.rows.push(el('dt', {}, t('f.length')), el('dd', { 'data-mp-blen': '' }, (kit.len || L)(list.reduce((s, x) => s + Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]), 0))));
         if (b.wall && b.wall !== '-') kit.rows.push(el('dt', {}, t('f.follows')), el('dd', {}, t('bound.follows.' + b.face)));
         return { title: items.length > 1 ? t('bound.many', { n: items.length }) : t(b.kind === 'area' ? 'areabound' : 'separator') };
       }
@@ -792,7 +795,7 @@ export function mountSpaces(modelUi) {
           kit.field(t('f.category'), kit.select(catOptions(a.scheme), known ? a.category : '', 'data-mp-acat', (v) => run({ category: v })));
         } else kit.field(t('f.type'), txt(a.type, 'data-mp-atype', (v) => run({ type: v })));
         kit.rows.push(el('dt', {}, t('f.scheme')), el('dd', { 'data-mp-ascheme': '' }, sname(a.scheme)), el('dt', {}, t('f.area')), el('dd', { 'data-mp-aarea': '' }, a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed')),
-          el('dt', {}, t('f.perimeter')), el('dd', {}, a.enclosed ? L(a.perimeter) : ''));
+          el('dt', {}, t('f.perimeter')), el('dd', {}, a.enclosed ? (kit.len || L)(a.perimeter) : ''));
         if (!a.enclosed) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-aopen': '' }, t('area.open', { scheme: sname(a.scheme) })));
         if (!R.tags.some((x) => x.target === a.guid)) kit.field(t('f.tag'), kit.button(t('tag.addbtn'), 'data-mp-atag', () => A.commit(OP.placeTags([{ target: a.guid, paper: R.tag.paper }]), meta('tag.area', 'placed'))));
         return { title: t('area') };
@@ -855,7 +858,7 @@ export function mountSpaces(modelUi) {
       R.schedList = list;
       const sum = areaSums(list, R.schemes, (A.S.data?.levels || []).map((l) => ({ id: l.id, name: l.name })));
       const cats = list.some((a) => catsOf(a.scheme).length);   // MW.1024: the Category column only when a scheme has a list
-      const row = (a) => [sname(a.scheme), a.number, a.name, a.type, lv.get(a.storey) || '', a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed'), a.enclosed ? L(a.perimeter) : '', ...(cats ? [catsOf(a.scheme).some((c) => c.code === a.category) ? a.category : ''] : [])];
+      const row = (a) => [sname(a.scheme), a.number, a.name, a.type, lv.get(a.storey) || '', a.enclosed ? fmtArea(a.area, A.units()) : t('area.notenclosed'), a.enclosed ? lenFor(A.S.data?.ownUnits, A.units(), L)(a.id)(a.perimeter) : '', ...(cats ? [catsOf(a.scheme).some((c) => c.code === a.category) ? a.category : ''] : [])];
       const sumRow = (x) => [sname(x.scheme), '', t('sum.' + x.kind, { code: x.code, name: x.name || (x.kind === 'category' ? t('cat.none') : '') }).replace(/\s+/g, ' ').trim(), '', x.level === null ? t('sum.all') : lv.get(x.level) || '', fmtArea(x.area, A.units()), '', x.code];
       return { areas: { title: t('sched.areas'), head: [t('f.scheme'), t('f.number'), t('f.name'), t('f.type'), t('sched.level'), t('f.area'), t('f.perimeter'), ...(cats ? [t('f.category')] : [])],
         rows: [...list.map(row), ...sum.map(sumRow)],

@@ -7,14 +7,16 @@
  *
  *   CELL_COLS                              'Material', 'Size.Height', 'Size.Thickness', 'Size.Width', 'Size.Depth'
  *   readCells(ed, guids) → Map guid → { size: { col: { mm, why } }, mat: { text, why, from: 'type' | 'own', peers: [guid] } }
- *   editCells(ed, edits, { units, scope }) → { changes, same, skipped: [{ guid, column, value, reason }], ops, ask }   writes nothing
+ *   editCells(ed, edits, { units, scope, imported }) → { changes, same, skipped: [{ guid, column, value, reason }], ops, ask }   writes nothing
  *       scope: what to do with a value that belongs to a type other elements share: 'type' (all of them) | 'element' (the edited ones
- *       only); without it, `ask` = { n, what } comes back and there are no ops.
+ *       only); without it, `ask` = { n, what } comes back and there are no ops. imported (MU.3): the edits come from a spreadsheet, so a
+ *       number without a unit is in `units`, the drawing's (typed on screen it is in the element's own).
  *   runOps(ed, ops, first) → { id, ids, journal, failed: [{ guid, column, value, reason }] }   inside one ed.modelChange: one undo step
  */
 import { ModelWriter } from './model-write.js';
 import { ids, val } from './ifc-util.js';
-import { fmtLen, parseLen, getDisplayUnits } from './model-units.js';
+import { fmtLen, parseLen, getDisplayUnits, lenMark } from './model-units.js';
+import { objectUnits, unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { op, changeWall, changeWalls, changeOpening, changeDerived, saveWallAssembly } from './model-ops.js';
 import { readWalls, wallType, typeAt, typeName } from './model-walls.js';
 import { readOpenings } from './model-openings.js';
@@ -211,9 +213,16 @@ function typeMaterial(typeId, name, peers) {
   });
 }
 
-export function editCells(ed, edits, { units = getDisplayUnits(), scope = null } = {}) {
+export function editCells(ed, edits, { units = getDisplayUnits(), scope = null, imported = false } = {}) {
   const s = survey(ed, edits.map((e) => e.guid));
   const out = { changes: [], same: 0, skipped: [], ops: [], ask: null };
+  // 0.13 MU.3: a size is written in the element's own units, and read in them when typed on screen; a spreadsheet's bare number
+  // is in the drawing's (the file may be from before the element had units). Names of sizes stay in the drawing's
+  const own = objectUnits(new ModelWriter(ed.W, ed.api, ed.mid)).byGuid;
+  const unitsFor = (guid) => (imported ? units : own.get(guid) || units), fmtFor = (guid) => unitFmt(own.get(guid), units, (mm) => fmtLen(mm, units));
+  // not a change: the cell still holds the rounded figure of what is there, as the screen shows it or a table that mixes units
+  // writes it (every size marked). Only a drawing with element units writes such a table: elsewhere a marked figure is a change
+  const still = (text, guid, mm) => (imported && text === fmtLen(mm, units)) || (own.size > 0 && text === lenMark(mm, unitsFor(guid)));
   const skip = (e, reason) => out.skipped.push({ guid: e.guid, column: e.colId, value: String(e.value ?? ''), reason, name: e.name || '' });
   const change = (e, old, value) => { const c = { guid: e.guid, id: s.byGuid.get(e.guid), name: e.name || '', column: e.colId, old, value, note: '', cell: true }; out.changes.push(c); return c; };
   let asks = 0, askWhat = '';
@@ -241,11 +250,11 @@ export function editCells(ed, edits, { units = getDisplayUnits(), scope = null }
   const byElement = new Map(), thickened = new Map();
   for (const { e, id } of sizes) {
     const cell = sizesOf(s, e.guid, id)[e.colId], text = String(e.value ?? '').trim();
-    const now = cell && cell.mm !== null ? fmtLen(cell.mm, units) : '';
-    if (text === now) { out.same++; continue; }
+    const now = cell && cell.mm !== null ? fmtFor(e.guid)(cell.mm) : '';
+    if (text === now || (now && still(text, e.guid, cell.mm))) { out.same++; continue; }
     if (!cell) { skip(e, 'nosize'); continue; }
     if (cell.why) { skip(e, cell.why); continue; }
-    const mm = text ? parseLen(text, units, { math: false }) : NaN;
+    const mm = text ? parseLen(text, unitsFor(e.guid), { math: false }) : NaN;
     if (!Number.isFinite(mm)) { skip(e, 'length'); continue; }
     const kind = s.kinds.get(e.guid)?.kind;
     const min = kind === 'opening' || (kind === 'wall' && e.colId === 'Size.Height') ? 100 : 10;
@@ -253,7 +262,7 @@ export function editCells(ed, edits, { units = getDisplayUnits(), scope = null }
     if (mm > MAX) { skip(e, 'big'); continue; }
     if (cell.mm !== null && Math.abs(mm - cell.mm) < 0.05) { out.same++; continue; }
     if (!byElement.has(e.guid)) byElement.set(e.guid, []);
-    byElement.get(e.guid).push({ e, mm, old: now, value: fmtLen(mm, units) });
+    byElement.get(e.guid).push({ e, mm, old: now, value: fmtFor(e.guid)(mm) });
   }
   for (const [guid, list] of byElement) {
     const { kind, x } = s.kinds.get(guid);
@@ -330,7 +339,7 @@ export function editCells(ed, edits, { units = getDisplayUnits(), scope = null }
   for (const [key, g] of shared) {
     if (g.values.size > 1) { for (const { e } of g.items) skip(e, 'conflict'); continue; }
     const b = g.build();
-    const cellsNow = () => g.items.map(({ e, old }) => change(e, old, e.colId === 'Material' ? b.material.name : fmtLen(parseLen(String(e.value).trim(), units, { math: false }), units)));
+    const cellsNow = () => g.items.map(({ e, old }) => change(e, old, e.colId === 'Material' ? b.material.name : fmtFor(e.guid)(parseLen(String(e.value).trim(), unitsFor(e.guid), { math: false }))));
     if (key.startsWith('thick|')) add(b.fn, cellsNow());
     else if (b.family !== undefined) {
       if (!sizeOfType.has(b.family)) sizeOfType.set(b.family, { values: { ...b.values }, peers: b.peers, cells: [] });

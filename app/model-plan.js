@@ -249,8 +249,10 @@ export function segDist(x, y, a, b) {
  * wall, else its left face — and, when it holds doors or windows, a chain from the face's ends to each opening's edges
  * nearer the wall. → [{ a, b, text, offPx, offMm, key }] (a, b on the face; offPx / offMm how far out to draw it on screen
  * and on paper; the sign puts it on the face's side). fmt(mm) gives the text.
+ * own(a, b) (0.13 MU.3): the elements at a dimension's two ends (this wall, or one of its openings) → { units, fmt } when it
+ * is written in units of its own, else null; the dimension then carries `units`.
  */
-export function wallDims(walls, outlines, openings, fmt, { exteriorOf = () => true, from = 'outside' } = {}) {
+export function wallDims(walls, outlines, openings, fmt, { exteriorOf = () => true, from = 'outside', own = null } = {}) {
   // 0.9 D3 / spec test 9 (walls-09): `from` is the Measure from setting the Length field reads too (center | inside | outside), so the
   // two agree; each dimension carries it (`from`) and the plan names it. 'outside' = the face these dimensions always measured.
   const out = [];
@@ -272,8 +274,15 @@ export function wallDims(walls, outlines, openings, fmt, { exteriorOf = () => tr
     for (const o of mine) stops.push(Math.max(e0, o.offset), Math.min(e1, o.offset + o.width));
     stops.push(e1);
     const s = [...new Set(stops.map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
-    if (mine.length) for (let i = 0; i + 1 < s.length; i++) if (s[i + 1] - s[i] > 0.5) out.push({ a: P(s[i]), b: P(s[i + 1]), text: fmt(s[i + 1] - s[i]), offPx: side * 22, offMm: side * 5, key: w.id, wall: w.guid, from });
-    out.push({ a: P(e0), b: P(e1), text: fmt(e1 - e0), offPx: side * (mine.length ? 44 : 22), offMm: side * (mine.length ? 10 : 5), key: w.id, wall: w.guid, from, overall: true });
+    // 0.13 MU.3: what is at the two ends of a stretch: the opening it spans, else the opening that ends / starts there, else the wall
+    const ends = (a, b) => {
+      const span = mine.find((o) => o.offset <= a + 0.5 && o.offset + o.width >= b - 0.5);
+      return span ? [span, span] : [mine.find((o) => Math.abs(o.offset + o.width - a) < 0.5) || w, mine.find((o) => Math.abs(o.offset - b) < 0.5) || w];
+    };
+    // an opening here stands in this wall, so one with no units of its own counts as part of it (object-units.js endsUnits)
+    const said = (mm, pair) => { const x = own?.(...pair.map((e) => (e === w ? e : { ...e, wallUnits: w.ownUnits }))); return x ? { text: x.fmt(mm), units: x.units } : { text: fmt(mm) }; };
+    if (mine.length) for (let i = 0; i + 1 < s.length; i++) if (s[i + 1] - s[i] > 0.5) out.push({ a: P(s[i]), b: P(s[i + 1]), ...said(s[i + 1] - s[i], ends(s[i], s[i + 1])), offPx: side * 22, offMm: side * 5, key: w.id, wall: w.guid, from });
+    out.push({ a: P(e0), b: P(e1), ...said(e1 - e0, [w, w]), offPx: side * (mine.length ? 44 : 22), offMm: side * (mine.length ? 10 : 5), key: w.id, wall: w.guid, from, overall: true });
   }
   return out;
 }

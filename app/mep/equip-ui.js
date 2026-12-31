@@ -363,6 +363,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null, fmtSlope = nul
 
   // ---- Properties ----
   function props(items, kit) {
+    const F = kit.len || L;   // 0.13 MU.3: the picked element's own units
     if (items.length !== 1) return null;
     const e = Q.eqs.find((x) => x.guid === items[0].guid);
     if (!e) return null;
@@ -407,7 +408,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null, fmtSlope = nul
     weightFields(e, kit, run);
     for (const q of e.ports) {
       const open = Q.free.has(e.id + '#' + q.name);
-      const size = e.kind === 'oem' ? (q.nominal || (q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h))) : q.kind === 'pipe' && (q.system === 'refl' || q.system === 'refg') && ACR_MM[q.nominal] ? 'Ø' + ACR_MM[q.nominal] + ' (' + q.nominal + '")' : q.kind === 'pipe' ? (A.units() === 'mm' ? 'DN' + (STEEL[q.nominal]?.[3] ?? '') : q.nominal + '"') : q.shape === 'round' ? 'Ø' + L(q.size) : L(q.size) + ' × ' + L(q.h);   // i18n-ignore: size marks (0.8 SU.888 sx-mep: + the ACR mark)
+      const size = e.kind === 'oem' ? (q.nominal || (q.shape === 'round' ? 'Ø' + F(q.size) : F(q.size) + ' × ' + F(q.h))) : q.kind === 'pipe' && (q.system === 'refl' || q.system === 'refg') && ACR_MM[q.nominal] ? 'Ø' + ACR_MM[q.nominal] + ' (' + q.nominal + '")' : q.kind === 'pipe' ? (A.units() === 'mm' ? 'DN' + (STEEL[q.nominal]?.[3] ?? '') : q.nominal + '"') : q.shape === 'round' ? 'Ø' + F(q.size) : F(q.size) + ' × ' + F(q.h);   // i18n-ignore: size marks (0.8 SU.888 sx-mep: + the ACR mark)
       kit.rows.push(el('dt', {}, portName(q.name)), el('dd', { className: open ? 'bc-input-err' : 'bc-muted', 'data-mp-eqport': q.name },
         t(open ? 'mep.eq.port.open' : 'mep.eq.port.joined', { size, sys: systemLabel(q.kind, q.system), dir: t('mep.eq.dir.' + q.direction) })));
       // FX.1078: the connection point may name the pipe a run started on it is made of (optional; else the system's usual material)
@@ -415,7 +416,7 @@ export function mountEquipment(modelUi, { underfloor: UFH = null, fmtSlope = nul
     }
     kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, t(e.kind === 'oem' ? 'mep.oem.asplaced' : 'mep.eq.generic')));
     const pi = e.kind !== 'oem' ? EQUIPMENT[e.kind].info?.(e.values) : null;   // FX.614: chillers and the heat pump say their typical input and the clearances to keep
-    if (pi) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-eqplant': '' }, t('mep.eq.plantinfo', { input: pi.inputKw, sides: L(pi.clear.sides), ends: L(pi.clear.ends), top: L(pi.clear.top) })));
+    if (pi) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub', 'data-mp-eqplant': '' }, t('mep.eq.plantinfo', { input: pi.inputKw, sides: F(pi.clear.sides), ends: F(pi.clear.ends), top: F(pi.clear.top) })));
     if (e.kind === 'manifold') { zoneRows(e, kit, meta); UFH?.manifoldRows(e, kit, meta); }   // FX.889: underfloor heating (mep/ufh-ui.js)
     replaceRows(e, kit, meta);
     return { title: (e.tag ? e.tag + ' ' : '') + kindName(e.kind) };

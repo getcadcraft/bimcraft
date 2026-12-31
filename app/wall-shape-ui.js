@@ -73,7 +73,7 @@ export function mountWallShape(modelUi) {
   /** model-ui.js propsBlock calls this for ONE picked drawn wall, after its own rows (kit: rows, field, el, …). */
   function wallProps(w0, kit) {
     const wall = (A.S.data?.walls || []).find((x) => x.guid === w0.guid) || w0;
-    const rows = kit.rows;
+    const rows = kit.rows, F = kit.len || L, U = kit.units || A.units();   // 0.13 MU.3: the wall's own units
     const field = (label, ...kids) => rows.push(el('dt', {}, label), el('dd', {}, ...kids));
     rows.push(el('dt', { className: 'bc-mp-wide', 'data-wshape': '' }, el('strong', {}, t('title'))), el('dd', { className: 'bc-mp-wide' }));
     const sh = readShape(wall), w = writer(), choices = w ? safe(() => attachChoices(w, wall), []) : [];
@@ -97,20 +97,20 @@ export function mountWallShape(modelUi) {
     sl.hidden = kind === 'none'; sr.hidden = kind !== 'double';
     // profile
     const pb = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-profile': '' }, t(sh.profile ? 'profile.edit' : 'profile.add'));
-    pb.addEventListener('click', () => profileDialog(wall, sh));
+    pb.addEventListener('click', () => profileDialog(wall, sh, F, U));
     field(t('profile'), pb, sh.profile ? el('span', { className: 'bc-sub' }, ' ' + t('profile.set')) : null);
     // MW.516: the underside follows the ground (stepped), kept right when the ground changes
     {
       const imperial = ['ftin', 'ft', 'in'].includes(A.units()), st = w ? safe(() => readBaseOnGround(w, wall), { onGround: false, step: GROUND_STEP }) : { onGround: false, step: GROUND_STEP };
       const stepMm = st.onGround ? st.step : (imperial ? 8 * 25.4 : GROUND_STEP);
-      const cb = el('input', { type: 'checkbox', checked: st.onGround, 'data-ws-onground': '' }), si = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: L(stepMm), 'data-ws-groundstep': '' });
-      const go = () => { const mm = parseLen(si.value, A.units()); if (!Number.isFinite(mm) || mm < 20) { A.host.status(t('err.step'), true); si.value = L(stepMm); return; } run(setWallBaseOnGround(wall.guid, { onGround: cb.checked, step: mm })); };
+      const cb = el('input', { type: 'checkbox', checked: st.onGround, 'data-ws-onground': '' }), si = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: F(stepMm), 'data-ws-groundstep': '' });
+      const go = () => { const mm = parseLen(si.value, U); if (!Number.isFinite(mm) || mm < 20) { A.host.status(t('err.step'), true); si.value = F(stepMm); return; } run(setWallBaseOnGround(wall.guid, { onGround: cb.checked, step: mm })); };
       cb.addEventListener('change', go); si.addEventListener('change', () => { if (cb.checked) go(); });
       field(t('onground'), cb, ' ', el('span', { className: 'bc-sub' }, t('onground.step') + ' '), si);
     }
     // openings
     const mine = openings().filter((o) => o.wallGuid === wall.guid);
-    const list = el('ul', { className: 'bc-ws-openings', 'data-ws-openings': '' }, ...mine.map((o) => openingRow(wall, o)));
+    const list = el('ul', { className: 'bc-ws-openings', 'data-ws-openings': '' }, ...mine.map((o) => openingRow(wall, o, F, U)));
     const add = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-addopen': '' }, t('opening.add'));
     add.addEventListener('click', () => {
       const height = Math.min(2100, wall.height - 50), [s0, s1] = clearRun(A.S.data?.walls || [], wall, { sill: wall.baseOffset, height });
@@ -119,28 +119,28 @@ export function mountWallShape(modelUi) {
     });
     rows.push(el('dt', { className: 'bc-mp-wide' }, t('openings')), el('dd', { className: 'bc-mp-wide' }, list, add));
   }
-  const extraCtx = () => ({ t, units: () => A.units(), run, say: (m, bad = false) => A.host.status(m, bad), change: (guid, kind) => window.bimcraftOpeningChange?.run(kind, guid) });
-  function openingRow(wall, o) {
+  const extraCtx = (fmt, units) => ({ t, units: () => units, fmt, run, say: (m, bad = false) => A.host.status(m, bad), change: (guid, kind) => window.bimcraftOpeningChange?.run(kind, guid) });
+  function openingRow(wall, o, F, U) {
     // MW.1653: repeated from the host wall: shown, not edited here
-    if (o.from) return el('li', { 'data-ws-opening': o.guid, 'data-ws-derived': '' }, t('opening.offset') + ' ' + L(o.offset) + ', ' + t('opening.width') + ' ' + L(o.width) + ', ' + t('opening.sill') + ' ' + L(o.sill) + ', ' + t('opening.height') + ' ' + L(o.height), el('div', { className: 'bc-muted' }, A.t('hostwall.opening')));
+    if (o.from) return el('li', { 'data-ws-opening': o.guid, 'data-ws-derived': '' }, t('opening.offset') + ' ' + F(o.offset) + ', ' + t('opening.width') + ' ' + F(o.width) + ', ' + t('opening.sill') + ' ' + F(o.sill) + ', ' + t('opening.height') + ' ' + F(o.height), el('div', { className: 'bc-muted' }, A.t('hostwall.opening')));
     const inp = (attr, v, key) => {
-      const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: L(v), [attr]: '', 'aria-label': t('opening.' + key) });
-      i.addEventListener('change', () => { const mm = parseLen(i.value, A.units()); if (!Number.isFinite(mm)) { A.host.status(lenWhy(A.t), true); i.value = i.defaultValue; return; } run(changeWallOpening(o.guid, { [key]: mm })); });
+      const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 6, value: F(v), [attr]: '', 'aria-label': t('opening.' + key) });
+      i.addEventListener('change', () => { const mm = parseLen(i.value, U); if (!Number.isFinite(mm)) { A.host.status(lenWhy(A.t), true); i.value = i.defaultValue; return; } run(changeWallOpening(o.guid, { [key]: mm })); });
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
       return el('label', { className: 'bc-mb-field' }, t('opening.' + key) + ' ', i);
     };
     const rm = el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', 'data-ws-rmopen': '' }, t('opening.remove'));
     rm.addEventListener('click', () => run(removeWallOpenings([o.guid])));
     return el('li', { 'data-ws-opening': o.guid }, inp('data-ws-ooff', o.offset, 'offset'), ' ', inp('data-ws-ow', o.width, 'width'), ' ', inp('data-ws-osill', o.sill, 'sill'), ' ', inp('data-ws-oh', o.height, 'height'), ' ', rm,
-      el('div', { className: 'bc-ws-extras', 'data-oh-extras': '' }, ...openingFields(extraCtx(), wall, o)));
+      el('div', { className: 'bc-ws-extras', 'data-oh-extras': '' }, ...openingFields(extraCtx(F, U), wall, o)));
   }
-  function profileDialog(wall, sh) {
+  function profileDialog(wall, sh, F, U) {
     const lines = { top: sh.profile?.top || [[0, wall.height], [wall.len, wall.height]], bottom: sh.profile?.bottom || null };
     const table = (key) => {
       const body = el('tbody', {});
       const addRow = (s, z) => {
-        const tr = el('tr', { 'data-ws-prow': key }, el('td', {}, el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: L(s), 'data-ws-ps': '', 'aria-label': t('profile.along') })),
-          el('td', {}, el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: L(z), 'data-ws-pz': '', 'aria-label': t('profile.height') })),
+        const tr = el('tr', { 'data-ws-prow': key }, el('td', {}, el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: F(s), 'data-ws-ps': '', 'aria-label': t('profile.along') })),
+          el('td', {}, el('input', { type: 'text', className: 'bc-input bc-num', size: 8, value: F(z), 'data-ws-pz': '', 'aria-label': t('profile.height') })),
           el('td', {}, el('button', { type: 'button', className: 'btn-line btn-danger btn-sm-cc', onClick: () => tr.remove() }, t('profile.rowremove'))));
         body.append(tr);
       };
@@ -155,7 +155,7 @@ export function mountWallShape(modelUi) {
     const read = (dlg, key) => {
       const out = [];
       for (const tr of dlg.querySelectorAll(`[data-ws-prow="${key}"]`)) {
-        const exact = (i) => (i.dataset.shown === i.value ? Number(i.dataset.mm) : parseLen(i.value, A.units()));
+        const exact = (i) => (i.dataset.shown === i.value ? Number(i.dataset.mm) : parseLen(i.value, U));
         const s = exact(tr.querySelector('[data-ws-ps]')), z = exact(tr.querySelector('[data-ws-pz]'));
         if (!Number.isFinite(s) || !Number.isFinite(z)) return undefined;
         out.push([s, z]);
@@ -164,7 +164,7 @@ export function mountWallShape(modelUi) {
       return out.length >= 2 ? out : out.length ? undefined : null;
     };
     const say = el('p', { role: 'status', 'data-ws-psay': '' });
-    const dlg = el('dialog', { className: 'bc-dialog bc-dialog-wide', 'aria-label': t('profile'), 'data-ws-pdialog': '' }, el('h2', {}, t('profile')), el('p', {}, t('profile.lede', { len: L(wall.len) })), ...table('top'), ...table('bottom'), say);
+    const dlg = el('dialog', { className: 'bc-dialog bc-dialog-wide', 'aria-label': t('profile'), 'data-ws-pdialog': '' }, el('h2', {}, t('profile')), el('p', {}, t('profile.lede', { len: F(wall.len) })), ...table('top'), ...table('bottom'), say);
     const ok = el('button', { type: 'button', className: 'btn-plot btn-sm-cc', 'data-ws-psave': '' }, t('profile.save'));
     const reset = el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ws-preset': '' }, t('profile.reset'));
     const close = el('button', { type: 'button', className: 'btn-line btn-sm-cc', onClick: () => dlg.close() }, A.t('dimension.close'));

@@ -39,6 +39,7 @@ import { t as tr } from './i18n.js';
 import { markItems } from './elev-mark-items.js';   // MW.712
 import { annoPt, annoK } from './anno-scale-bim.js';   // 0.10 BK.10: notes on elevations and sections sized by the same rule as the plan's
 import { tagStyle, secondText, tagProps, tagHead } from './tag-style.js';
+import { lenMark } from './display-units.js';   // 0.13 MU.3: an element's own units
 import { fillTagFields, tagWords } from './anno-symbols.js';   // MW.748   // MW.47: the project's door and window tag shapes and second line
 import { dot2 as dot } from './geom-vec.js';   // shared helpers (0.11 PERF.74; tools/perf/util-copies.mjs)
 
@@ -71,7 +72,7 @@ export function interiorView(elements, room, side, { height = 2438.4, past = 50,
 export function openingTag(o, x, y, ctx) {
   const all = ctx.style || tagStyle(), st = o.kind === 'door' ? all.door : all.window;
   const note = { t: 'tag', x, y, s: o.mark, shape: st.shape, of: o.kind };   // of: MW.222, the symbol legend
-  const s2 = secondText({ width: o.width, height: o.height, sill: o.sill ?? o.z0, mark: o.mark, typeName: o.typeName, props: o.props || (o.guid ? tagProps(o.guid) : null) }, st, ctx.unit || 'mm');
+  const s2 = secondText({ width: o.width, height: o.height, sill: o.sill ?? o.z0, mark: o.mark, typeName: o.typeName, ownUnits: o.ownUnits, props: o.props || (o.guid ? tagProps(o.guid) : null) }, st, ctx.unit || 'mm');
   if (s2) note.s2 = s2;
   const head = ctx.heads ? ctx.heads[o.kind] : st.head ? tagHead(o.kind) : null;   // MW.748: your own tag head
   if (head) note.head = fillTagFields(head, tagWords(o, s2, ctx.unit || 'mm'));
@@ -88,8 +89,10 @@ export function viewNotes(view, ctx = {}) {
   const base = ctx.base || 0;
   if (ctx.kind === 'interior') {
     const f = view.frame;
-    if (f && f.x1 - f.x0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x1, f.y0], off: -8, text: fmt(f.x1 - f.x0) });
-    if (f && f.y1 - f.y0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x0, f.y1], off: 8, text: fmt(f.y1 - f.y0) });
+    // 0.13 MU.3: a room with units of its own (ctx.roomUnits) says its elevation's width and height in them
+    const room = ctx.roomUnits && ctx.roomUnits !== ctx.unit ? (mm) => lenMark(mm, ctx.roomUnits) : fmt;
+    if (f && f.x1 - f.x0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x1, f.y0], off: -8, text: room(f.x1 - f.x0) });
+    if (f && f.y1 - f.y0 > 1) out.push({ t: 'dim', a: [f.x0, f.y0], b: [f.x0, f.y1], off: 8, text: room(f.y1 - f.y0) });
     const inRange = (p, past = 1) => { const d = dot(p, dir); return d >= (ctx.d0 ?? view.d0) - 1 && d <= (ctx.d1 ?? view.d1) + past; };
     for (const o of ctx.openings || []) {
       // a door or window in the wall it looks at (its centre line lies inside that wall: up to a wall's thickness past its face)
@@ -142,7 +145,7 @@ export function openingFacts(openings, walls, geom) {
     if (!w) continue;
     const g = geom(w), s = o.offset + o.width / 2, at = g.at(s, 0), n = g.normal(s);
     const ext = w.extSide === 'right' ? -1 : 1;   // the wall's outside: its left (+n) or its right
-    out.push({ guid: o.guid, width: o.width, height: o.height, typeName: o.typeName || '', mark: o.mark, kind: o.kind, at, z0: o.sill, z1: o.sill + o.height, face: [n[0] * ext, n[1] * ext], storey: w.storey, wall: w.guid, base: w.baseOffset || 0 });
+    out.push({ guid: o.guid, width: o.width, height: o.height, typeName: o.typeName || '', mark: o.mark, kind: o.kind, at, z0: o.sill, z1: o.sill + o.height, face: [n[0] * ext, n[1] * ext], storey: w.storey, wall: w.guid, base: w.baseOffset || 0, ...(o.ownUnits ? { ownUnits: o.ownUnits } : {}) });
   }
   return out;
 }

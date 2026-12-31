@@ -37,6 +37,7 @@ import { markMade } from './design-options.js';   // MW.286
 import { peersOf } from './design-option-read.js';
 import { t as tr } from './i18n.js';
 import { readReportAs } from './report-as-core.js';   // 0.9 D8.12-C
+import { objectUnits, tagUnits, writeObjectUnits, carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { readRoofWindows, removeRoofWindowsIn } from './roof-window.js';   // 0.14 MW.221: they are windows in the schedules
 import { syncResidential } from './res-follow.js';   // 0.5 part 4 track RC: wall framing follows its doors and windows
 import { holdPlan } from './wall-tools.js';   // 0.9 WT.3 / WT.7: the Hold block (locks) after a wall change
@@ -260,6 +261,7 @@ export function copyLevel({ from, to, newLevel: spec = null }) {
       for (const x of walls) if ((x.shape || wo.some((o) => o.wallGuid === x.guid)) && hooks.copy(w, x, map.get(x.guid), { guidFor: (k) => fresh(w, 'wo:' + k)[0], attach, openings: wo })) touched.push(map.get(x.guid));
       if (touched.length) regenWalls(w, dst, touched);
     }
+    carryObjectUnits(w, [...keep].map(([src0, [g]]) => [src0, g]));   // 0.13 MU.3: the copies keep the elements' own units
     const ids = [...made.values()];
     return { id: ids[ids.length - 1], ids, made, counts: { walls: walls.length, openings, floors, ceilings } };
   });
@@ -594,8 +596,18 @@ export function snapshotModel(ed) {
   let reported = null;
   try { reported = readReportAs(ed.api, ed.mid); } catch (e) { reported = null; }   // 0.9 D8.12-C: elements reported as another class
   for (const h of wallShapeHooks()?.openings?.(w, walls) || []) { const x = walls.find((q) => q.id === h.wall); if (x) (x.holes ||= []).push(h); }   // MW.266: the holes with no door or window, on their wall
-  return { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), roofWindows: readRoofWindows(w), curtainOpenings: curtainOpeningsOf(w), niches: readNiches(w, null, walls), site: siteOf(ed.api, ed.mid), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
+  const snap = { levels: readLevels(w), walls, openings: readOpenings(w, null, walls), roofWindows: readRoofWindows(w), curtainOpenings: curtainOpeningsOf(w), niches: readNiches(w, null, walls), site: siteOf(ed.api, ed.mid), derived: readDerived(w), unitMm: w.unitMm, v4: w.v4, reported };
+  // 0.13 MU.3: the elements with units of their own say so (el.ownUnits), for Properties, the schedules, tags and dimensions
+  snap.ownUnits = objectUnits(w);
+  const d = snap.derived || {};
+  tagUnits(snap.ownUnits, snap.walls, ...snap.walls.map((x) => x.holes), snap.openings, snap.roofWindows, snap.curtainOpenings, snap.niches, d.spaces, d.floors, d.ceilings, d.roofs);
+  return snap;
 }
+/** 0.13 MU.3: give these elements (by GlobalId) units of their own; '' = the drawing's units again. One undo step. */
+export const setObjectUnits = (guids, units) => op((w) => {
+  const r = writeObjectUnits(w, guids, units);
+  return { id: r.ids[0] ?? null, ids: r.ids, made: new Map() };
+});
 /** MW.1475: the doors and windows standing in curtain panes, for the schedules (they are in no wall). */
 function curtainOpeningsOf(w) { try { return readCurtainOpenings(w); } catch (e) { console.error(e); return []; } }
 /** The rooms and building outlines of a level, from its walls now (the plan's labels and the tools' hover). */

@@ -9,6 +9,7 @@ import { readFalls, setFalls, fallsOf } from './floor-falls-model.js';
 import { checkHeights, edgeSlopeCorners, edgeSlopeArrow, HEIGHTS_EDGE, HEIGHTS_EDGE_IMPERIAL, MAX_POINTS } from './floor-falls.js';
 import { FALLS_DEFAULTS, FALLS_IMPERIAL, FALL_RANGE, LEAST_RANGE, MAX_DRAINS, drainOnFloor, parseFall, ratioText, percentText } from './floor-falls.js';
 import { isMetric } from './display-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 
 const shapeOf = (f) => JSON.stringify([f.points, f.openings.map((o) => o.points)]);
@@ -27,7 +28,7 @@ export function fallsPart({ R, api, W, L, hint }) {
 
   /** A height of the finish: in millimeters a slope gives halves and the like (22.5), which L would round off. */
   const H = (mm) => (api().units() === 'mm' && Math.abs(mm - Math.round(mm)) > 0.05 ? String(Number(mm.toFixed(1))) : L(mm));
-  const exact = (inp, mm) => { inp.value = inp.defaultValue = H(mm); return inp; };
+  const exact = (inp, mm, units) => { inp.value = inp.defaultValue = unitFmt(units, api().units(), H)(mm); return inp; };   // MU.3: a floor in units of its own shows what its box reads
 
   function read() {
     R.falls = [];
@@ -187,7 +188,8 @@ export function fallsPart({ R, api, W, L, hint }) {
       if (!f || f.storey !== A.S.level) continue;
       const key = A.kb() + f.id, thin = [], lines = [], m = fallsOf(f, x.falls);
       if (x.falls.mode === 'heights') {
-        const mark = (at, h, dx, dy) => (sc.rooms ||= []).push({ key, label: [H(h)], at: [at[0] + dx, at[1] + dy] });
+        const F = unitFmt(A.S.data?.ownUnits?.byGuid.get(f.guid), A.units(), H);   // MU.3: in the floor's own units
+        const mark = (at, h, dx, dy) => (sc.rooms ||= []).push({ key, label: [F(h)], at: [at[0] + dx, at[1] + dy] });
         for (const q of x.falls.points || []) {
           const [cx, cy] = q.p, r = 50;
           for (let i = 0; i < 16; i++) { const p = (k) => [cx + r * Math.cos(k * Math.PI / 8), cy + r * Math.sin(k * Math.PI / 8)]; seg(lines, p(i), p(i + 1)); }
@@ -228,6 +230,7 @@ export function fallsPart({ R, api, W, L, hint }) {
   }
 
   function heightsProps(f, x, kit) {
+    const F = kit.len || L;   // 0.13 MU.3: the floor's own units
     const A = api(), base = hBase(f.guid), falls = x;
     const put = (ch) => commitH(f.guid, { ...base, ...ch });
     const numbered = (kind, n) => t(kind === 'p' ? 'heights.point.n' : 'heights.corner.n', { n: n + 1 });
@@ -257,10 +260,10 @@ export function fallsPart({ R, api, W, L, hint }) {
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-hslope-note': '' },
       sl ? t('heights.slope.set', { fall: ratioText(sl.fall), a: numbered('c', sl.edge), b: numbered('c', (sl.edge + 1) % f.points.length) }) : t('heights.slope.note')));
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('heights.corners'))), el('dd', { className: 'bc-mp-wide' }, ''));
-    f.points.forEach((c, i) => kit.field(numbered('c', i), exact(kit.lenInput(base.corners[i] ?? base.edge, 'data-mp-hcorner-' + i, (mm) => put({ corners: f.points.map((_, k) => (k === i ? mm : base.corners[k] ?? null)), slope: null }), { min: 1 }), base.corners[i] ?? base.edge)));
+    f.points.forEach((c, i) => kit.field(numbered('c', i), exact(kit.lenInput(base.corners[i] ?? base.edge, 'data-mp-hcorner-' + i, (mm) => put({ corners: f.points.map((_, k) => (k === i ? mm : base.corners[k] ?? null)), slope: null }), { min: 1 }), base.corners[i] ?? base.edge, kit.units)));
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('heights.points'))), el('dd', { className: 'bc-mp-wide', 'data-mp-hnone': '' }, base.points.length ? '' : t('heights.nopoints')));
     base.points.forEach((q, i) => {
-      kit.field(numbered('p', i) + ' (' + L(Math.round(q.p[0] - f.points[0][0])) + ', ' + L(Math.round(q.p[1] - f.points[0][1])) + ')', el('span', {},
+      kit.field(numbered('p', i) + ' (' + F(Math.round(q.p[0] - f.points[0][0])) + ', ' + F(Math.round(q.p[1] - f.points[0][1])) + ')', el('span', {},
         kit.lenInput(q.h, 'data-mp-hpoint-' + i, (mm) => put({ points: base.points.map((y, k) => (k === i ? { ...y, h: mm } : y)) }), { min: 1 }), ' ',
         kit.button(t('heights.move'), 'data-mp-hmove', () => { begin(f.guid, 'hmove'); R.drainFor.index = i; }), ' ',
         kit.button(t('falls.remove'), 'data-mp-hdel', () => {
@@ -272,11 +275,12 @@ export function fallsPart({ R, api, W, L, hint }) {
       kit.button(t('falls.remove'), 'data-mp-hlinedel', () => put({ lines: base.lines.filter((_, k) => k !== i) })))));
     const m = fallsOf(f, falls), s = m.stats, units = A.units(), o = f.points[0];
     const out = (label, attr, text) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
-    const where = (ref, at) => (ref ? t('heights.at', { what: ref[0] === 'p' ? numbered('p', Number(ref.slice(1))) : numbered('c', Number(ref.slice(1))) }) : t('falls.highest.at', { x: L(Math.round(at[0] - o[0])), y: L(Math.round(at[1] - o[1])) }));
-    out(t('heights.thinnest'), 'data-mp-fallsat', H(s.thinnest) + ' · ' + where(s.thinnestRef, s.thinnestAt));
-    out(t('falls.thickest'), 'data-mp-fallsthick', H(s.thickest) + ' · ' + where(s.thickestRef, s.thickestAt));
+    const FH = unitFmt(kit.units, A.units(), H);   // MU.3 + main: thicknesses keep a millimetre drawing's decimal
+    const where = (ref, at) => (ref ? t('heights.at', { what: ref[0] === 'p' ? numbered('p', Number(ref.slice(1))) : numbered('c', Number(ref.slice(1))) }) : t('falls.highest.at', { x: F(Math.round(at[0] - o[0])), y: F(Math.round(at[1] - o[1])) }));
+    out(t('heights.thinnest'), 'data-mp-fallsat', FH(s.thinnest) + ' · ' + where(s.thinnestRef, s.thinnestAt));
+    out(t('falls.thickest'), 'data-mp-fallsthick', FH(s.thickest) + ' · ' + where(s.thickestRef, s.thickestAt));
     out(t('falls.volume'), 'data-mp-fallsvol', isMetric(units) ? (s.volume / 1e9).toFixed(3) + ' m³' : (s.volume / 28316846.592).toFixed(2) + ' ft³');
-    if (s.thickest > falls.limit + 0.005) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-fallswarn': '' }, t('heights.warn', { what: where(s.thickestRef, s.thickestAt), limit: L(falls.limit) })));
+    if (s.thickest > falls.limit + 0.005) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-fallswarn': '' }, t('heights.warn', { what: where(s.thickestRef, s.thickestAt), limit: F(falls.limit) })));
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-fallsnote': '' }, t('heights.note')));
     if (R.focusH && R.focusH.guid === f.guid) {
       const i = R.focusH.corner; R.focusH = null;
@@ -286,6 +290,7 @@ export function fallsPart({ R, api, W, L, hint }) {
 
   // ---- Properties ----
   function props(f, kit) {
+    const F = kit.len || L;   // 0.13 MU.3: the floor's own units
     const A = api(), x = of(f.guid), falls = x?.falls;
     const change = (ch) => A.commit(setFalls(f.guid, { ...falls, ...ch }), meta());
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, el('strong', {}, t('falls.title'))), el('dd', { className: 'bc-mp-wide', 'data-mp-falls': '' }, falls ? '' : t('falls.none')));
@@ -321,11 +326,11 @@ export function fallsPart({ R, api, W, L, hint }) {
       kit.field(t('falls.limit'), kit.lenInput(falls.limit, 'data-mp-fallslimit', (mm) => { if (mm >= 1 && mm <= 2000) change({ limit: mm }); else A.host.status(t('model.err.falls.limit'), true); }, { min: 1 }));
       const s = fallsOf(f, falls).stats, units = A.units(), o = f.points[0];
       const out = (label, attr, text) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
-      out(t('falls.atdrain'), 'data-mp-fallsat', L(s.atDrain));
-      out(t('falls.thickest'), 'data-mp-fallsthick', L(s.thickest));
-      out(t('falls.highest'), 'data-mp-fallshigh', t('falls.highest.at', { x: L(Math.round(s.highestAt[0] - o[0])), y: L(Math.round(s.highestAt[1] - o[1])) }));
+      out(t('falls.atdrain'), 'data-mp-fallsat', F(s.atDrain));
+      out(t('falls.thickest'), 'data-mp-fallsthick', F(s.thickest));
+      out(t('falls.highest'), 'data-mp-fallshigh', t('falls.highest.at', { x: F(Math.round(s.highestAt[0] - o[0])), y: F(Math.round(s.highestAt[1] - o[1])) }));
       out(t('falls.volume'), 'data-mp-fallsvol', isMetric(units) ? (s.volume / 1e9).toFixed(3) + ' m³' : (s.volume / 28316846.592).toFixed(2) + ' ft³');   // as the schedule shows it
-      if (s.thickest > falls.limit + 0.005) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-fallswarn': '' }, t('falls.warn', { limit: L(falls.limit) })));
+      if (s.thickest > falls.limit + 0.005) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-fallswarn': '' }, t('falls.warn', { limit: F(falls.limit) })));
     }
     kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-fallsnote': '' }, t('falls.note')));
   }

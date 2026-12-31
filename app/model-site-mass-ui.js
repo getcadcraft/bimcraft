@@ -33,14 +33,15 @@ export function mountSiteMass(modelUi) {
       const m = items.length === 1 ? R.masses.find((x) => x.guid === items[0].guid) : null;
       if (!m) return null;
       const row = (label, value, attr) => kit.rows.push(el('dt', {}, label), el('dd', attr ? { [attr]: '' } : {}, value));
+      const F = kit.len || ((mm) => fmtLen(mm, A.units()));   // 0.13 MU.3: the volume's own units
       if (m.use) row(t('mass.use'), m.use);
-      row(t('mass.floors'), t('mass.floors.v', { n: m.floors, h: fmtLen(m.floorHeight, A.units()) }), 'data-mass-floors');
+      row(t('mass.floors'), t('mass.floors.v', { n: m.floors, h: F(m.floorHeight) }), 'data-mass-floors');
       row(t('mass.footprint'), sqm(m.footprint));
       row(t('mass.gfa'), sqm(m.gfa), 'data-mass-gfa');
       if (m.base) row(t('mass.base'), t('mass.base.' + m.base));
       if (m.parcel) row(t('mass.parcel'), m.parcel);
       if (m.neighbor) {
-        row(t('nearby.height'), fmtLen(m.height, A.units()) + (m.heightFrom && m.heightFrom !== 'source' ? ' ' + t('nearby.from.' + (m.heightFrom === 'levels' ? 'levels' : 'assumed')) : ''), 'data-mass-height');
+        row(t('nearby.height'), F(m.height) + (m.heightFrom && m.heightFrom !== 'source' ? ' ' + t('nearby.from.' + (m.heightFrom === 'levels' ? 'levels' : 'assumed')) : ''), 'data-mass-height');
         if (m.source) row(t('nearby.source'), m.source);
       }
       // MW.966: a city model's attributes, as the file gave them

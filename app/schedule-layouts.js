@@ -27,7 +27,8 @@
 import { ids as idsOf, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { loadBearingOf } from './load-bearing.js';   // MW.623
-import { fmtLen, fmtArea, isMetric, FACTOR, fmtVolMm3 } from './model-units.js';
+import { fmtLen, fmtArea, isMetric, FACTOR, fmtVolMm3, lenMark } from './model-units.js';
+import { objectUnits, lenFor, commonUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { scheduleStandard } from './defaults-hook.js';
 import { cleanLayout, withStandard, applyLayout, toSheet, elementsSheet, LIMITS } from './tables/table.js';
 import { cleanFormulas, withFormulas, describeError, MAX_FORMULAS } from './tables/formula.js';   // MW.203
@@ -192,7 +193,7 @@ export function propReader(w, typedWords = {}) {
 /** The table with one more column per property, read from each row's elements (one value they share, `varies` when they differ). */
 export function withProps(table, props, w, { yes = 'Yes', no = 'No', varies = '…', units = 'mm', words = {} } = {}) {
   if (!props || !props.length || !w) return { table, empty: [], read: {} };
-  const cellWords = { ...words, yes, no }, read = propReader(w, cellWords), empty = [], from = {}, fmt = fmtOf(units);
+  const cellWords = { ...words, yes, no }, read = propReader(w, cellWords), empty = [], from = {}, fmt = fmtOf(units), own = objectUnits(w);
   const show = (r) => (r.calc && r.calc.n !== null && typeof fmt[r.calc.kind] === 'function' ? fmt[r.calc.kind](r.calc.n) : r.calc && r.calc.n !== null && r.calc.type?.k !== 'bool' ? String(Number(r.calc.n.toPrecision(12))) : r.calc ? r.calc.text : r.type === 'IFCBOOLEAN' || typeof r.value === 'boolean' ? (r.value === true || r.value === 'T' || r.value === '.T.' ? yes : no) : typeof r.value === 'number' ? String(Number(r.value.toPrecision(12))) : String(r.value));
   const used = new Set(table.cols.map((c) => c.id));
   const add = props.map((p) => {
@@ -202,18 +203,20 @@ export function withProps(table, props, w, { yes = 'Yes', no = 'No', varies = '�
     const nums = [];
     const cells = table.ids.map((list) => {
       const vs = new Set();
-      let n = null;
+      let n = null, len = null;
       for (const el of list) {
         const r = read(el, p.name);
         if (r) {
           vs.add(show(r)); from[label] = from[label] || r.from;
           const c = r.calc;
+          if (c && c.n !== null && c.kind === 'length') len = c.n;
           if (c && c.n !== null && c.type?.k === 'num' && (!typed || (typed.kind === c.kind && typed.type.p === c.type.p))) { typed ||= { kind: c.kind, type: c.type }; n = c.n; } else mixed = true;
         } else vs.add('');
       }
       if (vs.size > 1) mixed = true;
       nums.push(vs.size === 1 && !mixed ? n : null);
-      const v = vs.size === 1 ? [...vs][0] : vs.size ? varies : '';
+      const u = vs.size === 1 && len !== null ? commonUnits(list.map((x) => own.byId.get(x) || '')) : '';   // MU.3: a length in the elements' own units
+      const v = u && u !== units ? lenMark(len, u) : vs.size === 1 ? [...vs][0] : vs.size ? varies : '';
       if (v !== '') any = true;
       return v;
     });
@@ -256,7 +259,7 @@ export function convertOf(units) {
   out.volume = (mm3) => Math.round(mm3 / (metric ? 1e9 : 28316846.592) * 1e4) / 1e4;
   return out;
 }
-export function layOut(table, layout, { units, t, project = '', standard = officeStandard(), info = {} } = {}) {
+export function layOut(table, layout, { units, t, project = '', standard = officeStandard(), info = {}, w = null } = {}) {   // w (MU.3): the model, for the elements' own units
   // MW.1147: a set-up or a panel that groups by a classification system ('cls:<system id>'): the table gets that system's code column and its split rows here
   // (when the caller has not done it already); a system the project no longer has falls back to the layout without that grouping, as "as set"
   if (typeof layout?.groupBy === 'string' && layout.groupBy.startsWith(CLS_PREFIX)) {
@@ -267,11 +270,23 @@ export function layOut(table, layout, { units, t, project = '', standard = offic
   // MW.1259: a schedule whose total is a count line ("12 doors") words it again for the rows a filter lists
   const countLine = table.total && table.total[0] === t('model.sch.count', { n: table.rows.length }) ? (n) => t('model.sch.count', { n }) : undefined;
   const laid = applyLayout(table, s.layout, { fmt: fmtOf(units), words: { total: t('model.sch.total'), subtotal: t('sched.subtotal'), none: t('sched.novalue'), count: countLine }, vars: { ...Object.fromEntries(Object.entries(info).map(([k, v]) => ['@' + k, v])), schedule: table.title, project } });
+  if (w) ownLengths(laid, objectUnits(w), units);
   // MW.1259: a filtered schedule says so under its table, on a sheet as in the panel
   const said = (s.layout.filters || []).map((f) => ({ f, j: table.cols.findIndex((c) => c.id === f.column) })).filter((x) => x.j >= 0)
     .map(({ f, j }) => t(f.op === 'notOneOf' ? 'sched.filter.said.not' : 'sched.filter.said.one', { column: table.head[j], values: f.values.map((v) => v || t('sched.novalue')).join('; ') }));
   if (said.length) laid.note = [laid.note, t('sched.filter.said', { rules: said.join(' · ') })].filter(Boolean).join(' ');
   return { laid, from: s.from, layout: s.layout };
+}
+/** 0.13 MU.3: a length on a line about elements that all have the same units of their own is written in them (subtotals and formula
+ *  columns too; what the schedule itself wrote in them already is left as it is). */
+function ownLengths(laid, own, units) {
+  if (!own.byId.size) return;
+  const drawn = fmtOf(units).length;
+  for (const l of laid.lines) {
+    if (l.kind === 'group' || !l.ids?.length) continue;
+    const F = lenFor(own, units, drawn)(l.ids);
+    laid.kinds.forEach((kind, j) => { if (kind === 'length' && typeof l.vals?.[j] === 'number' && l.cells[j] === drawn(l.vals[j])) l.cells[j] = F(l.vals[j]); });
+  }
 }
 /** A laid-out schedule in the shape the panel, the sheets and the CSV take. `laid` stays on it for the figure links. */
 export function flat(laid) {

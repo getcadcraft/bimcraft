@@ -50,7 +50,7 @@ export function mountPropsPanel(ctx) {
     const ent = entryOf(id);
     if (ent && ent !== cur()) {   // an element of a model that is not the active one: read only
       let q;
-      try { q = lengthRows(await ent.ifc.properties(id - ent.model.keyBase)); } catch (e) { console.error(e); return; }
+      try { q = lengthRows(await ent.ifc.properties(id - ent.model.keyBase), ent.ifc); } catch (e) { console.error(e); return; }
       if (token !== ST.pickToken) return;
       ST.selInfo = null;
       showForeign(q, ent);
@@ -58,7 +58,7 @@ export function mountPropsPanel(ctx) {
     }
     if (ent) id -= ent.model.keyBase;
     let p;
-    try { p = lengthRows(await ST.ifc.properties(id)); } catch (e) { console.error(e); return; }
+    try { p = lengthRows(await ST.ifc.properties(id), ST.ifc); } catch (e) { console.error(e); return; }
     if (token !== ST.pickToken) return;   // a newer pick won
     ST.selInfo = { id, p, placement: p.sets.some((x) => x.name === PSETS.placement) };
     ST.bundleUi?.picked(p);   // 0.6 DF.12 (b): the bundle's property groups

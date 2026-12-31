@@ -18,7 +18,7 @@ import { op } from './model-ops.js';
 import { familyIndex } from './family-model.js';
 import { headGeometry } from './anno-heads.js';
 import { ids } from './ifc-util.js';
-import { fmtLen } from './display-units.js';
+import { fmtLen, lenMark } from './display-units.js';
 
 export const SYMBOL_CATEGORY = 'annotation_symbol';
 export const TAG_CATEGORY = 'annotation_tag';
@@ -75,9 +75,10 @@ export function geometryBounds(geom) {
   }
   return [x0, y0, x1, y1];
 }
-/** What a tag head's fields say for one door or window: o { mark, typeName, width, height (mm) }, info = the tag style's second line. */
+/** What a tag head's fields say for one door or window: o { mark, typeName, width, height (mm), ownUnits? (0.13 MU.3) }, info = the tag style's second line. */
 export function tagWords(o, info, unit = 'mm') {
-  const w = Number(o?.width), h = Number(o?.height), len = (v) => (v > 0 ? fmtLen(v, unit) : ''), mark = o?.mark || '';
+  const w = Number(o?.width), h = Number(o?.height), mark = o?.mark || '';
+  const len = (v) => (v > 0 ? (o.ownUnits && o.ownUnits !== unit ? lenMark(v, o.ownUnits) : fmtLen(v, unit)) : '');
   return { Mark: mark, Label: mark, Type: o?.typeName || '', Width: len(w), Height: len(h), Size: w > 0 && h > 0 ? len(w) + ' \u00d7 ' + len(h) : '', Info: info || '' };
 }
 /** The geometry with an element's words written into its text. A field with no value is left empty; an unknown code stays as typed. */

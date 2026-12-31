@@ -67,7 +67,7 @@ export function cellsOf({ source, table, laid, snap, w, model = null }) {   // m
       if (!o) return no('foreign');
       if (colId === 'sill' && o.kind === 'door') return no('fixed');
       if (o.library && DIM_AXIS[colId] && !(o.library.frame?.stretch || []).includes(DIM_AXIS[colId])) return no('library');
-      return { ok: true, kind: colId, id, colId, guid: o.guid, value: o[colId] };
+      return { ok: true, kind: colId, id, colId, guid: o.guid, value: o[colId], units: o.ownUnits };   // MU.3: typed in the opening's own units
     }
     return no(col.kind === 'text' ? 'fixed' : 'worked');
   };
@@ -82,7 +82,7 @@ export function editOf(cell, text, { units = 'mm', shown = '', yes = 'Yes', no =
     return { edit: { ...edit, guids: cell.guids, column: cell.column, value } };
   }
   if (cell.kind === 'width' || cell.kind === 'height' || cell.kind === 'sill') {
-    const mm = parseLen(value, units, { math: false });
+    const mm = parseLen(value, cell.units || units, { math: false });
     if (!Number.isFinite(mm) || mm < (cell.kind === 'sill' ? 0 : 100)) return { error: 'model.err.length' };   // the same limits as Properties
     if (Math.abs(mm - cell.value) < 1e-6) return { same: true };
     return { edit: { ...edit, value: mm, units } };

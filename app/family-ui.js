@@ -942,7 +942,7 @@ export function mountFamilies(modelUi) {
     const mats = materialList();
     for (const p of instanceParams(fam)) {
       const vals = items.map((i) => (i.instance || {})[p.key] ?? p.value), same = vals.every((v) => v === vals[0]);
-      const ctl = valueControl({ p, value: same ? vals[0] : (isWordKind(p.kind) ? '' : NaN), L, units: () => A.units(), parseLen, t, materials: mats, attrs: { 'data-mp-inst': p.key }, onChange: (v) => {
+      const ctl = valueControl({ p, value: same ? vals[0] : (isWordKind(p.kind) ? '' : NaN), L: kit.len || L, units: () => kit.units || A.units(), parseLen, t, materials: mats, attrs: { 'data-mp-inst': p.key }, onChange: (v) => {
         if (v === null) return;
         A.commit(setFamilyInstance(items.map((i) => i.guid), { [p.key]: v }), meta || kit.meta || { label: fam.name, verb: t('model.verb.changed') });
       } });
@@ -1095,7 +1095,7 @@ export function mountFamilies(modelUi) {
     // MW.968: a script family's declared values, per element (each set of values is its own size, so only what is changed is built again)
     const scripted = same ? recipeOf(fam0) : null;
     if (scripted?.script && els.every((e) => e.typeId === els[0].typeId)) for (const p of sizeParams(scripted)) {
-      const ctl = valueControl({ p, value: els[0].values[p.key] ?? p.value, L, units: () => A.units(), parseLen, t, materials: [], attrs: { 'data-mp-script': p.key }, onChange: (v) => {
+      const ctl = valueControl({ p, value: els[0].values[p.key] ?? p.value, L: kit.len || L, units: () => kit.units || A.units(), parseLen, t, materials: [], attrs: { 'data-mp-script': p.key }, onChange: (v) => {
         if (v !== null) commitValues(scripted, els.map((e) => e.guid), { ...els[0].values, [p.key]: v }, meta);
       } });
       kit.field(p.label || p.key, ctl);

@@ -111,7 +111,7 @@ export function mountRsuFraming(ctx) {
     if (fr.notes && fr.notes !== 'ok') kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub', 'data-mp-frnotes': '' }, fr.notes.split(',').map((x) => t('res.fr.note.' + x)).join(' ')));
     if (it.piece) {
       const pc = it.piece;
-      kit.rows.push(el('dt', {}, t('res.fr.piece')), el('dd', { 'data-mp-frpiece': '' }, t('res.fr.role.' + pc.role) + ', ' + sizeLabel(pc.size) + ', ' + L(pc.length)));
+      kit.rows.push(el('dt', {}, t('res.fr.piece')), el('dd', { 'data-mp-frpiece': '' }, t('res.fr.role.' + pc.role) + ', ' + sizeLabel(pc.size) + ', ' + (kit.len || L)(pc.length)));
       if (pc.check) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-sub' }, pc.check));
       const keep = kit.button(t(pc.generated ? 'res.fr.keep' : 'res.fr.kept'), 'data-mp-frkeep', () => ctx.A.commit(keepPiece(pc.guid), kit.one(t('res.fr.piece'))));
       if (!pc.generated) keep.disabled = true;

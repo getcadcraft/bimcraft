@@ -675,6 +675,7 @@ export function mountWorkPlane(modelUi) {
       return null;
     },
     props(items, kit) {
+      const F = kit.len || L;   // 0.13 MU.3: the picked element's own units
       if (items.length !== 1) return null;
       const it = items[0];
       const ro = (label, text, attr) => kit.rows.push(el('dt', {}, label), el('dd', { [attr]: '' }, text));
@@ -694,8 +695,8 @@ export function mountWorkPlane(modelUi) {
       if (it.kind === 'modelline') {
         const l = R.lines.find((x) => x.guid === it.guid); if (!l) return null;
         ro(t('prop.kind'), t('linekind.' + l.kind) + (l.closed ? ' (' + t('prop.closed') + ')' : ''), 'data-mp-wplinekind');
-        ro(t('prop.length'), L(l.length), 'data-mp-wplinelen');
-        ro(t('prop.plane'), P.isLevel(l.frame) ? t('prop.plane.level', { z: L(l.frame.o[2]) }) : P.isUpright(l.frame) ? t('prop.plane.upright') : t('prop.plane.sloped'), 'data-mp-wplineplane');
+        ro(t('prop.length'), F(l.length), 'data-mp-wplinelen');
+        ro(t('prop.plane'), P.isLevel(l.frame) ? t('prop.plane.level', { z: F(l.frame.o[2]) }) : P.isUpright(l.frame) ? t('prop.plane.upright') : t('prop.plane.sloped'), 'data-mp-wplineplane');
         kit.field(t('prop.use'), kit.button(t('prop.use.btn'), 'data-mp-wplineuse', () => setPlane({ kind: 'face', ref: l.guid, label: t('line'), frame: l.frame })));
         return { title: t('line') };
       }

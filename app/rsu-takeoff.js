@@ -13,6 +13,7 @@ import { lumberList } from './res-framing.js';
 import { isMetric } from './model-units.js';
 import { readMethodSetting } from './quantity-method.js';
 import { modelQuantities, buildTakeoff } from './res-takeoff.js';
+import { objectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 import { PAPERS } from './res-sheets.js';
 import { newHandoffId, putHandoff } from './handoff.js';
 
@@ -38,7 +39,7 @@ export function mountRsuTakeoff(ctx) {
     const rooms = levels.flatMap((l) => (loopsFor(l.id)?.rooms || []).map((r) => ({ storey: l.id, poly: r.poly, holes: r.holes || [] })));
     const scenes = new Map(levels.map((l) => [l.id, ctx.A.sceneFor(l.id)]));
     const base = String(ctx.A.host.fileName?.() || 'model').replace(/\.ifc$/i, '');
-    return { name: base + ' — ' + t('res.to.button').toLowerCase(), units: ctx.A.units(), levels, scenes, walls, openings, roofs, founds: R.founds, cabinets: R.cabinets, devs: R.devs, rooms,
+    return { name: base + ' — ' + t('res.to.button').toLowerCase(), units: ctx.A.units(), levels, scenes, walls, openings, roofs, founds: R.founds, cabinets: R.cabinets, devs: R.devs, rooms, own: objectUnits(w).byGuid,
       lumber: lumberList(w, { metric: isMetric(ctx.A.units()) }).rows, fmtLen: L, date: new Date().toISOString().slice(0, 10), method: readMethodSetting(w).method };   // i18n-ignore: a file name   (method: 0.10 BK.42, the project's measurement method)
   }
   async function makeTakeoff() {

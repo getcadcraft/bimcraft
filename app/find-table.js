@@ -24,7 +24,8 @@ import { ids as idsOf, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { isPinned } from './pin-core.js';
 import { readCells, editCells, CELL_COLS, SIZE_COLS } from './find-table-cells.js';   // MW.558: material and sizes
-import { fmtLen, parseLen, getDisplayUnits } from './model-units.js';
+import { fmtLen, parseLen, getDisplayUnits, lenMark } from './model-units.js';
+import { objectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const COLUMNS_KEY = 'bimcraft.searchsets.columns';
 export const DEFAULT_COLUMNS = ['Name', 'Type', 'Storey', 'Mark'];
@@ -91,6 +92,12 @@ export function buildTable(ed, guids, { foreign = [], units = getDisplayUnits() 
   try { cells = readCells(ed, guids); } catch (e) { console.error(e); }
   const mat = { id: 'Material', fixed: 'material', kind: 'text', ro: '' };
   let cols = t.head.slice(1).map((h, i) => ({ id: h, fixed: FIXED[h] || null, kind: t.kinds[i + 1] || 'text', ro: FIXED[h] && h !== 'Name' && h !== 'Mark' ? 'readonly' : t.kinds[i + 1] === 'read only' ? 'readonly' : '' }));   // i18n-ignore: column kind value compared in code, not shown
+  // 0.13 MU.3: an element's sizes are written in its own units. In a table that mixes units every size then says its unit, so a
+  // value copied to another row is read the same
+  let own = new Map();
+  try { own = objectUnits(new ModelWriter(ed.W, ed.api, ed.mid)).byGuid; } catch (e) { console.error(e); }
+  const mixed = t.rows.some((r) => (own.get(r[0]) || units) !== units);
+  const sizeText = (guid, mm) => (mixed ? lenMark(mm, own.get(guid) || units) : fmtLen(mm, units));
   const nFixed = cols.filter((c) => c.fixed).length;
   cols = cols.filter((c) => c.id !== 'Material');
   const sizeCols = SIZE_COLS.filter((id) => [...cells.values()].some((c) => c.size[id])).map((id) => ({ id, fixed: id.toLowerCase(), kind: 'text', ro: '', size: true }));
@@ -102,7 +109,7 @@ export function buildTable(ed, guids, { foreign = [], units = getDisplayUnits() 
     if (c?.mat.why) why.Material = c.mat.why;
     for (const { id } of sizeCols) {
       const s = c?.size[id];
-      v[id] = s && s.mm !== null ? fmtLen(s.mm, units) : '';
+      v[id] = s && s.mm !== null ? sizeText(r[0], s.mm) : '';
       mm[id] = s && s.mm !== null ? s.mm : null;
       if (!s) why[id] = 'nosize'; else if (s.why) why[id] = s.why;
     }

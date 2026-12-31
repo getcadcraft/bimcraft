@@ -7,7 +7,8 @@
 import { roofOutline, edgeWallsFor } from './roof-outline.js';   // MW.1654
 import { adoptedThickness } from './wall-adopt.js';   // MW.767
 import { thicknessText } from './wall-taper.js';   // FX.1069
-import { fmtLen, parseLen, fmtAngle, fmtArea, fmtPitch, parsePitch, lenWhy } from './model-units.js';
+import { parseLen, fmtAngle, fmtArea, fmtPitch, parsePitch, lenWhy } from './model-units.js';
+import { commonUnits, unitFmt } from './object-units.js';   // 0.13 MU.3: the picked elements' own units
 import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { cleanShowOn, columnLevelsPassed, columnLook, stairLevelsReached, stairLook } from './through-show.js';   // MW.321, MW.711
@@ -37,6 +38,7 @@ import { loadBearingOf, setLoadBearing, setTypeDefault, typeDefaults } from './l
 import { relevelBlock } from './relevel-ui.js';   // MW.619
 import { keynoteBlock } from './keynote-ui.js';   // MW.1093
 import { surfaceBlock } from './surface-pattern-ui.js';   // MW.706
+import { objectUnitsBlock } from './object-units-ui.js';   // 0.13 MU.3
 import { formatEdges, parseEdges, edgeKinds, presetEdges, edgeWalls, roofGeometry, edgeEntry, keepOverhangs } from './res-roof.js';
 import { mountGutterPicks } from './res-gutters-ui.js';   // 0.15 MW.613
 import { typeGutters } from './res-gutters-set.js';
@@ -61,14 +63,17 @@ export function mountMuiProps(ctx) {
     const k = kb();
     const walls = data.walls.filter((w) => p.walls.includes(w.guid)), ops = data.openings.filter((o) => p.openings.includes(o.guid));
     const levels = data.levels;
-    const L = (mm) => fmtLen(mm, S.units);
+    // 0.13 MU.3: lengths are written and typed in the picked elements' own units when they all have the same ones
+    const picks = [...p.walls, ...p.openings, ...p.derived.map((d) => d.guid), ...p.ext.map((q) => q.it.guid)];
+    const U = commonUnits(picks.map((g) => data.ownUnits?.byGuid.get(g) || '')) || S.units;
+    const L = unitFmt(U, S.units);
     const rows = [];
     const field = (label, input, extra) => rows.push(el('dt', {}, label), el('dd', {}, input, extra || null));
-    const lenInput = (value, attr, onLen, { min = 1, allowZero = false, any = false } = {}) => {
-      const i = el('input', { type: 'text', className: 'bc-input bc-num', value: Number.isFinite(value) ? L(value) : '', [attr]: '' });
+    const lenInput = (value, attr, onLen, { min = 1, allowZero = false, any = false, units = U } = {}) => {
+      const i = el('input', { type: 'text', className: 'bc-input bc-num', value: Number.isFinite(value) ? unitFmt(units, S.units)(value) : '', [attr]: '' });
       const go = () => {
         if (i.value === i.defaultValue) return;
-        const mm = parseLen(i.value, S.units);
+        const mm = parseLen(i.value, units);
         if (!Number.isFinite(mm) || (!any && (allowZero ? mm < 0 : mm < min))) { host.status(lenWhy(t), true); i.value = i.defaultValue; return; }
         onLen(mm);
       };
@@ -92,7 +97,7 @@ export function mountMuiProps(ctx) {
       const cols = columns.filter((c) => guids.has(c.guid)), sts = stairs.filter((s) => guids.has(s.guid));
       const height = (s) => stairHeight(w, s, levels).height + (s.baseOffset || 0);   // MW.1182: the top from the level
       let r = null;
-      if (!walls.length && new Set(p.ext.map((q) => q.x)).size === 1) r = p.ext[0].x.props?.(p.ext.map((q) => q.it), { rows, field, lenInput, select, button, one, keys, el });
+      if (!walls.length && new Set(p.ext.map((q) => q.x)).size === 1) r = p.ext[0].x.props?.(p.ext.map((q) => q.it), { rows, field, lenInput, select, button, one, keys, el, len: L, units: U });
       title = r ? r.title : t('model.elements', { n: p.count });
       // picked on a level where it is drawn 'cut': the same element; its other fields are read here and changed on its own level
       let home = null;
@@ -117,7 +122,7 @@ export function mountMuiProps(ctx) {
       // another module's elements (all of one module): it fills the rows
       const xs = new Set(p.ext.map((q) => q.x));
       if (xs.size !== 1 || p.ext.length !== p.count) return null;
-      const r = p.ext[0].x.props?.(p.ext.map((q) => q.it), { rows, field, lenInput, select, button, one, keys, el });
+      const r = p.ext[0].x.props?.(p.ext.map((q) => q.it), { rows, field, lenInput, select, button, one, keys, el, len: L, units: U });
       if (!r) return null;
       title = r.title;
     } else if (walls.length && !ops.length) {
@@ -138,7 +143,7 @@ export function mountMuiProps(ctx) {
       if (!many) {
         // FX.1069: a wall may be thicker at one end: "Thickness" says "300 to 450" for such a wall, and two fields set the start and the end
         const varies = !w0.bulge && w0.assembly?.mayVary !== false;
-        field(t('model.prop.thickness'), w0.ts ? el('span', { 'data-mp-thick': '' }, thicknessText(w0, (v) => fmtLen(v, S.units))) : w0.typeKey.startsWith('wall-im-') ? lenInput(w0.t, 'data-mp-thick', (mm) => commit(adoptedThickness(w0.guid, mm), one(title)), { min: 10 }) : w0.assembly?.custom ? el('span', {}, fmtLen(w0.t, S.units)) : lenInput(w0.t, 'data-mp-thick', (mm) => { const key = typeAt(w0.typeKey, mm); if (!key) { host.status(t('model.err.thin'), true); return; } commit(changeWall(w0.guid, { typeKey: key }), one(title)); }, { min: 10 }));
+        field(t('model.prop.thickness'), w0.ts ? el('span', { 'data-mp-thick': '' }, thicknessText(w0, L)) : w0.typeKey.startsWith('wall-im-') ? lenInput(w0.t, 'data-mp-thick', (mm) => commit(adoptedThickness(w0.guid, mm), one(title)), { min: 10 }) : w0.assembly?.custom ? el('span', {}, L(w0.t)) : lenInput(w0.t, 'data-mp-thick', (mm) => { const key = typeAt(w0.typeKey, mm); if (!key) { host.status(t('model.err.thin'), true); return; } commit(changeWall(w0.guid, { typeKey: key }), one(title)); }, { min: 10 }));
         if (varies) {
           field(t('wall.taper.start'), lenInput(w0.ts || w0.t, 'data-mp-tstart', (mm) => commit(changeWall(w0.guid, { taper: { ts: mm, te: w0.te || w0.t } }), one(title)), { min: 10 }));
           field(t('wall.taper.end'), lenInput(w0.te || w0.t, 'data-mp-tend', (mm) => commit(changeWall(w0.guid, { taper: { ts: w0.ts || w0.t, te: mm } }), one(title)), { min: 10 }));
@@ -217,12 +222,12 @@ export function mountMuiProps(ctx) {
           const bg = bulgeFromHeight(w0.a, w0.b, mm);
           if (!(Math.abs(bg) <= BULGE_MAX)) { host.status(t('comforts.err.arc'), true); renderProps(); return; }
           commit(changeWall(w0.guid, { bulge: Math.abs(bg) < 1e-9 ? 0 : bg }), one(title));
-        }, { any: true }), w0.bulge ? el('span', { className: 'bc-sub' }, ' ' + t('comforts.prop.radius', { r: fmtLen(wallGeom(w0).arc.R, S.units) })) : null);
+        }, { any: true }), w0.bulge ? el('span', { className: 'bc-sub' }, ' ' + t('comforts.prop.radius', { r: L(wallGeom(w0).arc.R) })) : null);
         rows.push(el('dt', {}, t('model.level')), el('dd', {}, levels.find((l) => l.id === w0.storey)?.name || ''));
         const passed = wallLevelsPassed(w0, levels);
         if (passed.length) rows.push(el('dt', {}, t('model.wall.passes')), el('dd', {}, passed.map((l) => l.name).join(', ')));   // 0.7 BIM-MLWALL
         // 0.9 WT.3 / WT.6 / WT.7: rows other modules add for one wall (locks, grid locks, shape): wall-tools-ui.js, wall-shape-ui.js
-        for (const x of exts) { try { x.wallProps?.(w0, { rows, field, lenInput, select, button, one, el, data, title }); } catch (e) { console.error(e); } }
+        for (const x of exts) { try { x.wallProps?.(w0, { rows, field, lenInput, select, button, one, el, data, title, len: L, units: U }); } catch (e) { console.error(e); } }
       }
       {   // MW.321: Show on levels / Drawn there as: for walls that run up through other levels (several picked: all at once)
         showFields(walls.map((x) => ({ kind: 'wall', x, passed: wallLevelsPassed(x, levels) })), { levels, field, select, rows, commit: (run, meta) => commit(run, { ...meta, showOnly: true }), how: one(title) });
@@ -248,7 +253,7 @@ export function mountMuiProps(ctx) {
         const so = sz.map((z) => [z.guid, z.name + ' (' + z.count + ')']);
         if (!sameSize) so.unshift(['', t('fam.size.pick')]);
         field(t('fam.size'), select(so, sameSize ? sz.find((z) => z.typeId === o0.typeId).guid : '', 'data-mp-osize', (v) => { if (v) commit(setFamilySize(guids, v), one(title)); }));
-        famUi?.instanceFields?.(ops, { field }, one(title));   // 0.7 BIM-FAM-MORE (7): what each door or window sets itself
+        famUi?.instanceFields?.(ops, { field, len: L, units: U }, one(title));   // 0.7 BIM-FAM-MORE (7): what each door or window sets itself
       }
       const sized = (ch) => run({ ...ch, sizeName: sizeName({ Width: ch.width ?? o0.width, Height: ch.height ?? o0.height }) });
       field(t('model.ot.width'), lenInput(same('width') ? o0.width : NaN, 'data-mp-ow', (mm) => sized({ width: mm }), { min: 100 }));
@@ -267,9 +272,9 @@ export function mountMuiProps(ctx) {
         const hk = handKind(openingType(o0.typeKey));   // 0.6 BIM-F2: only types that have a hand
         if (hk) field(t(hk === 'hinges' ? 'model.prop.hinges' : 'model.prop.opensto'), button(t('model.ot.flip'), 'data-mp-hand', () => run({ hand: o0.hand === 'b' ? 'a' : 'b' })));
         field(t(door ? 'model.prop.swing' : 'model.prop.wface'), button(t('model.ot.flip'), 'data-mp-face', () => run({ face: o0.face === 'right' ? 'left' : 'right' })));
-        for (const x of exts) { try { x.openingProps?.(o0, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.13 MW.113: the Sunshade part (sunshade-ui.js)
+        for (const x of exts) { try { x.openingProps?.(o0, { rows, field, select, button, el, run, lenInput, len: L, units: U }); } catch (e) { console.error(e); } }   // 0.13 MW.113: the Sunshade part (sunshade-ui.js)
       }
-      for (const x of exts) { try { x.openingsProps?.(ops, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.14 MW.563: the Style row, for one or many (opening-styles-ui.js)
+      for (const x of exts) { try { x.openingsProps?.(ops, { rows, field, select, button, el, run, lenInput, len: L, units: U }); } catch (e) { console.error(e); } }   // 0.14 MW.563: the Style row, for one or many (opening-styles-ui.js)
     } else if (p.derived.length === 1 && !walls.length && !ops.length) {
       const d = p.derived[0];
       // a roof is picked by one of its parts, which are made again: pick it again by its GlobalId after the reload
@@ -282,14 +287,14 @@ export function mountMuiProps(ctx) {
         i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } if (e.key === 'Escape') { i.value = i.defaultValue; i.blur(); } });
         return i;
       };
-      for (const x of exts) { try { x.derivedProps?.(d, { rows, field, select, button, el, run, lenInput }); } catch (e) { console.error(e); } }   // 0.10 BK.24 (bk-r3-types-10): the Type row of a floor, ceiling or roof (element-types-ui.js)
+      for (const x of exts) { try { x.derivedProps?.(d, { rows, field, select, button, el, run, lenInput, len: L, units: U }); } catch (e) { console.error(e); } }   // 0.10 BK.24 (bk-r3-types-10): the Type row of a floor, ceiling or roof (element-types-ui.js)
       if (d.kind === 'room') {
         title = t('model.room');
         const loops = loopsOf(ed(), d.storey), loop = loopAt(loops.rooms, d.seed);
         field(t('model.room.longname'), text(d.name, 'data-mp-rname', (v) => run({ name: v })));
         field(t('model.room.number'), text(d.number, 'data-mp-rnum', (v) => run({ number: v })));
-        if (loop) { rows.push(el('dt', {}, t('model.room.area')), el('dd', { 'data-mp-rarea': '' }, fmtArea(loop.area, S.units)), el('dt', {}, t('model.room.perimeter')), el('dd', {}, fmtLen(loop.perimeter, S.units))); }
-        for (const x of exts) { try { x.roomProps?.(d, { rows, el, loop, button }); } catch (e) { console.error(e); } }   // bk-tools-a-10: the room's volume and its tag (spaces-ui.js)
+        if (loop) { rows.push(el('dt', {}, t('model.room.area')), el('dd', { 'data-mp-rarea': '' }, fmtArea(loop.area, S.units)), el('dt', {}, t('model.room.perimeter')), el('dd', {}, L(loop.perimeter))); }
+        for (const x of exts) { try { x.roomProps?.(d, { rows, el, loop, button, len: L, units: U }); } catch (e) { console.error(e); } }   // bk-tools-a-10: the room's volume and its tag (spaces-ui.js)
         // 0.6 round 2 (comforts-ui.js): the room's four walls as interior elevations, with their dimensions and tags
         const ie = exts.find((x) => x.openInterior);
         if (ie && loop) field('', button(t('comforts.ie.open'), 'data-mp-intel', () => ie.openInterior(d)));
@@ -366,17 +371,17 @@ export function mountMuiProps(ctx) {
         field(t('res.rf.shape'), shapeSel);
         if (sh && sh.kind === 'barrel') {
           let spanMm = 0;
-          try { const wl0 = data.levels.find((l) => l.guid === d.walls), o0 = wl0 && roofOutline(d, loopsOf(ed(), wl0.id)); if (o0) { const g0 = roofGeometry(o0.poly, edgeKinds(o0.poly, (data.walls || []).filter((x) => x.storey === wl0.id), d), { thickness: d.thickness, plate: 0 }); if (!g0.error) { spanMm = g0.barrel.span; rows.push(el('dt', {}, t('res.rf.radius')), el('dd', { 'data-mp-rfradius': '' }, fmtLen(g0.barrel.radius, S.units))); rows.push(el('dt', {}, t('res.rf.arc')), el('dd', { 'data-mp-rfarc': '' }, fmtLen(g0.arcLength, S.units))); rows.push(el('dt', {}, t('res.rp.area')), el('dd', { 'data-mp-rfarea': '' }, fmtArea(g0.area, S.units))); } else rows.push(el('dt', {}, t('model.rf.ends')), el('dd', { className: 'bc-err' }, t(g0.error))); } } catch (e) { /* no outline yet */ }
+          try { const wl0 = data.levels.find((l) => l.guid === d.walls), o0 = wl0 && roofOutline(d, loopsOf(ed(), wl0.id)); if (o0) { const g0 = roofGeometry(o0.poly, edgeKinds(o0.poly, (data.walls || []).filter((x) => x.storey === wl0.id), d), { thickness: d.thickness, plate: 0 }); if (!g0.error) { spanMm = g0.barrel.span; rows.push(el('dt', {}, t('res.rf.radius')), el('dd', { 'data-mp-rfradius': '' }, L(g0.barrel.radius))); rows.push(el('dt', {}, t('res.rf.arc')), el('dd', { 'data-mp-rfarc': '' }, L(g0.arcLength))); rows.push(el('dt', {}, t('res.rp.area')), el('dd', { 'data-mp-rfarea': '' }, fmtArea(g0.area, S.units))); } else rows.push(el('dt', {}, t('model.rf.ends')), el('dd', { className: 'bc-err' }, t(g0.error))); } } catch (e) { /* no outline yet */ }
           field(t('res.rf.rise'), lenInput(sh.rise, 'data-mp-rfrise', (mm) => shapeRun({ rise: mm }), { min: 50 }));
           field(t('res.rf.radius.set'), lenInput(NaN, 'data-mp-rfradiusin', (mm) => { if (!(spanMm > 0) || mm < spanMm / 2) { host.status(t('res.err.barrelradius'), true); return; } shapeRun({ rise: mm - Math.sqrt(mm * mm - spanMm * spanMm / 4) }); }, { min: 50 }), el('span', { className: 'bc-sub' }, ' ' + t('res.rf.radius.note')));
           field(t('res.rf.springs'), select([['long', t('res.rf.springs.long')], ['short', t('res.rf.springs.short')]], sh.springs, 'data-mp-rfsprings', (v) => shapeRun({ springs: v })));
           field(t('res.rf.eaveover'), lenInput(d.overhang, 'data-mp-rfover', (mm) => run({ overhang: mm }), { allowZero: true }));
         }
         if (sh && sh.kind === 'profile') {   // MW.1054: a roof from a drawn profile
-          try { const wl0 = data.levels.find((l) => l.guid === d.walls), o0 = wl0 && roofOutline(d, loopsOf(ed(), wl0.id)); if (o0) { const g0 = roofGeometry(o0.poly, edgeKinds(o0.poly, (data.walls || []).filter((x) => x.storey === wl0.id), d), { thickness: d.thickness, plate: 0 }); if (!g0.error) { rows.push(el('dt', {}, t('res.rp.area')), el('dd', { 'data-mp-rfarea': '' }, fmtArea(g0.area, S.units))); rows.push(el('dt', {}, t('res.rf.arc')), el('dd', { 'data-mp-rfarc': '' }, fmtLen(g0.arcLength, S.units))); } else rows.push(el('dt', {}, t('model.rf.ends')), el('dd', { className: 'bc-err' }, t(g0.error))); } } catch (e) { /* no outline yet */ }
+          try { const wl0 = data.levels.find((l) => l.guid === d.walls), o0 = wl0 && roofOutline(d, loopsOf(ed(), wl0.id)); if (o0) { const g0 = roofGeometry(o0.poly, edgeKinds(o0.poly, (data.walls || []).filter((x) => x.storey === wl0.id), d), { thickness: d.thickness, plate: 0 }); if (!g0.error) { rows.push(el('dt', {}, t('res.rp.area')), el('dd', { 'data-mp-rfarea': '' }, fmtArea(g0.area, S.units))); rows.push(el('dt', {}, t('res.rf.arc')), el('dd', { 'data-mp-rfarc': '' }, L(g0.arcLength))); } else rows.push(el('dt', {}, t('model.rf.ends')), el('dd', { className: 'bc-err' }, t(g0.error))); } } catch (e) { /* no outline yet */ }
           field(t('res.rf.profile'), select(profs.map((p) => [p.id, p.name]).concat(profs.some((p) => p.id === sh.profile) ? [] : [[sh.profile, sh.profile || '-']]), sh.profile, 'data-mp-rfprofile', (v) => run({ shape: { profile: v } }, { onError: shapeBack })));
-          rows.push(el('dt', {}, t('res.rf.rise')), el('dd', { 'data-mp-rfprise': '' }, fmtLen(sh.rise, S.units)));
-          rows.push(el('dt', {}, t('res.rf.drawn')), el('dd', { 'data-mp-rfpwide': '', className: sh.gone ? 'bc-err' : '' }, sh.gone ? t('res.rf.profile.gone') : t('res.rf.drawn.v', { w: fmtLen(sh.width, S.units) })));
+          rows.push(el('dt', {}, t('res.rf.rise')), el('dd', { 'data-mp-rfprise': '' }, L(sh.rise)));
+          rows.push(el('dt', {}, t('res.rf.drawn')), el('dd', { 'data-mp-rfpwide': '', className: sh.gone ? 'bc-err' : '' }, sh.gone ? t('res.rf.profile.gone') : t('res.rf.drawn.v', { w: L(sh.width) })));
           field(t('res.rf.springs'), select([['long', t('res.rf.springs.long')], ['short', t('res.rf.springs.short')]], sh.springs, 'data-mp-rfsprings', (v) => shapeRun({ springs: v })));
           const fl = el('input', { type: 'checkbox', checked: !!sh.flip, 'data-mp-rfflip': '' });
           fl.addEventListener('change', () => shapeRun({ flip: fl.checked }));
@@ -400,7 +405,7 @@ export function mountMuiProps(ctx) {
             field(t('res.rp.bars.across'), lenInput(sh.barsAcross, 'data-mp-rfbaracross', (mm) => shapeRun({ barsAcross: mm }), { min: 100 }));
             field(t('res.rp.bar.width'), lenInput(sh.barW, 'data-mp-rfbarw', (mm) => shapeRun({ barW: mm }), { min: 5 }));
             field(t('res.rp.bar.depth'), lenInput(sh.barD, 'data-mp-rfbard', (mm) => shapeRun({ barD: mm }), { min: 5 }));
-            try { const wl1 = data.levels.find((l) => l.guid === d.walls), o1 = wl1 && roofOutline(d, loopsOf(ed(), wl1.id)); const g1 = o1 && roofGeometry(o1.poly, edgeKinds(o1.poly, (data.walls || []).filter((x) => x.storey === wl1.id), d), { thickness: d.thickness, plate: 0 }); const gz = g1 && g1.barrel?.glass; if (gz) rows.push(el('dt', {}, t('res.rp.panes')), el('dd', { 'data-mp-rfpanes': '' }, t('res.rp.panes.v', { n: gz.count, cols: gz.cols, rows: gz.rows, w: fmtLen(gz.paneW, S.units), h: fmtLen(gz.paneH, S.units) }))); } catch (e) { /* none */ }
+            try { const wl1 = data.levels.find((l) => l.guid === d.walls), o1 = wl1 && roofOutline(d, loopsOf(ed(), wl1.id)); const g1 = o1 && roofGeometry(o1.poly, edgeKinds(o1.poly, (data.walls || []).filter((x) => x.storey === wl1.id), d), { thickness: d.thickness, plate: 0 }); const gz = g1 && g1.barrel?.glass; if (gz) rows.push(el('dt', {}, t('res.rp.panes')), el('dd', { 'data-mp-rfpanes': '' }, t('res.rp.panes.v', { n: gz.count, cols: gz.cols, rows: gz.rows, w: L(gz.paneW), h: L(gz.paneH) }))); } catch (e) { /* none */ }
           }
         }
         const wl = data.levels.find((l) => l.guid === d.walls);
@@ -526,12 +531,12 @@ export function mountMuiProps(ctx) {
             if (Number.isFinite(typed)) eo.placeholder = L(k.kind === 'gable' && Number.isFinite(d.rake) ? d.rake : d.overhang);
             eo.addEventListener('change', () => {
               if (!eo.value.trim()) { setEdge(i, { overhang: undefined }, 'over'); return; }
-              const mm = parseLen(eo.value, S.units);
+              const mm = parseLen(eo.value, U);
               if (!(mm >= 0 && mm <= 3000)) { host.status(t('res.rf.err.edgeover', { max: L(3000) }), true); eo.value = eo.defaultValue; return; }
               setEdge(i, { overhang: mm }, 'over');
             });
             eo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); eo.blur(); } if (e.key === 'Escape') { eo.value = eo.defaultValue; eo.blur(); } });
-            const li = el('li', { 'data-mp-rfedgerow': String(i) }, el('span', { className: 'bc-sub' }, t('res.rf.edge', { len: fmtLen(Math.hypot(b[0] - a[0], b[1] - a[1]), S.units) })), ' ', kind, ' ', ep, ' ', eo);
+            const li = el('li', { 'data-mp-rfedgerow': String(i) }, el('span', { className: 'bc-sub' }, t('res.rf.edge', { len: L(Math.hypot(b[0] - a[0], b[1] - a[1])) })), ' ', kind, ' ', ep, ' ', eo);
             const hi = (on) => { S.hiEdge = on && wl.id === S.level ? [a[0], a[1], b[0], b[1]] : null; drawOverlay(); };
             li.addEventListener('mouseenter', () => hi(true)); li.addEventListener('mouseleave', () => hi(false));
             kind.addEventListener('focus', () => hi(true)); kind.addEventListener('blur', () => hi(false));
@@ -696,9 +701,12 @@ export function mountMuiProps(ctx) {
       const sb = S.on || MS.pv ? surfaceBlock(ctx) : null;
       if (sb) { const at = container.querySelector('[data-model-relevel], [data-model-similar-row], .bc-prop-name, [data-pick-count]'); if (at) at.after(sb); else container.prepend(sb); }
     } catch (e) { console.error(e); }
-    if (!block) return;
+    // 0.13 MU.3: the picked elements' own Units, under their fields
+    container.querySelector('[data-model-objunits]')?.remove();
+    let ub = null;
+    try { ub = S.on || MS.pv ? objectUnitsBlock(ctx) : null; } catch (e) { console.error(e); }
     const after = container.querySelector('[data-model-similar-row], .bc-prop-name, [data-pick-count]');
-    if (after) after.after(block); else container.prepend(block);
+    for (const node of block ? [ub, block] : [ub]) if (node) { if (after) after.after(node); else container.prepend(node); }
   }
 
   return { renderProps, decorate };

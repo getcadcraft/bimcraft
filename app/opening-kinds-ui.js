@@ -8,6 +8,7 @@
 import { t } from './i18n.js';
 import { el } from './ui-util.js';
 import { fmtLen, parseLen, isMetric, lenWhy } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { openingType, ROOF_WINDOW } from './opening-types.js';
 import { hasGlass, BAR_WIDTH, PIVOT_OFFSET, BLADE_PITCH, PANELS, TRACK_BEYOND, GARAGE_WIDTHS } from './opening-kinds.js';
 import { ModelWriter } from './model-write.js';
@@ -34,17 +35,17 @@ export function mountOpeningKinds(modelUi) {
   const U = () => A.units();
   const L = (mm) => fmtLen(mm, U());
 
-  /** The input of one setting: `value` shown, set(v) on a good change. */
-  function input(f, value, attr, set) {
+  /** The input of one setting: `value` shown, set(v) on a good change. `units`: the picked opening's own (MU.3), else the drawing's. */
+  function input(f, value, attr, set, units = U()) {
     if (f.kind === 'choice') {
       const s = el('select', { className: 'bc-mb-select field-cc', [attr]: f.k, 'aria-label': t(f.label) }, ...f.options.map(([v, k]) => el('option', { value: String(v), selected: String(v) === String(value ?? f.start) }, /^okind\./.test(k) ? t(k) : k)));
       s.addEventListener('change', () => set(typeof f.start === 'number' ? Number(s.value) : s.value));
       return s;
     }
     const v = value ?? f.start;
-    const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, value: f.kind === 'len' ? L(v) : String(v), [attr]: f.k, 'aria-label': t(f.label) });
+    const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 5, value: f.kind === 'len' ? unitFmt(units, U(), L)(v) : String(v), [attr]: f.k, 'aria-label': t(f.label) });
     i.addEventListener('change', () => {
-      const n = f.kind === 'len' ? parseLen(i.value, U()) : Number(i.value.trim() === '' ? NaN : i.value);
+      const n = f.kind === 'len' ? parseLen(i.value, units) : Number(i.value.trim() === '' ? NaN : i.value);
       if (!Number.isFinite(n) || n < (f.min ?? 0) || n > (f.max ?? 1e5) || (f.kind === 'count' && !Number.isInteger(n))) { A.host.status(lenWhy(t), true); i.value = i.defaultValue; return; }
       i.defaultValue = i.value;
       set(n);
@@ -151,7 +152,7 @@ export function mountOpeningKinds(modelUi) {
       const x = list[0].x, run = (ch) => A.commit(changeRoofWindow(x.guid, ch), { label: t('model.ot.win-roof'), verb: t('model.verb.changed'), select: kit.keys });
       kit.field(t('model.ot.width'), kit.lenInput(x.width, 'data-mp-rww', (mm) => run({ width: mm }), { min: 300 }));
       kit.field(t('model.ot.height'), kit.lenInput(x.height, 'data-mp-rwh', (mm) => run({ height: mm }), { min: 300 }));
-      for (const f of fieldsOf(ROOF_WINDOW)) kit.field(t(f.label), input(f, x.detail?.[f.k], 'data-mp-okind', (v) => run({ detail: { [f.k]: v } })));
+      for (const f of fieldsOf(ROOF_WINDOW)) kit.field(t(f.label), input(f, x.detail?.[f.k], 'data-mp-okind', (v) => run({ detail: { [f.k]: v } }), kit.units));
       kit.rows.push(el('dt', { className: 'bc-mp-wide' }, ''), el('dd', { className: 'bc-mp-wide bc-sub' }, t('okind.copy.note')));
       return { title: t('model.ot.win-roof') };
     },
@@ -161,7 +162,7 @@ export function mountOpeningKinds(modelUi) {
       const type = openingType(o.typeKey), fields = fieldsOf(type);
       if (!fields.length) return;
       kit.rows.push(el('dt', { className: 'bc-mp-wide bc-mp-head', 'data-mp-okind-head': '' }, t('okind.title')), el('dd', { className: 'bc-mp-wide' }, ''));
-      for (const f of fields) kit.field(t(f.label), input(f, o.detail?.[f.k] ?? (type.garage && !o.detail && f.k === 'panels' ? 1 : undefined), 'data-mp-okind', (v) => kit.run({ detail: { [f.k]: v } })));
+      for (const f of fields) kit.field(t(f.label), input(f, o.detail?.[f.k] ?? (type.garage && !o.detail && f.k === 'panels' ? 1 : undefined), 'data-mp-okind', (v) => kit.run({ detail: { [f.k]: v } }), kit.units));
     },
   };
   A = modelUi.extend(ext);

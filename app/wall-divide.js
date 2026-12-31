@@ -24,6 +24,7 @@ import { splitIn, rejoinWalls } from './wall-tools.js';
 import { splitLine } from './line-elements.js';   // MW.271: Divide takes the other line elements through Split
 import { wallLength, canRejoin, station, MIN_PART } from './walls/cut.js';
 import { ids, val } from './ifc-util.js';
+import { carryObjectUnits } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const CLEAR = 50;                       // how far a moved cut stands off the side of an opening
 export const MIN_PIECE = MIN_PART + 0.5;       // Split refuses a part under MIN_PART; a piece this short or shorter is merged
@@ -172,6 +173,7 @@ export function courseWall(guid, { course, remainder = 'top' } = {}) {
       if (i <= 0) continue;
       (o.kind === 'niche' ? updateNiche : updateOpening)(w, o.guid, { wall: guids[i], offset: o.offset, sill: o.sill });
     }
+    carryObjectUnits(w, guids.slice(1).map((g) => [guid, g]));   // MU.3: each course keeps the wall's units
     updateWall(w, guid, { height: C[0].z1 }, { carryJoined: false });
     numberPieces(w, guids, wall.mark || '');
     settleFor(w, [wall.storey], guids);

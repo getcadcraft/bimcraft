@@ -71,6 +71,7 @@ export function mountRsuRoof(ctx) {
     }
   }
   function planeProps(items, kit) {
+    const len = kit.len || L;   // 0.13 MU.3: the picked element's own units
     if (items.length !== 1) return null;
     const rp = R.planes.find((x) => x.guid === items[0].guid);
     if (!rp) return null;
@@ -95,7 +96,7 @@ export function mountRsuRoof(ctx) {
       kit.field(t('res.rp.bar.width'), kit.lenInput(rp.glazed.barW, 'data-mp-rpbarw', (mm) => run({ glazed: { barW: mm } }), { min: 5 }));
       kit.field(t('res.rp.bar.depth'), kit.lenInput(rp.glazed.barD, 'data-mp-rpbard', (mm) => run({ glazed: { barD: mm } }), { min: 5 }));
       const g = glazingOf(rp);
-      if (g && !g.error) kit.rows.push(el('dt', {}, t('res.rp.panes')), el('dd', { 'data-mp-rppanes': '' }, t('res.rp.panes.v', { n: g.count, cols: g.cols, rows: g.rows, w: L(g.paneW), h: L(g.paneH) })));
+      if (g && !g.error) kit.rows.push(el('dt', {}, t('res.rp.panes')), el('dd', { 'data-mp-rppanes': '' }, t('res.rp.panes.v', { n: g.count, cols: g.cols, rows: g.rows, w: len(g.paneW), h: len(g.paneH) })));
     }
     return { title: t('res.roofplane') };
   }

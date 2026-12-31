@@ -473,10 +473,10 @@ export function writeSeatedDevicesIn(w, writes, link) {
 
 // ------------------------------------------------------------------------------------------------------------ schedules
 /** roomOf(device) → text (BK.22): the room each device stands in, looked up live by the page (room-lookup.js roomIndex); none = what the file holds. The Room column is the last one. */
-export function deviceSchedule(devs, levels, { fmtLen = (mm) => String(Math.round(mm)), t = tr, roomOf = null } = {}) {
+export function deviceSchedule(devs, levels, { fmtLen = (mm) => String(Math.round(mm)), lenOf = null, t = tr, roomOf = null } = {}) {   // lenOf (MU.3): a device's own formatter
   const byGuid = new Map(devs.map((d) => [d.guid, d]));
   const room = (d) => (roomOf ? roomOf(d) : d.room) || '';
-  const rows = devs.map((d) => [d.tag, t('res.el.kind.' + d.kind), levels.find((l) => l.id === d.storey)?.name || '', d.circuit, d.load ? String(Math.round(d.load)) : '', fmtLen(d.height), d.controls.map((g) => byGuid.get(g)?.tag).filter(Boolean).join(', '), room(d)]);
+  const rows = devs.map((d) => [d.tag, t('res.el.kind.' + d.kind), levels.find((l) => l.id === d.storey)?.name || '', d.circuit, d.load ? String(Math.round(d.load)) : '', (lenOf ? lenOf(d) : fmtLen)(d.height), d.controls.map((g) => byGuid.get(g)?.tag).filter(Boolean).join(', '), room(d)]);
   const watts = devs.reduce((s, d) => s + (d.load || 0), 0);
   return { head: [t('res.el.sch.tag'), t('res.el.sch.device'), t('res.el.sch.level'), t('res.el.sch.circuit'), t('res.el.sch.load'), t('res.el.sch.height'), t('res.el.sch.controls'), t('res.el.sch.room')], rows, total: [t('model.sch.total'), String(devs.length), '', '', String(Math.round(watts)), '', '', ''] };
 }

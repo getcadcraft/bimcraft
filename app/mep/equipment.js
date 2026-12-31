@@ -352,11 +352,12 @@ export function readEquipment(w) {
   return out;
 }
 
-/** sg-2460/2461: the equipment schedule: placed pieces grouped by kind and values → [{ kind, values, w, d, h (mm), ports, n, ids }], kind order of the table. */
-export function equipmentSchedule(w) {
+/** sg-2460/2461: the equipment schedule: placed pieces grouped by kind and values → [{ kind, values, w, d, h (mm), ports, n, ids }], kind order of the table.
+ *  split (MU.3): (express id) → what else keeps two pieces on different rows. */
+export function equipmentSchedule(w, split = () => '') {
   const rows = new Map();
   for (const e of readEquipment(w)) {
-    const key = e.kind + '|' + JSON.stringify(e.values);
+    const key = e.kind + '|' + JSON.stringify(e.values) + split(e.id);
     if (!rows.has(key)) { let b = null; try { b = buildEquipment(e.kind, e.values).built; } catch (x) { b = null; } rows.set(key, { kind: e.kind, values: e.values, w: b?.w || 0, d: b?.d || 0, h: b?.h || 0, ports: b?.ports.length || 0, n: 0, ids: [] }); }
     const r = rows.get(key); r.n++; r.ids.push(e.id);
   }

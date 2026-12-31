@@ -42,6 +42,7 @@ import { inv4, apply4 } from './ifc-util.js';
 import { inPoly, profileAt } from './walls/shape.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, lenWhy } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 
 const CSS = `.bc-ev-stage .ev-ws-out { fill: none; stroke: var(--ink, #111); vector-effect: non-scaling-stroke; stroke-width: 1.2; pointer-events: none; }
@@ -322,8 +323,8 @@ export function mountWallShapeViews(modelUi) {
     if (!st) return;
     const M = model(), kids = [];
     const num = (attr, v, label, onSet, unit = true) => {
-      const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, value: unit ? L(v) : String(v), [attr]: '', 'aria-label': label });
-      i.addEventListener('change', () => { const mm = unit ? parseLen(i.value, A.units()) : parseFloat(i.value); if (!Number.isFinite(mm)) { K.hintText(unit ? lenWhy(A.t) : A.t('wshape.err.slant')); i.value = i.defaultValue; return; } onSet(mm); });
+      const i = el('input', { type: 'text', className: 'bc-input bc-num', size: 7, value: unit ? F(v) : String(v), [attr]: '', 'aria-label': label });
+      i.addEventListener('change', () => { const mm = unit ? parseLen(i.value, U) : parseFloat(i.value); if (!Number.isFinite(mm)) { K.hintText(unit ? lenWhy(A.t) : A.t('wshape.err.slant')); i.value = i.defaultValue; return; } onSet(mm); });
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); i.blur(); } else if (e.key !== 'Escape') e.stopPropagation(); });
       return el('label', { className: 'bc-mb-field' }, el('span', {}, label + ' '), i);
     };
@@ -332,6 +333,8 @@ export function mountWallShapeViews(modelUi) {
     const wall = R.sel?.wall ? wallBy(R.sel.wall) : null, face = wall ? P.faces.get(wall.guid) : null;
     const o = R.sel?.wo ? M.openings.find((x) => x.guid === R.sel.wo) : null;
     const cw = R.sel?.cross ? wallBy(R.sel.cross) : null;
+    // 0.13 MU.3: what is picked is written and typed in its own units (an opening without a door is part of its wall)
+    const own = snapNow()?.ownUnits?.byGuid, U = (o ? own?.get(o.guid) || own?.get(o.wallGuid) : own?.get(wall?.guid)) || A.units(), F = unitFmt(U, A.units(), L);
     if (wall && face) {
       const sh = readShape(wall), PL = profileLines(wall, sh), pv = pvOf(R.sel);
       kids.push(el('strong', {}, t('title')));
@@ -352,7 +355,7 @@ export function mountWallShapeViews(modelUi) {
       kids.push(el('strong', {}, t('opening')), num('data-ws-so', o.offset, t('opening.offset'), ch('offset')), num('data-ws-sw', o.width, t('opening.width'), ch('width')), num('data-ws-ss', o.sill, t('opening.sill'), ch('sill')), num('data-ws-sh', o.height, t('opening.height'), ch('height')),
         btn(['data-ws-evrmopen'], t('opening.remove'), () => evRemove()));
       const ow = wallBy(o.wallGuid);   // MW.266: head, reveal, lintel, change to door or window
-      if (ow) kids.push(...openingFields({ t, units: () => A.units(), run: (f) => K.commit(f, t('opening')), say: (m) => K.hintText(m), change: (guid, kind) => { R.sel = null; window.bimcraftOpeningChange?.run(kind, guid); K.draw(); } }, ow, o));
+      if (ow) kids.push(...openingFields({ t, units: () => U, fmt: F, run: (f) => K.commit(f, t('opening')), say: (m) => K.hintText(m), change: (guid, kind) => { R.sel = null; window.bimcraftOpeningChange?.run(kind, guid); K.draw(); } }, ow, o));
     } else if (cw) {
       const sh = readShape(cw), kind = !sh.slant ? 'none' : sh.slant.length === 2 ? 'double' : 'single';
       const set = (k, a, b) => K.commit(setWallShape(cw.guid, { slant: k === 'none' ? null : k === 'double' ? [a, b] : [a] }), t('slant'));

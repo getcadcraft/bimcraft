@@ -25,6 +25,7 @@ import { RULE_SETS, OWN_START, KINDS, DRIVE_START, RULE_FIELDS, ruleSetOf, rules
 import { reshapeRamp } from './model-ramp-curve.js';   // 0.12.1 DOME.13: Properties can turn a straight ramp into a curved one and back
 import { ModelWriter } from './model-write.js';
 import { fmtLen, parseLen, fmtArea, lenWhy } from './model-units.js';
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { el } from './ui-util.js';
 import { fallsPart } from './floor-falls-ui.js';   // 0.14 MW.152: falls to drains
 import { mountFloorShape } from './floor-shape-ui.js';   // MW.1655: the slab shaped by points
@@ -195,7 +196,8 @@ export function mountFloors(modelUi) {
 
   /** 0.14 MW.344: Properties of a straight ramp: its kind, the rule set (or your own figures) and each rule's verdict, the measured and the allowed value. */
   function rampRulesRows(r, lay, kit, run) {
-    const ratio = (k) => '1:' + Math.round(k * 10) / 10, show = (c) => (c.unit === 'ratio' ? ratio(c.measured) : L(c.measured)), showAllowed = (c) => (c.unit === 'ratio' ? ratio(c.allowed) : L(c.allowed));
+    const F = kit.len || L;   // 0.13 MU.3: the ramp's own units
+    const ratio = (k) => '1:' + Math.round(k * 10) / 10, show = (c) => (c.unit === 'ratio' ? ratio(c.measured) : F(c.measured)), showAllowed = (c) => (c.unit === 'ratio' ? ratio(c.allowed) : F(c.allowed));
     kit.field(t('model.ramp.kind'), kit.select([['', t('model.ramp.kind.plain')], ...KINDS.map((k) => [k, t('model.ramp.kind.' + k)])], r.kind, 'data-mp-rpkind', (v) => run(v === 'driveway' ? { kind: v, slope: DRIVE_START.slope, mode: 'slope' } : v === 'wheelchair' && r.kind === 'driveway' ? { kind: v, slope: 12, mode: 'slope' } : { kind: v })));
     if (r.kind === 'wheelchair') {
       kit.field(t('model.ramp.rules'), kit.select(RULE_SETS.map((s) => [s.id, t(s.nameKey)]), r.ruleSet, 'data-mp-rprules', (v) => run({ ruleSet: v, own: r.own })));
@@ -234,7 +236,7 @@ export function mountFloors(modelUi) {
       if (f.fa) {   // 0.12.1 DOME.20: the outline, a dashed line just inside on the lower side, and how far up or down
         const b = bbox(f.points);
         sc.symbols.push({ key: k + f.id, lines, thin: [], dashed: insetLines(f.points, 90), poly: f.points, under: true });
-        (sc.rooms ||= []).push({ key: k + f.id, label: [t(f.fa.step > 0 ? 'model.fa.plan.up' : 'model.fa.plan.down', { h: L(Math.abs(f.fa.step)) })], at: [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.2] });
+        (sc.rooms ||= []).push({ key: k + f.id, label: [t(f.fa.step > 0 ? 'model.fa.plan.up' : 'model.fa.plan.down', { h: unitFmt(A.S.data?.ownUnits?.byGuid.get(f.guid), A.units(), L)(Math.abs(f.fa.step)) })], at: [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.2] });   // MU.3
       } else sc.symbols.push({ key: k + f.id, thin: lines, lines: [], dashed: [], poly: f.points, roof: true });   // roof: picked last (it covers what is on it)
       if (thin.length) sc.symbols.push({ key: k + f.id, thin, lines: [], roof: true });
     }
@@ -337,6 +339,7 @@ export function mountFloors(modelUi) {
       return r ? { kind: 'ramp', guid: r.guid, label: t('model.ramp') } : null;
     },
     props(items, kit) {
+      const F = kit.len || L;   // 0.13 MU.3: the picked element's own units
       if (items.length !== 1) return null;
       const it = items[0];
       if (it.kind === 'floorfalls') { const f = R.floors.find((x) => x.guid === it.guid); if (!f) return null; FL.props(f, kit); return { title: t('falls.element') }; }
@@ -382,10 +385,10 @@ export function mountFloors(modelUi) {
         if (f.points.length > 4) {   // many short edges (the Dome's floors): drop corners within a tolerance; nothing changes until asked
           const go = kit.button(t('model.fl.simplify.go'), 'data-mp-flsimp', () => {
             const pts = simplify(f.points, R.simpTol);
-            if (pts.length >= f.points.length) { A.host.status(t('model.fl.simplify.none', { tol: L(R.simpTol) })); return; }
+            if (pts.length >= f.points.length) { A.host.status(t('model.fl.simplify.none', { tol: F(R.simpTol) })); return; }
             const pr = outlineProblem(pts, f.points, f.openings);
             if (pr) { A.host.status(t(pr), true); return; }
-            A.host.status(t('model.fl.simplify.done', { from: f.points.length, to: pts.length, tol: L(R.simpTol) }));
+            A.host.status(t('model.fl.simplify.done', { from: f.points.length, to: pts.length, tol: F(R.simpTol) }));
             A.commit(reshapeDrawnFloor(f.guid, pts), kit.one(t('model.fl.drawn')));
           });
           go.setAttribute('data-bs-toggle', 'tooltip'); go.setAttribute('title', t('model.fl.simplify.tip'));
@@ -430,10 +433,10 @@ export function mountFloors(modelUi) {
         const lay = rampLayout(r, r.riseUsed), flights = lay.pieces?.filter((x) => x.kind === 'flight').length || 0;
         if (cv) {
           const inner = '1:' + Math.round((lay.innerSlope || r.innerSlope) * 10) / 10;
-          kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.curve.one' : 'model.ramp.runtext.curve', { run: L(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10, inner })));
+          kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.curve.one' : 'model.ramp.runtext.curve', { run: F(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10, inner })));
           kit.rows.push(el('dt', {}, t('model.ramp.innerslope')), el('dd', { 'data-mp-rpinner': '' }, inner));
           if (lay.innerSteep && !r.steep) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpinnersteep': '' }, t('model.ramp.inner.steep')));
-        } else kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.one' : 'model.ramp.runtext', { run: L(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10 })));
+        } else kit.rows.push(el('dt', {}, t('model.ramp.run')), el('dd', { 'data-mp-rprun': '' }, t(flights === 1 ? 'model.ramp.runtext.one' : 'model.ramp.runtext', { run: F(r.runUsed), n: flights, slope: '1:' + Math.round(r.slope * 10) / 10 })));
         if (r.steep && !r.kind) kit.rows.push(el('dt', {}, ''), el('dd', { className: 'bc-input-err', 'data-mp-rpsteep': '' }, t('model.ramp.steep')));
         if (!cv) rampRulesRows(r, lay, kit, run);   // 0.14 MW.344
         {   // 0.12.1 DOME.20: the cut in the floors above
