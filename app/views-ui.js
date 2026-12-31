@@ -58,7 +58,10 @@ import { mountSchemeUi } from './view-schemes-ui.js';
 import { readSchemes, addReadyMade } from './view-schemes.js';   // MW.299
 import { readStyle } from './work-style.js';
 import { printSheets } from './print-style.js';
-import { calloutDetail } from './detail-file-ui.js';   // FX.854
+import { calloutDetail, projectedDetail } from './detail-file-ui.js';   // FX.854
+import { readDetailViews, detailFor, setDetailView, detailWords } from './detail-view.js';
+import { viewPlane, staleOf, shows } from './detail-view-draw.js';
+import { pickDetailFile, showDetailFile } from './detail-view-ui.js';
 import { HAND_KEYS } from './hand-lines.js';   // MW.69: a view template's line style
 import { PHASE_VIEWS, cleanPhaseView } from './phase-scene.js';   // 0.14 MW.548: the phase view of a placed view and of a template
 import { readFormats, registerPapers, paperKey, saveFormat, deleteFormat, readLibrary, importLibrary, libraryText, cleanLogo, LOGO_MAX_CHARS } from './sheet-formats.js';   // 0.9 SU.1123   // 0.9 D8.12-B: through the pen table when the model prints through one   // 0.9 D8.12: which Duplicate is offered first   // 0.6 DC.117 (d): drafting lines and hatch regions in this view
@@ -415,10 +418,10 @@ export function mountViewsBim(modelUi, o = {}) {
   }
   /** FX.854: save the callout's elements in a file of their own → why it could not be done (the dialog stays open), or null. */
   function detailOfCallout(c) {
-    const r = rootOf(c.id), lv = r ? levelByGuid(r.level) : null;
-    if (!lv) return t('model.co.missing');
+    const r = rootOf(c.id), lv = r ? levelByGuid(r.level) : null, side = projOf(c.id);
+    if (!lv && !side) return t('model.co.missing');
     try {
-      const d = calloutDetail(A, c, lv, A.turnOf(rangeOf(lv.id, r.kind, c.id)));
+      const d = side ? projectedDetail(A, c, side.key) : calloutDetail(A, c, lv, A.turnOf(rangeOf(lv.id, r.kind, c.id)));
       A.host.download(d.name, d.bytes, 'application/x-step');
       A.host.status(t('model.co.detail.done', { n: d.count, file: d.name }));
       return null;
@@ -426,6 +429,19 @@ export function mountViewsBim(modelUi, o = {}) {
       if (!e.key) console.error(e);
       return e.key ? t(e.key) : t('model.co.detail.failed', { why: String(e.message || e) });
     }
+  }
+  /** FX.854: the detail file a callout of a section or elevation shows → { own: its own, or its parent's; words } | null. */
+  function shownDetail(c, side) {
+    const w = side && W(), all = w ? readDetailViews(w) : new Map(), r = all.size ? detailFor(all, c.id, { callouts: R.callouts }) : null, plane = r && viewPlane(w, side.key);
+    return plane && shows(r, plane, c.crop) ? { own: all.has(c.id), words: detailWords({ file: r.file, on: r.on, stale: staleOf(r, plane, c.crop) }, t) } : null;
+  }
+  async function showDetail(id, file) {
+    A.host.status(t('detailview.reading', { file: file.name }));
+    const why = await showDetailFile(A, file, {
+      find: () => { const callout = R.callouts.find((x) => x.id === id), side = callout && projOf(id); return side ? { callout, key: side.key } : null; },
+      commit: (op, c) => runIn(op, { label: c.name, verb: t('model.verb.changed') }),
+    });
+    A.host.status(why || t('detailview.done', { file: file.name }), !!why);
   }
   /** A callout's name, scale, parent; draw its rectangle again; delete it (and the callouts inside it, asked first). */
   function editCallout(id) {
@@ -435,16 +451,19 @@ export function mountViewsBim(modelUi, o = {}) {
     const u = A.units(), list = projOf(id) ? calloutScales(isMetric(u), scalesFor(u)) : scalesFor(u);   // MW.1486: detail scales for a section's or elevation's
     const scale = el('select', { className: 'select-cc', 'data-co-scale': '' }, el('option', { value: '0' }, t('model.pv.scale.fit')), ...list.map((x) => el('option', { value: String(x.ratio) }, x.label)));
     scale.value = list.some((x) => x.ratio === c.scale) ? String(c.scale) : '0';
-    const missing = !rootOf(id) && !projOf(id);
+    const side = projOf(id), missing = !rootOf(id) && !side, det = shownDetail(c, side);
     dialog({ 'data-co-dialog': '' }, t('model.co.title', { name: c.name }),
       [field(t('model.co.name'), nm), field(t('model.pv.scale'), scale), el('p', { className: 'bc-muted', 'data-co-parent': '' }, t(missing ? 'model.co.parent.missing' : 'model.co.parent', { name: viewName(c.parent) })),
-        el('p', { className: 'bc-muted' }, t('model.co.note'))],
+        el('p', { className: 'bc-muted' }, t('model.co.note')), det ? el('p', { 'data-co-shown': '' }, det.words) : null].filter(Boolean),
       [btn('ok', t('model.co.ok'), { 'data-co-ok': '' }, true), missing ? null : btn('open', t('model.co.open'), { 'data-co-open': '' }), missing ? null : btn('redraw', t('model.co.redraw'), { 'data-co-redraw': '' }),
         missing ? null : btn('detail', t('model.co.detail'), { 'data-co-detail': '' }),
+        side ? btn('show', t('detailview.show'), { 'data-co-show': '' }) : null, det?.own ? btn('unshow', t('detailview.model'), { 'data-co-unshow': '' }) : null,
         btn('delete', t('model.co.delete'), { 'data-co-delete': '' }), btn('cancel', t('model.gp.cancel'))].filter(Boolean),
       (what) => {
         if (what === 'cancel' || !what) return null;
         if (what === 'detail') return detailOfCallout(c);
+        if (what === 'show') { pickDetailFile(A.root, (f) => showDetail(id, f)); return null; }
+        if (what === 'unshow') return runIn(setDetailView(id, null), { label: c.name, verb: t('model.verb.changed') });
         if (what === 'delete') { setTimeout(() => askDelete(id), 0); return null; }
         if (what === 'open') { setTimeout(() => openCallout(id), 0); return null; }
         if (!nm.value.trim()) return t('model.err.co.name');

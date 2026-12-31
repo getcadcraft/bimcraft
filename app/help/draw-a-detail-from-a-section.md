@@ -3,7 +3,7 @@ title: Draw a detail from a section
 summary: Drag a frame round the eaves on a section, put the larger view on a sheet, and read the sheet number in the frame's tag.
 section: tasks
 order: 36
-keywords: callout on a section, callout on an elevation, detail from a section, section detail, detail frame, detail view, eaves detail, enlarged section, sheet reference, detail number
+keywords: callout on a section, callout on an elevation, detail from a section, section detail, detail frame, detail view, eaves detail, enlarged section, sheet reference, detail number, detail file, junction detail, show a detail file
 ---
 
 ## What you'll do
@@ -36,6 +36,16 @@ The frame and a round tag are drawn on the section. The tag reads **Eaves** and 
 ## Read the tag
 
 Open the section again. The tag now reads **1 / A-501**: the first view on sheet A-501. Change the sheet number and the tag follows. Put the section itself on a sheet and the frame and tag go with it, also into PDF.
+
+## Work it out in a file of its own
+
+A junction that needs more than lines can be modeled apart, so the building model stays light.
+
+1. In the project browser, open the slider button beside **Eaves** and choose {{ui:Save as a detail file}}. The walls, floors and roof that meet there are saved as an IFC file.
+2. Open that file, add what the junction needs (insulation, battens, a second leaf) and save it. Do not move the building in it.
+3. Open the project again, open the slider button beside **Eaves**, choose {{ui:Show a detail file…}} and pick the file you saved.
+
+The view and its sheet now draw the junction from the detail file. The model itself is unchanged. Show the file again after you change it; {{ui:Show the model again}} takes it out.
 
 ## Good to know
 

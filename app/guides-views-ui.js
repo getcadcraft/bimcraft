@@ -338,6 +338,7 @@ export function mountGuideViews(modelUi) {
   }
 
   K = EV.plug({
+    guides: true,   // FX.854: drawn over a detail file's drawing too
     buttons: ({ setTool, icon }) => [el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-tool': 'guide', 'aria-pressed': 'false', title: t('tool.title'), onClick: () => setTool('guide') }, icon('bi-border-all'), ' ' + t('tool'))],
     panel,
     hint: (tool) => (tool === 'guide' ? t(T.way === 'arc' ? (T.apts.length > 1 ? 'hint.arc3' : T.apts.length ? 'hint.arc2' : 'hint.arc') : T.way === 'circle' ? (T.pend ? 'hint.circle2' : 'hint.circle') : T.way === 'two' ? (T.a ? 'hint.two2' : 'hint.two') : T.way === 'edit' ? 'hint.vedit' : T.way === 'remove' ? 'hint.remove' : 'hint.v' + T.way) : null),

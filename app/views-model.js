@@ -58,6 +58,7 @@ import { readLevels } from './model-levels.js';
 import { ids, val } from './ifc-util.js';
 import { round } from './model-write.js';
 import { dropViewsIn } from './view-folders.js';   // MW.75
+import { dropDetailViewsIn } from './detail-view.js';   // FX.854
 import { removeDraftingInViews } from './drafting.js';   // 0.6 DC.117 (d): a callout deleted takes its drafting with it
 import { setHandIn } from './pens.js';
 import { parseDisplay, serializeDisplay, templateDisplay, cleanDisplay } from './view-display.js';   // MW.486
@@ -654,6 +655,7 @@ function dropCalloutsIn(w, gone) {
     if (rows.length) w.upsertPset(pj, set, rows);
   }
   dropViewsIn(w, [...keys]);   // MW.75
+  dropDetailViewsIn(w, gone);   // FX.854: an id is used again, so nothing of it may stay
   return drafting;
 }
 /** MW.1486: inside an op, when section lines go: the callouts drawn on them, and those inside them, go too. → their ids. */

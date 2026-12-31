@@ -12,6 +12,7 @@ import { tagSpot, calloutScales } from './view-callouts.js';
 import { saveCallout } from './views-model.js';
 import { scalesFor } from './res-sheets.js';
 import { isMetric } from './model-units.js';
+import { detailWords } from './detail-view.js';   // FX.854
 
 const NS = 'http://www.w3.org/2000/svg';
 const CSS = `.bc-ev-stage .ev-co-frame, .bc-ev-stage .ev-co-line { fill: none; stroke: var(--ink, #222); vector-effect: non-scaling-stroke; stroke-width: 1.25; }
@@ -158,7 +159,7 @@ export function mountViewCallouts(EV) {
   }
   K = EV.plug({
     buttons: ({ setTool, icon }) => (mine(EV.state.key) ? [el('button', { type: 'button', className: 'btn-line btn-sm-cc', 'data-ev-tool': 'callout', 'aria-pressed': 'false', onClick: () => { C.redraw = null; setTool('callout'); } }, icon('bi-bounding-box'), ' ' + K.A.t('model.ev.co.tool'))] : []),
-    hint: (tool) => (ok() && tool === 'callout' ? t('model.ev.co.hint') : null),
+    hint: (tool) => (ok() && tool === 'callout' ? t('model.ev.co.hint') : ok() && tool === 'select' && R().view?.fromDetail ? detailWords(R().view.fromDetail, t) : null),
     toolChanged: () => { C.drag = null; C.sel = null; },
     bounds: (b) => {
       if (!ok()) return;

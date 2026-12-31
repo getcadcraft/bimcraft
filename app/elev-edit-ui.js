@@ -158,6 +158,8 @@ export function mountElevEdit(modelUi) {
     if (!fr?.F) { hint('model.ev.gone'); return; }
     R.F = fr.F; R.items = fr.F.items ? fr.F.items(fr.snap) : shownItems(viewItemsOf(fr.F, fr.snap), fr.w); R.view = fr.F.items ? null : viewOf();
     if (String(R.key).startsWith('callout:') && R.view?.bounds) R.items = framedItems(R.items, R.view.bounds);   // MW.1486: only the framed part
+    const detail = !!R.view?.fromDetail;   // FX.854: a detail file's drawing: the model's own elements are not seen here, so they are not picked or drawn in it
+    if (detail) R.items = { ...R.items, walls: [], openings: [] };
     R.notes = readViewNotes(fr.w, R.key); R.dims = readViewDims(fr.w, R.key);
     const svg = R.dlg.querySelector('[data-ev-svg]');
     const b = { ...(R.view?.bounds || (() => { const xs = R.items.walls.flatMap((x) => [x.x0, x.x1]), ys = R.items.walls.flatMap((x) => [x.y0, x.y1]); return xs.length ? { x0: Math.min(...xs) - 1000, x1: Math.max(...xs) + 1000, y0: Math.min(0, ...ys) - 1000, y1: Math.max(...ys) + 1000 } : { x0: -5000, x1: 5000, y0: -1000, y1: 6000 }; })()) };
@@ -186,6 +188,7 @@ export function mountElevEdit(modelUi) {
     const parts = applyAnnoOnlyView({ lines: R.view?.lines || [], cuts: R.view?.cuts || [], walls: R.items.walls, openings: R.items.openings, levels: R.items.levels, notes: R.notes, dims: R.dims }, st);
     if (modelTool) { parts.walls = R.items.walls; parts.openings = R.items.openings; }
     if (on && (R.sel?.wall || R.sel?.opening)) R.sel = null;
+    if (detail && R.sel && !['dim', 'note', 'level', 'many', 'draft', 'vmark', 'symbol'].some((k) => R.sel[k])) R.sel = null;   // FX.854: Delete must not take what is not seen
     svg.classList.toggle('ev-ao-fade', st.mode === 'fade');
     if (on) { svg.dataset.evAo = st.mode; svg.dataset.evAoKind = st.kind; } else { delete svg.dataset.evAo; delete svg.dataset.evAoKind; }
     // MW.760: the sun's shadow on the faces seen, under the lines (sun-shadows-views.js)
@@ -272,13 +275,13 @@ export function mountElevEdit(modelUi) {
       const at = [(n.a[0] + n.b[0]) / 2 + (n.axis === 0 ? fs : 0), (n.a[1] + n.b[1]) / 2 + (n.axis === 1 ? fs : 0)];
       const tx = S('text', { 'data-ev-matchtext': '', x: at[0], y: Y(at[1]), 'font-size': fs, 'text-anchor': 'middle', transform: n.axis === 0 ? 'rotate(-90 ' + at[0] + ' ' + Y(at[1]) + ')' : null }); tx.textContent = n.text; g.append(tx);
     }
-    for (const p of plugins) if (!on || p.annotation) { try { p.draw?.({ g, vb, fs, Y }); } catch (e) { console.error(e); } }   // MW.77: what a plug-in draws is the model's
+    for (const p of plugins) if ((!on && !detail) || p.annotation || (!on && p.guides)) { try { p.draw?.({ g, vb, fs, Y }); } catch (e) { console.error(e); } }   // MW.77: what a plug-in draws is the model's
     const ghosts = S('g', { 'data-ev-ghost': '' });
     if (turned) for (const n of [g, ghosts]) n.setAttribute('transform', turned);   // MW.1529
     g.setAttribute('data-ev-world', '');
     svg.replaceChildren(g, ghosts);
-    R.dlg.querySelector('[data-ev-tool="wall"]').disabled = R.F.kind !== 'section';
-    for (const k of ['door', 'window', 'note', 'level', 'dim']) { const b0 = R.dlg.querySelector('[data-ev-tool="' + k + '"]'); if (b0) b0.disabled = R.F.kind === 'wall' || (R.F.kind === 'unrolled' && k !== 'note' && k !== 'dim'); }   // a wall's own face view: its shape only
+    R.dlg.querySelector('[data-ev-tool="wall"]').disabled = R.F.kind !== 'section' || detail;
+    for (const k of ['door', 'window', 'note', 'level', 'dim']) { const b0 = R.dlg.querySelector('[data-ev-tool="' + k + '"]'); if (b0) b0.disabled = R.F.kind === 'wall' || (detail && (k === 'door' || k === 'window')) || (R.F.kind === 'unrolled' && k !== 'note' && k !== 'dim'); }   // a wall's own face view: its shape only
     toolHint();
   }
   const at = (e) => { const svg = R.dlg.querySelector('[data-ev-svg]'), m = (svg.querySelector('[data-ev-world]') || svg).getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, -p.y]; };
@@ -292,7 +295,8 @@ export function mountElevEdit(modelUi) {
     e.currentTarget.closest?.('.bc-ev-stage')?.focus({ preventScroll: true });
     const only = R.tool === 'select' && ao().mode !== 'off';   // MW.77: Select takes annotations only
     if (only && e.shiftKey && e.button === 0) { e.preventDefault(); window.getSelection?.()?.removeAllRanges(); R.box = { from: p, at: p }; e.currentTarget.setPointerCapture?.(e.pointerId); return; }   // MW.77: Shift + drag: the annotations in a box
-    if (only ? plugins.some((x) => x.annotation && x.down?.(p, e)) : plugged('down', p, e)) return;   // MW.689: a view's drafting is annotation
+    const detail = R.tool === 'select' && !!R.view?.fromDetail;   // FX.854
+    if (only || detail ? plugins.some((x) => (x.annotation || (!only && x.guides)) && x.down?.(p, e)) : plugged('down', p, e)) return;   // MW.689: a view's drafting is annotation
     if (R.tool === 'select') {
       const dim = tg.closest?.('[data-ev-dim]')?.dataset.evDim, wall = tg.closest?.('[data-ev-wall]')?.dataset.evWall, op = tg.closest?.('[data-ev-opening]')?.dataset.evOpening, lv = tg.closest?.('[data-ev-level]')?.dataset.evLevel, nt = tg.closest?.('[data-ev-note]')?.dataset.evNote;
       R.sel = dim ? { dim } : op ? { opening: op } : wall ? { wall } : nt ? { note: nt } : lv ? { level: lv } : null;
