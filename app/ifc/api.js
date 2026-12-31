@@ -408,12 +408,13 @@ class Properties {
 
   async getPropertySets(mid, id = 0, recursive = false) {
     const f = this.api.file(mid);
-    const out = [];
+    const out = [], seen = new Set();   // a set that two relations give is listed once
     const rels = f.inverse('IFCRELDEFINESBYPROPERTIES', 'RelatedObjects');
     for (const r of rels.get(id) || []) {
-      const def = f.attr(r, 'RelatingPropertyDefinition');
+      let def = f.attr(r, 'RelatingPropertyDefinition');
+      if (def && def.typed) def = def.value;   // (IFC4) a named set of them, IFCPROPERTYSETDEFINITIONSET((#4,#9)), as the file or a write has it
       const ids = Array.isArray(def) ? def.map((x) => x && x.ref).filter(Boolean) : def && def.ref ? [def.ref] : [];
-      for (const p of ids) out.push(this.api.GetLine(mid, p, recursive));
+      for (const p of ids) if (!seen.has(p)) { seen.add(p); out.push(this.api.GetLine(mid, p, recursive)); }
     }
     return out.filter(Boolean);
   }
