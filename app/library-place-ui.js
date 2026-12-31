@@ -276,7 +276,7 @@ export function mountLibraryPlace(ctx) {
     if (faceMode()) { status(t('place.face.none'), true); return; }
     const typed = parseTyped(ctx.pb.xy.value, getDisplayUnits(), { math: true });   // GH.3-A: typed in the display unit (marks allowed: 2500 mm, 8'-2")
     const m = typed?.kind === 'abs' ? typed : null;
-    if (!m) { status(t('place.typed.bad'), true); ctx.pb.xy.focus(); return; }
+    if (!m) { status(t('place.typed.bad.u', { example: ctx.pb.xy.placeholder }), true); ctx.pb.xy.focus(); return; }   // the box's own example, in the unit it is read in
     const at = { x: m.x, y: m.y, rot: ST.placing.rot, snapped: false };
     ST.placing.at = at; drawGhost(at); syncPlacebar();
     guard(() => commitPlace(at));
