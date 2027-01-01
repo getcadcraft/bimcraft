@@ -36,6 +36,9 @@ function typed(code, v) {
   if (code >= 290 && code <= 299) return parseInt(v, 10) === 1;
   return v;
 }
+/** A name as it was typed: before version 2007 a letter outside the file's code page is written as an escape (`W\U+00E4nde` is Wände). */
+const named = (s) => (s.includes('\\U+') ? s.replace(/\\U\+([0-9a-fA-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))) : s);
+const NAMES = new Set([2, 6, 7, 8]);   // blocks, table records and tags; linetypes; text styles; layers
 const hx = (v) => String(v || '').trim().toUpperCase().replace(/^0+/, '');
 
 // ---- words (docs/LANG.md § Shared libraries; node tools/lang/lib-keys.mjs copies MESSAGES into the apps' lang/en.json)
@@ -69,7 +72,7 @@ export function readDxfModel(text) {
     if (Number.isNaN(c)) { if (!lines[i].trim() && i + 2 >= lines.length) break; throw new Error(msg('dxfmodel.bad_code', { line: i + 1 })); }
     const raw = lines[i + 1];
     codes.push(c);
-    vals.push(typed(c, c === 1 || c === 3 || (c >= 1000 && c <= 1009) ? raw : raw.trim()));
+    vals.push(NAMES.has(c) ? named(raw.trim()) : typed(c, c === 1 || c === 3 || (c >= 1000 && c <= 1009) ? raw : raw.trim()));
   }
   const n = codes.length;
   let i = 0;
@@ -84,6 +87,12 @@ export function readDxfModel(text) {
   };
   const loose = [];   // ENTITIES section, placed by owner after everything is read
   let auto = 0;
+  // `Walls` and `WALLS` are one layer in a DXF: an object gets the spelling of the LAYER table. Two the table lists apart stay apart
+  let layerNames = null;
+  const layerName = (name) => {
+    if (!layerNames) { layerNames = new Map(); for (const l of model.tables.layers) { const k = l.name.toLowerCase(); if (!layerNames.has(k)) layerNames.set(k, l.name); } for (const l of model.tables.layers) layerNames.set(l.name, l.name); }
+    return layerNames.get(name) ?? layerNames.get(name.toLowerCase()) ?? name;
+  };
   const handleOf = (g) => hx(val(g, 5) ?? val(g, 105)) || 'DXF' + (++auto).toString(16).toUpperCase();
 
   while (i < n) {
@@ -275,7 +284,7 @@ export function readDxfModel(text) {
   // ---- one entity ----
   function entity(type, g, follow) {
     const lw = val(g, 370);
-    const e = { handle: handleOf(g), type, owner: hx(val(g, 330)), layer: String(val(g, 8) ?? '0'), linetype: String(val(g, 6) ?? 'ByLayer'),
+    const e = { handle: handleOf(g), type, owner: hx(val(g, 330)), layer: layerName(String(val(g, 8) ?? '0')), linetype: String(val(g, 6) ?? 'ByLayer'),
       color: colorOf(val(g, 62) ?? 256, val(g, 420)), lineweight: lw ?? -1, ltscale: val(g, 48) ?? 1, invisible: val(g, 60) === 1 };
     const xd = xdata(g);
     if (xd) e.xdata = xd;
