@@ -450,7 +450,7 @@ export class ModelWriter extends IfcPlacer {
         const p = this.api.GetLine(this.mid, h.value, false);
         if (!p?.Name || val(p.Name) !== prop) continue;
         const value = val(p.NominalValue), hit = { ...d, line, prop: h.value, value, type: p.NominalValue === undefined ? null : String(p.NominalValue?.name || '').toUpperCase() };
-        if (value !== null && value !== '') return hit;
+        if ((value ?? '') !== '') return hit;   // a logical that is unknown reads as undefined
         if (found.prop === null) found = hit;
       }
     }
