@@ -271,6 +271,19 @@ await section('values something else in the file has too', async () => {
   }
 });
 
+await section('a property that is a list of choices is not written over', async () => {
+  const picked = "#16=IFCPROPERTYENUMERATEDVALUE('Serial',$,(IFCLABEL('one')),#40);\n", list = "#40=IFCPROPERTYENUMERATION('Serials',(IFCLABEL('one'),IFCLABEL('two')),$);\n";
+  for (const [way, rels] of WAYS) {
+    const t = await openText(file('IFC4', rels + list).replace(/#16=.*\n/, picked)), was = dec(t.ed.save());
+    let said = null;
+    try { own(t, [{ op: 'put', guid: GA, set: 'Handover', prop: 'Serial', type: 'IFCTEXT', value: 'three' }]); } catch (e) { said = e.key; }
+    ok(said === 'ifcedit.err.single_value' && dec(t.ed.save()) === was && !t.ed.changes.length, way + ': refused, and the file is as it was', said);
+    own(t, [{ op: 'put', guid: GA, set: 'Handover', prop: 'Installer', type: 'IFCTEXT', value: 'Ben' }]);
+    const now = await both(t, way + ', another field of it');
+    ok(now.A.Handover.Serial === now.B.Handover.Serial && now.B.Handover.Installer === 'Ana' && now.A.Handover.Installer === 'Ben', way + ': and it stays in the copy made for another field', now);
+  }
+});
+
 await section('a second set of the name, made by an earlier version', async () => {
   const more = NAMED + "#40=IFCPROPERTYSET('0YvCtVUKr0kugbFTf53OB0',$,'Handover',$,(#42,#43));\n#42=IFCPROPERTYSINGLEVALUE('Installer',$,IFCTEXT('typed'),$);\n#43=IFCPROPERTYSINGLEVALUE('Serial',$,IFCTEXT(''),$);\n" + rel(41, 'B1', '#7', '#40')
     + "#50=IFCPROPERTYSET('0YvCtVUKr0kugbFTf53OB2',$,'CadCraft_Tags',$,(#52));\n#52=IFCPROPERTYSINGLEVALUE('Finish',$,IFCLABEL('typed'),$);\n" + rel(51, 'B3', '#7', '#50');
