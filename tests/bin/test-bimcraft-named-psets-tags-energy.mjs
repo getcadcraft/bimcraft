@@ -33,7 +33,7 @@ const { ModelWriter } = await app('model-write.js');
 const { planContext, noteText } = await app('plan-annos.js');
 const { propsFor } = await app('tag-style-store.js');
 const { collect } = await app('number-rules-model.js');
-const { uValues, uOp } = await app('energy-bim.js');
+const { uValues, uOp, uOps } = await app('energy-bim.js');
 const { saveDefsOp, tagOp, tagValues } = await app('tags.js');
 const { assignOp, saveSetOp } = await app('hardware-sets.js');
 const { readHolders, applyChanges } = await app('own-psets-ifc.js');
@@ -268,6 +268,27 @@ await section('values something else in the file has too', async () => {
       const now = await both(x, schema + ', ' + way + ', a type lists the set, ' + edit);
       ok(same([now.A['Handover (type)'], now.B['Handover (type)']], [was, was]) && now.B['Pset_DoorCommon (type)'], schema + ', ' + way + ', a type lists the set, ' + edit + ': the type keeps its sets', now);
     }
+  }
+});
+
+await section('a U-value: a set that a type lists, and one door twice in a paste', async () => {
+  const type = "#40=IFCDOORTYPE('0YvCtVUKr0kugbFTf53OB0',$,'T',$,$,(#10),$,$,$,.DOOR.,.NOTDEFINED.,$,$);\n#41=IFCRELDEFINESBYTYPE('0YvCtVUKr0kugbFTf53OB1',$,$,$,(#7,#8),#40);\n";
+  for (const [way, def] of [['plain', '#10'], ['named', SET + '((#10,#11))']]) {
+    const t = await openText(file('IFC4', rel(30, 'A0', '#7', def) + type));
+    ok(same(uOf(t, 7), [1.5, 'ifc', 2]), way + ': the door that has it from its type only is counted too', uOf(t, 7));
+    t.ed.modelChange(uOp(GA, 0.8));
+    ok(same([uOf(t, 7), uOf(t, 8)], [[0.8, 'ifc', 2], [0.8, 'ifc-type', 1]]), way + ': and it changes with the value typed', [uOf(t, 7), uOf(t, 8)]);
+    t.ed.modelChange(uOp(GB, 0.5));
+    ok(same([uOf(t, 7), uOf(t, 8)], [[0.8, 'ifc', 1], [0.5, 'ifc', 1]]), way + ': not once it has a value of its own', [uOf(t, 7), uOf(t, 8)]);
+  }
+  // an element that bounds two rooms has two rows in the Envelope schedule, so a paste can name it twice
+  for (const [what, rels] of [['no set', ''], ...WAYS]) {
+    const t = await openText(file('IFC4', rels)), was = dec(t.ed.save()), of = () => uOf(t, 7)[1];
+    t.ed.modelChange(uOps([{ guid: GA, value: 0.8 }, { guid: GA, value: '' }]));
+    await both(t, what + ', a value and then an empty cell');
+    ok(of() === 'default', what + ', a value and then an empty cell: no U-value', of());
+    t.ed.undo();
+    ok(dec(t.ed.save()) === was, what + ', a value and then an empty cell, Undo');
   }
 });
 

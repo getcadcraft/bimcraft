@@ -213,6 +213,20 @@ export function uValues(W, api, mid, idList, { lambdas = {} } = {}) {
   for (const rid of tryIds(api, mid, 'IFCRELASSOCIATESMATERIAL')) { const r = api.GetLine(mid, rid, false); for (const h of r?.RelatedObjects || []) mats.set(h.value, r.RelatingMaterial?.value); }
   const setUse = new Map();   // pset id → the elements that share it
   for (const rid of tryIds(api, mid, 'IFCRELDEFINESBYPROPERTIES')) { const r = api.GetLine(mid, rid, false); for (const d of setIds(r?.RelatingPropertyDefinition)) { if (!setUse.has(d)) setUse.set(d, new Set()); for (const h of r.RelatedObjects || []) setUse.get(d).add(h.value); } }
+  const ofType = new Map(), listed = new Map();   // pset id → the elements whose type lists it
+  for (const [el, ty] of typeOf) {
+    if (!listed.has(ty)) listed.set(ty, ((ty && api.GetLine(mid, ty, false)?.HasPropertySets) || []).map((h) => h.value));
+    for (const d of listed.get(ty)) { if (!ofType.has(d)) ofType.set(d, []); ofType.get(d).push(el); }
+  }
+  const reach = new Map();   // pset id → how many elements a U-value typed in it changes: also those that only have it from their type
+  const sharedBy = (def, pset) => {
+    if (!reach.has(def)) {
+      const all = new Set(setUse.get(def));
+      for (const el of ofType.get(def) || []) if (!all.has(el) && !(Number(w.setWith(el, pset, 'ThermalTransmittance')?.value) > 0)) all.add(el);
+      reach.set(def, all.size || 1);
+    }
+    return reach.get(def);
+  };
   const out = new Map(), glass = glassPlates(api, mid);
   for (const id of idList) {
     const l = api.GetLine(mid, id, false);
@@ -222,7 +236,7 @@ export function uValues(W, api, mid, idList, { lambdas = {} } = {}) {
     let u = null, source = 'default', shared = 1, layers = null, work = null;
     if (pset) {
       const d = w.setWith(id, pset, 'ThermalTransmittance');
-      if (Number(d?.value) > 0) { u = Number(d.value); source = 'ifc'; shared = setUse.get(d.def)?.size || 1; }
+      if (Number(d?.value) > 0) { u = Number(d.value); source = 'ifc'; shared = sharedBy(d.def, pset); }
       else {
         const ty = typeOf.get(id), tl = ty ? api.GetLine(mid, ty, false) : null;
         for (const h of tl?.HasPropertySets || []) { const ps = api.GetLine(mid, h.value, false); if (val(ps?.Name) !== pset) continue; for (const q of ps.HasProperties || []) { const p = api.GetLine(mid, q.value, false); if (val(p?.Name) === 'ThermalTransmittance' && Number(val(p.NominalValue)) > 0) { u = Number(val(p.NominalValue)); source = 'ifc-type'; } } }
@@ -281,7 +295,7 @@ export function uOps(list) {
         const d = w.setWith(id, pset, 'ThermalTransmittance');
         if (!d?.prop) continue;
         if (d.line.HasProperties.length > 1) w.dropValue(d.def, d.prop);
-        else for (const who of [...w.setUse().users.get(d.def)]) if (w.defs(who).length) w.dropDef(who, d.def);   // a set left empty goes; a type keeps its own
+        else for (const who of [...(w.setUse().users.get(d.def) || [id])]) if (w.defs(who).length) w.dropDef(who, d.def);   // a set left empty goes; a type keeps its own
       }
       return { id: first };
     });
