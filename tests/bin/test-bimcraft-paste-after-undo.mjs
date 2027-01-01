@@ -333,6 +333,18 @@ for (const reload of [false, true]) await section(`a Redo that gives other numbe
   c = await t.paste(older, { dx: 1000 });
   ok(await t.value(c, 'Maker.Name') === 'south', 'an older copy is pasted as it was copied when another has been made since', await t.rows(c));
   await whole(t, 'after it');
+
+  // the command line folds the steps of a batch into one that it puts in the list itself
+  t = await open(twoWalls('IFC4'), reload);
+  await t.cell(g(7), 'Fire.Rating', '60');
+  const { kind, id, ids, journal, label, again } = t.ed.changes.pop();
+  t.ed.changes.push({ kind, id, ids, journal, label, again });
+  const batch = t.copy(g(7));
+  await t.undo(); await t.redo(); await t.undo();
+  await t.cell(g(8), 'Smoke.Rating', '30');
+  c = await t.paste(batch, { dx: 1000 });
+  ok(await t.value(c, 'Fire.Rating') === '60' && await t.value(c, 'Smoke.Rating') === undefined, 'a step that the command line made: Undo, Redo, and a copy of what it wrote', await t.rows(c));
+  await whole(t, 'after that');
 });
 
 /** Elements #40, #50 and #60 of one type (#30), with one common set (#10) given by `rels` and listed by the type when `typed`. */

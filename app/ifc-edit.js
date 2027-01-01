@@ -420,7 +420,7 @@ export class IfcEditor {
     }
     this.undone.push(c);
     c.end = this.at;
-    if (c.journal) { undoJournal(this.api, this.mid, c.journal); this.reindex(); this.at = c.start; return c; }
+    if (c.journal) { undoJournal(this.api, this.mid, c.journal); this.reindex(); this.back(c); return c; }
     if (c.kind === 'attr') this.setAttribute(c.id, c.attr, c.old, { record: false });
     else {
       const { made, before } = c.back;
@@ -428,9 +428,11 @@ export class IfcEditor {
       for (const line of before.values()) this.api.WriteLine(this.mid, retypeLine(this.api, this.mid, line));
       if (before.size !== 1 || !before.has(c.ref.propId)) this.reindex();   // a value alone, written where it is, leaves the indexes right
     }
-    this.at = c.start;
+    this.back(c);
     return c;
   }
+  /** The model is where it was before the step `c`. A step that a host made itself (a batch of the command line folds its steps into one) does not say where. */
+  back(c) { this.at = c.start || { up: this.at, top: this.top() }; }
 
   /** Apply the change undo() last took back. → the new change (a placement gets a new id), or null. */
   redo() {
