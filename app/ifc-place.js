@@ -64,8 +64,11 @@ const CLASSES = {
 const LIB_TYPE_NAMES = new WeakMap();
 function noteTypeName(api, mid, name) { let m = LIB_TYPE_NAMES.get(api); if (!m) LIB_TYPE_NAMES.set(api, (m = new Map())); if (!m.has(mid)) m.set(mid, new Set()); m.get(mid).add(name); }
 export const PSETS = { placement: 'CadCraft_Placement', library: 'CadCraft_LibraryItem', equipment: 'CadCraft_Equipment', source: 'CadCraft_SourceAttributes' };
-/** The property sets a relation gives, by id: one set, or (IFC4) a named set of them, IFCPROPERTYSETDEFINITIONSET((…)). */
-export const setIds = (def) => [].concat(def?.value ?? []).map((x) => x?.ref ?? x?.value ?? x).filter((x) => typeof x === 'number');
+/** The property sets a relation gives, by id: one set, or (IFC4) a named set of them, IFCPROPERTYSETDEFINITIONSET((…)). Some files leave
+ *  that name out, (#10,#11): not valid IFC, but listed and so read as the same. */
+export const setIds = (def) => [].concat(Array.isArray(def) ? def : def?.value ?? []).map((x) => x?.ref ?? x?.value ?? x).filter((x) => typeof x === 'number');
+/** Does the relation give its sets as a list, with the name or without it? */
+export const isNamedSet = (def) => Array.isArray(def) || Array.isArray(def?.value);
 /** A set BimCraft writes for one element, where it is (its own records, the standard sets, quantities): a copy never shares one. */
 export const isElementSet = (set) => !!set && (!!set.Quantities || /^(CadCraft_|Pset_)/.test(String(val(set.Name) ?? '')));
 
@@ -736,7 +739,7 @@ export class IfcPlacer {
     // out means writing that set: not done, so nothing is changed.
     this._psetIndex = null;
     const had = this.psetsOf(id);
-    const named = (n) => had[n] && Array.isArray(this.api.GetLine(this.mid, had[n].rel, false).RelatingPropertyDefinition?.value);
+    const named = (n) => had[n] && isNamedSet(this.api.GetLine(this.mid, had[n].rel, false).RelatingPropertyDefinition);
     if ([PSETS.library, PSETS.equipment, PSETS.source, PURCHASE_PSET].some(named)) throw new Error(t('place.err.named_sets'));
     this.begin();
     const type = this.typeFor(item, opts);
