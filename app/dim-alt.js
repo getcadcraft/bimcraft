@@ -11,7 +11,8 @@
  *   withAlt(fmt, alt) → (mm → text)          withoutAlt(text) → the text without its second unit
  *   sayOnce(dims)     a scene's dimensions: one that reads the same figure twice (12 cm [12 cm]) keeps it once
  *   addAlt(dims, alt)   the second unit on figures that are nobody's own dimension (the view's wall, grid and elevation figures, the
- *                       click-and-type ones): they follow the drawing's setting, which model-ops.js snapshotModel gives as `dimAlt`
+ *                       click-and-type ones): they follow the drawing's setting, which model-ops.js snapshotModel gives as `dimAlt`. They are marked
+ *                       `auto`: on a sheet they drop the second unit where it does not fit; a dimension someone placed keeps both there
  *   wordsIn(d, width, room)   what is written in `room`: both units where they fit, else the first one
  *   altStyleVars(alt, fileUnitMm) → the DIMALT… dimension-style variables DWG and DXF carry for that second unit
  */
@@ -51,7 +52,7 @@ export function addAlt(dims, alt) {
   if (!UNITS.includes(alt)) return dims;
   for (const d of dims) {
     const mm = d.value ?? Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
-    if (d.text && Number.isFinite(mm)) { d.text = withAlt(() => d.text, alt)(mm); d.alt = alt; }
+    if (d.text && Number.isFinite(mm)) { d.text = withAlt(() => d.text, alt)(mm); d.alt = alt; d.auto = true; }
   }
   sayOnce(dims);
   return dims;

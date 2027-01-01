@@ -259,7 +259,7 @@ function planItems(modelScene, P, k, { noNorth = false } = {}) {   // MW.318: no
     if (rot > Math.PI / 2 + 1e-9 || rot <= -Math.PI / 2) rot += Math.PI;
     const mid = P([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
     const dg = 0.8 * annoK('dimension');   // 0.10 BK.10: the text's gap above the line grows with its paper height
-    const words = wordsIn(d, (s) => textMm(s, annoPt('dimension')) * 1.1, L * k);   // MU.2: the first unit alone where both do not fit, as on the plan
+    const words = d.auto ? wordsIn(d, (s) => textMm(s, annoPt('dimension')) * 1.1, L * k) : d.text;   // MU.2: the view's own figures write the first unit alone where both do not fit; a placed dimension always writes both here
     out.push({ t: 'text', s: words, x: mid[0] - Math.sin(rot) * dg, y: mid[1] + Math.cos(rot) * dg, size: annoPt('dimension'), rot });
   }
   for (const a of scene.annos || []) if (!a.noprint) out.push(...annoItems(a.prims, P, k));   // MW.1639: private notes are not printed   // 0.12.2 FX.717: angular dimensions, spot levels, text and leaders

@@ -43,8 +43,8 @@ globalThis.setInterval = () => 0;   // the figures' look a few times a second: a
 const { t, init } = await load('i18n.js');
 init({ strings: JSON.parse(fs.readFileSync(path.join(app, 'lang/en.json'), 'utf8')) });
 const WebIFC = await load('ifc/api.js');
-const [{ IfcModel }, N, OPS, { IfcEditor }, { ModelWriter }, DU, MG, RS, CAD, EE, CV, UR] = await Promise.all(['ifc-model.js', 'new-model.js', 'model-ops.js', 'ifc-edit.js',
-  'model-write.js', 'dim-units.js', 'model-grids.js', 'res-sheets.js', 'plan-cad.js', 'elev-edit.js', 'comforts-views.js', 'unrolled-model.js'].map(load));
+const [{ IfcModel }, N, OPS, { IfcEditor }, { ModelWriter }, DU, MG, RS, CAD, EE, CV, UR, PA] = await Promise.all(['ifc-model.js', 'new-model.js', 'model-ops.js', 'ifc-edit.js',
+  'model-write.js', 'dim-units.js', 'model-grids.js', 'res-sheets.js', 'plan-cad.js', 'elev-edit.js', 'comforts-views.js', 'unrolled-model.js', 'plan-annos.js'].map(load));
 const { fmtLen } = await load('model-units.js'), { planPdf } = await load('model-pdf.js');
 const { mountMuiData } = await load('mui-data.js'), { mountGrids } = await load('model-grids-ui.js'), { mountTempDims } = await load('tempdims-ui.js'), { mountTempDimViews } = await load('tempdims-views-ui.js');
 const { mountRsuSheets } = await load('rsu-sheets.js'), { mountElevEdit } = await load('elev-edit-ui.js');
@@ -120,9 +120,12 @@ const dimsOf = (cad) => cad.blocks[0].entities.filter((e) => e.type === 'DIMENSI
 const said = (items) => items.filter((i) => i.t === 'text').map((i) => i.s);
 await step('sheets, PDF, DXF and DWG of that plan', () => {
   const sc = scene(), all = texts(sc.dims), stub = wallTexts(south.guid)[0], first = stub.replace(/ \[.*/, '');   // between the corner and the door
-  const sheet = said(RS.buildSet({ plans: [{ title: 'Level 1', scene: { ...sc, scale: 50 } }] }, { units: 'ftin' })[0].items);
+  const placed = PA.annoGeometry({ kind: 'dim', storey: L1.id, axis: 'aligned', offset: 500, refs: [{ k: 'p', p: [0, 0] }, { k: 'p', p: [254, 0] }] }, PA.planContext(W(), L1.id), { ratio: 50, units: 'ftin' }).dims;
+  assert.deepEqual(texts(placed), ['10" [25.4 cm]']);
+  const sheet = said(RS.buildSet({ plans: [{ title: 'Level 1', scene: { ...sc, dims: [...sc.dims, ...placed], scale: 50 } }] }, { units: 'ftin' })[0].items);
   assert(sheet.includes('12\'-6" [381 cm]') && sheet.includes('20\'-0" [609.6 cm]'), 'a sheet writes both');
   assert(sheet.includes(first) && !sheet.includes(stub), 'and the first alone where both do not fit');
+  assert(sheet.includes('10" [25.4 cm]'), 'a dimension someone placed keeps both on a sheet, as the Help says');
   const pdf = Buffer.from(planPdf({ ...sc, scale: 50 }, { paper: 'tabloid', units: 'ftin', scale: 50 }).bytes).toString('latin1');
   assert(pdf.includes('(12\'-6" [381 cm]) Tj') && !pdf.includes('(' + stub + ') Tj'), 'the PDF agrees');
   const dims = dimsOf(CAD.planCad(sc, { units: 'ftin', ratio: 50 }));
