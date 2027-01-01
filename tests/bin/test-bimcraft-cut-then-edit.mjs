@@ -168,7 +168,27 @@ for (const reload of [false, true]) {
     ok(same([await t.values(c, set), await t.values(C, set)], [['45'], ['45']]), 'copied, then a value typed for it, in a set of its own: pasted with what it has now, as before', [await t.values(c, set), await t.values(C, set)]);
     await t.remove(C); await t.edit(c, key, '15');
     const d = await t.paste(snap, { dx: 9000 });
-    ok(same([await t.values(d, set), await t.values(c, set)], [['45'], ['15']]), 'it is deleted, another value typed for the copy, and pasted once more', [await t.values(d, set), await t.values(c, set)]);
+    ok(same([await t.values(d, set), await t.values(c, set)], [['90'], ['15']]), 'it is deleted, another value typed for the copy, and pasted once more: as it was copied', [await t.values(d, set), await t.values(c, set)]);
+
+    t = await open(walls('IFC4', set), reload); snap = t.copy(C);
+    await t.edit(C, key, '45'); await t.paste(snap); await t.undo(2); await t.remove(C);
+    c = await t.paste(snap);
+    ok(same(await t.values(c, set), ['90']), 'copied, a value typed, pasted, Undo of both, and deleted: the value taken back does not come with the next paste', await t.values(c, set));
+
+    t = await open(walls('IFC4', set), reload); snap = t.copy(A, B);
+    await t.remove(A); await t.edit(B, key, '30');
+    const both = await t.paste(snap);
+    ok(same([await t.values(both[0], set), await t.values(B, set)], [WAS, ['0.5', '30']]), 'the two that share a set copied together, one deleted, a value typed for the other: the deleted one is pasted with its own', [await t.values(both[0], set), await t.values(B, set)]);
+
+    t = await open(walls('IFC4', set), reload); snap = t.copy(await t.paste(await t.cut(C)));
+    await t.undo(2); await t.edit(C, key, '45');
+    c = await t.paste(snap);
+    ok(same([await t.values(c, set), await t.values(C, set)], [['90'], ['45']]), 'a pasted element copied, its paste and the cut undone, a value typed for the first one: pasted as it was copied', [await t.values(c, set), await t.values(C, set)]);
+
+    t = await open(walls('IFC4', set).replace(`'${B}'`, `'${A}'`), reload); snap = t.ed.snapshot([20]);   // a file where A and B have one GlobalId
+    t.ed.removeElements([20]); await t.loaded(); await t.edit(A, key, '30');
+    c = await t.paste(snap);
+    ok(same([await t.values(c, set), await t.values(A, set)], [WAS, ['0.5', '30']]), 'the same GlobalId on two elements: what is pasted is still the one that was cut', [await t.values(c, set), await t.values(A, set)]);
 
     t = await open(walls('IFC4', set), reload); snap = await t.cut(A, B);
     const was = t.sets(set), two = await t.paste(snap);

@@ -82,8 +82,7 @@ export class IfcEditor {
     this.changes = [];
     this.undone = [];         // changes undo() took back, newest last (redo() re-applies them)
     this.moved = new Map();   // element id → the id it got when a redo placed it again
-    this.opened = this.top();   // the highest line number in the file as it was opened
-    this.at = { up: null, top: this.opened };   // where the model is in its history: one node a step, `up` the one before it, `top` the highest line number there (still)
+    this.at = { up: null, top: this.top() };   // where the model is in its history: one node a step, `up` the one before it, `top` the highest line number there (still)
     this.serial = 0;          // MW.531: each step gets its own number, kept through undo and redo
     this.savedSteps = [];     // MW.531: the step numbers as they were at the last save (saving keeps the list)
     this.startUnsaved = false;   // a new file was given something as it started (modelChange `fileStart`) and is not saved yet: no step, but the bytes it was opened from lack it
@@ -260,7 +259,7 @@ export class IfcEditor {
     const w = new ModelWriter(this.W, this.api, this.mid);
     const now = this.elements().snapshot(snap.elements.map((e) => w.productByGuid(val(e.line.GlobalId))).filter(Boolean));
     const found = new Map(now.elements.map((e) => [val(e.line.GlobalId), e]));
-    return this.withSets({ ...snap, shared: now.shared, elements: snap.elements.map((e) => {
+    return this.withSets({ ...snap, elements: snap.elements.map((e) => {
       const x = found.get(val(e.line.GlobalId));
       if (!x) throw Object.assign(new Error(t('ifcedit.err.repaste')), { userFacing: true });
       const { plId, relTo, psets, named, type, material, container, placementPset } = x;
@@ -269,22 +268,18 @@ export class IfcEditor {
     }) });
   }
 
-  /** A copy with what an Undo can take from it, or a change of another element can change in it: the lines of the property sets
-   *  made since the file was opened, and of those that an element which is not copied has too. */
+  /** A copy with what an Undo, or a later change of an element that has the same set, can take from it: the lines of its property sets. */
   withSets(snap) {
-    const sets = new Map(), top = this.top();
-    this.keepSets({ ...snap, sets }, (ps) => ps > this.opened || snap.shared.has(ps));
+    const sets = new Map();
+    const keep = (id) => {
+      const line = sets.has(id) ? null : this.api.GetLine(this.mid, id, false);
+      if (line) { sets.set(id, line); for (const k of HOLDS) for (const h of line[k] || []) keep(h.value); }
+    };
+    for (const e of snap.elements) e.psets.forEach(keep);
+    const top = this.top();
     if (!this.serial) this.at.top = Math.max(this.at.top, top);   // before the first step: lines written outside the steps, such as the numbers a file gets as it is opened
     // after it `at` is not raised: an older copy is read by it too, and would take the numbers of lines that are gone for lines still there
     return { ...snap, sets, at: top > this.at.top ? { up: this.at, top } : this.at };
-  }
-  /** `snap` keeps the lines of the sets that are `which`, and of all they hold, as they are now; what it has kept before stays. */
-  keepSets(snap, which) {
-    const keep = (id) => {
-      const line = snap.sets.has(id) ? null : this.api.GetLine(this.mid, id, false);
-      if (line) { snap.sets.set(id, line); for (const k of HOLDS) for (const h of line[k] || []) keep(h.value); }
-    };
-    for (const e of snap.elements) e.psets.filter(which).forEach(keep);
   }
   /** Whether a line that `snap` names is still that line. Undo, and a later change of what was copied, take lines away, and once the
    *  page has loaded the model again (as it does after such a step) their numbers go to new lines: a number above the highest one
@@ -314,14 +309,13 @@ export class IfcEditor {
     }) };
   }
   /** The same as it was copied, or null. Property sets that are gone are written again from `sets` (`lost`: their lines, under negative
-   *  numbers), and so are those that were changed after the element left them, by a Cut or for a set of its own: what was typed then is
-   *  another element's. The shape, the type and the rest have to be in the file still. */
+   *  numbers), and so are those that were changed since, unless the element is there and has the set still: what was typed then is another
+   *  element's. The shape, the type and the rest have to be in the file still. */
   asCopied(snap) {
     const has = this.still(snap), there = (id) => !id || id < 0 || has(id), lost = new Map(snap.lost), known = new Map();
     const other = (id, was) => JSON.stringify(was) !== JSON.stringify(this.api.GetLine(this.mid, id, false)) || HOLDS.some((k) => (was[k] || []).some((h) => changed(h.value)));
     const changed = (id) => { if (!known.has(id)) { const was = snap.sets?.get(id); known.set(id, !!was && has(id) && other(id, was)); } return known.get(id); };
-    let w = null;
-    const hasIt = (e, ps) => this.hasSet((w ??= new ModelWriter(this.W, this.api, this.mid)).productByGuid(val(e.line.GlobalId)), ps);
+    const hasIt = (e, ps) => { const id = this.now(e.id); return this.guidAt(id) === val(e.line.GlobalId) && this.hasSet(id, ps); };   // not any element of that GlobalId: some files have two
     const rest = (e) => [...namedBy({ ...e.line, ObjectPlacement: null }), e.type, e.material, e.top ? e.container : null];
     let ok = there(snap.storey) && snap.elements.every((e) => rest(e).every(there));
     const set = (id) => {
@@ -375,7 +369,6 @@ export class IfcEditor {
     this.assertOpen();
     const guids = [], lines = this.linesOf(snap);
     const r = this.pasteWith(guids, snap, opts);
-    if (snap.sets) { const has = this.still(snap); this.keepSets(snap, (ps) => has(ps) && r.taken.has(ps)); }   // a value typed for this one is not the next one's
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
     if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids, lines } });

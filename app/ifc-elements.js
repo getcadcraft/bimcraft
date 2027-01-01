@@ -162,9 +162,7 @@ export class IfcElements extends IfcPlacer {
     els.sort((a, b) => depth(a) - depth(b));
     const storeyOf = (id) => { let c = R.container.get(id); let guard = 0; while (c && guard++ < 20) { const l = api.GetLine(mid, c, false); if (/BuildingStorey/i.test(l.constructor?.name || '')) return c; c = R.partOf.get(c); } return null; };
     const topEls = els.filter((e) => e.top);
-    const sets = new Set(els.flatMap((e) => e.psets)), shared = new Set();   // those that an element which is not copied has too
-    for (const [id, list] of R.psets) if (!all.has(id)) for (const ps of list) if (sets.has(ps)) shared.add(ps);
-    return { mid, unitMm: this.unitMm, shared, elements: els, top: topEls.map((e) => e.id), storey: topEls.map((e) => storeyOf(e.id) ?? (R.partOf.has(e.id) ? storeyOf(R.partOf.get(e.id)) : null)).find(Boolean) || null };
+    return { mid, unitMm: this.unitMm, elements: els, top: topEls.map((e) => e.id), storey: topEls.map((e) => storeyOf(e.id) ?? (R.partOf.has(e.id) ? storeyOf(R.partOf.get(e.id)) : null)).find(Boolean) || null };
   }
 
   /** The CadCraft_Placement values of a placed library item (null for other elements). */
@@ -210,7 +208,7 @@ export class IfcElements extends IfcPlacer {
     this.begin();
     try {
       const newPl = new Map(), newId = new Map(), ownSets = new Map();
-      const held = this.heldSets(), taken = new Set();   // held: read before the copies are given any; taken: the sets they are given as they are
+      const held = this.heldSets();   // read before the copies are given any
       for (const e of snap.elements) {
         // placement: parts placed relative to a copied element stay where they are on it; the rest move. The axes are new lines for
         // both: a tool that moves an element deletes the axes it had, and a copy that shared them would lose its place
@@ -249,7 +247,7 @@ export class IfcElements extends IfcPlacer {
             // shared through a named set, the edits that give an element its own copy of a set would not count it
             const own = snap.lost?.has(ps) || e.named.includes(ps) || (held.has(ps) && isElementSet(api.GetLine(mid, ps, false)));
             if (own && !ownSets.has(ps)) this.relate(id, this.copyOfSet(ps, ownSets, snap.lost));   // new lines: no relation to look for
-            else { if (!own) taken.add(ps); this.relatePset(id, own ? ownSets.get(ps) : ps); }
+            else this.relatePset(id, own ? ownSets.get(ps) : ps);
           }
         }
         if (e.parts.length) this.make('IFCRELAGGREGATES', this.guid(), this.ownerHistory(), null, null, this.H(id), e.parts.map((p) => this.H(newId.get(p))));
@@ -262,7 +260,7 @@ export class IfcElements extends IfcPlacer {
         }
       }
       const journal = this.journal; this.journal = null;
-      return { ids: snap.elements.filter((e) => e.top).map((e) => newId.get(e.id)), all: [...newId.values()], taken, journal };
+      return { ids: snap.elements.filter((e) => e.top).map((e) => newId.get(e.id)), all: [...newId.values()], journal };
     } catch (e) {
       if (this.journal) this.undoNow();
       throw e;
