@@ -173,10 +173,8 @@ await step('a dimension left behind by its element, and a unit that is the drawi
   own([south, win], '');
 });
 await step('an unrolled elevation', () => {
-  const v = change(UR.saveUnrolled ? UR.saveUnrolled({ name: 'Round', walls: [south.guid], side: 'left' }) : none);
-  const list = UR.readUnrolled(W());
-  assert(list.length === 1, 'the view: ' + JSON.stringify(v));
-  const key = 'unrolled:' + list[0].id;
+  change(UR.saveUnrolled({ name: 'Round', walls: [south.guid], side: 'left' }));
+  const key = 'unrolled:' + UR.readUnrolled(W())[0].id;
   change(EE.addViewDim({ view: key, a: [0, 0], b: [6000, 0] }));
   const say = () => sheets.setInput().unrolled[0].view.notes.filter((n) => n.t === 'dim').map((n) => n.text);
   assert.deepEqual(say(), [drawn.wall]);
@@ -187,7 +185,7 @@ await step('an unrolled elevation', () => {
 const sch = () => SD.modelSchedules(ed, { units, t }).all;
 const sum = (sc, j) => sc.nums.reduce((s, r) => s + r[j], 0);
 await step('Layers: a type\'s elements in other units are lines of their own', () => {
-  const plain = sch().layers; const type = plain.rows[0][1], mine = (sc) => sc.rows.filter((r) => r[0] === plain.rows[0][0] && r[1] === type), per = mine(plain).length;
+  const plain = sch().layers, type = plain.rows[0][1], mine = (sc) => sc.rows.filter((r) => r[0] === plain.rows[0][0] && r[1] === type), per = mine(plain).length;
   assert(per > 1 && plain.rows.every((r) => !/ cm$/.test(r[6])));
   withUnits([[south, 'cm']], () => {
     const sc = sch().layers, rows = mine(sc), cmRows = rows.filter((r) => / cm$/.test(r[6]));
@@ -250,7 +248,7 @@ await step('a ceiling cove and its strip: one choice for both, read and typed in
   assert.equal(field().value, '25.4 cm');
   assert(item().words().includes(fmtLen(c.length, 'cm') + ' cm') && !item().words().includes('"'), item().words());
   const i = field(); i.value = '30'; i.fire('change');
-  item().with('data-cv-apply').attrs.onClick?.(); item().with('data-cv-apply').on.click?.({});
+  item().with('data-cv-apply').fire('click');
   assert.equal(Math.round(CO.readCoves(W())[0].drop), 300, 'a bare number is in the cove\'s centimeters');
   assert.deepEqual(pair.map((g) => OU.objectUnits(W()).byGuid.get(g)), ['cm', 'cm'], 'and both keep them');
 });
