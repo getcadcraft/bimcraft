@@ -29,7 +29,7 @@ The files are read in this tab. Nothing is uploaded until you choose {{ui:Keep i
 | IFC | Each element type as an object with its real 3D shape, IFC class and property sets |
 | STEP (`.step`, `.stp`) | One object with its real 3D shape as a mesh, at true size in the file's own units, Z up. Every solid in the file goes into that one object. Colors of solids and faces are kept. |
 | glTF, GLB, OBJ | One object with its real 3D shape as a mesh. Set the units and which way is up first. glTF material colors are kept; an OBJ has one color. |
-| DWG, DXF | Each block as an object with its plan drawing and attributes |
+| DWG, DXF | Each block as an object with its plan drawing and attributes. A drawing with no blocks of its own, as many downloads are, comes in as one object, named after the file and placed by the drawing's base point. |
 | Family file (`.rfa`) | The family's name, category, maker, model, parameters and its types. **Not its 3D shape:** a box of the family's Width, Depth and Height stands in. |
 | CSV | One object per row: name, sizes and data, drawn as a box |
 

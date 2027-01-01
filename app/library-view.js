@@ -33,6 +33,7 @@ const pbTextWidth = (str, h, wf) => fontAdvance(String(str)) / 1000 * h / 0.718 
 import { BUILTIN_SYMBOLS } from './library-symbols.js';
 import { t, locale } from "./i18n.js";
 import { busy } from './app-busy.js';
+import { itemsFromDownload } from './libdownload.js';   // a drawing that is itself the block
 import { readSolidAsync, stoppedError } from './library-read-async.js';   // MW.1626: STEP, glTF and OBJ read off the page
 import { word } from './library-read.js';
 /** 0.9 (owner 2026-11-09): a Library card or detail picture dragged onto the plan / the 3D view carries this type (not a file: the page's own
@@ -452,6 +453,11 @@ export class LibraryPanel {
       catch (e) { console.warn(e); throw new Error(t('lib.err.read_here', { file: file.name })); }
       if (!(db.header?.INSUNITS > 0) && !(await askUnits(ext === 'dxf' ? 'DXF' : 'DWG'))) throw notAsked();
       r = L.itemsFromDwg(db, { fileName: file.name, units: units || null });
+      if (!r.items.length) {   // no block in it: a download is mostly the block itself, so the drawing is the item
+        const whole = itemsFromDownload(db, { fileName: file.name, units: units || null });
+        const why = [...(whole.hidden ? [t('lib.files.dwg.hidden')] : []), ...(whole.tooMany ? [t('lib.files.dwg.toomany')] : whole.items.length ? [] : [t('lib.files.dwg.nothing')])];
+        r = { items: whole.items, notes: [...new Set([...(whole.items.length ? [] : r.notes), ...whole.notes]), ...why] };
+      }
     } else if (ext === 'step' || ext === 'stp') {   // MW.1626: by the name, before the IFC test (both are ISO-10303-21)
       r = await this.readSolidFile(bytes, 'step', file, opts);
     } else if (head.startsWith('ISO-10303-21') || ext === 'ifc') {
