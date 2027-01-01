@@ -15,7 +15,7 @@
  *   writeProperty(w, id, { name, value, hint, yes, no }) → 'Set.Property' written
  */
 import { op, changeOpening, changeDerived, snapshotModel } from './model-ops.js';
-import { ids as idsOf, val, isTextType } from './ifc-util.js';
+import { val, isTextType } from './ifc-util.js';
 import { parseLen, fmtLen } from './model-units.js';
 import { propReader, ALIASES } from './schedule-layouts.js';
 import { writeLoadBearingIn } from './load-bearing.js';   // MW.623
@@ -136,21 +136,6 @@ function targetFor(w, id, name, hint) {
   if (std && cls) return { set: 'Pset_' + cls + 'Common', name: std[0], type: std[1] };
   return { set: OWN_SET, name: short, type: 'IFCLABEL' };
 }
-/** The element's own set: one that other elements share is copied for this element first, so only this element changes. */
-function ownCopy(w, id, def) {
-  const rels = idsOf(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES').map((rid) => [rid, w.api.GetLine(w.mid, rid, false)]).filter(([, r]) => r.RelatingPropertyDefinition?.value === def);
-  const users = new Set(rels.flatMap(([, r]) => (r.RelatedObjects || []).map((h) => h.value)));
-  if (users.size <= 1) return def;
-  const old = w.api.GetLine(w.mid, def, false);
-  const copy = w.make('IFCPROPERTYSET', w.guid(), w.ownerHistory(), old.Name, old.Description, [...old.HasProperties]);
-  for (const [rid, r] of rels) {
-    if (!(r.RelatedObjects || []).some((h) => h.value === id)) continue;
-    const l = w.touch(rid); l.RelatedObjects = l.RelatedObjects.filter((h) => h.value !== id); w.write(l);
-  }
-  w.relate(id, copy);
-  w._defs = null;
-  return copy;
-}
 export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no = 'No' }) {
   // MW.623: the Load-bearing column writes the tick by load-bearing.js's rules (an own value only when it differs from the type's default)
   if (norm(String(name).slice(String(name).lastIndexOf('.') + 1)) === 'loadbearing' && writeLoadBearingIn(w, id, (() => { const b = booleanOf(value, yes, no); if (b === null) throw fail('ifcedit.err.yesno'); return b; })())) return 'LoadBearing';
@@ -164,27 +149,24 @@ export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no
   // the property the schedule reads on this element's own sets
   let found = null;
   for (const wd of words) {
-    for (const d of w.defs(id)) {
+    for (const d of w.allDefs(id)) {
       const l = w.api.GetLine(w.mid, d.def, false);
       if (!l?.HasProperties || (setName && norm(val(l.Name) || '') !== setName)) continue;
-      for (const h of l.HasProperties) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name && norm(val(p.Name)) === wd && (!found || (!found.filled && p.NominalValue))) found = { def: d.def, prop: h.value, set: val(l.Name), name: val(p.Name), type: String(p.NominalValue?.name || '').toUpperCase(), filled: !!p.NominalValue && val(p.NominalValue) !== '' }; }
+      for (const h of l.HasProperties) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name && norm(val(p.Name)) === wd && (!found || (!found.filled && p.NominalValue))) found = { def: d.def, prop: h.value, set: val(l.Name), name: val(p.Name), type: String(p.NominalValue?.name || '').toUpperCase(), single: p.NominalValue !== undefined, filled: !!p.NominalValue && val(p.NominalValue) !== '' }; }
     }
     if (found) break;
   }
   if (found) {
+    if (!found.single) throw fail('ifcedit.err.single_value');   // a list or an enumeration: the column does not show it, and a text cannot be kept there
     const type = found.type || hint?.type || 'IFCLABEL', v = typed(type);
-    const def = ownCopy(w, id, found.def);
-    const shared = idsOf(w.api, w.mid, 'IFCPROPERTYSET').filter((s) => (w.api.GetLine(w.mid, s, false).HasProperties || []).some((h) => h.value === found.prop)).length > 1;
-    if (shared) {   // a value line two sets point at: this set gets its own
-      const set = w.touch(def), keep = set.HasProperties.filter((h) => h.value !== found.prop);
-      set.HasProperties = [...keep, ...w.propLines([[found.name, type, v]])]; w.write(set);
-    } else { const p = w.touch(found.prop); p.NominalValue = w.T(type, v); w.write(p); }
+    w.setValue(w.ownDef(id, found.def), found.prop, w.T(type, v));   // only this element changes
     return found.set + '.' + found.name;
   }
   const to = targetFor(w, id, name, hint), v = typed(to.type);
-  const d = w.defNamed(id, to.set);
-  if (d) ownCopy(w, id, d.def);
-  w.upsertPset(id, to.set, [[to.name, to.type, v]]);
+  const has = w.allDefs(id).map((d) => ({ def: d.def, line: w.api.GetLine(w.mid, d.def, false) })).find((d) => val(d.line?.Name) === to.set);
+  if (has && !has.line.HasProperties) throw fail('ifcedit.err.single_value');   // quantities
+  const def = has && w.ownDef(id, has.def);
+  w.upsertPset(id, to.set, [[to.name, to.type, v]], has && { def, line: w.api.GetLine(w.mid, def, false) });
   return to.set + '.' + to.name;
 }
 

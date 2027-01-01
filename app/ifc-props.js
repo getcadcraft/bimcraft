@@ -31,6 +31,7 @@
 import { readReportAsSteps } from './report-as-core.js';   // 0.9 D8.12-C
 import { readLookScheme } from './looks.js';
 import { runNow, runSliced } from './ifc-util.js';
+import { setIds } from './ifc-place.js';
 export const CATEGORICAL = {
   light: ['#B3122E', '#1E48C8', '#8A6200', '#9A1F86', '#17703A', '#5B3CC4', '#A84A00'],
   dark: ['#EF5467', '#688CF0', '#B78B00', '#D65AC4', '#25AD5C', '#987DE5', '#D47713'],
@@ -124,12 +125,13 @@ function* indexSteps(W, api, mid, model, { spaces = false } = {}) {
   const rowsOf = (psId) => { if (!setCache.has(psId)) setCache.set(psId, setRows(psId)); return setCache.get(psId); };
   const putSet = (id, set) => { if (set) for (const [n, v] of set.rows) put('p:' + set.name + '.' + n, n, set.name, id, v); };
   let n = 0;   // one relation can name thousands of elements
-  for (const rid of list(code('IFCRELDEFINESBYPROPERTIES'))) {
+  // the sets of a named set (IFC4) after the others: where a file has one name in both, the value shown stays the one it always was
+  for (const named of [false, true]) for (const rid of list(code('IFCRELDEFINESBYPROPERTIES'))) {
     yield;
-    const r = get(rid);
-    const ps = r?.RelatingPropertyDefinition?.value;
-    if (!ps) continue;
-    for (const h of r.RelatedObjects || []) { if (++n % 64 === 0) yield; if (want.has(h.value)) putSet(h.value, rowsOf(ps)); }
+    const r = get(rid), def = r?.RelatingPropertyDefinition?.value;
+    if (!def || Array.isArray(def) !== named) continue;
+    const sets = setIds({ value: def });
+    for (const h of r.RelatedObjects || []) { if (++n % 64 === 0) yield; if (want.has(h.value)) for (const ps of sets) putSet(h.value, rowsOf(ps)); }
   }
   // type name and type sets (after the instance sets, so an instance value wins)
   for (const rid of list(code('IFCRELDEFINESBYTYPE'))) {
