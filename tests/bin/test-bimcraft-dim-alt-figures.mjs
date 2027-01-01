@@ -190,7 +190,8 @@ await step('elevations and sections on sheets and in DXF', () => {
   const k = 1 / 50, items = said(RS.viewItems(E, (p) => [p[0] * k, p[1] * k], k));
   assert(items.includes('5\'-0" [152.4 cm]') && items.includes('10"') && !items.includes('10" [25.4 cm]'), 'a short one writes the first alone');
   assert(items.includes('10\'-0"') && items.includes('[304.8 cm]'), 'a level mark has its second unit on a line of its own');
-  const dims = dimsOf(CAD.setCad({ elevations: [input.elevations.find((x) => x.ref === 'south')], sections: [] }, { units: 'ftin' }));
+  const cad = CAD.setCad({ elevations: [input.elevations.find((x) => x.ref === 'south')], sections: [] }, { units: 'ftin' }), dims = dimsOf(cad);
+  assert(cad.blocks[0].entities.some((e) => e.type === 'TEXT' && e.value === '[304.8 cm]'), 'a level mark\'s second line in DXF and DWG too');
   assert.deepEqual(dims.map((e) => e.text).sort(), dimsIn(E).slice().sort());
   assert(dims.every((e) => e.style === 'Standard-alt-cm'));
   second('');
