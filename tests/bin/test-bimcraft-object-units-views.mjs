@@ -228,9 +228,11 @@ await step('sweeps: a Units list, their lengths in the panel and a schedule line
   assert.deepEqual(UI.unitTargets(W(), [a.id], null), [a.guid], 'it is offered units');
   const rows = () => SU.sweepSchedule(W(), { t, units, len: (v) => fmtLen(v, units) }), whole = fmtLen(a.length + b.length, 'ftin');
   assert.deepEqual(rows().rows.map((r) => r.slice(2)), [['2', whole]]);
+  assert.deepEqual(rows().ids, [[a.id, b.id]], 'a line picks all its sweeps');
   withUnits([[a, 'cm']], () => {
     assert.deepEqual(rows().rows.map((r) => r.slice(2)).sort(), [['1', fmtLen(a.length, 'cm') + ' cm'], ['1', fmtLen(b.length, 'ftin')]].sort());
     assert.equal(rows().total[3], whole, 'a total of both: the drawing\'s units');
+    assert.deepEqual(rows().ids, rows().rows.map((r) => [(/ cm$/.test(r[3]) ? a : b).id]), 'and a line in other units its own');
     change(OPS.changeWall(south.guid, { height: 2900 }));   // the sweep is built again
     assert.equal(OU.objectUnits(W()).byGuid.get(a.guid), 'cm', 'it keeps its units when its wall changes');
     ed.undo(); S.data = snap();

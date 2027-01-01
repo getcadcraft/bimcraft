@@ -39,7 +39,7 @@ export function sweepSchedule(w, { t, units, len }) {
   if (!rows.length) return null;
   const tot = rows.reduce((s, r) => s + r.length, 0), cnt = rows.reduce((s, r) => s + r.count, 0), ids = rows.flatMap((r) => r.ids);
   return { title: t('sweep.sch.title'), head: [t('sweep.profile'), t('sweep.material'), t('sweep.sch.count'), t('sweep.sch.length')], rows: rows.map((r) => [r.profile, r.material, String(r.count), lenOf(r.ids)(r.length)]),
-    nums: rows.map((r) => [r.count, r.length]), ids, total: [t('model.sch.count', { n: cnt }), '', String(cnt), lenOf(ids)(tot)], note: t('sweep.sch.note'), rule: 'sweeps' };
+    nums: rows.map((r) => [r.count, r.length]), ids: rows.map((r) => r.ids), total: [t('model.sch.count', { n: cnt }), '', String(cnt), lenOf(ids)(tot)], note: t('sweep.sch.note'), rule: 'sweeps' };
 }
 
 export function mountSweeps(modelUi) {
