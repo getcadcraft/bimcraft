@@ -39,6 +39,7 @@ Choose **Layers: area and volume** in the Schedules list. It has one row for eac
 
 - The area is the net area of the elements of that type, measured exactly as in Walls by type, Floors and Finishes, by the project's measurement method. A roof is measured on the slope; no measurement method has a rule for roofs.
 - The volume is that area times the layer's own thickness.
+- Elements of a type that are in [units of their own](topic:plan-dimensions#units-of-one-object) get rows of their own, as in Walls by type.
 - A floor, roof or ceiling with no type is one row: one layer of its own thickness.
 - An air cavity is listed with its area and left out of the total volume. A membrane has an area and no volume.
 
