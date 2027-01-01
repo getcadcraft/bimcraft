@@ -269,18 +269,22 @@ export class IfcEditor {
     }) });
   }
 
-  /** A copy with what an Undo can take from it: the lines of the property sets made since the file was opened. */
+  /** A copy with what an Undo can take from it, or a change of another element can change in it: the lines of the property sets
+   *  made since the file was opened, and of those that an element which is not copied has too. */
   withSets(snap) {
-    const sets = new Map();
-    const keep = (id) => {
-      const line = id > this.opened && !sets.has(id) ? this.api.GetLine(this.mid, id, false) : null;
-      if (line) { sets.set(id, line); for (const k of HOLDS) for (const h of line[k] || []) keep(h.value); }
-    };
-    for (const e of snap.elements) e.psets.forEach(keep);
-    const top = this.top();
+    const sets = new Map(), top = this.top();
+    this.keepSets({ ...snap, sets }, (ps) => ps > this.opened || snap.shared.has(ps));
     if (!this.serial) this.at.top = Math.max(this.at.top, top);   // before the first step: lines written outside the steps, such as the numbers a file gets as it is opened
     // after it `at` is not raised: an older copy is read by it too, and would take the numbers of lines that are gone for lines still there
     return { ...snap, sets, at: top > this.at.top ? { up: this.at, top } : this.at };
+  }
+  /** `snap` keeps the lines of the sets that are `which`, and of all they hold, as they are now; what it has kept before stays. */
+  keepSets(snap, which) {
+    const keep = (id) => {
+      const line = snap.sets.has(id) ? null : this.api.GetLine(this.mid, id, false);
+      if (line) { snap.sets.set(id, line); for (const k of HOLDS) for (const h of line[k] || []) keep(h.value); }
+    };
+    for (const e of snap.elements) e.psets.filter(which).forEach(keep);
   }
   /** Whether a line that `snap` names is still that line. Undo, and a later change of what was copied, take lines away, and once the
    *  page has loaded the model again (as it does after such a step) their numbers go to new lines: a number above the highest one
@@ -310,13 +314,18 @@ export class IfcEditor {
     }) };
   }
   /** The same as it was copied, or null. Property sets that are gone are written again from `sets` (`lost`: their lines, under negative
-   *  numbers); the shape, the type and the rest have to be in the file still. */
+   *  numbers), and so are those that were changed after the element left them, by a Cut or for a set of its own: what was typed then is
+   *  another element's. The shape, the type and the rest have to be in the file still. */
   asCopied(snap) {
-    const has = this.still(snap), there = (id) => !id || id < 0 || has(id), lost = new Map(snap.lost);
+    const has = this.still(snap), there = (id) => !id || id < 0 || has(id), lost = new Map(snap.lost), known = new Map();
+    const other = (id, was) => JSON.stringify(was) !== JSON.stringify(this.api.GetLine(this.mid, id, false)) || HOLDS.some((k) => (was[k] || []).some((h) => changed(h.value)));
+    const changed = (id) => { if (!known.has(id)) { const was = snap.sets?.get(id); known.set(id, !!was && has(id) && other(id, was)); } return known.get(id); };
+    let w = null;
+    const hasIt = (e, ps) => this.hasSet((w ??= new ModelWriter(this.W, this.api, this.mid)).productByGuid(val(e.line.GlobalId)), ps);
     const rest = (e) => [...namedBy({ ...e.line, ObjectPlacement: null }), e.type, e.material, e.top ? e.container : null];
     let ok = there(snap.storey) && snap.elements.every((e) => rest(e).every(there));
     const set = (id) => {
-      const line = there(id) ? null : snap.sets?.get(id);
+      const line = there(id) && !changed(id) ? null : snap.sets?.get(id);
       if (!line) { ok &&= there(id); return id; }
       if (!lost.has(-id)) {
         const l = Object.assign(Object.create(Object.getPrototypeOf(line)), line);
@@ -327,7 +336,7 @@ export class IfcEditor {
       return -id;
     };
     const place = (id) => (there(id) ? id : -id);
-    const elements = snap.elements.map((e) => ({ ...e, plId: place(e.plId), relTo: place(e.relTo), psets: e.psets.map((ps) => (ps === e.placementPset?.id ? ps : set(ps))) }));
+    const elements = snap.elements.map((e) => ({ ...e, plId: place(e.plId), relTo: place(e.relTo), psets: e.psets.map((ps) => (ps === e.placementPset?.id || (changed(ps) && hasIt(e, ps)) ? ps : set(ps))) }));
     const places = new Set(elements.map((e) => e.plId));
     return ok && elements.every((e) => !(e.relTo < 0) || places.has(e.relTo)) ? { ...snap, elements, lost, at: this.at } : null;
   }
@@ -358,8 +367,9 @@ export class IfcEditor {
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
-    const guids = [], lines = this.linesOf(snap);
+    const guids = [], lines = this.linesOf(snap), has = this.still(snap);
     const r = this.pasteWith(guids, snap, opts);
+    if (snap.sets) this.keepSets(snap, (ps) => has(ps) && r.taken.has(ps));   // a value typed for this one is not the next one's
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
     if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids, lines } });
@@ -524,11 +534,16 @@ export class IfcEditor {
    *  pasted or placed the element again gave it new sets, and a recorded number can be another set's now: never one of another name,
    *  nor one that only others have (null: the value is not written). */
   psetNow(elementId, psetId, name) {
-    this.index();
-    const has = (ps) => (this.relsByPset.get(ps) || []).some((rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId));
+    const has = (ps) => this.hasSet(elementId, ps);
     if (has(psetId) && this.called(psetId, name)) return psetId;
     for (const ps of this.relsByPset.keys()) if (typeof ps === 'number' && has(ps) && this.called(ps, name)) return ps;
     return !this.relsByPset.has(psetId) && this.called(psetId, name) ? psetId : null;
+  }
+
+  /** Whether the element itself has the set. */
+  hasSet(elementId, psetId) {
+    this.index();
+    return (this.relsByPset.get(psetId) || []).some((rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId));
   }
 
   /** The same for a set of the element's type: a Redo of the placement that made the type made it again. */

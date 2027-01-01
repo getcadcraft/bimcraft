@@ -107,11 +107,14 @@ function adoptForPaint(w, fav, suffix) {
 export function paintOp({ ids: targets, mat = null, axis = null, favourite = null, copyName, done = null }) {
   if (!favourite && mat !== null && !isMaterialId(mat)) throw new Error('unknown material');   // i18n-ignore: a programming error
   if (axis !== null && !AXES.includes(axis)) throw new Error('unknown axis');      // i18n-ignore: a programming error
+  let guids = null;   // a Redo finds the elements by these: one that was pasted or placed again can have another number, and its old one can be another's
   return (ed) => {
     const w = new ModelWriter(ed.W, ed.api, ed.mid);
     return w.run(() => {
+      guids ??= targets.map((id) => w.guidOf(id));
+      const now = targets.map((id, i) => (w.guidOf(id) === guids[i] ? id : w.productByGuid(guids[i]))).filter(Boolean);
       if (favourite) { mat = adoptForPaint(w, favourite, copyName); done?.(mat); }
-      for (const id of targets) {
+      for (const id of now) {
         if (!w.api.GetLine(w.mid, id, false)) continue;
         const rows = axis ? [[prop(axis), 'IFCLABEL', mat || '']] : [[prop(null), 'IFCLABEL', mat || ''], ...AXES.map((a) => [prop(a), 'IFCLABEL', ''])];
         // a new set gets only what is said; an existing one has every listed property set (empty = none)
@@ -125,7 +128,7 @@ export function paintOp({ ids: targets, mat = null, axis = null, favourite = nul
           if (mat) w.styleItem(item, materialStyle(w, mat));
         }
       }
-      return { ids: targets.slice() };
+      return { ids: now };
     });
   };
 }
