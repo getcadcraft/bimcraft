@@ -128,7 +128,7 @@ function* indexSteps(W, api, mid, model, { spaces = false } = {}) {
   // the sets of a named set (IFC4) after the others: where a file has one name in both, the value shown stays the one it always was
   for (const named of [false, true]) for (const rid of list(code('IFCRELDEFINESBYPROPERTIES'))) {
     yield;
-    const r = get(rid), def = r?.RelatingPropertyDefinition?.value ?? r?.RelatingPropertyDefinition;
+    const r = get(rid), def = r?.RelatingPropertyDefinition?.value;
     if (!def || Array.isArray(def) !== named) continue;
     const sets = setIds({ value: def });
     for (const h of r.RelatedObjects || []) { if (++n % 64 === 0) yield; if (want.has(h.value)) for (const ps of sets) putSet(h.value, rowsOf(ps)); }

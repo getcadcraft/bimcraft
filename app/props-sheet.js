@@ -81,7 +81,7 @@ function readModel(ed) {
   for (const id of list('IFCPRODUCT', true)) { const l = get(id); const g = textOf(l?.GlobalId); if (g) byGuid.set(g, id); }
   const own = new Map(), typeOf = new Map(), parent = new Map();
   for (const named of [false, true]) for (const rid of list('IFCRELDEFINESBYPROPERTIES')) {   // the sets of a named set (IFC4) after the others, as ModelWriter.allDefs
-    const r = get(rid), def = r?.RelatingPropertyDefinition?.value ?? r?.RelatingPropertyDefinition;
+    const r = get(rid), def = r?.RelatingPropertyDefinition?.value;
     if (!def || Array.isArray(def) !== named) continue;
     for (const h of r.RelatedObjects || []) { if (!own.has(h.value)) own.set(h.value, []); own.get(h.value).push(...setIds({ value: def })); }
   }

@@ -273,7 +273,7 @@ for (const schema of ['IFC4', 'IFC4X3_ADD2']) {
     }
   });
 
-  await section(schema + ': a list of sets written without its name', async () => {
+  await section(schema + ': a list of sets written without its name (not valid IFC, but Properties lists it)', async () => {
     const text = file(schema).replaceAll('IFCPROPERTYSETDEFINITIONSET((#18))', '(#18)').replace(NAMED, '(#10,#11)');
     for (const [how, write] of WAYS) {
       const t = await openText(text), were = await both(t);
@@ -281,6 +281,19 @@ for (const schema of ['IFC4', 'IFC4X3_ADD2']) {
       await write(t, [7], 'Plain.Note', 'new');
       const now = await both(t);
       ok(is(now[7], with_(were[7], 'Plain', 'Note', 'new')) && is(now[8], were[8]), how + ': an edit of A leaves B', now);
+    }
+  });
+
+  await section(schema + ': what a typed text cannot replace', async () => {
+    const more = "#30=IFCPROPERTYSET('0YvCtVUKr0kugbFTf53O9E',$,'Enum',$,(#31));\n#31=IFCPROPERTYENUMERATEDVALUE('Status',$,(IFCLABEL('NEW')),$);\n#33=IFCELEMENTQUANTITY('0YvCtVUKr0kugbFTf53O9G',$,'Sizes',$,$,(#34));\n#34=IFCQUANTITYLENGTH('Run',$,$,1200.,$);\n";
+    const given = (who, named) => [30, 33].map((set) => '#' + (set + 2) + "=IFCRELDEFINESBYPROPERTIES('0YvCtVUKr0kugbFTf53O" + set + "',$,$,$,(" + who + '),' + (named ? 'IFCPROPERTYSETDEFINITIONSET((#' + set + '))' : '#' + set) + ');\n').join('');
+    for (const who of ['#7', '#7,#8']) for (const named of [true, false]) for (const column of ['Enum.Status', 'Sizes.Run', 'Sizes.Height']) {
+      const t = await openText(file(schema, more + given(who, named))), were = await both(t);
+      let key = '';
+      try { schedule(t, [7], column, 'text'); } catch (e) { key = e.key; }
+      ok(key === 'ifcedit.err.single_value', column + ' of ' + who + (named ? ', a named set' : '') + ': the schedule says it cannot be typed', key);
+      const now = await both(t);
+      ok(same(now, were), column + ' of ' + who + (named ? ', a named set' : '') + ': and nothing changes', now);
     }
   });
 
@@ -295,10 +308,19 @@ for (const schema of ['IFC4', 'IFC4X3_ADD2']) {
     ok(is(now[7], { ...with_(A, 'CustomA', 'Maker', 'south'), Sizes: { Run: '1200' } }) && is(now[8], { ...B, Sizes: { Run: '1200' } }), 'both walls keep it when another set is edited', now);
   });
 
+  await section(schema + ': the Load-bearing column beside a second Pset_WallCommon that an earlier version made', async () => {
+    const more = "#30=IFCPROPERTYSET('0YvCtVUKr0kugbFTf53O9E',$,'Pset_WallCommon',$,(#31));\n#31=IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('EI60'),$);\n#32=IFCRELDEFINESBYPROPERTIES('0YvCtVUKr0kugbFTf53O9F',$,$,$,(#7),#30);\n";
+    const t = await openText(file(schema, more)), were = await both(t);
+    schedule(t, [7], 'Load-bearing', 'Yes');
+    const now = await both(t), values = (o) => Object.entries(o[7]).filter(([k]) => k.startsWith('Pset_WallCommon')).flatMap(([, s]) => Object.entries(s).map((x) => x.join('='))).sort();
+    ok(same(values(now), ['FireRating=EI30', 'FireRating=EI60', 'LoadBearing=Yes']), 'the value is changed where it is, not added to the other set', values(now));
+    ok(is(now[8], were[8]), 'B is as it was', now[8]);
+  });
+
   await section(schema + ': the Load-bearing column', async () => {
     const lb = (t, id) => propReader(writer(t))(id, 'Load-bearing')?.value;
     for (const [how, set] of [['a schedule cell', (t, id, v) => schedule(t, [id], 'Load-bearing', v ? 'Yes' : 'No')], ['Properties', (t, id, v) => t.ed.modelChange(setLoadBearing([guidOf[id]], v))]]) {
-      for (const [with1, text] of [['both through a named set', file(schema)], ['A through a plain relation', file(schema, "#30=IFCRELDEFINESBYPROPERTIES('0YvCtVUKr0kugbFTf53O9F',$,$,$,(#7),#11);\n").replace('(#7,#8),IFC', '(#8),IFC')]]) {
+      for (const [with1, text] of [['both through a named set', file(schema)], ['A through a plain relation', file(schema, "#30=IFCRELDEFINESBYPROPERTIES('0YvCtVUKr0kugbFTf53O9F',$,$,$,(#7),#11);\n").replace('(#7,#8),IFC', '(#8),IFC')], ['both through one plain relation', file(schema).replace(NAMED, '#11')]]) {
         const t = await openText(text), were = await both(t), what = how + ', ' + with1 + ': ';
         ok(lb(t, 7) === false && lb(t, 8) === false, what + 'reads the file’s value', [lb(t, 7), lb(t, 8)]);
         ok(index(t).value('lb', 7) === 'No', what + 'and so does Color by property', index(t).value('lb', 7));

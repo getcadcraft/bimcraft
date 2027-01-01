@@ -357,7 +357,7 @@ export class ModelWriter extends IfcPlacer {
     for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
       yield;
       const r = this.api.GetLine(this.mid, rid, false);
-      const d = r.RelatingPropertyDefinition?.value ?? r.RelatingPropertyDefinition;   // a list for a named set, also one written without its name
+      const d = r.RelatingPropertyDefinition?.value;
       if (!d) continue;
       for (const h of r.RelatedObjects || []) { if (!defs.has(h.value)) defs.set(h.value, []); defs.get(h.value).push({ def: d, rel: rid }); }
     }
@@ -377,13 +377,17 @@ export class ModelWriter extends IfcPlacer {
     for (const { def, rel } of list) if (Array.isArray(def)) for (const set of setIds({ value: def })) if (!seen.has(set)) { seen.add(set); out.push({ def: set, rel }); }
     return out;
   }
-  /** users: set → the elements that any relation gives it to and the types that list it. lines: property line → how many sets hold it. */
+  /** users: set → the elements that any relation gives it to (also by a list a file wrote without the name of a named set) and the types
+   *  that list it. lines: property line → how many sets hold it. */
   setUse() {
     this.defs(0);
     if (this._use?.of !== this._defs) {   // defs() was read again: so is this
       const users = new Map(), lines = new Map();
       const add = (set, who) => { if (!users.has(set)) users.set(set, new Set()); users.get(set).add(who); };
-      for (const [id, list] of this._defs) for (const { def } of list) for (const set of setIds({ value: def })) add(set, id);
+      for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYPROPERTIES')) {
+        const r = this.api.GetLine(this.mid, rid, false), def = r.RelatingPropertyDefinition;
+        for (const set of setIds({ value: def?.value ?? def })) for (const h of r.RelatedObjects || []) add(set, h.value);
+      }
       let types = [];
       try { types = ids(this.api, this.mid, 'IFCTYPEOBJECT', true); } catch (e) { types = []; }
       for (const ty of types) for (const h of this.api.GetLine(this.mid, ty, false).HasPropertySets || []) add(h.value, ty);
@@ -407,7 +411,7 @@ export class ModelWriter extends IfcPlacer {
       if (!sets.includes(def)) continue;
       const rel = this.touch(d.rel), rest = rel.RelatedObjects.filter((h) => h.value !== id);
       const list = sets.map((s) => this.H(s === def ? copy : s));
-      const given = !Array.isArray(d.def) ? list[0] : Array.isArray(rel.RelatingPropertyDefinition) ? list : this.T('IFCPROPERTYSETDEFINITIONSET', list);
+      const given = Array.isArray(d.def) ? this.T('IFCPROPERTYSETDEFINITIONSET', list) : list[0];
       if (rest.length) rel.RelatedObjects = rest; else rel.RelatingPropertyDefinition = given;   // a relation always keeps an element
       this.write(rel);
       if (rest.length) d.rel = this.make('IFCRELDEFINESBYPROPERTIES', this.guid(), this.ownerHistory(), null, null, [this.H(id)], given);
