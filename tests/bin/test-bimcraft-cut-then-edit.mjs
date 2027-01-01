@@ -20,7 +20,7 @@ const WebIFC = await app('ifc/api.js');
 const { IfcModel } = await app('ifc-model.js'), { IfcEditor } = await app('ifc-edit.js'), { ModelWriter } = await app('model-write.js');
 const { mergeJournal } = await app('element-numbers.js'), { writeCells } = await app('schedule-cells.js'), { uOp } = await app('energy-bim.js');
 const { paintOp, readPaint } = await app('paint-bim.js'), { readJoins } = await app('joins-model.js'), { hostWallOn } = await app('wall-host.js');
-const N = await app('new-model.js'), OPS = await app('model-ops.js');
+const N = await app('new-model.js'), OPS = await app('model-ops.js'), { ids } = await app('ifc-util.js');
 
 const VERBOSE = process.argv.includes('--verbose');
 let pass = 0, fail = 0;
@@ -50,9 +50,9 @@ ${lines}
 ENDSEC;
 END-ISO-10303-21;
 `;
-const box = (n, x, y, h) => `#${n}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${n + 1}));
+const box = (n, x, y, h, at = 5, up = 18) => `#${n}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${n + 1}));
 #${n + 1}=IFCSHAPEREPRESENTATION(#3,'Body','SweptSolid',(#${n + 2}));
-#${n + 2}=IFCEXTRUDEDAREASOLID(#${n + 3},#5,#18,${h}.);
+#${n + 2}=IFCEXTRUDEDAREASOLID(#${n + 3},#${at},#${up},${h}.);
 #${n + 3}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#${n + 4},${x}.,${y}.);
 #${n + 4}=IFCAXIS2PLACEMENT2D(#${n + 5},$);
 #${n + 5}=IFCCARTESIANPOINT((0.,0.));`;
@@ -70,6 +70,29 @@ ${u ? "#32=IFCPROPERTYSINGLEVALUE('ThermalTransmittance',$,IFCTHERMALTRANSMITTAN
 #41=IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('90'),$);
 #43=IFCRELDEFINESBYPROPERTIES('${g(43)}',$,$,$,(#22),#40);`);
 const [A, B, C] = [20, 21, 22].map(g);
+/** Wall A (#20) and floor F (#21), joined: the floor goes through the wall, so the wall has an opening (#70) where the floor is, on lines
+ *  of its own, as the app writes it. */
+const joined = file('IFC4', `#20=IFCWALL('${g(20)}',$,'A',$,$,#25,#50,$,$);
+#21=IFCSLAB('${g(21)}',$,'F',$,$,#26,#60,$,.FLOOR.);
+#25=IFCLOCALPLACEMENT(#17,#5);
+#26=IFCLOCALPLACEMENT(#17,#5);
+${box(50, 4000, 200, 3000)}
+${box(60, 9000, 9000, 200)}
+#28=IFCRELCONTAINEDINSPATIALSTRUCTURE('${g(28)}',$,$,$,(#20,#21),#9);
+#30=IFCPROPERTYSET('${g(30)}',$,'CadCraft_Joins',$,(#31));
+#31=IFCPROPERTYSINGLEVALUE('List',$,IFCTEXT('${[g(20), g(21), g(21)]}'),$);
+#32=IFCRELDEFINESBYPROPERTIES('${g(32)}',$,$,$,(#1),#30);
+#70=IFCOPENINGELEMENT('${g(70)}',$,'Join','','CadCraft.Join',#71,#80,$,.OPENING.);
+#71=IFCLOCALPLACEMENT(#25,#90);
+${[90, 92].map((n) => `#${n}=IFCAXIS2PLACEMENT3D(#${n + 1},$,$);\n#${n + 1}=IFCCARTESIANPOINT((0.,0.,0.));`).join('\n')}
+#94=IFCDIRECTION((0.,0.,1.));
+${box(80, 4000, 200, 200, 92, 94)}
+#72=IFCRELVOIDSELEMENT('${g(72)}',$,$,$,#20,#70);
+#73=IFCPROPERTYSET('${g(73)}',$,'CadCraft_JoinOpening',$,(#74,#75,#76));
+#74=IFCPROPERTYSINGLEVALUE('Winner',$,IFCLABEL('${g(21)}'),$);
+#75=IFCPROPERTYSINGLEVALUE('Element',$,IFCLABEL('${g(20)}'),$);
+#76=IFCPROPERTYSINGLEVALUE('Key',$,IFCLABEL('k'),$);
+#77=IFCRELDEFINESBYPROPERTIES('${g(77)}',$,$,$,(#70),#73);`);
 
 async function openBytes(bytes, reload) {
   const engine = await IfcModel.create(WebIFC, null);
@@ -181,6 +204,36 @@ for (const reload of [false, true]) {
     ok(!bad.length, 'Undo, a tool that says no, and Redo', [bad.length, ...bad.slice(0, 3)]);
   });
 }
+
+for (const reload of [false, true]) await section(`Redo of a delete, ${reload ? 'as in the page' : 'without loading again'}`, async () => {
+  let t = await open(joined, reload);
+  const joins = () => [readJoins(t.w).length, ids(t.ed.api, t.ed.mid, 'IFCOPENINGELEMENT').length];
+  ok(same(joins(), [1, 1]), 'a floor that is joined to a wall has its opening in it', joins());
+  await t.remove(g(21));
+  ok(same(joins(), [0, 0]), 'deleting the floor takes the join and the opening', joins());
+  for (const n of [1, 2]) {
+    await t.undo();
+    ok(same(joins(), [1, 1]), 'Undo brings both back, time ' + n, joins());
+    await t.redo();
+    ok(same(joins(), [0, 0]) && t.id(g(20)) && !t.id(g(21)), 'Redo takes both again, time ' + n, joins());
+    await whole(t, 'after it');
+  }
+
+  t = await open(N.newBuilding({ name: 'N', levels: N.stackLevels(1, 3000, () => 'L1'), fileName: 'n.ifc', now: new Date('2026-12-09T12:00:00Z') }), reload);
+  const drawn = () => OPS.snapshotModel(t.ed).walls, storey = OPS.snapshotModel(t.ed).levels[0].guid;
+  for (const y of [0, 1000]) await t.change(OPS.drawWalls({ storey, segs: [{ a: [0, y], b: [6000, y] }], typeKey: 'int-2x4', height: 2700 }));
+  const [host, lining] = drawn().map((w) => w.guid), on = () => drawn().find((w) => w.guid === lining)?.hostTie?.host ?? null;
+  await t.change(hostWallOn(lining, host));
+  ok(on() === host, 'a wall is hosted on another', on());
+  await t.remove(host);
+  ok(on() === null && drawn().length === 1, 'deleting the host leaves the other one free', on());
+  for (const n of [1, 2]) {
+    await t.undo();
+    ok(on() === host && drawn().length === 2, 'Undo hosts it again, time ' + n, on());
+    await t.redo();
+    ok(on() === null && drawn().length === 1, 'Redo leaves it free again, time ' + n, on());
+  }
+});
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

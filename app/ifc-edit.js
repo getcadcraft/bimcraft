@@ -260,7 +260,7 @@ export class IfcEditor {
     const w = new ModelWriter(this.W, this.api, this.mid);
     const now = this.elements().snapshot(snap.elements.map((e) => w.productByGuid(val(e.line.GlobalId))).filter(Boolean));
     const found = new Map(now.elements.map((e) => [val(e.line.GlobalId), e]));
-    return this.withSets({ ...snap, elements: snap.elements.map((e) => {
+    return this.withSets({ ...snap, shared: now.shared, elements: snap.elements.map((e) => {
       const x = found.get(val(e.line.GlobalId));
       if (!x) throw Object.assign(new Error(t('ifcedit.err.repaste')), { userFacing: true });
       const { plId, relTo, psets, named, type, material, container, placementPset } = x;
@@ -346,13 +346,19 @@ export class IfcEditor {
     this.assertOpen();
     // 0.12.2 FX.716: a pinned element is not deleted, whatever program drew it (pin.js)
     { const w = new ModelWriter(this.W, this.api, this.mid); for (const id of list) pinGuard(w, this.now(id)); }
-    const all = list.map((id) => this.now(id)), guids = all.map((id) => this.guidAt(id)), r = this.elements().remove(all);
+    const all = list.map((id) => this.now(id)), guids = all.map((id) => this.guidAt(id)), r = this.takeOut(all);
+    if (!r.removed.length) return r;
+    this.reindex();
+    if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: all, guids } });
+    return r;
+  }
+  /** Delete, and bring up to date what leans on what went: the same the first time and in a Redo. */
+  takeOut(list) {
+    const r = this.elements().remove(list);
     if (!r.removed.length) return r;
     r.journal = joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid));   // MW.1424: a deleted cutting source
     r.journal = joinedJournal(r.journal, followJoins(this.W, this.api, this.mid));   // MW.1531: joins of what went
     r.journal = joinedJournal(r.journal, followHosts(this.W, this.api, this.mid));   // MW.1653: walls hosted on a wall that went
-    this.reindex();
-    if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: all, guids } });
     return r;
   }
   /** What Copy / Cut keep, plus `frame` (IfcPlacer.elementsFrame: turned like the first element, its box; or null). */
@@ -367,9 +373,9 @@ export class IfcEditor {
   }
   pasteElements(snap, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
-    const guids = [], lines = this.linesOf(snap), has = this.still(snap);
+    const guids = [], lines = this.linesOf(snap);
     const r = this.pasteWith(guids, snap, opts);
-    if (snap.sets) this.keepSets(snap, (ps) => has(ps) && r.taken.has(ps));   // a value typed for this one is not the next one's
+    if (snap.sets) { const has = this.still(snap); this.keepSets(snap, (ps) => has(ps) && r.taken.has(ps)); }   // a value typed for this one is not the next one's
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492: a copy gets its own number
     this.reindex();
     if (record) this.record({ kind: 'paste', id: r.ids[0], ids: r.ids, all: r.all, label: label || 'Pasted', journal: r.journal, old: null, value: null, again: { snap, opts, guids, lines } });
@@ -473,8 +479,8 @@ export class IfcEditor {
         this.remade(r.journal, [[c.id, r.id]]);
         n = { ...c, id: r.id, journal: r.journal };
       } else if (c.kind === 'remove') {
-        const all = c.again.ids.map((x, i) => this.lineOf(x, c.again.guids[i])), r = this.elements().remove(all);
-        n = { ...c, again: { ids: all, guids: c.again.guids }, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
+        const all = c.again.ids.map((x, i) => this.lineOf(x, c.again.guids[i])), r = this.takeOut(all);
+        n = { ...c, again: { ids: all, guids: c.again.guids }, journal: r.journal };
       } else if (c.kind === 'paste') {
         const r = this.pasteWith(c.again.guids, this.asCopied(c.again.snap) || this.snapNow(c.again.snap, c.again.lines), c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
