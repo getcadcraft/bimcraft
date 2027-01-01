@@ -347,7 +347,7 @@ export function readDxfModel(text) {
       }
       case 'DIMENSION': case 'ARC_DIMENSION': {
         const flags = val(g, 70) || 0, dimType = type === 'ARC_DIMENSION' ? 8 : flags & 7;
-        const d = { ...e, type: type === 'ARC_DIMENSION' ? type : DIM_TYPES[dimType] || 'DIMENSION_LINEAR', dimType, flags, block: String(val(g, 2) ?? ''), style: String(val(g, 3) ?? 'Standard'),
+        const d = { ...e, type: type === 'ARC_DIMENSION' ? type : DIM_TYPES[dimType] || 'DIMENSION_LINEAR', dimType, flags, block: String(val(g, 2) ?? ''), style: named(String(val(g, 3) ?? 'Standard')),
           extrusion: ext, defPoint: P(10), textMid: P(11), insert: P(12), text: String(val(g, 1) ?? ''), measurement: val(g, 42) || 0, attach: val(g, 71) || 5,
           lineSpacingStyle: val(g, 72) || 1, lineSpacing: val(g, 41) || 1, textRotation: (val(g, 53) || 0) * D2R, horizDir: (val(g, 51) || 0) * D2R };
         if (has(g, 13)) d.xline1 = P(13);
@@ -358,7 +358,7 @@ export function readDxfModel(text) {
         if (dimType <= 1) { d.angle = (val(g, 50) || 0) * D2R; d.obliqueAngle = (val(g, 52) || 0) * D2R; }
         return d;
       }
-      case 'LEADER': return { ...e, vertices: points(g, 10), style: String(val(g, 3) ?? ''), arrowhead: val(g, 71) ?? 1, pathType: val(g, 72) || 0,
+      case 'LEADER': return { ...e, vertices: points(g, 10), style: named(String(val(g, 3) ?? '')), arrowhead: val(g, 71) ?? 1, pathType: val(g, 72) || 0,
         annotType: val(g, 73) ?? 3, annotation: hx(val(g, 340)), extrusion: ext };
       case 'HATCH': return hatch(e, g, ext);
       case 'SOLID': case 'TRACE': {
@@ -385,7 +385,7 @@ export function readDxfModel(text) {
       case 'IMAGE': case 'WIPEOUT': return { ...e, insert: P(10), u: P(11), v: P(12), size: point(g, 13, false), def: hx(val(g, 340)), defReactor: hx(val(g, 360)),
         displayFlags: val(g, 70) || 0, clipping: val(g, 280) === 1, brightness: val(g, 281) ?? 50, contrast: val(g, 282) ?? 50, fade: val(g, 283) || 0,
         clipType: val(g, 71) || 1, clip: points(g, 14, false) };
-      case 'TOLERANCE': return { ...e, insert: P(10), xDirection: P(11), extrusion: ext, text: String(val(g, 1) ?? ''), style: String(val(g, 3) ?? '') };
+      case 'TOLERANCE': return { ...e, insert: P(10), xDirection: P(11), extrusion: ext, text: String(val(g, 1) ?? ''), style: named(String(val(g, 3) ?? '')) };
       case 'MLINE': {
         const vs = [];
         const p11 = points(g, 11), p12 = points(g, 12), p13 = points(g, 13);

@@ -43,6 +43,8 @@ m = readDxfModel(dxf([layer('Walls'), layer('WALLS', 3)], [], [line('Walls'), li
 same(inSpace(m).map((e) => e.layer), ['Walls', 'WALLS'], 'two layers the table lists apart stay apart');
 m = readDxfModel(dxf([layer('W\\U+00E4nde')], [], [line('W\\U+00C4NDE')]));
 same(inSpace(m).map((e) => e.layer), ['Wände'], 'both at once');
+m = readDxfModel(dxf([layer('0')], [], [g(0, 'DIMENSION', 8, '0', 2, '*D1', 3, 'Ma\\U+00DF', 10, 0, 20, 0, 70, 0), g(0, 'LEADER', 8, '0', 3, 'Ma\\U+00DF', 76, 2, 10, 0, 20, 0, 10, 5, 20, 5), g(0, 'TOLERANCE', 8, '0', 3, 'Ma\\U+00DF', 10, 0, 20, 0, 1, 'x')]));
+same(inSpace(m).map((e) => e.style), ['Maß', 'Maß', 'Maß'], 'the dimension style of a dimension, a leader and a tolerance');
 m = readDxfModel(dxf([], [], [g(0, 'TEXT', 8, '0', 10, 0, 20, 0, 40, 1, 1, 'C:\\Temp T\\U+00FCr', 7, 'Standard')]));
 same(inSpace(m)[0].value, 'C:\\Temp T\\U+00FCr', 'the words of a text are left to what draws them, as before');
 
