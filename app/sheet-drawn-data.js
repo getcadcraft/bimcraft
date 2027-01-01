@@ -147,7 +147,7 @@ export function drawnInput(w, ed, input, { t, units }, { roomsOnly = false, from
   // ---- build-up tables for floors, roofs and ceilings (walls have their assembly pages already)
   safe(() => {
     const li = layerInputs(w, snap, loopsAt);
-    const rows = layerQuantities(snap, { ...li, t });
+    const rows = layerQuantities(snap, { ...li, t, units });
     for (const [kind, ref] of [['floor', 'buildup-floors'], ['roof', 'buildup-roofs'], ['ceiling', 'buildup-ceilings']]) {
       const mine = rows.filter((r) => r.element === kind);
       if (!mine.length) continue;

@@ -21,7 +21,7 @@ import { addCove, changeCove, deleteCove, readCoves } from './coves.js';   // MW
 import { DROP_MIN, KELVIN_MIN, KELVIN_MAX } from './coves-shape.js';
 import { placeSofa, changeSofa, readSofas, sofaRows, sofaValues, sofaSize, MAX_SEATS, MODULE_KINDS } from './sofa.js';   // MW.878
 import { removeFamilyElements } from './family-ops.js';
-import { objectUnits, unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
+import { objectUnits, unitFmt, lenFor, unitKey } from './object-units.js';   // 0.13 MU.3: units per object
 
 const CSS = `.bc-sw{position:fixed;top:64px;right:12px;width:min(1040px,96vw);max-height:calc(100vh - 90px);overflow:auto;z-index:60;background:var(--bs-body-bg,Canvas);color:var(--bs-body-color,CanvasText);border:1px solid var(--bs-border-color,#8886);border-radius:8px;box-shadow:0 8px 28px #0005;padding:10px 14px}
 .bc-sw[hidden]{display:none}.bc-sw-head{display:flex;align-items:center;gap:8px}.bc-sw-head h2{font-size:1.05rem;margin:0;flex:1}
@@ -32,6 +32,15 @@ const CSS = `.bc-sw{position:fixed;top:64px;right:12px;width:min(1040px,96vw);ma
 .bc-sw-list li{padding:3px 8px;cursor:pointer;display:flex;gap:8px;justify-content:space-between}.bc-sw-list li[aria-selected=true]{background:var(--bs-primary-bg-subtle,#0d6efd33);font-weight:600}
 .bc-sw-err{color:var(--bs-danger,#c00);margin:4px 0}.bc-sw-note{font-size:.8rem;opacity:.8;margin:4px 0}.bc-sw input[type=text],.bc-sw select,.bc-sw textarea{max-width:100%}
 .bc-sw-lost{color:var(--bs-warning-text-emphasis,#a60)}`;
+
+/** The sweeps as a schedule: length per profile and material; sweeps in other units are a line of their own, as in Walls by type (0.13 MU.3). Null when the project has none. */
+export function sweepSchedule(w, { t, units, len }) {
+  const own = objectUnits(w), rows = sweepRows(w, (id) => unitKey(own, units, id)), lenOf = lenFor(own, units, len);
+  if (!rows.length) return null;
+  const tot = rows.reduce((s, r) => s + r.length, 0), cnt = rows.reduce((s, r) => s + r.count, 0), ids = rows.flatMap((r) => r.ids);
+  return { title: t('sweep.sch.title'), head: [t('sweep.profile'), t('sweep.material'), t('sweep.sch.count'), t('sweep.sch.length')], rows: rows.map((r) => [r.profile, r.material, String(r.count), lenOf(r.ids)(r.length)]),
+    nums: rows.map((r) => [r.count, r.length]), ids, total: [t('model.sch.count', { n: cnt }), '', String(cnt), lenOf(ids)(tot)], note: t('sweep.sch.note'), rule: 'sweeps' };
+}
 
 export function mountSweeps(modelUi) {
   let A = null, box = null, body = null;
@@ -331,20 +340,20 @@ export function mountSweeps(modelUi) {
       btn(t('cove.make'), () => doCove(D), { 'data-cv-make': '', className: 'btn-cc btn-sm-cc' })));
     out.push(el('p', { className: 'bc-sw-note' }, t('cove.note')));
     out.push(el('h4', {}, t('cove.in')));
-    const list = readCoves(D.w);
+    const list = readCoves(D.w), own = objectUnits(D.w).byGuid;
     if (!list.length) out.push(el('p', { className: 'bc-sw-note' }, t('cove.none')));
     else out.push(el('ul', { className: 'bc-sw-list', 'data-cv-list': '' }, list.map((c) => {
       const E = CV.edit[c.group] ||= {};
-      const s = c.strip?.strip;
+      const s = c.strip?.strip, units = own.get(c.cove.guid) || U(), F = unitFmt(units, U(), len), FS = unitFmt(own.get(c.strip?.guid), U(), len);   // MU.3: a cove reads, and is typed, in its units
       return el('li', { 'data-cv-item': c.group },
-        el('span', {}, t('cove.item', { drop: len(c.drop) }) + ' · ' + len(c.length) + (c.state === 'lost' ? ' · ' + t('sweep.lost') : '') + ' · ' + (s ? t('cove.strip.item', { len: len(c.stripLength), k: s.kelvin, b: s.brightness }) + (s.on ? '' : ' · off') : t('cove.nostrip'))),
+        el('span', {}, t('cove.item', { drop: F(c.drop) }) + ' · ' + F(c.length) + (c.state === 'lost' ? ' · ' + t('sweep.lost') : '') + ' · ' + (s ? t('cove.strip.item', { len: FS(c.stripLength), k: s.kelvin, b: s.brightness }) + (s.on ? '' : ' · off') : t('cove.nostrip'))),
         el('span', {},
-          input(E.drop ?? len(c.drop), (v) => { E.drop = v; }, { 'data-cv-edrop': c.group, size: 7, 'aria-label': t('cove.drop') }), ' ',
+          input(E.drop ?? F(c.drop), (v) => { E.drop = v; }, { 'data-cv-edrop': c.group, size: 7, 'aria-label': t('cove.drop') }), ' ',
           s ? input(E.k ?? s.kelvin, (v) => { E.k = v; }, { 'data-cv-ekelvin': c.group, size: 5, 'aria-label': t('cove.kelvin') }) : null, ' ',
           s ? input(E.b ?? s.brightness, (v) => { E.b = v; }, { 'data-cv-ebrightness': c.group, size: 4, 'aria-label': t('cove.brightness') }) : null, ' ',
           s ? el('label', {}, el('input', { type: 'checkbox', checked: E.on ?? s.on, 'data-cv-eon': c.group, onChange: (e) => { E.on = e.target.checked; } }), ' ' + t('cove.on')) : null, ' ',
           btn(t('cove.apply'), () => {
-            const drop = E.drop !== undefined ? parseLen(E.drop, U()) : undefined, ch = {};
+            const drop = E.drop !== undefined ? parseLen(E.drop, units) : undefined, ch = {};
             if (drop !== undefined) ch.drop = drop;
             if (s) ch.strip = { on: E.on ?? s.on, kelvin: Number(E.k ?? s.kelvin), brightness: Number(E.b ?? s.brightness) };
             delete CV.edit[c.group];
@@ -421,14 +430,15 @@ export function mountSweeps(modelUi) {
     out.push(el('div', { className: 'bc-sw-row' }, btn(t('sweep.do'), () => doSweep(D), { 'data-sw-do': '', className: 'btn-cc btn-sm-cc' })));
     out.push(el('p', { className: 'bc-sw-note' }, t('sweep.note')));
     out.push(el('h3', {}, t('sweep.in')));
+    const own = objectUnits(D.w);   // MU.3
     if (!D.sweeps.length) out.push(el('p', { className: 'bc-sw-note' }, t('sweep.none')));
     else {
       out.push(el('ul', { className: 'bc-sw-list', 'data-sw-sweeps': '' }, D.sweeps.map((s) => el('li', { 'data-sw-sweep': s.guid },
         el('span', {}, (s.profile?.name || s.profileId) + ' · ' + t('sweep.mode.' + s.mode) + (s.material ? ' · ' + s.material : '')),
-        el('span', { className: s.state === 'lost' ? 'bc-sw-lost' : '' }, len(s.length) + (s.state === 'lost' ? ' · ' + t('sweep.lost') : ''), ' ',
+        el('span', { className: s.state === 'lost' ? 'bc-sw-lost' : '' }, unitFmt(own.byGuid.get(s.guid), U(), len)(s.length) + (s.state === 'lost' ? ' · ' + t('sweep.lost') : ''), ' ',
           btn(t('sweep.remove'), () => run(deleteSweep(s.guid), t('sweep.remove'), t('sweep.removed')), { 'data-sw-remove': s.guid }))))));
-      const rows = sweepRows(D.w);
-      out.push(el('p', { className: 'bc-sw-note', 'data-sw-totals': '' }, rows.map((r) => r.profile + (r.material ? ' (' + r.material + ')' : '') + ': ' + len(r.length)).join(' · ')));
+      const rows = sweepRows(D.w, (id) => unitKey(own, U(), id)), lenOf = lenFor(own, U(), len);
+      out.push(el('p', { className: 'bc-sw-note', 'data-sw-totals': '' }, rows.map((r) => r.profile + (r.material ? ' (' + r.material + ')' : '') + ': ' + lenOf(r.ids)(r.length)).join(' · ')));
     }
     return out;
   }
@@ -527,12 +537,8 @@ export function mountSweeps(modelUi) {
       const out = {};
       try {
         const w = W(); if (!w) return {};
-        const rows = sweepRows(w);
-        if (rows.length) {
-          const tot = rows.reduce((s, r) => s + r.length, 0), cnt = rows.reduce((s, r) => s + r.count, 0);
-          out.sweeps = { title: t('sweep.sch.title'), head: [t('sweep.profile'), t('sweep.material'), t('sweep.sch.count'), t('sweep.sch.length')], rows: rows.map((r) => [r.profile, r.material, String(r.count), len(r.length)]),
-            nums: rows.map((r) => [r.count, r.length]), ids: rows.flatMap((r) => r.ids), total: [t('model.sch.count', { n: cnt }), '', String(cnt), len(tot)], note: t('sweep.sch.note'), rule: 'sweeps' };
-        }
+        const sweeps = sweepSchedule(w, { t, units: U(), len });
+        if (sweeps) out.sweeps = sweeps;
         // MW.878: the modules of the modular sofas, counted by kind
         const sr = sofaRows(w);
         if (sr.length) {

@@ -12,10 +12,12 @@
  *   A dimension is read from its two ends (endsUnits): both on one element take that element's. A door or window with no units
  *   of its own counts as part of its wall, except for its own width. An opening and the wall that holds it take the opening's;
  *   two elements take their units when both have the same; an end on no element (a free point, a grid line) gives the drawing's.
+ *   A spot level takes those of the element it was put on (spotUnitsOf). A dimension placed in an elevation or a section is kept as
+ *   points: view-dim-units.js finds what its ends lie on.
  *
  * A figure in units of its own carries their mark (display-units.js lenMark); the drawing's words are unchanged.
  */
-import { UNITS, fmtLen, lenMark } from './display-units.js';
+import { UNITS, fmtLen, lenMark, isMetric } from './display-units.js';
 import { ids, val } from './ifc-util.js';
 import { applyChanges } from './own-psets-ifc.js';
 
@@ -116,8 +118,17 @@ export function refElement(ref, lists, byGuid) {
 export const refUnits = (a, b, lists, byGuid) => endsUnits(refElement(a, lists, byGuid), refElement(b, lists, byGuid));
 /** The units a dimension record is written in: its own, else those of what its two ends are on (data = the walls, openings and ownUnits of a snapshot); '' = the drawing's. */
 export const dimUnitsOf = (d, data) => d.units || (data?.ownUnits?.byGuid.size ? refUnits(d.refs[0], d.refs[1], data, data.ownUnits.byGuid) : '');
-/** Whether something a dimension record measures has units of its own (or stands in a wall that has). */
-export const measuresOwn = (d, data) => !!data?.ownUnits?.byGuid.size && (d.refs || []).some((r) => { const e = refElement(r, data, data.ownUnits.byGuid); return !!(e?.ownUnits || e?.wallUnits); });
+/**
+ * The units a spot level is written in: its own, else those of the element it was put on (a door or window with none of its own counts
+ * as part of its wall); '' = the drawing's. Every metric level reads in meters, so a metric element changes nothing in a metric drawing.
+ */
+export function spotUnitsOf(d, data, drawing) {
+  if (d.units || !data?.ownUnits?.byGuid.size) return d.units || '';
+  const e = refElement(d.ref, data, data.ownUnits.byGuid), u = e?.ownUnits || e?.wallUnits || '';
+  return isMetric(u) && isMetric(drawing) ? '' : u;
+}
+/** Whether something a dimension record measures, or the element a spot level was put on, has units of its own (or stands in a wall that has). */
+export const measuresOwn = (d, data) => !!data?.ownUnits?.byGuid.size && (d.refs || [d.ref]).some((r) => { const e = refElement(r, data, data.ownUnits.byGuid); return !!(e?.ownUnits || e?.wallUnits); });
 
 // ---------------------------------------------------------------------------------------------------- classic Properties
 /**

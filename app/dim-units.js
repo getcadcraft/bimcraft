@@ -23,7 +23,7 @@
  */
 import { UNITS, fmtLen, lenMark } from './display-units.js';
 import { getDisplayUnits, setDisplayUnits } from './model-units.js';
-import { objectUnits, measuresOwn, dimUnitsOf } from './object-units.js';   // 0.13 MU.3: units per object
+import { objectUnits, measuresOwn, dimUnitsOf, spotUnitsOf } from './object-units.js';   // 0.13 MU.3: units per object
 import { setObjectUnits } from './model-ops.js';
 import { ModelWriter } from './model-write.js';
 import { readPlanAnnos, ANNO_PSET, planContext, annoGeometry } from './plan-annos.js';
@@ -101,11 +101,12 @@ export const unifyEverything = (merge) => (ed) => {
 const elementsOwn = (A) => !!A.S?.data?.ownUnits?.byGuid.size;
 /**
  * The units one dimension writes, as the plan draws it: its own, else (MU.3) those of what its figures measure (a chain can write
- * several), else the drawing's. A spot level is tied to no element. `contexts` keeps each level's plan context for the chains.
+ * several), else the drawing's. `contexts` keeps each level's plan context for the chains.
  */
 function written(A, s, contexts) {
   const drawing = A.units(), own = cleanUnits(s.units);
-  if (own || s.kind === 'spot' || !elementsOwn(A)) return [own || drawing];
+  if (own || !elementsOwn(A)) return [own || drawing];
+  if (s.kind === 'spot') return [spotUnitsOf(s, A.S.data, drawing) || drawing];
   if (s.kind !== 'chain') return [dimUnitsOf({ refs: s.refs }, A.S.data) || drawing];
   const storey = s.storey ?? A.S.level;
   if (!contexts.has(storey)) contexts.set(storey, planContext(new ModelWriter(A.ed().W, A.ed().api, A.ed().mid), storey));

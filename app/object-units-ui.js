@@ -11,7 +11,7 @@ import { el } from './ui-util.js';
 import { t } from './i18n.js';
 import { objectUnits } from './object-units.js';
 import { setObjectUnits } from './model-ops.js';
-import { SWEEP_PSET } from './sweeps-model.js';
+import { SWEEP_PSET, readSweeps } from './sweeps-model.js';
 import { readAllDims, askMixed, unifyTo } from './dim-units.js';
 
 /** Things that write no lengths of their own, or have a Units list of their own (dimensions and the other annotations). */
@@ -21,14 +21,17 @@ const name = (u) => t('model.units.' + u);
 /**
  * The GlobalIds the choice is stored on: the picked elements, or the element that stands for them where there is one (a pipe
  * run, a roof): its parts follow it, so a picked part gets no set of its own. `picks` = express ids of the picked, `items` =
- * mui-keys.js picked(). A sweep or cove gets none (its panel writes drawing units).
+ * mui-keys.js picked(). A ceiling cove and the light strip in it go together, whichever is picked.
  */
 export function unitTargets(w, picks, items) {
   const out = new Set();
   const take = (id) => {
     try {
       const line = w.api.GetLine(w.mid, id, false), cls = line?.GlobalId ? String(w.api.GetNameFromTypeCode(line.type) || '').toUpperCase() : '';
-      if (cls && !NONE.has(cls) && !(cls === 'IFCCOVERING' && w.readPset(id, SWEEP_PSET))) out.add(String(val(line.GlobalId)));
+      if (!cls || NONE.has(cls)) return;
+      out.add(String(val(line.GlobalId)));
+      const sweep = cls === 'IFCCOVERING' ? w.readPset(id, SWEEP_PSET) : null;
+      if (sweep?.Role && sweep.Group) for (const s of readSweeps(w)) if (s.role && s.group === String(sweep.Group)) out.add(s.guid);
     } catch (e) { /* not an element */ }
   };
   for (const id of picks) take(id);

@@ -39,7 +39,7 @@ import { turnPt, unturnPt, textRot } from './plan-turn.js';   // MW.246
 import { ids, val } from './ifc-util.js';
 import { ModelWriter } from './model-write.js';
 import { readWalls, locationOffset } from './model-walls.js';
-import { objectUnits, tagUnits, refUnits } from './object-units.js';   // 0.13 MU.3: an element's own units
+import { objectUnits, tagUnits, refUnits, spotUnitsOf } from './object-units.js';   // 0.13 MU.3: an element's own units
 import { readOpenings } from './model-openings.js';
 import { readLevels } from './model-levels.js';
 import { wallGeom, BULGE_MAX } from './model-arcs.js';
@@ -371,9 +371,10 @@ export function annoGeometry(rec, ctx, o) {
   const g = annoShape(rec, ctx, o);
   return g && ownUnitDims(g, rec, ctx, o);
 }
-/** 0.13 MU.3: a dimension with no units of its own is written in those of the elements at its two ends (object-units.js endsUnits). */
+/** 0.13 MU.3: a dimension with no units of its own is written in those of the elements at its two ends (object-units.js endsUnits), a spot level in those of the element it is on. */
 function ownUnitDims(g, rec, ctx, o) {
   const byGuid = ctx.ownUnits?.byGuid;
+  if (rec.kind === 'spot') { const u = spotUnitsOf(rec, ctx, o.units); return u && u !== rec.units ? annoShape({ ...rec, units: u }, ctx, o) : g; }
   if (!byGuid?.size || rec.units || (rec.kind !== 'dim' && rec.kind !== 'chain')) return g;
   const ends = rec.kind === 'dim' ? [[rec.refs[0], rec.refs[1]]] : chainEnds(rec, ctx);
   const shaped = new Map();   // unit → the same record written in it

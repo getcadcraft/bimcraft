@@ -391,11 +391,11 @@ export function syncSweeps(w) {
   return n;
 }
 
-/** Lengths per profile and material. */
-export function sweepRows(w) {
+/** Lengths per profile and material. `split` (0.13 MU.3): express id → what else keeps two sweeps on rows of their own (object-units.js unitKey). */
+export function sweepRows(w, split = () => '') {
   const by = new Map();
   for (const s of readSweeps(w)) {
-    const name = s.profile?.name || s.profileId, k = name + '\u0000' + s.material;
+    const name = s.profile?.name || s.profileId, k = name + '\u0000' + s.material + '\u0000' + split(s.id);
     const r = by.get(k) || { profile: name, material: s.material, length: 0, count: 0, ids: [], lost: 0 };
     r.length += s.length; r.count++; r.ids.push(s.id); if (s.state === 'lost') r.lost++;
     by.set(k, r);

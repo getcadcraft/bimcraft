@@ -562,14 +562,14 @@ await step('a pipe piece or a roof part picked: the choice is the run\'s or the 
   assert.deepEqual(UI.unitTargets(W(ed), [roof.parts[0]], { walls: [], openings: [], derived: [{ guid: roof.guid }], ext: [] }), [roof.guid]);
 });
 
-await step('alike equipment in other units is a line of its own; a sweep is offered no units', async () => {
+await step('alike equipment in other units is a line of its own; a sweep is offered units too', async () => {
   const { ed, L1, south } = await building();
   for (const x of [1000, 4000]) ed.modelChange(EQ.placeEquipment({ storey: L1.guid, kind: 'ahu', values: {}, x, y: 2000, rot: 0 }));
   ed.modelChange(OPS.setObjectUnits([EQ.readEquipment(W(ed))[0].guid], 'cm'));
   const split = (id) => { const u = OU.unitKey(OU.objectUnits(W(ed)), 'ftin', id); return u ? '|' + u : ''; };
   assert.deepEqual([EQ.equipmentSchedule(W(ed)).length, EQ.equipmentSchedule(W(ed), split).length], [1, 2]);
   ed.modelChange(SW.addSweep({ mode: 'walls', hosts: [{ guid: south.guid, side: 'L' }], profile: SW.allProfiles(W(ed))[0] }));
-  assert.deepEqual(UI.unitTargets(W(ed), [SW.readSweeps(W(ed))[0].id], null), []);
+  assert.deepEqual(UI.unitTargets(W(ed), [SW.readSweeps(W(ed))[0].id], null), [SW.readSweeps(W(ed))[0].guid]);
 });
 
 // ---- the mixed-units line and question in Properties (the browser half of dim-units.js), on a stand-in for the page
@@ -614,8 +614,8 @@ await step('the mixed-units line and the question count what is drawn, not only 
   add(ed, PA.savePlanAnno({ kind: 'spot', view: 'plan:' + L1.guid, ref: on(south.guid, 0), level: L1.guid }));
   const { A } = appOn(ed, L1);
   const said = line(A);
-  assert.deepEqual(said?.units, ['ftin', 'cm'], 'the dimension between two walls in centimeters is drawn in them; a spot level is tied to none');
-  assert(said.text.includes('model.units.ftin 2, model.units.cm 1'), said.text);
+  assert.deepEqual(said?.units, ['cm', 'ftin'], 'the dimension between two walls in centimeters is drawn in them, and so is the spot level on one');
+  assert(said.text.includes('model.units.cm 2, model.units.ftin 1'), said.text);
   assert.deepEqual(await pickUnits(A, loose, 'cm'), { asked: [], saved: 'cm' }, 'centimeters are on the drawing already');
 });
 

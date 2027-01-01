@@ -12,10 +12,12 @@
  *   layerInputs(w, snap, loopsFor) → { floors, ceilings, roofs, sideOf, matName }   (matName(layer) → the project's name of its material)
  *        floors / ceilings: quantity-schedules.js floorInputs / ceilingInputs with each one's `typeKey` and resolved `type` added;
  *        roofs: [{ id, storey, typeKey, type, thickness, area }]; sideOf: quantity-schedules.js grossSideReader
- *   layerQuantities(snap, { floors, ceilings, roofs, sideOf, measure, countBy, matName, t }) → rows, one per layer of each type in use:
+ *   layerQuantities(snap, { floors, ceilings, roofs, sideOf, measure, countBy, matName, t, units }) → rows, one per layer of each type in use:
  *        { element 'wall' | 'floor' | 'roof' | 'ceiling', typeKey, typeName, lod (null = not set), index (0 = exterior / top), layers (how
  *          many the type has), material, materialId, kind 'material' | 'cavity', function, core, thickness (mm), count (elements), area
- *          (net, mm²), volume (mm³), ids: [element ids] }
+ *          (net, mm²), volume (mm³), ids: [element ids], units }
+ *        units (0.13 MU.3; given the drawing's `units`): elements of a type that are in other units are rows of their own, as in Walls by
+ *          type, and `units` says which ('' = the drawing's).
  *        An element with no type (a floor, roof or ceiling from before 0.10) is one row: one layer of its own thickness, typeKey ''.
  *   materialTotals(rows) → [{ material, materialId, area, volume, rows }]   the same rows summed by material (cavities left out)
  *   layerSchedule(rows, { fmtLen, fmtArea, t, unit, metric, measure }) → { title, head, rows, nums, ids, total, note, rule }   the shape of
@@ -33,6 +35,7 @@ import { readAssemblies } from './wall-assemblies.js';
 import { joinCuts } from './joins-model.js';   // MW.1531
 import { layersAtEnds, thicknessKey, thicknessText } from './wall-taper.js';   // FX.1069
 import { readMaterials, STARTER_MATERIALS, EXTRA_MATERIALS } from './project-materials.js';
+import { unitKey, unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const fmtVolume = (mm3, metric = true) => (metric ? (mm3 / 1e9).toFixed(3) + ' m³' : (mm3 / 28316846.592).toFixed(2) + ' ft³');
 
@@ -73,12 +76,13 @@ function shapeExtras(w, floors) {
   });
 }
 
-export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], sideOf = null, measure = null, countBy = 'reported', matName = null, joined = null, t = (k) => k } = {}) {
+export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], sideOf = null, measure = null, countBy = 'reported', matName = null, joined = null, t = (k) => k, units = '' } = {}) {
   const R = (q) => measure?.rules?.[q] || null;
   const groups = new Map();
   const add = (element, typeKey, type, name, area, id, single) => {
-    const k = element + '|' + (typeKey || '~' + name + '|' + (single ? Math.round(single.t * 100) / 100 : ''));
-    if (!groups.has(k)) groups.set(k, { element, typeKey: typeKey || '', typeName: name, lod: type?.lod ?? null, layers: type ? type.layers : [single], n: 0, area: 0, ids: [] });
+    const uk = units ? unitKey(snap.ownUnits, units, id) : '';   // MU.3
+    const k = element + '|' + (typeKey || '~' + name + '|' + (single ? Math.round(single.t * 100) / 100 : '')) + (uk ? '|' + uk : '');
+    if (!groups.has(k)) groups.set(k, { units: uk, element, typeKey: typeKey || '', typeName: name, lod: type?.lod ?? null, layers: type ? type.layers : [single], n: 0, area: 0, ids: [] });
     const g = groups.get(k);
     g.n++; g.area += area; g.ids.push(id);
     const j = joined?.get(id);   // MW.1531: what joins took: the area where the cut goes through, the volume layer by layer
@@ -98,7 +102,7 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
     // FX.1069: a tapered wall: the finishes keep their thickness and the core takes the variation, so each layer's volume is its net area x its MEAN thickness
     // (exact for a straight taper); such walls are their own lines, named with both ends ("300 to 450")
     const ends = w.ts ? layersAtEnds(ty.layers, w.ts, w.te) : null;
-    if (ends) add('wall', w.typeKey + '@taper:' + thicknessKey(w), { ...ty, layers: ty.layers.map((l, i) => ({ ...l, t: (ends.a[i].t + ends.b[i].t) / 2 })) }, typeName(ty) + ' (' + thicknessText(w) + ')', wallSideOf(w, openings, sideOf, measure).net, w.id);
+    if (ends) add('wall', w.typeKey + '@taper:' + thicknessKey(w), { ...ty, layers: ty.layers.map((l, i) => ({ ...l, t: (ends.a[i].t + ends.b[i].t) / 2 })) }, typeName(ty) + ' (' + thicknessText(w, units && unitKey(snap.ownUnits, units, w.id) ? unitFmt(snap.ownUnits.byId.get(w.id), units) : undefined) + ')', wallSideOf(w, openings, sideOf, measure).net, w.id);
     else add('wall', w.typeKey, ty, typeName(ty), wallSideOf(w, openings, sideOf, measure).net, w.id);
   }
   const flat = (element, list, rule, wordOf) => {
@@ -118,7 +122,7 @@ export function layerQuantities(snap, { floors = [], ceilings = [], roofs = [], 
     g.layers.forEach((l, index) => out.push({
       element: g.element, typeKey: g.typeKey.split('@taper:')[0], typeName: g.typeName, lod: g.lod, index, layers: g.layers.length,
       material: l.kind === 'cavity' ? t('materials.cavity') : (matName && matName(l)) || l.mat, materialId: l.materialId ?? null, kind: l.kind === 'cavity' ? 'cavity' : 'material',
-      function: l.function, core: l.core === true, thickness: l.t, count: g.n, area: g.area - (g.cutArea || 0), volume: g.area * l.t - (g.cut?.[index] || 0) + (index === g.layers.length - 1 ? g.extra || 0 : 0), ids: g.ids.slice(),
+      function: l.function, core: l.core === true, thickness: l.t, count: g.n, area: g.area - (g.cutArea || 0), volume: g.area * l.t - (g.cut?.[index] || 0) + (index === g.layers.length - 1 ? g.extra || 0 : 0), ids: g.ids.slice(), units: g.units,
     }));
   }
   return out;
@@ -142,7 +146,7 @@ export function layerSchedule(rows, { fmtLen, fmtArea, t, unit = '', metric = tr
   return {
     title: t('layers.sch.title'),
     head: [t('layers.sch.element'), t('layers.sch.type'), t('typeswap.sch.lod'), t('layers.sch.layer'), t('layers.sch.material'), t('layers.sch.function'), H(t('model.prop.thickness')), t('layers.sch.count'), t('model.sch.netarea'), t('layers.sch.volume')],
-    rows: rows.map((r) => [t('layers.el.' + r.element), r.typeName, r.lod ? 'LOD ' + r.lod : '', r.index + 1 + ' / ' + r.layers, r.material, t('assembly.function.' + r.function), fmtLen(r.thickness), String(r.count), fmtArea(r.area), fmtVolume(r.volume, metric)]),   // i18n-ignore: "2 / 4", "LOD 300"
+    rows: rows.map((r) => [t('layers.el.' + r.element), r.typeName, r.lod ? 'LOD ' + r.lod : '', r.index + 1 + ' / ' + r.layers, r.material, t('assembly.function.' + r.function), unitFmt(r.units, '', fmtLen)(r.thickness), String(r.count), fmtArea(r.area), fmtVolume(r.volume, metric)]),   // i18n-ignore: "2 / 4", "LOD 300"
     nums: rows.map((r) => [r.thickness, r.count, r.area, r.volume]),
     ids: rows.map((r) => r.ids),
     total: [t('model.sch.total'), '', '', '', '', '', '', '', '', fmtVolume(solid.reduce((s, r) => s + r.volume, 0), metric)],
