@@ -43,8 +43,8 @@ globalThis.setInterval = () => 0;   // the figures' look a few times a second: a
 const { t, init } = await load('i18n.js');
 init({ strings: JSON.parse(fs.readFileSync(path.join(app, 'lang/en.json'), 'utf8')) });
 const WebIFC = await load('ifc/api.js');
-const [{ IfcModel }, N, OPS, { IfcEditor }, { ModelWriter }, DU, MG, RS, CAD, EE, CV] = await Promise.all(['ifc-model.js', 'new-model.js', 'model-ops.js', 'ifc-edit.js',
-  'model-write.js', 'dim-units.js', 'model-grids.js', 'res-sheets.js', 'plan-cad.js', 'elev-edit.js', 'comforts-views.js'].map(load));
+const [{ IfcModel }, N, OPS, { IfcEditor }, { ModelWriter }, DU, MG, RS, CAD, EE, CV, UR] = await Promise.all(['ifc-model.js', 'new-model.js', 'model-ops.js', 'ifc-edit.js',
+  'model-write.js', 'dim-units.js', 'model-grids.js', 'res-sheets.js', 'plan-cad.js', 'elev-edit.js', 'comforts-views.js', 'unrolled-model.js'].map(load));
 const { fmtLen } = await load('model-units.js'), { planPdf } = await load('model-pdf.js');
 const { mountMuiData } = await load('mui-data.js'), { mountGrids } = await load('model-grids-ui.js'), { mountTempDims } = await load('tempdims-ui.js'), { mountTempDimViews } = await load('tempdims-views-ui.js');
 const { mountRsuSheets } = await load('rsu-sheets.js'), { mountElevEdit } = await load('elev-edit-ui.js');
@@ -175,12 +175,12 @@ ed.modelChange(EE.addViewDim({ view: 'elevation:south', a: [0, 0], b: [1524, 0] 
 ed.modelChange(EE.addViewDim({ view: 'elevation:south', a: [0, 0], b: [0, 254] }));
 await open(ed.save());   // the sheets draw the shapes of the file as it was opened
 S.data = snap();
-assert.equal(S.data.dimAlt, 'cm', 'saved with the file');
 const R = { frames: [], terrain: null, get secs() { return RS.readSectionLines(W()); } };
 const sheets = mountRsuSheets({ R, t, L: (mm) => fmtLen(mm, units), writer: W, bandOf: () => null, groundLevel: () => S.data.levels[0], creditsSchedule: () => null, A, PAPER_KEY: 'x', interiorCtx: new Map() });
 const notesOf = () => { const i = sheets.setInput(), get = (l, r) => l.find((x) => x.ref === r).view; return { input: i, south: get(i.elevations, 'south'), sec: get(i.sections, sec) }; };
 const dimsIn = (v) => v.notes.filter((x) => x.t === 'dim').map((x) => x.text), levelsIn = (v) => v.notes.filter((x) => x.t === 'level').map((x) => x.text);
 await step('elevations and sections on sheets and in DXF', () => {
+  assert.equal(S.data.dimAlt, 'cm', 'the second unit is saved with the file');
   const { input, south: E, sec: C } = notesOf();
   assert(dimsIn(E).includes('10\'-0" [304.8 cm]'), 'the height between levels: ' + dimsIn(E));
   assert(dimsIn(E).includes('5\'-0" [152.4 cm]') && dimsIn(E).includes('10" [25.4 cm]'), 'a dimension placed in the view');
@@ -199,7 +199,9 @@ await step('elevations and sections on sheets and in DXF', () => {
   second('cm');
 });
 
-await step('a room\'s elevation, and a level mark with a head of its own', () => {
+await step('a room\'s and an unrolled elevation, and a level mark with a head of its own', () => {
+  const U = { ok: true, levels: [{ y: 3048, name: 'Level 2' }], stations: [], openings: [], lines: [], length: 6000, stationY: -500, groundY: 0, bounds: { x0: 0, x1: 6000, y0: -1000, y1: 4000 } }, fmt = (mm) => fmtLen(mm, 'ftin');
+  assert.deepEqual([UR.unrolledSheetView(U, { fmt }), UR.unrolledSheetView(U, { fmt, alt: 'cm' })].map((v) => [v.notes[0].text, v.notes[0].alt]), [['10\'-0"', undefined], ['10\'-0" [304.8 cm]', 'cm']]);
   const view = { bounds: { x0: 0, y0: 0, x1: 3810, y1: 2700 }, frame: { x0: 0, x1: 3810, y0: 0, y1: 2700 }, dir: [0, 1], d0: 0, d1: 1000 };
   const room = (o) => CV.viewNotes(view, { kind: 'interior', fmt: (mm) => fmtLen(mm, 'ftin'), unit: 'ftin', ...o }).map((x) => x.text);
   assert.deepEqual(room({}), ['12\'-6"', '8\'-10 5/16"']);

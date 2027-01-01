@@ -112,6 +112,8 @@ In the lab. With {{ui:Select and move}}, click one thing in an elevation or a se
 1. Click a figure. A white field opens on it.
 2. Type the size and press {{key:Enter}}. {{key:Esc}}, or a click elsewhere, leaves it as it was.
 
+When the drawing has a [second unit](topic:plan-dimensions#a-second-unit-in-brackets), a figure shows it in brackets. The field opens without it: type in the first unit.
+
 Typing does what the same box in **Properties** does, in one undo step, and what **Properties** would refuse (a pinned wall's length, a size that does not fit) is refused with the same message. A length or width shows only while the wall is square to the view (within one degree); heights always show.
 
 **In the 3D view**, pick one wall, door or window: the same figures lie on the face of the wall you are looking at, and you click and type them the same way. They step aside while the view is moving.
