@@ -464,6 +464,7 @@ export class IfcEditor {
     for (const ps of ids(api, mid, 'IFCPROPERTYSET')) {
       for (const h of api.GetLine(mid, ps, false).HasProperties || []) this.propRefs.set(h.value, (this.propRefs.get(h.value) || 0) + 1);
     }
+    for (const cx of ids(api, mid, 'IFCCOMPLEXPROPERTY')) for (const h of api.GetLine(mid, cx, false).HasProperties || []) this.propRefs.set(h.value, (this.propRefs.get(h.value) || 0) + 1);   // a complex property may hold a value of a set
     this.typePsets = null;   // the sets that types list, read when ownPset asks
     this.relsByPset = new Map();
     for (const rid of ids(api, mid, 'IFCRELDEFINESBYPROPERTIES')) {

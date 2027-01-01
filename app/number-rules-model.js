@@ -61,7 +61,7 @@ export function collect(ed, { cls = 'IFCDOOR', scope = 'model', level = '', guid
     const e = { guid, id, cls: String(line.constructor?.name || cls).toUpperCase(), levelId: L ? L.guid : '', levelName: L ? L.name : '', elevation: L ? L.elevation : 0, x: plan[0], y: plan[1], typeName, sizeKey: Number.isFinite(wd) && Number.isFinite(ht) ? Math.round(wd * w.unitMm) + 'x' + Math.round(ht * w.unitMm) : '', tag, room: '', roomTo: '', grid: '', props: {} };
     if (needs.room && L) { const near = nearestRooms(plan, rooms.get(L.id) || []); e.room = near[0]?.number || ''; e.roomTo = near[1]?.number || ''; }
     if (needs.grid) e.grid = gridLabel([M[12], M[13]], gridAxes);
-    for (const f of needs.props) { const i = f.lastIndexOf('.'), ps = w.readPset(id, f.slice(0, i)); const v = ps ? ps[f.slice(i + 1)] : null; e.props[f] = v === null || v === undefined ? '' : v; }
+    for (const f of needs.props) { const i = f.lastIndexOf('.'); e.props[f] = w.setWith(id, f.slice(0, i), f.slice(i + 1))?.value ?? ''; }
     elements.push(e);
   }
   return { elements, taken, levels: levels.map((l) => ({ guid: l.guid, name: l.name })), count: elements.length };

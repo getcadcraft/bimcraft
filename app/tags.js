@@ -32,7 +32,8 @@
  */
 import { PARAM_KINDS, isWordKind, cleanValue, MATERIAL_RE, FILL_KEYS } from './family-model.js';
 import { ModelWriter } from './model-write.js';
-import { ids, val, deleteLine } from './ifc-util.js';
+import { setIds } from './ifc-place.js';
+import { ids, val } from './ifc-util.js';
 import { find, OPS } from './ifc-find.js';
 import { elementRows, tableCsv } from './ifc-qto.js';
 
@@ -145,12 +146,11 @@ export function readProjectDefs(w) {
 const asBool = (v) => v === true || v === 1 || v === 'T' || v === '.T.' || String(v).toLowerCase() === 'true';
 /** An element's tag values as their kinds keep them (length in mm); tags with no value are left out. */
 export function tagValues(w, id, defs) {
-  const ps = w.readPset(id, TAGS_PSET);
-  if (!ps) return {};
   const out = {};
   for (const d of defs) {
-    if (!(d.name in ps)) continue;
-    let v = ps[d.name];
+    const at = w.setWith(id, TAGS_PSET, d.name);
+    if (!at?.prop) continue;
+    let v = at.value;
     if (d.kind === 'yesno') v = asBool(v) ? 1 : 0;
     else if (d.kind === 'length' && typeof v === 'number') v = Math.round(v * w.unitMm * 1e6) / 1e6;
     if (v !== null && v !== undefined && v !== '') out[d.name] = v;
@@ -172,67 +172,21 @@ export function productsByGuid(w, guids) {
   }
   return out;
 }
-/** The element's own CadCraft_Tags (copied when another element shares it: a set made elsewhere may be shared). */
-export function ownTags(w, id) {
-  const d = w.defNamed(id, TAGS_PSET);
-  if (!d) return null;
-  let shared = false;
-  for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-    const r = w.api.GetLine(w.mid, rid, false);
-    if (r?.RelatingPropertyDefinition?.value === d.def && (rid !== d.rel || (r.RelatedObjects || []).length > 1)) { shared = true; break; }
-  }
-  if (!shared) return d;
-  const rows = [];
-  for (const h of d.line.HasProperties || []) {
-    const p = w.api.GetLine(w.mid, h.value, false);
-    if (p?.Name && p.NominalValue) rows.push([val(p.Name), String(p.NominalValue.name || 'IFCLABEL').toUpperCase(), val(p.NominalValue)]);
-  }
-  const rel = w.touch(d.rel);
-  rel.RelatedObjects = (rel.RelatedObjects || []).filter((h) => h.value !== id);
-  w.write(rel);
-  w._defs = null;
-  const ps = w.pset(TAGS_PSET, rows);
-  w.relateDef(id, ps);
-  return w.defNamed(id, TAGS_PSET);
-}
 /** Take these tags off the element; the set goes when it is left empty. → how many were removed. */
 export function dropTags(w, id, names) {
-  const d = ownTags(w, id);
-  if (!d) return 0;
-  const keep = [], gone = [];
-  for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (names.includes(val(p?.Name)) ? gone : keep).push(h); }
-  if (!gone.length) return 0;
-  if (!keep.length) {
-    const rel = w.api.GetLine(w.mid, d.rel, false);
-    if ((rel.RelatedObjects || []).length <= 1) { w.touch(d.rel); deleteLine(w.api, w.mid, d.rel); }
-    w.touch(d.def); deleteLine(w.api, w.mid, d.def);
-    w._defs = null;
-  } else { const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps); }
-  for (const h of gone) { w.touch(h.value); deleteLine(w.api, w.mid, h.value); }
-  return gone.length;
-}
-/** Rename a property inside the element's own CadCraft_Tags. */
-function renameTag(w, id, from, to) {
-  const d = ownTags(w, id);
-  if (!d) return false;
-  for (const h of d.line.HasProperties || []) {
-    const p = w.api.GetLine(w.mid, h.value, false);
-    if (val(p?.Name) !== from) continue;
-    const q = w.touch(h.value); q.Name = w.T('IFCIDENTIFIER', to); w.write(q);
-    return true;
-  }
-  return false;
+  return names.filter((name) => {
+    let d = w.setWith(id, TAGS_PSET, name);
+    const had = !!d?.prop;
+    for (; d?.prop; d = w.setWith(id, TAGS_PSET, name)) { if (d.line.HasProperties.length > 1) w.dropValue(w.ownDef(id, d.def), d.prop); else w.dropDef(id, d.def); }
+    return had;
+  }).length;
 }
 /** Elements that carry a CadCraft_Tags set: [id]. */
 function taggedIds(w) {
   const out = new Set();
   for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
     const r = w.api.GetLine(w.mid, rid, false);
-    const d = r?.RelatingPropertyDefinition?.value;
-    if (!d) continue;
-    const ps = w.api.GetLine(w.mid, d, false);
-    if (val(ps?.Name) !== TAGS_PSET) continue;
-    for (const h of r.RelatedObjects || []) out.add(h.value);
+    if (setIds(r?.RelatingPropertyDefinition).some((d) => val(w.api.GetLine(w.mid, d, false)?.Name) === TAGS_PSET)) for (const h of r.RelatedObjects || []) out.add(h.value);
   }
   return [...out];
 }
@@ -251,7 +205,7 @@ export function saveDefsOp(defs, { renames = {} } = {}) {
     if (pid === null) throw fail('sx.su915.err.noproject');
     w.upsertPset(pid, TAGDEFS_PSET, [['Definitions', 'IFCTEXT', json], ['Format', 'IFCLABEL', TAGDEFS_FORMAT]]);
     let renamed = 0;
-    if (ren.length) for (const id of taggedIds(w)) for (const [a, b] of ren) if (renameTag(w, id, a, b)) renamed++;
+    if (ren.length) for (const id of taggedIds(w)) for (const [a, b] of ren) if (w.renameProp(id, TAGS_PSET, a, b)) renamed++;
     return { id: pid, ids: [pid], made: new Map(), defs: r.defs, renamed };
   });
 }
@@ -285,7 +239,7 @@ export function tagOp(guids, values) {
         if (p.value === null) clear.push(p.def.name); else rows.push(typedRow(w, p.def, p.value));
       }
       if (!rows.length && !clear.length) continue;
-      if (rows.length) { ownTags(w, id); w.upsertPset(id, TAGS_PSET, rows); counts.set += rows.length; }
+      if (rows.length) { w.putValues(id, TAGS_PSET, rows); counts.set += rows.length; }
       if (clear.length) counts.cleared += dropTags(w, id, clear);
       counts.elements++; touched.push(id);
     }
