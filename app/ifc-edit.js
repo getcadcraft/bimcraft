@@ -116,6 +116,8 @@ export class IfcEditor {
     const o = editOption();   // MW.1407: `option` = made while editing this option (none: the main model). The change list only, never the file.
     if (o) c.option = { set: o.set, option: o.option };
     c.start = this.at; this.at = { up: this.at, top: this.top() };
+    if (!c.journal || c.again?.what) c.guid = this.guidAt(c.id);   // an edit or a swap: Redo finds its element by this
+    this.remade(c.journal, []);
     this.changes.push(c); this.undone = []; return c;
   }
 
@@ -191,27 +193,34 @@ export class IfcEditor {
   }
 
   placer() { return new IfcPlacer(this.W, this.api, this.mid); }
+  /** The placer for a step that Redo makes again with the same GlobalIds (`guids`, as pasteWith does). */
+  placerWith(guids) {
+    const pl = this.placer(), fresh = pl.guid.bind(pl);
+    let n = 0;
+    pl.guid = () => (guids[n++] ??= fresh());
+    return pl;
+  }
 
   /** 0.14 MW.346: while the 3D view is exploded (`this.lock` = the words to show) nothing is placed, moved or deleted: what is on screen is not where it is. */
   assertOpen() { if (this.lock) throw Object.assign(new Error(this.lock), { userFacing: true }); }
 
   placeItem(item, opts, { record = true } = {}) {
     this.assertOpen();
-    const r = this.placer().place(item, opts);
+    const guids = [], r = this.placerWith(guids).place(item, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
     this.reindex();
-    if (record) this.record({ kind: 'place', id: r.id, label: opts.itemNumber ? t('ifcedit.change.item', { label: item.name, item: opts.itemNumber }) : item.name, journal: r.journal, old: null, value: item.name, again: { item, opts } });
+    if (record) this.record({ kind: 'place', id: r.id, label: opts.itemNumber ? t('ifcedit.change.item', { label: item.name, item: opts.itemNumber }) : item.name, journal: r.journal, old: null, value: item.name, again: { item, opts, guids } });
     return r;
   }
 
   /** Another placement of placement `srcId` (same type and library data) — one change, undone like a placement. */
   placeLike(srcId, opts, { record = true, label = '' } = {}) {
     this.assertOpen();
-    const r = this.placer().placeLike(srcId, opts);
+    const guids = [], r = this.placerWith(guids).placeLike(srcId, opts);
     numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
     this.reindex();
     const name = label || t('ifcedit.copy.label', { id: srcId });
-    if (record) this.record({ kind: 'place', id: r.id, label: opts.itemNumber ? t('ifcedit.change.item', { label: name, item: opts.itemNumber }) : name, journal: r.journal, old: null, value: name, again: { srcId, opts } });
+    if (record) this.record({ kind: 'place', id: r.id, label: opts.itemNumber ? t('ifcedit.change.item', { label: name, item: opts.itemNumber }) : name, journal: r.journal, old: null, value: name, again: { srcId, src: this.guidAt(srcId), opts, guids } });
     return r;
   }
 
@@ -268,8 +277,10 @@ export class IfcEditor {
       if (line) { sets.set(id, line); for (const k of HOLDS) for (const h of line[k] || []) keep(h.value); }
     };
     for (const e of snap.elements) e.psets.forEach(keep);
-    this.at.top = Math.max(this.at.top, this.top());   // lines written outside the steps, such as the numbers a file gets as it is opened
-    return { ...snap, sets, at: this.at };
+    const top = this.top();
+    if (!this.serial) this.at.top = Math.max(this.at.top, top);   // before the first step: lines written outside the steps, such as the numbers a file gets as it is opened
+    // after it `at` is not raised: an older copy is read by it too, and would take the numbers of lines that are gone for lines still there
+    return { ...snap, sets, at: top > this.at.top ? { up: this.at, top } : this.at };
   }
   /** Whether a line that `snap` names is still that line. Undo, and a later change of what was copied, take lines away, and once the
    *  page has loaded the model again (as it does after such a step) their numbers go to new lines: a number above the highest one
@@ -326,13 +337,13 @@ export class IfcEditor {
     this.assertOpen();
     // 0.12.2 FX.716: a pinned element is not deleted, whatever program drew it (pin.js)
     { const w = new ModelWriter(this.W, this.api, this.mid); for (const id of list) pinGuard(w, this.now(id)); }
-    const r = this.elements().remove(list.map((id) => this.now(id)));
+    const all = list.map((id) => this.now(id)), guids = all.map((id) => this.guidAt(id)), r = this.elements().remove(all);
     if (!r.removed.length) return r;
     r.journal = joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid));   // MW.1424: a deleted cutting source
     r.journal = joinedJournal(r.journal, followJoins(this.W, this.api, this.mid));   // MW.1531: joins of what went
     r.journal = joinedJournal(r.journal, followHosts(this.W, this.api, this.mid));   // MW.1653: walls hosted on a wall that went
     this.reindex();
-    if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: list } });
+    if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: all, guids } });
     return r;
   }
   /** What Copy / Cut keep, plus `frame` (IfcPlacer.elementsFrame: turned like the first element, its box; or null). */
@@ -372,7 +383,7 @@ export class IfcEditor {
     // redo runs the newest `run` alone (each such change sets absolute values of the same field, so the last one wins).
     const last = this.changes[this.changes.length - 1], now = Date.now();
     if (coalesce?.key && last && last.kind === 'model' && last.coalesce === coalesce.key && last.serial !== this.savedTop && sameBy(last.by, by) && now - last.coalesceT < (coalesce.ms ?? 2500) && !this.undone.length) {
-      last.journal = coalesce.merge(last.journal, r.journal);
+      last.journal = coalesce.merge(last.journal, r.journal); this.remade(r.journal, []);
       last.again = { run }; last.result = r; last.coalesceT = now; last.label = label || last.label;
       last.id = r.id ?? last.id; last.ids = r.ids ?? last.ids; last.made = r.made ?? last.made;
       return r;
@@ -435,32 +446,32 @@ export class IfcEditor {
       this.undone = keep;
       return n2;
     }
-    const id = this.now(c.id), start = this.at, made = (x) => String(x.journal?.created || x.back?.made);
+    const id = this.lineOf(c.id, c.guid), start = this.at, made = (x) => String(x.journal?.created || x.back?.made);
     let n;
     try { replayEditing(c.option, () => {   // MW.1407: what the replay makes goes where the step was made, not where editing is now
       if (c.kind === 'attr') { this.setAttribute(id, c.attr, c.value, { record: false }); n = { ...c, id }; }
       else if (c.kind === 'prop') {
         const step = this.setPropertyRaw({ ...c, id }, c.value);
         n = { ...c, id, ref: step?.ref || c.ref, back: step?.back || { made: [], before: new Map() } };
-        if (n.ref.psetId !== c.ref.psetId) this.moved.set(c.ref.psetId, n.ref.psetId);   // the element's own set is made again: a later edit of it finds it
+        this.remade(null, [[c.ref.psetId, n.ref.psetId]]);   // the element's own set is made again: a later edit of it finds it
       }
       else if (c.kind === 'place') {
-        const r = c.again?.srcId !== undefined ? this.placer().placeLike(this.now(c.again.srcId), c.again.opts) : this.placer().place(c.again.item, c.again.opts);
+        const pl = this.placerWith(c.again.guids), r = c.again.srcId !== undefined ? pl.placeLike(this.lineOf(c.again.srcId, c.again.src), c.again.opts) : pl.place(c.again.item, c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
-        this.moved.set(c.id, r.id);
+        this.remade(r.journal, [[c.id, r.id]]);
         n = { ...c, id: r.id, journal: r.journal };
       } else if (c.kind === 'remove') {
-        const r = this.elements().remove(c.again.ids.map((x) => this.now(x)));
-        n = { ...c, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
+        const all = c.again.ids.map((x, i) => this.lineOf(x, c.again.guids[i])), r = this.elements().remove(all);
+        n = { ...c, again: { ids: all, guids: c.again.guids }, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
       } else if (c.kind === 'paste') {
         const r = this.pasteWith(c.again.guids, this.asCopied(c.again.snap) || this.snapNow(c.again.snap, c.again.lines), c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
-        c.all.forEach((old, i) => this.moved.set(old, r.all[i]));   // parts and openings too: later changes may name them
+        this.remade(r.journal, c.all.map((old, i) => [old, r.all[i]]));   // parts and openings too: later changes may name them
         n = { ...c, id: r.ids[0], ids: r.ids, all: r.all, journal: r.journal };
       } else if (c.kind === 'model') {
         const r = atomic(this.api, () => c.again.run(this));
         // the change makes its elements with the same GlobalIds again: later changes that named the old ids find the new ones
-        for (const [g, oldId] of c.made || []) { const nid = r.made?.get(g); if (nid && nid !== oldId) this.moved.set(oldId, nid); }
+        this.remade(r.journal, [...c.made || []].map(([g, oldId]) => [oldId, r.made?.get(g)]));
         n = { ...c, id: r.id ?? c.id, ids: r.ids ?? c.ids, made: r.made, journal: r.journal, result: r };
       } else { const r = this.placer().swap(id, c.again.item, c.again.opts); n = { ...c, id, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) }; }
     }); } catch (e) { this.undone.push(c); throw e; }
@@ -482,10 +493,22 @@ export class IfcEditor {
 
   // ---- internals ----
 
+  /** Lines were made: by a Redo with `pairs` = [the number it had, the number it has]. What their numbers stood for before is past. */
+  remade(journal, pairs) {
+    for (const id of [...journal?.created || [], ...pairs.map((p) => p[1])]) this.moved.delete(id);
+    for (const [old, id] of pairs) if (id && id !== old) this.moved.set(old, id);
+  }
+  guidAt(id) { return val(id ? this.api.GetLine(this.mid, id, false)?.GlobalId : null); }
+  /** The line of a step's element: by its GlobalId, as a number that a Redo gives can be the one a neighbour had before. */
+  lineOf(id, guid) {
+    const now = this.now(id);
+    return !guid || this.guidAt(now) === guid ? now : new ModelWriter(this.W, this.api, this.mid).productByGuid(guid) ?? now;
+  }
+
   /** Redo of a property edit: the property is found by its name in the set the edit was made in. → the step, or null. */
   setPropertyRaw(c, value) {
     const from = this.now(c.from), psetId = c.ref.fromType ? this.typePsetNow(c.id, from, c.setName) : this.psetNow(c.id, from, c.setName);
-    const pset = this.api.GetLine(this.mid, psetId, false);
+    const pset = psetId ? this.api.GetLine(this.mid, psetId, false) : null;
     for (const h of pset?.HasProperties || []) {
       const p = this.api.GetLine(this.mid, h.value, false);
       if (p && p.Name && p.Name.value === c.propName && (p.NominalValue || c.ref.emptyType || c.ref.choices)) {
@@ -495,26 +518,30 @@ export class IfcEditor {
     return null;
   }
 
-  /** The set an undone or redone property edit writes: the recorded one while the element still has it, else its set of
-   *  that name. A Redo that pasted or placed the element again gave it new sets. */
+  /** The set a redone property edit writes: the recorded one while the element still has it, else its set of that name. A Redo that
+   *  pasted or placed the element again gave it new sets, and a recorded number can be another set's now: never one of another name,
+   *  nor one that only others have (null: the value is not written). */
   psetNow(elementId, psetId, name) {
     this.index();
-    const holds = (rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId);
-    if ((this.relsByPset.get(psetId) || []).some(holds)) return psetId;
-    for (const [ps, rels] of this.relsByPset) if (typeof ps === 'number' && rels.some(holds) && val(this.api.GetLine(this.mid, ps, false)?.Name) === name) return ps;
-    return psetId;
+    const has = (ps) => (this.relsByPset.get(ps) || []).some((rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId));
+    if (has(psetId) && this.called(psetId, name)) return psetId;
+    for (const ps of this.relsByPset.keys()) if (typeof ps === 'number' && has(ps) && this.called(ps, name)) return ps;
+    return !this.relsByPset.has(psetId) && this.called(psetId, name) ? psetId : null;
   }
 
   /** The same for a set of the element's type: a Redo of the placement that made the type made it again. */
   typePsetNow(elementId, psetId, name) {
-    if (this.api.GetLine(this.mid, psetId, false)) return psetId;
     for (const rid of ids(this.api, this.mid, 'IFCRELDEFINESBYTYPE')) {
       const r = this.api.GetLine(this.mid, rid, false);
       if (!(r.RelatedObjects || []).some((h) => h.value === elementId)) continue;
-      for (const h of this.api.GetLine(this.mid, r.RelatingType.value, false)?.HasPropertySets || []) if (val(this.api.GetLine(this.mid, h.value, false)?.Name) === name) return h.value;
+      const sets = (this.api.GetLine(this.mid, r.RelatingType.value, false)?.HasPropertySets || []).map((h) => h.value).filter((ps) => this.called(ps, name));
+      if (sets.length) return sets.includes(psetId) ? psetId : sets[0];
     }
-    return psetId;
+    return null;
   }
+
+  /** Whether line `ps` is a set of this name, as Properties names it. */
+  called(ps, name) { const line = this.api.GetLine(this.mid, ps, false); return !!line?.HasProperties && (val(line.Name) || 'Properties') === name; }
 
   typedValue(current, raw) {
     const name = current.name || '';

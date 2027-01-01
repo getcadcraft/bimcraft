@@ -4,6 +4,7 @@
  * Nothing in the file names a line that is not there, or a line that has become something else, after copy, paste, change, Undo
  * and Redo in an order that takes away what was copied. Each order is run as the page does it, the model loaded again from its
  * own bytes after every change of geometry (the numbers of the lines an Undo took away then go to new lines), and without that.
+ * Nor does a Redo whose lines get other numbers than they had write to, delete or paste a neighbour that has the old number now.
  * And: "Make editable" leaves the element's type, and the elements that share a property set with it, as they are; a value typed
  * in a schedule for a pasted element comes back with Redo.
  *
@@ -249,6 +250,90 @@ for (const reload of [false, true]) {
     await whole(u, 'after it');
   });
 }
+
+/** A wall with a door, and three property sets that each hold a Reference. */
+const doorWall = file('IFC4', `#30=IFCWALL('${g(30)}',$,'W',$,$,#31,$,$,$);
+#31=IFCLOCALPLACEMENT(#17,#5);
+#40=IFCOPENINGELEMENT('${g(40)}',$,'O',$,$,#41,$,$,$);
+#41=IFCLOCALPLACEMENT(#31,#5);
+#50=IFCDOOR('${g(50)}',$,'D',$,$,#51,$,$,$,$,$,$,$);
+#51=IFCLOCALPLACEMENT(#41,#5);
+#60=IFCRELVOIDSELEMENT('${g(60)}',$,$,$,#30,#40);
+#61=IFCRELFILLSELEMENT('${g(61)}',$,$,$,#40,#50);
+#62=IFCRELCONTAINEDINSPATIALSTRUCTURE('${g(62)}',$,$,$,(#30,#50),#9);
+${['Pset_WallCommon', 'Pset_Mine', 'Pset_Third'].map((name, i) => `#${70 + i * 5}=IFCPROPERTYSET('${g(70 + i * 5)}',$,'${name}',$,(#${71 + i * 5}));
+#${71 + i * 5}=IFCPROPERTYSINGLEVALUE('Reference',$,IFCLABEL('r${i}'),$);
+#${72 + i * 5}=IFCRELDEFINESBYPROPERTIES('${g(72 + i * 5)}',$,$,$,(#30),#${70 + i * 5});`).join('\n')}`);
+const KINDS = ['IFCWALL', 'IFCOPENINGELEMENT', 'IFCDOOR', 'IFCFURNISHINGELEMENT', 'IFCFURNITURE', 'IFCBUILDINGELEMENTPROXY'];
+for (const reload of [false, true]) await section(`a Redo that gives other numbers, ${reload ? 'as in the page' : 'without loading again'}`, async () => {
+  /** A tool that says no when it has written `k` lines: the numbers after it are others. */
+  const no = async (t, k) => { if (k) await refused(() => t.change(OPS.op((w) => { for (let i = 0; i < k; i++) w.make('IFCCARTESIANPOINT', [0, 0].map((x) => w.T('IFCLENGTHMEASURE', x))); throw new Error('no'); }))); };
+  /** Every element: its name, its description, where it is and its rows, without the element number. */
+  const all = async (t) => { const out = []; for (const c of KINDS) for (const id of new Set(t.ed.api.GetLineIDsWithType(t.ed.mid, WebIFC[c]))) { const l = t.ed.api.GetLine(t.ed.mid, id, false); if (l) out.push([l.Name.value, l.Description?.value, t.ed.api.GetWorldTransformMatrix(t.ed.mid, l.ObjectPlacement.value)[12], ...(await t.rows(l.GlobalId.value)).filter((r) => !/ElementNumber/.test(r.key)).map((r) => r.key + '=' + r.value).sort()].join(' ')); } return out.sort(); };
+  const TO = 20;
+  /** `run` after a paste of the wall with its door, then Undo, a tool that says no after 0 to 20 lines, and Redo. */
+  const shifted = async (what, run) => {
+    const bad = [];
+    for (let k = 0; k <= TO; k++) {
+      const t = await open(doorWall, reload), r = t.ed.pasteElements(t.copy(g(30), g(50)), { dx: 900 }), guids = r.all.map((id) => t.w.guidOf(id));
+      await t.loaded();
+      const n = t.ed.changes.length, part = (name) => t.id(guids.find((x) => t.ed.api.GetLine(t.ed.mid, t.id(x), false)?.Name.value === name));
+      await run(t, part); await t.loaded();
+      const want = await all(t), back = t.ed.changes.length - n + 1;
+      await t.undo(back); await no(t, k);
+      const said = await refused(() => t.redo(back));
+      if (said || !same(await all(t), want)) bad.push([k, said || (await all(t)).filter((x) => !want.includes(x))]);
+      await t.undo(back); await t.redo(back);
+      if (!same(await all(t), want)) bad.push([k, 'the second time']);
+    }
+    ok(!bad.length, what + ', Undo, a tool that says no, Redo, twice', bad.slice(0, 3));
+  };
+  for (const name of ['W', 'O', 'D']) {
+    await shifted('a description typed for ' + name + ' of a pasted wall with a door', (t, part) => t.ed.setAttribute(part(name), 'Description', 'd'));
+    await shifted('a delete of ' + name + ' of it', (t, part) => t.ed.removeElements([part(name)]));
+  }
+  for (const set of ['Pset_WallCommon', 'Pset_Mine', 'Pset_Third']) await shifted('a value typed in ' + set + ' of it', (t, part) => t.edit(t.w.guidOf(part('W')), set + '.Reference', 'typed'));
+  const item = (name, n) => ({ name, category: 'furniture', uuid: '11111111-1111-4111-8111-11111111111' + n, version: 1, body: { type: 'box', x: 0, y: 0, z: 0, w: 600, d: 600, h: 800 } });
+  await shifted('a library item placed, pasted, swapped and given a value in its type, and the first one pasted again', async (t) => {
+    const like = (guid, x) => t.w.guidOf(t.ed.placeLike(t.id(guid), { storey: 9, x, y: 0, itemNumber: String(x) }).id);
+    const a = t.w.guidOf(t.ed.placeItem(item('Table', 1), { storey: 9, x: 1, y: 0, itemNumber: '1' }).id); await t.loaded();
+    const b = like(a, 2); await t.loaded();
+    t.ed.swapItem(t.id(b), item('Chair', 2)); await t.loaded();
+    await t.edit(b, 'CadCraft_LibraryItem (type).Library', 'mine');
+    like(a, 3); await t.loaded();
+    t.ed.removeElements([t.id(a)]);
+  });
+
+  // the wall is given the set that the others have too, so a value that lands in it shows on them
+  let t = await open(twoWalls('IFC4'), reload), c = await t.paste(t.copy(g(7)), { dx: 1000 });
+  await t.edit(c, 'Maker.Name', 'mine');
+  await t.undo(2); await no(t, 3); await t.redo(2); await t.undo(2); await t.redo(2);
+  const names = async () => [await t.value(c, 'Maker.Name'), await t.value(g(7), 'Maker.Name'), await t.value(g(8), 'Maker.Name')];
+  ok(same(await names(), ['mine', 'north', 'north']), 'a value typed in Properties for a pasted wall stays its own', await names());
+
+  const bad = [];
+  for (let k = 1; k <= TO; k++) {
+    t = await open(doorWall, reload);
+    await t.paste(t.copy(g(30), g(50)), { dx: 900 });
+    await t.undo(); await no(t, k); await t.redo(); await t.undo();
+    const r = t.ed.pasteElements(t.copy(g(30), g(50)), { dx: 5000 }), door = r.all.map((id) => t.w.guidOf(id)).find((x) => t.ed.api.GetLine(t.ed.mid, t.id(x), false).Name.value === 'D');
+    await t.loaded();
+    t.ed.removeElements([t.id(door)]); await t.loaded();
+    if (t.id(door) || (await all(t)).filter((x) => x.startsWith('W')).length !== 2) bad.push([k, await all(t)]);
+  }
+  ok(!bad.length, 'a new element with a number that such a Redo gave before: Delete takes the one that is picked', bad.slice(0, 2));
+
+  t = await open(twoWalls('IFC4'), reload);
+  await t.edit(g(7), 'Maker.Name', 'south');
+  const older = t.copy(g(7));
+  await t.undo(); t.copy(g(8));
+  t.ed.setAttribute(t.id(g(8)), 'Description', 'd');
+  await t.cell(g(8), 'Fire.Rating', '30'); await t.undo(2);
+  await t.cell(g(8), 'Fire.Rating', '60'); await t.cell(g(8), 'Smoke.Rating', '60');
+  c = await t.paste(older, { dx: 1000 });
+  ok(await t.value(c, 'Maker.Name') === 'south', 'an older copy is pasted as it was copied when another has been made since', await t.rows(c));
+  await whole(t, 'after it');
+});
 
 /** Elements #40, #50 and #60 of one type (#30), with one common set (#10) given by `rels` and listed by the type when `typed`. */
 const three = (cls, [x, y, h], set, rels, typed, extra = '') => file('IFC4', `#10=IFCPROPERTYSET('${g(10)}',$,'${set}',$,(#11,#12,#13));

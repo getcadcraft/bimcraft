@@ -191,7 +191,7 @@ export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no
 // ---------------------------------------------------------------------------------------------- writing
 function subOp(e, ed) {
   let guid = null;   // the element's, read the first time
-  /** The element's line now: a Redo of the paste or placement that made it can give it another (a placement another GlobalId too). */
+  /** The element's line now: a Redo of the paste or placement that made it can give it another. */
   const at = (w) => {
     const g = w.guidOf(e.id);
     guid ??= g;
