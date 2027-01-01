@@ -171,17 +171,19 @@ for (const reload of [false, true]) {
     ok(same([await t.values(d, set), await t.values(c, set)], [['45'], ['15']]), 'it is deleted, another value typed for the copy, and pasted once more', [await t.values(d, set), await t.values(c, set)]);
 
     t = await open(walls('IFC4', set), reload); snap = await t.cut(A, B);
-    const two = await t.paste(snap);
+    const was = t.sets(set), two = await t.paste(snap);
+    ok(t.sets(set) === was, 'two cut together and pasted, with nothing typed between: they have the set they had, not a copy of it', [t.sets(set), was]);
     await t.edit(two[0], key, '30'); await t.edit(two[1], key, '45');
     const all = [...two, ...await t.paste(snap, { dx: 9000 })], got = []; for (const x of all) got.push(await t.values(x, set));
-    ok(same(got, [['0.5', '30'], ['0.5', '45'], WAS, WAS]), 'two cut together, pasted, given a value each, and pasted once more', got);
+    ok(same(got, [['0.5', '30'], ['0.5', '45'], WAS, WAS]), 'each is given a value, and both are pasted once more', got);
     await whole(t, 'after it');
   });
 
   await section(`${how}: a U-value, another value of its set, and Undo of both`, async () => {
     const set = 'Pset_WallCommon', t = await open(walls('IFC4', set, false, false), reload), was = t.sets(set), all = async () => [await t.values(A, set), await t.values(B, set)];
+    await t.change(uOp(A, 0.9)); await t.edit(A, set + '.FireRating', '30');
     for (const n of [1, 2]) {
-      if (n === 1) { await t.change(uOp(A, 0.9)); await t.edit(A, set + '.FireRating', '30'); } else await t.redo(2);
+      if (n === 2) await t.redo(2);
       ok(same(await all(), [['0.9', '30'], ['0.9', '60']]), 'both are written, time ' + n, await all());
       await whole(t, 'then');
       await t.undo(2);
