@@ -261,6 +261,13 @@ for (const schema of ['IFC4', 'IFC4X3_ADD2']) {
       const now = await both(t);
       ok(is(now[7], with_(A, 'Alone', 'Mark', 'changed')) && is(now[8], { ...B, Third: { Mark: 'only A' } }), how + ': changes in the one set', now);
     }
+    const load = "#30=IFCSIUNIT(*,.MASSUNIT.,.KILO.,.GRAM.);\n#31=IFCPROPERTYSINGLEVALUE('Load','as built',IFCMASSMEASURE(3.5),#30);\n" + ['L1', 'L2'].map((n, i) => '#' + (32 + i) + "=IFCPROPERTYSET('0YvCtVUKr0kugbFTf5" + (3200 + i) + "',$,'" + n + "',$,(#31));\n").join('') + "#34=IFCRELDEFINESBYPROPERTIES('0YvCtVUKr0kugbFTf53O9F',$,$,$,(#7),IFCPROPERTYSETDEFINITIONSET((#32,#33)));\n";
+    for (const [how, write] of WAYS) {
+      const t = await openText(file(schema, load));
+      await write(t, [7], 'L1.Load', '9.25');
+      const step = dec(t.ed.save());
+      ok(step.includes("IFCPROPERTYSINGLEVALUE('Load','as built',IFCMASSMEASURE(9.25),#30)") && step.includes("#31=IFCPROPERTYSINGLEVALUE('Load','as built',IFCMASSMEASURE(3.5),#30)"), how + ': the copy of the value keeps its description and unit', step.match(/.*'Load'.*/g));
+    }
   });
 
   await section(schema + ': the same set through a plain and a named relation', async () => {

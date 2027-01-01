@@ -31,7 +31,7 @@
 import { IfcPlacer, isElementSet, setIds, undoJournal } from './ifc-place.js';
 import { isTilted, turnOf, rotZ } from './face-host.js';   // MW.637
 const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-import { ids, val, inv4, mul4, deleteLine, retypeLine, runNow } from './ifc-util.js';
+import { ids, val, inv4, mul4, deleteLine, runNow } from './ifc-util.js';
 import { PIN_PSET, isPinned, pinGuard } from './pin-core.js';
 
 const D2R = Math.PI / 180;
@@ -423,17 +423,14 @@ export class ModelWriter extends IfcPlacer {
   }
   /** Write the value of the property line `prop` of set `def`. A line that another set holds too is copied for this set, in its place. */
   setValue(def, prop, value) {
-    const { lines } = this.setUse(), shared = lines.get(prop) > 1;
-    const p = shared ? retypeLine(this.api, this.mid, this.api.GetLine(this.mid, prop, false)) : this.touch(prop);
-    if (shared) p.expressID = -1;
-    p.NominalValue = value;
-    this.write(p);
-    if (!shared) return;
-    this.journal.created.push(p.expressID);
+    const { lines } = this.setUse();
+    if (!(lines.get(prop) > 1)) { const p = this.touch(prop); p.NominalValue = value; this.write(p); return; }
+    const p = this.api.GetLine(this.mid, prop, false);
+    const own = this.make('IFCPROPERTYSINGLEVALUE', p.Name, p.Description ?? p.Specification ?? null, value, p.Unit);   // IFC4X3 calls the description Specification
     const set = this.touch(def);
-    set.HasProperties = set.HasProperties.map((h) => (h.value === prop ? this.H(p.expressID) : h));
+    set.HasProperties = set.HasProperties.map((h) => (h.value === prop ? this.H(own) : h));
     this.write(set);
-    lines.set(prop, lines.get(prop) - 1); lines.set(p.expressID, 1);
+    lines.set(prop, lines.get(prop) - 1); lines.set(own, 1);
   }
   /** The elements after the first in a CadCraft_ set: the copies. → { users: set → the elements that have it, copies } */
   copiedSets() {
