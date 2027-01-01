@@ -28,6 +28,7 @@ import { clippedLines, outlineLines } from './wall-adopt-shape.js';
 import { op, saveWallAssembly } from './model-ops.js';
 import { readAssemblies, validateAssembly, readAssemblyRecords } from './wall-assemblies.js';
 import { isPinned } from './pin-core.js';
+import { setIds } from './ifc-place.js';
 import { t as tr } from './i18n.js';
 
 /** How far (mm) a body may be from what the tools would make of the wall. */
@@ -495,7 +496,15 @@ export function sharing(w) {
   for (const id of ids(w.api, w.mid, 'IFCPRODUCT', true)) { const s = w.api.GetLine(w.mid, id, false)?.Representation?.value; if (s) add(shapes, s); }
   for (const s of shapes.keys()) for (const h of w.api.GetLine(w.mid, s, false)?.Representations || []) add(rep, h.value);
   for (const id of ids(w.api, w.mid, 'IFCREPRESENTATIONMAP')) { const r = w.api.GetLine(w.mid, id, false)?.MappedRepresentation?.value; if (r) { add(rep, r); add(rep, r); } }
-  return { shapes, reps: rep, placements: sharedPlacements(w) };
+  return { shapes, reps: rep, placements: sharedPlacements(w), ...sharedSets(w) };
+}
+/** given: property or quantity set → how many relations and types give it. lines: property or quantity → how many sets hold it. */
+function sharedSets(w) {
+  const given = new Map(), lines = new Map(), add = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  for (const id of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) setIds(w.api.GetLine(w.mid, id, false).RelatingPropertyDefinition).forEach((s) => add(given, s));
+  for (const id of ids(w.api, w.mid, 'IFCTYPEOBJECT', true)) (w.api.GetLine(w.mid, id, false).HasPropertySets || []).forEach((h) => add(given, h.value));
+  for (const c of ['IFCPROPERTYSET', 'IFCELEMENTQUANTITY']) for (const id of ids(w.api, w.mid, c)) { const s = w.api.GetLine(w.mid, id, false); (s.HasProperties || s.Quantities || []).forEach((h) => add(lines, h.value)); }
+  return { given, lines };
 }
 /** Placements that are not one element's own: used by more than one object, or a level stands on it. Never re-hung in place. */
 function sharedPlacements(w) {
@@ -508,19 +517,25 @@ function sharedPlacements(w) {
   }
   return out;
 }
-/** A set this wall shares with others becomes its own copy (with its own lines), so editing the wall leaves theirs alone. */
-export function unshare(w, id, name) {
+/** A set this element shares with others, or with a type, becomes its own copy (with its own lines), so editing it leaves theirs
+ *  alone: also a set that shares only some of its lines, as an edit in Properties leaves it. */
+export function unshare(w, id, name, shared) {
   const d = w.defNamed(id, name);
   if (!d) return;
-  const rel = w.api.GetLine(w.mid, d.rel, false);
-  if ((rel.RelatedObjects || []).length < 2) return;
+  const rel = w.api.GetLine(w.mid, d.rel, false), alone = (rel.RelatedObjects || []).length < 2;
+  if (alone && !(shared.given.get(d.def) > 1) && !(d.line.HasProperties || d.line.Quantities || []).some((h) => shared.lines.get(h.value) > 1)) return;
   const fresh = (h) => { const e = w.api.GetLine(w.mid, h.value, false); e.expressID = -1; w.api.WriteLine(w.mid, e); w.journal.created.push(e.expressID); return w.H(e.expressID); };
   const copy = w.api.GetLine(w.mid, d.def, false), lines = copy.HasProperties ? 'HasProperties' : 'Quantities';
   copy[lines] = (copy[lines] || []).map(fresh);
   copy.expressID = -1; copy.GlobalId = w.guid();
   w.api.WriteLine(w.mid, copy); w.journal.created.push(copy.expressID);
-  const l = w.touch(d.rel); l.RelatedObjects = l.RelatedObjects.filter((h) => h.value !== id); w.write(l);
-  w.relate(id, copy.expressID);
+  let given = false;
+  for (const r of new Set(w.defs(id).filter((x) => x.def === d.def).map((x) => x.rel))) {
+    const l = w.touch(r), rest = l.RelatedObjects.filter((h) => h.value !== id);
+    if (rest.length) l.RelatedObjects = rest; else { l.RelatingPropertyDefinition = w.H(copy.expressID); given = true; }   // a relation always keeps an element
+    w.write(l);
+  }
+  if (!given) w.relate(id, copy.expressID);
   w._defs = null;
 }
 /** The wall's type gets our recipe (made when the wall had none); the wall keeps its own material, with the side its layers run from. */
@@ -577,7 +592,7 @@ function writeWall(w, c, placements, shared) {
       hang(w, own, olp, M);
     }
   });
-  for (const name of PROPS_UNSHARE) unshare(w, c.id, name);
+  for (const name of PROPS_UNSHARE) unshare(w, c.id, name, shared);
   const key = writeType(w, c);
   const off = (c.off.a ? 'a' : '') + (c.off.b ? 'b' : '');
   w.upsertPset(c.id, WALL_PSET, [['TypeKey', 'IFCIDENTIFIER', key], ['Length', 'IFCPOSITIVELENGTHMEASURE', round(w.u(c.len))], ['Thickness', 'IFCPOSITIVELENGTHMEASURE', round(w.u(c.t))],

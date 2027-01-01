@@ -702,10 +702,11 @@ export class IfcPlacer {
     return this.make('IFCRELDEFINESBYTYPE', this.guid(), this.ownerHistory(), null, null, [this.H(id)], this.H(typeId));
   }
   /** A property or quantity set again, as new lines: its properties or quantities are copied with it (some tools write such a
-   *  line where it is when one set holds it). `done` (old id → new id) makes one copy of a set asked for twice. */
-  copyOfSet(ps, done = new Map()) {
+   *  line where it is when one set holds it). `done` (old id → new id) makes one copy of a set asked for twice; `kept` (id → line)
+   *  has lines that are no longer in the file. */
+  copyOfSet(ps, done = new Map(), kept = null) {
     const copy = (at) => {
-      const l = this.api.GetLine(this.mid, at, false);
+      const l = kept?.get(at) ?? this.api.GetLine(this.mid, at, false);
       if (!l) return at;
       const line = retypeLine(this.api, this.mid, Object.assign(Object.create(Object.getPrototypeOf(l)), l));
       for (const k of ['HasProperties', 'Quantities', 'HasQuantities']) if (line[k]) line[k] = line[k].map((h) => this.H(copy(h.value)));

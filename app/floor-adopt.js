@@ -220,7 +220,7 @@ function writeOne(w, c, placements, shared) {
       openings.push({ id: h.id, points: h.points });
     } else openings.push({ id: writeOpening(w, f, h.points), points: h.points });   // a hole drawn into the profile gets an opening of its own
   }
-  for (const name of PROPS_UNSHARE) unshare(w, c.id, name);
+  for (const name of PROPS_UNSHARE) unshare(w, c.id, name, shared);
   writeFloorShape(w, { id: c.id, points: c.points, kind: 'concrete', use: 'floor', thickness: c.thickness, offset: c.offset, openings, typeKey: '', frame: null });
   dress(w, c.id, was);
 }

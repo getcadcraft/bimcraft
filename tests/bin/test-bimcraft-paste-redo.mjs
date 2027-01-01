@@ -146,17 +146,29 @@ await section('a wall changed, then copied and pasted: both undone and redone', 
   ok(!missingRefs(ed).length, 'no reference to a missing line', missingRefs(ed).slice(0, 4));
 });
 
-// Nothing to read the sets from: the copy the second paste was made of is cut again before that Redo.
-await section('a copy cut and pasted back: Redo stops at that paste, and the file stays whole', async () => {
+// The copy the second paste was made of is cut again before that Redo: its sets come from what the cut kept.
+await section('a copy cut and pasted back: Redo brings it back', async () => {
   const { ed, wall } = await drawn();
   const [a] = paste(ed, ed.snapshot([wall.id]));
   const id = writer(ed).productByGuid(a), snapshot = ed.snapshot([id]);
   ed.removeElements([id]);
+  const [b] = paste(ed, snapshot, { keepNumbers: true });
+  undoAll(ed, 3);
+  const stopped = redoAll(ed);
+  ok(!stopped && walls(ed).length === 2 && wallBy(ed, b)?.typeKey === wallBy(ed, wall.guid).typeKey, 'the wall pasted back is there', stopped || walls(ed).length);
+  ok(!missingRefs(ed).length, 'no reference to a missing line', missingRefs(ed).slice(0, 4));
+});
+
+// Nothing to read the shape from: the wall is drawn again, with a new one, and cut again before that Redo.
+await section('a drawn wall cut and pasted back: Redo stops at that paste, and the file stays whole', async () => {
+  const { ed, wall } = await drawn();
+  const snapshot = ed.snapshot([wall.id]);
+  ed.removeElements([wall.id]);
   paste(ed, snapshot, { keepNumbers: true });
   undoAll(ed, 3);
   const stopped = redoAll(ed);
   ok(stopped === EN['ifcedit.err.repaste'], 'Redo says why it stops', stopped);
-  ok(ed.undone.length === 1 && walls(ed).length === 1, 'the first paste and the cut are done again', walls(ed).length);
+  ok(ed.undone.length === 1 && walls(ed).length === 0, 'the drawing and the cut are done again', walls(ed).length);
   ok(!missingRefs(ed).length, 'no reference to a missing line', missingRefs(ed).slice(0, 4));
 });
 

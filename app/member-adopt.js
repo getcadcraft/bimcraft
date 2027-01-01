@@ -316,7 +316,7 @@ function writeOne(w, c, placements, shared) {
   if (!before) refuse('noBody');
   const stLp = w.api.GetLine(w.mid, c.storey, false).ObjectPlacement.value;
   const common = c.beam ? 'Pset_BeamCommon' : 'Pset_ColumnCommon';
-  for (const name of [common, c.beam ? 'Qto_BeamBaseQuantities' : 'Qto_ColumnBaseQuantities']) unshare(w, c.id, name);
+  for (const name of [common, c.beam ? 'Qto_BeamBaseQuantities' : 'Qto_ColumnBaseQuantities']) unshare(w, c.id, name, shared);
   const was_ = w.readPset(c.id, common) || {};
   // what its old type says about it stays on the element (it moves to a type of the tools' own)
   const fromType = [];

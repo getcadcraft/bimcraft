@@ -21,7 +21,7 @@
  * IFC allows), the same type and material, and a new IfcLocalPlacement. The sets BimCraft writes where they are (CadCraft_,
  * Pset_, quantities: isElementSet) are the copy's own, as is a set given through a named set; a set by another name is shared
  * and IfcEditor copies it on the first edit. A set no element has any more (a Cut) is taken back as it is. Parts placed relative to a
- * copied element follow it unchanged; the rest are moved:
+ * copied element follow it unchanged, each on axes of its own; the rest are moved:
  * world = T(about + d) · Rz(rot) · T(−about) · world before, then expressed in the new parent placement (the target
  * storey's when the storey changes, else the old parent). A library placement (CadCraft_Placement) gets its own
  * placement property set with the next free item number. Contained in the target storey, or the space it came from
@@ -198,16 +198,22 @@ export class IfcElements extends IfcPlacer {
     let next = null;   // next free item number, read once
     this._psetIndex = null;
 
+    // where a part is on its parent: now, or when it was copied if its placement has left the file (IfcEditor.present)
+    const onParent = (e) => {
+      const p = api.GetLine(mid, e.plId, false)?.PlacementRelTo?.value, W = (pl) => api.GetWorldTransformMatrix(mid, pl);
+      return p ? mul4(inv4(W(p)), W(e.plId)) : mul4(inv4(e.parentWorld), e.world);
+    };
+
     this.begin();
     try {
       const newPl = new Map(), newId = new Map(), ownSets = new Map();
       const held = this.heldSets();   // read before the copies are given any
       for (const e of snap.elements) {
-        // placement: parts placed relative to a copied element keep their own axes; the rest move
+        // placement: parts placed relative to a copied element stay where they are on it; the rest move. The axes are new lines for
+        // both: a tool that moves an element deletes the axes it had, and a copy that shared them would lose its place
         let pl = null;
         if (e.plId) {
-          const old = api.GetLine(mid, e.plId, false);
-          if (e.relTo && newPl.has(e.relTo)) pl = this.make('IFCLOCALPLACEMENT', this.H(newPl.get(e.relTo)), old.RelativePlacement);
+          if (e.relTo && newPl.has(e.relTo)) pl = this.make('IFCLOCALPLACEMENT', this.H(newPl.get(e.relTo)), this.H(this.axis(onParent(e))));
           else {
             const world = mul4(M, e.world);
             const parent = dstPl && e.top ? dstPl : e.relTo;
@@ -238,8 +244,8 @@ export class IfcElements extends IfcPlacer {
             this.relate(id, this.placementPset({ itemNumber: no, quantity: e.placementPset.quantity, notes: e.placementPset.notes }));
           } else {
             // shared through a named set, the edits that give an element its own copy of a set would not count it
-            const own = e.named.includes(ps) || (held.has(ps) && isElementSet(api.GetLine(mid, ps, false)));
-            if (own && !ownSets.has(ps)) this.relate(id, this.copyOfSet(ps, ownSets));   // new lines: no relation to look for
+            const own = snap.lost?.has(ps) || e.named.includes(ps) || (held.has(ps) && isElementSet(api.GetLine(mid, ps, false)));
+            if (own && !ownSets.has(ps)) this.relate(id, this.copyOfSet(ps, ownSets, snap.lost));   // new lines: no relation to look for
             else this.relatePset(id, own ? ownSets.get(ps) : ps);
           }
         }
