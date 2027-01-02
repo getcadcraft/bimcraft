@@ -50,19 +50,38 @@ export function typeDefaults(w) {
   for (const [k, v] of Object.entries(ps)) if (k.includes(':') && (v === true || v === false)) out.set(k, v);
   return out;
 }
+/** The common set `name` of an element, also one another program gave it, and its LoadBearing: the first that has one, else the first set.
+ *  → { def, line, prop: { id, value } | null } or null */
+function commonSet(w, id, name) {
+  let first = null;
+  for (const { def } of w.allDefs(id)) {
+    const line = w.api.GetLine(w.mid, def, false);
+    if (!line?.HasProperties || val(line.Name) !== name) continue;
+    for (const h of line.HasProperties) { const p = w.api.GetLine(w.mid, h.value, false); if (val(p?.Name) === 'LoadBearing') return { def, line, prop: { id: h.value, value: val(p.NominalValue) } }; }
+    first = first || { def, line, prop: null };
+  }
+  return first;
+}
 function readOne(w, id, defaults) {
   const cls = classOfId(w, id), c = CLASSES[cls];
   if (!c) return null;
-  const kind = c[0], std = w.readPset(id, c[1]), typeKey = typeKeyOf(w, id, kind);
+  const kind = c[0], std = commonSet(w, id, c[1])?.prop, typeKey = typeKeyOf(w, id, kind);
   const own = w.readPset(id, LB_PSET)?.Own === true, def = typeKey ? defaults.get(typeProp(kind, typeKey)) : undefined;
-  const has = typeof std?.LoadBearing === 'boolean';
+  const has = typeof std?.value === 'boolean';
   if (def !== undefined && !(own && has)) return { value: def, source: 'type', typeKey, kind };
   if (!has) return { value: null, source: 'unset', typeKey, kind };
-  return { value: std.LoadBearing, source: own ? 'own' : 'file', typeKey, kind };
+  return { value: std.value, source: own ? 'own' : 'file', typeKey, kind };
 }
 export function loadBearingOf(w, id) { return readOne(w, id, typeDefaults(w)); }
 
-function writeValue(w, id, c, value) { w.upsertPset(id, c[1], [['LoadBearing', 'IFCBOOLEAN', !!value]]); }
+/** Only this element changes: a set that something else has too is copied for it first. */
+function writeValue(w, id, c, value) {
+  const std = commonSet(w, id, c[1]);
+  if (std?.prop && std.prop.value === !!value) return;
+  const def = std && w.ownDef(id, std.def);
+  if (std?.prop) w.setValue(def, std.prop.id, w.T('IFCBOOLEAN', !!value));
+  else w.upsertPset(id, c[1], [['LoadBearing', 'IFCBOOLEAN', !!value]], std ? { def, line: w.api.GetLine(w.mid, def, false) } : undefined);
+}
 
 /** One element's value written by the rules of setLoadBearing (shared with the schedule's cell). → true when the element has a Load-bearing. */
 export function writeLoadBearingIn(w, id, value) {
