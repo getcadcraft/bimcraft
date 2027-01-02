@@ -172,11 +172,21 @@ export function writeProperty(w, id, { name, value, hint = null, yes = 'Yes', no
 
 // ---------------------------------------------------------------------------------------------- writing
 function subOp(e, ed) {
-  if (e.kind === 'mark') return op((w) => { const l = w.touch(e.id); l.Tag = e.value ? w.T('IFCIDENTIFIER', e.value) : null; w.write(l); return { id: e.id, ids: [e.id] }; });
+  let guid = null;   // the element's, read the first time
+  /** The element's line now: a Redo of the paste or placement that made it can give it another. */
+  const at = (w) => {
+    const g = w.guidOf(e.id);
+    guid ??= g;
+    if (g && g === guid) return e.id;
+    const id = w.productByGuid(guid) ?? ed.now(e.id);
+    if (!w.guidOf(id)) throw fail('model.err.gone');
+    return id;
+  };
+  if (e.kind === 'mark') return op((w) => { const id = at(w), l = w.touch(id); l.Tag = e.value ? w.T('IFCIDENTIFIER', e.value) : null; w.write(l); return { id, ids: [id] }; });
   if (e.kind === 'name' || e.kind === 'number') return changeDerived([e.guid], { [e.kind]: e.value });
   if (e.kind === 'prop') {
     if (!e.value && !e.hint) return op(() => ({ id: e.id, ids: [e.id] }));
-    return op((w) => { writeProperty(w, e.id, { name: e.prop, value: e.value, hint: e.hint, yes: e.yes, no: e.no }); return { id: e.id, ids: [e.id] }; });
+    return op((w) => { const id = at(w); writeProperty(w, id, { name: e.prop, value: e.value, hint: e.hint, yes: e.yes, no: e.no }); return { id, ids: [id] }; });
   }
   if (e.kind === 'sill') return changeOpening(e.guid, { sill: e.value });
   // width or height: the family's size for the two values, named as Properties names it
@@ -198,7 +208,7 @@ export function writeCells(edits, { merge, done = null, units = 'mm', scope = nu
         subs[i] = subs[i] || subOp(e, ed);
         const r = subs[i](ed);
         journal = journal ? merge(journal, r.journal) : r.journal;
-        changed++; made.push(e.id);
+        changed++; made.push(r.id ?? e.id);
       } catch (err) { first = first || err; failed.push({ edit: e, key: err.key || err.message }); }
     });
     if (model.length) {   // MW.860: materials and sizes, after the others, in the same step
