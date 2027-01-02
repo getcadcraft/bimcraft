@@ -239,6 +239,7 @@ export function mountIfcOpen(ctx) {
     if (!adopt) status(t('ifc.opened', { file: shownAs || file.name, n: ST.model.elements, count: num(ST.model.elements), s: ((performance.now() - t0) / 1000).toFixed(1) }) + ifcUnitsSaid(file), false, true);
     ST.modelUi?.opened();
     ST.workspace?.opened();
+    if (!adopt) ST.howWork?.opened();   // the plan first, where the person said they work that way (how-work.js); a tab coming forward has a view of its own (model-tabs-ui.js)
     ST.coordsUi?.modelChanged();   // 0.6 DF.15
     ST.linksUi?.modelChanged();   // 0.6 DF.21: the model's links (not loaded until their files are chosen)
     if (!adopt) ST.receiptUi?.opened();   // 0.14 MW.123: a model from another program shows its opening receipt

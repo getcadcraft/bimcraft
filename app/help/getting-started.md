@@ -83,7 +83,7 @@ Your original file is never changed. [Change IFC properties and save an edited c
 
 In the lab build, {{ui:Tour of the screen}} goes over the tools, the model view, the model browser, Properties, command search and Help, one at a time, on the layout you have. Open it from {{ui:Help}} or from the start card; a part your layout does not show is skipped.
 
-In the lab build, a first start offers a short card: {{ui:Show me around}} opens it, and its second step, {{ui:Choose your layout}}, draws up to four screen layouts with the one in use selected. Pick one and the app changes at once; going on without a pick keeps what you have. The last step offers the {{ui:Tour of the screen}} for the layout you chose. The first thing you draw closes the card, and on a phone the layout step is left out.
+In the lab build, a first start opens a short card at the question {{ui:How do you want to work?}} Pick one of its four answers and the screen changes at once; going on without a pick keeps what you have. See [Choose how you want to work](topic:how-you-work). The last step offers the {{ui:Tour of the screen}} for the layout you have then. The first thing you draw closes the card. On a phone the question is in {{ui:Settings}}, and a first start offers the card in one line: {{ui:Show me around}} opens it.
 
 ## Where to go next
 

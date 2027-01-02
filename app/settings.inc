@@ -53,6 +53,15 @@
     <select id="bc-ws9-start" class="select-cc" data-ws9="start"><option value="blank"><?= Lang::e('ws9.start.blank') ?></option><option value="template"><?= Lang::e('ws9.start.template') ?></option></select></div>
   <p class="shell-hint-text"><?= Lang::e('ws9.note') ?></p>
 </fieldset>
+<?php /* the welcome card's question, changeable here (how-work.js). This browser keeps it as bimcraft.howwork. */ ?>
+<fieldset data-sec-group="model" class="shell-set" data-bc-howwork-set>
+  <legend><?= Lang::e('set.howwork.legend') ?></legend>
+  <div class="shell-row"><label for="bc-howwork"><?= Lang::e('set.howwork.label') ?></label>
+    <select id="bc-howwork" name="bcHowWork" class="select-cc"><option value=""><?= Lang::e('set.howwork.none') ?></option><option value="assistant"><?= Lang::e('howwork.assistant') ?></option><option value="model"><?= Lang::e('howwork.model') ?></option><option value="simple"><?= Lang::e('howwork.simple') ?></option><option value="drafting"><?= Lang::e('howwork.drafting') ?></option></select></div>
+  <p class="shell-hint-text" data-bc-howwork-what></p>
+  <p class="shell-hint-text"><?= Lang::e('set.howwork.hint') ?></p>
+  <div class="shell-btns"><button type="button" class="btn-line btn-sm-cc" data-bc-howwork-ask><?= Lang::e('set.howwork.ask') ?></button></div>
+</fieldset>
 <?php /* 0.9 walls-09: the wall tool's open decisions D2 and D3, as settings (wall-tools-ui.js; localStorage bimcraft.walls, per viewer) */ ?>
 <fieldset data-sec-group="model" class="shell-set" data-walls-settings>
   <legend><?= Lang::e('walls.set.legend') ?></legend>

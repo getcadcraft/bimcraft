@@ -217,14 +217,16 @@ export function mountModel(host) {
     if (!canDraw()) { host.status(t('model.needs.ifc')); return; }
     show(!S.on);
   });
-  for (const b of ui.layout) b.addEventListener('click', () => {
-    S.layout = b.dataset.modelLayout; S.layoutAuto = false;
+  /** 'plan' | 'split' | '3d', as the View group's buttons. */
+  function setLayout(how) {
+    S.layout = how; S.layoutAuto = false;
     if (S.layout === '3d') { S.layout = 'split'; show(false); return; }
     if (!S.on) { show(true); return; }
     applyLayout();
     requestAnimationFrame(() => fitPlan());   // the pane changed size: the whole level again
     if (S.autoFit3d) setTimeout(() => host.viewer()?.view('iso'), 80);   // 0.7 SU.751: the 3D pane was hidden or another size when it last framed the building
-  });
+  }
+  for (const b of ui.layout) b.addEventListener('click', () => setLayout(b.dataset.modelLayout));
   ui.splitter.addEventListener('pointerdown', (e) => { e.preventDefault(); ui.splitter.setPointerCapture(e.pointerId); splitAt(e); });
   ui.splitter.addEventListener('pointermove', (e) => { if (ui.splitter.hasPointerCapture(e.pointerId)) splitAt(e); });
   ui.splitter.addEventListener('keydown', (e) => {
@@ -504,6 +506,8 @@ export function mountModel(host) {
     edited() { if (S.on && ed()) refresh(); },
     /** 0.14 MW.548: the Phases section's view or its Other phases switch changed: draw the plan again. */
     phaseChanged() { if (MS.pv && S.on && S.data) { buildScene(); api.ask('elevationRedraw'); } },
+    /** Shows the open model as 'plan' | '3d' (how-work.js); false when there is none to draw on. */
+    showAs(how) { if (!canDraw()) return false; setLayout(how); return true; },
     // another file: its 3D view first (Draw off); New building turns Draw on again right after
     opened() { syncLayoutGroup(); S.cutFor = null; S.level = null; S.autoFit3d = false; endChain(); S.queue = []; S.empty3d = !(host.viewer()?.allKeys?.().size); if (S.on) show(false); MS.pickSnap = null; warmPicks(); },   // perf-finish-11: the pick's snapshot and the extensions' (LOD) lists, in idle time
     stage(which) { if (which !== 'ifc' && S.on) show(false); syncLayoutGroup(); },

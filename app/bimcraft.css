@@ -834,6 +834,14 @@ body:not([data-shell-tb="labels"]) .bc.bc-fit-compact :is(.bc-toolbar[data-toolb
 @media (max-width: 600px) {
   .bc-menu .bc-menu-list, .bc-menu.is-right .bc-menu-list { position: fixed; top: auto; left: 1rem; right: 1rem; min-width: 0; }
 }
+/* "How do you want to work?" (how-work-card.js): the answers in the shell's welcome card, and the button in Settings that asks again (the card has no place for it on a phone) */
+.bc-ways { display: grid; gap: .4rem; margin-bottom: .5rem; }
+.bc-way { display: flex; align-items: flex-start; gap: .55rem; margin: 0; padding: .4rem .5rem; border: var(--pen-1, 1px) solid var(--rule, #888); cursor: pointer; }
+.bc-way:has(input:checked) { border: var(--pen-2, 2px) solid currentColor; padding: calc(.4rem - 1px) calc(.5rem - 1px); }
+.bc-way input { margin-top: .25rem; }
+.bc-way span { display: flex; flex-direction: column; line-height: 1.25; }
+.bc-way-note > * { margin: 0 0 .4rem; }
+@media (max-width: 760px) { [data-bc-howwork-ask] { display: none; } }
 /* Settings › BimCraft: the opening view has four choices */
 .shell-seg.bc-set-seg4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 480px) { .shell-seg.bc-set-seg4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
