@@ -36,7 +36,9 @@ import { viewHidden } from './design-options.js';   // MW.286
 import { viewSettings } from './scope-views.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen } from './model-units.js';
-import { altOf, withAlt, wordsIn } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
+import { altOf, withAlt, wordsIn, sayOnce } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
+import { unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
+import { viewDimUnits } from './view-dim-units.js';
 import { el } from './ui-util.js';
 import { setViewHand } from './pens.js';
 import { lookFaces, lookFill } from './looks.js';   // MW.63: the look this view shows
@@ -102,10 +104,10 @@ export function mountElevEdit(modelUi) {
     if (String(R.key).startsWith('callout:')) { try { callouts = readCallouts(w); } catch (e) { callouts = []; } }   // MW.1486
     return { F: plugged('frame', R.key, snap) || frameOf(R.key, { levels: snap.levels, sections, callouts }), snap, w };
   }
+  const hiddenHere = (w) => { try { return viewHidden(w, viewSettings(w, R.key).designChoice); } catch (e) { return new Set(); } };
   /** MW.286: walls and openings of a design option this view does not show are not drawn over it or picked in it. */
   function shownItems(items, w) {
-    let gone;
-    try { gone = viewHidden(w, viewSettings(w, R.key).designChoice); } catch (e) { return items; }
+    const gone = hiddenHere(w);
     return gone.size ? { ...items, walls: items.walls.filter((x) => !gone.has(x.guid)), openings: items.openings.filter((o) => !gone.has(o.guid) && !gone.has(o.wall)) } : items;
   }
   /** MW.1486: what a callout's frame holds: walls and openings that reach into it, cut to it, and the levels inside it. */
@@ -261,6 +263,7 @@ export function mountElevEdit(modelUi) {
     for (const w of parts.walls) g.append(S('rect', { class: 'ev-hit', 'data-ev-wall': w.guid, x: w.x0, y: Y(w.y1), width: Math.max(1, w.x1 - w.x0), height: Math.max(1, w.y1 - w.y0), 'aria-selected': R.sel?.wall === w.guid ? 'true' : 'false' }));
     for (const o of parts.openings) g.append(S('rect', { class: 'ev-hit', 'data-ev-opening': o.guid, 'data-ev-kind': o.kind, x: o.x0, y: Y(o.y1), width: Math.max(1, o.x1 - o.x0), height: Math.max(1, o.y1 - o.y0), 'aria-selected': R.sel?.opening === o.guid ? 'true' : 'false' }));
     for (const n of parts.notes) { const tx = S('text', { class: boxed('notes', n.id) ? 'ev-notehit ev-picked' : 'ev-notehit', 'data-ev-note': n.id, x: n.x, y: Y(n.y), 'font-size': fs * 1.1, 'font-weight': R.sel?.note === n.id ? '700' : '400' }); tx.textContent = n.text; g.append(tx); }
+    const unitOf = parts.dims.length ? viewDimUnits(R.F, fr.snap, { skip: hiddenHere(fr.w) }) : null, drawing = A.units();   // 0.13 MU.3: a dimension on an element with units of its own
     for (const dm of parts.dims) {
       const horiz = dm.a[1] === dm.b[1], o = vb[2] * 0.03 * (dm.off >= 0 ? 1 : -1), tk = fs * 0.5;
       const A = horiz ? [dm.a[0], dm.a[1] + o] : [dm.a[0] - o, dm.a[1]], B = horiz ? [dm.b[0], dm.b[1] + o] : [dm.b[0] - o, dm.b[1]];
@@ -269,7 +272,7 @@ export function mountElevEdit(modelUi) {
       const dg = S('g', { 'data-ev-dim': dm.id, class: 'ev-dim', 'aria-selected': sel ? 'true' : 'false' });
       dg.append(S('line', { class: 'ev-dimhit', x1: A[0], y1: Y(A[1]), x2: B[0], y2: Y(B[1]) }), S('line', { class: 'ev-dimln', x1: dm.a[0], y1: Y(dm.a[1]), x2: A[0], y2: Y(A[1]) }), S('line', { class: 'ev-dimln', x1: dm.b[0], y1: Y(dm.b[1]), x2: B[0], y2: Y(B[1]) }), S('line', { class: 'ev-dimln', x1: A[0], y1: Y(A[1]), x2: B[0], y2: Y(B[1]) }));
       for (const q of [A, B]) dg.append(S('line', { class: 'ev-dimln', x1: q[0] - tk, y1: Y(q[1]) + tk, x2: q[0] + tk, y2: Y(q[1]) - tk }));
-      const tx = S('text', { x: (A[0] + B[0]) / 2, y: Y((A[1] + B[1]) / 2) - fs * 0.3, 'font-size': fs, 'text-anchor': 'middle', 'font-weight': sel ? '700' : '400' }); tx.textContent = wordsIn({ text: L2(dm.len), alt }, (s) => s.length * fs * 0.55, dm.len);
+      const tx = S('text', { x: (A[0] + B[0]) / 2, y: Y((A[1] + B[1]) / 2) - fs * 0.3, 'font-size': fs, 'text-anchor': 'middle', 'font-weight': sel ? '700' : '400' }); const said = { text: withAlt(unitFmt(unitOf(dm), drawing, L), alt)(dm.len), alt }; sayOnce([said]); tx.textContent = wordsIn(said, (s) => s.length * fs * 0.55, dm.len);
       dg.append(tx); g.append(dg);
     }
     for (const n of (R.view?.notes || []).filter((x) => x.t === 'match')) {   // MW.701: where this view's dependents meet, as the sheets draw it

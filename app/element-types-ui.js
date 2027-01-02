@@ -27,9 +27,26 @@ import { measureCtx } from './quantity-schedules.js';
 import { readMethodSetting } from './quantity-method.js';
 import { readDrawnFloors } from './model-floors.js';
 import { openingType, openingLod } from './opening-types.js';
+import { unitKey, unitFmt } from './object-units.js';   // 0.13 MU.3: units per object
 import { lodLabel } from './walls/lod.js';
 
 const STORE = 'bimcraft.walls';   // the Walls settings' record (wall-tools-ui.js, wall-joinstyle-ui.js, wall-typeswap-ui.js): `lodsketch` is ours
+
+/**
+ * 0.16 MW.1708: the Roof types schedule: the eaves each roof type keeps (a blank cell = not set by the type). Roofs of a type that are in
+ * other units are a line of their own, as in Walls by type (0.13 MU.3). `list` = the roof types that keep eaves, `own` = objectUnits().
+ */
+export function roofTypeSchedule(list, roofs, { t, units, len, own = null }) {
+  const lines = list.flatMap((x) => {
+    const by = new Map();
+    for (const r of roofs.filter((y) => y.typeKey === x.key)) { const u = unitKey(own, units, r.id); if (!by.has(u)) by.set(u, []); by.get(u).push(r.id); }
+    return (by.size ? [...by] : [['', []]]).map(([u, ids]) => { const F = unitFmt(u, units, len); return { x, ids, F: (v) => (v === undefined ? '' : F(v)) }; });
+  });
+  return { title: t('eaves.sch.title'),
+    head: [t('eltype.type'), t('model.rf.overhang'), t('res.rf.rake'), t('res.rf.fascia.height'), t('res.rf.soffit.box'), t('eaves.sch.roofs')],
+    rows: lines.map(({ x, ids, F }) => [x.name, F(x.eaves.overhang), F(x.eaves.rake), F(x.eaves.fasciaHeight), x.eaves.soffit === undefined ? '' : t(x.eaves.soffit ? 'eaves.yes' : 'eaves.no'), String(ids.length)]),
+    ids: lines.map((l) => l.ids) };
+}
 
 export function mountElementTypes(modelUi) {
   let A = null, memo = null;
@@ -86,21 +103,16 @@ export function mountElementTypes(modelUi) {
     const loopsFor = (id) => { if (!loops.has(id)) { let Lp = null; try { Lp = A.loopsOf(id); } catch (e) { Lp = null; } loops.set(id, Lp); } return loops.get(id); };
     let measure = null;
     try { measure = measureCtx(snap, readMethodSetting(w).method, A.t); } catch (e) { measure = null; }
-    const rows = layerQuantities(snap, { ...layerInputs(w, snap, loopsFor), measure, countBy: count, t: A.t });
+    const rows = layerQuantities(snap, { ...layerInputs(w, snap, loopsFor), measure, countBy: count, t: A.t, units: U });
     const out = { layers: layerSchedule(rows, { fmtLen: (mm) => fmtLen(mm, U), fmtArea: (a) => fmtArea(a, U), t: A.t, unit: unitMark(U), metric: isMetric(U), measure }) };
     memo = { snap, U, count, ed, out };
     return out;
   }
 
-  /** 0.16 MW.1708: the Roof type schedule: the eaves each roof type keeps (a blank cell = not set by the type); null when none does. */
+  /** The Roof types schedule; null when no roof type keeps eaves. */
   function roofTypes() {
     const list = types('roof').filter((x) => x.eaves);
-    if (!list.length) return null;
-    const roofs = A.S.data?.derived?.roofs || [], len = (v) => (v === undefined ? '' : L(v));
-    return { title: t('eaves.sch.title'),
-      head: [t('eltype.type'), t('model.rf.overhang'), t('res.rf.rake'), t('res.rf.fascia.height'), t('res.rf.soffit.box'), t('eaves.sch.roofs')],
-      rows: list.map((x) => [x.name, len(x.eaves.overhang), len(x.eaves.rake), len(x.eaves.fasciaHeight), x.eaves.soffit === undefined ? '' : t(x.eaves.soffit ? 'eaves.yes' : 'eaves.no'), String(roofs.filter((r) => r.typeKey === x.key).length)]),
-      ids: list.map((x) => roofs.filter((r) => r.typeKey === x.key).map((r) => r.id)) };
+    return list.length ? roofTypeSchedule(list, A.S.data?.derived?.roofs || [], { t, units: A.units(), len: L, own: A.S.data?.ownUnits }) : null;
   }
 
   A = modelUi.extend({

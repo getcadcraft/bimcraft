@@ -114,7 +114,7 @@ export function modelSchedules(ed, { units = 'mm', t, countBy = 'reported' } = {
     }
   } catch (e) { /* a file without wall finishes */ }
   // the per-layer areas and volumes of every layered type in use: the one function for them (layer-quantities.js, bk-r3-types-10)
-  try { const li = layerInputs(w, snap, loopsFor); all.layers = layerSchedule(layerQuantities(snap, { ...li, measure, countBy, t }), { ...opts }); } catch (e) { /* a file with nothing layered */ }
+  try { const li = layerInputs(w, snap, loopsFor); all.layers = layerSchedule(layerQuantities(snap, { ...li, measure, countBy, t, units }), { ...opts }); } catch (e) { /* a file with nothing layered */ }
   try { all.furniture = furnitureSchedule(ed, { t, fmtLen: opts.fmtLen, unit: opts.unit, levels: snap.levels }); } catch (e) { console.error(e); }   // MW.860
   try { withModelColumns(all, ed, { t, fmtLen: opts.fmtLen, unit: opts.unit }); } catch (e) { console.error(e); }
   try {

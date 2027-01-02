@@ -104,7 +104,7 @@ When the roof has a type, **Keep on the roof type** saves this roof's eaves (ove
 
 **Apply to roofs of this type** sets the eaves and gutters of every roof of the type from the type, in one {{ui:Undo}} step, and says how many roofs changed. Anything the type does not set stays as the roof has it. A wall or edge with its own overhang keeps it, and the status line says how many do.
 
-The roof type editor (**Edit the type…**) has the four eave fields; an empty box, or **Not set**, leaves that one to the roof. The **Roof types** schedule lists the types that set eaves. The type carries them in the IFC file.
+The roof type editor (**Edit the type…**) has the four eave fields; an empty box, or **Not set**, leaves that one to the roof. The **Roof types** schedule lists the types that set eaves; roofs of one type that are in [units of their own](topic:plan-dimensions#units-of-one-object) get a line of their own. The type carries them in the IFC file.
 
 An assistant or script can put the same gutters on a roof it adds: see [assistants](topic:assistants). It sets the gutter shape, width, fall and downpipe, and the level the downpipes end at; picking eaves and placing outlets stay in Properties.
 

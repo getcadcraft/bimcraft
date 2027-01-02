@@ -68,7 +68,7 @@ export const keyOfMarked = (o) => (o.of === 'step' ? (o.guid || o.el) + '#' + o.
 
 // ---------------------------------------------------------------------------------------------------------------- what is seen
 /** Every wall as a box in the view's plane with the depth of its nearest face: what can hide something behind it. */
-function occluders(F, snap) {
+export function occluders(F, snap) {
   const out = [];
   for (const w of snap.walls || []) {
     const d = [w.b[0] - w.a[0], w.b[1] - w.a[1]], L = Math.hypot(...d);
@@ -83,7 +83,7 @@ function occluders(F, snap) {
   }
   return out;
 }
-const hidden = (occ, x, y, near, own) => occ.some((o) => o.guid !== own && o.near < near - 1 && x > o.x0 + 1 && x < o.x1 - 1 && y > o.y0 + 1 && y < o.y1 - 1);
+export const hidden = (occ, x, y, near, own) => occ.some((o) => o.guid !== own && o.near < near - 1 && x > o.x0 + 1 && x < o.x1 - 1 && y > o.y0 + 1 && y < o.y1 - 1);
 /** The first of the sample points that no nearer wall covers. */
 const firstSeen = (occ, samples, near, own, bounds) => samples.find(([x, y]) => (!bounds || (x >= bounds.x0 && x <= bounds.x1 && y >= bounds.y0 && y <= bounds.y1)) && !hidden(occ, x, y, near, own)) || null;
 

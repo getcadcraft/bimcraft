@@ -225,11 +225,11 @@ export function quantitySchedules(snap, { floors = [], ceilings = [], stretch = 
   const anyMs = ta.filter((r) => r.masonry);
   const curs = [...new Set(ta.filter((r) => r.amount !== null).map((r) => r.data.rate.currency))];
   const anyLintel = ta.some((r) => r.lintels && r.lintels.count > 0);   // two more columns, only when a wall type with unit data has an opening to span
-  const ofType = (key) => walls.filter((w) => w.typeKey === key).map((w) => w.id);
+  const ofType = (key) => walls.filter((w) => w.typeKey === key).map((w) => w.id), lenT = lenFor(snap.ownUnits, unitOfMark(unit), lenU);   // MU.3: one line per type: its walls' units when they all have the same ones
   const takeoffSch = {
     title: t('qty.sch.walltakeoff'),
     head: [t('model.wall.type'), t('qty.to.unit'), t('qty.to.mortar'), t('model.sch.count.h'), H(t('model.prop.length')), N, t('qty.to.rate'), t('qty.to.amount'), t(metric ? 'qty.ms.perm2' : 'qty.ms.perft2'), t('qty.ms.units'), t('qty.ms.mortar'), ...(anyLintel ? [t('qty.ms.lintels'), H(t('qty.ms.lintellength'))] : [])],
-    rows: ta.map((r) => [r.name, unitText(r.data, lenU), mortarText(r.data, lenU), String(r.n), lenOf(ofType(r.key))(r.length), fmtArea(r.net), rateText(r.data?.rate), r.amount === null ? '' : amountText(r.amount, r.data.rate.currency), ...MS(r), ...(anyLintel ? [r.lintels ? String(r.lintels.count) : '', r.lintels ? lenOf(ofType(r.key))(r.lintels.length) : ''] : [])]),
+    rows: ta.map((r) => [r.name, unitText(r.data, lenT(ofType(r.key))), mortarText(r.data, lenT(ofType(r.key))), String(r.n), lenOf(ofType(r.key))(r.length), fmtArea(r.net), rateText(r.data?.rate), r.amount === null ? '' : amountText(r.amount, r.data.rate.currency), ...MS(r), ...(anyLintel ? [r.lintels ? String(r.lintels.count) : '', r.lintels ? lenOf(ofType(r.key))(r.lintels.length) : ''] : [])]),
     nums: ta.map((r) => [r.n, r.length, r.net, r.amount, r.masonry ? r.masonry.unitsOrder : null, r.masonry ? r.masonry.mortar : null, r.lintels ? r.lintels.count : null, r.lintels ? r.lintels.length : null]),
     masonry: ta.map((r) => r.masonry),
     keys: ta.map((r) => r.key),

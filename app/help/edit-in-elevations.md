@@ -36,6 +36,16 @@ Each change is the same change the plan makes, one undo step: the plan, the 3D v
 
 {{ui:Solid}} in the view's toolbar draws an outline in this view and extrudes or turns it: see [Solids drawn in the model](topic:free-solids).
 
+## The units of a dimension in an elevation
+
+A dimension you place with {{ui:Dimension}} in an elevation, a section or an unrolled elevation is kept as two points of the view. It is not tied to an element and does not follow one. When walls, doors or windows have [units of their own](topic:plan-dimensions#units-of-one-object), BimCraft looks at what the two ends lie on now and writes the figure in those units, with the unit after it (600 cm):
+
+- An end is on a wall, door or window when it lies on its edge: the left or right edge for a horizontal dimension, the lower or upper edge for a vertical one. An end that is only in line with the edge of a door or window counts too, as long as it is on the same wall: along the foot of the wall, for example.
+- Both ends on one element: its units. A door or window and its wall: the door's or window's, else the wall's. Two elements: their units when both have the same ones.
+- An end on a level line that is also the foot or the top of a wall counts as the wall's.
+
+In every other case the figure is in the drawing's units: an end on nothing, on a level line alone, on a floor, roof, beam, column or other element, or on a wall that a nearer wall hides; and an end where several elements meet, such as walls of two levels, when they do not have the same units. Move a wall or a window and its old dimension no longer lies on it, so the figure goes back to the drawing's units: place the dimension again.
+
 ## Crop from a scope box and split a view
 
 A section or elevation can stop where a scope box stops, and a long one can be split into dependent views for several sheets: see [Views and sheets](topic:views-and-sheets). (In the lab.)
