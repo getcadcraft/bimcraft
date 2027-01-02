@@ -13,6 +13,7 @@
 import { elevFigures, wallInFrame } from './tempdims-elev.js';
 import { tempDimsShown, onTempDimsSwitch } from './tempdims-ui.js';
 import { fmtLen } from './model-units.js';
+import { addAlt, altOf } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { snapshotModel } from './model-ops.js';
 import { readKinds } from './elev-edit.js';   // MW.515
 import { placedFigures, PLACED_KINDS } from './elev-place.js';   // MW.1720
@@ -63,6 +64,7 @@ export function mountTempDimViews(modelUi, field) {
   const EV = window.bimcraftElevEdit;
   const t = (k, v) => A.t('tdim.' + k, v);
   const L = (mm) => fmtLen(mm, A.units());
+  const twoUnits = (figs, data) => addAlt(figs, altOf(null, data.dimAlt, A.units()));
   const layers = { elev: { svg: null, sig: '', placed: [] }, d3: { svg: null, sig: '', placed: [], last: '' } };
   const version = () => { const ed = A.ed(); try { const f = ed?.api?.file?.(ed.mid); return f ? f.version : ed?.changes?.length ?? 0; } catch (e) { return 0; } };
   const ctxFor = (run) => ({ fmt: L, t, run, refuse: (key) => A.host.status(A.t(key), true), from: A.S.wallFrom, grow: A.S.wallGrow, sizeName: (v) => A.sizeName(v) });
@@ -130,7 +132,7 @@ export function mountTempDimViews(modelUi, field) {
     const data = A.S.data, model = sel.floor ? { ...data, floors: floorsOf(F, data) } : sel.column || sel.beam ? { ...data, ...readKinds(new ModelWriter(A.ed().W, A.ed().api, A.ed().mid)) } : data;   // MW.515
     const figs = BUILD_KINDS.some((k) => sel[k]) ? buildFigures(sel, F, { ...data, build: window.bimcraftElevKinds?.items() }, ctxFor((op, what) => K.commit(op, A.t('model.ev.what.' + what)))) : (PLACED_KINDS.some((k) => sel[k]) ? placedFigures : elevFigures)(sel, { ...F, levelX: R.vb[0] + R.vb[2] * 0.2 }, PLACED_KINDS.some((k) => sel[k]) ? { ...data, placed: window.bimcraftElevKinds?.items() } : model, ctxFor((op, what) => K.commit(op, t('what.' + what))));   // MW.1720
     const screen = (p) => { const q = new DOMPoint(p[0], -p[1]).matrixTransform(m); return { x: q.x - r.left, y: q.y - r.top }; };
-    render('elev', stage, box, placeFigures(figs, screen), () => stage.focus({ preventScroll: true }));
+    render('elev', stage, box, placeFigures(twoUnits(figs, data), screen), () => stage.focus({ preventScroll: true }));
     layers.elev.sig = sig;
   }
 
@@ -188,7 +190,7 @@ export function mountTempDimViews(modelUi, field) {
       return q ? { x: q.x - r.left, y: q.y - r.top } : null;
     };
     const parent = canvas.parentElement, pr = parent.getBoundingClientRect();
-    render('d3', parent, { left: r.left - pr.left - parent.clientLeft, top: r.top - pr.top - parent.clientTop, width: r.width, height: r.height }, placeFigures(figs, screen), null);
+    render('d3', parent, { left: r.left - pr.left - parent.clientLeft, top: r.top - pr.top - parent.clientTop, width: r.width, height: r.height }, placeFigures(twoUnits(figs, data), screen), null);
     Y.sig = now;
   }
 

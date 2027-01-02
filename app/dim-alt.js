@@ -10,6 +10,10 @@
  *                                   `units` = the drawing's units)
  *   withAlt(fmt, alt) → (mm → text)          withoutAlt(text) → the text without its second unit
  *   sayOnce(dims)     a scene's dimensions: one that reads the same figure twice (12 cm [12 cm]) keeps it once
+ *   addAlt(dims, alt)   the second unit on figures that are nobody's own dimension (the view's wall, grid and elevation figures, the
+ *                       click-and-type ones): they follow the drawing's setting, which model-ops.js snapshotModel gives as `dimAlt`. They are marked
+ *                       `auto`: on a sheet they drop the second unit where it does not fit; a dimension someone placed keeps both there
+ *   wordsIn(d, width, room)   what is written in `room`: both units where they fit, else the first one
  *   altStyleVars(alt, fileUnitMm) → the DIMALT… dimension-style variables DWG and DXF carry for that second unit
  */
 import { UNITS, FACTOR, INCH, lenMark, unitMark } from './display-units.js';
@@ -35,12 +39,23 @@ export function altOf(rec, drawingAlt, units) {
 export const withAlt = (fmt, alt) => (UNITS.includes(alt) ? (mm) => fmt(mm) + ' [' + lenMark(mm, alt) + ']' : fmt);
 /** What a view writes where both units do not fit between the extension lines: the first one, as before there was a second. */
 export const withoutAlt = (text) => text.replace(/ \[[^\]]*\]/, '');
+export const wordsIn = (d, width, room) => (d.alt && width(d.text) >= room ? withoutAlt(d.text) : d.text);
 /** For whatever rewrites a dimension's first figure after its second unit is on (an element's own units can turn it into the same one). */
 export function sayOnce(dims) {
   for (const d of dims || []) {
     const one = d.alt ? d.text.replace(/^(.*?) \[\1\]/, '$1') : d.text;
     if (one !== d.text) { d.text = one; d.alt = ''; }
   }
+}
+/** Dimensions written in their first unit get `alt` after it. Their length is `value` (mm), else from `a` to `b`; words alone (a level's name) stay. */
+export function addAlt(dims, alt) {
+  if (!UNITS.includes(alt)) return dims;
+  for (const d of dims) {
+    const mm = d.value ?? Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
+    if (d.text && Number.isFinite(mm)) { d.text = withAlt(() => d.text, alt)(mm); d.alt = alt; d.auto = true; }
+  }
+  sayOnce(dims);
+  return dims;
 }
 
 /** Decimals of each unit, as display-units.js fmtLen writes it, except mm below 10 (feet-inches: 4 = to 1/16"). */

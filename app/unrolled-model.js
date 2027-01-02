@@ -22,6 +22,7 @@ import { readShape } from './wall-shape.js';
 import { profileAt } from './walls/shape.js';
 import { cutDrawing } from './unrolled-cut.js';   // MW.870
 import { isMetric } from './model-units.js';
+import { withAlt } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { commonUnits } from './object-units.js';   // 0.13 MU.3: units per object
 
 export const UNROLLED_PSET = 'CadCraft_UnrolledViews';
@@ -300,11 +301,11 @@ export function unrolled(view, snap, { columns = [], units = 'mm', cut = null } 
 /** MU.3: the units the length of a view of picked walls is written in: theirs when they all have the same, else '' (the drawing's). */
 export const unrolledUnits = (view, byGuid) => commonUnits((view.walls || []).map((g) => byGuid?.get(g) || ''));
 
-/** The view as a sheet draws it (res-sheets.js viewItems): lines, the station words, level lines and what was written in the view. */
-export function unrolledSheetView(U, { fmt = (mm) => String(mm), own = [], tag = null, floods = [] } = {}) {
+/** The view as a sheet draws it (res-sheets.js viewItems): lines, the station words, level lines (`alt`: with a second unit, MU.2) and what was written in the view. */
+export function unrolledSheetView(U, { fmt = (mm) => String(mm), alt = '', own = [], tag = null, floods = [] } = {}) {
   if (!U.ok) return { bounds: null, lines: [], notes: [], warnings: [] };
   const notes = [
-    ...U.levels.filter((l) => l.y >= U.bounds.y0 && l.y <= U.bounds.y1 + 500).map((l) => ({ t: 'level', x0: 0, x1: U.length, y: l.y, name: l.name, text: fmt(l.y) })),
+    ...U.levels.filter((l) => l.y >= U.bounds.y0 && l.y <= U.bounds.y1 + 500).map((l) => ({ t: 'level', x0: 0, x1: U.length, y: l.y, name: l.name, text: withAlt(fmt, alt)(l.y), ...(alt ? { alt } : {}) })),
     ...U.stations.filter((m) => m.text).map((m) => ({ t: 'station', x: m.x, y: U.stationY - 200, text: m.text })),
     ...(tag ? U.openings.filter((o) => o.mark).map((o) => tag(o, (o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2)) : []),
     ...own,

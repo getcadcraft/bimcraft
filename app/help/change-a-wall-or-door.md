@@ -52,7 +52,7 @@ An old wall is seldom the same thickness all along: its outside face runs straig
 Pick one wall and its figures turn into fields. The plan shows the distance from the wall to the nearest parallel wall on each side (and the wall's length, when the plan's own lengths are switched off); the length figures the plan already draws beside each wall work the same way.
 
 1. Click the figure. A white field opens on it.
-2. Type the length you want, in the units chosen on the toolbar (`3000`, or `10'-0"` in a feet-and-inches drawing), and press {{key:Enter}}. {{key:Esc}}, or a click elsewhere, leaves it as it was.
+2. Type the length you want, in the units chosen on the toolbar (`3000`, or `10'-0"` in a feet-and-inches drawing), and press {{key:Enter}}. {{key:Esc}}, or a click elsewhere, leaves it as it was. A [second unit](topic:plan-dimensions#a-second-unit-in-brackets) the drawing shows in brackets is not part of what you type.
 3. A **distance** moves the wall square to itself and the walls joined to it follow, so the corners stay closed; the other wall stays where it is. A **length** moves the wall's end, as the **Length** box does.
 
 The figures read and set what **Measure from** says (center line by default; see above). One undo step. A pinned wall, or one a lock holds, refuses with the message that says why.

@@ -86,10 +86,18 @@ While a drawing mixes units, {{ui:Properties}} says "This drawing shows dimensio
 
 For drawings read in both systems, a dimension can write a second unit after the first: 12'-6" [381 cm]. Pick a dimension (a {{ui:Dimension}}, {{ui:Chained dimension}}, {{ui:Spot level}}, or a wall's own dimension) and use the lists in {{ui:Properties}}:
 
-- {{ui:Second unit, whole drawing}}: every dimension you have put on a plan or drafting view, and every one you add there, shows this unit in brackets. It is saved in the IFC file.
+- {{ui:Second unit, whole drawing}}: every dimension you have put on a plan or drafting view, every one you add there, and the figures BimCraft writes itself (below) show this unit in brackets. It is saved in the IFC file.
 - {{ui:Second unit}}: this dimension only. {{ui:As the drawing}} (the default), {{ui:None}}, or a unit of its own.
 
-A second unit that is the same as the dimension's own is not written twice. A spot level writes any metric second unit in meters, and one that already reads in meters, centimeters or millimeters shows no metric second unit. Where both do not fit between the extension lines, the plan and its PDF show the first unit alone (a sheet, and a plan printed through a pen table, write both). On a view with no scale of its own, zoom in to see both on screen. The view's own wall dimensions, the figures of elevations and sections, and grid spacing figures do not show it. In a DWG or DXF file each dimension carries its whole text, the second unit included even where the plan leaves it out. At true size, a dimension with a second unit takes a copy of the Standard dimension style with alternate units turned on (for centimeters, Standard-alt-cm); a spot level is written as text.
+These figures follow {{ui:Second unit, whole drawing}} and have no choice of their own:
+
+- on a plan, the dimensions of the walls ({{ui:Dimensions}} on) and of the grid;
+- in elevations and sections, the dimensions you place there, the width of the building, the heights between levels and the level marks, and the width and height in a room's interior elevations;
+- the figures you click and type on a picked wall, door, window or grid line, in elevations, sections and the 3D view too. The field opens on the first unit alone, and what you type is read in that unit.
+
+The list is in the {{ui:Properties}} of a dimension you have put on. On a drawing that has none, put one on, choose the unit, and delete the dimension if you do not need it: the choice stays. Tags, flood level lines, the stations of an unrolled elevation, and the lengths shown while you draw or place something keep one unit.
+
+A second unit that is the same as the dimension's own is not written twice. On an element with units of its own (above), a second unit that is the drawing's own is not written either. A spot level writes any metric second unit in meters, and one that already reads in meters, centimeters or millimeters shows no metric second unit. Where both do not fit between the extension lines, the view, its PDF and the sheets show the first unit alone. A dimension you have put on a plan or drafting view still writes both on a sheet, and in a plan printed through a pen table. On a view with no scale of its own, zoom in to see both on screen. On a sheet, and in a DWG or DXF file, a level mark has its second unit on a line of its own under the first; one with [a head of your own](topic:grids-and-columns#your-own-grid-level-and-section-heads) writes the first unit alone there. In a DWG or DXF file each dimension carries its whole text, the second unit included even where the view leaves it out. At true size, a dimension with a second unit takes a copy of the Standard dimension style with alternate units turned on (for centimeters, Standard-alt-cm); a spot level is written as text.
 
 Elements with units of their own (above) count in that line and in the question, as far as the dimensions show them. While there are such elements, the first answer reads **Use <unit> for everything**, and it and {{ui:Unify units}} also take the elements' units off, in the same undo step.
 

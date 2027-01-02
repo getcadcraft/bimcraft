@@ -13,12 +13,15 @@
  * Other modules add figures: registerTempDims(fn), fn(A) -> [{ id, a, b, off, text, value, apply(mm) }] (plan mm; `off` is how far from
  * a-b the line is drawn, along the left of a to b, in mm). The picked grid line does it (model-grids-ui.js).
  *
+ * 0.13 MU.2: the drawing's second unit is written after each figure (`alt` says which); the field opens on the first unit alone.
+ *
  * MW.276: elevations, sections and the 3D view have their own figures (tempdims-elev.js, drawn by tempdims-views-ui.js), typed in this
  * module's field (openAt). One switch per kind of view [data-tdim-switch] › Plan, Elevations and sections, 3D, kept in this browser.
  */
 import { el } from './ui-util.js';
 import { fmtLen, parseLen, lenWhy } from './model-units.js';
 import { unitFmt } from './object-units.js';   // 0.13 MU.3: an element's own units
+import { addAlt, altOf, withoutAlt, wordsIn } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { changeWallsBy, changeOpening } from './model-ops.js';
 import { alongWall } from './tempdims-elev.js';
 import { wallGeom } from './model-arcs.js';
@@ -79,6 +82,7 @@ export function mountTempDims(modelUi) {
   let A = null;
   const R = { input: null, items: [] };
   const L = (mm) => fmtLen(mm, A.units());
+  const dimAlt = () => altOf(null, A.S.data?.dimAlt, A.units());
   const t = (k, v) => A.t('tdim.' + k, v);
   const fromOf = () => (MEASURE_FROM.includes(A.S.wallFrom) ? A.S.wallFrom : 'center');
 
@@ -116,7 +120,7 @@ export function mountTempDims(modelUi) {
       const both = w.ownUnits === best.x.ownUnits ? w.ownUnits : undefined;   // MU.3: two walls, their units when the same
       out.push({ id: 'side' + s, a: start, b: end, off: 0, text: unitFmt(both, A.units(), L)(value), units: both, value, min: 1, apply: (mm) => run(changeWallsBy(w.guid, (ws) => squareMove(ws, w.guid, -s * (mm - value))), key) });
     }
-    return out;
+    return addAlt(out, dimAlt());
   }
   /** The length figures the plan already draws (view.dims): the whole-wall one of each wall is clickable. */
   function shownItems() {
@@ -128,11 +132,11 @@ export function mountTempDims(modelUi) {
       const w = all.find((x) => x.guid === d.wall);
       if (!w || w.bulge) continue;
       const value = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]), from = d.from || fromOf(), key = A.kb() + w.id;
-      out.push({ id: 'shown:' + w.guid, a: d.a, b: d.b, off: d.offPx / pv.scale, text: d.text, units: d.units, value, min: 10, apply: (mm) => run(changeWallsBy(w.guid, (ws) => setLengthGrow(ws, w.guid, mm, from, 'start')), key), shown: true });
+      out.push({ id: 'shown:' + w.guid, a: d.a, b: d.b, off: d.offPx / pv.scale, text: d.text, alt: d.alt, units: d.units, value, min: 10, apply: (mm) => run(changeWallsBy(w.guid, (ws) => setLengthGrow(ws, w.guid, mm, from, 'start')), key), shown: true });
     }
     return out;
   }
-  const extra = () => { const out = []; if (!tempDimsShown('plan')) return out; for (const fn of providers) { try { out.push(...(fn(A) || [])); } catch (e) { /* a provider that cannot answer shows nothing */ } } return out; };
+  const extra = () => { const out = []; if (!tempDimsShown('plan')) return out; for (const fn of providers) { try { out.push(...(fn(A) || [])); } catch (e) { /* a provider that cannot answer shows nothing */ } } return addAlt(out, dimAlt()); };
   const items = () => { R.items = [...wallItems(), ...extra(), ...shownItems()]; return R.items; };
 
   /** Where the figure's text sits, in canvas pixels. */
@@ -149,7 +153,8 @@ export function mountTempDims(modelUi) {
     for (const d of items()) {
       const c = labelAt(d), a = pv.toScreen(d.a), b = pv.toScreen(d.b), len = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
       const dx = e.clientX - r.left - c.x, dy = e.clientY - r.top - c.y, along = Math.abs(dx * ux + dy * uy), across = Math.abs(-dx * uy + dy * ux);
-      if (along <= d.text.length * 3.6 + 6 && across <= 11 && (!best || along + across < best.dist)) best = { d, dist: along + across, c };
+      const words = wordsIn(d, (s) => s.length * 7.2 + 12, len);
+      if (along <= words.length * 3.6 + 6 && across <= 11 && (!best || along + across < best.dist)) best = { d, dist: along + across, c };
     }
     return best;
   }
@@ -159,13 +164,14 @@ export function mountTempDims(modelUi) {
   /** The field on a figure at a screen point; `done` runs when it closes (Enter or Esc): the view takes the keys back. */
   function openAt(d, c, done = null) {
     close();
-    const input = el('input', { type: 'text', className: 'bc-input bc-num', value: d.text, 'data-tdim-input': d.id, 'aria-label': t('aria'), autocomplete: 'off', spellcheck: false });
+    const first = d.alt ? withoutAlt(d.text) : d.text;   // MU.2: what is typed is in this unit; the second one is not part of the value
+    const input = el('input', { type: 'text', className: 'bc-input bc-num', value: first, 'data-tdim-input': d.id, 'aria-label': t('aria'), autocomplete: 'off', spellcheck: false });
     Object.assign(input.style, { position: 'fixed', zIndex: '60', width: '7.5rem', background: '#fff', color: '#111', border: '2px solid #1d4ed8', borderRadius: '3px', padding: '2px 6px', font: '600 13px system-ui, sans-serif', textAlign: 'center', boxShadow: '0 2px 8px rgba(0,0,0,.25)' });
     const W = 120, H = 28;
     input.style.left = Math.max(4, Math.min(window.innerWidth - W - 4, c.x - W / 2)) + 'px';
     input.style.top = Math.max(4, Math.min(window.innerHeight - H - 4, c.y - H / 2)) + 'px';
     const apply = () => {
-      if (input.value === d.text) { close(); done?.(); return; }   // left as shown: the field holds a rounded figure, nothing moves
+      if (input.value === first) { close(); done?.(); return; }   // left as shown: the field holds a rounded figure, nothing moves
       const mm = parseLen(input.value, d.units || A.units());
       if (!Number.isFinite(mm)) { A.host.status(lenWhy(A.t), true); input.select(); return; }
       if (!(mm >= d.min)) { A.host.status(t('toosmall', { min: unitFmt(d.units, A.units(), L)(d.min) }), true); input.select(); return; }
@@ -221,7 +227,7 @@ export function mountTempDims(modelUi) {
   }
 
   A = modelUi.extend({
-    overlay(o) { for (const d of wallItems().concat(extra())) o.dims.push({ a: d.a, b: d.b, off: d.off, text: d.text }); },
+    overlay(o) { for (const d of wallItems().concat(extra())) o.dims.push({ a: d.a, b: d.b, off: d.off, text: d.text, alt: d.alt }); },
     selectClick(p, e) {
       if (!A.S.on || R.input) return false;
       const k = e && e.clientX !== undefined ? A.pv()?.hit(e.clientX, e.clientY) : null;

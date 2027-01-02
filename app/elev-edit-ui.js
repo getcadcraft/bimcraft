@@ -36,6 +36,7 @@ import { viewHidden } from './design-options.js';   // MW.286
 import { viewSettings } from './scope-views.js';
 import { ModelWriter } from './model-write.js';
 import { fmtLen } from './model-units.js';
+import { altOf, withAlt, wordsIn } from './dim-alt.js';   // 0.13 MU.2: the second unit in brackets
 import { el } from './ui-util.js';
 import { setViewHand } from './pens.js';
 import { lookFaces, lookFill } from './looks.js';   // MW.63: the look this view shows
@@ -246,10 +247,11 @@ export function mountElevEdit(modelUi) {
     }
     syncHand();
     const fs = Math.max(120, vb[2] / 90);
+    const alt = altOf(null, fr.snap.dimAlt, A.units()), L2 = withAlt(L, alt);   // 0.13 MU.2: the second unit, as on the sheets
     for (const lv of parts.levels) {
       const span = R.F.kind === 'unrolled' ? null : A.ask('levelSpan', lv.guid, R.F.right), x1 = span ? span[0] : vb[0], x2 = span ? span[1] : vb[0] + vb[2];   // MW.656: a level shown only inside a scope box
       g.append(S('line', { class: 'ev-lv', x1, x2, y1: Y(lv.y), y2: Y(lv.y) }));
-      const tx = S('text', { class: boxed('levels', lv.guid) ? 'ev-picked' : null, x: x1 + fs * 0.4, y: Y(lv.y) - fs * 0.3, 'font-size': fs }); tx.textContent = lv.name + '  ' + L(lv.y + R.F.base); g.append(tx);
+      const tx = S('text', { class: boxed('levels', lv.guid) ? 'ev-picked' : null, x: x1 + fs * 0.4, y: Y(lv.y) - fs * 0.3, 'font-size': fs }); tx.textContent = lv.name + '  ' + L2(lv.y + R.F.base); g.append(tx);
       g.append(S('line', { class: 'ev-lvhit', 'data-ev-level': lv.guid, x1, x2, y1: Y(lv.y), y2: Y(lv.y), 'aria-selected': R.sel?.level === lv.guid || boxed('levels', lv.guid) ? 'true' : 'false' }));
     }
     for (const n of floods) {   // MW.577: dashed in blue, its words at the right end (the level names stand at the left)
@@ -267,7 +269,7 @@ export function mountElevEdit(modelUi) {
       const dg = S('g', { 'data-ev-dim': dm.id, class: 'ev-dim', 'aria-selected': sel ? 'true' : 'false' });
       dg.append(S('line', { class: 'ev-dimhit', x1: A[0], y1: Y(A[1]), x2: B[0], y2: Y(B[1]) }), S('line', { class: 'ev-dimln', x1: dm.a[0], y1: Y(dm.a[1]), x2: A[0], y2: Y(A[1]) }), S('line', { class: 'ev-dimln', x1: dm.b[0], y1: Y(dm.b[1]), x2: B[0], y2: Y(B[1]) }), S('line', { class: 'ev-dimln', x1: A[0], y1: Y(A[1]), x2: B[0], y2: Y(B[1]) }));
       for (const q of [A, B]) dg.append(S('line', { class: 'ev-dimln', x1: q[0] - tk, y1: Y(q[1]) + tk, x2: q[0] + tk, y2: Y(q[1]) - tk }));
-      const tx = S('text', { x: (A[0] + B[0]) / 2, y: Y((A[1] + B[1]) / 2) - fs * 0.3, 'font-size': fs, 'text-anchor': 'middle', 'font-weight': sel ? '700' : '400' }); tx.textContent = L(dm.len);
+      const tx = S('text', { x: (A[0] + B[0]) / 2, y: Y((A[1] + B[1]) / 2) - fs * 0.3, 'font-size': fs, 'text-anchor': 'middle', 'font-weight': sel ? '700' : '400' }); tx.textContent = wordsIn({ text: L2(dm.len), alt }, (s) => s.length * fs * 0.55, dm.len);
       dg.append(tx); g.append(dg);
     }
     for (const n of (R.view?.notes || []).filter((x) => x.t === 'match')) {   // MW.701: where this view's dependents meet, as the sheets draw it
