@@ -19,6 +19,7 @@
  *   w.rep(ctxKey, ident, type, items)    an IfcShapeRepresentation in the Body / Axis / FootPrint sub-context
  *   w.readPset(id, name) → { prop: value } · w.upsertPset(id, name, rows) · w.upsertQto(id, name, rows)
  *   w.allDefs(id) · w.ownDef(id, set) · w.setValue(set, line, value)   any set of the element, another program's too; only this element changes
+ *   w.setWith(id, name, prop) · w.putValues(id, name, rows) · w.renameProp(id, name, from, to) · w.dropValue(set, line) · w.dropDef(id, set)   the same by name
  *   w.contain(id, storey) (IfcPlacer)    w.relateType(id, type) (IfcPlacer)
  *   w.dropProduct(id)                     deletes an element the tools made: relations, placement, shape, own sets (a set, or a
  *                                        line under it, that something else still names stays)
@@ -80,12 +81,13 @@ export class ModelWriter extends IfcPlacer {
     this._shapeUsers = null;   // shapeHeld: a paste since the last run may have given more elements a shape
     try {
       const r = fn(this) || {};
+      if (this._loose) this.sweep();
       const journal = this.journal; this.journal = null;
       this.api.ccTxn?.push({ mid: this.mid, journal });   // MEP.3: atomic() takes it back if a later step of the same change throws
       return { ...r, journal };
     } catch (e) {
       if (this.journal) { const j = this.journal; this.journal = null; undoJournal(this.api, this.mid, j); }
-      this._guids = null; this._anyGuids = null; this._defs = null;
+      this._guids = null; this._anyGuids = null; this._defs = null; this._loose = null;
       throw e;
     }
   }
@@ -378,7 +380,7 @@ export class ModelWriter extends IfcPlacer {
     return out;
   }
   /** users: set → the elements that any relation gives it to (also by a list a file wrote without the name of a named set) and the types
-   *  that list it. lines: property line → how many sets hold it. */
+   *  that list it. lines: property line → how many sets, or complex properties in one, hold it. */
   setUse() {
     this.defs(0);
     if (this._use?.of !== this._defs) {   // defs() was read again: so is this
@@ -392,6 +394,7 @@ export class ModelWriter extends IfcPlacer {
       try { types = ids(this.api, this.mid, 'IFCTYPEOBJECT', true); } catch (e) { types = []; }
       for (const ty of types) for (const h of this.api.GetLine(this.mid, ty, false).HasPropertySets || []) add(h.value, ty);
       for (const set of ids(this.api, this.mid, 'IFCPROPERTYSET')) for (const h of this.api.GetLine(this.mid, set, false).HasProperties || []) lines.set(h.value, (lines.get(h.value) || 0) + 1);
+      for (const cx of ids(this.api, this.mid, 'IFCCOMPLEXPROPERTY')) for (const h of this.api.GetLine(this.mid, cx, false).HasProperties || []) lines.set(h.value, (lines.get(h.value) || 0) + 1);
       this._use = { of: this._defs, users, lines };
     }
     return this._use;
@@ -431,6 +434,83 @@ export class ModelWriter extends IfcPlacer {
     set.HasProperties = set.HasProperties.map((h) => (h.value === prop ? this.H(own) : h));
     this.write(set);
     lines.set(prop, lines.get(prop) - 1); lines.set(own, 1);
+  }
+  /**
+   * The set `name` of an element as Find and schedules read it, also one that comes through a named set: the first with a value of the
+   * property `prop`, else the first that has the property, else the first. → { def, rel, line, prop: the property's line or null, value,
+   * type: '' without a value, null for a list or an enumeration } or null
+   */
+  setWith(id, name, prop) {
+    let found = null;
+    for (const d of this.allDefs(id)) {
+      const line = this.api.GetLine(this.mid, d.def, false);
+      if (!line || line.HasProperties === undefined || val(line.Name) !== name) continue;
+      found ||= { ...d, line, prop: null, value: null };
+      for (const h of line.HasProperties || []) {
+        const p = this.api.GetLine(this.mid, h.value, false);
+        if (!p?.Name || val(p.Name) !== prop) continue;
+        const value = val(p.NominalValue), hit = { ...d, line, prop: h.value, value, type: p.NominalValue === undefined ? null : String(p.NominalValue?.name || '').toUpperCase() };
+        if ((value ?? '') !== '') return hit;   // a logical that is unknown reads as undefined
+        if (found.prop === null) found = hit;
+      }
+    }
+    return found;
+  }
+  /** upsertPset() in the set setWith() finds. Only this element changes, or with `alone` false all that share the set; never another set. */
+  putValues(id, name, rows, alone = true) {
+    for (const [prop, type, v] of rows) {
+      const d = this.setWith(id, name, prop);
+      if (v === null || v === undefined || (d?.prop && d.type === type && d.value === v)) continue;
+      if (d?.prop && d.type === null) throw Object.assign(new Error('ifcedit.err.single_value'), { key: 'ifcedit.err.single_value' });
+      const def = d && (alone ? this.ownDef(id, d.def) : d.def);
+      if (d?.prop) this.setValue(def, d.prop, this.T(type, v));
+      else this.upsertPset(id, name, [[prop, type, v]], d && { def, line: this.api.GetLine(this.mid, def, false) });
+    }
+  }
+  /** Another name for a property in the element's sets `name`; only this element changes. → in how many of them */
+  renameProp(id, name, from, to) {
+    let n = 0;
+    for (let d; from !== to && (d = this.setWith(id, name, from))?.prop; n++) {
+      const def = this.ownDef(id, d.def), { lines } = this.setUse();
+      let line = d.prop;
+      if (lines.get(line) > 1) {
+        line = this.copyOfSet(line);
+        const set = this.touch(def);
+        set.HasProperties = set.HasProperties.map((h) => (h.value === d.prop ? this.H(line) : h));
+        this.write(set);
+        lines.set(d.prop, lines.get(d.prop) - 1);
+      }
+      const p = this.touch(line); p.Name = this.T('IFCIDENTIFIER', to); this.write(p);
+    }
+    return n;
+  }
+  /** Take the property line `prop` out of the set `def`, for all that have the set (ownDef first: for one element). */
+  dropValue(def, prop) {
+    const set = this.touch(def), { lines } = this.setUse();
+    set.HasProperties = set.HasProperties.filter((h) => h.value !== prop);
+    this.write(set);
+    lines.set(prop, (lines.get(prop) || 1) - 1);
+    (this._loose ||= []).push(prop);
+  }
+  /** Take the set `def` off one element. What else its named set gives stays, and so does the set where something else has it. */
+  dropDef(id, def) {
+    const own = this.ownDef(id, def), mine = this.defs(id), { users, lines } = this.setUse();   // no other element is left in a relation that gives it
+    for (const d of [...mine]) {
+      const sets = setIds({ value: d.def });
+      if (!sets.includes(own)) continue;
+      const rel = this.touch(d.rel), rest = sets.filter((s) => s !== own).map((s) => this.H(s));
+      if (rest.length) { rel.RelatingPropertyDefinition = this.T('IFCPROPERTYSETDEFINITIONSET', rest); this.write(rel); d.def = rest; }
+      else { deleteLine(this.api, this.mid, d.rel); mine.splice(mine.indexOf(d), 1); }
+    }
+    users.delete(own);
+    for (const h of this.api.GetLine(this.mid, own, false).HasProperties || []) lines.set(h.value, (lines.get(h.value) || 1) - 1);
+    (this._loose ||= []).push(own);
+  }
+  /** At the end of a run: what was taken out of its set or off its element goes, unless something else in the file still names it. */
+  sweep() {
+    const list = this._loose, kept = this.heldElsewhere(list);
+    this._loose = null;
+    for (const id of list) this.dropTree(id, kept);
   }
   /** The elements after the first in a CadCraft_ set: the copies. → { users: set → the elements that have it, copies } */
   copiedSets() {

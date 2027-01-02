@@ -3,7 +3,7 @@
 // ModelWriter (so it is journaled: one undo step), and reads the project's list and what each element carries back.
 // Every element gets its own instance of a set (its own IfcPropertySet and relation, own property lines): never a shared one.
 // The project's list is kept in the file as one property of a set on the IfcProject, so a reopened file knows which sets are ours.
-import { ids, val, deleteLine } from './ifc-util.js';
+import { ids, val } from './ifc-util.js';
 import { IFC_TYPE } from './own-psets.js';
 
 export const LIST_PSET = 'CadCraft_OwnSets', LIST_PROP = 'Definition';
@@ -31,20 +31,22 @@ export function readHolders(w, project) {
   const own = new Map((project?.sets || []).map((s) => [s.name.toLowerCase(), s.name]));
   const out = new Map();
   if (!own.size) return [];
-  for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-    const r = w.api.GetLine(w.mid, rid, false);
-    const d = r.RelatingPropertyDefinition?.value;
-    const ps = d ? w.api.GetLine(w.mid, d, false) : null;
-    const name = ps && String(val(ps.Name) ?? '').toLowerCase();
-    if (!name || !own.has(name) || !ps.HasProperties) continue;
-    const vals = {};
-    for (const h of ps.HasProperties) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name) vals[val(p.Name)] = val(p.NominalValue); }
-    for (const h of r.RelatedObjects || []) {
-      const g = w.guidOf(h.value);
-      if (!g) continue;
-      if (!out.has(g)) out.set(g, { guid: g, sets: {} });
-      out.get(g).sets[own.get(name)] = vals;
+  const read = new Map();   // set → its name in the list and its values, null when it is none of them
+  const valuesOf = (def) => {
+    if (!read.has(def)) {
+      const ps = w.api.GetLine(w.mid, def, false), name = own.get(String(val(ps?.Name) ?? '').toLowerCase()), vals = [];
+      if (name && ps.HasProperties) for (const h of ps.HasProperties) { const p = w.api.GetLine(w.mid, h.value, false); if (p?.Name) vals.push([val(p.Name), val(p.NominalValue)]); }
+      read.set(def, name && ps.HasProperties ? { name, vals } : null);
     }
+    return read.get(def);
+  };
+  const elements = new Set(ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES').flatMap((rid) => (w.api.GetLine(w.mid, rid, false).RelatedObjects || []).map((h) => h.value)));
+  for (const id of elements) for (const { def } of w.allDefs(id)) {
+    const set = valuesOf(def), g = set && w.guidOf(id);
+    if (!g) continue;
+    if (!out.has(g)) out.set(g, { guid: g, sets: {} });
+    const at = (out.get(g).sets[set.name] ||= {});
+    for (const [k, v] of set.vals) if ((at[k] ?? '') === '') at[k] = v;   // two sets of one name: the value an edit writes (setWith)
   }
   return [...out.values()];
 }
@@ -80,53 +82,8 @@ export function readScopes(w) {
   return { categories: out(cats), types: out(types) };
 }
 
-/** Indexes read once per apply: which relations use a property set, how many sets use each property line, and which sets a type lists. */
-function index(w) {
-  const rels = new Map(), refs = new Map();
-  for (const rid of ids(w.api, w.mid, 'IFCRELDEFINESBYPROPERTIES')) {
-    const d = w.api.GetLine(w.mid, rid, false).RelatingPropertyDefinition?.value;
-    if (d) { if (!rels.has(d)) rels.set(d, []); rels.get(d).push(rid); }
-  }
-  for (const sid of ids(w.api, w.mid, 'IFCPROPERTYSET')) for (const h of w.api.GetLine(w.mid, sid, false).HasProperties || []) refs.set(h.value, (refs.get(h.value) || 0) + 1);
-  const types = new Set(ids(w.api, w.mid, 'IFCTYPEOBJECT', true).flatMap((ty) => (w.api.GetLine(w.mid, ty, false).HasPropertySets || []).map((h) => h.value)));
-  return { rels, refs, types };
-}
-
-/** The element's own instance of the set called `name` (never shared): copies the set and its properties when others use it or a type lists it. → { def, rel } or null. */
-function own(w, ix, id, name) {
-  const found = w.defNamed(id, name);
-  if (!found) return null;
-  const relLines = (ix.rels.get(found.def) || []).map((r) => w.api.GetLine(w.mid, r, false));
-  const others = relLines.reduce((n, r) => n + (r.RelatedObjects || []).filter((h) => h.value !== id).length, 0);
-  const shared = others > 0 || relLines.length > 1 || ix.types.has(found.def) || (found.line.HasProperties || []).some((h) => (ix.refs.get(h.value) || 0) > 1);
-  if (!shared) return { def: found.def, rel: found.rel };
-  const rows = [];
-  for (const h of found.line.HasProperties || []) {
-    const p = w.api.GetLine(w.mid, h.value, false);
-    if (p?.Name) rows.push(w.H(w.make('IFCPROPERTYSINGLEVALUE', w.T('IFCIDENTIFIER', val(p.Name)), p.Description ?? null, p.NominalValue ?? null, p.Unit ?? null)));
-  }
-  const ps = w.make('IFCPROPERTYSET', w.guid(), w.ownerHistory(), w.L(name), null, rows);
-  const rel = w.relate(id, ps);
-  unrelate(w, found.rel, id);
-  w._defs = null;
-  ix.rels.set(ps, [rel]);
-  return { def: ps, rel };
-}
-
-/** Delete one line (journaled, so undo writes it back). Never walks into what the line points at. */
-const erase = (w, id) => { w.touch(id); deleteLine(w.api, w.mid, id); };
-
-/** Take the element out of a relation (delete the relation when it was the only one in it). */
-function unrelate(w, relId, id) {
-  const r = w.touch(relId);
-  const rest = (r.RelatedObjects || []).filter((h) => h.value !== id);
-  if (!rest.length) deleteLine(w.api, w.mid, relId);   // touched above, so undo writes it back
-  else { r.RelatedObjects = rest; w.write(r); }
-}
-
 /** Apply a change list (guid-named elements) inside a journaled run; `w` is a ModelWriter. → { touched: n } */
 export function applyChanges(w, changes) {
-  const ix = index(w);
   let touched = 0;
   const idOf = new Map();
   const el = (g) => { if (!idOf.has(g)) idOf.set(g, w.productByGuid(g)); return idOf.get(g); };
@@ -135,41 +92,15 @@ export function applyChanges(w, changes) {
     if (id === null || id === undefined) continue;
     if (c.op === 'put') {
       if (!TYPE_OF.has(c.type)) throw new Error('Unknown type ' + c.type);   // i18n-ignore: cannot happen: types come from IFC_TYPE; developer text
-      const mine = own(w, ix, id, c.set);   // makes the element's own copy first when the set is shared
-      const had = !!mine;
-      w.upsertPset(id, c.set, [[c.prop, c.type, c.value]]);
-      if (!had) { const d = w.defNamed(id, c.set); if (d) ix.rels.set(d.def, [d.rel]); }
+      w.putValues(id, c.set, [[c.prop, c.type, c.value]]);
       touched++;
     } else if (c.op === 'rename') {
-      const mine = own(w, ix, id, c.set);
-      if (!mine) continue;
-      const ps = w.api.GetLine(w.mid, mine.def, false);
-      for (const h of ps.HasProperties || []) {
-        const p = w.api.GetLine(w.mid, h.value, false);
-        if (p?.Name && val(p.Name) === c.prop) { const q = w.touch(h.value); q.Name = w.T('IFCIDENTIFIER', c.to); w.write(q); touched++; }
-      }
+      if (w.renameProp(id, c.set, c.prop, c.to)) touched++;
     } else if (c.op === 'drop') {
-      const found = w.defNamed(id, c.set);
-      if (!found) continue;
-      if (c.prop === undefined) {   // the whole set from this element
-        const shared = ix.types.has(found.def) || (ix.rels.get(found.def) || []).length > 1 || (w.api.GetLine(w.mid, found.rel, false).RelatedObjects || []).length > 1;
-        if (shared) unrelate(w, found.rel, id);
-        else {
-          for (const h of found.line.HasProperties || []) if ((ix.refs.get(h.value) || 0) < 2) erase(w, h.value);   // a value that another set has too stays
-          erase(w, found.rel); erase(w, found.def);
-        }
-        w._defs = null;
-        touched++;
-      } else {
-        const mine = own(w, ix, id, c.set);
-        const ps = w.touch(mine.def);
-        const keep = [], gone = [];
-        for (const h of ps.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (p?.Name && val(p.Name) === c.prop ? gone : keep).push(h); }
-        if (!gone.length) continue;
-        ps.HasProperties = keep; w.write(ps);
-        for (const h of gone) if ((ix.refs.get(h.value) || 0) <= 1) erase(w, h.value);
-        touched++;
-      }
+      const whole = c.prop === undefined;   // the whole set from this element, or one property
+      const find = () => { const d = w.setWith(id, c.set, c.prop); return d && (whole || d.prop) ? d : null; };
+      if (find()) touched++;
+      for (let d; (d = find());) { if (whole) w.dropDef(id, d.def); else w.dropValue(w.ownDef(id, d.def), d.prop); }
     }
   }
   return { touched };

@@ -9,7 +9,7 @@
  *   propsFor(w, style) → Map guid → { field: value }   the property values the second lines of doors and windows ask for
  */
 import { op } from './model-ops.js';
-import { ids, val } from './ifc-util.js';
+import { ids } from './ifc-util.js';
 import { cleanTagStyle, readTagStyle, formulaProps, roomFormulaProps, setTagValueTypes } from './tag-style.js';
 import { readTypeValues, typeValueTypes } from './type-values.js';   // MW.809: what kind of number a type value of a name is
 import { propReader } from './schedule-layouts.js';   // MW.564: a property in a formula is read as a schedule property column is
@@ -57,10 +57,9 @@ export function propsFor(w, style) {
       }
       for (const f of fields) {
         const dot = f.indexOf('.'), pset = f.slice(2, dot), name = f.slice(dot + 1);
-        let ps = null;
-        try { ps = w.readPset(id, pset); } catch (e) { ps = null; }
-        const v = ps ? ps[name] : undefined;
-        if (v !== undefined && v !== null && v !== '') row[f] = typeof v === 'object' && 'value' in v ? val(v) : v;
+        let v = null;
+        try { v = w.setWith(id, pset, name)?.value; } catch (e) { v = null; }
+        if (v !== undefined && v !== null && v !== '') row[f] = v;
       }
       if (Object.keys(row).length) out.set(guid, row);
     }

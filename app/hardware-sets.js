@@ -17,7 +17,7 @@
 import { ModelWriter } from './model-write.js';
 import { ids, val } from './ifc-util.js';
 import { propReader } from './schedule-layouts.js';
-import { TAGS_PSET, TAGDEFS_PSET, TAGDEFS_FORMAT, LIMITS as TAG_LIMITS, readProjectDefs, defsJson, projectId, ownTags, dropTags } from './tags.js';
+import { TAGS_PSET, TAGDEFS_PSET, TAGDEFS_FORMAT, LIMITS as TAG_LIMITS, readProjectDefs, defsJson, projectId, dropTags } from './tags.js';
 
 export const SETS_PSET = 'CadCraft_HardwareSets';
 export const SETS_FORMAT = 'cadcraft-hardware-sets 1';
@@ -138,13 +138,11 @@ function tagDef(w, p, { add = null, rename = null } = {}) {
   if (changed) w.upsertPset(p, TAGDEFS_PSET, [['Definitions', 'IFCTEXT', defsJson(defs)], ['Format', 'IFCLABEL', TAGDEFS_FORMAT]]);
   return def.name;
 }
-const giveTag = (w, id, tag, name) => { ownTags(w, id); w.upsertPset(id, TAGS_PSET, [[tag, 'IFCLABEL', name]]); };
+const giveTag = (w, id, tag, name) => w.putValues(id, TAGS_PSET, [[tag, 'IFCLABEL', name]]);
 /** The doors whose OWN tag names this set. */
 function doorsNaming(w, name) {
-  return readDoors(w).filter((d) => same(d.set, name)).map((d) => d.id).filter((id) => {
-    const ps = w.readPset(id, TAGS_PSET);
-    return !!ps && Object.entries(ps).some(([k, v]) => same(k, HARDWARE_TAG) && same(v, name));
-  });
+  const read = propReader(w);
+  return readDoors(w).filter((d) => same(d.set, name)).map((d) => d.id).filter((id) => { const r = read(id, TAGS_PSET + '.' + HARDWARE_TAG); return !!r?.own && same(r.value, name); });
 }
 
 /** Add a set, or change the one called `previous` (a new name goes to its doors in the same step). */

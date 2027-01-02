@@ -212,7 +212,7 @@ function planContextOf(w, storey) {
   let columns = [], grids = [];
   try { columns = readers.columns(w) || []; } catch (e) { columns = []; }
   try { grids = readers.grids(w, storey) || []; } catch (e) { grids = []; }
-  const propOf = (el, pset, name) => { try { const ps = el && el.id !== undefined ? w.readPset(el.id, pset) : null; const v = ps ? ps[name] : undefined; return v === undefined || v === null || v === '' ? undefined : typeof v === 'object' && 'value' in v ? val(v) : v; } catch (e) { return undefined; } };
+  const propOf = (el, pset, name) => { try { const v = el && el.id !== undefined ? w.setWith(el.id, pset, name)?.value : null; return v === null || v === '' ? undefined : v; } catch (e) { return undefined; } };
   return { storey, walls, openings: readOpenings(w, null, walls), columns, grids, levels, materialNames: materialNamesOf(w), services: servicesOf(w, storey), stairs: stairsOf(w), propOf, symbolGeom: symbolLookup(w), dimAlt: readDrawingAlt(w) };
 }
 

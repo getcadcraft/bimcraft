@@ -38,6 +38,7 @@
  *   degreeDaysCsv(text) → { total, rows }   the sum of a CSV's degree-day column (the last numeric column), for a year
  */
 import { ModelWriter } from './model-write.js';
+import { setIds } from './ifc-place.js';
 import { ids, val, lengthUnitMm } from './ifc-util.js';
 import { glassPlates } from './curtain-panes.js';   // MW.1634: a curtain system's glass panes count as windows, its solid panels as wall
 
@@ -210,8 +211,22 @@ export function uValues(W, api, mid, idList, { lambdas = {} } = {}) {
   for (const rid of tryIds(api, mid, 'IFCRELDEFINESBYTYPE')) { const r = api.GetLine(mid, rid, false); for (const h of r?.RelatedObjects || []) typeOf.set(h.value, r.RelatingType?.value); }
   const mats = new Map();
   for (const rid of tryIds(api, mid, 'IFCRELASSOCIATESMATERIAL')) { const r = api.GetLine(mid, rid, false); for (const h of r?.RelatedObjects || []) mats.set(h.value, r.RelatingMaterial?.value); }
-  const setUse = new Map();   // pset id → how many elements share it
-  for (const rid of tryIds(api, mid, 'IFCRELDEFINESBYPROPERTIES')) { const r = api.GetLine(mid, rid, false); const d = r?.RelatingPropertyDefinition?.value; if (d) setUse.set(d, (setUse.get(d) || 0) + (r.RelatedObjects || []).length); }
+  const setUse = new Map();   // pset id → the elements that share it
+  for (const rid of tryIds(api, mid, 'IFCRELDEFINESBYPROPERTIES')) { const r = api.GetLine(mid, rid, false); for (const d of setIds(r?.RelatingPropertyDefinition)) { if (!setUse.has(d)) setUse.set(d, new Set()); for (const h of r.RelatedObjects || []) setUse.get(d).add(h.value); } }
+  const ofType = new Map(), listed = new Map();   // pset id → the elements whose type lists it
+  for (const [el, ty] of typeOf) {
+    if (!listed.has(ty)) listed.set(ty, ((ty && api.GetLine(mid, ty, false)?.HasPropertySets) || []).map((h) => h.value));
+    for (const d of listed.get(ty)) { if (!ofType.has(d)) ofType.set(d, []); ofType.get(d).push(el); }
+  }
+  const reach = new Map();   // pset id → how many elements a U-value typed in it changes: also those that only have it from their type
+  const sharedBy = (def, pset) => {
+    if (!reach.has(def)) {
+      const all = new Set(setUse.get(def));
+      for (const el of ofType.get(def) || []) if (!all.has(el) && !(Number(w.setWith(el, pset, 'ThermalTransmittance')?.value) > 0)) all.add(el);
+      reach.set(def, all.size || 1);
+    }
+    return reach.get(def);
+  };
   const out = new Map(), glass = glassPlates(api, mid);
   for (const id of idList) {
     const l = api.GetLine(mid, id, false);
@@ -220,9 +235,8 @@ export function uValues(W, api, mid, idList, { lambdas = {} } = {}) {
     const kind = glass.has(id) ? 'window' : kindOf(cls, String(val(l.PredefinedType) ?? ''));
     let u = null, source = 'default', shared = 1, layers = null, work = null;
     if (pset) {
-      const d = w.defNamed(id, pset);
-      const own = d ? w.readPset(id, pset) : null;
-      if (own && Number(own.ThermalTransmittance) > 0) { u = Number(own.ThermalTransmittance); source = 'ifc'; shared = setUse.get(d.def) || 1; }
+      const d = w.setWith(id, pset, 'ThermalTransmittance');
+      if (Number(d?.value) > 0) { u = Number(d.value); source = 'ifc'; shared = sharedBy(d.def, pset); }
       else {
         const ty = typeOf.get(id), tl = ty ? api.GetLine(mid, ty, false) : null;
         for (const h of tl?.HasPropertySets || []) { const ps = api.GetLine(mid, h.value, false); if (val(ps?.Name) !== pset) continue; for (const q of ps.HasProperties || []) { const p = api.GetLine(mid, q.value, false); if (val(p?.Name) === 'ThermalTransmittance' && Number(val(p.NominalValue)) > 0) { u = Number(val(p.NominalValue)); source = 'ifc-type'; } } }
@@ -276,19 +290,12 @@ export function uOps(list) {
         first ??= id;
         const pset = PSET(String(w.api.GetLine(w.mid, id, false).constructor?.name || '').toUpperCase());
         if (!pset) throw err('energy.err.kind');
-        const d = w.defNamed(id, pset);
-        if (v === null) {
-          if (!d) continue;
-          const keep = [], gone = [];
-          for (const h of d.line.HasProperties || []) { const p = w.api.GetLine(w.mid, h.value, false); (val(p?.Name) === 'ThermalTransmittance' ? gone : keep).push(h); }
-          if (!gone.length) continue;
-          if (!keep.length) { w.dropProduct([d.def]); for (const h of gone) w.dropTree(h.value); w._defs = null; continue; }
-          const ps = w.touch(d.def); ps.HasProperties = keep; w.write(ps);
-          for (const h of gone) w.dropTree(h.value);
-          continue;
-        }
         // the set this element reads from (shared ones included: the same construction changes everywhere it is used)
-        w.upsertPset(id, pset, [['ThermalTransmittance', 'IFCTHERMALTRANSMITTANCEMEASURE', v]]);
+        if (v !== null) { w.putValues(id, pset, [['ThermalTransmittance', 'IFCTHERMALTRANSMITTANCEMEASURE', v]], false); continue; }
+        const d = w.setWith(id, pset, 'ThermalTransmittance');
+        if (!d?.prop) continue;
+        if (d.line.HasProperties.length > 1) w.dropValue(d.def, d.prop);
+        else for (const who of [...(w.setUse().users.get(d.def) || [id])]) if (w.defs(who).length) w.dropDef(who, d.def);   // a set left empty goes; a type keeps its own
       }
       return { id: first };
     });
