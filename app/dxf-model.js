@@ -36,6 +36,9 @@ function typed(code, v) {
   if (code >= 290 && code <= 299) return parseInt(v, 10) === 1;
   return v;
 }
+/** A name as it was typed: before version 2007 a letter outside the file's code page is written as an escape (`W\U+00E4nde` is Wände). */
+const named = (s) => (s.includes('\\U+') ? s.replace(/\\U\+([0-9a-fA-F]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))) : s);
+const NAMES = new Set([2, 6, 7, 8]);   // blocks, table records and tags; linetypes; text styles; layers
 const hx = (v) => String(v || '').trim().toUpperCase().replace(/^0+/, '');
 
 // ---- words (docs/LANG.md § Shared libraries; node tools/lang/lib-keys.mjs copies MESSAGES into the apps' lang/en.json)
@@ -69,7 +72,7 @@ export function readDxfModel(text) {
     if (Number.isNaN(c)) { if (!lines[i].trim() && i + 2 >= lines.length) break; throw new Error(msg('dxfmodel.bad_code', { line: i + 1 })); }
     const raw = lines[i + 1];
     codes.push(c);
-    vals.push(typed(c, c === 1 || c === 3 || (c >= 1000 && c <= 1009) ? raw : raw.trim()));
+    vals.push(NAMES.has(c) ? named(raw.trim()) : typed(c, c === 1 || c === 3 || (c >= 1000 && c <= 1009) ? raw : raw.trim()));
   }
   const n = codes.length;
   let i = 0;
@@ -84,6 +87,12 @@ export function readDxfModel(text) {
   };
   const loose = [];   // ENTITIES section, placed by owner after everything is read
   let auto = 0;
+  // `Walls` and `WALLS` are one layer in a DXF: an object gets the spelling of the LAYER table. Two the table lists apart stay apart
+  let layerNames = null;
+  const layerName = (name) => {
+    if (!layerNames) { layerNames = new Map(); for (const l of model.tables.layers) { const k = l.name.toLowerCase(); if (!layerNames.has(k)) layerNames.set(k, l.name); } for (const l of model.tables.layers) layerNames.set(l.name, l.name); }
+    return layerNames.get(name) ?? layerNames.get(name.toLowerCase()) ?? name;
+  };
   const handleOf = (g) => hx(val(g, 5) ?? val(g, 105)) || 'DXF' + (++auto).toString(16).toUpperCase();
 
   while (i < n) {
@@ -275,7 +284,7 @@ export function readDxfModel(text) {
   // ---- one entity ----
   function entity(type, g, follow) {
     const lw = val(g, 370);
-    const e = { handle: handleOf(g), type, owner: hx(val(g, 330)), layer: String(val(g, 8) ?? '0'), linetype: String(val(g, 6) ?? 'ByLayer'),
+    const e = { handle: handleOf(g), type, owner: hx(val(g, 330)), layer: layerName(String(val(g, 8) ?? '0')), linetype: String(val(g, 6) ?? 'ByLayer'),
       color: colorOf(val(g, 62) ?? 256, val(g, 420)), lineweight: lw ?? -1, ltscale: val(g, 48) ?? 1, invisible: val(g, 60) === 1 };
     const xd = xdata(g);
     if (xd) e.xdata = xd;
@@ -338,7 +347,7 @@ export function readDxfModel(text) {
       }
       case 'DIMENSION': case 'ARC_DIMENSION': {
         const flags = val(g, 70) || 0, dimType = type === 'ARC_DIMENSION' ? 8 : flags & 7;
-        const d = { ...e, type: type === 'ARC_DIMENSION' ? type : DIM_TYPES[dimType] || 'DIMENSION_LINEAR', dimType, flags, block: String(val(g, 2) ?? ''), style: String(val(g, 3) ?? 'Standard'),
+        const d = { ...e, type: type === 'ARC_DIMENSION' ? type : DIM_TYPES[dimType] || 'DIMENSION_LINEAR', dimType, flags, block: String(val(g, 2) ?? ''), style: named(String(val(g, 3) ?? 'Standard')),
           extrusion: ext, defPoint: P(10), textMid: P(11), insert: P(12), text: String(val(g, 1) ?? ''), measurement: val(g, 42) || 0, attach: val(g, 71) || 5,
           lineSpacingStyle: val(g, 72) || 1, lineSpacing: val(g, 41) || 1, textRotation: (val(g, 53) || 0) * D2R, horizDir: (val(g, 51) || 0) * D2R };
         if (has(g, 13)) d.xline1 = P(13);
@@ -349,7 +358,7 @@ export function readDxfModel(text) {
         if (dimType <= 1) { d.angle = (val(g, 50) || 0) * D2R; d.obliqueAngle = (val(g, 52) || 0) * D2R; }
         return d;
       }
-      case 'LEADER': return { ...e, vertices: points(g, 10), style: String(val(g, 3) ?? ''), arrowhead: val(g, 71) ?? 1, pathType: val(g, 72) || 0,
+      case 'LEADER': return { ...e, vertices: points(g, 10), style: named(String(val(g, 3) ?? '')), arrowhead: val(g, 71) ?? 1, pathType: val(g, 72) || 0,
         annotType: val(g, 73) ?? 3, annotation: hx(val(g, 340)), extrusion: ext };
       case 'HATCH': return hatch(e, g, ext);
       case 'SOLID': case 'TRACE': {
@@ -376,7 +385,7 @@ export function readDxfModel(text) {
       case 'IMAGE': case 'WIPEOUT': return { ...e, insert: P(10), u: P(11), v: P(12), size: point(g, 13, false), def: hx(val(g, 340)), defReactor: hx(val(g, 360)),
         displayFlags: val(g, 70) || 0, clipping: val(g, 280) === 1, brightness: val(g, 281) ?? 50, contrast: val(g, 282) ?? 50, fade: val(g, 283) || 0,
         clipType: val(g, 71) || 1, clip: points(g, 14, false) };
-      case 'TOLERANCE': return { ...e, insert: P(10), xDirection: P(11), extrusion: ext, text: String(val(g, 1) ?? ''), style: String(val(g, 3) ?? '') };
+      case 'TOLERANCE': return { ...e, insert: P(10), xDirection: P(11), extrusion: ext, text: String(val(g, 1) ?? ''), style: named(String(val(g, 3) ?? '')) };
       case 'MLINE': {
         const vs = [];
         const p11 = points(g, 11), p12 = points(g, 12), p13 = points(g, 13);
