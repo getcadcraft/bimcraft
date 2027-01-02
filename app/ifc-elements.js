@@ -20,7 +20,8 @@
  * Pasting: new lines with new GlobalIds, the same attributes, the SAME shape (IfcProductDefinitionShape is shared, which
  * IFC allows), the same type and material, and a new IfcLocalPlacement. The sets BimCraft writes where they are (CadCraft_,
  * Pset_, quantities: isElementSet) are the copy's own, as is a set given through a named set; a set by another name is shared
- * and IfcEditor copies it on the first edit. A set no element has any more (a Cut) is taken back as it is. Parts placed relative to a
+ * and IfcEditor copies it on the first edit. A set no element has any more (a Cut) is taken back as it is; one that was changed for
+ * another element since is written as it was copied (IfcEditor.asCopied). Parts placed relative to a
  * copied element follow it unchanged, each on axes of its own; the rest are moved:
  * world = T(about + d) · Rz(rot) · T(−about) · world before, then expressed in the new parent placement (the target
  * storey's when the storey changes, else the old parent). A library placement (CadCraft_Placement) gets its own

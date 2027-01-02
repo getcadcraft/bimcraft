@@ -83,8 +83,7 @@ export class IfcEditor {
     this.changes = [];
     this.undone = [];         // changes undo() took back, newest last (redo() re-applies them)
     this.moved = new Map();   // element id → the id it got when a redo placed it again
-    this.opened = this.top();   // the highest line number in the file as it was opened
-    this.at = { up: null, top: this.opened };   // where the model is in its history: one node a step, `up` the one before it, `top` the highest line number there (still)
+    this.at = { up: null, top: this.top() };   // where the model is in its history: one node a step, `up` the one before it, `top` the highest line number there (still)
     this.serial = 0;          // MW.531: each step gets its own number, kept through undo and redo
     this.savedSteps = [];     // MW.531: the step numbers as they were at the last save (saving keeps the list)
     this.startUnsaved = false;   // a new file was given something as it started (modelChange `fileStart`) and is not saved yet: no step, but the bytes it was opened from lack it
@@ -281,11 +280,11 @@ export class IfcEditor {
     }) });
   }
 
-  /** A copy with what an Undo can take from it: the lines of the property sets made since the file was opened. */
+  /** A copy with what an Undo, or a later change of an element that has the same set, can take from it: the lines of its property sets. */
   withSets(snap) {
     const sets = new Map();
     const keep = (id) => {
-      const line = id > this.opened && !sets.has(id) ? this.api.GetLine(this.mid, id, false) : null;
+      const line = sets.has(id) ? null : this.api.GetLine(this.mid, id, false);
       if (line) { sets.set(id, line); for (const k of HOLDS) for (const h of line[k] || []) keep(h.value); }
     };
     for (const e of snap.elements) e.psets.forEach(keep);
@@ -322,13 +321,17 @@ export class IfcEditor {
     }) };
   }
   /** The same as it was copied, or null. Property sets that are gone are written again from `sets` (`lost`: their lines, under negative
-   *  numbers); the shape, the type and the rest have to be in the file still. */
+   *  numbers), and so are those that were changed since, unless the element is there and has the set still: what was typed then is another
+   *  element's. The shape, the type and the rest have to be in the file still. */
   asCopied(snap) {
-    const has = this.still(snap), there = (id) => !id || id < 0 || has(id), lost = new Map(snap.lost);
+    const has = this.still(snap), there = (id) => !id || id < 0 || has(id), lost = new Map(snap.lost), known = new Map();
+    const other = (id, was) => JSON.stringify(was) !== JSON.stringify(this.api.GetLine(this.mid, id, false)) || HOLDS.some((k) => (was[k] || []).some((h) => changed(h.value)));
+    const changed = (id) => { if (!known.has(id)) { const was = snap.sets?.get(id); known.set(id, !!was && has(id) && other(id, was)); } return known.get(id); };
+    const hasIt = (e, ps) => { const id = this.now(e.id); return this.guidAt(id) === val(e.line.GlobalId) && this.hasSet(id, ps); };   // not any element of that GlobalId: some files have two
     const rest = (e) => [...namedBy({ ...e.line, ObjectPlacement: null }), e.type, e.material, e.top ? e.container : null];
     let ok = there(snap.storey) && snap.elements.every((e) => rest(e).every(there));
     const set = (id) => {
-      const line = there(id) ? null : snap.sets?.get(id);
+      const line = there(id) && !changed(id) ? null : snap.sets?.get(id);
       if (!line) { ok &&= there(id); return id; }
       if (!lost.has(-id)) {
         const l = Object.assign(Object.create(Object.getPrototypeOf(line)), line);
@@ -339,7 +342,7 @@ export class IfcEditor {
       return -id;
     };
     const place = (id) => (there(id) ? id : -id);
-    const elements = snap.elements.map((e) => ({ ...e, plId: place(e.plId), relTo: place(e.relTo), psets: e.psets.map((ps) => (ps === e.placementPset?.id ? ps : set(ps))) }));
+    const elements = snap.elements.map((e) => ({ ...e, plId: place(e.plId), relTo: place(e.relTo), psets: e.psets.map((ps) => (ps === e.placementPset?.id || (changed(ps) && hasIt(e, ps)) ? ps : set(ps))) }));
     const places = new Set(elements.map((e) => e.plId));
     return ok && elements.every((e) => !(e.relTo < 0) || places.has(e.relTo)) ? { ...snap, elements, lost, at: this.at } : null;
   }
@@ -349,13 +352,19 @@ export class IfcEditor {
     this.assertOpen();
     // 0.12.2 FX.716: a pinned element is not deleted, whatever program drew it (pin.js)
     { const w = new ModelWriter(this.W, this.api, this.mid); for (const id of list) pinGuard(w, this.now(id)); }
-    const all = list.map((id) => this.now(id)), guids = all.map((id) => this.guidAt(id)), r = this.elements().remove(all);
+    const all = list.map((id) => this.now(id)), guids = all.map((id) => this.guidAt(id)), r = this.takeOut(all);
+    if (!r.removed.length) return r;
+    this.reindex();
+    if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: all, guids } });
+    return r;
+  }
+  /** Delete, and bring up to date what leans on what went: the same the first time and in a Redo. */
+  takeOut(list) {
+    const r = this.elements().remove(list);
     if (!r.removed.length) return r;
     r.journal = joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid));   // MW.1424: a deleted cutting source
     r.journal = joinedJournal(r.journal, followJoins(this.W, this.api, this.mid));   // MW.1531: joins of what went
     r.journal = joinedJournal(r.journal, followHosts(this.W, this.api, this.mid));   // MW.1653: walls hosted on a wall that went
-    this.reindex();
-    if (record) this.record({ kind: 'remove', id: r.removed[0], ids: r.removed, label: label || '#' + r.removed[0], journal: r.journal, old: null, value: null, again: { ids: all, guids } });
     return r;
   }
   /** What Copy / Cut keep, plus `frame` (IfcPlacer.elementsFrame: turned like the first element, its box; or null). */
@@ -479,8 +488,8 @@ export class IfcEditor {
         this.remade(r.journal, [[c.id, r.id]]);
         n = { ...c, id: r.id, journal: r.journal };
       } else if (c.kind === 'remove') {
-        const all = c.again.ids.map((x, i) => this.lineOf(x, c.again.guids[i])), r = this.elements().remove(all);
-        n = { ...c, again: { ids: all, guids: c.again.guids }, journal: joinedJournal(r.journal, followSolidSources(this.W, this.api, this.mid)) };
+        const all = c.again.ids.map((x, i) => this.lineOf(x, c.again.guids[i])), r = this.takeOut(all);
+        n = { ...c, again: { ids: all, guids: c.again.guids }, journal: r.journal };
       } else if (c.kind === 'paste') {
         const r = this.pasteWith(c.again.guids, this.asCopied(c.again.snap) || this.snapNow(c.again.snap, c.again.lines), c.again.opts);
         numberAfter(this.W, this.api, this.mid, r.journal);   // MW.492
@@ -542,11 +551,16 @@ export class IfcEditor {
    *  pasted or placed the element again gave it new sets, and a recorded number can be another set's now: never one of another name,
    *  nor one that only others have (null: the value is not written). */
   psetNow(elementId, psetId, name) {
-    this.index();
-    const has = (ps) => (this.relsByPset.get(ps) || []).some((rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId));
+    const has = (ps) => this.hasSet(elementId, ps);
     if (has(psetId) && this.called(psetId, name)) return psetId;
     for (const ps of this.relsByPset.keys()) if (typeof ps === 'number' && has(ps) && this.called(ps, name)) return ps;
     return !this.relsByPset.has(psetId) && this.called(psetId, name) ? psetId : null;
+  }
+
+  /** Whether the element itself has the set. */
+  hasSet(elementId, psetId) {
+    this.index();
+    return (this.relsByPset.get(psetId) || []).some((rid) => (this.api.GetLine(this.mid, rid, false)?.RelatedObjects || []).some((h) => h.value === elementId));
   }
 
   /** The same for a set of the element's type: a Redo of the placement that made the type made it again. */
