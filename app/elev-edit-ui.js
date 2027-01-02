@@ -313,7 +313,7 @@ export function mountElevEdit(modelUi) {
     if (R.tool === 'door' || R.tool === 'window') {
       const wall = tg.closest?.('[data-ev-wall]')?.dataset.evWall;
       if (!wall) { hint('model.ev.hint.pickwall'); return; }
-      commit(openingInView(R.F, A.S.data, { wall, x: p[0], y: R.tool === 'window' ? Math.max(0, p[1] - 600) : 0, typeKey: R.tool === 'window' ? 'win-fixed' : 'door-single' }), t(R.tool === 'window' ? 'model.tool.window' : 'model.tool.door'));
+      commit(openingInView(R.F, A.S.data, { wall, x: p[0], y: R.tool === 'window' ? Math.max(0, p[1] - 600) : 0, typeKey: R.tool === 'window' ? 'win-fixed' : 'door-single', sizeName: A.sizeName }), t(R.tool === 'window' ? 'model.tool.window' : 'model.tool.door'));
       return;
     }
     if (R.tool === 'note') askNote(null, p);
