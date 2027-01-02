@@ -560,7 +560,7 @@ export function readRuns(w) {
       spoolMax: Math.max(0, Number(ps.SpoolMaxMm) || 0), line: String(ps.Line || ''),
       matChange: okMatChange(ps.MaterialChange), coupling: okCoupling(ps.Coupling), matChangeSet: ps.MaterialChange !== undefined || ps.Coupling !== undefined,   // MW.1240: a declared change of material
       indirect: okIndirect(ps.IndirectEnd), indirectSet: ps.IndirectEnd !== undefined,   // MW.1239
-      leg: okLeg(ps.Leg), legSet: ps.Leg !== undefined, designLps: Math.max(0, Number(ps.DesignFlowLps) || 0),   // MW.1587: the flow or return pipe of a heating / chilled water system
+      leg: okLeg(ps.Leg), legSet: ps.Leg !== undefined, designLps: Math.max(0, Number(ps.DesignFlowLps) || 0), designSet: ps.DesignFlowLps !== undefined,   // MW.1587: the flow or return pipe of a heating / chilled water system
       openWhy: String(ps.OpenWhy || ''), openWhySet: ps.OpenWhy !== undefined,   // FX.813: why an end was left open by a move
       fieldWelds: (() => { const f = readJson(ps.FieldWelds, []); return Array.isArray(f) ? f.filter((s) => Number.isFinite(s) && s >= 0 && s < 1e8).slice(0, 500) : []; })(),
       parts: aggKids(w, id),
@@ -571,7 +571,7 @@ export function readRuns(w) {
 
 // ---- writing ----
 /** The run's definition into its CadCraft_MepRun (mm in the points; lengths in file units). A property left out here keeps the value it has in the file,
- *  so a duct that was flexible (`flexSet`) is told that it no longer is. */
+ *  so a duct that was flexible (`flexSet`) is told that it no longer is, and a pipe that had a design flow (`designSet`) that it has none. */
 function writeDef(w, id, r) {
   if (!okPoints(r.points)) refuse('mep.err.points');
   if (!sectionOf(r)) refuse('mep.err.size');
@@ -582,7 +582,7 @@ function writeDef(w, id, r) {
     ['Valves', 'IFCTEXT', JSON.stringify((r.valves || []).map((v) => (v.fam ? { s: round(v.s, 3), kind: v.kind, fam: v.fam, ...inlineLossOf(v) } : v.kind === 'regulator' && Number(v.kpa) > 0 ? { s: round(v.s, 3), kind: v.kind, kpa: round(Number(v.kpa), 6) } : { s: round(v.s, 3), kind: v.kind, ...inlineLossOf(v) })))],
     ['Ends', 'IFCTEXT', JSON.stringify(okEnds(r.ends || [null, null]))], Lm('Insulation', Math.max(0, Number(r.insulation) || 0)),
     ['SpoolMaxMm', 'IFCREAL', round(Math.max(0, Number(r.spoolMax) || 0), 3)], ['FieldWelds', 'IFCTEXT', JSON.stringify((r.fieldWelds || []).map((s) => round(s, 3)))], ['Line', 'IFCLABEL', String(r.line || '').slice(0, 20)],
-    ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ...(r.openWhy || r.openWhySet ? [['OpenWhy', 'IFCLABEL', String(r.openWhy || '')]] : []), ['Instruments', 'IFCTEXT', instText(r)], ...(r.junction === 'wye' || r.junction === 'fixture' || r.junctionSet ? [['Junction', 'IFCLABEL', r.junction === 'wye' || r.junction === 'fixture' ? r.junction : '']] : []), ...(okMatChange(r.matChange) || okCoupling(r.coupling) || r.matChangeSet ? [['MaterialChange', 'IFCLABEL', okMatChange(r.matChange)], ['Coupling', 'IFCLABEL', okCoupling(r.coupling)]] : []), ...(r.kind === 'duct' && ((r.flex && r.shape === 'round') || r.flexSet) ? [['Flex', 'IFCLABEL', r.flex && r.shape === 'round' ? '1' : '0']] : []), ...(r.catalogue || r.catalogueSet ? [['Catalogue', 'IFCLABEL', r.catalogue ? '1' : '0']] : []), ...(okIndirect(r.indirect) || r.indirectSet ? [['IndirectEnd', 'IFCLABEL', okIndirect(r.indirect)]] : []), ...(okLeg(r.leg) || r.legSet ? [['Leg', 'IFCLABEL', okLeg(r.leg)]] : []), ...(r.designLps > 0 ? [['DesignFlowLps', 'IFCREAL', round(r.designLps, 6)]] : [])]);
+    ['DrainRole', 'IFCLABEL', r.role === 'main' ? 'main' : 'branch'], ...(r.openWhy || r.openWhySet ? [['OpenWhy', 'IFCLABEL', String(r.openWhy || '')]] : []), ['Instruments', 'IFCTEXT', instText(r)], ...(r.junction === 'wye' || r.junction === 'fixture' || r.junctionSet ? [['Junction', 'IFCLABEL', r.junction === 'wye' || r.junction === 'fixture' ? r.junction : '']] : []), ...(okMatChange(r.matChange) || okCoupling(r.coupling) || r.matChangeSet ? [['MaterialChange', 'IFCLABEL', okMatChange(r.matChange)], ['Coupling', 'IFCLABEL', okCoupling(r.coupling)]] : []), ...(r.kind === 'duct' && ((r.flex && r.shape === 'round') || r.flexSet) ? [['Flex', 'IFCLABEL', r.flex && r.shape === 'round' ? '1' : '0']] : []), ...(r.catalogue || r.catalogueSet ? [['Catalogue', 'IFCLABEL', r.catalogue ? '1' : '0']] : []), ...(okIndirect(r.indirect) || r.indirectSet ? [['IndirectEnd', 'IFCLABEL', okIndirect(r.indirect)]] : []), ...(okLeg(r.leg) || r.legSet ? [['Leg', 'IFCLABEL', okLeg(r.leg)]] : []), ...(r.designLps > 0 || r.designSet ? [['DesignFlowLps', 'IFCREAL', round(r.designLps || 0, 6)]] : [])]);
 }
 /** A run that never had instruments gets no Instruments property (files stay as they were); one that had them keeps '[]' when they are all gone. */
 function instText(r) {
@@ -806,7 +806,7 @@ function dropEmptySystems(w) {
   w._mepSys = null;
 }
 /** The ports of these parts (nested, or IFC2X3's port-to-element relations). */
-function portsOfParts(w, parts) {
+export function portsOfParts(w, parts) {
   const set = new Set(parts), out = [];
   for (const rid of ids(w.api, w.mid, 'IFCRELNESTS')) { const r = w.api.GetLine(w.mid, rid, false); if (set.has(r.RelatingObject?.value)) for (const h of r.RelatedObjects || []) out.push(h.value); }
   try { for (const rid of ids(w.api, w.mid, 'IFCRELCONNECTSPORTTOELEMENT')) { const r = w.api.GetLine(w.mid, rid, false); if (set.has(r.RelatedElement?.value)) out.push(r.RelatingPort.value); } } catch (e) { /* IFC4 files may have none */ }

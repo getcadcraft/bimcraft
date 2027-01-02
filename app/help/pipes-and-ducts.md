@@ -98,6 +98,8 @@ A duct branch that rises or falls to meet a rectangular or oval duct is a tap on
 
 For a typical floor, pick the runs on one level and use [Copy to levels](topic:copy-paste#copy-to-levels): the runs, their fittings and valves are made again on each level you tick (in the lab build, 0.16).
 
+To put a copy of one run somewhere else, click the run's name in the {{ui:Model tree}} and use [Copy and Paste](topic:edit-elements). The copy is a run of its own with the same name, size, fittings and valves. Its ends are free, and it has no instruments and no line number; a run you cut keeps them when you paste it. Pieces picked in the plan or in 3D paste as loose pieces.
+
 ## Slopes
 
 Sanitary and storm drains start at the smallest slope the International Plumbing Code allows for their size: 1/4 in. per foot up to 2-1/2 in., 1/8 in. per foot from 3 to 6 in., 1/16 in. per foot from 8 in. Brazilian PVC drain pipe starts at the slope of NBR 8160: 2 % up to DN 75, 1 % from DN 100. Type another slope in the bar or in Properties: `1/4"/ft`, `2 %` or `1:50`. The run falls from its first point, so draw drains in the direction they flow. The plan shows the fall and an arrow. Properties warns when a drain is flatter than the code's minimum.
