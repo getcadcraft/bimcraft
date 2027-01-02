@@ -286,10 +286,11 @@ export function createBimcraftWorkspace({ root, modelUi, views, commands, props,
     },
     can(id, block) {
       if (!regCmd(id) && placement(id) && (noModel(root) || settling())) return { enabled: true, reason: '' };   // draw immediately: picking it opens the New building dialog; picked while the model settles, it waits (run)
-      if (regCmd(id)) { if (!window.ccInput) return { enabled: false, reason: T('ws.why.off') }; const why = window.ccInput.why(id); return { enabled: !why, reason: why }; }
+      const loading = !current().editor && settling();   // a file is being read, or a project tab is coming forward (model-tabs-ui.js): there is nothing to open, a refused tool says to wait
+      if (regCmd(id)) { if (!window.ccInput) return { enabled: false, reason: T('ws.why.off') }; const why = window.ccInput.why(id); return { enabled: !why, reason: why && loading ? T('ws.why.busy') : why }; }
       if (viaBar(id, block)) {
         const s = src(id), ifc = !!current().editor;
-        if (!ifc) return { enabled: false, reason: T('tbx.why.ifc') };
+        if (!ifc) return { enabled: false, reason: T(loading ? 'ws.why.busy' : 'tbx.why.ifc') };
         const off = !s || s.disabled || s.getAttribute('aria-disabled') === 'true';
         return { enabled: !off, reason: off ? s?.title || T('ws.why.off') : '' };
       }

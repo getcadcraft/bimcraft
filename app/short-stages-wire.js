@@ -74,6 +74,9 @@ export function mountShortStagesWire(ctx) {
     if (b.dataset.libTool === 'credits') showCredits();
   });
   document.addEventListener('keydown', (e) => {
+    // Ctrl+A with no model to pick in (nothing open, a 2D drawing, a project tab still loading): Select all says why. Left to the browser it highlighted the words of the whole page
+    if ((e.key === 'a' || e.key === 'A') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !(ST.mode === 'ifc' && ST.editor)
+      && !e.defaultPrevented && !isTextEntry(e.target) && !document.querySelector('dialog[open]')) { e.preventDefault(); act('select-all'); return; }
     if (ST.dwgView && !ui.dwg.hidden && ui.equip.hidden && !e.target.closest('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === 'f' || e.key === 'F') { if (ST.view3dOn) ST.view3d.extents(); else ST.dwgView.fit(); return; }
       if (e.key === '3') { guard(toggle3d); return; }
