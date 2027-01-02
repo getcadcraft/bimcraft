@@ -373,7 +373,7 @@ function weightQto(kind, values) {
   return name && name !== 'IfcSensor' ? 'Qto_' + (name === 'IfcAirTerminalBox' ? 'AirTerminalBoxType' : name.slice(3)) + 'BaseQuantities' : null;
 }
 /** Take named properties or quantities out of the element's own set; an emptied set goes too. */
-function unsetRows(w, id, set, key, names) {
+export function unsetRows(w, id, set, key, names) {
   const d = w.defNamed(id, set);
   if (!d) return;
   const all = d.line[key] || [], gone = all.filter((h) => names.includes(val(w.api.GetLine(w.mid, h.value, false)?.Name)));

@@ -43,7 +43,7 @@ const build = (plan, on = level) => ed.modelChange(F2.buildFrom2d(plan, on, 'pla
 const equipment = () => EQ.readEquipment(writer()), runs = () => M.readRuns(writer());
 const of = (kind) => equipment().find((e) => e.kind === kind);
 const refOf = (kind) => { const w = writer(); return w.readPset(EQ.readEquipment(w).find((e) => e.kind === kind).id, 'Pset_ManufacturerTypeInformation')?.ModelReference; };
-const changes = (p) => { const { others, known, held, ...n } = p.changes; return n; };
+const changes = (p) => { const { others, known, held, loose, ...n } = p.changes; return n; };
 
 let p = matched(drawing());
 assert.deepEqual(changes(p), { place: 5, update: 0, same: 0, gone: 0 }, 'first build: everything is new');
